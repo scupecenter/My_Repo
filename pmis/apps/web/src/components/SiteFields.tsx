@@ -1,10 +1,17 @@
 import { useState } from 'react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
-import { useProposeSiteChange, useUpdateSite, type SiteCustomField } from '@/api/qc';
+import { useProposeSiteChange, useSetSiteFieldShowIf, useUpdateSite, type SiteCustomField } from '@/api/qc';
+import { useMe } from '@/api/hooks';
+import { useRoles } from '@/api/sites';
+import { ShowIfEditor } from '@/components/ShowIfEditor';
+import { errText, FormDialog } from '@/components/FormDialog';
+import { showIfHolds, showIfSummary, type ShowIfRule } from '@/lib/showIf';
 import type { SiteDetail } from '@/api/types';
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { useToast } from './Toast';
+
+type RuleField = SiteCustomField & { id?: string; show_if?: ShowIfRule | null; version?: number };
 
 /**
  * The site's custom fields (owner answer Q130: the yes/no field near_airport). A yes/no field the caller may edit is a switch; the others are shown as
@@ -18,9 +25,18 @@ export function SiteFields({ site }: { site: SiteDetail }) {
   const save = useUpdateSite(site.id);
   const propose = useProposeSiteChange(site.id);
   const [draft, setDraft] = useState<{ code: string; value: unknown; reason: string } | null>(null);
-  const fields = (site.custom_fields ?? []) as SiteCustomField[];
-  if (!fields.length) return null;
+  const setShowIf = useSetSiteFieldShowIf(site.id);
+  const viewerRoles = (useMe(true).data?.assignments ?? []).map((x) => x.role.code);
+  const roleList = useRoles().data ?? [];
+  const [ruleFor, setRuleFor] = useState<RuleField | null>(null);
+  const [rulesOpen, setRulesOpen] = useState(false);
+  const [rule, setRule] = useState<ShowIfRule>({});
+  const [ruleErr, setRuleErr] = useState<string | null>(null);
+  const allFields = (site.custom_fields ?? []) as RuleField[];
+  if (!allFields.length) return null;
   const values = (site.custom ?? {}) as Record<string, unknown>;
+  // 4842 (UX-4): a field whose show-if rule does not hold is not shown. Display only: rights, saving and export are unchanged and no value is cleared.
+  const fields = allFields.filter((f) => showIfHolds(f.show_if, { data: values, state: 'new', roles: viewerRoles }, f.required));
   const label = (f: SiteCustomField) => (i18n.language === 'ar' && f.label_ar) || f.label_en;
   const show = (v: unknown) => (v === true ? t('common.yes') : v === false ? t('common.no') : v === undefined || v === null || v === '' ? '—' : String(v));
   const send = () => {
@@ -62,7 +78,31 @@ export function SiteFields({ site }: { site: SiteDetail }) {
           }
           return <span key={f.code} data-testid={`site-field-${f.code}`}><span className="text-mute">{label(f)}:</span> <b>{show(v)}</b></span>;
         })}
+        {site.can_admin_edit && <button type="button" className="btn btn-ghost text-xs" data-testid="site-fields-rules-open" onClick={() => setRulesOpen(!rulesOpen)}>{t('siteFields.showif_rules')}</button>}
       </div>
+      {rulesOpen && site.can_admin_edit && (
+        <ul className="mt-2 space-y-1" data-testid="site-fields-rules">
+          {allFields.map((f) => (
+            <li key={f.code} className="flex flex-wrap items-center gap-2" data-testid={`site-field-rule-${f.code}`}>
+              <span>{label(f)}</span>
+              <span className="text-mute text-xs">{showIfSummary(f.show_if, (c) => { const o = allFields.find((x) => x.code === c); return o ? label(o) : c; })}</span>
+              {f.id && !f.required && <button type="button" className="btn btn-ghost text-xs" data-testid={`site-field-rule-edit-${f.code}`} onClick={() => { setRule(f.show_if ?? {}); setRuleErr(null); setRuleFor(f); }}>{t('siteFields.showif_edit')}</button>}
+            </li>
+          ))}
+        </ul>
+      )}
+      <FormDialog inline open={!!ruleFor} onClose={() => setRuleFor(null)} testid="site-field-showif" title={ruleFor ? t('showIf.title', { code: ruleFor.code }) : ''} error={ruleErr} busy={setShowIf.isPending}
+        onSubmit={(reason) => ruleFor?.id && setShowIf.mutate({ fieldId: ruleFor.id, version: ruleFor.version, rule: Object.keys(rule).length ? rule : null, reason }, {
+          onSuccess: () => { setRuleFor(null); toast(t('siteFields.showif_saved')); },
+          onError: (err) => setRuleErr(errText(err, t)),
+        })}>
+        {ruleFor && (
+          <div className="space-y-2">
+            <ShowIfEditor noStates rule={rule} onChange={setRule} columns={allFields} roles={roleList} self={ruleFor.code} />
+            <button type="button" className="btn btn-ghost text-sm" data-testid="site-field-showif-clear" onClick={() => setRule({})}>{t('showIf.clear')}</button>
+          </div>
+        )}
+      </FormDialog>
       {draft && (
         <div className="mt-2 flex flex-wrap items-center gap-2" data-testid="site-field-proposal">
           <span className="text-mute">{t('siteFields.propose_note', { field: label(fields.find((f) => f.code === draft.code)!), value: show(draft.value) })}</span>

@@ -4,6 +4,7 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.4842 (2026-12-03): show-if rule per site custom field, display only (migration 4842, UX-4). Additive. `PUT /custom-fields/{id}/show-if` (`setCustomFieldShowIf`, System Admin or delegate of the custom fields, reason, optional If-Match; `rule` null clears) and `id` and `show_if` on `SiteCustomField`. The site custom-field form hides the field when the rule does not hold (other site field values, viewer role; no states). The server never reads the rule for validation, rights, saving or export, and no value is cleared; a hidden field is not protected. A required field cannot have a rule.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
@@ -17193,6 +17194,46 @@ paths:
                 type: object
                 required: [code, version]
                 properties:
+                  code: { type: string }
+                  version: { type: integer }
+                  show_if: { oneOf: [{ $ref: '#/components/schemas/ShowIfRule' }, { type: 'null' }] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /custom-fields/{id}/show-if:
+    put:
+      tags: [custom-fields]
+      operationId: setCustomFieldShowIf
+      summary: Set or clear the show-if rule of a site custom field (display only)
+      description: |
+        0.15.4842. System Admin or a delegate of the custom fields for all regions (403 otherwise). Site custom fields only (422 for another entity). The rule has up to two parts that must all hold for the site form to show the field: `when` (up to 10 conditions on other active site custom fields) and `roles` (role codes of the viewer). A required field cannot have a rule. Display only: the server never reads the rule for validation, rights, saving or export; a hidden field is not protected and no value is cleared. Audited (`custom_field_show_if`) with a reason.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: If-Match, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rule, reason]
+              properties:
+                rule: { oneOf: [{ $ref: '#/components/schemas/ShowIfRule' }, { type: 'null' }] }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, code, version]
+                properties:
+                  id: { type: string, format: uuid }
                   code: { type: string }
                   version: { type: integer }
                   show_if: { oneOf: [{ $ref: '#/components/schemas/ShowIfRule' }, { type: 'null' }] }
@@ -37068,6 +37109,8 @@ components:
       type: object
       required: [code, label_en, type, can_edit]
       properties:
+        id: { type: string, format: uuid, description: '0.15.4842. The custom field definition id (for `PUT /custom-fields/{id}/show-if`).' }
+        show_if: { oneOf: [{ $ref: '#/components/schemas/ShowIfRule' }, { type: 'null' }], description: '0.15.4842. Display-only show-if rule (null or absent = always shown).' }
         code: { type: string }
         label_en: { type: string }
         label_ar: { type: [string, 'null'] }

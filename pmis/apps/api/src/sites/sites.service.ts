@@ -618,14 +618,14 @@ export class SitesService {
 
   /** The site's custom fields the caller may see (Q130: near_airport), with whether the caller may edit each one (sites edit in the region and the field rule). */
   private async customFields(auth: AuthContext, region: number): Promise<Record<string, unknown>[]> {
-    const rows = await this.db.tx.$queryRaw<{ code: string; label_en: string; label_ar: string | null; data_type: string; section: string | null; required: boolean; requires_approval: boolean; access: string | null }[]>(Prisma.sql`
-      SELECT fd.code, fd.label_en, fd.label_ar, fd.data_type::text AS data_type, fd.section, fd.required, fd.requires_approval, app_resolve_field_access(${auth.user.id}::uuid, fd.id)::text AS access
+    const rows = await this.db.tx.$queryRaw<{ id: string; code: string; label_en: string; label_ar: string | null; data_type: string; section: string | null; required: boolean; requires_approval: boolean; show_if: unknown; access: string | null }[]>(Prisma.sql`
+      SELECT fd.id::text AS id, fd.show_if, fd.code, fd.label_en, fd.label_ar, fd.data_type::text AS data_type, fd.section, fd.required, fd.requires_approval, app_resolve_field_access(${auth.user.id}::uuid, fd.id)::text AS access
       FROM field_definitions fd WHERE fd.entity_type = 'site' AND fd.is_active AND fd.task_code IS NULL ORDER BY fd.sort_order, fd.code COLLATE "C"`);
     const regions = (await this.access.hasGrant(auth, 'sites', 'edit')) ? await this.access.regions('sites', 'edit') : [];
     const mayEdit = regions === null || regions.includes(region);
     return rows
       .filter((r) => r.access !== 'hidden')
-      .map((r) => ({ code: r.code, label_en: r.label_en, label_ar: r.label_ar, type: r.data_type, section: r.section, required: r.required, can_edit: mayEdit && (r.access ?? 'edit') === 'edit',
+      .map((r) => ({ id: r.id, show_if: r.show_if ?? null, code: r.code, label_en: r.label_en, label_ar: r.label_ar, type: r.data_type, section: r.section, required: r.required, can_edit: mayEdit && (r.access ?? 'edit') === 'edit',
         requires_approval: r.requires_approval }));
   }
 

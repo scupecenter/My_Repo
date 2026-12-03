@@ -5360,6 +5360,9 @@
     }
   },
   "siteFields": {
+    "showif_rules": "Show-if rules",
+    "showif_edit": "Edit rule",
+    "showif_saved": "The show-if rule is saved.",
     "title": "Site details",
     "saved": "Site saved. The documents that depend on it are updated.",
     "failed": "The site could not be saved.",

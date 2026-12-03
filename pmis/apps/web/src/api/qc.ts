@@ -10,6 +10,15 @@ export type SnagType = S['SnagType'];
 export type SnagInput = S['SnagInput'];
 export type SiteCustomField = S['SiteCustomField'];
 
+/** 4842 (UX-4): the display-only show-if rule of a site custom field (null clears it). The server never reads it for validation, rights, saving or export. */
+export function useSetSiteFieldShowIf(siteId: string) {
+  const qc = useQueryClient();
+  return useMutation<{ id: string; code: string; version: number; show_if?: unknown }, ApiError, { fieldId: string; version?: number; rule: unknown; reason: string }>({
+    mutationFn: ({ fieldId, version, rule, reason }) => api.put(`/custom-fields/${fieldId}/show-if`, { version, body: { rule, reason } }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['site', siteId] }); },
+  });
+}
+
 // ------------------------------------------------------------------------------------------------- Q130: the site's custom fields (near_airport)
 export function useUpdateSite(siteId: string) {
   const qc = useQueryClient();
