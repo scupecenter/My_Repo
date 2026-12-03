@@ -1,5 +1,5 @@
--- 1634_webhook_lease_limit: the webhook claim lease joins the operational limits (Settings deep review item 10).
--- Mirror: apps/api/prisma/migrations/1634_webhook_lease_limit/migration.sql (kept byte-identical).
+-- 1249_webhook_lease_limit: the webhook claim lease joins the operational limits (Settings deep review item 10).
+-- Mirror: apps/api/prisma/migrations/1249_webhook_lease_limit/migration.sql (kept byte-identical).
 --
 -- WHY. The worker claims due webhook deliveries under a lease of 2 minutes, a number inside the code: a crashed worker holds its claims for that long
 -- before another run can take them. A System Admin could not see or change the lease. It now lives in the guarded setting ops.limits as

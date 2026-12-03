@@ -1,6 +1,6 @@
 # SET-DEEP-10: the webhook claim lease in Settings; the user-state TTL kept hard
 
-Settings deep review item 10. Migration 1634 (mirror `db/sql/1634_webhook_lease_limit.sql`), contract 0.15.1634.
+Settings deep review item 10. Migration 1634 (mirror `db/sql/1249_webhook_lease_limit.sql`), contract 0.15.1634.
 
 ## Goal
 
