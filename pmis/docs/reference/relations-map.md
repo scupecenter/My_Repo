@@ -335,3 +335,5 @@ Access requests: `access_requests` rows are written and read only by three datab
 
 **Save warnings (1626, L7).** While an order (Procurement or Dismantle) is typed, the form shows the conflicts it would meet later (`GET /registers/{key}/save-warnings`, `register_save_warnings()`): team not allowed for the scope, no active contract for the scope on the order date, an expired permit on the site. They reuse the rules of the save and the gates, are read only and never block. Spec: `docs/specs/l7-save-warnings.md`.
 
+
+**Hover hint on every button (DAY1-2).** `AutoHints` (mounted in the Shell) gives each button, link and tab without its own `title` a hint: its aria-label, else its visible text; also disabled buttons (page sweep). Own `title` and `Tip` controls are untouched. Web only.
