@@ -181,7 +181,6 @@ export function useNewVersion(key: string) {
 
 // ---- template entry (contract 0.7.0: /templates, /import-batches)
 /** P3 (0.15.203): what changed between two versions of a template (default: the current one and the one before). */
-import type { components } from './schema';
 export type TemplateChanges = components['schemas']['TemplateChanges'];
 export const useTemplateChanges = (templateId: string, enabled = true) =>
   useQuery({ queryKey: ['template-changes', templateId], enabled, staleTime: 60_000, queryFn: () => api.get<TemplateChanges>(`/templates/${templateId}/changes`) });
