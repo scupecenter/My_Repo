@@ -1585,9 +1585,7 @@ export function RegisterPage({ registerKey }: { registerKey?: string } = {}) {
   const def = defs.data?.find((d) => d.register_key === key);
   if (!def)
     return defs.isError ? (
-      <p role="alert" className="text-lateInk">
-        {t("errors.generic")}
-      </p>
+      <ErrorState onRetry={() => void defs.refetch()} />
     ) : (
       <Navigate to="/my-work" replace />
     );
@@ -1610,9 +1608,7 @@ export function RegisterRecordPage() {
   const def = defs.data?.find((d) => d.register_key === key);
   if (!def)
     return defs.isError ? (
-      <p role="alert" className="text-lateInk">
-        {t("errors.generic")}
-      </p>
+      <ErrorState onRetry={() => void defs.refetch()} />
     ) : (
       <Navigate to="/my-work" replace />
     );
@@ -1638,6 +1634,7 @@ function RegisterRecordView({ def, id }: { def: RegisterDefinition; id: string }
       ) : (
         <p role={q.isError ? "alert" : undefined} className="card p-4 text-sm text-mute" data-testid="register-record-missing">
           {q.isError ? t("regErrors.not_found") : t("common.loading")}
+          {q.isError && <button type="button" className="btn ms-2" data-testid="register-record-retry" onClick={() => void q.refetch()}>{t("states.retry")}</button>}
         </p>
       )}
     </div>

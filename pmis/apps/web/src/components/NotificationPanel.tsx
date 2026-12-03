@@ -104,7 +104,8 @@ export function NotificationBell({ count }: { count: number }) {
   );
   const list = (
     <>
-      {rows.length === 0 && <p className="p-2 text-mute" data-testid="bell-empty">{t('top.no_notifications')}</p>}
+      {n.isError && <p role="alert" className="p-2 text-lateInk" data-testid="bell-error">{t('states.load_failed')} <button type="button" className="btn ms-1 px-2 py-0.5 text-xs" data-testid="bell-retry" onClick={() => void n.refetch()}>{t('states.retry')}</button></p>}
+      {rows.length === 0 && !n.isError && <p className="p-2 text-mute" data-testid="bell-empty">{t('top.no_notifications')}</p>}
       {rows.map((x) => (
         <button key={x.id} data-testid={`bell-item-${x.id}`} onClick={() => go(x)} className={`flex w-full items-center gap-2 rounded-md p-2 text-start text-sm hover:bg-hover ${x.read_at ? 'text-mute' : 'font-semibold'}`}>
           {!x.read_at && <span className="h-2 w-2 shrink-0 rounded-full bg-accent" aria-hidden />}

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useEntityLocks, useSetEntityColumnLock, useSetEntityLock, type EntityColumnKind, type EntityLockKind } from '@/api/entityLocks';
 import { FormDialog, errText } from './FormDialog';
+import { QueryError } from './States';
 
 /** Lock or unlock one target (an item, a movement, a plan or a row). Reason and step-up as the register locks; the database decides the right. */
 export function EntityLockButton({ kind, id, testid }: { kind: EntityLockKind; id: string; testid: string }) {
@@ -12,6 +13,7 @@ export function EntityLockButton({ kind, id, testid }: { kind: EntityLockKind; i
   const [open, setOpen] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const locked = (locks.data?.records ?? []).some((l) => l.target_id === id);
+  if (locks.isError) return <QueryError error={locks.error} onRetry={() => void locks.refetch()} testid={`${testid}-error`} />;
   return (
     <>
       {locked && <span className="chip ms-2 bg-lockBg text-lockInk" data-testid={`${testid}-badge`}>{t('entity_locks.locked_badge')}</span>}
@@ -36,6 +38,7 @@ export function EntityColumnLocks({ kind, options, testid }: { kind: EntityColum
   const [err, setErr] = useState<string | null>(null);
   const open = (locks.data?.columns ?? []).filter((c) => c.kind === kind);
   const label = (code: string) => options.find((o) => o.code === code)?.label ?? code;
+  if (locks.isError) return <QueryError error={locks.error} onRetry={() => void locks.refetch()} testid={`${testid}-error`} />;
   return (
     <section className="my-3 rounded border border-line p-3" data-testid={testid} aria-label={t('entity_locks.columns_title')}>
       <h3 className="mb-2 text-sm font-semibold">{t('entity_locks.columns_title')}</h3>
