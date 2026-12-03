@@ -10,7 +10,7 @@ import { taskErrorMessage } from '@/lib/taskErrors';
 import { useToast } from './Toast';
 
 /**
- * Contract 0.15.1504 (migration 1591): "Change Site ID". A System Admin who also holds the right sites.edit_site_code (granted to nobody by default) changes the
+ * Contract 0.15.4071 (migration 1591): "Change Site ID". A System Admin who also holds the right sites.edit_site_code (granted to nobody by default) changes the
  * Site ID of the site: a reason and a step-up (the API client runs the step-up), audited, one admin override (kind site_code_change); reversing it is a second
  * change. Records and tasks link by the site's id and are untouched. An active site holding the new Site ID answers 409 duplicate_active_site.
  */

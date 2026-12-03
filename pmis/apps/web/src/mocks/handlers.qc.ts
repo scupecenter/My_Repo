@@ -165,21 +165,6 @@ export const qcHandlers = [
     if (i < 0) return problem(404, 'not_found', 'Site not found');
     return HttpResponse.json({ site_id: id, site_code: detail(i).site_code, overall_status: 'in_progress', open_tasks: 4, open_snags: 2, registers: [{ register_key: 'procurement', name_en: 'Procurement', name_ar: 'المشتريات', count: 3 }] });
   }),
-  http.post(`${B}/sites/:id/change-code`, async ({ params, request }) => {
-    const g = guard(); if (g) return g;
-    const id = params.id as string, i = siteIndex(id);
-    if (i < 0) return problem(404, 'not_found', 'Site not found');
-    if (!isPm()) return problem(403, 'action_forbidden', 'Only a System Admin with the permission changes a Site ID.');
-    if (!stepUpValid()) return stepUp();
-    const b = (await request.json().catch(() => ({}))) as { new_code?: string; reason?: string };
-    if (!b.new_code?.trim()) return fields({ path: '/new_code', code: 'required' });
-    if (!b.reason || b.reason.trim().length < 3) return fields({ path: '/reason', code: 'required' });
-    if (!/^[A-Za-z0-9-]{3,40}$/.test(b.new_code.trim())) return fields({ path: '/new_code', code: 'invalid' });
-    const other = Array.from({ length: 40 }, (_, n) => n).map((n) => ({ n, d: n === i ? null : detail(n) })).find((x) => x.d && x.d.site_code === b.new_code!.trim());
-    if (other?.d) return problem(409, 'duplicate_active_site', 'An active site holds this Site ID', { existing_id: other.d.id, existing_code: other.d.site_code, existing_name_en: other.d.name, existing_name_ar: other.d.name_ar ?? null });
-    return HttpResponse.json({ ...detail(i), site_code: b.new_code.trim() });
-  }),
-
   // ---- Contract 0.15.6: the direct admin edit of a site and its revert (a System Admin only; reason and step-up).
   http.post(`${B}/sites/:id/admin-edits`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
@@ -201,7 +186,7 @@ export const qcHandlers = [
     return HttpResponse.json({ changed: true, override_id: edit.id, fields: Object.keys(after) });
   }),
 
-  // ---- Contract 0.15.1504: change the Site ID (System Admin + the right sites.edit_site_code; reason and step-up).
+  // ---- Contract 0.15.4071: change the Site ID (System Admin + the right sites.edit_site_code; reason and step-up).
   http.post(`${B}/sites/:id/change-code`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     const id = params.id as string;
@@ -212,6 +197,9 @@ export const qcHandlers = [
     const b = (await request.json().catch(() => ({}))) as { new_code?: string; reason?: string };
     if (!b.new_code || b.new_code.trim() === '') return fields({ path: '/new_code', code: 'required' });
     if (!b.reason || b.reason.trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!/^[A-Za-z0-9-]{3,40}$/.test(b.new_code.trim())) return fields({ path: '/new_code', code: 'invalid' });
+    const other = Array.from({ length: 40 }, (_, n) => n).map((n) => ({ n, d: n === siteIndex(id) ? null : detail(n) })).find((x) => x.d && x.d.site_code === b.new_code!.trim());
+    if (other?.d) return problem(409, 'duplicate_active_site', 'An active site holds this Site ID', { existing_id: other.d.id, existing_code: other.d.site_code, existing_name_en: other.d.name, existing_name_ar: other.d.name_ar ?? null });
     siteCodeChanges.push({ site_id: id, new_code: b.new_code.trim().toUpperCase(), reason: b.reason.trim() });
     return HttpResponse.json({ changed: true });
   }),

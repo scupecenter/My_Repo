@@ -578,8 +578,6 @@
     "invalid": "Enter exactly 4 digits.",
     "not_in_registry": "This ID is not in the staff registry.",
     "duplicate": "This ID is already linked to another account.",
-    "duplicate_active_site": "An active site has this Site ID.",
-    "duplicate_active_site_at": "An active site has this Site ID: {{code}}.",
     "unavailable": "Linking an employee ID is part of the Microsoft 365 sign-in, which is not available yet. An administrator sets your employee ID in Users & Roles.",
     "rate_limited": "Too many attempts. Wait a minute and try again."
   },
@@ -1505,7 +1503,8 @@
     "warehouse.items.edit": "Edit warehouse items",
     "users.two_factor": "Turn two-factor on or off for users",
     "views.share": "Share saved views",
-    "views.manage": "Manage everyone's shared views"
+    "views.manage": "Manage everyone's shared views",
+    "sites.edit_site_code": "Change the Site ID of a site (with a System Admin)"
   },
   "absence": {
     "title": "Absence & cover",
@@ -2534,6 +2533,8 @@
     "n_grants": "{{count}} grants"
   },
   "taskErrors": {
+    "duplicate_active_site": "An active site has this Site ID.",
+    "duplicate_active_site_at": "An active site has this Site ID: {{code}}.",
     "open_snags": "This task cannot be approved while snags are still open. Clear them first.",
     "mandatory_fields_missing": "Fill the mandatory fields first.",
     "mandatory_fields_missing_list": "Fill the mandatory fields first: {{list}}.",

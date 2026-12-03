@@ -1,6 +1,6 @@
 # Site cancellation flow: approval warning, task marker, same Site ID after cancellation
 
-Scope: SC-1, SC-2, same Site ID after cancellation, and the change-Site-ID door. One build, two migrations: 1503 (SC-1 + SC-2), 1504 (same Site ID + change Site ID). Contract history lines 0.15.1503 / 0.15.1504; line 4 stays.
+Scope: SC-1, SC-2, same Site ID after cancellation, and the change-Site-ID door. One build, two migrations: 1503 (SC-1 + SC-2), 1504 (same Site ID + change Site ID). Contract history lines 0.15.4070 / 0.15.4071; line 4 stays.
 
 ## What exists today (code check 2026-12-01)
 
@@ -42,3 +42,9 @@ No change to the merge flow, no automatic unlinking, no deletion of cancelled si
 - SC-1: the approval screen of a Cancellation shows the open-work counts of the site; a site with no open work shows an explicit empty state; EN/AR.
 - SC-2: cancelling a site marks its open tasks and removes them from the engineers' lists; withdrawing restores both without any stored state; an approved task is untouched; EN/AR.
 - Same Site ID: create over a cancelled code succeeds with the note; create over an active code still fails; restore over an active same code is refused with the warning; changing the Site ID frees the restore; the audit holds both changes; permission OFF hides the path everywhere; EN/AR.
+
+## Decision 2026-12-03 (same Site ID and Change Site ID)
+- The partial unique index, `site_admin_change_code` and the edit-Site-ID right go ahead.
+- The capability is flexible and controlled from Settings, not hard-coded: the right `sites.edit_site_code` is a delegable right listed in Settings, Delegations (EN and AR labels). It is granted to nobody by default, so the Change Site ID path is hidden everywhere until a System Admin grants it there, and it can be taken back the same way. The database door checks the grant directly, so a System Admin needs it too.
+- Where a change of behaviour exists, the default is off or neutral: no existing site, create path or restore changes until the right is granted and used.
+

@@ -82,13 +82,13 @@ export class SitesController {
     return this.sites.adminEdits(auth, id);
   }
 
-  /** Contract 0.15.1504 (migration 1591): what cancelling the site touches (SC-1, the warning on the Cancellation approval screen). */
+  /** Contract 0.15.4071 (migration 1591): what cancelling the site touches (SC-1, the warning on the Cancellation approval screen). */
   @Get(':id/cancel-impact')
   cancelImpact(@Auth() auth: AuthContext, @Param('id') id: string) {
     return this.sites.cancelImpact(auth, id);
   }
 
-  /** Contract 0.15.1504 (migration 1591): a System Admin with the right sites.edit_site_code changes the Site ID (reason and step-up). */
+  /** Contract 0.15.4071 (migration 1591): a System Admin with the right sites.edit_site_code changes the Site ID (reason and step-up). */
   @Post(':id/change-code')
   @HttpCode(200)
   async changeCode(

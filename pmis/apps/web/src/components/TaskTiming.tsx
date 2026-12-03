@@ -52,7 +52,7 @@ export function StaleBadge({ task, testid }: { task: TaskSummary; testid?: strin
   );
 }
 
-/** SC-2 (contract 0.15.1503): the site of the task is cancelled. Derived live by the API - it clears by itself when the cancellation is withdrawn. */
+/** SC-2 (contract 0.15.4070): the site of the task is cancelled. Derived live by the API - it clears by itself when the cancellation is withdrawn. */
 export function SiteCancelledBadge({ task, testid }: { task: TaskSummary; testid?: string }) {
   const { t } = useTranslation();
   if (!task.site_cancelled) return null;
