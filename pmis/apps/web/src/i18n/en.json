@@ -6776,6 +6776,11 @@
     "cw": "CW tab activities",
     "te": "TE tab activities"
   },
+  "siteComplexity": {
+    "title": "Site-complexity weighting",
+    "note": "The cross-site progress figures weigh each site by a coefficient derived from the work that applies to it (a heavier site counts more, a lighter one less). On by default. Off pins every coefficient to 1, exactly the previous behaviour. Own save, reason and audit row; a change applies from the next read of the dashboard and stored snapshots are not rewritten.",
+    "enabled": "Weigh the cross-site figures by site complexity"
+  },
   "healthBands": {
     "title": "Health index bands",
     "note": "The score from which the health index is green and the score from which it is amber. Below amber it is red. The change colours the live index from the save on; the stored weekly and month-end snapshots are not rewritten. Own save, reason and audit row.",
