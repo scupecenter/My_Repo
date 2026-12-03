@@ -1,6 +1,6 @@
 # SPI and CPI always come with a label and an explanation (part 1: SPI, labels)
 
-Ahmed (2026-11-29): an index is never a bare number. Next to the value: a short plain label and a one-line explanation.
+Rule: an index is never a bare number. Next to the value: a short plain label and a one-line explanation.
 
 - SPI = progress / planned at the date (the existing "progress vs plan index" of Project Status, not an EVM SPI). Label: above 1.05 "Ahead of plan", 0.95 to 1.05 "On plan", below 0.95 "Behind plan". Where: the Project Status counter and the S-curve card.
 - CPI uses the same component (labels "Under budget", "On budget", "Over budget") and arrives with the CPI card (stacked on #668/#671).

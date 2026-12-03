@@ -141,24 +141,17 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/data-hub/summary'],
   ['get', '/finance-hub/summary'],
   ['get', '/finance-hub/controls'],
+  ['get', '/finance-hub/orders'],
   ['get', '/finance-hub/outstanding'], // 0.15.1004 (B4)
   // Contract 0.15.673 (migration 0673): budget and cost tracking
   ['get', '/finance-hub/budget'],
   ['get', '/settings/finance-budgets'],
   ['put', '/settings/finance-budgets'],
-  ['get', '/finance-hub/orders'],
+  // Migration 1840: hourly rate per role
   ['get', '/settings/finance-rates'],
   ['put', '/settings/finance-rates'],
   ['get', '/settings/dashboard/index-texts'],
   ['put', '/settings/dashboard/index-texts'],
-  ['get', '/settings/time-tracking'],
-  ['put', '/settings/time-tracking'],
-  ['get', '/time-entries'],
-  ['post', '/time-entries'],
-  ['post', '/time-entries/start'],
-  ['post', '/time-entries/stop'],
-  ['patch', '/time-entries/:id'],
-  ['post', '/time-entries/:id/void'],
   // Migration 0592: custom registers (apps/api: custom-registers)
   ['get', '/custom-registers'],
   ['post', '/custom-registers'],
@@ -412,12 +405,15 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.12.1: work package P7 (apps/api: warehouse; migration 0053). The TE dispatch of the sites (D6), the region WL vendors (D58), the owner data still
   // missing (Q107) and the numbering service (Q106).
   ['get', '/warehouse/dispatch-status'],
+  ['get', '/warehouse/materials-flow'],
   ['get', '/warehouse/dispatch-status/:id'],
   ['get', '/warehouse/region-vendors'],
   ['put', '/warehouse/region-vendors/:id'],
   ['get', '/warehouse/reorder-limits'],
   ['put', '/warehouse/reorder-limits/:id'],
   ['get', '/warehouse/rma'],
+  ['get', '/warehouse/rma/suppliers'],
+  ['get', '/warehouse/rma/prefill'],
   ['post', '/warehouse/rma'],
   ['post', '/warehouse/rma/:id/status'],
   ['get', '/warehouse/config-gaps'],
@@ -673,6 +669,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/weekend-days'],
   ['post', '/tasks/:task_id/delay-periods/:period_id/decision'],
   ['get', '/tasks/:task_id/checklist'],
+  // Contract 0.15.1452: time tracking (ENG-12)
+  ['get', '/time/week'], ['put', '/time/entries'], ['post', '/time/week/submit'], ['post', '/time/week/decide'], ['get', '/time/team'],
   ['post', '/tasks/:task_id/checklist'],
   ['patch', '/tasks/:task_id/checklist/:item_id'],
   ['delete', '/tasks/:task_id/checklist/:item_id'],
@@ -842,6 +840,9 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/dashboard/forecast-method'],
   ['get', '/settings/dashboard/health-bands'],
   ['put', '/settings/dashboard/health-bands'],
+  ['get', '/dashboard/flow'],
+  ['get', '/settings/dashboard/flow'],
+  ['put', '/settings/dashboard/flow'],
   ['get', '/settings/change-log'],
   ['get', '/settings/goals'],
   ['put', '/settings/goals'],
@@ -852,6 +853,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/dashboard/extras'],
   // Contract 0.15.106 (apps/api: dashboard-ops): the operations sections after F13, first the procurement and materials card.
   ['get', '/dashboard/issues-trend'],
+  ['get', '/dashboard/on-air-board'],
   ['get', '/dashboard/ops'],
   // Contract 0.15.594 (migration 0886): custom metric widgets of the dashboard.
   ['get', '/settings/dashboard/custom-widgets'],

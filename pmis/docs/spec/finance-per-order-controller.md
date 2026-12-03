@@ -13,6 +13,9 @@ Contract 0.15.1066. No migration. Derived, read only.
 
 Flags: committed above budget, spent above committed, no order value. Nothing is blocked (the payment switch of the finance controls stays the only gate).
 
+## Fills the invoice and the advance
+Each row has two links, Invoice and Advance. They open the register form as a new record with the order chosen (`procurement_record_id`) and the amount still open (remaining, when above zero) in the invoice `amount` or the advance `requested_amount`; an advance opens as type Advance. The PR No., PO / WO No. and contractor then come from the order as on any invoice or advance. Nothing is saved until the person submits, and the usual rights, approvals and the payment switch apply unchanged.
+
 ## Where it shows
 Inside the Finance controls card of the Finance hub (widget `controls`, Settings > Screens > Finance hub). No new widget key, so the existing toggle hides it.
 
@@ -20,4 +23,4 @@ Inside the Finance controls card of the Finance hub (widget `controls`, Settings
 The list needs the Procurement view; each column needs its own register view and uses the region rule of that screen. A caller without Procurement gets null and no table.
 
 ## Not included
-Filling invoices and advances automatically from the order (a follow-up needing the invoice and advance forms), a per-order budget setting, currency conversion.
+A per-order budget setting, currency conversion.

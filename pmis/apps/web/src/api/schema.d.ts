@@ -6603,6 +6603,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/finance-budgets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The planned budgets (0.15.673)
+         * @description 0.15.673 (migration 0673). Needs a region of the Invoices register or Settings access. `can_edit` is true for a System Admin or an all-regions settings delegate.
+         */
+        get: operations["getFinanceBudgets"];
+        /**
+         * Save the planned budgets (reason, If-Match, audited)
+         * @description 0.15.673 (migration 0673). System Admin, or a delegate of `settings` edit for all regions. Field errors: `unknown_key`, `invalid`, `duplicate` (one line per site or contractor), `out_of_range`, `too_long`. Audited as `finance_budgets_update` with before and after.
+         */
+        put: operations["setFinanceBudgets"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/finance-rates": {
         parameters: {
             query?: never;
@@ -6612,12 +6636,12 @@ export interface paths {
         };
         /**
          * Hourly rate per role (0.15.1062)
-         * @description 0.15.1062 (migration 1057). System Admin or a delegate of `settings` view. `can_edit` is true for a System Admin or an all-regions settings delegate.
+         * @description 0.15.1062 (migration 1840). System Admin or a delegate of `settings` view. `can_edit` is true for a System Admin or an all-regions settings delegate.
          */
         get: operations["getFinanceRates"];
         /**
          * Save the hourly rates (reason, If-Match, audited)
-         * @description 0.15.1062 (migration 1057). System Admin, or a delegate of `settings` edit for all regions. Field errors: `unknown_key`, `invalid`, `duplicate` (one row per role), `out_of_range`.
+         * @description 0.15.1062 (migration 1840). System Admin, or a delegate of `settings` edit for all regions. Field errors: `unknown_key`, `invalid`, `duplicate` (one row per role), `out_of_range`.
          */
         put: operations["setFinanceRates"];
         post?: never;
@@ -6766,30 +6790,6 @@ export interface paths {
          * @description K5 (migration 0878). The eight weights are whole numbers adding up to 100 (`sum_not_100`); `adjust_bound` 5, 10, 20 or 100 (no limit); `delay_ceiling` 1-3650 days; `grace_days` 0-365 (days allowed between access and the first work start); `cost_ceiling_pct` 1-100 (delay cost as a percent of the PO value that scores 0). Audited as `company_score_config`.
          */
         put: operations["setCompanyScoreSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/finance-budgets": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The planned budgets (0.15.673)
-         * @description 0.15.673 (migration 0673). Needs a region of the Invoices register or Settings access. `can_edit` is true for a System Admin or an all-regions settings delegate.
-         */
-        get: operations["getFinanceBudgets"];
-        /**
-         * Save the planned budgets (reason, If-Match, audited)
-         * @description 0.15.673 (migration 0673). System Admin, or a delegate of `settings` edit for all regions. Field errors: `unknown_key`, `invalid`, `duplicate` (one line per site or contractor), `out_of_range`, `too_long`. Audited as `finance_budgets_update` with before and after.
-         */
-        put: operations["setFinanceBudgets"];
         post?: never;
         delete?: never;
         options?: never;
@@ -10943,6 +10943,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/time/week": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My timesheet week (0.15.1452, ENG-12)
+         * @description 0.15.1452. The signed-in person's entries for the week that starts on `start` (YYYY-MM-DD), the tasks they can log on, and the week state (`open`, `submitted`, `approved`, `returned`). 404 while Settings > Screens > Time tracking is off.
+         */
+        get: operations["getTimeWeek"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/time/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the minutes of one task and day (0.15.1452, ENG-12)
+         * @description 0.15.1452. `minutes` 0 removes the entry. 422 over the daily maximum or without a required note; 409 `week_locked` once the week is submitted or approved.
+         */
+        put: operations["putTimeEntry"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/time/week/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit the week (0.15.1452, ENG-12)
+         * @description 0.15.1452. Locks the week for the person; 422 `empty_week` with no entries. Writes an audit row.
+         */
+        post: operations["submitTimeWeek"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/time/week/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve or return a submitted week (0.15.1452, ENG-12)
+         * @description 0.15.1452. Needs approvals.approve in every region the entries touch. A return needs a note. Not for your own week. Writes an audit row.
+         */
+        post: operations["decideTimeWeek"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/time/team": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Submitted weeks of other people you may see (0.15.1452, ENG-12)
+         * @description 0.15.1452. Rows follow row level security (the grant `time.view` in the region of the entries empty without it).
+         */
+        get: operations["getTimeTeam"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/start-checklist": {
         parameters: {
             query?: never;
@@ -13151,6 +13251,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/warehouse/materials-flow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Materials flow per item, with the differences (0.15.1414)
+         * @description FINAL-H4. Per warehouse item, the BOQ quantity (Contract Quantities lines), the received, issued and returned quantities of posted movements and the installed quantity (Site Material Reconciliation register, when installed), with flags where a step exceeds the one before it beyond the match tolerance. Derived and read only. Null when the caller cannot view the Warehouse register; `boq` and `installed` are null when their register is not viewable.
+         */
+        get: operations["getMaterialsFlow"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/warehouse/dispatch-status": {
         parameters: {
             query?: never;
@@ -13283,6 +13403,46 @@ export interface paths {
          * @description The stock leaves quarantine through the existing "returned to supplier" quarantine exit (`POST /warehouse/quarantine-exits`); this records what the supplier does with it. `movement_id`, when given, must be such an exit. The number (`RMA-00001`...) is never reused.
          */
         post: operations["createWarehouseRma"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/rma/suppliers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Active supplier parties for the RMA picker (0.15.1517)
+         * @description 0.15.1517 (WH-11). Needs the warehouse view right. Active external parties of type supplier, by name (at most 500).
+         */
+        get: operations["listWarehouseRmaSuppliers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/rma/prefill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A draft supplier return from the latest returned-to-supplier exit of an item (0.15.1517)
+         * @description 0.15.1517 (WH-11). Needs the warehouse view right. `movement` is the latest quarantine exit "returned to supplier" of the item that has no RMA yet (movement id, the quantity of its line, time), or null. `supplier` and `supplier_party_id` come from the latest RMA of the item, or null. A suggestion only; nothing is written.
+         */
+        get: operations["getWarehouseRmaPrefill"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -14793,6 +14953,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboard/flow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dated Flow metrics (0.15.1379)
+         * @description Weekly sites reaching On-Air (MS6), task completions, stage cycle time from first actual start to milestone completion, and MS4 to MS6 lead time. Durations are working days. Missing and reversed pairs are excluded and counted. Same dashboard region, tab and filter path. Recorded facts, not snapshot aggregates. No stored history.
+         */
+        get: operations["getDashboardFlow"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/dashboard/flow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Flow metrics configuration (0.15.1379) */
+        get: operations["getDashboardFlowSettings"];
+        /**
+         * Save Flow metrics configuration (0.15.1379)
+         * @description Existing admin.settings edit guard, reason, version and audit helpers. Does not change pipeline defaults or motion preferences.
+         */
+        put: operations["setDashboardFlowSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dashboard/progress-curve": {
         parameters: {
             query?: never;
@@ -14827,6 +15028,26 @@ export interface paths {
          *     issues regions. Needs `dashboard.view` (403 `module_forbidden`). `available` is false (and `items` empty) when the caller has no issues region. 422 when `weeks` is outside 4 to 52.
          */
         get: operations["getIssuesTrend"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dashboard/on-air-board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The On-Air board of the regions (0.15.896)
+         * @description 0.15.896, read only, no migration. One row per region of the caller's sites view scope, ranked by the sites that reached On-Air this month, then the total On-Air, then the streak. A site is On-Air when its MS6 task is approved; the month is that of the approved date (Africa/Tripoli calendar date). `streak_months` counts the months in a row up to this month with at least one site On-Air (a running month with none does not break it until it ends); `best_streak_months` is the longest run on record. Needs `dashboard.view` (403 `module_forbidden`). `available` is false and `items` empty when the caller has no sites region.
+         */
+        get: operations["getOnAirBoard"];
         put?: never;
         post?: never;
         delete?: never;
@@ -15797,128 +16018,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/time-tracking": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The time tracking settings (0.15.830)
-         * @description Every signed-in user reads them. `can_edit` is true for a System Admin only. Time tracking is off until an admin turns it on.
-         */
-        get: operations["getTimeTrackingSettings"];
-        /**
-         * Change the time tracking settings (System Admin, reason, step-up, If-Match, audited) (0.15.830)
-         * @description System Admin only (403 `action_forbidden` otherwise). 422 for a value out of range. Saving what is already in force is 409 `invalid_transition`. Audited `time_tracking_update`.
-         */
-        put: operations["setTimeTrackingSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/time-entries": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The caller's own time entries in a period, plus a running timer (0.15.830)
-         * @description At most 100 days (422 otherwise), 1000 entries. Only the caller's own entries are ever returned.
-         */
-        get: operations["listTimeEntries"];
-        put?: never;
-        /**
-         * Add time by hand (0.15.830)
-         * @description 404 when the task is not visible to the caller. 409 `invalid_transition` while time tracking is off. 422 for a date outside the edit window or a day above the daily maximum.
-         */
-        post: operations["addTimeEntry"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/time-entries/start": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Start the timer on a task (0.15.830)
-         * @description One timer per person (409 `invalid_transition` when one is running). A person presses the button; nothing starts it.
-         */
-        post: operations["startTimeEntry"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/time-entries/stop": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Stop the running timer (0.15.830)
-         * @description The minutes are rounded up (at least 1) and never above the daily maximum. 404 when no timer is running.
-         */
-        post: operations["stopTimeEntry"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/time-entries/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Change the minutes or note of the caller's own entry (0.15.830) */
-        patch: operations["updateTimeEntry"];
-        trace?: never;
-    };
-    "/time-entries/{id}/void": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Hide the caller's own entry (never deleted) (0.15.830) */
-        post: operations["voidTimeEntry"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/plan-freezes": {
         parameters: {
             query?: never;
@@ -16744,58 +16843,6 @@ export interface components {
             data: {
                 [key: string]: components["schemas"]["RecordTemplateValue"];
             };
-        };
-        /** @description 0.15.830. One time entry of the caller. */
-        TimeEntry: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            task_id: string;
-            /** Format: date */
-            work_date: string;
-            /** Format: date-time */
-            started_at: string | null;
-            /** Format: date-time */
-            ended_at: string | null;
-            /** @description Null while the timer runs. */
-            minutes: number | null;
-            note: string;
-            /** @enum {string} */
-            source: "timer" | "manual";
-            running: boolean;
-        };
-        TimeEntryInput: {
-            /** Format: uuid */
-            task_id: string;
-            /** Format: date */
-            work_date: string;
-            minutes: number;
-            note?: string;
-        };
-        TimeEntryStartInput: {
-            /** Format: uuid */
-            task_id: string;
-            /** Format: date */
-            work_date: string;
-            note?: string;
-        };
-        /** @description 0.15.830. The setting `time.tracking` (migration 0830). */
-        TimeTrackingSettings: {
-            enabled: boolean;
-            edit_days: number;
-            max_day_minutes: number;
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-            /** @description The ETag value. */
-            version: number;
-            /** @description A System Admin only. */
-            can_edit: boolean;
-        };
-        TimeTrackingSettingsInput: components["schemas"]["WithReason"] & {
-            enabled: boolean;
-            edit_days: number;
-            max_day_minutes: number;
         };
         /** @description The setting `registers.structure_change` (0.15.403). */
         StructurePolicy: {
@@ -17791,6 +17838,8 @@ export interface components {
             total: number;
             /** @description True when more matches exist than the items returned. */
             truncated: boolean;
+            /** @description 0.15.865 (N-090): true when nothing matched exactly and the items are the typo-tolerant trigram match. */
+            fuzzy: boolean;
             items: components["schemas"]["SearchHit"][];
         };
         SearchResponse: {
@@ -17919,6 +17968,15 @@ export interface components {
             equipment_next_due?: boolean;
             equipment_interval_months?: number;
             template_tokens?: boolean;
+        };
+        /** @description 0.15.946 (UX-5): the phone layout (Settings > Screens > Interface). */
+        UiFieldFirst: {
+            /** @description A bottom tab bar on phones. */
+            tab_bar?: boolean;
+            /** @description Pull down to refresh. */
+            pull_refresh?: boolean;
+            /** @description The + shortcuts in the middle of the bar. */
+            one_hand?: boolean;
         };
         /** @description 0.15.850 (N-076): the "My day" strip (Settings > Screens > Interface). */
         UiMyDay: {
@@ -18258,7 +18316,7 @@ export interface components {
          * @enum {string}
          */
         DelegableRight: "unlock" | "skip" | "mark_na" | "accept_without_document" | "accept_without_workflow" | "reopen" | "edit_date" | "reassign" | "users.edit" | "assignments.edit" | "groups.edit" | "matrix.edit" | "roles.edit" | "profiles.edit" | "settings.edit" | "documents.edit" | "templates.edit" | "fields.edit" | "workflow.edit" | "workflow.publish" | "workflow.migrate" | "warehouse.items.edit" | "users.two_factor" | "views.share" | "views.manage";
-        /** @description 1 Tripoli, 2 Middle, 3 WM, 4 Zawia, 5 Benghazi, 6 GM, 7 Sebha. */
+        /** @description The id of a region: an integer from 1 to 99. 1 Tripoli, 2 Middle, 3 WM, 4 Zawia, 5 Benghazi, 6 GM, 7 Sebha are the seeded regions; a region added in Settings, Lists (list Regions, N-109) takes the next free id. */
         RegionId: number;
         EmployeeId: string;
         /** @enum {string} */
@@ -18494,6 +18552,33 @@ export interface components {
             /** @description 0.12.6: the newest phone change request, any status. */
             phone_change: components["schemas"]["PhoneChangeRequest"] | null;
             version: number;
+        };
+        /** @description 0.15.1414 (FINAL-H4). The materials flow per item, derived. */
+        MaterialsFlow: {
+            /** @description The BOQ column is filled (the caller can view Contract Quantities). */
+            orders_included: boolean;
+            /** @description The installed column is filled (the reconciliation register is installed and viewable). */
+            installed_included: boolean;
+            items: number;
+            flagged: number;
+            truncated: boolean;
+            rows: {
+                item_id: string;
+                item_code: string;
+                name: string;
+                name_ar: string | null;
+                unit: string | null;
+                boq: number | null;
+                /** @description BOQ quantity of the lines that name a Procurement order; null without the Contract Quantities view. */
+                ordered: number | null;
+                received: number;
+                issued: number;
+                returned: number;
+                installed: number | null;
+                /** @description Issued minus returned. */
+                on_hand_site: number;
+                flags: ("received_over_boq" | "received_over_ordered" | "received_short" | "issued_over_received" | "installed_over_issued" | "not_installed")[];
+            }[];
         };
         Me: {
             user: components["schemas"]["User"];
@@ -18890,12 +18975,14 @@ export interface components {
         };
         Region: {
             id: components["schemas"]["RegionId"];
-            /** @enum {string} */
-            code: "Tripoli" | "Middle" | "WM" | "Zawia" | "Benghazi" | "GM" | "Sebha";
+            /** @description Tripoli, Middle, WM, Zawia, Benghazi, GM, Sebha for the seeded regions; the code of a region added in Lists otherwise. */
+            code: string;
             name_en: string;
             name_ar?: string | null;
             /** @description The caller can see sites of this region in at least one module. */
             visible: boolean;
+            /** @description 0.15.841 (N-044). The sites of the region that the caller can see (shown next to each region choice in Roles, Users, Delegations and invitations). */
+            site_count?: number;
         };
         RailNode: {
             /** @description Stable milestone code. */
@@ -22325,6 +22412,8 @@ export interface components {
             ref: string;
             planned: number;
             note?: string;
+            /** @description 0.15.1061. A code of the list BudgetCategory (Settings, Lists); optional. */
+            category?: string;
         };
         FinanceBudgets: {
             currency: string;
@@ -22357,7 +22446,51 @@ export interface components {
             updated_at?: string | null;
             updated_by?: string | null;
         };
+        FinanceBudgetEquipment: {
+            entity_id: string;
+            equipment_no: string;
+            name: string;
+            /** @description Purchase cost in the budget currency; null when empty or in another currency. */
+            purchase_cost: number | null;
+            /** @description True when the purchase cost is in another currency (not converted, not in total). */
+            purchase_other_currency: boolean;
+            /** @description Sum of the current, not Cancelled invoices that name the item. */
+            invoiced: number;
+            invoices: number;
+            /** @description purchase_cost plus invoiced. */
+            total: number;
+        };
         FinanceBudgetReportLine: {
+            /** @description 0.15.1058. Party lines only: the sum of the typed values (contract_value of the Contractors register) of the active contracts of the party that are in the budget currency; null when no active contract has a value. */
+            contract_value: number | null;
+            /** @description 0.15.1062. Site lines: hours of the finished time entries on the tasks of the site (totals only, no person). null when time tracking has no table or the line is a party line. */
+            labor_hours: number | null;
+            /** @description 0.15.1062. Site lines: hours x the hourly rate of the role of each person (finance.rates), in the budget currency. Shown beside the actual cost, not added to it. */
+            labor_cost: number | null;
+            /** @description 0.15.1062. Hours of people whose role has no active rate; not priced. */
+            labor_unpriced_hours: number | null;
+            /** @description 0.15.1061. The budget category code of the line (list BudgetCategory); null when none. */
+            category: string | null;
+            /** @description 0.15.1059. Committed cost: the order value (po_value) of the approved, current, not Cancelled procurement orders of the site or the contractor or supplier, in the budget currency; null when there is none or the caller does not read the Procurement register. */
+            committed: number | null;
+            /** @description 0.15.1059. The number of order groups with a value in another currency (not converted, not in committed). */
+            committed_other_currency: number;
+            /** @description 0.15.1058. Party lines only: the number of active contracts with a value in another currency (not converted, not in contract_value). */
+            contract_other_currency: number;
+            /** @description 0.15.1056. The invoices part of the actual cost (current invoices that are not Cancelled). */
+            invoiced: number;
+            /** @description 0.15.1056. Site lines only: disbursed minus returned of the approved advances of the site, part of the actual cost; 0 for party lines and when the caller does not read the Advances register. */
+            advances: number;
+            /** @description 0.15.594, source changed in 0.15.1840. Site lines only: the weighted progress of the site in the Project Status weight tree (same engine and weights as the dashboard card, grouped by site); null for a contractor line, a site with no measured items, or a caller without dashboard rights. */
+            progress_pct: number | null;
+            /** @description 0.15.594. Earned value = planned x progress. null when progress is null. */
+            ev: number | null;
+            /** @description 0.15.594. Cost performance index = earned value / actual cost; null while nothing is spent or progress is unknown. */
+            cpi: number | null;
+            /** @description 0.15.594. Estimate at completion = planned / CPI; null when CPI is null or zero. */
+            eac: number | null;
+            /** @description 0.15.594. Variance at completion = planned minus EAC. */
+            vac: number | null;
             /** @enum {string} */
             scope: "site" | "party";
             /** Format: uuid */
@@ -22379,6 +22512,21 @@ export interface components {
             paid: number;
         };
         FinanceBudgetReport: {
+            /** @description 0.15.1060. Equipment cost: tools and equipment items with a purchase cost or a linked invoice (invoices.equipment_id), for callers who read the Tools and equipment register; empty otherwise. */
+            equipment: components["schemas"]["FinanceBudgetEquipment"][];
+            /** @description 0.15.1061. Planned, actual and paid per budget category (lines without a category are grouped under an empty code). */
+            by_category: {
+                category: string;
+                planned: number;
+                actual: number;
+                paid: number;
+            }[];
+            /** @description 0.15.1062. True when the labor cost columns are filled (time tracking exists and the caller reads the Invoices register). */
+            labor_included: boolean;
+            /** @description 0.15.1059. True when the caller reads the Procurement register, so the committed cost is shown. */
+            committed_included: boolean;
+            /** @description 0.15.1056. True when the caller also reads the Advances register, so the actual cost includes the net advances (the finance reader rule). */
+            advances_included: boolean;
             available: boolean;
             currency: string;
             lines: components["schemas"]["FinanceBudgetReportLine"][];
@@ -22723,11 +22871,11 @@ export interface components {
                 invoices: boolean;
                 quick_links: boolean;
                 templates: boolean;
-                outstanding: boolean;
                 /** @description 0.15.1065 (GR-7): the finance controls card. */
                 controls?: boolean;
                 /** @description 0.15.1062: the cost card (baseline, committed, invoiced, forecast per package). */
                 cost?: boolean;
+                outstanding: boolean;
             };
             /** @description 0.15.1062: the budget per package code of the BOQ packages list. */
             cost_budget?: {
@@ -22996,6 +23144,7 @@ export interface components {
             records: components["schemas"]["UiRecords"];
             charts: components["schemas"]["UiCharts"];
             my_day: components["schemas"]["UiMyDay"];
+            field_first: components["schemas"]["UiFieldFirst"];
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];
@@ -23019,6 +23168,7 @@ export interface components {
             records?: components["schemas"]["UiRecords"];
             charts?: components["schemas"]["UiCharts"];
             my_day?: components["schemas"]["UiMyDay"];
+            field_first?: components["schemas"]["UiFieldFirst"];
         };
         UiFeaturesSetting: {
             sections: components["schemas"]["UiFeatures"];
@@ -24482,11 +24632,6 @@ export interface components {
             driver_user_id?: string | null;
             driver_name?: string | null;
         };
-        /** @description 1077 (decX10). What closes the field-trip request door at the site now, the two switches of Settings > My Work > Daily Plan applied: `procurement` (the site has procurement records and none is approved) and `access` (no registered access permit or permit request). The site stays visible; only the request is blocked. */
-        FieldTripBlockers: {
-            procurement?: boolean;
-            access?: boolean;
-        };
         FieldTripKindStatus: {
             /** Format: uuid */
             record_id?: string;
@@ -24497,7 +24642,6 @@ export interface components {
             engineer?: string | null;
         };
         FieldTripStatus: {
-            blockers?: components["schemas"]["FieldTripBlockers"];
             vehicle?: components["schemas"]["FieldTripKindStatus"] | null;
             advance?: components["schemas"]["FieldTripKindStatus"] | null;
             letter?: components["schemas"]["FieldTripKindStatus"] | null;
@@ -24566,6 +24710,11 @@ export interface components {
             state: string;
             /** @description The advance balance; null for bookings and for a caller who may not see amounts. */
             amount: number | null;
+        };
+        /** @description 1077 (decX10). What closes the field-trip request door at the site now, the two switches of Settings > My Work > Daily Plan applied: `procurement` (the site has procurement records and none is approved) and `access` (no registered access permit or permit request). The site stays visible; only the request is blocked. */
+        FieldTripBlockers: {
+            procurement?: boolean;
+            access?: boolean;
         };
         AssignmentReadiness: {
             /** Format: uuid */
@@ -26774,6 +26923,27 @@ export interface components {
                 }[];
             })[];
         };
+        OnAirBoard: {
+            available: boolean;
+            /** Format: date */
+            as_of: string;
+            /** @description The current month, YYYY-MM. */
+            month: string;
+            items: {
+                rank: number;
+                region_id: number;
+                code: string;
+                name_en: string;
+                name_ar: string | null;
+                sites: number;
+                on_air_total: number;
+                on_air_pct: number | null;
+                this_month: number;
+                last_month: number;
+                streak_months: number;
+                best_streak_months: number;
+            }[];
+        };
         IssuesTrend: {
             available: boolean;
             weeks: number;
@@ -26939,6 +27109,43 @@ export interface components {
              * @enum {string}
              */
             source: "snapshots" | "tasks" | "tasks_reports";
+        };
+        DashboardFlowSettings: {
+            /** @default true */
+            enabled: boolean;
+            /** @default 12 */
+            weeks: number;
+            /** @default true */
+            task_series: boolean;
+            version: number;
+        };
+        FlowDuration: {
+            n: number;
+            excluded: number;
+            mean_wd: number | null;
+            median_wd: number | null;
+        };
+        DashboardFlow: {
+            enabled: boolean;
+            config: components["schemas"]["DashboardFlowSettings"];
+            /** Format: date */
+            ref_date?: string;
+            /** @enum {string} */
+            source?: "dated_facts";
+            /** @enum {string} */
+            week_start?: "monday";
+            weeks?: number;
+            throughput: {
+                /** Format: date */
+                week: string;
+                partial: boolean;
+                sites: number;
+                tasks: number;
+            }[];
+            cycle: (components["schemas"]["FlowDuration"] & {
+                code: string;
+            })[];
+            lead: components["schemas"]["FlowDuration"] | null;
         };
         /** @description 0.15.1190. Weekly points of the progress curve computed from task data. */
         ProgressCurve: {
@@ -27663,6 +27870,11 @@ export interface components {
             item_name: string;
             qty: number;
             supplier: string;
+            /**
+             * Format: uuid
+             * @description 1517: the supplier party chosen for the return, when one was.
+             */
+            supplier_party_id?: string | null;
             /** @enum {string} */
             status: "sent" | "replaced" | "credited" | "rejected" | "closed";
             reason: string;
@@ -29658,11 +29870,8 @@ export interface components {
             scope: "region" | "team";
             /** @description Required for a region update; optional for a team update (omitted = all regions). */
             region_id?: number;
-            /**
-             * @description Required for a team update.
-             * @enum {string}
-             */
-            team?: "cw" | "te";
+            /** @description Required for a team update: a code of the StatusUpdateTeam list (Settings > Registers > Lists). */
+            team?: string;
             health: components["schemas"]["StatusHealth"];
             summary: string;
         };
@@ -42879,6 +43088,61 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    getFinanceBudgets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The budgets. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceBudgetsSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setFinanceBudgets: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    budgets: components["schemas"]["FinanceBudgets"];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceBudgetsSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     getFinanceRates: {
         parameters: {
             query?: never;
@@ -43159,61 +43423,6 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
-        };
-    };
-    getFinanceBudgets: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The budgets. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FinanceBudgetsSetting"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    setFinanceBudgets: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    reason: string;
-                    budgets: components["schemas"]["FinanceBudgets"];
-                };
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FinanceBudgetsSetting"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
         };
     };
     getCompanyScoreCustomFactors: {
@@ -50422,6 +50631,172 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getTimeWeek: {
+        parameters: {
+            query: {
+                start: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The week. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    putTimeEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    task_id: string;
+                    /** Format: date */
+                    day: string;
+                    minutes: number;
+                    note?: string;
+                    billable?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The entry. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /** @description The request is not valid (problem+json with `errors`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    submitTimeWeek: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    week_start: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The week. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+            /** @description The request is not valid (problem+json with `errors`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    decideTimeWeek: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    person_id: string;
+                    /** Format: date */
+                    week_start: string;
+                    approve: boolean;
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Decided. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getTimeTeam: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The weeks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
     getStartChecklist: {
         parameters: {
             query?: never;
@@ -54426,6 +54801,28 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getMaterialsFlow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The flow. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": null | components["schemas"]["MaterialsFlow"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     listSiteDispatch: {
         parameters: {
             query?: {
@@ -54650,7 +55047,13 @@ export interface operations {
                     /** Format: uuid */
                     item_id: string;
                     qty: number;
-                    supplier: string;
+                    /** @description 1517: may be empty when `supplier_party_id` is given (then filled from the party name); one of the two is required (422 `supplier`). */
+                    supplier?: string;
+                    /**
+                     * Format: uuid
+                     * @description 1517 (WH-11): an active supplier party (422 `unknown_supplier` otherwise).
+                     */
+                    supplier_party_id?: string | null;
                     reason: string;
                     /** Format: uuid */
                     movement_id?: string | null;
@@ -54668,6 +55071,69 @@ export interface operations {
                 content: {
                     "application/json": {
                         [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listWarehouseRmaSuppliers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Suppliers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getWarehouseRmaPrefill: {
+        parameters: {
+            query: {
+                item_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The draft. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        movement: {
+                            /** Format: uuid */
+                            movement_id: string;
+                            qty: number;
+                            at: string;
+                        } | null;
+                        supplier: string | null;
+                        /** Format: uuid */
+                        supplier_party_id: string | null;
                     };
                 };
             };
@@ -57368,7 +57834,7 @@ export interface operations {
             query?: {
                 scope?: "region" | "team";
                 region_id?: number;
-                team?: "cw" | "te";
+                team?: string;
                 week_start?: string;
                 limit?: components["parameters"]["Limit"];
                 /** @description Opaque cursor from `page.next_cursor`. */
@@ -57672,6 +58138,100 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    getDashboardFlow: {
+        parameters: {
+            query?: {
+                /** @description 0.15.45: a `FilterTree` as one JSON string (at most 8000 characters), compiled against the screen `dashboard` of `GET /saved-views/filter-fields` (the `sites` fields) and evaluated on the sites the caller may see; it only narrows (the caller's `dashboard.view` regions and every other filter still apply). Needs `sites.view` (403 `module_forbidden`). 422 `validation_failed` with `unknown_field` (also for a field hidden from the caller), `invalid_operator`, `invalid_value`, `too_deep` or `too_many`. */
+                filter?: components["parameters"]["DashboardFilterTree"];
+                /** @description 0.15.368: keep only the sites of these project phases (values of `sites.project_phase`, from `filters.phases` of `GET /dashboard`), comma-separated, 1 to 24 distinct values of 1 to 60 characters (422 `validation_failed` otherwise). It only narrows, like the filter tree: the caller's regions, row security and every other filter still apply, and a section row that belongs to no site counts only when no phase filter is given. */
+                project_phase?: components["parameters"]["DashboardProjectPhase"];
+                ref_date?: string;
+                region_id?: number;
+                cluster_code?: string;
+                scenario?: string;
+                stream?: string;
+                view?: string;
+                exclude_overrides?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Metrics and active configuration. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardFlow"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDashboardFlowSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Configuration, ETag is version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardFlowSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setDashboardFlowSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    weeks: number;
+                    task_series: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved configuration, ETag is version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardFlowSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getProgressCurve: {
         parameters: {
             query?: {
@@ -57721,6 +58281,28 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getOnAirBoard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The board. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnAirBoard"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getDashboardOps: {
@@ -59337,231 +59919,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
-        };
-    };
-    getTimeTrackingSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The settings. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TimeTrackingSettings"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    setTimeTrackingSettings: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TimeTrackingSettingsInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TimeTrackingSettings"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    listTimeEntries: {
-        parameters: {
-            query: {
-                from: string;
-                to: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Entries, newest first. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: components["schemas"]["TimeEntry"][];
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    addTimeEntry: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TimeEntryInput"];
-            };
-        };
-        responses: {
-            /** @description The entry. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TimeEntry"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    startTimeEntry: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TimeEntryStartInput"];
-            };
-        };
-        responses: {
-            /** @description The running entry. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TimeEntry"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    stopTimeEntry: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    note?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The finished entry. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TimeEntry"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    updateTimeEntry: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    minutes: number;
-                    note?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The entry. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TimeEntry"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    voidTimeEntry: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The hidden entry. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TimeEntry"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
         };
     };
     listPlanFreezes: {

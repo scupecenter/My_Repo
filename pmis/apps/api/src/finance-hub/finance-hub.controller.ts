@@ -1,6 +1,7 @@
 import { FinanceOrdersService } from './finance-orders.service';
 import { Controller, Get } from '@nestjs/common';
 import { FinanceControlsService } from './finance-controls.service';
+import { FinanceOrdersService } from './finance-orders.service';
 import { FinanceHubService } from './finance-hub.service';
 
 /** The Finance hub landing page: read-only summary cards over the financial_advances and invoices registers. Read only. */
@@ -12,6 +13,12 @@ export class FinanceHubController {
   @Get('controls')
   financeControls() {
     return this.controls.controls();
+  }
+
+  /** FINAL-H1: budget, committed, invoiced and advances per order, derived and read only. */
+  @Get('orders')
+  financeOrders() {
+    return this.orders.orders();
   }
 
   @Get('summary')

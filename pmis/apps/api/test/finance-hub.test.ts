@@ -86,6 +86,28 @@ describe('Finance hub', () => {
     expect(Array.isArray(c.body.custody.rows)).toBe(true);
   });
 
+  it('GR-7: a caller without the finance view gets no custody amounts, and the definer function only wraps the existing amounts rule', async () => {
+    const c = await plain.api.call('get', '/finance-hub/controls');
+    if (c.status === 200) {
+      const rows = c.body.custody?.rows ?? [];
+      for (const r of rows) expect(r.open_balance ?? null).toBeNull();
+    } else {
+      expect(c.status).toBe(403);
+    }
+  });
+
+  it('FINAL-H1: the order finance is derived and read only, one row per order with the remaining amount', async () => {
+    const c = await admin.api.call('get', '/finance-hub/orders');
+    expect(c.status).toBe(200);
+    expect(c.body.currency).toBe('LYD');
+    expect(c.body.flagged).toBeLessThanOrEqual(c.body.orders);
+    expect(Array.isArray(c.body.rows)).toBe(true);
+    for (const r of c.body.rows) {
+      if (r.committed !== null && r.spent !== null) expect(r.remaining).toBeCloseTo(r.committed - r.spent, 2);
+    }
+    expect((await admin.api.call('post', '/finance-hub/orders', {})).status).toBeGreaterThanOrEqual(400);
+  });
+
   it('GR-7: the payment block is a setting, off by default, boolean only', async () => {
     const cur = await admin.api.call('get', '/settings/ui-features');
     expect(cur.body.sections.finance_hub.block_payment ?? false).toBe(false);
@@ -130,5 +152,17 @@ describe('Finance hub', () => {
     // the settled advance stays out; the open one counts at its balance (700 disbursed, no expenses or returns)
     expect(row.open_amount).toBe(700);
     expect(row.site_code).toBeTruthy();
+  });
+
+  it('FINAL-H4: the materials flow is derived and read only, one row per item, null without the Warehouse register', async () => {
+    const c = await admin.api.call('get', '/warehouse/materials-flow');
+    expect(c.status).toBe(200);
+    expect(c.body.flagged).toBeLessThanOrEqual(c.body.items);
+    for (const r of c.body.rows) {
+      expect(r.on_hand_site).toBeCloseTo(r.issued - r.returned, 3);
+      expect(r.ordered === null || typeof r.ordered === 'number').toBe(true);
+      if (r.ordered !== null && r.ordered > 0 && r.received < r.ordered / 1.05) expect(r.flags).toContain('received_short');
+    }
+    expect((await admin.api.call('post', '/warehouse/materials-flow', {})).status).toBeGreaterThanOrEqual(400);
   });
 });

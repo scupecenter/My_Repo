@@ -26,6 +26,7 @@ export class FinanceBudgetController {
     res.setHeader('ETag', etagHeader(r.version));
     return r;
   }
+
   @Get('settings/finance-rates')
   async getRates(@Res({ passthrough: true }) res: Response) {
     const r = await this.svc.getRates();
@@ -38,4 +39,5 @@ export class FinanceBudgetController {
     const r = await this.svc.putRates(ifMatch, body);
     res.setHeader('ETag', etagHeader(r.version));
     return r;
-  }}
+  }
+}
