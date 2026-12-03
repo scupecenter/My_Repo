@@ -66,4 +66,20 @@ describe('jobs_overview (3925)', () => {
     expect(mine.some((r) => r.kind === 'job_run')).toBe(false);
     await db.query('ROLLBACK');
   });
+
+  it('maps a failed run to failed with its error, and a data reset shows only id, status and times (no reason)', async () => {
+    await db.query('BEGIN');
+    await db.query(`INSERT INTO job_runs (name, outcome, rows, error) VALUES ('u06_fail', 'failed', 0, 'boom')`);
+    await db.query(`INSERT INTO data_reset_requests (database_name, requested_by, requested_session, request_reason, expires_at) VALUES (current_database(), $1, gen_random_uuid(), 'u06 secret reason', now() + interval '1 hour')`, [userId]);
+    await beginAs(db, adminId);
+    const res = await db.query(`SELECT kind, status, error, label FROM jobs_overview(NULL, 200, true)`);
+    expect(res.fields.map((f) => f.name)).not.toContain('request_reason');
+    const rows = res.rows as { kind: string; status: string; error: string | null; label: string | null }[];
+    expect(rows.find((r) => r.kind === 'job_run' && r.label === 'u06_fail')).toMatchObject({ status: 'failed', error: 'boom' });
+    expect(rows.find((r) => r.kind === 'data_reset')?.status).toBe('queued');
+    expect(JSON.stringify(rows)).not.toContain('u06 secret reason');
+    await beginAs(db, userId);
+    expect((await db.query(`SELECT 1 FROM jobs_overview(ARRAY['data_reset'], 50, true)`)).rows).toHaveLength(0);
+    await db.query('ROLLBACK');
+  });
 });
