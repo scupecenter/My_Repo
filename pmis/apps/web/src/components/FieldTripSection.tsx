@@ -8,6 +8,7 @@ import { DateInput } from './DateInput';
 import { PeoplePicker } from './PeoplePicker';
 import { useToast } from './Toast';
 import { TripLetterSheet } from './TripLetterSheet';
+import { Combobox } from '@/components/Combobox';
 
 const REASONS: TripReason[] = ['installation', 'handover', 'inspection', 'warranty', 'surprise', 'theft', 'other'];
 
@@ -96,10 +97,9 @@ export function FieldTripSection({ siteId, taskId, taskCode, engineer, fromDate,
           <div className="flex flex-wrap items-center gap-2">
             <DateInput value={from} onChange={(e) => setFrom(e.target.value)} aria-label={t('trip.from')} />
             <DateInput value={to} onChange={(e) => setTo(e.target.value)} aria-label={t('trip.to')} />
-            <select className="input w-auto" data-testid="trip-reason" aria-label={t('trip.reason')} value={why} onChange={(e) => setWhy(e.target.value as TripReason)}>
-              <option value="">{t('trip.reason_pick')}</option>
-              {REASONS.map((r) => <option key={r} value={r}>{t(`trip.reason_${r}`)}</option>)}
-            </select>
+            <Combobox testid="trip-reason" label={t('trip.reason')} placeholder={t('trip.reason_pick')} emptyText={t('picker.none')} value={why}
+
+                options={[{ id: '', label: t('trip.reason_pick') }, ...REASONS.map((r) => ({ id: r, label: `${t(`trip.reason_${r}`)}` }))]} onChange={(id) => setWhy(id as TripReason)} />
           </div>
           <input className="input" data-testid="trip-note" aria-label={t('trip.note')} placeholder={t('trip.note')} value={note} onChange={(e) => setNote(e.target.value)} />
           <div className="flex flex-wrap items-center gap-2">

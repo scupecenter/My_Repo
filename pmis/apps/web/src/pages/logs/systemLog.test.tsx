@@ -73,7 +73,8 @@ describe('System Log: the page', () => {
     const u = userEvent.setup();
     renderApp(<SystemLog />);
     await waitFor(() => expect(rows().length).toBe(6));
-    await u.selectOptions(screen.getByTestId('syslog-level'), 'error');
+    await u.click(screen.getByTestId('syslog-level'));
+    await u.click(await screen.findByTestId(`syslog-level-opt-error`));
     await waitFor(() => expect(rows().map((r) => r.getAttribute('data-testid'))).toEqual(['syslog-table-row-80', 'syslog-table-row-76']));
     expect(screen.getByTestId('chip-level')).toHaveTextContent('Error');
     await u.click(screen.getByTestId('chip-remove-level'));

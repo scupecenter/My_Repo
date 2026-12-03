@@ -46,8 +46,9 @@ describe('Compare with on tables and lists (DB-P10b)', () => {
     const e = earlier();
     page();
     await screen.findByTestId('dash-kpi-progress');
-    await userEvent.selectOptions(screen.getByTestId('dash-compare'), 'week');
-    await waitFor(() => expect(screen.getByTestId('dash-compare')).toHaveValue('week'));
+    await userEvent.click(screen.getByTestId('dash-compare'));
+    await userEvent.click(await screen.findByTestId(`dash-compare-opt-week`));
+    await waitFor(() => expect(screen.getByTestId('dash-compare')).toHaveValue('Last week'));
     expect(screen.queryByTestId(`dash-region-${e.first.region_id}-sites-change`)).toBeNull();
     expect(screen.queryByTestId('dash-sla-late-change')).toBeNull();
     expect(screen.queryByTestId('dash-delay-total-change')).toBeNull();
@@ -59,7 +60,8 @@ describe('Compare with on tables and lists (DB-P10b)', () => {
     const e = earlier();
     page();
     await screen.findByTestId('dash-kpi-progress');
-    await userEvent.selectOptions(screen.getByTestId('dash-compare'), 'week');
+    await userEvent.click(screen.getByTestId('dash-compare'));
+    await userEvent.click(await screen.findByTestId(`dash-compare-opt-week`));
     expect(await screen.findByTestId(`dash-region-${e.first.region_id}-sites-change`)).toHaveTextContent('+4 vs last week');
     expect(screen.getByTestId(`dash-region-${e.first.region_id}-late-change`)).toHaveTextContent('-2 vs last week');
     expect(screen.getByTestId(`dash-stream-${e.stream.code}-done-change`)).toHaveTextContent('+5 vs last week');
@@ -81,7 +83,8 @@ describe('Compare with on tables and lists (DB-P10b)', () => {
     await setOpt(true);
     page();
     await screen.findByTestId('dash-kpi-progress');
-    await userEvent.selectOptions(screen.getByTestId('dash-compare'), 'week');
+    await userEvent.click(screen.getByTestId('dash-compare'));
+    await userEvent.click(await screen.findByTestId(`dash-compare-opt-week`));
     expect(await screen.findByTestId('dash-map-hold-change')).toHaveTextContent('+3 vs last week');
     await setOpt(false);
   }, 30_000);

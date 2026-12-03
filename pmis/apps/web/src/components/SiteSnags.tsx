@@ -14,6 +14,7 @@ import { RejectDialog } from './RejectDialog';
 import { useTablePrefs } from './TableKit';
 import { displayAttrs, ExportCsvButton, SearchBox, TableCount, TableToolbar } from './TableStandard';
 import { useToast } from './Toast';
+import { Combobox } from '@/components/Combobox';
 
 const STATE_TONE: Record<string, string> = { open: 'bg-lateBg text-lateInk', fix_submitted: 'bg-openBg text-openInk', in_review: 'bg-waitBg text-waitInk', closed: 'bg-doneBg text-doneInk', cancelled: 'bg-lockBg text-lockInk' };
 const MB = 1024 * 1024;
@@ -186,10 +187,9 @@ function RaiseForm({ siteId, onDone }: { siteId: string; onDone: () => void }) {
           </select>
         </label>
         <label className="text-sm">{t('snags.severity')}
-          <select className="input mt-1" data-testid="snag-raise-severity" value={severity} onChange={(e) => setSeverity(e.target.value)}>
-            <option value="">{t('snags.severity_choose')}</option>
-            {activeSev.map((x) => <option key={x.code} value={x.code}>{(i18n.language === 'ar' && x.name_ar) || x.name_en}</option>)}
-          </select>
+          <Combobox testid="snag-raise-severity" label={t('snags.severity_choose')} placeholder={t('snags.severity_choose')} emptyText={t('picker.none')} value={severity}
+
+              options={[{ id: '', label: t('snags.severity_choose') }, ...activeSev.map((x) => ({ id: x.code, label: (i18n.language === 'ar' && x.name_ar) || x.name_en }))]} onChange={(id) => setSeverity(id)} />
         </label>
         <label className="text-sm">{t('snags.title')}
           <span className="mt-1 flex items-center gap-1">

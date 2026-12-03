@@ -128,7 +128,8 @@ describe('Warehouse movements and stock', () => {
     const u = userEvent.setup();
     await u.click(await screen.findByTestId('wh-tab-movements'));
     await screen.findByTestId('wh-mv-DN-2026-0099');
-    await u.selectOptions(screen.getByTestId('wh-filter-status'), 'posted');
+    await u.click(screen.getByTestId('wh-filter-status'));
+    await u.click(await screen.findByTestId(`wh-filter-status-opt-posted`));
     await waitFor(() => expect(screen.queryByTestId('wh-mv-DN-2026-0101')).not.toBeInTheDocument());
     expect(within(screen.getByTestId('wh-mv-DN-2026-0099')).getByRole('link')).toHaveAttribute('href', expect.stringContaining('/registers/warehouse?record='));
   });

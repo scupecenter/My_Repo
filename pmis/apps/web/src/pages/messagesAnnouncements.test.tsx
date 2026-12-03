@@ -264,9 +264,11 @@ describe('announcements (sender)', () => {
     expect(screen.getByTestId('ann-stat-disagree')).toHaveTextContent('1');
     expect(await screen.findByTestId('ann-resp-note-1306')).toHaveTextContent('night shift');
     expect(screen.getByTestId('ann-resp-decision-1204')).toHaveTextContent('Pending');
-    await u.selectOptions(screen.getByTestId('ann-filter'), 'pending');
+    await u.click(screen.getByTestId('ann-filter'));
+    await u.click(await screen.findByTestId(`ann-filter-opt-pending`));
     await waitFor(() => expect(screen.getAllByTestId(/^ann-resp-\d{4}$/)).toHaveLength(2));
-    await u.selectOptions(screen.getByTestId('ann-filter'), 'disagree');
+    await u.click(screen.getByTestId('ann-filter'));
+    await u.click(await screen.findByTestId(`ann-filter-opt-disagree`));
     await waitFor(() => expect(screen.getAllByTestId(/^ann-resp-\d{4}$/)).toHaveLength(1));
     await u.click(screen.getByTestId('ann-export'));
     await waitFor(() => expect(screen.getByTestId('toast')).toHaveTextContent('announcement-99000000-responses.csv'));

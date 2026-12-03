@@ -8,6 +8,7 @@ import { useToast } from './Toast';
 import { pin, rowPad } from './TableKit';
 import { useTableDisplayDefaults } from '@/api/display';
 import { DateInput } from '@/components/DateInput';
+import { Combobox } from '@/components/Combobox';
 
 /** Status colour, icon and label of a grid cell: the icon carries the meaning too, so the colour is never the only cue. */
 const LOOK: Record<GridStatus, { tone: string; Icon: typeof Circle }> = {
@@ -70,10 +71,9 @@ export function DocumentsGrid() {
           <textarea className="input mt-1 h-16 w-full font-mono" data-testid="docs-grid-paste" value={paste} onChange={(e) => setPaste(e.target.value)} />
           <span className="text-xs text-mute">{t('docsGrid.paste_hint')}</span></label>
         <label className="text-sm">{t('docsGrid.status')}
-          <select className="input mt-1" data-testid="docs-grid-status" value={status} onChange={(e) => setStatus(e.target.value as GridStatus | '')}>
-            <option value="">{t('docsGrid.all_statuses')}</option>
-            {GRID_STATUSES.map((s) => <option key={s} value={s}>{label(s)}</option>)}
-          </select></label>
+          <Combobox testid="docs-grid-status" label={t('docsGrid.all_statuses')} placeholder={t('docsGrid.all_statuses')} emptyText={t('picker.none')} value={status}
+
+              options={[{ id: '', label: t('docsGrid.all_statuses') }, ...GRID_STATUSES.map((s) => ({ id: s, label: label(s) }))]} onChange={(id) => setStatus(id as GridStatus | '')} /></label>
         <label className="text-sm">{t('docsGrid.from')}<DateInput className="input mt-1" data-testid="docs-grid-from" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
         <label className="text-sm">{t('docsGrid.to')}<DateInput className="input mt-1" data-testid="docs-grid-to" value={to} onChange={(e) => setTo(e.target.value)} /></label>
       </div>

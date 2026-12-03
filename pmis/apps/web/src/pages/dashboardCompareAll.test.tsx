@@ -32,7 +32,8 @@ describe('Compare with on every headline card (DB-P10)', () => {
     earlier();
     page();
     await screen.findByTestId('dash-kpi-progress');
-    await userEvent.selectOptions(screen.getByTestId('dash-compare'), 'week');
+    await userEvent.click(screen.getByTestId('dash-compare'));
+    await userEvent.click(await screen.findByTestId(`dash-compare-opt-week`));
     await waitFor(() => expect(screen.queryByTestId('dash-sites-total-change')).toBeNull());
   }, 30_000);
 
@@ -42,7 +43,8 @@ describe('Compare with on every headline card (DB-P10)', () => {
     earlier();
     page();
     await screen.findByTestId('dash-kpi-progress');
-    await userEvent.selectOptions(screen.getByTestId('dash-compare'), 'week');
+    await userEvent.click(screen.getByTestId('dash-compare'));
+    await userEvent.click(await screen.findByTestId(`dash-compare-opt-week`));
     expect(await screen.findByTestId('dash-sites-total-change')).toHaveTextContent('+3 vs last week');
   }, 30_000);
 });

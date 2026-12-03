@@ -233,10 +233,12 @@ describe('Dashboard', () => {
     page();
     await screen.findByTestId('dash-kpi-progress');
     expect(screen.queryByTestId('dash-status-change-completed')).toBeNull();
-    await userEvent.selectOptions(screen.getByTestId('dash-compare'), 'week');
+    await userEvent.click(screen.getByTestId('dash-compare'));
+    await userEvent.click(await screen.findByTestId(`dash-compare-opt-week`));
     expect(await screen.findByTestId('dash-status-change-completed')).toHaveTextContent('+2 vs last week');
     expect(seen.length).toBeGreaterThan(0);
-    await userEvent.selectOptions(screen.getByTestId('dash-compare'), '');
+    await userEvent.click(screen.getByTestId('dash-compare'));
+    await userEvent.click(await screen.findByTestId(`dash-compare-opt-`));
     await waitFor(() => expect(screen.queryByTestId('dash-status-change-completed')).toBeNull());
     await userEvent.click(screen.getByTestId('dash-bar-sticky'));
     expect(screen.getByTestId('dash-filters')).toHaveAttribute('data-sticky', 'true');

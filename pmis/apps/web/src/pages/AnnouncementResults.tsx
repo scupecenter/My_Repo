@@ -7,6 +7,7 @@ import { errText } from '@/components/FormDialog';
 import { PersonTag } from '@/components/PersonTag';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
+import { Combobox } from '@/components/Combobox';
 
 const TONE: Record<string, string> = { agree: 'bg-doneBg text-doneInk', disagree: 'bg-lateBg text-lateInk', pending: 'bg-waitBg text-waitInk' };
 
@@ -49,10 +50,9 @@ export function AnnouncementResults() {
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-2 text-sm font-semibold">{t('ann.decision')}
-          <select className="input w-auto font-normal" data-testid="ann-filter" value={decision} onChange={(e) => setDecision(e.target.value)}>
-            <option value="">{t('ann.all')}</option>
-            {(['agree', 'disagree', 'pending'] as const).map((k) => <option key={k} value={k}>{t(`ann.dec_${k}`)}</option>)}
-          </select></label>
+          <Combobox testid="ann-filter" label={t('ann.all')} placeholder={t('ann.all')} emptyText={t('picker.none')} value={decision}
+
+              options={[{ id: '', label: t('ann.all') }, ...(['agree', 'disagree', 'pending'] as const).map((k) => ({ id: k, label: `${t(`ann.dec_${k}`)}` }))]} onChange={(id) => setDecision(id)} /></label>
         <span className="flex-1" />
         <button className="btn" data-testid="ann-export" disabled={busy} onClick={() => { setBusy(true); exportAnnouncement(id).then((n) => toast(t('ann.exported', { name: n })), (e) => toast(errText(e, t), 'err')).finally(() => setBusy(false)); }}><Download size={16} />{t('ann.export')}</button>
       </div>

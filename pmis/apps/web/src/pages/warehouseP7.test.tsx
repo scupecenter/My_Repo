@@ -45,7 +45,8 @@ describe('P7 in the Warehouse screen', () => {
     const u = userEvent.setup();
     await u.click(await screen.findByTestId('wh-tab-dispatch'));
     await screen.findByTestId(`wh-dispatch-${siteMeta(0).code}`);
-    await u.selectOptions(screen.getByTestId('wh-dispatch-filter'), 'short');
+    await u.click(screen.getByTestId('wh-dispatch-filter'));
+    await u.click(await screen.findByTestId(`wh-dispatch-filter-opt-short`));
     await waitFor(() => expect(screen.queryByTestId(`wh-dispatch-${siteMeta(0).code}`)).not.toBeInTheDocument());
     expect(screen.getByTestId(`wh-dispatch-${siteMeta(1).code}`)).toBeInTheDocument();
   });

@@ -48,7 +48,8 @@ describe('Master import and comparison (Q1, Q211)', () => {
       exported = new URL(request.url).search;
       return new HttpResponse(new Uint8Array([1]), { headers: { 'Content-Disposition': 'attachment; filename="r.xlsx"' } });
     }));
-    await u.selectOptions(screen.getByTestId('mi-filter-kind'), 'exception');
+    await u.click(screen.getByTestId('mi-filter-kind'));
+    await u.click(await screen.findByTestId(`mi-filter-kind-opt-exception`));
     await waitFor(() => expect(screen.queryByTestId('mi-diff-diff-1-run-2')).not.toBeInTheDocument());
     await u.click(screen.getByTestId('mi-export'));
     await waitFor(() => expect(exported).toContain('kind=exception'));
