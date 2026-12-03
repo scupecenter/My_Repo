@@ -1,5 +1,6 @@
 import { ApiError, api } from '@/api/client';
 import { groupOf, SNAG_KINDS, type FieldAction, type FieldStore } from './fieldOutbox';
+import { sendSnagSubmit } from './fieldSnagStatus';
 
 /**
  * Sends the queue of Field mode in order (contract 0.15.340). The rules, in one place:
@@ -102,12 +103,7 @@ export const apiSender: Sender = async (a) => {
       await api.post(`/snags/${a.snagId}/photos`, { body: f, idempotencyKey: a.id });
       return { kind: 'ok' };
     }
-    const snag = await api.get<{ state: string; version: number }>(`/snags/${a.snagId}`);
-    if (snag.state === 'in_review' || snag.state === 'closed') return { kind: 'skip', note: snag.state };
-    if (snag.state === 'cancelled') return { kind: 'refused', reason: 'already_changed', message: snag.state };
-    if (snag.state !== 'fix_submitted') return { kind: 'refused', reason: 'photos_missing', message: snag.state };
-    await api.post(`/snags/${a.snagId}/submit`, { version: snag.version, idempotencyKey: a.id });
-    return { kind: 'ok' };
+    return await sendSnagSubmit(a);
   } catch (e) {
     if (e instanceof ApiError) {
       if (e.status === 401) return { kind: 'auth' };
