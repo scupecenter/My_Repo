@@ -20,4 +20,4 @@ The first holder of a task is not chosen by a person: the engine takes it from t
 No migration, table, permission key, policy, role or grant. API: `training-check.ts` (shared helper), optional `training_ack` on three request bodies, openapi 0.15.2002, schema.d.ts, EN/AR string `matrix.publish_anyway`.
 
 ## Tests
-API: bulk-assign test in `assignments.test.ts` (none until saved, 409, dry run, ack, block 422, setting restored). Matrix and copy paths use the same helper and are not separately tested. Nothing was run locally; CI is the gate.
+API: bulk-assign test in `assignments.test.ts` (none until saved, 409, dry run, ack, block 422, setting restored). Copy and Matrix paths use the same helper and have their own tests (assignments.test.ts, matrix.test.ts). Nothing was run locally; CI is the gate.

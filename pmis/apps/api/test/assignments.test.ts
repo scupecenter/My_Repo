@@ -544,3 +544,27 @@ describe('G-8 (b): the training check on bulk-assign', () => {
     }
   });
 });
+
+describe('G-8 (b): the training check on assignment copy', () => {
+  it('warns (409 training_warning) on a real copy once the check is saved, never on a preview, and goes on with training_ack', async () => {
+    const s = await setup();
+    try {
+      const from = await makeUser(db, { assigned: false });
+      await s.api.call('post', '/assignments/bulk-assign', assignBody(s, [from]));
+      const saved = await s.api.call('put', '/settings/training-assignment', { reason: 'turn the check on', warn: true, block: false, required_types: ['Induction'] }, { 'If-Match': '"0"' });
+      expect([200, 204]).toContain(saved.status);
+      const target = await pending();
+      const body = { from_user_id: from.id, to_user_ids: [target.id], mode: 'add', reason: 'copy with the check' };
+      expect((await s.api.call('post', '/assignments/copy', { ...body, dry_run: true })).status).toBe(200);
+      const warned = await s.api.call('post', '/assignments/copy', { ...body, dry_run: false });
+      expect(warned.status).toBe(409);
+      expect(warned.body.code).toBe('training_warning');
+      expect(await count('SELECT count(*) AS n FROM user_role_assignments WHERE user_id = $1', [target.id])).toBe(0);
+      const acked = await s.api.call('post', '/assignments/copy', { ...body, dry_run: false, training_ack: true });
+      expect(acked.status).toBe(200);
+      expect(await count('SELECT count(*) AS n FROM user_role_assignments WHERE user_id = $1', [target.id])).toBeGreaterThan(0);
+    } finally {
+      await db.query("UPDATE settings SET updated_by = NULL, value = '{\"warn\": true, \"block\": false, \"required_types\": [\"Induction\"]}'::jsonb WHERE key = 'training.assignment'");
+    }
+  });
+});
