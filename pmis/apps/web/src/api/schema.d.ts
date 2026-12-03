@@ -17730,9 +17730,10 @@ export interface components {
             /** @description How far back "followed sites changed" reaches (1 to 30 days). */
             change_days?: number;
         };
-        /** @description DI-14 (migration 2002): the batch undo switch (Settings > Screens > Interface). Off hides the Undo action on the import batch screen; the door itself is unchanged. */
+        /** @description DI-14 (migration 1853): the batch undo switch (Settings > Screens > Interface). Off hides the Undo action on the import batch screen; the door itself is unchanged. */
         UiImportUndo: {
             enabled?: boolean;
+        };
         /** @description 0.15.851 (N-101): one pass of a posted warehouse document through the gate of its site. */
         GateLogEntry: {
             /** Format: uuid */
@@ -52735,7 +52736,10 @@ export interface operations {
     undoImportBatch: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
             path: {
                 /** @description Import batch. */
                 batch_id: components["parameters"]["BatchId"];
@@ -52751,21 +52755,11 @@ export interface operations {
             /** @description Undone through the existing record doors; `outcome` lists what was voided, corrected and held. */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        /** Format: uuid */
-                        batch_id: string;
-                        discarded: boolean;
-                        voided: number;
-                        restore_submitted: number;
-                        left: {
-                            row_no: number;
-                            sheet: string;
-                            reason: string;
-                        }[];
-                    };
+                    "application/json": components["schemas"]["ImportBatch"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -52774,6 +52768,7 @@ export interface operations {
             409: components["responses"]["Conflict"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     undoImportBatchRun: {
