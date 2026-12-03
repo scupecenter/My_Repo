@@ -10328,8 +10328,6 @@
     "auto_snag_note": "The snag is raised by the internal System actor, and the audit log names System with the reason \"automatic, rule\" and the rule code. Nothing is written to the record.",
     "kind_link_conflict": "Closed record with an open linked record",
     "kind_link_conflict_help": "Fires weekly for every declared register link that has at least the minimum number of approved records whose linked record in the target register is still open (neither approved nor voided). Leave register and field empty to check every link. Only a notification is sent; no record is changed. Placeholders: {{register}}, {{field}}, {{target}}, {{count}}.",
-    "kind_link_orphans": "Links leave records dangling",
-    "kind_link_orphans_help": "Fires weekly for every declared register link that has at least the minimum rows (1 when empty) holding an id which is no current record of the target. Leave the register and field empty to check every link. Placeholders: {{register}}, {{field}}, {{target}}, {{count}}.",
     "kind_sla_breach": "A party is late on its snags (SLA breach)",
     "kind_sla_breach_help": "Fires weekly for every active contractor or supplier that has at least the minimum number of snags past their target date and at least the minimum days late in all (the same rule as the contractor performance view). Leave the party type empty for all. Placeholders: {{party}}, {{type}}, {{snags}}, {{days}}. No amount is ever in the text.",
     "party_type": "Party type",
