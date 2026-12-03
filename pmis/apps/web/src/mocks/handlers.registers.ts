@@ -520,8 +520,8 @@ export const registerHandlers = [
   http.get(`${B}/finance-hub/budget`, () => HttpResponse.json({
     available: true, currency: 'LYD',
     lines: [
-      { scope: 'site', ref: '00000000-0000-4000-8000-000000000a01', label: 'TRP-001 Tripoli Central', note: null, planned: 100000, actual: 82500, paid: 40000, open: 42500, variance: 17500, used_pct: 82.5, invoices: 4, over: false },
-      { scope: 'party', ref: '00000000-0000-4000-8000-000000000b01', label: 'Al Noor Contracting', note: null, planned: 50000, actual: 61000, paid: 61000, open: 0, variance: -11000, used_pct: 122, invoices: 3, over: true },
+      { scope: 'site', ref: '00000000-0000-4000-8000-000000000a01', label: 'TRP-001 Tripoli Central', note: null, planned: 100000, actual: 82500, paid: 40000, open: 42500, variance: 17500, used_pct: 82.5, invoices: 4, over: false, progress_pct: 60, ev: 60000, cpi: 0.73, eac: 136986.3, vac: -36986.3 },
+      { scope: 'party', ref: '00000000-0000-4000-8000-000000000b01', label: 'Al Noor Contracting', note: null, planned: 50000, actual: 61000, paid: 61000, open: 0, variance: -11000, used_pct: 122, invoices: 3, over: true, progress_pct: null, ev: null, cpi: null, eac: null, vac: null },
     ],
     totals: { site: { planned: 100000, actual: 82500, paid: 40000 }, party: { planned: 50000, actual: 61000, paid: 61000 } },
   })),
