@@ -670,6 +670,7 @@ export const settingsHandlers = [
     if (RD.max_copies === b.max_copies) return problem(409, 'invalid_transition', 'This value is already set.');
     Object.assign(RD, { max_copies: b.max_copies as number, version: RD.version + 1, updated_at: new Date().toISOString() });
     return HttpResponse.json(recDupView(), tag(RD.version));
+  }),
   http.get(`${B}/settings/comment-threads`, () => { const g = guard(); if (g) return g; const j = { ...threadCfg, can_edit: isAdmin() }; return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/comment-threads`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;

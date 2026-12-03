@@ -44,15 +44,26 @@ BEGIN
   RETURN res;
 END $$;
 
+-- The shared settings_guarded_keys() lets a superuser through (superusers qualify as seeding), which would leave the key unguarded
+-- where tests and CI connect as a superuser. This guard is private to this key: seeding may INSERT the seed row, the audited function
+-- (SECURITY DEFINER, owned by pmis_definer) may UPDATE it, and nothing else may INSERT, UPDATE or DELETE it.
+CREATE OR REPLACE FUNCTION public.reg_duplicate_settings_guard() RETURNS trigger
+LANGUAGE plpgsql AS $guard$
+BEGIN
+  IF TG_OP = 'INSERT' AND public.app_is_seeding() THEN RETURN NEW; END IF;
+  IF current_user = 'pmis_definer' THEN RETURN coalesce(NEW, OLD); END IF;
+  RAISE EXCEPTION 'permission denied: the setting % changes only through its audited function (migration 0972)', coalesce(NEW.key, OLD.key) USING ERRCODE = 'insufficient_privilege';
+END $guard$;
+
 DROP TRIGGER IF EXISTS b_settings_reg_dup ON settings;
 DROP TRIGGER IF EXISTS b_settings_reg_dup_update ON settings;
 DROP TRIGGER IF EXISTS b_settings_reg_dup_delete ON settings;
 CREATE TRIGGER b_settings_reg_dup BEFORE INSERT ON settings FOR EACH ROW
-  WHEN (NEW.key = 'registers.duplicate') EXECUTE FUNCTION settings_guarded_keys();
+  WHEN (NEW.key = 'registers.duplicate') EXECUTE FUNCTION public.reg_duplicate_settings_guard();
 CREATE TRIGGER b_settings_reg_dup_update BEFORE UPDATE ON settings FOR EACH ROW
-  WHEN (OLD.key = 'registers.duplicate' OR NEW.key = 'registers.duplicate') EXECUTE FUNCTION settings_guarded_keys();
+  WHEN (OLD.key = 'registers.duplicate' OR NEW.key = 'registers.duplicate') EXECUTE FUNCTION public.reg_duplicate_settings_guard();
 CREATE TRIGGER b_settings_reg_dup_delete BEFORE DELETE ON settings FOR EACH ROW
-  WHEN (OLD.key = 'registers.duplicate') EXECUTE FUNCTION settings_guarded_keys();
+  WHEN (OLD.key = 'registers.duplicate') EXECUTE FUNCTION public.reg_duplicate_settings_guard();
 
 GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
 DO $$
