@@ -4,7 +4,6 @@ import type { components } from '@/api/schema';
 import { useSiteTaskEdges, useSiteTasks } from '@/api/sites';
 import { criticalPath, criticalStages, rollUpStageEdges, type CpNode } from '@/lib/criticalPath';
 import { buildGantt, pos, rowDay, type GanttDep, type GanttModel } from '@/lib/gantt';
-import { buildGantt, pos, whatIf } from '@/lib/gantt';
 import { SiteNetwork } from './SiteNetwork';
 import { SiteTaskGantt } from './SiteTaskGantt';
 
