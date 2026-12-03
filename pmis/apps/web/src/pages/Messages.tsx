@@ -11,6 +11,7 @@ import { PeoplePicker } from '@/components/PeoplePicker';
 import { SavedViews } from '@/components/SavedViews';
 import { PersonTag } from '@/components/PersonTag';
 import { fmtDateTime } from '@/lib/time';
+import { Button, StatusChip } from '@/components/ui';
 
 const SUBJECT_MAX = 200, BODY_MAX = 5000;
 
@@ -43,7 +44,7 @@ function Bubble({ m, testid, label }: { m: MessageItem; testid: string; label?: 
       <header className="mb-1 flex flex-wrap items-center gap-2 text-sm">
         <PersonTag name={m.author.display_name} employeeId={m.author.employee_id} />
         <span className="text-xs text-mute">{fmtDateTime(m.created_at, i18n.language)}</span>
-        {label && <span className="chip bg-openBg text-openInk">{label}</span>}
+        {label && <StatusChip tone="open" >{label}</StatusChip>}
       </header>
       {/* Plain text only: line breaks kept, nothing is rendered as HTML. */}
       <div className="whitespace-pre-wrap break-words" dir="auto" data-testid={`${testid}-body`}>{m.body}</div>
@@ -87,7 +88,7 @@ function ThreadView({ id }: { id: string }) {
         <textarea id="reply-body" data-testid="reply-body" className="input mt-1 min-h-20" maxLength={BODY_MAX} placeholder={t('messages.reply_placeholder')} value={body} onChange={(e) => setBody(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } }} />
         {reply.isError && <p role="alert" data-testid="reply-error" className="mt-1 text-lateInk">{errText(reply.error, t)}</p>}
-        <div className="mt-2 flex justify-end"><button className="btn btn-accent" data-testid="reply-send" disabled={!body.trim() || reply.isPending} onClick={send}><Send size={14} className="rtl:-scale-x-100" />{t('messages.send')}</button></div>
+        <div className="mt-2 flex justify-end"><Button className="btn-accent" data-testid="reply-send" disabled={!body.trim() || reply.isPending} onClick={send}><Send size={14} className="rtl:-scale-x-100" />{t('messages.send')}</Button></div>
       </div>
       <section aria-label={t('messages.replies')} data-testid="reply-list" className="space-y-2">
         <h3 className="text-sm font-semibold text-mute">{t('messages.replies_newest', { count: replies.length })}</h3>
@@ -146,7 +147,7 @@ export function Messages() {
     <div data-testid="page-messages">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <h1 className="me-auto text-2xl font-bold">{t('nav.messages')}</h1>
-        <button className="btn btn-accent" data-testid="messages-new" onClick={() => setComposing(true)}><SquarePen size={16} />{t('messages.new')}</button>
+        <Button className="btn-accent" data-testid="messages-new" onClick={() => setComposing(true)}><SquarePen size={16} />{t('messages.new')}</Button>
       </div>
       <div className="card grid min-h-[calc(100dvh-9rem)] overflow-hidden md:grid-cols-[22rem_1fr]">
         <div className={`${threadId ? 'hidden md:block' : ''} border-e border-line`}>

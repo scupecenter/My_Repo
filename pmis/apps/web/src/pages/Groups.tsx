@@ -8,6 +8,7 @@ import { PeoplePicker } from '@/components/PeoplePicker';
 import { IdBadge } from '@/components/PersonTag';
 import { useToast } from '@/components/Toast';
 import { STATUS_TONE } from './Users';
+import { Button } from '@/components/ui';
 
 export function Groups() {
   const { t } = useTranslation();
@@ -25,7 +26,7 @@ export function Groups() {
     <div data-testid="page-groups">
       <div className="mb-4 flex items-center gap-3">
         <div className="me-auto"><h2 className="text-lg font-bold">{t('groups.title')}</h2><p className="text-mute">{t('groups.subtitle')}</p></div>
-        <button className="btn btn-accent" data-testid="group-new" onClick={() => setDlg('new')}><Plus size={16} />{t('groups.new')}</button>
+        <Button className="btn-accent" data-testid="group-new" onClick={() => setDlg('new')}><Plus size={16} />{t('groups.new')}</Button>
       </div>
       <div className="grid gap-4 md:grid-cols-[260px_1fr]">
         <ul className="card p-1" data-testid="groups-list">
@@ -37,14 +38,14 @@ export function Groups() {
         <section className="card p-4" data-testid="group-detail">
           {g.data && (<>
             <div className="mb-2 flex items-center gap-2"><h2 className="me-auto text-lg font-bold" data-testid="group-name">{g.data.name}</h2>
-              <button className="btn" data-testid="group-add" onClick={() => setDlg('add')}><Plus size={16} />{t('groups.add_members')}</button></div>
+              <Button  data-testid="group-add" onClick={() => setDlg('add')}><Plus size={16} />{t('groups.add_members')}</Button></div>
             <ul className="divide-y divide-line">
               {(g.data.members ?? []).map((m) => (
                 <li key={m.user.id} className="flex items-center gap-2 py-2 text-sm" data-testid={`member-${m.user.employee_id}`}>
                   <span className="inline-flex items-baseline gap-1">{m.user.display_name}{m.user.employee_id && <IdBadge employeeId={m.user.employee_id} />}</span>
                   {m.status && <span className={`chip ${STATUS_TONE[m.status]}`}>{t(`userStatus.${m.status}`)}</span>}
                   <span className="flex-1" />
-                  <button className="btn" data-testid={`member-remove-${m.user.employee_id}`} onClick={() => setDlg({ id: m.user.id, name: m.user.display_name })}><UserMinus size={14} />{t('common.remove')}</button>
+                  <Button  data-testid={`member-remove-${m.user.employee_id}`} onClick={() => setDlg({ id: m.user.id, name: m.user.display_name })}><UserMinus size={14} />{t('common.remove')}</Button>
                 </li>
               ))}
               {!(g.data.members ?? []).length && <li className="py-3 text-mute">{t('groups.empty')}</li>}

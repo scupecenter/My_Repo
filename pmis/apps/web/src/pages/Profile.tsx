@@ -33,6 +33,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { Me } from '@/api/types';
 import { applyTheme, currentTheme, setThemeFollowsDevice, themeFollowsDevice } from '@/i18n';
 import { loadPref, savePref as storePref } from '@/lib/localPref';
+import { Button } from '@/components/ui';
 
 const E164 = /^\+[1-9][0-9]{7,14}$/;
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -103,8 +104,8 @@ function MySessionsSection() {
                 <span className="block text-xs text-mute">{t('mySessions.signed_in')}: {fmtDateTime(s.signed_in_at, i18n.language)} · {t('mySessions.last_active')}: {fmtDateTime(s.last_activity_at, i18n.language)}{s.ip ? ` · ${s.ip}` : ''}</span>
               </span>
               {s.is_current ? null : (
-                <button type="button" className="btn" data-testid={`my-session-end-${s.session_id}`} disabled={end.isPending}
-                  onClick={() => end.mutate(s.session_id, { onSuccess: () => toast(t('mySessions.ended')) })}>{t('mySessions.sign_out')}</button>
+                <Button type="button"  data-testid={`my-session-end-${s.session_id}`} disabled={end.isPending}
+                  onClick={() => end.mutate(s.session_id, { onSuccess: () => toast(t('mySessions.ended')) })}>{t('mySessions.sign_out')}</Button>
               )}
             </li>
           ))}
@@ -112,8 +113,8 @@ function MySessionsSection() {
       )}
       <Err id="my-sessions-error" msg={end.isError ? errText(end.error, t) : endOthers.isError ? errText(endOthers.error, t) : null} />
       {others > 0 ? (
-        <div className="flex justify-end"><button type="button" className="btn" data-testid="my-sessions-end-others" disabled={endOthers.isPending}
-          onClick={() => endOthers.mutate(undefined, { onSuccess: () => toast(t('mySessions.ended')) })}>{t('mySessions.sign_out_others')}</button></div>
+        <div className="flex justify-end"><Button type="button"  data-testid="my-sessions-end-others" disabled={endOthers.isPending}
+          onClick={() => endOthers.mutate(undefined, { onSuccess: () => toast(t('mySessions.ended')) })}>{t('mySessions.sign_out_others')}</Button></div>
       ) : null}
     </Section>
   );
@@ -177,7 +178,7 @@ function Details({ p }: { p: MyProfile }) {
           </p>
         </div>
         <Err id="pf-error" msg={save.isError ? (save.error.status === 412 ? t('profile.err_stale') : errText(save.error, t)) : null} />
-        <div className="flex justify-end"><button type="submit" className="btn btn-accent" data-testid="pf-save" disabled={!dirty || bad.name || save.isPending}>{t('common.save')}</button></div>
+        <div className="flex justify-end"><Button type="submit" className="btn-accent" data-testid="pf-save" disabled={!dirty || bad.name || save.isPending}>{t('common.save')}</Button></div>
       </form>
       <div className="rounded-md bg-card2 p-3 text-sm" data-testid="profile-admin-owned">
         <p className="mb-2 flex items-center gap-1 font-semibold"><Lock size={14} aria-hidden />{t('profile.admin_owned')}</p>
@@ -252,7 +253,7 @@ function AppearanceSection({ p }: { p: MyProfile }) {
           <span className="block text-sm font-semibold">{t('appearance.preset')}</span>
           <div className="mt-1 flex flex-wrap gap-2" role="group" aria-label={t('appearance.preset')}>
             {(Object.keys(APPEARANCE_PRESETS) as (keyof typeof APPEARANCE_PRESETS)[]).map((name) => (
-              <button key={name} type="button" className="btn" data-testid={`pf-preset-${name}`} disabled={!choice} onClick={() => preset(name)}>{t(`appearance.preset_${name}`)}</button>
+              <Button key={name} type="button"  data-testid={`pf-preset-${name}`} disabled={!choice} onClick={() => preset(name)}>{t(`appearance.preset_${name}`)}</Button>
             ))}
           </div>
         </div>
@@ -271,8 +272,8 @@ function AppearanceSection({ p }: { p: MyProfile }) {
         <p className="text-xs text-mute" data-testid="pf-appearance-preview-note">{t('appearance.preview_note')}</p>
         <Err id="pf-ap-error" msg={save.isError ? (save.error.status === 412 ? t('profile.err_stale') : errText(save.error, t)) : null} />
         <div className="flex justify-end gap-2">
-          <button type="button" className="btn" data-testid="pf-ap-revert" disabled={!dirty || save.isPending} onClick={revert}>{t('appearance.revert')}</button>
-          <button type="submit" className="btn btn-accent" data-testid="pf-ap-apply" disabled={!dirty || !choice || save.isPending}>{t('appearance.apply')}</button>
+          <Button type="button"  data-testid="pf-ap-revert" disabled={!dirty || save.isPending} onClick={revert}>{t('appearance.revert')}</Button>
+          <Button type="submit" className="btn-accent" data-testid="pf-ap-apply" disabled={!dirty || !choice || save.isPending}>{t('appearance.apply')}</Button>
         </div>
       </form>
     </Section>
@@ -401,9 +402,9 @@ function SidebarSection({ p }: { p: MyProfile }) {
         <p className="text-xs text-mute" data-testid="pf-sb-preview-note">{t('nav_side.note')}</p>
         <Err id="pf-sb-error" msg={save.isError ? (save.error.status === 412 ? t('profile.err_stale') : errText(save.error, t)) : null} />
         <div className="flex justify-end gap-2">
-          <button type="button" className="btn" data-testid="pf-sb-reset" disabled={!draftKey || draftKey === '{}' || save.isPending} onClick={() => setDraft({ pins: draft.pins })}>{t('nav_side.reset')}</button>
-          <button type="button" className="btn" data-testid="pf-sb-revert" disabled={!dirty || save.isPending} onClick={() => setDraftRaw(saved)}>{t('appearance.revert')}</button>
-          <button type="submit" className="btn btn-accent" data-testid="pf-sb-apply" disabled={!dirty || save.isPending}>{t('appearance.apply')}</button>
+          <Button type="button"  data-testid="pf-sb-reset" disabled={!draftKey || draftKey === '{}' || save.isPending} onClick={() => setDraft({ pins: draft.pins })}>{t('nav_side.reset')}</Button>
+          <Button type="button"  data-testid="pf-sb-revert" disabled={!dirty || save.isPending} onClick={() => setDraftRaw(saved)}>{t('appearance.revert')}</Button>
+          <Button type="submit" className="btn-accent" data-testid="pf-sb-apply" disabled={!dirty || save.isPending}>{t('appearance.apply')}</Button>
         </div>
       </form>
     </Section>
@@ -439,7 +440,7 @@ function EmailSection({ p }: { p: MyProfile }) {
         <div className="space-y-2 rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="pf-email-pending">
           <p>{t('profile.email_pending', { email: pending.new_email, date: fmtDateTime(pending.requested_at, i18n.language) })}</p>
           <EmailVerify pending={pending} />
-          <button className="btn mt-2" data-testid="pf-email-cancel" disabled={cancel.isPending} onClick={() => cancel.mutate(undefined, { onSuccess: () => toast(t('profile.email_cancelled')) })}>{t('profile.email_cancel')}</button>
+          <Button className="mt-2" data-testid="pf-email-cancel" disabled={cancel.isPending} onClick={() => cancel.mutate(undefined, { onSuccess: () => toast(t('profile.email_cancelled')) })}>{t('profile.email_cancel')}</Button>
           <Err id="pf-email-cancel-error" msg={cancel.isError ? errText(cancel.error, t) : null} />
         </div>
       )}
@@ -459,7 +460,7 @@ function EmailSection({ p }: { p: MyProfile }) {
               <input id="pf-email-password" data-testid="pf-email-password" className="input mt-1" dir="ltr" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} />
             </div>
             <Err id="pf-email-error" msg={askErr} />
-            <div className="flex justify-end"><button type="submit" className="btn btn-accent" data-testid="pf-email-submit" disabled={!EMAIL.test(email.trim()) || !pw || ask.isPending}>{t('profile.email_submit')}</button></div>
+            <div className="flex justify-end"><Button type="submit" className="btn-accent" data-testid="pf-email-submit" disabled={!EMAIL.test(email.trim()) || !pw || ask.isPending}>{t('profile.email_submit')}</Button></div>
           </form>
         )}
     </Section>
@@ -490,8 +491,8 @@ function EmailVerify({ pending }: { pending: NonNullable<MyProfile['email_change
       <input id="pf-email-code" data-testid="pf-email-code" className="input mono" dir="ltr" autoComplete="one-time-code" placeholder="XXXX-XXXX" maxLength={16} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} />
       <Err id="pf-email-code-error" msg={err ?? (resend.isError ? errText(resend.error, t) : null)} />
       <div className="flex flex-wrap gap-2">
-        <button type="submit" className="btn btn-accent" data-testid="pf-email-verify" disabled={!ready || verify.isPending}>{t('profile.email_verify')}</button>
-        <button type="button" className="btn" data-testid="pf-email-resend" disabled={resend.isPending} onClick={() => { verify.reset(); resend.mutate(undefined, { onSuccess: () => toast(t('profile.email_code_sent')) }); }}>{t('profile.email_resend')}</button>
+        <Button type="submit" className="btn-accent" data-testid="pf-email-verify" disabled={!ready || verify.isPending}>{t('profile.email_verify')}</Button>
+        <Button type="button"  data-testid="pf-email-resend" disabled={resend.isPending} onClick={() => { verify.reset(); resend.mutate(undefined, { onSuccess: () => toast(t('profile.email_code_sent')) }); }}>{t('profile.email_resend')}</Button>
       </div>
     </form>
   );
@@ -530,7 +531,7 @@ function PhoneSection({ p }: { p: MyProfile }) {
       {pending && (
         <div className="rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="pf-phone-pending">
           <p>{t('profile.phone_pending', { phone: shown(pending.new_phone), date: fmtDateTime(pending.requested_at, i18n.language) })}</p>
-          <button className="btn mt-2" data-testid="pf-phone-cancel" disabled={cancel.isPending} onClick={() => cancel.mutate(undefined, { onSuccess: () => toast(t('profile.phone_cancelled')) })}>{t('profile.phone_cancel')}</button>
+          <Button className="mt-2" data-testid="pf-phone-cancel" disabled={cancel.isPending} onClick={() => cancel.mutate(undefined, { onSuccess: () => toast(t('profile.phone_cancelled')) })}>{t('profile.phone_cancel')}</Button>
           <Err id="pf-phone-cancel-error" msg={cancel.isError ? errText(cancel.error, t) : null} />
         </div>
       )}
@@ -551,7 +552,7 @@ function PhoneSection({ p }: { p: MyProfile }) {
               <input id="pf-phone-password" data-testid="pf-phone-password" className="input mt-1" dir="ltr" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} />
             </div>
             <Err id="pf-phone-error" msg={askErr} />
-            <div className="flex justify-end"><button type="submit" className="btn btn-accent" data-testid="pf-phone-submit" disabled={!ready || ask.isPending}>{remove && p.phone ? t('profile.phone_remove') : t('profile.phone_submit')}</button></div>
+            <div className="flex justify-end"><Button type="submit" className="btn-accent" data-testid="pf-phone-submit" disabled={!ready || ask.isPending}>{remove && p.phone ? t('profile.phone_remove') : t('profile.phone_submit')}</Button></div>
           </form>
         )}
     </Section>
@@ -602,7 +603,7 @@ function PasswordSection({ p }: { p: MyProfile }) {
         <ul className="list-disc ps-5 text-sm text-mute">{RULES.map((r) => <li key={r}>{t(`changePw.policy_${r}`)}</li>)}</ul>
         <p className="text-xs text-mute">{t('profile.password_sessions')}</p>
         <Err id="pf-password-error" msg={general} />
-        <div className="flex justify-end"><button type="submit" className="btn btn-accent" data-testid="pf-password-submit" disabled={change.isPending}>{t('changePw.submit')}</button></div>
+        <div className="flex justify-end"><Button type="submit" className="btn-accent" data-testid="pf-password-submit" disabled={change.isPending}>{t('changePw.submit')}</Button></div>
       </form>
     </Section>
   );
@@ -630,8 +631,8 @@ function TwoFactorSection({ p }: { p: MyProfile }) {
       {mode === 'enrol' ? <SelfEnrol enrolment={start.data} startError={startErr} onDone={stop} />
         : mode === 'disable' ? <SelfDisable onDone={() => setMode('idle')} />
           : <div className="flex flex-wrap gap-2">
-              {tf.can_enable && <button className="btn btn-accent" data-testid="pf-tf-enable" onClick={begin}><ShieldCheck size={16} />{t('profile.tf_enable')}</button>}
-              {tf.can_disable && <button className="btn" data-testid="pf-tf-disable" onClick={() => setMode('disable')}><ShieldOff size={16} />{t('profile.tf_disable')}</button>}
+              {tf.can_enable && <Button className="btn-accent" data-testid="pf-tf-enable" onClick={begin}><ShieldCheck size={16} />{t('profile.tf_enable')}</Button>}
+              {tf.can_disable && <Button  data-testid="pf-tf-disable" onClick={() => setMode('disable')}><ShieldOff size={16} />{t('profile.tf_disable')}</Button>}
             </div>}
       {tf.can_enable && mode === 'idle' && <p className="text-xs text-mute">{t('profile.tf_enable_note')}</p>}
       {tf.state === 'on' && local && mode === 'idle' && <TwoFactorCard session={session.data} />}
@@ -659,7 +660,7 @@ function SelfEnrol({ enrolment: e, startError, onDone }: { enrolment: TwoFactorE
   if (!e) {
     return (
       <div className="space-y-2" data-testid="pf-tf-enrol-wait">
-        {err ? <><Err id="pf-tf-enrol-error" msg={err} /><button className="btn" data-testid="pf-tf-enrol-back" onClick={onDone}>{t('common.cancel')}</button></> : <p className="text-sm text-mute">{t('profile.tf_starting')}</p>}
+        {err ? <><Err id="pf-tf-enrol-error" msg={err} /><Button  data-testid="pf-tf-enrol-back" onClick={onDone}>{t('common.cancel')}</Button></> : <p className="text-sm text-mute">{t('profile.tf_starting')}</p>}
       </div>
     );
   }
@@ -672,8 +673,8 @@ function SelfEnrol({ enrolment: e, startError, onDone }: { enrolment: TwoFactorE
       <p className="text-sm">{t('twoFactor.enrol_step3')}</p>
       <CodeField id="pf-tf-code" value={code} onChange={setCode} error={err} />
       <div className="flex justify-end gap-2">
-        <button type="button" className="btn" onClick={onDone}>{t('common.cancel')}</button>
-        <button type="submit" className="btn btn-accent" data-testid="pf-tf-confirm" disabled={!codeComplete(code) || confirm.isPending}>{t('twoFactor.confirm')}</button>
+        <Button type="button"  onClick={onDone}>{t('common.cancel')}</Button>
+        <Button type="submit" className="btn-accent" data-testid="pf-tf-confirm" disabled={!codeComplete(code) || confirm.isPending}>{t('twoFactor.confirm')}</Button>
       </div>
     </form>
   );
@@ -716,8 +717,8 @@ function SelfDisable({ onDone }: { onDone: () => void }) {
       <button type="button" className="text-sm text-accent underline" data-testid="pf-tf-toggle" onClick={() => setRecovery(!recovery)}>{recovery ? t('twoFactor.use_code') : t('twoFactor.use_recovery')}</button>
       <Err id="pf-tf-disable-error" msg={err} />
       <div className="flex justify-end gap-2">
-        <button type="button" className="btn" onClick={onDone}>{t('common.cancel')}</button>
-        <button type="submit" className="btn btn-accent" data-testid="pf-tf-disable-submit" disabled={!ready || off.isPending}>{t('profile.tf_disable')}</button>
+        <Button type="button"  onClick={onDone}>{t('common.cancel')}</Button>
+        <Button type="submit" className="btn-accent" data-testid="pf-tf-disable-submit" disabled={!ready || off.isPending}>{t('profile.tf_disable')}</Button>
       </div>
     </form>
   );

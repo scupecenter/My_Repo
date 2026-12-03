@@ -8,6 +8,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { PersonTag } from '@/components/PersonTag';
 import { useToast } from '@/components/Toast';
 import { isAdmin } from '@/lib/perm';
+import { Button } from '@/components/ui';
 
 type Target = { session: ActiveSession } | { user: ActiveSession['user'] };
 
@@ -40,8 +41,8 @@ export function OnlineNow({ embedded = false }: { embedded?: boolean }) {
               {admin && <td className="mono p-2 text-xs" dir="ltr">{s.ip ?? '—'}</td>}
               <td className="p-2 text-end">{!s.is_current && (
                 <span className="inline-flex gap-1">
-                  <button className="btn" data-testid={`session-revoke-${s.session_id}`} onClick={() => setTarget({ session: s })}><LogOut size={14} />{t('online.end_session')}</button>
-                  <button className="btn" data-testid={`user-revoke-${s.user.employee_id}-${s.session_id}`} onClick={() => setTarget({ user: s.user })}>{t('online.end_all')}</button></span>)}</td>
+                  <Button  data-testid={`session-revoke-${s.session_id}`} onClick={() => setTarget({ session: s })}><LogOut size={14} />{t('online.end_session')}</Button>
+                  <Button  data-testid={`user-revoke-${s.user.employee_id}-${s.session_id}`} onClick={() => setTarget({ user: s.user })}>{t('online.end_all')}</Button></span>)}</td>
             </tr>))}
           {list.isSuccess && !items.length && <tr><td colSpan={8} className="p-6 text-center text-mute" data-testid="online-empty">{t('online.empty')}</td></tr>}
         </tbody>

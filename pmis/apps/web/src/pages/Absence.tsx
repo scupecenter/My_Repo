@@ -12,6 +12,7 @@ import { PersonTag } from '@/components/PersonTag';
 import { useToast } from '@/components/Toast';
 import { canReassign } from '@/lib/x';
 import { DateInput } from '@/components/DateInput';
+import { Button, StatusChip } from '@/components/ui';
 
 // 0.15.849 (B-025): the kinds come from the fixed-code list AbsenceKind (Settings > Registers > Lists); this row is the fallback until it loads.
 const KINDS_FALLBACK = ['annual', 'sick', 'emergency', 'other'];
@@ -78,8 +79,8 @@ function AlertList({ cause }: { cause: 'absent' | 'idle' | 'holder_deactivated' 
           <li key={a.task.id} className="flex flex-wrap items-center gap-2 py-2 text-sm" data-testid={`alert-${a.task.id}`}>
             <span className="min-w-48 flex-1"><b className="mono">{a.task.site_code}</b> {a.task.task_code} · {(i18n.language === 'ar' && a.task.name_ar) || a.task.name_en}</span>
             {a.holder && <PersonTag name={a.holder.display_name} employeeId={a.holder.employee_id} />}
-            {a.cause === 'absent' ? <span className="chip bg-lateBg text-lateInk">{t('cover.absent')}</span> : a.cause === 'holder_deactivated' ? <span className="chip bg-lockBg text-lockInk" data-testid={`alert-status-${a.task.id}`}>{t(`holderStatus.${a.holder_account_status ?? 'deactivated'}`)}</span> : <span className="chip bg-waitBg text-waitInk">{t('cover.idle_days', { count: a.idle_working_days ?? 0 })}</span>}
-            {(['keep', 'reassign', 'act_on_behalf'] as const).map((d) => <button key={d} className="btn" data-testid={`alert-${d}-${a.task.id}`} onClick={() => setAct({ alert: a, decision: d })}>{t(`cover.decision_${d}`)}</button>)}
+            {a.cause === 'absent' ? <StatusChip tone="late" >{t('cover.absent')}</StatusChip> : a.cause === 'holder_deactivated' ? <StatusChip tone="lock"  data-testid={`alert-status-${a.task.id}`}>{t(`holderStatus.${a.holder_account_status ?? 'deactivated'}`)}</StatusChip> : <StatusChip tone="wait" >{t('cover.idle_days', { count: a.idle_working_days ?? 0 })}</StatusChip>}
+            {(['keep', 'reassign', 'act_on_behalf'] as const).map((d) => <Button key={d}  data-testid={`alert-${d}-${a.task.id}`} onClick={() => setAct({ alert: a, decision: d })}>{t(`cover.decision_${d}`)}</Button>)}
           </li>
         ))}
         {q.isSuccess && !items.length && <li className="py-3 text-mute" data-testid={`alerts-empty-${cause}`}>{t('cover.none')}</li>}
@@ -119,7 +120,7 @@ export function Absence() {
           </div>
           <label className="block text-sm font-semibold">{t('absence.note')}<input className="input mt-1 font-normal" data-testid="absence-note" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} /></label>
           {create.isError && <p role="alert" className="text-lateInk" data-testid="absence-error">{errText(create.error, t)}</p>}
-          <button className="btn btn-accent" data-testid="absence-submit" disabled={bad || create.isPending} onClick={submit}>{t('absence.save')}</button>
+          <Button className="btn-accent" data-testid="absence-submit" disabled={bad || create.isPending} onClick={submit}>{t('absence.save')}</Button>
         </section>
         <section className="card p-4">
           <h2 className="mb-2 font-bold">{t('absence.list')}</h2>
@@ -127,11 +128,11 @@ export function Absence() {
             {(list.data ?? []).map((a: AbsenceT) => (
               <li key={a.id} className="flex flex-wrap items-center gap-2 py-2 text-sm" data-testid={`absence-${a.user.employee_id}`}>
                 <PersonTag name={a.user.display_name} employeeId={a.user.employee_id} />
-                <span className="chip bg-lateBg text-lateInk" data-testid={`absent-badge-${a.user.employee_id}`}>{t('cover.absent')} · {t(`absence.kind_${a.kind}`)}</span>
+                <StatusChip tone="late"  data-testid={`absent-badge-${a.user.employee_id}`}>{t('cover.absent')} · {t(`absence.kind_${a.kind}`)}</StatusChip>
                 <span className="mono text-xs">{a.from_date} → {a.to_date}</span>
                 {!!a.open_task_count && <span className="text-mute">{t('absence.open_tasks', { count: a.open_task_count })}</span>}
                 <span className="flex-1" />
-                <button className="btn" aria-label={t('common.remove')} data-testid={`absence-delete-${a.user.employee_id}`} onClick={() => del.mutate(a, { onError: (e) => toast(errText(e, t), 'err') })}><Trash2 size={14} /></button>
+                <Button  aria-label={t('common.remove')} data-testid={`absence-delete-${a.user.employee_id}`} onClick={() => del.mutate(a, { onError: (e) => toast(errText(e, t), 'err') })}><Trash2 size={14} /></Button>
               </li>
             ))}
             {list.isSuccess && !(list.data ?? []).length && <li className="py-3 text-mute">{t('absence.none')}</li>}

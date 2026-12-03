@@ -21,6 +21,7 @@ import { isAdmin } from '@/lib/perm';
 import { fmtDateTime } from '@/lib/time';
 import { MfaBadge, STATUS_TONE } from './Users';
 import { DateInput } from '@/components/DateInput';
+import { Button, StatusChip } from '@/components/ui';
 
 function EditDialog({ userId, rows, onClose }: { userId: string; rows: Assignment[]; onClose: () => void }) {
   const { t, i18n } = useTranslation();
@@ -77,8 +78,8 @@ function MfaCard({ userId, isSelf }: { userId: string; isSelf: boolean }) {
       {m?.exempt && m.reason && <p className="text-sm">{t('mfa.reason_is', { reason: m.reason })}</p>}
       <p className="mt-1 text-xs text-mute">{t('mfa.scope_note')}</p>
       <div className="mt-2 flex gap-2">
-        <button className="btn" data-testid="mfa-set" disabled={isSelf || set.isPending} onClick={() => setOpen('set')}>{m?.exempt ? t('mfa.change') : t('mfa.exempt')}</button>
-        {m?.exempt && <button className="btn" data-testid="mfa-revoke" disabled={isSelf || set.isPending} onClick={() => setOpen('revoke')}>{t('mfa.revoke')}</button>}
+        <Button  data-testid="mfa-set" disabled={isSelf || set.isPending} onClick={() => setOpen('set')}>{m?.exempt ? t('mfa.change') : t('mfa.exempt')}</Button>
+        {m?.exempt && <Button  data-testid="mfa-revoke" disabled={isSelf || set.isPending} onClick={() => setOpen('revoke')}>{t('mfa.revoke')}</Button>}
       </div>
       {isSelf && <p className="mt-1 text-sm text-lateInk" data-testid="mfa-self-note">{t('mfa.self_note')}</p>}
       {open && (
@@ -120,13 +121,13 @@ function TwoFactorAdminCard({ user, isSelf, canAdminister, onAction }: { user: U
       {canAdminister && (
         <div className="mt-2 flex flex-wrap gap-2">
           {state === 'off'
-            ? <button className="btn" data-testid="two-factor-on" disabled={isSelf || noLocal} title={isSelf ? t('twoFactor.admin_self') : undefined} onClick={() => onAction('on')}><ShieldCheck size={16} />{t('twoFactor.admin_turn_on')}</button>
+            ? <Button  data-testid="two-factor-on" disabled={isSelf || noLocal} title={isSelf ? t('twoFactor.admin_self') : undefined} onClick={() => onAction('on')}><ShieldCheck size={16} />{t('twoFactor.admin_turn_on')}</Button>
             : <>
-                {state === 'pending_enrolment' && <button className="btn" data-testid="two-factor-new-code" disabled={isSelf} title={isSelf ? t('twoFactor.admin_self') : undefined} onClick={() => onAction('code')}><KeyRound size={16} />{t('twoFactor.admin_new_code')}</button>}
-                <button className="btn" data-testid="two-factor-off" disabled={isSelf} title={isSelf ? t('twoFactor.admin_self') : undefined} onClick={() => onAction('off')}><ShieldOff size={16} />{t('twoFactor.admin_turn_off')}</button>
-                <button className="btn" data-testid="two-factor-reset" disabled={isSelf} title={isSelf ? t('twoFactor.admin_self') : undefined} onClick={() => onAction('reset')}><RotateCcw size={16} />{t('twoFactor.admin_reset')}</button>
-                <button className="btn" data-testid="two-factor-passkeys-revoke" disabled={isSelf} title={isSelf ? t('twoFactor.admin_self') : undefined} onClick={() => setRevoke(true)}><KeyRound size={16} />{t('passkeys.revoke')}</button>
-                <button className="btn" data-testid="two-factor-enforce" disabled={isSelf} title={isSelf ? t('twoFactor.admin_self') : undefined} onClick={() => setEnf(!enforced)}><Lock size={16} />{t(enforced ? 'twoFactor.unenforce' : 'twoFactor.enforce')}</button>
+                {state === 'pending_enrolment' && <Button  data-testid="two-factor-new-code" disabled={isSelf} title={isSelf ? t('twoFactor.admin_self') : undefined} onClick={() => onAction('code')}><KeyRound size={16} />{t('twoFactor.admin_new_code')}</Button>}
+                <Button  data-testid="two-factor-off" disabled={isSelf} title={isSelf ? t('twoFactor.admin_self') : undefined} onClick={() => onAction('off')}><ShieldOff size={16} />{t('twoFactor.admin_turn_off')}</Button>
+                <Button  data-testid="two-factor-reset" disabled={isSelf} title={isSelf ? t('twoFactor.admin_self') : undefined} onClick={() => onAction('reset')}><RotateCcw size={16} />{t('twoFactor.admin_reset')}</Button>
+                <Button  data-testid="two-factor-passkeys-revoke" disabled={isSelf} title={isSelf ? t('twoFactor.admin_self') : undefined} onClick={() => setRevoke(true)}><KeyRound size={16} />{t('passkeys.revoke')}</Button>
+                <Button  data-testid="two-factor-enforce" disabled={isSelf} title={isSelf ? t('twoFactor.admin_self') : undefined} onClick={() => setEnf(!enforced)}><Lock size={16} />{t(enforced ? 'twoFactor.unenforce' : 'twoFactor.enforce')}</Button>
               </>}
         </div>
       )}
@@ -170,28 +171,28 @@ export function UserDetailPage() {
         <TwoFactorBadge user={u} />
         <MfaBadge user={u} />
         <span className="text-mute" dir="ltr">{u.email}</span>
-        {isSysAdmin && <span className="chip bg-openBg text-openInk" data-testid="sysadmin-badge">{t('sysAdmin.badge')}</span>}
+        {isSysAdmin && <StatusChip tone="open"  data-testid="sysadmin-badge">{t('sysAdmin.badge')}</StatusChip>}
         <div className="ms-auto flex flex-wrap gap-2">
         {isAdmin(me.data) && adminGroupId && (
-          <button className="btn" data-testid={isSysAdmin ? 'sysadmin-remove' : 'sysadmin-make'} disabled={u.id === me.data?.user.id}
+          <Button  data-testid={isSysAdmin ? 'sysadmin-remove' : 'sysadmin-make'} disabled={u.id === me.data?.user.id}
             title={u.id === me.data?.user.id ? t('sysAdmin.self') : undefined} onClick={() => setDlg(isSysAdmin ? 'unadmin' : 'admin')}>
-            <ShieldCheck size={16} />{t(isSysAdmin ? 'sysAdmin.remove' : 'sysAdmin.make')}</button>
+            <ShieldCheck size={16} />{t(isSysAdmin ? 'sysAdmin.remove' : 'sysAdmin.make')}</Button>
         )}
         {canEditOrg && (
-          <button className="btn" data-testid="user-edit-identity" onClick={() => setDlg('identity')}><Pencil size={16} />{t('userIdentity.open')}</button>
+          <Button  data-testid="user-edit-identity" onClick={() => setDlg('identity')}><Pencil size={16} />{t('userIdentity.open')}</Button>
         )}
         {isAdmin(me.data) && (
-          <button className="btn" data-testid="user-reset-password" disabled={u.id === me.data?.user.id} title={u.id === me.data?.user.id ? t('resetPw.self') : undefined} onClick={() => setDlg('reset')}><KeyRound size={16} />{t('resetPw.open')}</button>
+          <Button  data-testid="user-reset-password" disabled={u.id === me.data?.user.id} title={u.id === me.data?.user.id ? t('resetPw.self') : undefined} onClick={() => setDlg('reset')}><KeyRound size={16} />{t('resetPw.open')}</Button>
         )}
         </div>
       </div>
       <section className="card p-4">
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <h2 className="me-auto font-bold">{t('users.assignments')}</h2>
-          <button className="btn btn-accent" data-testid="detail-assign" onClick={() => setDlg('assign')}><UserPlus size={16} />{t('users.assign_role')}</button>
-          <button className="btn" data-testid="detail-edit" disabled={!chosen.length} onClick={() => setDlg('edit')}><Pencil size={16} />{t('users.edit_selected')}</button>
-          <button className="btn" data-testid="detail-end" disabled={!chosen.length} onClick={() => setDlg('end')}><UserMinus size={16} />{t('users.end_selected')}</button>
-          <button className="btn" data-testid="detail-copy" disabled={!rows.length} onClick={() => setDlg('copy')}><Copy size={16} />{t('users.copy')}</button>
+          <Button className="btn-accent" data-testid="detail-assign" onClick={() => setDlg('assign')}><UserPlus size={16} />{t('users.assign_role')}</Button>
+          <Button  data-testid="detail-edit" disabled={!chosen.length} onClick={() => setDlg('edit')}><Pencil size={16} />{t('users.edit_selected')}</Button>
+          <Button  data-testid="detail-end" disabled={!chosen.length} onClick={() => setDlg('end')}><UserMinus size={16} />{t('users.end_selected')}</Button>
+          <Button  data-testid="detail-copy" disabled={!rows.length} onClick={() => setDlg('copy')}><Copy size={16} />{t('users.copy')}</Button>
         </div>
         {u.status === 'pending_assignment' && <p className="mb-2 rounded-md bg-waitBg p-2 text-sm text-waitInk" data-testid="user-pending-note">{t('users.pending_note')}</p>}
         <div className="overflow-x-auto"><table className="w-full text-sm">
@@ -201,7 +202,7 @@ export function UserDetailPage() {
               <tr key={a.id} className="border-t border-line" data-testid={`assignment-${a.role.code}`}>
                 <td className="p-2"><input type="checkbox" aria-label={a.role.name_en} data-testid={`assignment-select-${a.role.code}`} checked={sel.has(a.id)} onChange={() => toggle(a.id)} /></td>
                 <td className="p-2 font-semibold">{(ar && a.role.name_ar) || a.role.name_en}</td>
-                <td className="p-2"><span className="chip bg-openBg text-openInk" data-testid={`assignment-level-${a.role.code}`}>{t(`level_name.${a.permission_level}`)}</span></td>
+                <td className="p-2"><StatusChip tone="open"  data-testid={`assignment-level-${a.role.code}`}>{t(`level_name.${a.permission_level}`)}</StatusChip></td>
                 <td className="p-2">{t(`team.${a.team ?? 'none'}`)}</td>
                 <td className="p-2">{scope(a.region_ids, rn as never)}</td>
                 <td className="p-2">{scope(a.module_keys, ((m: string) => t(`module.${m}`, m)) as never)}</td>
@@ -216,7 +217,7 @@ export function UserDetailPage() {
       <section className="card p-4" data-testid="org-card">
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <h2 className="me-auto flex items-center gap-2 font-bold"><Building2 size={16} />{t('org.title')}</h2>
-          {canEditOrg && <button className="btn" data-testid="org-edit" onClick={() => setDlg('org')}><Pencil size={16} />{t('org.edit')}</button>}
+          {canEditOrg && <Button  data-testid="org-edit" onClick={() => setDlg('org')}><Pencil size={16} />{t('org.edit')}</Button>}
         </div>
         <dl className="grid gap-2 text-sm md:grid-cols-2">
           <div><dt className="text-mute">{t('org.manager')}</dt><dd data-testid="org-manager-value">{u.manager ? <PersonTag name={u.manager.display_name} employeeId={u.manager.employee_id} /> : <span className="text-mute">{t('org.none')}</span>}</dd></div>
