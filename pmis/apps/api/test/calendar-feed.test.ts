@@ -26,6 +26,15 @@ describe('feed writer', () => {
   });
 });
 
+describe('feed writer, ENG-8 kinds', () => {
+  it('writes the six new kinds as all-day lines', () => {
+    const kinds = ['dlp_end', 'tool_calibration', 'meeting', 'field_trip', 'vehicle_due', 'pm_due'] as const;
+    const ics = buildFeedIcs(kinds.map((kind, i) => ({ uid: `${kind}-${i}`, kind, date: '2026-12-02', site_code: 'S1', title: kind, code: 'C' })), new Date('2026-11-28T00:00:00Z'));
+    expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(6);
+    expect(ics).toContain('DTSTART;VALUE=DATE:20261202');
+  });
+});
+
 describe('personal calendar feed', () => {
   it('is off by default, needs a session to manage, and the link works without one until rotated or revoked', async () => {
     expect((await new Api(app).raw('get', '/me/calendar-feed')).status).toBe(401);
@@ -38,6 +47,8 @@ describe('personal calendar feed', () => {
     expect(read.status).toBe(200);
     expect(read.headers['content-type']).toContain('text/calendar');
     expect(read.text.startsWith('BEGIN:VCALENDAR')).toBe(true);
+    // every ENG-8 kind is off by default, so a fresh feed carries no extra lines
+    expect(read.text).not.toMatch(/-(dlp|calib|meeting|trip|vehicle|pm)/);
     const status = await a.api.call('get', '/me/calendar-feed');
     expect(status.body.enabled).toBe(true);
     expect(JSON.stringify(status.body)).not.toContain(path.split('/').pop()!.slice(0, 20));
