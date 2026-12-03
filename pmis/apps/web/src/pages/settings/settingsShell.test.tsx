@@ -50,4 +50,19 @@ describe('Settings page shell (SL-2)', () => {
     await u.click(screen.getByTestId('settings-bar-discard'));
     expect(screen.getByTestId('goals-save')).toBeDisabled();
   });
+
+  it('SL-2 rollout: Capacity planning (wrapper split, validity before the loading return) uses the bar', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    open('/admin/settings/screens/capacity');
+    const save = await screen.findByTestId('capset-save');
+    expect(save.closest('[data-testid="settings-bar"]')).not.toBeNull();
+    expect(save).toBeDisabled();
+    expect(screen.getAllByTestId('capset-save')).toHaveLength(1);
+    await u.clear(screen.getByTestId('capset-days'));
+    await u.type(screen.getByTestId('capset-days'), '6');
+    expect(screen.getByTestId('capset-save')).toBeEnabled();
+    await u.click(screen.getByTestId('settings-bar-discard'));
+    expect(screen.getByTestId('capset-save')).toBeDisabled();
+  });
 });
