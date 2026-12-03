@@ -13,3 +13,13 @@ describe('RegisterGrid evidence dot', () => {
     expect(screen.queryByTestId('register-grid-dot-r2')).toBeNull();
   });
 });
+
+describe('RegisterGrid list motion (MO-5 part 2)', () => {
+  it('marks every row with its record id so the rows can glide, inside a tbody', () => {
+    render(<RegisterGrid columns={[{ id: 'a', label: 'A' }]} rows={[rec('r1'), rec('r2')]} cell={() => 'x'} onOpen={() => {}} />);
+    const row = screen.getByTestId('reg-grid-row-r1');
+    expect(row).toHaveAttribute('data-flip-key', 'r1');
+    expect(screen.getByTestId('reg-grid-row-r2')).toHaveAttribute('data-flip-key', 'r2');
+    expect(row.parentElement?.tagName).toBe('TBODY');
+  });
+});
