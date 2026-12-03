@@ -1,5 +1,5 @@
 /**
- * SPI and CPI are never shown as a bare number: a short plain label and a one-line explanation go with the value (Ahmed, 2026-11-29). The label comes from the value
+ * SPI and CPI are never shown as a bare number: a short plain label and a one-line explanation go with the value. The label comes from the value
  * and the band edges; the wording is the i18n text, or the text typed in Settings (`overrides`, key `kind.band` or `kind.explain`) when one is set.
  *   SPI = progress / planned (Project Status, same items and weights): above the upper edge = ahead of plan, below the lower edge = behind plan.
  *   CPI = earned value / actual cost (Finance hub budget lines): above the upper edge = under budget, below the lower edge = over budget.

@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import type { ReactNode } from 'react';
+import { FINANCE_HUB_SEED, useFinanceBudget, useFinanceControls, useFinanceHubOutstanding, useFinanceHubSettings, useFinanceHubSummary, useFinanceOrders, type FinanceHubSummary } from '@/api/financeHub';
 import { IndexReading } from './dashboardIndexReading';
-import { FINANCE_HUB_SEED, useFinanceBudget, useFinanceControls, useFinanceHubOutstanding, useFinanceHubSettings, useFinanceOrders, useFinanceHubSummary, type FinanceHubSummary } from '@/api/financeHub';
 import { PageHeader } from '@/components/PageHeader';
 import { errText } from '@/components/FormDialog';
 import { EmptyState, LoadingSkeleton } from '@/components/States';
@@ -172,80 +172,88 @@ export function FinanceHubPage() {
                       <span className="mono">{r.open_balance != null ? fmtAmount(r.open_balance, i18n.language) : t('fhub.ctl_hidden')}</span>
                     </li>))}</ul>
                 </div>)}
-              {ord != null && (
-                <div className="mt-1 border-t border-line pt-2" data-testid="fh-ord">
-                  <p className="text-xs text-mute">{t('fhub.ord_note')}</p>
-                  <Stat label={t('fhub.ord_flagged')} value={`${ord.flagged}/${ord.orders}`} testid="fh-ord-count" tone={ord.flagged > 0 ? 'late' : undefined} />
-                  {ord.rows.length === 0 && <p className="text-sm text-mute">{t('fhub.ord_none')}</p>}
-                  {ord.rows.length > 0 && (
-                    <div className="overflow-x-auto" role="group" aria-label={t('fhub.ord_title')} tabIndex={0}>
-                      <table className="w-full text-xs" data-testid="fh-ord-table">
-                        <thead><tr className="text-start text-mute">
-                          <th className="py-1 text-start">{t('fhub.ord_order')}</th><th className="text-end">{t('fhub.ord_budget')}</th><th className="text-end">{t('fhub.ord_committed')}</th>
-                          <th className="text-end">{t('fhub.ord_invoiced')}</th><th className="text-end">{t('fhub.ord_advances')}</th><th className="text-end">{t('fhub.ord_remaining')}</th>
-                        </tr></thead>
-                        <tbody>
-                          {ord.rows.map((r) => {
-                            const fmt = (n: number | null) => (n == null ? '—' : fmtAmount(n, i18n.language));
-                            const flagText = r.flags.map((x) => t(`fhub.ord_flag_${x}`)).join(', ');
-                            return (
-                              <tr key={r.order_id} className="border-t border-line" data-testid="fh-ord-row" title={flagText || undefined}>
-                                <td className="mono py-1">{r.po_wo_no ?? r.order_id.slice(0, 8)}</td>
-                                <td className="text-end">{fmt(r.budget)}</td><td className="text-end">{fmt(r.committed)}</td>
-                                <td className="text-end">{fmt(r.invoiced)}</td><td className="text-end">{fmt(r.advances)}</td>
-                                <td className={`text-end font-semibold ${r.remaining != null && r.remaining < 0 ? 'text-lateInk' : ''}`}>{fmt(r.remaining)}</td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                  {ord.truncated && <p className="text-xs text-mute">{t('fhub.ctl_truncated')}</p>}
-                </div>)}
+            {ord != null && (
+              <div className="mt-1 border-t border-line pt-2" data-testid="fh-ord">
+                <p className="text-xs text-mute">{t('fhub.ord_note')}</p>
+                <Stat label={t('fhub.ord_flagged')} value={`${ord.flagged}/${ord.orders}`} testid="fh-ord-count" tone={ord.flagged > 0 ? 'late' : undefined} />
+                {ord.rows.length === 0 && <p className="text-sm text-mute">{t('fhub.ord_none')}</p>}
+                {ord.rows.length > 0 && (
+                  <div className="overflow-x-auto" role="group" aria-label={t('fhub.ord_title')} tabIndex={0}>
+                    <table className="w-full text-xs" data-testid="fh-ord-table">
+                      <thead><tr className="text-start text-mute">
+                        <th className="py-1 text-start">{t('fhub.ord_order')}</th><th className="text-end">{t('fhub.ord_budget')}</th><th className="text-end">{t('fhub.ord_committed')}</th>
+                        <th className="text-end">{t('fhub.ord_invoiced')}</th><th className="text-end">{t('fhub.ord_advances')}</th><th className="text-end">{t('fhub.ord_remaining')}</th><th className="text-end">{t('fhub.ord_new')}</th>
+                      </tr></thead>
+                      <tbody>
+                        {ord.rows.map((r) => {
+                          const fmt = (n: number | null) => (n == null ? '—' : fmtAmount(n, i18n.language));
+                          const flagText = r.flags.map((x) => t(`fhub.ord_flag_${x}`)).join(', ');
+                          return (
+                            <tr key={r.order_id} className="border-t border-line" data-testid="fh-ord-row" title={flagText || undefined}>
+                              <td className="mono py-1">{r.po_wo_no ?? r.order_id.slice(0, 8)}</td>
+                              <td className="text-end">{fmt(r.budget)}</td><td className="text-end">{fmt(r.committed)}</td>
+                              <td className="text-end">{fmt(r.invoiced)}</td><td className="text-end">{fmt(r.advances)}</td>
+                              <td className={`text-end font-semibold ${r.remaining != null && r.remaining < 0 ? 'text-lateInk' : ''}`}>{fmt(r.remaining)}</td>
+                              <td className="space-x-2 text-end rtl:space-x-reverse">
+                                {[['invoices', 'ord_new_invoice'], ['financial_advances', 'ord_new_advance']].map(([reg, label]) => (
+                                  <Link key={reg} className="text-link" data-testid={`fh-ord-new-${reg}`} to={`/registers/${reg}?record=new&from=order&order=${r.order_id}${r.remaining != null && r.remaining > 0 ? `&amount=${r.remaining}` : ''}`}>{t(`fhub.${label}`)}</Link>
+                                ))}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+                {ord.truncated && <p className="text-xs text-mute">{t('fhub.ctl_truncated')}</p>}
+              </div>)}
             </HubWidget>
     ) },
-    { id: 'cost', enabled: Boolean(w.cost && s?.cost), render: () => (
+    { id: 'cost', enabled: Boolean(w.cost && s?.cost), render: () => {
+      const c = s?.cost;
+      if (!c) return null;
+      return (
             <HubWidget ids={FINANCE_HUB_IDS} id="cost" icon="financeHub" title={t('fhub.cost_title')} link={{ to: '/registers/contract_boq', label: t('fhub.open_register') }}>
-              <p className="text-xs text-mute">{t('fhub.cost_note')}</p>
-              {s!.cost!.packages.length === 0 && <p className="text-sm text-mute" data-testid="fh-cost-none">{t('fhub.cost_none')}</p>}
-              {s!.cost!.packages.length > 0 && (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm" data-testid="fh-cost-table">
-                    <thead><tr className="text-start text-xs text-mute">
-                      <th className="py-1 text-start">{t('fhub.cost_package')}</th><th className="text-end">{t('fhub.cost_budget')}</th><th className="text-end">{t('fhub.cost_baseline')}</th>
-                      <th className="text-end">{t('fhub.cost_committed')}</th><th className="text-end">{t('fhub.cost_invoiced')}</th><th className="text-end">{t('fhub.cost_forecast')}</th>
-                    </tr></thead>
-                    <tbody>
-                      {s!.cost!.packages.map((x) => {
-                        const over = x.budget != null && x.forecast > x.budget;
-                        return (
-                          <tr key={x.package} data-testid={`fh-cost-${x.package || 'none'}`} className="border-t border-line">
-                            <td className="py-1">{x.package || '—'}</td>
-                            <td className="text-end">{x.budget != null ? fmtAmount(x.budget, i18n.language) : '—'}</td>
-                            <td className="text-end">{fmtAmount(x.baseline, i18n.language)}</td>
-                            <td className="text-end">{fmtAmount(x.committed, i18n.language)}</td>
-                            <td className="text-end">{fmtAmount(x.invoiced, i18n.language)}</td>
-                            <td className={`text-end font-semibold ${over ? 'text-lateInk' : ''}`} title={over ? t('fhub.cost_over') : undefined}>{fmtAmount(x.forecast, i18n.language)}</td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-              {s!.cost!.unassigned_invoiced > 0 && <Stat label={t('fhub.cost_unassigned')} value={fmtAmount(s!.cost!.unassigned_invoiced, i18n.language)} testid="fh-cost-unassigned" />}
-              {s!.cost!.lines_without_price > 0 && <p className="text-xs text-mute" data-testid="fh-cost-no-price">{t('fhub.cost_no_price', { count: s!.cost!.lines_without_price })}</p>}
-              {s!.cost!.invoiced_by_region.length > 0 && (
-                <div className="mt-1 border-t border-line pt-2">
-                  <p className="mb-1 text-xs font-semibold text-mute">{t('fhub.cost_regions')}</p>
-                  {s!.cost!.invoiced_by_region.map((g) => (
-                    <Stat key={g.region_id ?? 'global'} label={(i18n.language === 'ar' && g.name_ar) || g.name_en || '—'} value={fmtAmount(g.invoiced, i18n.language)} testid={`fh-cost-region-${g.region_id ?? 'global'}`} />
-                  ))}
-                </div>
-              )}
+<p className="text-xs text-mute">{t('fhub.cost_note')}</p>
+            {c.packages.length === 0 && <p className="text-sm text-mute" data-testid="fh-cost-none">{t('fhub.cost_none')}</p>}
+            {c.packages.length > 0 && (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm" data-testid="fh-cost-table">
+                  <thead><tr className="text-start text-xs text-mute">
+                    <th className="py-1 text-start">{t('fhub.cost_package')}</th><th className="text-end">{t('fhub.cost_budget')}</th><th className="text-end">{t('fhub.cost_baseline')}</th>
+                    <th className="text-end">{t('fhub.cost_committed')}</th><th className="text-end">{t('fhub.cost_invoiced')}</th><th className="text-end">{t('fhub.cost_forecast')}</th>
+                  </tr></thead>
+                  <tbody>
+                    {c.packages.map((x) => {
+                      const over = x.budget != null && x.forecast > x.budget;
+                      return (
+                        <tr key={x.package} data-testid={`fh-cost-${x.package || 'none'}`} className="border-t border-line">
+                          <td className="py-1">{x.package || '—'}</td>
+                          <td className="text-end">{x.budget != null ? fmtAmount(x.budget, i18n.language) : '—'}</td>
+                          <td className="text-end">{fmtAmount(x.baseline, i18n.language)}</td>
+                          <td className="text-end">{fmtAmount(x.committed, i18n.language)}</td>
+                          <td className="text-end">{fmtAmount(x.invoiced, i18n.language)}</td>
+                          <td className={`text-end font-semibold ${over ? 'text-lateInk' : ''}`} title={over ? t('fhub.cost_over') : undefined}>{fmtAmount(x.forecast, i18n.language)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {c.unassigned_invoiced > 0 && <Stat label={t('fhub.cost_unassigned')} value={fmtAmount(c.unassigned_invoiced, i18n.language)} testid="fh-cost-unassigned" />}
+            {c.lines_without_price > 0 && <p className="text-xs text-mute" data-testid="fh-cost-no-price">{t('fhub.cost_no_price', { count: c.lines_without_price })}</p>}
+            {c.invoiced_by_region.length > 0 && (
+              <div className="mt-1 border-t border-line pt-2">
+                <p className="mb-1 text-xs font-semibold text-mute">{t('fhub.cost_regions')}</p>
+                {c.invoiced_by_region.map((g) => (
+                  <Stat key={g.region_id ?? 'global'} label={(i18n.language === 'ar' && g.name_ar) || g.name_en || '—'} value={fmtAmount(g.invoiced, i18n.language)} testid={`fh-cost-region-${g.region_id ?? 'global'}`} />
+                ))}
+              </div>
+            )}
             </HubWidget>
-    ) },
+    ) } },
     { id: 'budget', enabled: Boolean(w.invoices && inv), render: () => <BudgetCard /> },
     { id: 'outstanding', enabled: Boolean(w.outstanding && outstanding.data?.rows), render: () => {
       const rows = outstanding.data?.rows ?? [];

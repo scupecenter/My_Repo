@@ -28,8 +28,8 @@ export class WarehouseController {
   constructor(
     private readonly wh: WarehouseService,
     private readonly cfg: WarehouseConfigService,
-    private readonly idem: IdempotencyService,
     private readonly flow: MaterialsFlowService,
+    private readonly idem: IdempotencyService,
   ) {}
 
   /** FINAL-H4: BOQ, received, issued, returned and installed per item with the differences, derived and read only. */
@@ -84,6 +84,16 @@ export class WarehouseController {
   @Get("rma")
   rmaList(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
     return this.cfg.listRma(auth, q);
+  }
+
+  @Get("rma/suppliers")
+  rmaSuppliers(@Auth() auth: AuthContext) {
+    return this.cfg.rmaSuppliers(auth);
+  }
+
+  @Get("rma/prefill")
+  rmaPrefill(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.cfg.rmaPrefill(auth, q);
   }
 
   @Post("rma")

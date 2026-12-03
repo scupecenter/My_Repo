@@ -39,7 +39,7 @@ export class FinanceOrdersService {
     const currency = 'LYD';
     const orders = await this.db.tx.$queryRaw<{ id: string; po: string | null; supplier: string | null; value: unknown; cur: string | null }[]>(Prisma.sql`
       WITH latest AS (SELECT DISTINCT ON (p.entity_id) p.* FROM public.register_records p
-        WHERE p.register_key = 'procurement' AND p.state = 'approved' AND ${pv} ORDER BY p.entity_id, p.version_no DESC)
+        WHERE p.register_key = 'procurement' AND p.state = 'approved' AND ${pv} AND app_region_read(p.is_global, p.region_id) ORDER BY p.entity_id, p.version_no DESC)
       SELECT p.entity_id::text AS id, p.data ->> 'po_wo_no' AS po, nullif(p.data ->> 'supplier', '') AS supplier, ${NUM('p', 'po_value')} AS value, nullif(p.data ->> 'po_currency', '') AS cur
       FROM latest p WHERE coalesce(p.data ->> 'order_status', '') <> 'Cancelled' ORDER BY 2 NULLS LAST, 1 LIMIT 5000`);
     const ids = orders.map((o) => o.id);

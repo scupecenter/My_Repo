@@ -9,7 +9,7 @@ export type FinanceHubSummary = components['schemas']['FinanceHubSummary'];
 export type UiFinanceHub = components['schemas']['UiFinanceHub'];
 export type FinanceWidget = keyof UiFinanceHub['widgets'];
 
-export const FINANCE_WIDGETS: readonly FinanceWidget[] = ['advances', 'invoices', 'controls', 'cost', 'quick_links', 'templates'];
+export const FINANCE_WIDGETS: readonly FinanceWidget[] = ['advances', 'invoices', 'controls', 'cost', 'quick_links', 'templates', 'outstanding'];
 export type FinanceControls = components['schemas']['FinanceControls'];
 
 /** The look before anything is saved (the seed of migration 0406, the widget outstanding of migration 0816). */
@@ -52,7 +52,7 @@ export const useSetFinanceBudgets = () => {
   });
 };
 
-/** 1057: the hourly rate per role (Settings, Finance hub). */
+/** 1840: the hourly rate per role (Settings, Finance hub). */
 export const useFinanceRates = () => useQuery({ queryKey: ['financeRates'], retry: false, queryFn: () => api.get<FinanceRatesSetting>('/settings/finance-rates') });
 export const useSetFinanceRates = () => {
   const qc = useQueryClient();

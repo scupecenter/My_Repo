@@ -26,7 +26,7 @@ interface BudgetsJson { budgets: { currency: string; lines: BudgetLine[] }; upda
 const AMOUNT = Prisma.sql`CASE WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric ELSE 0 END`;
 
 /**
- * Budget and cost tracking (0.15.593, migration 0673): the planned budget per site and per contractor or supplier (the setting
+ * Budget and cost tracking (0.15.673, migration 0673): the planned budget per site and per contractor or supplier (the setting
  * `finance.budgets`, edited in Settings) against the actual cost read from the Invoices register (amount of every current invoice that is not
  * Cancelled; paid = state Paid; by the invoice's site and by its supplier company `supplier_party_id`, read only). Nothing is written by the report.
  * Rows follow the caller's regions of the Invoices register, like the Finance hub card.
@@ -54,7 +54,7 @@ export class FinanceBudgetService {
     return this.dto(await this.json());
   }
 
-  /** 1057: the hourly rate per role (System Admin or a delegate of settings view; the database refuses anyone else). */
+  /** 1840: the hourly rate per role (System Admin or a delegate of settings view; the database refuses anyone else). */
   async getRates() {
     await this.access.requireAdmin('settings', 'view');
     const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> & { version: number } }[]>(Prisma.sql`SELECT finance_rates_json() AS j`);
@@ -223,8 +223,8 @@ export class FinanceBudgetService {
           invoiced: Math.round(Number(x.inv) * 100) / 100, invoices: Number(x.cnt), total: Math.round(((pc ?? 0) + Number(x.inv)) * 100) / 100 });
       }
     }
-    // Labor cost (1057): hours x the hourly rate of the person's role, per site, TOTALS only (time_cost_by_site returns no person, task, date or note).
-    // Shown beside the actual cost, not added to it. Needs the Invoices view (this report) and the time tracking table; before 0830 there is none.
+    // Labor cost (1840): hours x the hourly rate of the person's role, per site, TOTALS only (time_cost_by_site returns no person, task, date or note).
+    // Shown beside the actual cost, not added to it. Needs the Invoices view (this report) and the time tracking table; before 1452 there is none.
     const labor = new Map<string, { hours: number; cost: number; unpriced: number }>();
     let laborIncluded = false;
     if (sites.length) {

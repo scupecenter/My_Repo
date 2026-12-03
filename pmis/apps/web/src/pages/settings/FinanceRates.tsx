@@ -11,7 +11,7 @@ import { fieldErrors } from '@/lib/fields';
 type Row = RatesBody['rates'][number];
 
 /**
- * Settings, Screens, Finance hub: the hourly rate per role (migration 1057). The rates price the time entries of the time tracking into the labor cost per site of
+ * Settings, Screens, Finance hub: the hourly rate per role (migration 1840). The rates price the time entries of the time tracking into the labor cost per site of
  * the budget table (totals only). A row is switched off, not deleted. Read only unless the caller can edit; saving needs a reason and is audited.
  */
 export function FinanceRates() {

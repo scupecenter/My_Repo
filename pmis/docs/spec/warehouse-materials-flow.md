@@ -1,6 +1,6 @@
 # Warehouse materials flow (FINAL-H4)
 
-Contract 0.15.1067. No migration. Derived, read only.
+Contract 0.15.1414. No migration. Derived, read only.
 
 ## What it does
 `GET /warehouse/materials-flow` returns one row per warehouse item that has a posted movement or a Contract Quantities (BOQ) line:
