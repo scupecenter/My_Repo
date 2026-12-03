@@ -232,7 +232,7 @@ export function TemplateNoticeCard() {
 }
 
 /**
- * Settings, Imports / Who may merge duplicate sites (DI-5, migration 1850, contract 0.15.1850): the System Admin always may; a holder of templates edit may while this is on.
+ * Settings, Imports / Who may merge duplicate sites (DI-5, migration 1635, contract 0.15.1635): the System Admin always may; a holder of templates edit may while this is on.
  * No new permission: the setting only reads the existing rights. Changed by a System Admin (reason, If-Match, audited). Below it, the log of the merges.
  */
 function MergeSettings() {

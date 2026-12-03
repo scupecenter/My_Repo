@@ -5098,12 +5098,12 @@ export interface paths {
         };
         /**
          * Who may merge duplicate sites (imports.merge)
-         * @description 0.15.1850. Every signed-in user may read it. `templates_owner` (default true): a holder of `templates` edit may merge besides the System Admin. `can_merge` tells whether the caller may merge now.
+         * @description 0.15.1635. Every signed-in user may read it. `templates_owner` (default true): a holder of `templates` edit may merge besides the System Admin. `can_merge` tells whether the caller may merge now.
          */
         get: operations["getImportsMerge"];
         /**
          * Change who may merge duplicate sites (reason, If-Match, audited)
-         * @description 0.15.1850. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise).
+         * @description 0.15.1635. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise).
          */
         put: operations["setImportsMerge"];
         post?: never;
@@ -5182,7 +5182,7 @@ export interface paths {
         };
         /**
          * The log of site merges
-         * @description 0.15.1850. For the people who may merge (403 `action_forbidden` otherwise). The reason and the counts of each merge are in its audit row (`site_merge`).
+         * @description 0.15.1635. For the people who may merge (403 `action_forbidden` otherwise). The reason and the counts of each merge are in its audit row (`site_merge`).
          */
         get: operations["getSiteMergeLog"];
         put?: never;
@@ -24545,7 +24545,8 @@ export interface components {
                 merged_by?: string | null;
             }[];
         };
-        /** @description 0.15.1850. The setting `imports.merge`. */
+        /** @description 0.15.1635. The setting `imports.merge`. */
+        /** @description 0.15.1635. The setting `imports.merge`. */
         ImportsMerge: {
             templates_owner: boolean;
             default: boolean;
