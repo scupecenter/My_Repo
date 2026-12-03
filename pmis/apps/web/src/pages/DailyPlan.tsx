@@ -77,7 +77,7 @@ export function DailyPlan() {
   const mine = progress.data?.my_region_ids ?? [];
   const scope = (d: DailyPlanDay | undefined): number[] => filters.region === 'mine' ? mine : filters.region ? [Number(filters.region)] : (d?.plans.map((p) => p.region_id) ?? []);
   const rowsOf = (d: DailyPlanDay | undefined) => (d ? filterRows(d.rows, filters, scope(d)) : []);
-  // PIN-7: a pinned site row stays at the top of the plan; the pins live in this browser (Settings > Screens > Interface > "On this device")
+  // PIN-7: a pinned site row stays at the top of the plan; the pins are the person's own, in the profile pin list; the switch is (Settings > Screens > Interface > "On this device")
   const pinsOn = useExtra('pinned_tasks');
   const pinStore = useRowPins('daily-plan', pinsOn);
   const rows = pinStore.order(rowsOf(day.data), (r) => String(r.site_id));

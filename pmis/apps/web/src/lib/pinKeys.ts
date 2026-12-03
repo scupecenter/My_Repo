@@ -14,3 +14,7 @@ export const cardPinKey = (id: string) => `card.${id.toLowerCase().replace(/[^a-
 
 export const parseRecPin = (key: string): string | null => (key.startsWith('rec.site.') ? unhex(key.slice('rec.site.'.length)) : null);
 export const parseViewPin = (key: string): string | null => (key.startsWith('view.') ? unhex(key.slice('view.'.length)) : null);
+
+/** PIN-7: a pinned task on My Work (task.<id>) and a pinned site row on the Daily Plan (plan.<id>). Ids lose their hyphens like the other keys. */
+export const taskPinKey = (id: string) => `task.${hex(id)}`.slice(0, 60);
+export const planPinKey = (id: string) => `plan.${hex(id)}`.slice(0, 60);

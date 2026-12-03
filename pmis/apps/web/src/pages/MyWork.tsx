@@ -106,7 +106,7 @@ export function MyWork() {
   const loaded = [late, doNow, waiting].every((x) => x.isSuccess);
   const active = !!(q.trim() || adv);
   const tbl = useTablePrefs('my-work', DEFS);
-  // PIN-7: a pinned task stays at the top of its bucket; the pins live in this browser (Settings > Screens > Interface > "On this device")
+  // PIN-7: a pinned task stays at the top of its bucket; the pins are the person's own, in the profile pin list; the switch is (Settings > Screens > Interface > "On this device")
   const pinsOn = useExtra('pinned_tasks');
   const pinStore = useRowPins('my-work', pinsOn);
   const label = (id: string) => t(LABEL[id] ?? id);
