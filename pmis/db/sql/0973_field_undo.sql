@@ -109,6 +109,21 @@ BEGIN
            ORDER BY f.field, f.at DESC, f.id DESC) q), '[]'::jsonb);
 END $$;
 
+-- Step 4 (company documents): the same reader for the entry fields of ONE company document (audit rows of entity type company_document; downloads write no field changes).
+CREATE OR REPLACE FUNCTION doc_field_last_changes(p_doc uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE w integer;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  w := (public.reg_field_undo_policy_json() ->> 'window_minutes')::integer;
+  RETURN coalesce((
+    SELECT jsonb_agg(jsonb_build_object('field', q.field, 'old_value', q.old_value, 'new_value', q.new_value, 'at', q.at, 'expires_at', q.at + make_interval(mins => w)) ORDER BY q.field)
+    FROM (SELECT DISTINCT ON (f.field) f.field, f.old_value, f.new_value, f.at
+            FROM public.audit_field_changes f
+           WHERE f.entity_type = 'company_document' AND f.entity_id = p_doc::text AND f.at >= clock_timestamp() - make_interval(mins => w)
+           ORDER BY f.field, f.at DESC, f.id DESC) q), '[]'::jsonb);
+END $$;
+
 DROP TRIGGER IF EXISTS b_settings_reg_undo ON settings;
 DROP TRIGGER IF EXISTS b_settings_reg_undo_update ON settings;
 DROP TRIGGER IF EXISTS b_settings_reg_undo_delete ON settings;
@@ -123,7 +138,7 @@ GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['reg_field_undo_policy_json()', 'admin_set_reg_field_undo_policy(integer, text, integer)', 'reg_field_last_changes(uuid)', 'reg_field_last_changes_many(uuid[])', 'site_field_last_changes(uuid)', 'task_field_last_changes(uuid)'] LOOP
+  FOREACH f IN ARRAY ARRAY['reg_field_undo_policy_json()', 'admin_set_reg_field_undo_policy(integer, text, integer)', 'reg_field_last_changes(uuid)', 'reg_field_last_changes_many(uuid[])', 'site_field_last_changes(uuid)', 'task_field_last_changes(uuid)', 'doc_field_last_changes(uuid)'] LOOP
     EXECUTE 'ALTER FUNCTION ' || f || ' OWNER TO pmis_definer';
     EXECUTE 'REVOKE ALL ON FUNCTION ' || f || ' FROM PUBLIC';
     EXECUTE 'GRANT EXECUTE ON FUNCTION ' || f || ' TO pmis_definer';
