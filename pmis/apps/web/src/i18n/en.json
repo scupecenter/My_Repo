@@ -163,9 +163,14 @@
     "widget_templates": "Templates",
     "widget_outstanding": "Outstanding advances (money in the field)",
     "thresholds_title": "Thresholds",
-    "thresholds_note": "When a disbursed, unsettled advance warns, and the two aging bounds of the open-invoice buckets.",
+    "thresholds_note": "When a disbursed, unsettled advance warns, and the day bounds of the open-invoice aging bands.",
     "settle_warn_days": "Advance warning after (days)",
-    "aging_days": "Invoice aging bounds (days)"
+    "aging_days": "Invoice aging bounds (days, 2 to 6)",
+    "aging_band": "Aging bound {{n}} (days)",
+    "aging_band_hint": "Open invoices received up to this many days ago fall in this band. Bounds must go up.",
+    "aging_drop": "Remove this bound",
+    "aging_add": "Add a bound",
+    "aging_add_hint": "Add one more aging band (up to 6 bounds)"
   },
   "trip": {
     "title": "Vehicle / advance",
