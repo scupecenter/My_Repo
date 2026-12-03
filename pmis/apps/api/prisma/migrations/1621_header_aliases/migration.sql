@@ -1,4 +1,4 @@
--- 3999 (DI-15): written column names a register import also accepts. Additive. One table, one definer function, same right as the other import aliases.
+-- 1621 (DI-15): written column names a register import also accepts. Additive. One table, one definer function, same right as the other import aliases.
 CREATE TABLE register_header_aliases (
   register        TEXT NOT NULL CHECK (char_length(register) BETWEEN 1 AND 60),
   template_header TEXT NOT NULL CHECK (char_length(btrim(template_header)) BETWEEN 1 AND 200),
