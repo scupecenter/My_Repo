@@ -20,7 +20,7 @@ export function FollowButton({ target, entityId }: { target: FollowTarget; entit
     onError: (e) => toast(errText(e, t), 'err'),
   });
   return (
-    <button type="button" className={`btn ${on ? 'bg-accentSoft text-accentText' : ''}`} data-testid={testid} aria-pressed={on} disabled={follows.isLoading || toggle.isPending} title={t('follow.hint')} onClick={go}>
+    <button type="button" className={`btn ${on ? 'bg-accentSoft text-accentText' : ''}`} data-testid={testid} aria-pressed={on} disabled={follows.isLoading || follows.isError || toggle.isPending} title={follows.isError ? t('states.load_failed') : t('follow.hint')} onClick={go}>
       {on ? <BellRing size={16} aria-hidden /> : <Bell size={16} aria-hidden />}{t(on ? 'follow.following' : 'follow.follow')}
     </button>
   );
