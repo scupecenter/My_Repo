@@ -14,4 +14,7 @@ Migration 3900 (mirror db/sql/3900_wh_site_installed_qty.sql, same number and na
 - Existing data is filled once by the migration.
 
 ## Not changed
-No new table, role, permission key or grant. The four functions are owned by the definer role, with no right for the application role. No API, contract or screen change. The column can now be read by later work (for example a per-site installed against dispatched view).
+No new table, role, permission key or grant. The four functions are owned by the definer role, with no right for the application role. No contract or screen change.
+
+## Where it is read
+The materials flow (`GET /warehouse/materials-flow`, column Installed) takes the installed quantity of an item from this column, summed over the sites in the caller's Warehouse regions, when the Site Material Reconciliation register is not installed or not visible to the caller. When that register is present its figure stays the one shown (it counts by item description, a different source). `installed_included` is true when either source gives a figure. Test: `apps/api/test/wh-installed-flow.test.ts`.
