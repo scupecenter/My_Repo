@@ -595,9 +595,11 @@ const bandsView = () => ({ ...bandsState });
 type ObDest = { id: string; kind: 'webhook' | 'email' | 'whatsapp' | 'sms' | 'telegram' | 'mock'; label: string; target: string; has_secret: boolean; events: string[]; registers: string[]; active: boolean; archived_at: string | null; updated_at: string; queued: number; dead: number };
 let obState = { version: 0, enabled: false, destinations: [] as ObDest[] };
 const obView = () => ({ enabled: obState.enabled, locked: false, version: obState.version, event_kinds: ['task_assigned', 'task_rejected', 'reassigned', 'assignment_request', 'followed_change', 'site_draft_assigned', 'site_draft_approved', 'site_draft_returned', 'absence_alert', 'import_batch', 'record_created', 'record_status_changed', 'record_approved', 'record_deleted'], register_keys: ['issues', 'risks', 'permits'], destinations: obState.destinations });
-type ObChannel = { channel: 'whatsapp' | 'sms' | 'telegram' | 'mock'; enabled: boolean; provider: 'default'; sender: string; has_key: boolean; templates: Record<string, string>; max_attempts: number; backoff_minutes: number[]; version: number; updated_at: string; queued: number; held: number; sent_24h: number; dead_24h: number; last_error: string | null };
-const chInit = (): ObChannel[] => (['whatsapp', 'sms', 'telegram', 'mock'] as const).map((channel) => ({ channel, enabled: false, provider: 'default', sender: '', has_key: false, templates: {}, max_attempts: 3, backoff_minutes: [1, 5, 30], version: 1, updated_at: '2026-12-01T09:00:00Z', queued: 0, held: 0, sent_24h: 0, dead_24h: 0, last_error: null }));
+type ObChannel = { channel: 'whatsapp' | 'sms' | 'telegram' | 'mock'; enabled: boolean; provider: 'default'; sender: string; has_key: boolean; to_recipient: boolean; templates: Record<string, string>; max_attempts: number; backoff_minutes: number[]; version: number; updated_at: string; queued: number; held: number; sent_24h: number; dead_24h: number; last_error: string | null };
+const chInit = (): ObChannel[] => (['whatsapp', 'sms', 'telegram', 'mock'] as const).map((channel) => ({ channel, enabled: false, provider: 'default', sender: '', has_key: false, to_recipient: false, templates: {}, max_attempts: 3, backoff_minutes: [1, 5, 30], version: 1, updated_at: '2026-12-01T09:00:00Z', queued: 0, held: 0, sent_24h: 0, dead_24h: 0, last_error: null }));
 let chState = chInit();
+/** the channels the organisation sends to the recipient on (0.15.1661); read by the personal notification mock */
+export const recipientChannelsMock = (): ('whatsapp' | 'sms')[] => chState.filter((c) => c.enabled && c.to_recipient && (c.channel === 'whatsapp' || c.channel === 'sms')).map((c) => c.channel as 'whatsapp' | 'sms');
 const chView = () => ({ master_enabled: obState.enabled, locked: false, channels: chState });
 
 /** Goals (contract 0.15.160): the list in memory; the progress is a fixed demo count against each goal. */
@@ -918,7 +920,7 @@ export const settingsHandlers = [
   http.get(`${B}/settings/integrations/outbound/channels`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(chView()); }),
   http.put(`${B}/settings/integrations/outbound/channels/:key`, async ({ request, params }) => {
     const g = needAdmin(); if (g) return g;
-    const b = (await request.json()) as { enabled?: boolean; sender?: string; secret?: string; clear_key?: boolean; templates?: Record<string, string>; max_attempts?: number; backoff_minutes?: number[]; reason?: string };
+    const b = (await request.json()) as { enabled?: boolean; sender?: string; secret?: string; clear_key?: boolean; to_recipient?: boolean; templates?: Record<string, string>; max_attempts?: number; backoff_minutes?: number[]; reason?: string };
     const cur = chState.find((c) => c.channel === params.key);
     if (!cur) return problem(404, 'not_found', 'No such channel');
     const errs: { path: string; code: string }[] = [];
@@ -927,7 +929,7 @@ export const settingsHandlers = [
     if (b.enabled && (cur.channel === 'whatsapp' || cur.channel === 'sms') && !(b.sender ?? '').trim()) errs.push({ path: '/sender', code: 'required' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    chState = chState.map((c) => (c.channel === params.key ? { ...c, enabled: !!b.enabled, sender: (b.sender ?? '').trim(), has_key: hasKey, templates: b.templates ?? {}, max_attempts: b.max_attempts ?? c.max_attempts, backoff_minutes: b.backoff_minutes ?? c.backoff_minutes, version: c.version + 1 } : c));
+    chState = chState.map((c) => (c.channel === params.key ? { ...c, enabled: !!b.enabled, sender: (b.sender ?? '').trim(), has_key: hasKey, to_recipient: typeof b.to_recipient === "boolean" ? b.to_recipient : c.to_recipient, templates: b.templates ?? {}, max_attempts: b.max_attempts ?? c.max_attempts, backoff_minutes: b.backoff_minutes ?? c.backoff_minutes, version: c.version + 1 } : c));
     return HttpResponse.json(chView());
   }),
   http.post(`${B}/settings/integrations/outbound/destinations/:id/test`, async ({ request, params }) => {

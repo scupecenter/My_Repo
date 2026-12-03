@@ -114,6 +114,19 @@ function Body({ p, title }: { p: NotificationPrefs; title: string }) {
           {(['default', 'daily', 'weekly', 'off'] as const).map((v) => <option key={v} value={v}>{t(`npp.digest_${v}`)}</option>)}
         </select>
       </fieldset>
+      {(p.recipient_channels ?? []).length > 0 && (
+        <fieldset className="space-y-1 rounded-md border border-line p-3" disabled={off || save.isPending} data-testid="npp-phone">
+          <legend className="px-1 text-sm font-semibold">{t('npp.phone')}</legend>
+          <p className="text-xs text-mute">{t('npp.phone_note')}</p>
+          {(p.recipient_channels ?? []).map((c) => (
+            <label key={c} className="flex items-center gap-2 text-sm">
+              <input type="checkbox" data-testid={`npp-phone-${c}`} checked={!(p.channel_optout ?? []).includes(c)}
+                onChange={(e) => save.mutate({ version: p.version, body: { channel_optout: e.target.checked ? (p.channel_optout ?? []).filter((x) => x !== c) : [...(p.channel_optout ?? []), c] } }, { onSuccess: () => toast(t('profile.saved')) })} />
+              {t(`npp.phone_${c}`)}
+            </label>
+          ))}
+        </fieldset>
+      )}
 
       <div className="space-y-2" data-testid="npp-snooze">
         <h3 className="text-sm font-semibold">{t('npp.snooze')}</h3>

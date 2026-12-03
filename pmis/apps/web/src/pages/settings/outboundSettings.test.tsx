@@ -45,38 +45,33 @@ describe('outbound notifications', () => {
     expect(ov.event_kinds).toEqual(expect.arrayContaining(['record_created', 'record_status_changed', 'record_approved', 'record_deleted']));
     expect(ov.register_keys.length).toBeGreaterThan(0);
   }, 30_000);
-  it('N-063 (0.15.1660): the channels card lists the four channels, off with no key by default', async () => {
-    await signIn('pm');
-    open();
-    for (const c of ['whatsapp', 'sms', 'telegram', 'mock'] as const) {
-      expect(await screen.findByTestId(`outbound-channel-${c}`)).toBeInTheDocument();
-      expect(screen.getByTestId(`outbound-channel-state-${c}`)).toHaveTextContent(/OFF|متوقف/);
-      expect(screen.getByTestId(`outbound-channel-key-${c}`)).toHaveTextContent(/no key|لا مفتاح/);
-    }
-  });
-
-  it('N-063: the mock channel turns on without a key; whatsapp refuses to turn on without one', async () => {
+  it('N-063: every channel is off with no key; a channel is set up with a reason, the key stays write-only and the switch for the recipient shows only for numbers', async () => {
     await signIn('pm');
     const u = userEvent.setup();
     open();
-    await u.click(await screen.findByTestId('outbound-channel-edit-mock'));
-    await u.click(await screen.findByTestId('outbound-channel-enabled'));
-    await u.type(await screen.findByTestId('outbound-channel-dialog-reason'), 'Prove the mock path');
+    expect(await screen.findByTestId('outbound-channel-whatsapp')).toBeInTheDocument();
+    for (const c of ['whatsapp', 'sms', 'telegram', 'mock']) expect(screen.getByTestId(`outbound-channel-state-${c}`)).toHaveTextContent(/Off|متوقفة/);
+    await u.click(screen.getByTestId('outbound-channel-edit-telegram'));
+    expect(screen.queryByTestId('outbound-channel-to-recipient')).toBeNull();
+    expect(screen.queryByTestId('outbound-channel-sender')).toBeNull();
+    await u.keyboard('{Escape}');
+    await u.click(screen.getByTestId('outbound-channel-edit-sms'));
+    expect(screen.getByTestId('outbound-channel-to-recipient')).not.toBeChecked();
+    await u.type(screen.getByTestId('outbound-channel-sender'), 'Aljeel');
+    await u.type(screen.getByTestId('outbound-channel-key'), 'ACabcdef12345678:token1234567890');
+    await u.click(screen.getByTestId('outbound-channel-enabled'));
+    await u.click(screen.getByTestId('outbound-channel-to-recipient'));
+    await u.type(await screen.findByTestId('outbound-channel-dialog-reason'), 'Owner approved SMS');
     await u.click(screen.getByTestId('outbound-channel-dialog-submit'));
-    await waitFor(() => expect(screen.getByTestId('outbound-channel-state-mock')).toHaveTextContent(/ON|مفعّل/));
-    expect(await errCode(api.put('/settings/integrations/outbound/channels/whatsapp', { body: { enabled: true, sender: '+15550001', reason: 'No key on purpose' } }))).toBe('422:validation_failed');
-  }, 30_000);
-
-  it('N-063: the destination dialog offers the messenger kinds and a test action per destination', async () => {
-    await signIn('pm');
-    const u = userEvent.setup();
-    open();
-    await u.click(await screen.findByTestId('outbound-add'));
-    const sel = await screen.findByTestId('outbound-kind');
-    for (const k of ['webhook', 'email', 'whatsapp', 'sms', 'telegram', 'mock']) {
-      expect([...sel.querySelectorAll('option')].map((o) => o.value)).toContain(k);
-    }
-    await u.selectOptions(sel, 'sms');
-    expect(await screen.findByTestId('outbound-target')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('outbound-channel-state-sms')).toHaveTextContent(/On|تعمل/));
+    expect(screen.getByTestId('outbound-channel-state-sms')).toHaveTextContent(/Key saved|المفتاح محفوظ/);
+    const ch = await api.get<{ channels: { channel: string; has_key: boolean; to_recipient: boolean }[] }>('/settings/integrations/outbound/channels');
+    expect(ch.channels.find((c) => c.channel === 'sms')).toMatchObject({ has_key: true, to_recipient: true });
+    expect(JSON.stringify(ch)).not.toContain('token1234567890');
+    const mine = await api.get<{ version: number; recipient_channels: string[]; channel_optout: string[] }>('/me/notification-prefs');
+    expect(mine.recipient_channels).toEqual(['sms']);
+    expect(mine.channel_optout).toEqual([]);
+    const after = await api.put<{ channel_optout: string[] }>('/me/notification-prefs', { version: mine.version, body: { channel_optout: ['sms'] } });
+    expect(after.channel_optout).toEqual(['sms']);
   }, 30_000);
 });

@@ -51,6 +51,7 @@ info:
     - 0.15.1010 (2026-12-01): notify-only escalation (FINAL-T5 (b), migration 1008, mirror `db/sql/1008_notification_escalation.sql`). Additive. `GET/PUT /admin/notification-escalation` (System Admin, audited, reason required, `If-Match`): the setting `notifications.escalation`, a list of steps (kind, after_hours, to_manager or to_role, max_steps), empty by default. No permission change; it writes in-app notices only.
     - 0.15.1009 (2026-12-01): personal digest choice (FINAL-T5 (a), migration 1007, mirror `db/sql/1007_notification_digest_frequency.sql`). Additive. `NotificationPrefs.digest_frequency` (default, daily, weekly, off) and the same optional field on `PUT /me/notification-prefs`. No new endpoint, no permission change.
     - 0.15.1501 (2026-12-01): the team of a weekly status update is a code of the new critical list `StatusUpdateTeam` (audit B7; migration 1501, mirror `db/sql/1501_status_update_teams_list.sql`). The `team` query parameter and `StatusUpdateInput.team` lose the fixed enum `cw` / `te` and take any code of the list (seeded cw and te; admins manage the teams in Settings > Registers > Lists, a new team needs no deploy); the filter accepts an inactive code (a deactivated team keeps its updates). `x_status_post` validates against the list (`not_in_list`); the column CHECK is gone. Health, calendar kinds and label colours stay fixed.
+    - 0.15.1661 (2026-12-01): send to the recipient (N-063, migration 1661, mirror `db/sql/1661_notification_to_recipient.sql`). Additive. `OutboundChannel.to_recipient` (admin switch, whatsapp and sms only, default false) and `OutboundChannelInput.to_recipient` (optional); `NotificationPrefs.channel_optout` and `recipient_channels`, and `channel_optout` on `PUT /me/notification-prefs`. The number is the phone on the user profile and is never returned. No new endpoint, no permission change.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
 
@@ -661,6 +662,11 @@ paths:
                     properties:
                       in_app: { type: boolean }
                       email: { type: boolean }
+                channel_optout:
+                  type: array
+                  maxItems: 2
+                  items: { type: string, enum: [whatsapp, sms] }
+                  description: Channels the person does not want on their own phone (0.15.1661).
                 dnd:
                   type: object
                   additionalProperties: false
@@ -16734,8 +16740,8 @@ paths:
     get:
       tags: [settings]
       operationId: getOutboundChannels
-      summary: The messenger channels with their counts (0.15.1007)
-      description: 0.15.1007. `admin.settings` view. Every channel is off by default; the key is never returned (`has_key` only).
+      summary: The messenger channels with their counts (0.15.1660)
+      description: 0.15.1660. `admin.settings` view. Every channel is off by default; the key is never returned (`has_key` only).
       responses:
         '200':
           description: OK.
@@ -16749,7 +16755,7 @@ paths:
       tags: [settings]
       operationId: saveOutboundChannel
       summary: Save one channel (reason, audited, key write-only)
-      description: 0.15.1007. `admin.settings` edit. Turning a channel on needs its key (except the mock) and, for whatsapp and sms, a sender. `secret` is optional (kept when absent); `clear_key` removes it. Audited as `outbound_channel_save`; the audit row never holds the key.
+      description: 0.15.1660. `admin.settings` edit. Turning a channel on needs its key (except the mock) and, for whatsapp and sms, a sender. `secret` is optional (kept when absent); `clear_key` removes it. Audited as `outbound_channel_save`; the audit row never holds the key.
       parameters:
       - {name: key, in: path, required: true, schema: {type: string, enum: [whatsapp, sms, telegram, mock]}}
       requestBody:
@@ -16773,7 +16779,7 @@ paths:
       tags: [settings]
       operationId: testOutboundDestination
       summary: Queue one test message to a destination of a messenger channel
-      description: 0.15.1007. `admin.settings` edit. Refused (422) while the master switch or the channel is off. Audited as `outbound_test`.
+      description: 0.15.1660. `admin.settings` edit. Refused (422) while the master switch or the channel is off. Audited as `outbound_test`.
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody:
@@ -16796,7 +16802,7 @@ paths:
       tags: [settings]
       operationId: requeueOutboundDelivery
       summary: Put a dead delivery back in the queue
-      description: 0.15.1007. `admin.settings` edit. Only a dead delivery (409 otherwise). Audited as `outbound_requeue`.
+      description: 0.15.1660. `admin.settings` edit. Only a dead delivery (409 otherwise). Audited as `outbound_requeue`.
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody:
@@ -26067,6 +26073,8 @@ components:
             effective_timezone: { type: string }
         snooze_until: { type: [string, 'null'], format: date-time }
         quiet_now: { type: boolean }
+        channel_optout: { type: array, items: { type: string, enum: [whatsapp, sms] } }
+        recipient_channels: { type: array, items: { type: string, enum: [whatsapp, sms] }, description: 'Channels the organisation sends to the recipient on.' }
         org:
           type: object
           properties:
@@ -35934,18 +35942,19 @@ components:
         last_error: {type: [string, 'null']}
         created_at: {type: string, format: date-time}
         sent_at: {type: [string, 'null'], format: date-time}
-        channel: {type: [string, 'null'], description: '0.15.1007. whatsapp, sms, telegram or mock; null for a webhook or an email.'}
+        channel: {type: [string, 'null'], description: '0.15.1660. whatsapp, sms, telegram or mock; null for a webhook or an email.'}
         provider_message_id: {type: [string, 'null']}
-        held_since: {type: [string, 'null'], format: date-time, description: '0.15.1007. Set while the quiet time of the person holds the message.'}
+        held_since: {type: [string, 'null'], format: date-time, description: '0.15.1660. Set while the quiet time of the person holds the message.'}
     OutboundChannel:
       type: object
-      required: [channel, enabled, provider, sender, has_key, templates, max_attempts, backoff_minutes, version, updated_at, queued, held, sent_24h, dead_24h, last_error]
+      required: [channel, enabled, provider, sender, has_key, to_recipient, templates, max_attempts, backoff_minutes, version, updated_at, queued, held, sent_24h, dead_24h, last_error]
       properties:
         channel: {type: string, enum: [whatsapp, sms, telegram, mock]}
         enabled: {type: boolean}
         provider: {type: string, enum: [default]}
         sender: {type: string}
         has_key: {type: boolean}
+        to_recipient: {type: boolean, description: 'Send to the profile phone of the person a notice is for (whatsapp and sms).'}
         templates: {type: object, additionalProperties: {type: string}}
         max_attempts: {type: integer}
         backoff_minutes: {type: array, items: {type: integer}}
@@ -35974,6 +35983,7 @@ components:
         sender: {type: string, maxLength: 100}
         secret: {type: string, minLength: 8, maxLength: 500, description: 'Write-only. Optional on update (kept when absent).'}
         clear_key: {type: boolean, default: false}
+        to_recipient: {type: boolean, description: 'whatsapp and sms only; kept when absent.'}
         templates: {type: object, additionalProperties: {type: string, minLength: 1, maxLength: 500}, description: 'default or a notification kind; only {title}, {event}, {link} and {at}.'}
         max_attempts: {type: integer, minimum: 1, maximum: 8}
         backoff_minutes: {type: array, minItems: 1, maxItems: 8, items: {type: integer, minimum: 1, maximum: 1440}}

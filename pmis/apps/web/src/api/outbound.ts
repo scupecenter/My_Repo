@@ -52,6 +52,7 @@ export interface OutboundChannel {
   provider: "default";
   sender: string;
   has_key: boolean;
+  to_recipient: boolean;
   templates: Record<string, string>;
   max_attempts: number;
   backoff_minutes: number[];
@@ -75,6 +76,7 @@ export interface OutboundChannelInput {
   sender: string;
   secret?: string;
   clear_key?: boolean;
+  to_recipient?: boolean;
   templates: Record<string, string>;
   max_attempts: number;
   backoff_minutes: number[];

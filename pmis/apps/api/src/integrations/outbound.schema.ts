@@ -49,6 +49,8 @@ export const outboundChannelSchema = z
     sender: z.string().trim().max(100).default(""),
     secret: z.string().min(8).max(500).optional(),
     clear_key: z.boolean().default(false),
+    /** send to the profile phone of the person a notice is for (whatsapp and sms only); kept when absent */
+    to_recipient: z.boolean().optional(),
     templates: z.record(z.string().max(60), z.string().min(1).max(500)).default({}),
     max_attempts: z.number().int().min(1).max(8),
     backoff_minutes: z.array(z.number().int().min(1).max(1440)).min(1).max(8),
