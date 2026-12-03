@@ -51,6 +51,7 @@ export function DisplaySettings() {
       <Switch label={t('tstd.display_zebra')} disabled={!can} data-testid="display-default-zebra" checked={v.zebra} onChange={(e) => setF({ ...v, zebra: e.target.checked })} />
       <Switch label={t('tstd.display_groupbar')} disabled={!can} data-testid="display-default-groupbar" checked={v.groupbar} onChange={(e) => setF({ ...v, groupbar: e.target.checked })} />
       <Switch label={t('tstd.display_rangeedit')} disabled={!can} data-testid="display-default-rangeedit" checked={v.rangeedit} onChange={(e) => setF({ ...v, rangeedit: e.target.checked })} />
+
       {/* a small sample drawn with the chosen options */}
       <div className="card gx overflow-hidden" {...displayAttrs(v)} data-testid="display-preview">
         {['TR101', 'MI102', 'WM103'].map((code, i) => (

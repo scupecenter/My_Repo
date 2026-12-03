@@ -451,6 +451,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                   </td>
                   <td className="p-2">
                     <Switch aria-label={`${r.task_code} ${t("sla.pending_confirmation")}`} label={<>{r.pending_confirmation && <span className="chip bg-waitBg text-waitInk" data-testid={`sla-pending-badge-${r.task_code}`}>{t("sla.pending_confirmation")}</span>}</>} data-testid={`sla-pending-${r.task_code}`} disabled={!draft} checked={!!r.pending_confirmation} onChange={(e) => upd(r, { pending_confirmation: e.target.checked })} />
+
                   </td>
                 </tr>,
                 (draft || (r.overrides ?? []).length > 0) && (

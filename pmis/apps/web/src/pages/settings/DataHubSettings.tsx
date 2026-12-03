@@ -43,6 +43,7 @@ export function DataHubSettings() {
           <span className="mt-1 block text-xs font-normal text-mute">{t('dhs.change_days_note')}</span>
           <FieldErr errs={errs} path="/sections/data_hub/change_days" />
         </label>
+
       </section>
       <section className="card space-y-3 p-4">
         <div><h2 className="font-bold">{t('dhs.views_title')}</h2><p className="text-sm text-mute">{t('dhs.views_note')}</p></div>
