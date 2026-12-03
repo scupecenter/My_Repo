@@ -35,6 +35,11 @@ info:
 
     ## Versions
     - 0.15.1625 (2026-12-01): suggested links on save (L2; migration 1625, mirror `db/sql/1625_link_suggest.sql`). Additive, read only. New `GET /registers/{key}/link-suggest/{field}?site_id=&hint=` (`getRegisterLinkSuggest`): up to 3 records to propose for an empty declared link field, from the same candidates and under the same rights as the picker (`link-options`); ranked exact text of `hint` (a number typed in the record), contains, same site, most recent, each with its `reason`. Nothing is saved; the web form fills the field on one click. No table, grant, role or permission change.
+    - 0.15.3430 (2026-12-02): warehouse quality inspection on receipt (migration 3430, mirror `db/sql/3430_wh_receipt_inspection.sql`). Additive. Setting `warehouse.inspection` (off by default): `GET/PUT /warehouse/inbound/inspection-settings`. `GET /warehouse/inbound/inspections` (the queue of posted receipt lines: pending, partial, done). `POST /warehouse/inbound/inspections/{line_id}` accepts or rejects a quantity of a line; a rejected quantity goes to the quarantine (out of on_hand and available, into quarantine, with its serials) and leaves it through the quarantine exits; while the setting is ON a line not yet inspected is held out of the available stock (`wh_stock_levels` patched in place). New table `wh_line_inspections`. No new permission key (item master right of the Warehouse).
+    - 0.15.3381 (2026-12-02): warehouse receipt form (no migration). Additive. `POST /warehouse/movements` takes the optional shipment fields `shipment_no`, `invoice_no`, `bol_awb_no`, `ship_date`, `parent_receipt_id` and `is_retro` (receipts; the P1 and P2 database rules apply). Web: Warehouse > Receive, single receipt form.
+    - 0.15.3380 (2026-12-02): warehouse inbound chain P4 (no migration; the 3380 range is unused). Additive. New `POST /warehouse/inbound/import` (`importWhReceipts`): the bulk retro import of receipts. One row is one line of a receipt of a shipment from before the system; rows are grouped by Doc No. (or Shipment No. plus Invoice No.), each receipt is created through the same call as `POST /warehouse/movements` (all its rules and grants apply) and marked `is_retro`. An item is written as its primary code or a variant code. Missing shipment, pack, pallet or serial data never blocks; wrong data stops that receipt only. `dry_run` checks without creating. No table, permission key or grant change.
+    - 0.15.3250 (2026-12-02): warehouse inbound chain P2 + P3 (migration 3250, mirror `db/sql/3250_wh_inbound_packing.sql`). Additive. A receipt line takes optional `variant_code`, `packs` (or flat `pack_no`, `pallet_no`, `pallet_type`) in `POST /warehouse/movements`; the serial box number is written from the pack; a retro receipt may carry fewer serials than units while the setting allows. New `GET/PUT /warehouse/inbound/packing-settings`, `GET /warehouse/inbound/shipments` and `/{entity_id}` (parent receipt plus parts, totals rolled up), `GET /warehouse/inbound/packing-problems`, `GET/PUT /warehouse/items/{id}/variants` (aliases of one primary item code), `GET /warehouse/item-lookup`. New tables `warehouse_item_variants` and `wh_line_packs`; no new permission key.
+    - 0.15.3240 (2026-12-02): warehouse inbound chain P1 (migration 3240, mirror `db/sql/3240_wh_inbound_shipment.sql`). Additive. A receipt (PL / OPEN) carries optional `shipment_no`, `invoice_no`, `bol_awb_no`, `ship_date` and `parent_receipt_id` (a part of a split shipment names its parent receipt; one level) and the derived `inbound_status` (`complete` / `incomplete`). New `GET/PUT /warehouse/inbound/settings` (`getWhInboundSettings`, `setWhInboundSettings`, setting `warehouse.inbound`, on by default) and `GET /warehouse/inbound/report` (`getWhInboundReport`, the receipts that miss a required field). No new table, permission key, role or wider grant.
     - 0.15.1626 (2026-12-01): early conflict warning before save (L7; migration 1626, mirror `db/sql/1626_save_warnings.sql`). Additive, read only. New `GET /registers/{key}/save-warnings?site_id=&data=` (`getRegisterSaveWarnings`): the conflicts a draft record would meet later, as warnings, never a block: `team_scope` (the team specialization is not allowed for the scope, Settings team / scope match), `no_contract` (no active contract of the company covers the scope on the order date), `permit_expired` (the site has permits of a type that ended and none valid today). Needs the register view; the permit warning follows the permit register region view. Nothing is saved. No table, grant, role or permission change.
     - 0.15.1065 (2026-11-29): GR-7, finance controls over the existing registers (migration 1065, mirror `db/sql/1065_finance_controls.sql`). Additive: `GET /finance-hub/controls` (3-way match per order beyond a tolerance, duplicate invoices by supplier and invoice number, custody per person) and in the finance_hub section of ui.features the widget `controls` and `match_tolerance_pct`. Derived and read only; no table, no permission change; approval limits by amount are not included. Payment block: `finance_hub.block_payment` (default false, Settings > Screens > Finance hub). When on, `POST`/`PATCH /registers/invoices/...` that leave `invoice_state` = Paid are refused (422, code `payment_blocked` on `/data/invoice_state`) while the 3-way match flags the order the invoice bills; the check runs in the API after the save and the request rolls back. No trigger, no stored flag, no permission change; bulk import is not covered.
     - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
@@ -20418,6 +20423,339 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/inbound/settings:
+    get:
+      tags: [warehouse]
+      operationId: getWhInboundSettings
+      summary: The inbound shipment setting (0.15.3240)
+      description: Every signed-in user may read it. `enabled` is true by default (all shipment fields are optional); `required` lists the fields that count for `complete`.
+      x-db-path: wh_inbound_state
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhInboundState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [warehouse]
+      operationId: setWhInboundSettings
+      summary: Set the inbound shipment setting (reason, step-up, If-Match, audited) (0.15.3240)
+      description: A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Unknown keys and unknown field codes are refused.
+      x-step-up: true
+      x-db-path: admin_set_wh_inbound
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WhInboundInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhInboundState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warehouse/inbound/report:
+    get:
+      tags: [warehouse]
+      operationId: getWhInboundReport
+      summary: Receipts that miss a required shipment field (0.15.3240)
+      description: Needs the warehouse module view; row-level security limits the rows to the caller's regions. Current receipts (PL, OPEN) that are not voided, newest first. Read only.
+      x-db-path: wh_inbound_report
+      parameters:
+      - {name: site_id, in: query, schema: {type: string, format: uuid}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 500}}
+      responses:
+        '200':
+          description: The report.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhInboundReport'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/inbound/import:
+    post:
+      tags: [warehouse]
+      operationId: importWhReceipts
+      summary: Bulk retro import of receipts (0.15.3380)
+      description: 'Needs the warehouse module view; every receipt is created through the same database call as `POST /warehouse/movements`, so its create right, region and rules apply. At most 5000 rows. `dry_run` creates nothing.'
+      x-db-path: wh_create_movement
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WhImportInput'}
+      responses:
+        '200':
+          description: One result per receipt of the file.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhImportResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/inbound/packing-settings:
+    get:
+      tags: [warehouse]
+      operationId: getWhPackingSettings
+      summary: The packs and pallets setting (0.15.3250)
+      x-db-path: wh_packing_state
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhPackingState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [warehouse]
+      operationId: setWhPackingSettings
+      summary: Set the packs and pallets setting (reason, step-up, If-Match, audited) (0.15.3250)
+      x-step-up: true
+      x-db-path: admin_set_wh_packing
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WhPackingInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhPackingState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warehouse/inbound/inspection-settings:
+    get:
+      tags: [warehouse]
+      operationId: getWhInspectionSettings
+      summary: The receipt inspection setting (0.15.3430)
+      x-db-path: wh_inspection_state
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhInspectionState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [warehouse]
+      operationId: setWhInspectionSettings
+      summary: Set the receipt inspection setting (reason, step-up, If-Match, audited) (0.15.3430)
+      x-step-up: true
+      x-db-path: admin_set_wh_inspection
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WhInspectionInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhInspectionState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warehouse/inbound/inspections:
+    get:
+      tags: [warehouse]
+      operationId: listWhInspections
+      summary: Receipt lines and what was inspected (0.15.3430)
+      description: Lines of posted receipts. Retro receipts are left out unless the setting says so. Needs the warehouse module view; row-level security applies.
+      x-db-path: wh_inspection_queue
+      parameters:
+      - {name: status, in: query, schema: {type: string, enum: [pending, partial, done]}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 1000}}
+      responses:
+        '200':
+          description: The queue.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhInspectionQueue'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/inbound/inspections/{line_id}:
+    post:
+      tags: [warehouse]
+      operationId: inspectWhReceiptLine
+      summary: Accept or reject a quantity of a receipt line (0.15.3430)
+      description: 'Needs the item master right of the Warehouse and a step-up. Never more than is left on the line. A rejected quantity goes to the quarantine with its serials; it leaves through `POST /warehouse/quarantine-exits`.'
+      x-step-up: true
+      x-db-path: admin_wh_inspect_line
+      parameters:
+      - {name: line_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WhInspectInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhInspectResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warehouse/inbound/shipments:
+    get:
+      tags: [warehouse]
+      operationId: listWhShipments
+      summary: Shipments, each a parent receipt plus its parts with totals rolled up (0.15.3250)
+      description: Needs the warehouse module view; row-level security applies. A receipt with no parent and no parts is a shipment of one.
+      x-db-path: wh_shipments
+      parameters:
+      - {name: site_id, in: query, schema: {type: string, format: uuid}}
+      - {name: q, in: query, schema: {type: string}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 500}}
+      responses:
+        '200':
+          description: The shipments.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhShipmentList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/inbound/shipments/{entity_id}:
+    get:
+      tags: [warehouse]
+      operationId: getWhShipment
+      summary: One shipment (the parent receipt) with its parts (0.15.3250)
+      x-db-path: wh_shipments
+      parameters:
+      - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The shipment.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhShipment'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/inbound/packing-problems:
+    get:
+      tags: [warehouse]
+      operationId: getWhPackingProblems
+      summary: Pallet numbers with a wrong SSCC check digit (0.15.3250)
+      x-db-path: wh_packing_problems
+      parameters:
+      - {name: site_id, in: query, schema: {type: string, format: uuid}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 500}}
+      responses:
+        '200':
+          description: The list.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { type: object, properties: { entity_id: { type: string }, doc_no: { type: string }, item_id: { type: string }, pallet_no: { type: string }, problem: { type: string } } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/items/{id}/variants:
+    get:
+      tags: [warehouse]
+      operationId: listWhItemVariants
+      summary: The variants (aliases) of one item (0.15.3250)
+      x-db-path: wh_item_variants
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The variants.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/WhItemVariant'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [warehouse]
+      operationId: saveWhItemVariant
+      summary: Add or change one variant of an item (reason, step-up, audited) (0.15.3250)
+      description: 'Needs the item master right (`warehouse_items` edit). One written code means one item, so a code of another item is refused. Hide, never delete (`is_active` false).'
+      x-step-up: true
+      x-db-path: admin_save_wh_item_variant
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WhItemVariantInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhItemVariant'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/item-lookup:
+    get:
+      tags: [warehouse]
+      operationId: lookupWhItem
+      summary: The item a written code means (0.15.3250)
+      description: The primary item code first, then an active variant. 404 when unknown. For the import and the receipt form.
+      x-db-path: wh_item_find
+      parameters:
+      - {name: code, in: query, required: true, schema: {type: string, maxLength: 60}}
+      responses:
+        '200':
+          description: The item.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [item_id, item_code, via]
+                properties:
+                  item_id: { type: string, format: uuid }
+                  item_code: { type: string }
+                  via: { type: string, enum: [code, variant] }
+                  variant_code: { type: string }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /warehouse/config-gaps:
     get:
       tags: [warehouse]
@@ -25483,6 +25821,262 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    WhInboundInput:
+      type: object
+      required: [enabled, required, reason]
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
+        required: { type: array, maxItems: 4, items: { type: string, enum: [shipment_no, invoice_no, bol_awb_no, ship_date] } }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    WhInboundState:
+      type: object
+      description: '0.15.3240. Setting `warehouse.inbound` (migration 3240). `enabled` is true by default.'
+      required: [enabled, required, fields, version, can_edit]
+      properties:
+        enabled: { type: boolean }
+        required: { type: array, items: { type: string } }
+        fields: { type: array, items: { type: string } }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [object, 'null'] }
+        version: { type: integer }
+        can_edit: { type: boolean }
+    WhInboundReport:
+      type: object
+      description: '0.15.3240. Receipts that miss a required shipment field.'
+      required: [enabled, required, total, incomplete, items]
+      properties:
+        enabled: { type: boolean }
+        required: { type: array, items: { type: string } }
+        total: { type: integer }
+        incomplete: { type: integer }
+        items:
+          type: array
+          items:
+            type: object
+            required: [entity_id, record_id, record_type, state, missing]
+            properties:
+              entity_id: { type: string, format: uuid }
+              record_id: { type: string, format: uuid }
+              record_type: { type: string }
+              state: { type: string }
+              site_id: { type: string, format: uuid }
+              doc_no: { type: string }
+              doc_date: { type: string }
+              shipment_no: { type: string }
+              invoice_no: { type: string }
+              bol_awb_no: { type: string }
+              parent_receipt_id: { type: string, format: uuid }
+              missing: { type: array, items: { type: string } }
+    WhPackingInput:
+      type: object
+      required: [enabled, pallet_types, retro_serials, reason]
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
+        pallet_types: { type: array, maxItems: 30, items: { type: string, minLength: 1, maxLength: 40 } }
+        retro_serials: { type: boolean }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    WhPackingState:
+      type: object
+      description: '0.15.3250. Setting `warehouse.packing` (migration 3250). `enabled` and `retro_serials` are true by default.'
+      required: [enabled, pallet_types, retro_serials, version, can_edit]
+      properties:
+        enabled: { type: boolean }
+        pallet_types: { type: array, items: { type: string } }
+        retro_serials: { type: boolean }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [object, 'null'] }
+        version: { type: integer }
+        can_edit: { type: boolean }
+    WhInspectionState:
+      type: object
+      description: '0.15.3430. Setting `warehouse.inspection` (migration 3430). Off by default.'
+      required: [enabled, inspect_retro, reject_reasons, version, can_edit]
+      properties:
+        enabled: { type: boolean }
+        inspect_retro: { type: boolean }
+        reject_reasons: { type: array, items: { type: string } }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [object, 'null'] }
+        version: { type: integer }
+        can_edit: { type: boolean }
+    WhInspectionInput:
+      type: object
+      required: [enabled, inspect_retro, reject_reasons, reason]
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
+        inspect_retro: { type: boolean }
+        reject_reasons: { type: array, maxItems: 30, items: { type: string, minLength: 1, maxLength: 40 } }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    WhInspectionQueue:
+      type: object
+      required: [enabled, items]
+      properties:
+        enabled: { type: boolean }
+        items:
+          type: array
+          items:
+            type: object
+            required: [line_id, entity_id, item_id, item_code, qty, accepted, rejected, status]
+            properties:
+              line_id: { type: string, format: uuid }
+              entity_id: { type: string, format: uuid }
+              doc_no: { type: string }
+              doc_date: { type: string }
+              shipment_no: { type: string }
+              item_id: { type: string, format: uuid }
+              item_code: { type: string }
+              qty: { type: number }
+              accepted: { type: number }
+              rejected: { type: number }
+              status: { type: string, enum: [pending, partial, done] }
+    WhInspectInput:
+      type: object
+      additionalProperties: false
+      properties:
+        accepted: { type: number, minimum: 0 }
+        rejected: { type: number, minimum: 0 }
+        reason: { type: [string, 'null'], maxLength: 60 }
+        note: { type: [string, 'null'], maxLength: 1000 }
+        serials: { type: array, maxItems: 5000, items: { type: string, minLength: 1, maxLength: 80 }, description: 'The rejected serials of the line (they take the status Returned = quarantined). A line with serials needs as many as the rejected quantity, except a retro receipt.' }
+    WhInspectResult:
+      type: object
+      required: [id, line_id, accepted, rejected]
+      properties:
+        id: { type: string, format: uuid }
+        line_id: { type: string, format: uuid }
+        accepted: { type: number }
+        rejected: { type: number }
+        reason: { type: string }
+        serials: { type: array, items: { type: string } }
+    WhItemVariantInput:
+      type: object
+      required: [code, reason]
+      additionalProperties: false
+      properties:
+        code: { type: string, minLength: 1, maxLength: 60 }
+        label: { type: [string, 'null'], maxLength: 120 }
+        is_active: { type: boolean }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    WhItemVariant:
+      type: object
+      required: [id, item_id, code, is_active]
+      properties:
+        id: { type: string, format: uuid }
+        item_id: { type: string, format: uuid }
+        item_code: { type: string }
+        code: { type: string }
+        label: { type: string }
+        is_active: { type: boolean }
+    WhShipmentTotals:
+      type: object
+      required: [lines, qty, packs, pallets, lines_no_packing]
+      properties:
+        lines: { type: integer }
+        qty: { type: number }
+        packs: { type: integer }
+        pallets: { type: integer }
+        lines_no_packing: { type: integer, description: 'Lines with no pack or pallet entered (shown as incomplete, never refused).' }
+    WhShipment:
+      type: object
+      description: '0.15.3250. A parent receipt with its parts. `own` is the receipt alone, `total` adds the parts.'
+      required: [entity_id, record_id, record_type, state, own, total, parts]
+      properties:
+        entity_id: { type: string, format: uuid }
+        record_id: { type: string, format: uuid }
+        record_type: { type: string }
+        state: { type: string }
+        site_id: { type: string, format: uuid }
+        doc_no: { type: string }
+        doc_date: { type: string }
+        shipment_no: { type: string }
+        invoice_no: { type: string }
+        bol_awb_no: { type: string }
+        ship_date: { type: string }
+        is_retro: { type: boolean }
+        inbound_status: { type: string, enum: [complete, incomplete] }
+        own: { $ref: '#/components/schemas/WhShipmentTotals' }
+        total: { $ref: '#/components/schemas/WhShipmentTotals' }
+        parts:
+          type: array
+          items:
+            type: object
+            required: [entity_id, record_id, lines, qty, packs, pallets, lines_no_packing]
+            properties:
+              entity_id: { type: string, format: uuid }
+              record_id: { type: string, format: uuid }
+              state: { type: string }
+              doc_no: { type: string }
+              doc_date: { type: string }
+              shipment_no: { type: string }
+              invoice_no: { type: string }
+              bol_awb_no: { type: string }
+              inbound_status: { type: string }
+              lines: { type: integer }
+              qty: { type: number }
+              packs: { type: integer }
+              pallets: { type: integer }
+              lines_no_packing: { type: integer }
+    WhShipmentList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/WhShipment' } }
+    WhImportRow:
+      type: object
+      required: [item_code, qty]
+      additionalProperties: false
+      properties:
+        doc_no: { type: string, maxLength: 80 }
+        doc_date: { type: string, format: date }
+        shipment_no: { type: string, maxLength: 60 }
+        invoice_no: { type: string, maxLength: 60 }
+        bol_awb_no: { type: string, maxLength: 60 }
+        ship_date: { type: string, format: date }
+        parent_shipment_no: { type: string, maxLength: 60, description: 'The Shipment No. of the parent receipt (a part of a split shipment): in the same file or an existing receipt.' }
+        item_code: { type: string, maxLength: 60, description: 'The primary item code or a variant code.' }
+        qty: { type: number, exclusiveMinimum: 0 }
+        serials: { type: array, items: { type: string } }
+        pack_no: { type: string, maxLength: 60 }
+        pallet_no: { type: string, maxLength: 60 }
+        pallet_type: { type: string, maxLength: 60 }
+    WhImportInput:
+      type: object
+      required: [rows]
+      additionalProperties: false
+      properties:
+        dry_run: { type: boolean }
+        rows: { type: array, minItems: 1, maxItems: 5000, items: { $ref: '#/components/schemas/WhImportRow' } }
+    WhImportResult:
+      type: object
+      required: [dry_run, groups, created, failed, ok]
+      properties:
+        dry_run: { type: boolean }
+        created: { type: integer }
+        failed: { type: integer }
+        ok: { type: integer, description: 'Receipts that passed a dry run.' }
+        groups:
+          type: array
+          items:
+            type: object
+            required: [key, rows, status, errors]
+            properties:
+              key: { type: string }
+              doc_no: { type: [string, 'null'] }
+              rows: { type: integer }
+              status: { type: string, enum: [created, ok, error] }
+              movement_id: { type: string, format: uuid }
+              errors:
+                type: array
+                items:
+                  type: object
+                  required: [code, message]
+                  properties:
+                    row: { type: integer }
+                    code: { type: string }
+                    message: { type: string }
     ApiTokenSetting:
       type: object
       description: '0.15.731. The API token setting (`security.api_tokens`, migration 0890).'
@@ -36669,6 +37263,23 @@ components:
         qty_approved: { type: [number, 'null'], exclusiveMinimum: 0, description: 'DN form: Qty Approved, not below the dispatched quantity.' }
         condition: { type: [string, 'null'], enum: [Good, Faulty, Damaged, null], description: 'RN form: the condition of the returned item.' }
         serials: { type: array, items: { type: string }, description: 'One serial per unit for a serial-tracked item on PL, DN and RN lines.' }
+        variant_code: { type: [string, 'null'], maxLength: 60, description: '0.15.3250: the written variant code of the item this line arrived as (an alias of the one primary item code). Optional.' }
+        pack_no: { type: [string, 'null'], maxLength: 60, description: '0.15.3250: receipts only. One pack of the line (shortcut for a single entry of packs).' }
+        pallet_no: { type: [string, 'null'], maxLength: 60, description: '0.15.3250: receipts only. A pallet number; an 18-digit SSCC has its check digit tested.' }
+        pallet_type: { type: [string, 'null'], maxLength: 60, description: '0.15.3250: receipts only. The pallet type (suggested list in Settings).' }
+        packs:
+          type: array
+          maxItems: 200
+          description: '0.15.3250: receipts only. The packs and pallets of the line. The quantities of the packs add up to at most the line quantity. The serials of a pack are serials of the line; the serial box number is written from the pack.'
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              pack_no: { type: [string, 'null'], maxLength: 60 }
+              pallet_no: { type: [string, 'null'], maxLength: 60 }
+              pallet_type: { type: [string, 'null'], maxLength: 60 }
+              qty: { type: [number, 'null'], exclusiveMinimum: 0 }
+              serials: { type: array, items: { type: string } }
     StockMovement:
       type: object
       required: [id, kind, status, site_id, lines, version]
@@ -36730,6 +37341,12 @@ components:
         reason: { type: string, description: 'A return note needs a reason before it is submitted (Faulty or Damaged, Relocation, Cancellation, Other, Dismantle).' }
         remark: { type: string }
         procurement_order_id: { type: string, description: '0.15.91. PL and OPEN only: the entity id of an approved, active Procurement order (see GET /registers/warehouse/order-options). PR No., PO / WO No. and the contractor are then derived from it.' }
+        shipment_no: { type: string, maxLength: 60 }
+        invoice_no: { type: string, maxLength: 60 }
+        bol_awb_no: { type: string, maxLength: 60 }
+        ship_date: { type: string, format: date }
+        parent_receipt_id: { type: string, format: uuid, description: 'A part of a split shipment: the entity id of the parent receipt.' }
+        is_retro: { type: boolean, description: 'A shipment from before the system.' }
         lines: { type: array, minItems: 1, maxItems: 500, items: { $ref: '#/components/schemas/StockMovementLine' } }
     AsBuiltItemFields:
       type: object
