@@ -19,7 +19,7 @@ type Result = { ok: boolean; text?: string };
  * Web only: it reads the target through GET /sites/:id/tasks and GET /tasks/:id, shows a dry run of what would be written and what it would
  * replace, and writes with the normal PATCH /tasks/:id (rights, locks and audit are the server's; the status of the target is untouched).
  */
-/** Migration 1148 (repeatable tasks): a task is identified by its type code and its instance number (1 unless the type is repeatable). */
+/** Migration 1779 (repeatable tasks): a task is identified by its type code and its instance number (1 unless the type is repeatable). */
 const instOf = (x: { instance_no?: number }) => x.instance_no ?? 1;
 
 export function TaskCopyToSite({ task, open, onClose }: { task: TaskDetail; open: boolean; onClose: () => void }) {
