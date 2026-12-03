@@ -8,6 +8,8 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 > **Settings review item 3 (2026-12-02):** the hour of the four nightly jobs (daily, storage purge, malware rescan, log integrity check) is the setting `jobs.hours` (Settings > Data > Schedules, migration 2772, contract 0.15.2772, spec `docs/specs/s3-schedules.md`), with a run-now button per job. Defaults are the former hours. Intervals stay in code, on/off stays in `job_registry`. No table.
 > **Settings review item 5 (2026-12-02):** four limits that sat in the code (company file size, media export items, online presence minutes, finance control rows) are one setting `files.limits` (Settings > Data > Files and exports limits, migration 2771, contract 0.15.2771, spec `docs/specs/s5-file-limits.md`). Defaults are the former values. No table. Security limits stay in Settings > Security > Limits.
 
+> **Settings review item 27 (2026-12-03):** the retention of the non-security logs is listed in one place (Settings > Data > Log retention, migration 3272, contract 0.15.3272, spec `docs/specs/s27-log-retention.md`). The mail outbox retention (`mail.retention_days`) gains its first editor there (`admin_set_mail_retention`, 7 to 365, audited); the key is now guarded. No table, no new key. Security > Retention untouched.
+
 ## 1. Read in this order
 1. `CLAUDE.md`: the binding rules and every owner decision. If code and this file disagree, this file wins until an ADR changes it.
 2. `CHANGELOG.md`: why and when each rule changed, newest first. Add an entry with every PR.
