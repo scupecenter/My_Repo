@@ -257,7 +257,7 @@ function RunDetail({ id }: { id: string }) {
       </div>
       <div className="card overflow-x-auto">
         {diffs.isSuccess && (
-          <StandardTable<MasterImportDiff> screen="master-import-diffs" testid="mi-diffs" ariaLabel={t('mi.diffs')} export={false} exportName="master-import-diffs" noun="items"
+          <StandardTable<MasterImportDiff> screen="master-import-diffs" testid="mi-diffs" ariaLabel={t('mi.col_diffs')} export={false} exportName="master-import-diffs" noun="items"
             cols={[
               { id: 'site', label: t('mi.col_site'), w: 100, pinned: true, text: (d) => d.site_code ?? '', cell: (d) => <span className="mono">{d.site_code ?? '\u2014'}</span> },
               { id: 'source', label: t('mi.col_source'), w: 100, text: (d) => d.source_ref ?? '', cell: (d) => <span className="mono text-mute">{d.source_ref ?? '\u2014'}</span> },
