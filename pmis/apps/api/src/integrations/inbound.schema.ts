@@ -26,3 +26,9 @@ export const inboundKeySchema = z.object({ reason, expires_at: z.string().dateti
 export const inboundRevokeSchema = z.object({ reason }).strict();
 export const inboundRetrySchema = z.object({ reason }).strict();
 export const inboundPreviewSchema = z.object({ body: z.record(z.unknown()) }).strict();
+
+/** POST /settings/integrations/inbound/sources/:id/mode (migration 4085): create entry drafts, or stage changes to existing records found by a match field. */
+export const inboundModeSchema = z
+  .object({ reason, mode: z.enum(["create_draft", "propose_change"]), match_field: z.string().trim().regex(/^[a-z][a-z0-9_]{0,40}$/).nullable().default(null) })
+  .strict();
+export const inboundDecideSchema = z.object({ reason, apply: z.boolean() }).strict();
