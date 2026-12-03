@@ -45,11 +45,38 @@ describe('outbound notifications', () => {
     expect(ov.event_kinds).toEqual(expect.arrayContaining(['record_created', 'record_status_changed', 'record_approved', 'record_deleted']));
     expect(ov.register_keys.length).toBeGreaterThan(0);
   }, 30_000);
-  it('N-063: lists WhatsApp, SMS and Telegram as webhook routes; no provider setup in the app', async () => {
+  it('N-063 (0.15.1660): the channels card lists the four channels, off with no key by default', async () => {
     await signIn('pm');
     open();
-    expect(await screen.findByTestId('outbound-channel-whatsapp')).toHaveTextContent(/webhook/);
-    expect(screen.getByTestId('outbound-channel-sms')).toBeInTheDocument();
-    expect(screen.getByTestId('outbound-channel-telegram')).toBeInTheDocument();
+    for (const c of ['whatsapp', 'sms', 'telegram', 'mock'] as const) {
+      expect(await screen.findByTestId(`outbound-channel-${c}`)).toBeInTheDocument();
+      expect(screen.getByTestId(`outbound-channel-state-${c}`)).toHaveTextContent(/OFF|متوقف/);
+      expect(screen.getByTestId(`outbound-channel-key-${c}`)).toHaveTextContent(/no key|لا مفتاح/);
+    }
   });
+
+  it('N-063: the mock channel turns on without a key; whatsapp refuses to turn on without one', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    open();
+    await u.click(await screen.findByTestId('outbound-channel-edit-mock'));
+    await u.click(await screen.findByTestId('outbound-channel-enabled'));
+    await u.type(await screen.findByTestId('outbound-channel-dialog-reason'), 'Prove the mock path');
+    await u.click(screen.getByTestId('outbound-channel-dialog-submit'));
+    await waitFor(() => expect(screen.getByTestId('outbound-channel-state-mock')).toHaveTextContent(/ON|مفعّل/));
+    expect(await errCode(api.put('/settings/integrations/outbound/channels/whatsapp', { body: { enabled: true, sender: '+15550001', reason: 'No key on purpose' } }))).toBe('422:validation_failed');
+  }, 30_000);
+
+  it('N-063: the destination dialog offers the messenger kinds and a test action per destination', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    open();
+    await u.click(await screen.findByTestId('outbound-add'));
+    const sel = await screen.findByTestId('outbound-kind');
+    for (const k of ['webhook', 'email', 'whatsapp', 'sms', 'telegram', 'mock']) {
+      expect([...sel.querySelectorAll('option')].map((o) => o.value)).toContain(k);
+    }
+    await u.selectOptions(sel, 'sms');
+    expect(await screen.findByTestId('outbound-target')).toBeInTheDocument();
+  }, 30_000);
 });

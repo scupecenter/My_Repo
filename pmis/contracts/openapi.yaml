@@ -40,6 +40,7 @@ info:
     - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
     - 0.15.1477 (2026-12-01): consistency alert for register links (migration 1477, mirror `db/sql/1477_link_conflict_alert.sql`). Additive, notifications only. New alert rule kind `link_conflict` {register_key?, field_code?, min_rows 1..100000}: once a week, for every declared register link with at least `min_rows` approved current rows whose linked record in the target register is still open (neither approved nor voided), a notification to the audience of the rule; `AlertRuleInput.kind` and `AlertRule.kind` gain `link_conflict`, `GET /settings/alert-rules` lists the kind and a template. No record is changed. No grant, role or permission change.
 
+    - 0.15.1660 (2026-12-03): notification delivery foundation (N-063, migration 1660, mirror `db/sql/1660_notification_channels.sql`). Additive. Four new endpoints under `/settings/integrations/outbound`: `GET channels`, `PUT channels/{key}`, `POST destinations/{id}/test`, `POST deliveries/{id}/requeue`. A destination `kind` also accepts whatsapp, sms, telegram and mock; `OutboundDelivery` gains channel, provider_message_id and held_since. Every channel is off by default and the provider key is write-only (`has_key` only). `admin.settings`, a reason, audited. No permission change.
     - 0.15.1462 (2026-12-01): pin proposal item 6, pinned dashboard cards (migration 1462, mirror `db/sql/1462_dash_pinned_cards_card.sql`). Additive. The dashboard card catalogue gains the card `pinned_cards` (the caller's pinned dashboard cards, ordered and unpinned on the dashboard home; the pins themselves are the caller's own nav pins). No operation changes.
     - 0.15.1446 (2026-12-01): ENG-9a, personal labels on tasks and document slots (migration 1446, mirror `db/sql/1446_label_task_document.sql`). Additive, personal. The label `kind` (assign, unassign, `GET /labels/links`) also accepts `task` (a task id) and `document` (a document slot id). Same rules as 0.15.620: only the person who made a label sees it and its links, no grant, role or permission change, no new route.
     - 0.15.1503 (2026-12-01): free text to Settings lists (FINAL-S3, migration 1503, mirror `db/sql/1503_free_text_to_lists.sql`). Additive, no route and no schema change. `lessons_learned.applied_to` and `warehouse.exit_reason` become open lists (another value is still accepted as typed with the `list_other` warning), `warehouse.exit_kind` an open list seeded with its three kinds (repaired, written_off, returned_to_supplier; the record keeps the wording the exit document writes, Q270; the API enum and stock rules are unchanged). Lists: LessonAppliedTo, WarehouseExitReason, WarehouseExitKind, editable in Settings > Lists. Spec `docs/plans/specs/free-text-lists.md`.
@@ -16588,6 +16589,90 @@ paths:
               schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/OutboundDelivery'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/outbound/channels:
+    get:
+      tags: [settings]
+      operationId: getOutboundChannels
+      summary: The messenger channels with their counts (0.15.1007)
+      description: 0.15.1007. `admin.settings` view. Every channel is off by default; the key is never returned (`has_key` only).
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OutboundChannels'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/outbound/channels/{key}:
+    put:
+      tags: [settings]
+      operationId: saveOutboundChannel
+      summary: Save one channel (reason, audited, key write-only)
+      description: 0.15.1007. `admin.settings` edit. Turning a channel on needs its key (except the mock) and, for whatsapp and sms, a sender. `secret` is optional (kept when absent); `clear_key` removes it. Audited as `outbound_channel_save`; the audit row never holds the key.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, enum: [whatsapp, sms, telegram, mock]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OutboundChannelInput'}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OutboundChannels'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/outbound/destinations/{id}/test:
+    post:
+      tags: [settings]
+      operationId: testOutboundDestination
+      summary: Queue one test message to a destination of a messenger channel
+      description: 0.15.1007. `admin.settings` edit. Refused (422) while the master switch or the channel is off. Audited as `outbound_test`.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: Queued.
+          content:
+            application/json:
+              schema: {type: object, required: [delivery_id], properties: {delivery_id: {type: string, format: uuid}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/outbound/deliveries/{id}/requeue:
+    post:
+      tags: [settings]
+      operationId: requeueOutboundDelivery
+      summary: Put a dead delivery back in the queue
+      description: 0.15.1007. `admin.settings` edit. Only a dead delivery (409 otherwise). Audited as `outbound_requeue`.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: Queued.
+          content:
+            application/json:
+              schema: {type: object, required: [id, status], properties: {id: {type: string, format: uuid}, status: {type: string}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
   /settings/dashboard/progress-rag:
     get:
       tags: [settings]
@@ -35517,9 +35602,9 @@ components:
       required: [id, kind, label, target, has_secret, events, registers, active, archived_at, updated_at, queued, dead]
       properties:
         id: {type: string, format: uuid}
-        kind: {type: string, enum: [webhook, email]}
+        kind: {type: string, enum: [webhook, email, whatsapp, sms, telegram, mock]}
         label: {type: string}
-        target: {type: string, description: 'The https URL or the email address.'}
+        target: {type: string, description: 'The https URL, the email address, or for a messenger channel the number in international form or the chat id.'}
         has_secret: {type: boolean}
         events: {type: array, items: {type: string}}
         registers: {type: array, items: {type: string}, description: '0.15.860. Registers a record event applies to; empty means every register.'}
@@ -35533,7 +35618,7 @@ components:
       required: [kind, label, target, events]
       additionalProperties: false
       properties:
-        kind: {type: string, enum: [webhook, email]}
+        kind: {type: string, enum: [webhook, email, whatsapp, sms, telegram, mock]}
         label: {type: string, minLength: 1, maxLength: 120}
         target: {type: string, minLength: 5, maxLength: 500}
         secret: {type: string, minLength: 16, maxLength: 200, description: 'Webhook only. Write-only.'}
@@ -35554,6 +35639,50 @@ components:
         last_error: {type: [string, 'null']}
         created_at: {type: string, format: date-time}
         sent_at: {type: [string, 'null'], format: date-time}
+        channel: {type: [string, 'null'], description: '0.15.1007. whatsapp, sms, telegram or mock; null for a webhook or an email.'}
+        provider_message_id: {type: [string, 'null']}
+        held_since: {type: [string, 'null'], format: date-time, description: '0.15.1007. Set while the quiet time of the person holds the message.'}
+    OutboundChannel:
+      type: object
+      required: [channel, enabled, provider, sender, has_key, templates, max_attempts, backoff_minutes, version, updated_at, queued, held, sent_24h, dead_24h, last_error]
+      properties:
+        channel: {type: string, enum: [whatsapp, sms, telegram, mock]}
+        enabled: {type: boolean}
+        provider: {type: string, enum: [default]}
+        sender: {type: string}
+        has_key: {type: boolean}
+        templates: {type: object, additionalProperties: {type: string}}
+        max_attempts: {type: integer}
+        backoff_minutes: {type: array, items: {type: integer}}
+        version: {type: integer}
+        updated_at: {type: string, format: date-time}
+        queued: {type: integer}
+        held: {type: integer}
+        sent_24h: {type: integer}
+        dead_24h: {type: integer}
+        last_error: {type: [string, 'null']}
+    OutboundChannels:
+      type: object
+      required: [master_enabled, locked, channels]
+      properties:
+        master_enabled: {type: boolean}
+        locked: {type: boolean}
+        channels: {type: array, items: {$ref: '#/components/schemas/OutboundChannel'}}
+    OutboundChannelInput:
+      type: object
+      required: [reason, enabled, max_attempts, backoff_minutes]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        enabled: {type: boolean}
+        provider: {type: string, enum: [default], default: default}
+        sender: {type: string, maxLength: 100}
+        secret: {type: string, minLength: 8, maxLength: 500, description: 'Write-only. Optional on update (kept when absent).'}
+        clear_key: {type: boolean, default: false}
+        templates: {type: object, additionalProperties: {type: string, minLength: 1, maxLength: 500}, description: 'default or a notification kind; only {title}, {event}, {link} and {at}.'}
+        max_attempts: {type: integer, minimum: 1, maximum: 8}
+        backoff_minutes: {type: array, minItems: 1, maxItems: 8, items: {type: integer, minimum: 1, maximum: 1440}}
+        version: {type: integer, minimum: 0}
     HealthBandsInput:
       type: object
       required: [green, amber]

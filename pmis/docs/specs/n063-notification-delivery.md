@@ -1,6 +1,6 @@
 # N-063: notification delivery foundation (WhatsApp, SMS, Telegram, webhook)
 
-Status: spec for review, then built in small draft batches in this PR chain. Decision of 30 Nov 2026 (user decision, relayed): build it complete with all options, ending at activation.
+Status: built (draft PR, migration 1660, contract 0.15.1660, 2026-12-03). Decision of 30 Nov 2026 (owner decision, relayed via Main): build it complete with all options, ending at activation.
 
 ## Goal
 Everything needed to send a notification through a messenger channel is built, tested with a mock and switched off. Activation is only Settings: enter the channel key, choose the provider settings, turn the channel on. No new code at activation.
@@ -55,7 +55,7 @@ Per channel `max_attempts` and `backoff_minutes`. A delivery ends `sent` (with t
 - No change to permissions, roles, grants, the master switch default or the webhook behaviour.
 
 ## Data and rollout
-- One additive migration (1005): `outbound_channels` (config, kept by a data reset), new columns on `outbound_deliveries`, widened kind check on `outbound_destinations`, new door functions, patched `outbound_on_notification`, `outbound_claim`, `outbound_mark` (in place). `data_reset_plan()` patched, `pmis_reset_owner` granted, row in `docs/ops/data-reset.md`. Byte-identical mirror in `db/sql`.
+- One additive migration (1660): `outbound_channels` (config, kept by a data reset), new columns on `outbound_deliveries`, widened kind check on `outbound_destinations`, new door functions, patched `outbound_on_notification`, `outbound_claim`, `outbound_mark` (in place). `data_reset_plan()` patched, `pmis_reset_owner` granted, row in `docs/ops/data-reset.md`. Byte-identical mirror in `db/sql`.
 - Everything is off after deploy. Activation order for the owner: master switch, channel key and settings, a destination, test message, channel on.
 
 ## Batches (draft PRs, each with tests)
