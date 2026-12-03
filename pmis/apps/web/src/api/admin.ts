@@ -140,7 +140,7 @@ export function useReplaceProfile() {
       return { rollback: () => snaps.forEach(([k, d]) => qc.setQueryData(k, d)) };
     },
     onError: (_e, _v, c) => c?.rollback(),
-    onSettled: () => refresh(qc, 'profiles', 'assignments'),
+    onSettled: () => refresh(qc, 'profiles', 'assignments', 'unopenable-modules'), // N-045G: a one-click View grant can empty the note
   });
 }
 
