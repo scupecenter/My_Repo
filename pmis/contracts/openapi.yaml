@@ -4,6 +4,7 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
@@ -44,7 +45,7 @@ info:
     - 0.15.1503 (2026-12-01): free text to Settings lists (FINAL-S3, migration 1503, mirror `db/sql/1503_free_text_to_lists.sql`). Additive, no route and no schema change. `lessons_learned.applied_to` and `warehouse.exit_reason` become open lists (another value is still accepted as typed with the `list_other` warning), `warehouse.exit_kind` an open list seeded with its three kinds (repaired, written_off, returned_to_supplier; the record keeps the wording the exit document writes, Q270; the API enum and stock rules are unchanged). Lists: LessonAppliedTo, WarehouseExitReason, WarehouseExitKind, editable in Settings > Lists. Spec `docs/plans/specs/free-text-lists.md`.
     - 0.15.1010 (2026-12-01): notify-only escalation (FINAL-T5 (b), migration 1008, mirror `db/sql/1008_notification_escalation.sql`). Additive. `GET/PUT /admin/notification-escalation` (System Admin, audited, reason required, `If-Match`): the setting `notifications.escalation`, a list of steps (kind, after_hours, to_manager or to_role, max_steps), empty by default. No permission change; it writes in-app notices only.
     - 0.15.1009 (2026-12-01): personal digest choice (FINAL-T5 (a), migration 1007, mirror `db/sql/1007_notification_digest_frequency.sql`). Additive. `NotificationPrefs.digest_frequency` (default, daily, weekly, off) and the same optional field on `PUT /me/notification-prefs`. No new endpoint, no permission change.
-    - 0.15.1009 (2026-12-01): personal digest choice (FINAL-T5 (a), migration 1007, mirror `db/sql/1007_notification_digest_frequency.sql`). Additive. `NotificationPrefs.digest_frequency` (default, daily, weekly, off) and the same optional field on `PUT /me/notification-prefs`. No new endpoint, no permission change.
+    - 0.15.1501 (2026-12-01): the team of a weekly status update is a code of the new critical list `StatusUpdateTeam` (audit B7; migration 1501, mirror `db/sql/1501_status_update_teams_list.sql`). The `team` query parameter and `StatusUpdateInput.team` lose the fixed enum `cw` / `te` and take any code of the list (seeded cw and te; admins manage the teams in Settings > Registers > Lists, a new team needs no deploy); the filter accepts an inactive code (a deactivated team keeps its updates). `x_status_post` validates against the list (`not_in_list`); the column CHECK is gone. Health, calendar kinds and label colours stay fixed.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
 
@@ -67,6 +68,7 @@ info:
     - 0.15.803 (2026-11-28): the field trip request - a vehicle, an advance and/or the PMO assignment letter from any plan step or visit (migration 0824, mirror `db/sql/824_field_trip_request.sql`; plan `docs/plans/2026-11-28-field-trip-request.md`; spec `docs/specs/field-trip-request.md`). Additive. (1) `POST /field-trips` (`requestFieldTrip`) opens, in one transaction and once only per open record, one draft booking in the Car Dispatcher and/or one draft individual advance per engineer in Financial Advances through the existing `fa_new_draft` (its holder notification now carries the request title); the drafts are the request, the registers' two-level approvals gate everything. `GET /field-trips/open` lists what is already open for one engineer at one site (drafts included). (2) Who may request: the matrix decides, no new rule; a task origin needs its data-entry holder, a plan or site origin needs the region's Daily Plan entry. (3) `letter` opens the booking even without a vehicle, opens an `assignment_letter` document slot on it (the signed PMO scan; new document type, placement register `car_dispatcher` `booking`) and notifies every picked engineer (`assignment_issued`); the web prints the letter template from the section (no new engine, the site-sheet print pattern). Completion notifications reuse the registers` own status-change hook (the AFTER UPDATE OF state trigger of 0174): an approved trip booking tells the assigned engineer and the requester `trip_vehicle_issued`, an approved trip advance `trip_advance_issued`, and a signed scan landing in the assignment_letter slot tells them `trip_letter_issued` (open it and see the copy); the request-time engineer notification is `trip_assigned`. All five kinds join the mail-kind catalogue, so per-kind email mirroring follows the existing setting. (4) Preconditions of the site: procurement approved when the site has procurement records (422 `procurement_pending`) and at least one registered access permit or permit request (422 `permit_missing`). (5) New list catalogue `TripReason`; link fields `field_trip_ref`, `visit_reason`, `origin_task_code` on the booking and the advance, `assignment_letter` on the booking. The mail-kind catalogue gains `trip_request`, `trip_assigned`, `trip_vehicle_issued`, `trip_advance_issued`, `trip_letter_issued` and `trip_escalation`. (6) The plan-row request dots: `GET /field-trips/status` returns one status per request kind of a site (green done, yellow waiting, red late past the `trip.settings` `red_after_days` threshold or rejected, with the holder for the hover hint); the Daily Plan row renders them with the standard EvidenceDot and opens the reusable FieldTripSection from its Requests button. (7) `POST /field-trips/escalate`: the assigned engineer or the requester escalates a waiting request - the automatic message (type, site, what is missing, who holds it, how late; `trip.settings` `escalate_en`/`escalate_ar`) goes one matrix level up plus the requester and one optional picked user, with an optional note; `trip_escalation`, no state change.
     - 0.15.805 (2026-11-28): the Site Requests register and the Create-plan door (migrations 0825-0826, mirrors `db/sql/825_site_requests_register.sql` and `db/sql/826_create_plan.sql`; spec `docs/specs/site-requests-register.md`). Additive. (1) Permits & HSE is relabelled Site Requests (طلبات الموقع; the register_key `permits_hse` stays): every record carries `request_kind` (new catalogue `SiteRequestKind`: access_permit, assignment_letter, exploratory_visit; existing permits backfilled), the approval path is per kind (`rules.levels_by_kind`, read by `fa_new_draft`), and the assignment letter of 0824 moves to a Site Requests draft (one level by the rule, its `assignment_letter` slot opened by the register slot sync; the door's response gains `site_requests`; a letter alone no longer opens a booking). The expiry radar and the field-trip access gate count access permits only. (2) `GET /daily-plans/needs-action` (`dailyPlanNeedsAction`): the Create-plan candidates of a region - every site that needs action, where closed = `overall_status` `completed` (the workflow's final milestone, derived by the system) AND no open problem (a snag in open / fix_uploaded / in_review), computed live so a completed site with a new problem is listed again; each candidate carries WHY (open_work, open_problem), its scope views and the count of open problems, and the answer carries the caller's discipline default view (CW/TE by the Matrix roles SITE_ENG_CW/SITE_ENG_TE - a view default, never a permission - from the new `daily_plan.settings` `discipline_view` toggle of Settings > My Work > Daily Plan). (3) The plan type (catalogue `PlanItemType` with `allow_other`): `DailyPlanRowInput` gains `plan_type`, `plan_type_other`, `assignee_user_id` and `company_party_id`; the row and its audit carry them. (4) The known plan columns gain `plan_type`, `assignee`, `company`, `overall_status` and `delivery_scenario` (the existing ColumnMenu and the Settings columns editor pick them up).
     - 0.15.848 (2026-11-29): no endpoint or field shape change (N-029; migration 0848, mirror `db/sql/848_permit_type_label.sql`). The permit type field of the Permits & HSE register is titled "Permit type" (Arabic: نوع التصريح) instead of "Type", so it no longer repeats the title of the record type column. A title an admin already changed is kept.
+    - 0.15.946 (2026-11-29): phone layout (UX-5; migration 0946, mirror `db/sql/946_field_first_options.sql`). Additive. `ui.features` gains the section `field_first` {tab_bar, pull_refresh, one_hand} (all default false): a bottom tab bar on phones, pull to refresh, and the + shortcuts in the bar. No endpoint change.
     - 0.15.712 (2026-11-28): the CW warehouse forms (DN, RN, PAC, FAC and the snag list) are served through the Library (spec `docs/plans/spec-cw-warehouse-forms.md`; migration 0712, mirror `db/sql/711_cw_warehouse_forms.sql`). Additive. (1) `lib_form_context` gains the CW sections of `design/forms/bindings.md` when the template's document type is a generated form: contractor, warehouse, movement lines (DN/RN), return fields (RN), snags and the net BoQ (PAC), the PAC reference and the acceptance fields (FAC), the signatories of the trigger task's matrix and the blank rows. (2) Guards in `lib_check_generate` (the preview and the generation alike): DN/RN need a delivery/return movement of the site with at least one printable line, PAC is refused 422 `open_snags` while a CW snag of the site is open, FAC needs an issued PAC of the site and is refused before its DLP expiry (a System Admin may override; the override is in the audit row of the generation). (3) `{REGION}` in a form's numbering pattern is the code of the document's site region (`doc_next_number_region`); a DN/RN copy is linked to its warehouse movement (`wh_movements.form_id`). (4) Seeds: the document type E3_CWRN_GEN (the generated RN of task E3, a draft for the product owner), the settings `forms.blank_rows.DN/RN/PAC` and `warehouse.central_name`, and the five DRAFT form templates of `design/forms/templates` (an admin reviews and approves each in Settings > Documents > Form templates; a fresh installation seeds no templates and the layouts are uploaded there). The `/generated-forms` paths are superseded by the Library forms and are not served. No permission, role or grant change.
     - 0.15.833 (2026-11-29): N-062, comment threads (migration 0833, mirror `db/sql/833_comment_threads.sql`). Additive. A comment gains `parent_id` (the first comment of the thread it answers, one level only) and `cell_key` (the field it is about); `POST /tasks/{task_id}/comments` and `POST /registers/{register_key}/records/{record_id}/comments` accept both as optional. A refused reply (reply to a reply, another record, unknown comment, switch off) writes no comment. `GET`/`PUT /settings/comment-threads` (on by default; System Admin, reason, step-up, If-Match, audit `comment_threads_update`) holds the switch and whether the author of the answered comment is notified. No permission change: the bar to reply is the bar to comment.
     - 0.15.870 (2026-11-29): read-only access views (N-040, N-045; no migration). Additive. New `GET /users/{user_id}/effective-access` (`getUserEffectiveAccess`; View on `admin.users`, 403 otherwise): the final access of a person today from their active assignments and delegations, the same union as their own `GET /me` (`effective`), plus the active `assignments` it came from. New `GET /permissions/unopenable-modules` (`getUnopenableModules`; View on `admin.roles` or `admin.users`): the watched modules (car_dispatcher, daily_plan, deliverables, financial_advances, incidents, invoices, lessons_learned, tools_equipment) that no active profile gives View to, each with an optional `suggested_profile`. Neither stores or grants anything. No permission, role or default changes.
@@ -22534,7 +22536,7 @@ paths:
       parameters:
       - {name: scope, in: query, schema: {type: string, enum: [region, team]}}
       - {name: region_id, in: query, schema: {type: integer, minimum: 1, maximum: 99}}
-      - {name: team, in: query, schema: {type: string, enum: [cw, te]}}
+      - {name: team, in: query, schema: {type: string, description: 'A code of the StatusUpdateTeam list (Settings > Registers > Lists), active or not.'}}
       - {name: week_start, in: query, schema: {type: string, format: date}}
       - {$ref: '#/components/parameters/Limit'}
       - {$ref: '#/components/parameters/Cursor'}
@@ -22785,6 +22787,75 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /dashboard/flow:
+    get:
+      tags: [dashboard]
+      operationId: getDashboardFlow
+      summary: Dated Flow metrics (0.15.1379)
+      description: 'Weekly sites reaching On-Air (MS6), task completions, stage cycle time from first actual start to milestone completion, and MS4 to MS6 lead time. Durations are working days. Missing and reversed pairs are excluded and counted. Same dashboard region, tab and filter path. Recorded facts, not snapshot aggregates. No stored history.'
+      parameters:
+      - {$ref: '#/components/parameters/DashboardFilterTree'}
+      - {$ref: '#/components/parameters/DashboardProjectPhase'}
+      - {name: ref_date, in: query, schema: {type: string, format: date}}
+      - {name: region_id, in: query, schema: {type: integer, minimum: 1, maximum: 7}}
+      - {name: cluster_code, in: query, schema: {type: string}}
+      - {name: scenario, in: query, schema: {type: string}}
+      - {name: stream, in: query, schema: {type: string}}
+      - {name: view, in: query, schema: {type: string}}
+      - {name: exclude_overrides, in: query, schema: {type: boolean}}
+      responses:
+        '200':
+          description: Metrics and active configuration.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DashboardFlow'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/dashboard/flow:
+    get:
+      tags: [settings]
+      operationId: getDashboardFlowSettings
+      summary: Flow metrics configuration (0.15.1379)
+      responses:
+        '200':
+          description: Configuration, ETag is version.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DashboardFlowSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setDashboardFlowSettings
+      summary: Save Flow metrics configuration (0.15.1379)
+      description: 'Existing admin.settings edit guard, reason, version and audit helpers. Does not change pipeline defaults or motion preferences.'
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled, weeks, task_series, reason]
+              properties:
+                enabled: {type: boolean}
+                weeks: {type: integer, minimum: 2, maximum: 26}
+                task_series: {type: boolean}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: Saved configuration, ETag is version.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DashboardFlowSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /dashboard/progress-curve:
     get:
       tags: [dashboard]
@@ -26877,6 +26948,13 @@ components:
         equipment_next_due: { type: boolean }
         equipment_interval_months: { type: integer, minimum: 1, maximum: 120 }
         template_tokens: { type: boolean }
+    UiFieldFirst:
+      type: object
+      description: '0.15.946 (UX-5): the phone layout (Settings > Screens > Interface).'
+      properties:
+        tab_bar: { type: boolean, description: A bottom tab bar on phones. }
+        pull_refresh: { type: boolean, description: Pull down to refresh. }
+        one_hand: { type: boolean, description: The + shortcuts in the middle of the bar. }
     UiMyDay:
       type: object
       description: '0.15.850 (N-076): the "My day" strip (Settings > Screens > Interface).'
@@ -31742,7 +31820,7 @@ components:
     UiFeatures:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
-      required: [avatars, new_badge, inbox, panel, data_hub, dash_number_format, field_pwa, map, unsaved_guard, field_defaults, finance_hub, polling, records, charts, my_day]
+      required: [avatars, new_badge, inbox, panel, data_hub, dash_number_format, field_pwa, map, unsaved_guard, field_defaults, finance_hub, polling, records, charts, my_day, field_first]
       properties:
         avatars: { $ref: '#/components/schemas/UiAvatars' }
         new_badge: { $ref: '#/components/schemas/UiNewBadge' }
@@ -31766,6 +31844,7 @@ components:
         records: { $ref: '#/components/schemas/UiRecords' }
         charts: { $ref: '#/components/schemas/UiCharts' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
+        field_first: { $ref: '#/components/schemas/UiFieldFirst' }
     UiFeaturesPatch:
       type: object
       additionalProperties: false
@@ -31792,6 +31871,7 @@ components:
         records: { $ref: '#/components/schemas/UiRecords' }
         charts: { $ref: '#/components/schemas/UiCharts' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
+        field_first: { $ref: '#/components/schemas/UiFieldFirst' }
     UiFeaturesSetting:
       type: object
       required: [sections, version]
@@ -35787,6 +35867,55 @@ components:
       additionalProperties: false
       properties:
         source: { type: string, enum: [snapshots, tasks, tasks_reports], description: 'Where the progress curve reads its figures.' }
+    DashboardFlowSettings:
+      type: object
+      required: [enabled, weeks, task_series, version]
+      properties:
+        enabled: {type: boolean, default: true}
+        weeks: {type: integer, minimum: 2, maximum: 26, default: 12}
+        task_series: {type: boolean, default: true}
+        version: {type: integer, minimum: 0}
+    FlowDuration:
+      type: object
+      required: [n, excluded, mean_wd, median_wd]
+      properties:
+        n: {type: integer, minimum: 0}
+        excluded: {type: integer, minimum: 0}
+        mean_wd: {type: [number, 'null']}
+        median_wd: {type: [number, 'null']}
+    DashboardFlow:
+      type: object
+      required: [enabled, config, throughput, cycle, lead]
+      properties:
+        enabled: {type: boolean}
+        config: {$ref: '#/components/schemas/DashboardFlowSettings'}
+        ref_date: {type: string, format: date}
+        source: {type: string, enum: [dated_facts]}
+        week_start: {type: string, enum: [monday]}
+        weeks: {type: integer}
+        throughput:
+          type: array
+          items:
+            type: object
+            required: [week, partial, sites, tasks]
+            properties:
+              week: {type: string, format: date}
+              partial: {type: boolean}
+              sites: {type: integer, minimum: 0}
+              tasks: {type: integer, minimum: 0}
+        cycle:
+          type: array
+          items:
+            allOf:
+            - {$ref: '#/components/schemas/FlowDuration'}
+            - type: object
+              required: [code]
+              properties:
+                code: {type: string}
+        lead:
+          anyOf:
+          - {$ref: '#/components/schemas/FlowDuration'}
+          - {type: 'null'}
     ProgressCurve:
       description: '0.15.1190. Weekly points of the progress curve computed from task data.'
       type: object
@@ -38313,7 +38442,7 @@ components:
       properties:
         scope: {type: string, enum: [region, team]}
         region_id: {type: integer, minimum: 1, maximum: 99, description: 'Required for a region update; optional for a team update (omitted = all regions).'}
-        team: {type: string, enum: [cw, te], description: 'Required for a team update.'}
+        team: {type: string, maxLength: 50, description: 'Required for a team update: a code of the StatusUpdateTeam list (Settings > Registers > Lists).'}
         health: {$ref: '#/components/schemas/StatusHealth'}
         summary: {type: string, minLength: 1, maxLength: 4000}
     StatusUpdatePatch:
