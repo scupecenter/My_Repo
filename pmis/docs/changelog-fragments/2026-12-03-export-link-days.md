@@ -1,1 +1,1 @@
-- Settings > Data > Files and exports limits: new field "Export download link lifetime (days)" (1 to 30, default 7). It applies to exports that finish after the save. Migration 2773, contract 0.15.2773 (SET-DEEP-12A).
+- Settings > Data > Files and exports limits: new field "Export download link lifetime (days)" (1 to 90, default 7). It applies to exports that finish after the save. Migration 2776, contract 0.15.2776 (SET-DEEP-12A).

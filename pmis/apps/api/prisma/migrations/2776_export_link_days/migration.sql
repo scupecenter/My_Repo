@@ -1,5 +1,5 @@
--- 2773_export_link_days (contract 0.15.2773, SET-DEEP-12A): the export download link lifetime (7 days) joins the setting files.limits as export_link_days (1 to 30, default 7).
--- Mirror: db/sql/2773_export_link_days.sql (kept identical).
+-- 2776_export_link_days (contract 0.15.2776, SET-DEEP-12A): the export download link lifetime (7 days) joins the setting files.limits as export_link_days (1 to 90, default 7).
+-- Mirror: db/sql/2776_export_link_days.sql (kept identical).
 --
 -- Why: the 7 days sat inside doc_job_update. An admin could not shorten it (a data-protection wish) or lengthen it. The default is the old number, so nothing changes until a value is saved.
 -- Reuse: the setting files.limits and its two doors (file_limits_json and admin_save_file_limits, replaced here with the fifth key). The storage purge already deletes exports past expires_at, so a shorter value is honoured by it.
@@ -41,7 +41,7 @@ BEGIN
     END LOOP;
     FOREACH k IN ARRAY ARRAY['company_file_max_mb', 'media_export_max_items', 'presence_minutes', 'finance_scan_max_rows', 'export_link_days'] LOOP
       lo := CASE k WHEN 'company_file_max_mb' THEN 1 WHEN 'media_export_max_items' THEN 10 WHEN 'presence_minutes' THEN 1 WHEN 'export_link_days' THEN 1 ELSE 50 END;
-      hi := CASE k WHEN 'company_file_max_mb' THEN 200 WHEN 'media_export_max_items' THEN 5000 WHEN 'presence_minutes' THEN 60 WHEN 'export_link_days' THEN 30 ELSE 5000 END;
+      hi := CASE k WHEN 'company_file_max_mb' THEN 200 WHEN 'media_export_max_items' THEN 5000 WHEN 'presence_minutes' THEN 60 WHEN 'export_link_days' THEN 90 ELSE 5000 END;
       IF jsonb_typeof(p_limits -> k) IS DISTINCT FROM 'number' OR (p_limits ->> k) !~ '^[0-9]+$' THEN
         errs := errs || public.reg_err_item('/' || k, 'invalid', 'A whole number.');
       ELSIF (p_limits ->> k)::int NOT BETWEEN lo AND hi THEN

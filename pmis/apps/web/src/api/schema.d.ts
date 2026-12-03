@@ -9272,7 +9272,7 @@ export interface paths {
         /**
          * The files and exports limits (0.15.2771)
          * @description 0.15.2771. The setting `files.limits`: `company_file_max_mb` (1 to 200, default 25), `media_export_max_items` (10 to 5000, default 1000), `presence_minutes` (1 to 60, default 5) and
-         *     `finance_scan_max_rows` (50 to 5000, default 200) and `export_link_days` (1 to 30, default 7, since 0.15.2773: how long a finished zip export can be downloaded). `ranges` repeats the default and range of each key. `environment` lists the import limits the server reads from its environment
+         *     `finance_scan_max_rows` (50 to 5000, default 200) and `export_link_days` (1 to 90, default 7, since 0.15.2776: how long a finished zip export can be downloaded). `ranges` repeats the default and range of each key. `environment` lists the import limits the server reads from its environment
          *     (numbers only, read-only: a change needs the installer and a restart). `version` is 0 until the first save and moves on every save (the ETag). Reads need `admin.settings` view.
          */
         get: operations["getFileLimits"];

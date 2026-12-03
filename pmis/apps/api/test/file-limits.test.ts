@@ -4,8 +4,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { applyFileLimits, fileLimit, FILE_LIMIT_DEFAULTS, FILE_LIMIT_RANGES, resetFileLimits, type FileLimitKey } from '../src/file-limits/file-limits';
 import { fileLimitsPutSchema } from '../src/file-limits/file-limits.schema';
 
-/** Settings review item 5 (migration 2771) and SET-DEEP-12A (migration 2773, the effective SQL): the files and exports limits. Pure checks, no database. */
-const sql = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '2773_export_link_days', 'migration.sql'), 'utf8');
+/** Settings review item 5 (migration 2771) and SET-DEEP-12A (migration 2776, the effective SQL): the files and exports limits. Pure checks, no database. */
+const sql = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '2776_export_link_days', 'migration.sql'), 'utf8');
 const keys = Object.keys(FILE_LIMIT_DEFAULTS) as FileLimitKey[];
 
 describe('file limits', () => {
@@ -42,7 +42,7 @@ describe('file limits', () => {
   it('the PUT body is strict: every key, whole numbers inside the range, a reason', () => {
     const ok = { reason: 'Because', company_file_max_mb: 25, media_export_max_items: 1000, presence_minutes: 5, finance_scan_max_rows: 200, export_link_days: 7 };
     expect(fileLimitsPutSchema.safeParse(ok).success).toBe(true);
-    expect(fileLimitsPutSchema.safeParse({ ...ok, export_link_days: 31 }).success).toBe(false);
+    expect(fileLimitsPutSchema.safeParse({ ...ok, export_link_days: 91 }).success).toBe(false);
     expect(fileLimitsPutSchema.safeParse({ ...ok, export_link_days: 0 }).success).toBe(false);
     expect(fileLimitsPutSchema.safeParse({ ...ok, company_file_max_mb: 201 }).success).toBe(false);
     expect(fileLimitsPutSchema.safeParse({ ...ok, presence_minutes: 0 }).success).toBe(false);
@@ -56,6 +56,6 @@ describe('file limits', () => {
     expect(sql).toMatch(/make_interval\(days => \(public\.file_limits_json\(\) ->> 'export_link_days'\)::int\)/);
     expect(sql).not.toMatch(/interval '7 days'/);
     expect(sql).toMatch(/WHEN 'export_link_days' THEN 1 /);
-    expect(sql).toMatch(/WHEN 'export_link_days' THEN 30 /);
+    expect(sql).toMatch(/WHEN 'export_link_days' THEN 90 /);
   });
 });

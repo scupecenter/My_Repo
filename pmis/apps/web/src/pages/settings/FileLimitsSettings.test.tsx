@@ -47,7 +47,7 @@ describe('Files and exports limits (Settings > Data)', () => {
     expect(await errCode(put({ media_export_max_items: 5 }))).toBe('422:validation_failed');
     expect(await errCode(put({ presence_minutes: 61 }))).toBe('422:validation_failed');
     expect(await errCode(put({ finance_scan_max_rows: 10 }))).toBe('422:validation_failed');
-    expect(await errCode(put({ export_link_days: 31 }))).toBe('422:validation_failed');
+    expect(await errCode(put({ export_link_days: 91 }))).toBe('422:validation_failed');
     expect(await errCode(put({ export_link_days: 0 }))).toBe('422:validation_failed');
     expect(await errCode(put({ reason: '' }))).toBe('422:validation_failed');
     expect(await errCode(put({}, cur.version + 5))).toBe('412:precondition_failed');

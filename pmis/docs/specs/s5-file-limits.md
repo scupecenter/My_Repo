@@ -20,5 +20,5 @@ Setting `files.limits` in the existing `settings` table. Functions `file_limits_
 ## Not done on purpose
 Security limits (sessions, login, rates, import rows) stay in Settings > Security > Limits (`ops.limits`). Hard ceilings stay in code (200 MB, 5000 items).
 
-## Update 2026-12-03 (SET-DEEP-12A, migration 2773)
-Fifth key `export_link_days` (1-30, default 7): how many days a finished zip export can be downloaded. See `docs/specs/set-deep-12a-export-link-days.md`.
+## Update 2026-12-03 (SET-DEEP-12A, migration 2776)
+Fifth key `export_link_days` (1-90, default 7): how many days a finished zip export can be downloaded. See `docs/specs/set-deep-12a-export-link-days.md`.
