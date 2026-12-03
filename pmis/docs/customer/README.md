@@ -34,7 +34,9 @@
 | [shortage-draft-purchase-request.md](shortage-draft-purchase-request.md) | Draft purchase request from a material shortage line |
 | [automation-centre.md](automation-centre.md) | Automation centre: when/then view of the alert rules, templates and runs |
 | [site-address-change.md](site-address-change.md) | Propose a change of the site address through Change Control |
+| [comment-box-extras.md](comment-box-extras.md) | Quick text and link previews in comments |
 | [site-acceptance-pack.md](site-acceptance-pack.md) | One archive of the approved PAC, FAC and HOTO files of a site |
+
 | [gantt-critical-path.md](gantt-critical-path.md) | Critical path and finish date on the site timeline |
 | [gantt-what-if.md](gantt-what-if.md) | What-if date move on the site timeline (not saved) |
 | [gantt-zoom-export.md](gantt-zoom-export.md) | Zoom levels and image export of the site timeline |
