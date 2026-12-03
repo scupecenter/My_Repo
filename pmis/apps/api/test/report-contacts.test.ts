@@ -175,3 +175,31 @@ describe('m166 part 3: weekly pack in the catalogue (1875)', () => {
     expect(r.status).toBe(200);
   });
 });
+
+describe('m166 part 3: the weekly pack as a text report (summaryText, 1875)', () => {
+  const enable = async () => {
+    const cur = await admin.api.call('get', '/settings/report-contacts');
+    const r = await admin.api.call('put', '/settings/report-contacts', { reason: 'm166 test', enabled: true, reports: ['company_score', 'weekly_pack'] }, { 'If-Match': cur.headers.etag });
+    expect(r.status).toBe(200);
+  };
+
+  it('previews the pack headline figures as text for a sender with the dashboard export right', async () => {
+    await enable();
+    const p = await party();
+    const ok = await contact(p, 'Sara', `sara${Date.now()}@contractor.example`);
+    const pv = await admin.api.call('post', '/reports/company-contacts/preview', { party_id: p, report: 'weekly_pack', contact_ids: [ok], format: 'text' });
+    expect(pv.status).toBe(200);
+    expect(pv.body.subject).toMatch(/^Executive weekly pack, \d{4}-\d{2}-\d{2}$/);
+    expect(pv.body.body).toMatch(/^Executive weekly pack, as of \d{4}-\d{2}-\d{2}/);
+    expect(pv.body.body).toContain('Sent from Telecom Site Delivery Workspace.');
+  });
+
+  it('refuses a sender without the dashboard right: the pack is built with the sender own rights', async () => {
+    await enable();
+    const p = await party();
+    const ok = await contact(p, 'Sara', `sara${Date.now()}@contractor.example`);
+    const editor = await actor(app, db, { grants: G('contractors', 'view', 'edit') });
+    const r = await editor.api.call('post', '/reports/company-contacts/preview', { party_id: p, report: 'weekly_pack', contact_ids: [ok], format: 'text' });
+    expect(r.status).toBe(403);
+  });
+});
