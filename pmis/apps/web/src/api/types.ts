@@ -311,3 +311,4 @@ export type StageTimesReport = S['StageTimesReport'];
 export type HandoverAutogen = S['HandoverAutogen'];
 export type HandoverAutogenRule = S['HandoverAutogenRule'];
 export type HandoverPackage = S['HandoverPackage'];
+export type SiteCompare = S['SiteCompare'];
