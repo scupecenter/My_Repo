@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
 import { useCopyAssignments, useEditAssignments, useEndAssignments, useGroups, useMfa, useProfiles, useSetMfa, useUser } from '@/api/admin';
 import { useMe } from '@/api/hooks';
-import { useRegions } from '@/api/sites';
+import { regionChoice, useRegions } from '@/api/sites';
 import type { Assignment, UserDetail, UserPickerItem } from '@/api/types';
 import { AssignDialog, LEVELS } from '@/components/AssignDialog';
 import { errText, FormDialog } from '@/components/FormDialog';
