@@ -7,6 +7,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { useSettingsPageBar } from './SettingsShell';
 
 type Tab = 'progress' | 'tomorrow';
 interface Form { progress: DailyPlanColumn[]; tomorrow: DailyPlanColumn[]; scope: 'mine' | 'all'; lock: string; hour: string; discipline: boolean; gateProc: boolean; gateAccess: boolean }
@@ -58,14 +59,22 @@ function Columns({ tab, f, setF, known, errs }: { tab: Tab; f: Form; setF: (f: F
 /** Settings > My Work > Daily Plan (plan W7, owner decision 7): visible columns and order, default region scope, automatic lock time, reminder hour. */
 export function DailyPlanSettings() {
   const { t } = useTranslation();
+  const q = useDailyPlanSettings();
+  if (!q.data) return <p className="text-mute" data-testid="dps-loading">{q.isError ? errText(q.error, t) : t('common.loading')}</p>;
+  return <DailyPlanForm data={q.data} />;
+}
+
+function DailyPlanForm({ data }: { data: NonNullable<ReturnType<typeof useDailyPlanSettings>['data']> }) {
+  const { t } = useTranslation();
   const toast = useToast();
-  const q = useDailyPlanSettings(), set = useSetDailyPlanSettings();
+  const set = useSetDailyPlanSettings();
   const [form, setForm] = useState<Form | null>(null);
   const [open, setOpen] = useState(false);
-  if (!q.data) return <p className="text-mute" data-testid="dps-loading">{q.isError ? errText(q.error, t) : t('common.loading')}</p>;
-  const f = form ?? toForm(q.data);
+  const f = form ?? toForm(data);
   const errs = fieldErrors(set.error);
-  const known = q.data.known_columns;
+  const known = data.known_columns;
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own Save button
+  const inShell = useSettingsPageBar({ dirty: !!form, saving: set.isPending, saveTestId: 'dps-save', onSave: () => setOpen(true), onDiscard: () => setForm(null) });
   return (
     <section className="space-y-4" data-testid="page-daily-plan-settings">
       <div className="card space-y-1 p-4">
@@ -117,13 +126,13 @@ export function DailyPlanSettings() {
         </fieldset>
       </div>
       <div className="flex gap-2">
-        <button type="button" className="btn btn-accent" data-testid="dps-save" onClick={() => setOpen(true)}>{t('common.save')}</button>
-        <button type="button" className="btn" data-testid="dps-defaults" onClick={() => setForm({ ...f, progress: [...q.data.default_columns.progress!], tomorrow: [...q.data.default_columns.tomorrow!] })}>{t('dailyPlanSettings.defaults')}</button>
+        {inShell ? null : <button type="button" className="btn btn-accent" data-testid="dps-save" onClick={() => setOpen(true)}>{t('common.save')}</button>}
+        <button type="button" className="btn" data-testid="dps-defaults" onClick={() => setForm({ ...f, progress: [...data.default_columns.progress!], tomorrow: [...data.default_columns.tomorrow!] })}>{t('dailyPlanSettings.defaults')}</button>
       </div>
-      <UnsavedGuard scope="settings" dirty={!!form} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate(bodyOf(f, q.data, reason), { onSuccess: () => res(true), onError: () => res(false) }))} />
+      <UnsavedGuard scope="settings" dirty={!!form} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate(bodyOf(f, data, reason), { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="dps-dialog" title={t('dailyPlanSettings.title')} busy={set.isPending} error={set.isError && !Object.keys(errs).length ? errText(set.error, t) : null}
-          onSubmit={(reason) => set.mutate(bodyOf(f, q.data, reason), { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setForm(null); }, onError: () => setOpen(false) })} />
+          onSubmit={(reason) => set.mutate(bodyOf(f, data, reason), { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setForm(null); }, onError: () => setOpen(false) })} />
       )}
     </section>
   );
