@@ -7,7 +7,7 @@ For the person who runs the server. Nobody deploys without the owner's permissio
 | Task | Document |
 |---|---|
 | Update a server, recover from a failed migration | [`deploy-and-migrations.md`](deploy-and-migrations.md) |
-| Protect files, backups, restore drill, key rotation | [`../../infra/RUNBOOK.md`](../../infra/RUNBOOK.md), [`../../infra/restore-drill.md`](../../infra/restore-drill.md) |
+| Protect files, backups, restore drill, key rotation | [`../../infra/RUNBOOK.md`](../../infra/RUNBOOK.md), [`../../infra/restore-drill.md`](../../infra/restore-drill.md), [`key-rotation.md`](key-rotation.md) |
 | Install a new server | [`../../tools/install/README.md`](../../tools/install/README.md) |
 | HTTPS headers on the proxy | [`https-headers.md`](https-headers.md) |
 | Reset project data (the contract and the steps) | [`data-reset.md`](data-reset.md) |
