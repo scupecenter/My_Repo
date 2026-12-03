@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Activity, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useDbSizes, useHealth } from '@/api/health';
@@ -18,7 +19,7 @@ export function SystemHealth() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === 'ar' ? 'ar' : 'en';
   const health = useHealth(), mail = useMailStatus(), jobs = useJobRuns(), deps = useDeployments(), alerts = useAlerts('open');
-  const today = new Date(Date.now() + 2 * 3_600_000).toISOString().slice(0, 10);
+  const [today] = useState(() => new Date(Date.now() + 2 * 3_600_000).toISOString().slice(0, 10));
   const sizes = useDbSizes(), errors = useSystemLog({ ...EMPTY_SYS_FILTER, level: 'error', from: today, to: today });
   if (!health.data) return <QueryFallback queries={[health]} testid="health-loading" />;
   const h = health.data;
