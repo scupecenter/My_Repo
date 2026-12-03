@@ -8,6 +8,7 @@ import { TwoFactorCard } from '@/components/TwoFactor';
 import { ruleKey } from '@/lib/passwordRules';
 import { useToast } from '@/components/Toast';
 import { useQueryClient } from '@tanstack/react-query';
+import { Button } from '@/components/ui';
 
 const RULES = ['len', 'identity', 'common', 'current'] as const;
 
@@ -64,9 +65,9 @@ export function ChangePassword({ forced = false }: { forced?: boolean }) {
       {server.general && <p role="alert" data-testid="cp-error" className="text-lateInk">{server.general}</p>}
       <div className="flex justify-end gap-2">
         {forced
-          ? <button type="button" className="btn" data-testid="cp-signout" onClick={() => logout.mutate(undefined, { onSuccess: () => { void qc.invalidateQueries({ queryKey: ['session'] }); nav('/login'); } })}>{t('top.sign_out')}</button>
-          : <button type="button" className="btn" data-testid="cp-cancel" onClick={() => nav(-1)}>{t('common.cancel')}</button>}
-        <button type="submit" className="btn btn-accent" data-testid="cp-submit" disabled={change.isPending}>{t('changePw.submit')}</button>
+          ? <Button type="button" data-testid="cp-signout" onClick={() => logout.mutate(undefined, { onSuccess: () => { void qc.invalidateQueries({ queryKey: ['session'] }); nav('/login'); } })}>{t('top.sign_out')}</Button>
+          : <Button type="button" data-testid="cp-cancel" onClick={() => nav(-1)}>{t('common.cancel')}</Button>}
+        <Button type="submit" className="btn-accent" data-testid="cp-submit" disabled={change.isPending}>{t('changePw.submit')}</Button>
       </div>
     </form>
   );
