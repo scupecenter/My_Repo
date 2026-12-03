@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { useRegisterRules, useSetRegisterRules, type RegisterRules, type RuleSpec } from '@/api/registerRules';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
-import { LoadingSkeleton } from '@/components/States';
 
+import { LoadingSkeleton } from '@/components/States';
 type Change = { r: RegisterRules; spec: RuleSpec; value: boolean | string };
 
 /** Settings > Register rules: the rules the database enforces for a register (an invoice must name its order, the supplier company, the currency). A reason is asked and the change is audited (0430). */
@@ -32,7 +32,7 @@ export function RegisterRulesPanel() {
     <div className="card space-y-3 p-4" data-testid="register-rules-panel">
       <h2 className="font-bold">{t('regrules.title')}</h2>
       <p className="text-sm text-mute">{t('regrules.note')}</p>
-      {q.isLoading && <LoadingSkeleton shape="form" rows={3} />}
+      {q.isLoading && <LoadingSkeleton rows={3} />}
       {items.map((r) => (
         <div key={r.register_key} className="space-y-2" data-testid={`regrules-${r.register_key}`}>
           <h3 className="font-semibold">{(ar && r.name_ar) || r.name_en}</h3>

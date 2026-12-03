@@ -18,6 +18,7 @@ import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
 
+import { LoadingSkeleton } from '@/components/States';
 const split = (s: string) =>
   s
     .split(",")
@@ -124,7 +125,7 @@ export function Lists() {
             {t("lists.new")}
           </button>
         </div>
-        {q.isLoading && <p className="text-mute">{t("common.loading")}</p>}
+        {q.isLoading && <LoadingSkeleton rows={3} />}
         <div className="overflow-x-auto">
           <table className="w-full text-sm" data-testid="lists-table">
             <thead className="text-mute">

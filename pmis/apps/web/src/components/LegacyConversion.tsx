@@ -7,8 +7,8 @@ import { FormDialog } from './FormDialog';
 import { CellUser } from './RegisterFieldTypes';
 import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
-import { LoadingSkeleton } from '@/components/States';
 
+import { LoadingSkeleton } from '@/components/States';
 /**
  * Q111 (contract 0.12.5): a meeting saved with the old free text shows it read-only with a "Convert" action. The proposal (people and sites matched, one
  * action per line) is reviewed in a dialog: the person keeps or drops each item, then applies it once with a reason. Owners and due dates of the
@@ -49,7 +49,7 @@ export function LegacyConversion({ record, canEdit }: { record: RegisterRecord; 
               },
             },
           }, { onSuccess: () => { toast(t('legacy.done')); setOpen(false); } })}>
-          {!p ? <LoadingSkeleton shape="rows" rows={3} /> : (
+          {!p ? <LoadingSkeleton rows={3} /> : (
             <div className="space-y-3 text-sm" data-testid="reg-legacy-proposal">
               <p className="text-mute">{t('legacy.review')}</p>
               <fieldset><legend className="font-semibold">{t('legacy.attendees')}</legend>

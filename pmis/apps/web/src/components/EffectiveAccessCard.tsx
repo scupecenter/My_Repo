@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { useEffectiveAccess } from '@/api/admin';
 import { useRegions } from '@/api/sites';
-import { LoadingSkeleton } from '@/components/States';
 
+import { LoadingSkeleton } from '@/components/States';
 /** N-040: what this person can open today, as one read-only table (module, rights, regions). Nothing here changes access. */
 export function EffectiveAccessCard({ userId }: { userId: string }) {
   const { t, i18n } = useTranslation();
@@ -10,7 +10,7 @@ export function EffectiveAccessCard({ userId }: { userId: string }) {
   const regions = useRegions();
   const ar = i18n.language === 'ar';
   if (q.isError) return <section className="card p-4" data-testid="effective-access"><p role="alert">{t('errors.generic')}</p></section>;
-  if (!q.data) return <section className="card p-4" data-testid="effective-access"><LoadingSkeleton shape="rows" rows={3} /></section>;
+  if (!q.data) return <section className="card p-4" data-testid="effective-access"><LoadingSkeleton rows={3} /></section>;
   const rn = (id: number) => { const r = regions.data?.find((x) => x.id === id); return (ar && r?.name_ar) || r?.name_en || String(id); };
   const byModule = new Map<string, { actions: string[]; regions: Set<string> }>();
   for (const g of q.data.effective.grants) {

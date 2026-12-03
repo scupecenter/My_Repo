@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import type { HistoryEntry } from '@/api/history';
 import { FormDialog } from '@/components/FormDialog';
-import { LoadingSkeleton } from '@/components/States';
 
+import { LoadingSkeleton } from '@/components/States';
 const show = (v: unknown) => (v === null || v === undefined || v === '' ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v));
 
 /** History/FieldHistory of one record (hardening layer 1c): who changed which field from what to what, newest first. `onRestore` offers Restore on an entry; it goes through the normal writer (rights, locks, reason, audit). */
@@ -13,7 +13,7 @@ export function HistoryDialog({ title, testid, entries, loading, onClose, onRest
   const { t } = useTranslation();
   return (
     <FormDialog open wide withReason={false} title={title} testid={testid} onClose={onClose} onSubmit={onClose} submitLabel={t('common.close')}>
-      {loading && <LoadingSkeleton shape="rows" rows={3} />}
+      {loading && <LoadingSkeleton rows={3} />}
       {entries && !entries.length && <p className="text-mute" data-testid={`${testid}-empty`}>{t('history.empty')}</p>}
       <ul className="max-h-[60vh] space-y-2 overflow-auto">
         {(entries ?? []).map((e) => (

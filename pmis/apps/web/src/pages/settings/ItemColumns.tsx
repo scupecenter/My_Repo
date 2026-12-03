@@ -4,8 +4,8 @@ import { ApiError } from '@/api/client';
 import { InlineCell } from '@/components/InlineCell';
 import { type ItemColumn, useItemColumns, useSaveItemColumn } from '@/api/warehouseColumns';
 import { useAsk } from './studio/studioCtx';
-import { LoadingSkeleton } from '@/components/States';
 
+import { LoadingSkeleton } from '@/components/States';
 const TYPES = ['text', 'number', 'date', 'bool'] as const;
 const EMPTY = { code: '', label_en: '', label_ar: '', data_type: 'text' as (typeof TYPES)[number] };
 
@@ -32,7 +32,7 @@ export function ItemColumns() {
   return (
     <div className="space-y-2" data-testid="item-columns">
       <p className="text-sm text-mute">{t('itemcols.note')}</p>
-      {q.isLoading && <LoadingSkeleton shape="form" rows={3} />}
+      {q.isLoading && <LoadingSkeleton rows={3} />}
       {q.isError && <p role="alert" className="text-lateInk">{forbidden ? t('studio.columns.no_access') : t('errors.generic')}</p>}
       {q.data && (
         <div className="overflow-x-auto">

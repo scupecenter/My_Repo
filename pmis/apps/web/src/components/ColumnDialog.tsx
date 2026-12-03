@@ -9,8 +9,8 @@ import type { RegisterColumn, RegisterColumnCreate, RegisterColumnPatch, Registe
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { parseFormula } from '../lib/columnFormula';
-import { LoadingSkeleton } from '@/components/States';
 
+import { LoadingSkeleton } from '@/components/States';
 /** The types the admin picks, in the order of the picker. `child_list` and `multi_site` are kept for the existing columns only. */
 export const COLUMN_TYPES: RegisterColumnType[] = ['text', 'long_text', 'number', 'currency', 'percentage', 'date', 'datetime', 'yes_no', 'list', 'multi_list', 'user', 'multi_user', 'site', 'external_party', 'warehouse_item', 'email', 'phone', 'link', 'document', 'computed', 'auto_number', 'scan'];
 const FORMULA_OPS = ['sum', 'diff', 'product', 'ratio', 'days_between'] as const;
@@ -234,7 +234,7 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
       {typeChanged && (
         <div className="space-y-2 rounded border border-line bg-card2 p-3" data-testid="col-conversion" aria-live="polite">
           <p className="font-semibold">{t('regcols.conv_title', { from: typeLabel(column!.type), to: typeLabel(type) })}</p>
-          {impact.isLoading && <LoadingSkeleton shape="rows" rows={3} />}
+          {impact.isLoading && <LoadingSkeleton rows={3} />}
           {conv && (conv.failed ?? 0) === 0 && <>
             <p data-testid="col-conv-ok">{t('regcols.conv_ok', { count: conv.convertible ?? 0 })}</p>
             {(conv.rewritten ?? 0) > 0 && <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="col-conv-confirm" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} />{t('regcols.conv_confirm', { count: conv.rewritten ?? 0 })}</label>}

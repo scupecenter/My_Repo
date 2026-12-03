@@ -2,8 +2,8 @@ import { MapPinOff, MapPin } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useSiteMap } from '@/api/dashboard';
-import { LoadingSkeleton } from '@/components/States';
 
+import { LoadingSkeleton } from '@/components/States';
 const LIST_MAX = 15;
 
 /**
@@ -15,7 +15,7 @@ export function CoordsCheck() {
   const q = useSiteMap(true);
   const ar = i18n.language === 'ar';
   if (q.isError) return <p role="alert" className="text-sm text-lateInk" data-testid="coords-check-error">{t('maps.coords_error')}</p>;
-  if (!q.data) return <LoadingSkeleton shape="rows" rows={3} />;
+  if (!q.data) return <LoadingSkeleton rows={3} />;
   const { with_coordinates: ok, without_coordinates: missing } = q.data.counts;
   const total = ok + missing;
   const missingSites = q.data.items.filter((s) => !s.has_coordinates && s.overall_status !== 'cancelled');

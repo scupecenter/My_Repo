@@ -6,8 +6,8 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { atDefaults, clearDashBrowserKeys, dashBrowserKeys, DASH_SECTION_SEEDS, previewLine, resetSections } from '@/lib/dashScreen';
-import { LoadingSkeleton } from '@/components/States';
 
+import { LoadingSkeleton } from '@/components/States';
 /**
  * Settings > Screens > Dashboard, top card (DB-P16): where the display options of the dashboard are gathered. It shows what the options do now (a sample line written with
  * the saved format and empty-state wording), lists each option with its state, and resets them: all server options to their defaults (with a reason, If-Match and an audit
@@ -23,7 +23,7 @@ export function DashboardScreenSettings() {
   const [rev, setRev] = useState(0);
   const can = canEditDisplayDefaults(me);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="dsc-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <LoadingSkeleton shape="form" rows={3} />;
+  if (!q.data) return <LoadingSkeleton rows={3} />;
   const secs = q.data.sections as unknown as Record<string, unknown>;
   const pv = previewLine(secs, t('dash.na_short'));
   const defaults = atDefaults(secs);

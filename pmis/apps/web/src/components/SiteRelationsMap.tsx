@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ApiError } from '@/api/client';
 import { useSiteRelations } from '@/api/p4c';
 
+import { LoadingSkeleton } from '@/components/States';
 /**
  * L8: the relations map of a site, drawn from the declared links (table register_links) and the records of the site. One row per link: source register,
  * link field, target register, how many records hold a link and how many are broken. Read only; nothing is stored. A broken count opens the link settings.
@@ -10,7 +11,7 @@ import { useSiteRelations } from '@/api/p4c';
 export function SiteRelationsMap({ siteId }: { siteId: string }) {
   const { t, i18n } = useTranslation();
   const q = useSiteRelations(siteId);
-  if (q.isLoading) return <p className="text-mute" data-testid="site-relations-loading">{t('common.loading')}</p>;
+  if (q.isLoading) return <LoadingSkeleton rows={3} testid="site-relations-loading" />;
   if (q.error instanceof ApiError && q.error.status === 403) return null;
   if (q.isError) return <p role="alert" className="text-lateInk" data-testid="site-relations-error">{t('site.relations_failed')}</p>;
   const { nodes, edges } = q.data ?? { nodes: [], edges: [] };
