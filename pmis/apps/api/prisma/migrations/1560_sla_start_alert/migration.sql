@@ -69,7 +69,7 @@ END $$;
 
 CREATE OR REPLACE FUNCTION sla_open_steps(p_pct integer) RETURNS TABLE (id uuid, region_id integer, opened timestamptz, label text, holder uuid, cell uuid, wd integer)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT x.* FROM (
+  SELECT x.id, x.region_id, x.opened, x.label, x.holder, x.cell, x.wd FROM (
     SELECT t.id, t.region_id, t.level_opened_at AS opened, public.wf_label(t.id) AS label, t.ball_in_court_user_id AS holder,
            (SELECT c.id FROM public.task_definitions td JOIN public.matrix_cells c ON c.stage_id = td.stage_id
               WHERE td.id = t.task_def_id AND c.level = 1 AND (c.task_def_id IS NULL OR c.task_def_id = td.id) AND (c.region_id IS NULL OR c.region_id = t.region_id)
