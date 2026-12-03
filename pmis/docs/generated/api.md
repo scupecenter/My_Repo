@@ -2,8 +2,15 @@
 
 Generated from `contracts/openapi.yaml` by `tools/docs/gen-docs.py`. Do not edit by hand; run the script.
 
-821 operations. Base path as in the contract `servers` entry. Full request and response shapes are in the contract.
+951 operations. Base path as in the contract `servers` entry. Full request and response shapes are in the contract.
 
+
+## Fleet
+
+| Method | Path | Operation | Summary |
+|---|---|---|---|
+| POST | `/field-trips/escalate` | escalateFieldTrip | Escalate a waiting field trip request one level up (0.15.803) |
+| GET | `/field-trips/status` | getFieldTripStatus | The plan-row request dots of one site (0.15.803) |
 
 ## absences
 
@@ -98,6 +105,8 @@ Generated from `contracts/openapi.yaml` by `tools/docs/gen-docs.py`. Do not edit
 |---|---|---|---|
 | GET | `/settings/calendar-confirmation` | getCalendarConfirmation | Is the official calendar confirmed, by whom and when (Q440) |
 | PUT | `/settings/calendar-confirmation` | setCalendarConfirmation | Confirm or unconfirm the official calendar (reason, If-Match, audited) |
+| GET | `/settings/calendar/reminder-days` | getCalendarReminderDays | Days before a tentative holiday that the daily job reminds (B-025) |
+| PUT | `/settings/calendar/reminder-days` | setCalendarReminderDays | Set the tentative-holiday reminder days (reason, audited) |
 | GET | `/settings/holidays` | listHolidays | Holidays with the reminder summary |
 | POST | `/settings/holidays` | createHoliday | Add a holiday (System Admin or delegate) |
 | POST | `/settings/holidays/import` | importHolidays | Upload the TPL-HOLIDAYS template (applied at once) |
@@ -122,6 +131,7 @@ Generated from `contracts/openapi.yaml` by `tools/docs/gen-docs.py`. Do not edit
 | GET | `/daily-plans` | getDailyPlans | The plans of one day (one per region the caller sees) |
 | GET | `/daily-plans/export` | exportDailyPlans | Export Daily Progress and Tomorrow Plan as Excel |
 | POST | `/daily-plans/import` | importDailyPlan | Upload the TPL-DAILY-PLAN template (applied at once, all or nothing) |
+| GET | `/daily-plans/needs-action` | dailyPlanNeedsAction | The Create-plan candidates of a region (every site that needs action) |
 | POST | `/daily-plans/{date}/regions/{region_id}/claim` | claimDailyPlan | Claim the review of a plan day (0.15.410) |
 | DELETE | `/daily-plans/{date}/regions/{region_id}/claim` | releaseDailyPlan | Release a claimed plan day (0.15.410) |
 | GET | `/daily-plans/{date}/regions/{region_id}/history` | getDailyPlanHistory | History of one plan day (0.15.410) |
@@ -139,18 +149,28 @@ Generated from `contracts/openapi.yaml` by `tools/docs/gen-docs.py`. Do not edit
 |---|---|---|---|
 | GET | `/dashboard` | getDashboard | The main dashboard, limited to the caller's regions and modules (0.7.2) |
 | GET | `/dashboard/activity-calendar` | getDashboardActivityCalendar | Deliveries, approvals and issues per day of the last 12 months (0.15.803) |
+| GET | `/dashboard/alerts-strip` | getDashboardAlertsStrip | The alerts strip of the dashboard, expiries, failed jobs and link health (0.15.1070) |
 | GET | `/dashboard/by-region` | getKpiByRegion | Progress by region |
+| GET | `/dashboard/custom-widgets/{code}` | getCustomWidget | The value of one custom metric widget (0.15.594) |
 | GET | `/dashboard/delay-attribution` | getDelayAttribution | Delay attribution by responsible party (weight set `delay_attribution`) |
 | GET | `/dashboard/export` | exportDashboard | Export exactly the current dashboard view as an Excel workbook (0.11.0) or a CSV file |
 | GET | `/dashboard/extras` | getDashboardExtras | The F13 sections of the dashboard in one read (0.15.18) |
 | GET | `/dashboard/final-closure` | getFinalClosureKpi | Final Closure KPI: sites closed, % closed, pending CW FAC and TE FAC with age |
+| GET | `/dashboard/flow` | getDashboardFlow | Dated Flow metrics (0.15.1379) |
 | GET | `/dashboard/health-index` | getHealthIndex | Project health index (weight set `health_index`) |
 | GET | `/dashboard/issues-trend` | getIssuesTrend | Issues opened against closed per week (0.15.869) |
 | GET | `/dashboard/milestone-pipeline` | getMilestonePipeline | Milestone pipeline (counts per milestone, active workflow version per site) |
+| GET | `/dashboard/on-air-board` | getOnAirBoard | The On-Air board of the regions (0.15.896) |
 | GET | `/dashboard/ops` | getDashboardOps | The follow-up sections of the dashboard (0.15.106) |
 | PUT | `/dashboard/pipeline-variant` | setDashboardPipelineVariant | Choose the pipeline style of the dashboard (0.12.7, Q116) |
+| GET | `/dashboard/progress-curve` | getProgressCurve | The progress curve computed from task data (0.15.1190) |
+| GET | `/dashboard/share-links` | listDashboardShareLinks | 0.15.402 (0561). My dashboard share links (a System Admin sees all). |
+| POST | `/dashboard/share-links` | createDashboardShareLink | 0.15.402 (0561). Create a share link to a dashboard query. Requires dashboard.view; reason; audited as dashboard_share_created. The link grants nothing by itself: the opener needs a session and sees their own data. |
+| POST | `/dashboard/share-links/{id}/revoke` | revokeDashboardShareLink | 0.15.402 (0561). Revoke a share link (the creator or a System Admin; reason; audited as dashboard_share_revoked). Opening a revoked link answers 410 gone. |
+| GET | `/dashboard/shared/{token}` | resolveDashboardShare | 0.15.402 (0561). Open a share link: the envelope (label + dashboard query) for the shared read-only view. Counts and audits the open (dashboard_share_opened); a refused open (expired or revoked) is audited as dashboard_share_refused and answers 410 gone. |
 | GET | `/dashboard/site-map` | getDashboardSiteMap | The sites of the dashboard map (OV-12, SC-10; 0.14.5) |
 | GET | `/dashboard/sparklines` | getDashboardSparklines | The last 12 weekly points of progress, whole project and per region (0.15.804) |
+| GET | `/dashboard/warehouse-stock` | getDashboardWarehouseStock | Warehouse stock per item group, received, issued, returned, on hand (0.15.593) |
 | GET | `/goals/progress` | getGoalsProgress | Progress of every active goal (0.15.160) |
 | GET | `/me/dashboard-layout` | getMyDashboardLayouts | The caller's own dashboard card layouts (0.15.585) |
 | PUT | `/me/dashboard-layout/{tab}` | saveMyDashboardLayout | Arrange and hide the cards of one dashboard tab for the caller (0.15.585) |
@@ -233,6 +253,12 @@ Generated from `contracts/openapi.yaml` by `tools/docs/gen-docs.py`. Do not edit
 | GET | `/exports/unattended` | getExportUnattended | Whether scheduled exports may run unattended (export.unattended) |
 | PUT | `/exports/unattended` | setExportUnattended | Switch unattended scheduled exports on or off (reason, If-Match, audited) |
 
+## finance
+
+| Method | Path | Operation | Summary |
+|---|---|---|---|
+| GET | `/finance-hub/controls` | getFinanceControls | Finance controls over the existing registers (0.15.1065) |
+
 ## forms
 
 | Method | Path | Operation | Summary |
@@ -265,7 +291,9 @@ Generated from `contracts/openapi.yaml` by `tools/docs/gen-docs.py`. Do not edit
 
 | Method | Path | Operation | Summary |
 |---|---|---|---|
+| GET | `/capacity/plan` | getCapacityPlan | The weekly capacity against the planned tasks, per region and skill (0.15.595) |
 | GET | `/registers/{register_key}/records/{record_id}/time-in-state` | getRegisterRecordTimeInState | How long a register record has sat in its current state (0.15.17, F1) |
+| GET | `/reports/site-compare` | getSiteCompare | Two sites side by side (0.15.1494) |
 | GET | `/reports/stage-times` | getStageTimesReport | The slowest stages across sites, ranked (0.15.482) |
 | GET | `/reports/state-durations` | getStateDurationsReport | Median and P85 working days per state, per stage or register, per region (0.15.17, F1) |
 | GET | `/reports/time-in-state` | getTimeInStateReport | Time in each level, per person or per team (0.4.10, X4) |
@@ -331,6 +359,7 @@ Generated from `contracts/openapi.yaml` by `tools/docs/gen-docs.py`. Do not edit
 | PATCH | `/matrix` | updateMatrix | Save changed cells and stage level counts in one step (step-up) |
 | DELETE | `/matrix/cells/{cell_id}` | deleteMatrixCell | Delete a region or task override cell of the Responsibility Matrix (0.6.1, owner answer Q86) (step-up) |
 | GET | `/matrix/coverage` | getMatrixCoverage | Matrix cells with nobody to act (read only, admin) |
+| GET | `/matrix/levels` | getLevelOverview | How every kind of record is approved, in one shape (read only, admin) |
 | GET | `/matrix/simulate` | simulateMatrix | Who would hold L1 and L2 for a site and a task or register (read only, admin) |
 
 ## me
@@ -338,6 +367,7 @@ Generated from `contracts/openapi.yaml` by `tools/docs/gen-docs.py`. Do not edit
 | Method | Path | Operation | Summary |
 |---|---|---|---|
 | GET | `/me` | getMe | My profile, assignments and effective permissions (drives navigation) |
+| GET | `/me/day` | myDay | The counts of the "My day" strip on Home |
 | POST | `/me/email-change` | requestMyEmailChange | Ask for a new email (an admin approves it) (0.9.2) |
 | DELETE | `/me/email-change` | cancelMyEmailChange | Cancel my pending email change (0.9.2) |
 | POST | `/me/email-change/resend` | resendMyEmailChangeCode | Mail a new code to the new address (0.12.6) |
@@ -402,6 +432,8 @@ Generated from `contracts/openapi.yaml` by `tools/docs/gen-docs.py`. Do not edit
 
 | Method | Path | Operation | Summary |
 |---|---|---|---|
+| GET | `/admin/notification-escalation` | getNotificationEscalation | Notify-only escalation steps (System Admin) |
+| PUT | `/admin/notification-escalation` | setNotificationEscalation | Replace the escalation steps (audited, reason required) |
 | GET | `/admin/notification-personal` | getNotificationPersonalSettings | Org switches of the personal notification layer (System Admin) |
 | PUT | `/admin/notification-personal` | setNotificationPersonalSettings | Change the org switches (audited, reason required) |
 | GET | `/admin/web-push` | getAdminWebPush | Web Push on or off, with counts (System Admin) |
@@ -434,11 +466,17 @@ Generated from `contracts/openapi.yaml` by `tools/docs/gen-docs.py`. Do not edit
 
 | Method | Path | Operation | Summary |
 |---|---|---|---|
+| GET | `/access-requests` | listAccessRequests | Access requests (for someone who may edit permission profiles) |
+| POST | `/access-requests` | createAccessRequest | Ask for access to the page you are on (N-045 option B) |
+| GET | `/access-requests/texts` | getAccessRequestTexts | Notice texts of access requests |
+| PUT | `/access-requests/texts` | putAccessRequestTexts | Save the notice texts of access requests |
+| POST | `/access-requests/{request_id}/decision` | decideAccessRequest | Record the decision on an access request (no grant is made here) |
 | GET | `/permission-profiles` | listPermissionProfiles | Named permission profiles |
 | POST | `/permission-profiles` | createPermissionProfile | Create a profile with its grid and field rules (step-up) |
 | GET | `/permission-profiles/{profile_id}` | getPermissionProfile | One profile |
 | PUT | `/permission-profiles/{profile_id}` | replacePermissionProfile | Replace the grid and field rules of a profile (or deactivate it) (step-up) |
 | GET | `/permissions/catalogue` | getPermissionCatalogue | Modules, screens, actions and delegable rights (for the grid editor) |
+| GET | `/permissions/unopenable-modules` | getUnopenableModules | Modules that no active profile gives View to (read-only warning) |
 
 ## presence
 
@@ -520,11 +558,17 @@ Generated from `contracts/openapi.yaml` by `tools/docs/gen-docs.py`. Do not edit
 | GET | `/companies/{id}/documents/{doc_id}/file` | downloadCompanyDocumentFile | Download the file of a company document (audited, covered by the uploaded files download lock) |
 | GET | `/companies/{id}/onboarding` | getCompanyOnboarding | The onboarding checklist of one company |
 | PUT | `/companies/{id}/onboarding/{item}` | setCompanyOnboardingStatus | Set the status of one checklist item |
+| GET | `/companies/{party_id}/score` | getCompanyScore | Score of one company with its factors |
+| POST | `/companies/{party_id}/score/adjustment` | setCompanyScoreAdjustment | Set the bounded manual adjustment of the total (reason required, audited) |
+| GET | `/companies/{party_id}/score/history` | getCompanyScoreHistory | Frozen monthly scores of one company with the trend |
 | GET | `/custom-registers` | listCustomRegisters | The custom registers (hidden ones too) with their usage and the limit |
 | POST | `/custom-registers` | createCustomRegister | Create a custom register (disabled until it has columns and is enabled) (step-up) |
 | GET | `/custom-registers/{key}` | getCustomRegister | One custom register |
 | PATCH | `/custom-registers/{key}` | updateCustomRegister | Rename, hide or show a custom register (step-up) |
 | POST | `/custom-registers/{key}/enable` | enableCustomRegister | Enable a custom register (menu key, template, permission module) (step-up) |
+| GET | `/entities/{kind}/{id}/related` | listEntityRelated | The records linked to a site, company, task, snag, document or warehouse item (0.15.904) |
+| POST | `/field-trips` | requestFieldTrip | Request a vehicle, an advance and/or an assignment letter from any plan step or visit |
+| GET | `/field-trips/open` | listFieldTripOpen | The already-open advances and bookings of one engineer at one site (the extend-instead prompt) |
 | GET | `/fleet/availability` | listFleetAvailability | Bookable vehicles that are free in a date range |
 | GET | `/issues/stopped-rows` | listIssueStoppedRows | Derived "stopped at" issue rows (computed, never stored) |
 | POST | `/pm-schedules/{schedule_id}/generate` | generatePmScheduleDraft | Create the draft of a due schedule, as the caller (0.15.161) |
@@ -553,12 +597,17 @@ Generated from `contracts/openapi.yaml` by `tools/docs/gen-docs.py`. Do not edit
 | GET | `/registers/quality/order-options` | listQualityOrderOptions | The approved, active Procurement orders a Quality record may name (0.15.95) |
 | POST | `/registers/quality/records/{record_id}/cancel-snag` | cancelQualitySnagRecord | Cancel an approved Quality snag record that was entered by mistake (System Admin, 0.13.2, Q267) (step-up) |
 | GET | `/registers/risks/{entity_id}/issues` | listRiskRealisedIssues | The issues that realise a risk (0.15.112) |
+| GET | `/registers/site-linked/{site_id}` | getSiteLinkedRecords | The records of a site per register, with the records they point to (0.15.511) |
+| GET | `/registers/site-relations/{site_id}` | getSiteRelations | The relations map of a site, from the declared links (0.15.859) |
 | GET | `/registers/warehouse/order-options` | listWarehouseOrderOptions | The approved, active Procurement orders a warehouse receipt may name (0.15.90) |
 | GET | `/registers/{key}/link-options/{field}` | listRegisterLinkOptions | The records a declared link field may name (0.15.332) |
+| GET | `/registers/{key}/link-suggest/{field}` | getRegisterLinkSuggest | The closest records to propose for an empty link field (0.15.1625) |
 | GET | `/registers/{key}/links` | listRegisterLinks | The declared links of a register (0.15.332) |
+| GET | `/registers/{key}/save-warnings` | getRegisterSaveWarnings | The conflicts a draft record would meet later (0.15.1626) |
 | PATCH | `/registers/{register_key}` | renameRegister | Rename a register (English and Arabic) |
 | POST | `/registers/{register_key}/columns/{field_code}/lock` | lockRegisterColumn | Lock a column for every record of the register (0.15.22) (step-up) |
 | DELETE | `/registers/{register_key}/columns/{field_code}/lock` | unlockRegisterColumn | Unlock a column (0.15.22) (step-up) |
+| GET | `/registers/{register_key}/duplicate-check` | checkRegisterDuplicateNumber | Does another record already hold this PR / PO number (warn only) |
 | GET | `/registers/{register_key}/fields` | getRegisterColumns | The columns, sections and name of a register, for the admin (also inactive columns, with usage) |
 | POST | `/registers/{register_key}/fields` | createRegisterColumn | Add a column to a register |
 | PUT | `/registers/{register_key}/fields-order` | reorderRegisterColumns | Set the order of columns (the list is the new order) |
@@ -566,6 +615,7 @@ Generated from `contracts/openapi.yaml` by `tools/docs/gen-docs.py`. Do not edit
 | DELETE | `/registers/{register_key}/fields/{code}` | deleteRegisterColumn | Delete a column (hard when no record ever held a value, otherwise deactivate) (step-up) |
 | PUT | `/registers/{register_key}/fields/{code}/default` | setRegisterFieldDefault | Set or clear the default value of a register column |
 | GET | `/registers/{register_key}/fields/{code}/impact` | getRegisterColumnImpact | The preview of a change or a delete (nothing is written) |
+| PUT | `/registers/{register_key}/fields/{code}/prefill-from-last` | setRegisterFieldPrefill | Switch the prefill-from-latest-record flag of a register column |
 | GET | `/registers/{register_key}/records` | listRegisterRecords | Records of a register |
 | POST | `/registers/{register_key}/records` | createRegisterRecord | Create a record (state `entry`) |
 | GET | `/registers/{register_key}/records/{record_id}` | getRegisterRecord | One record |
@@ -596,6 +646,9 @@ Generated from `contracts/openapi.yaml` by `tools/docs/gen-docs.py`. Do not edit
 | PATCH | `/registers/{register_key}/sections/{section_id}` | updateRegisterSection | Rename or reorder a section (its columns follow a rename) |
 | DELETE | `/registers/{register_key}/sections/{section_id}` | deleteRegisterSection | Delete a section (only when it holds no column; 409 `section_not_empty`) |
 | GET | `/registers/{register_key}/{entity_id}/related` | listRelatedRecords | The records linked to a register record, in both directions (0.15.224) |
+| GET | `/reports/company-score` | getCompanyScoreRanking | Company score ranking (computed on read) |
+| POST | `/reports/company-score/freeze` | freezeCompanyScore | Freeze the score of every active company as one month |
+| GET | `/reports/company-score/history` | getCompanyScoreHistoryOfMonth | The ranking as frozen for one month |
 | GET | `/reports/contractor-performance` | getContractorPerformance | Contractor performance (computed, read only) |
 | GET | `/reports/contractors-completeness` | getContractorsCompletenessReport | Contractors data to complete (Q142, Q110) |
 | GET | `/reports/gecol-hlc-counts` | getGecolHlcCounts | Counts of the GECOL, HLC and Procurement records (read only, admin) |
@@ -607,11 +660,16 @@ Generated from `contracts/openapi.yaml` by `tools/docs/gen-docs.py`. Do not edit
 | POST | `/structure-proposals/{id}/decision` | decideStructureProposal | Approve (System Admin, step-up) or reject (a note is needed) |
 | GET | `/structure-proposals/{id}/differences` | downloadStructureProposalDifferences | The differences of a proposal as an .xlsx (an audited download in the category templates) |
 | POST | `/structure-proposals/{id}/revert` | revertStructureProposal | Make the opposite proposal of an applied one (it goes through the same approval) |
+| GET | `/warranty-dlp/default-months` | lookupWarrantyDefaultMonths | The default months for a site and contractor (0.15.1366) |
 
 ## reports
 
 | Method | Path | Operation | Summary |
 |---|---|---|---|
+| GET | `/plan-freezes` | listPlanFreezes | Frozen plans (0.15.480) |
+| POST | `/plan-freezes` | createPlanFreeze | Freeze the plan now (0.15.480) |
+| DELETE | `/plan-freezes/{freeze_id}` | hidePlanFreeze | Hide a frozen plan (0.15.480) |
+| GET | `/plan-freezes/{freeze_id}/report` | getPlanFreezeReport | Variance of what was done against a frozen plan (0.15.480) |
 | GET | `/reports/data-quality` | getDataQualityReport | The read-only Data quality report (0.15.538) |
 
 ## roles
@@ -676,17 +734,33 @@ Generated from `contracts/openapi.yaml` by `tools/docs/gen-docs.py`. Do not edit
 
 | Method | Path | Operation | Summary |
 |---|---|---|---|
+| POST | `/link-proposals/{proposal_id}/apply` | applyLinkProposal | Make the proposed new version (0.15.488) |
+| POST | `/link-proposals/{proposal_id}/dismiss` | dismissLinkProposal | Dismiss a proposed update (0.15.488) |
+| GET | `/me/link-proposals` | getLinkProposals | The caller's proposed updates from link triggers (0.15.488) |
 | GET | `/settings` | listSettings | Settings visible to the caller (admin sees all keys) |
+| GET | `/settings/access-explanation` | getAccessExplanation | Why a user holds a (module, action) grant (0.15.899) |
+| GET | `/settings/access-review` | getAccessReview | Who can use a module, with which actions (System Admin only) (0.15.899) |
 | GET | `/settings/alert-rules` | getAlertRules | The alert rules and the closed catalogues of the form |
 | POST | `/settings/alert-rules` | createAlertRule | Create an alert rule |
 | GET | `/settings/alert-rules/link-orphans` | getLinkOrphans | The register links that leave records dangling, with example ids (0.15.510) |
+| GET | `/settings/alert-rules/runs` | getAlertRuleRuns | The last runs of the alert rules, run by the system (0.15.473) |
 | PUT | `/settings/alert-rules/{id}` | updateAlertRule | Update an alert rule |
+| GET | `/settings/alert-rules/{id}/dry-run` | getAlertRuleDryRun | What an alert rule would send now, nothing is sent (0.15.1478) |
+| GET | `/settings/alert-rules/{id}/log` | getAlertRuleLog | The log of one alert rule (0.15.1478) |
+| GET | `/settings/api-tokens` | getApiTokenSetting | The API token setting (System Admin only) (0.15.731) |
+| PUT | `/settings/api-tokens` | setApiTokenSetting | Turn API tokens on or off and set the limits (System Admin, reason, step-up, If-Match, audited) (0.15.731) (step-up) |
 | GET | `/settings/calendars` | listCalendars | Work calendars with weekend days and holidays |
+| GET | `/settings/capacity-plan` | getCapacityPlanSettings | The capacity planning settings (skills, crews, efforts) (0.15.595) |
+| PUT | `/settings/capacity-plan` | setCapacityPlanSettings | Set the capacity planning settings (reason, step-up, If-Match, audited) (0.15.595) (step-up) |
 | GET | `/settings/change-log` | getSettingsChangeLog | Change log of the Dashboard settings or the Goals settings (0.15.433) |
 | GET | `/settings/company-document-types` | getCompanyDocumentTypes | Document types of the companies (label EN/AR, required for company types, alert lead days) |
 | PUT | `/settings/company-document-types` | setCompanyDocumentTypes | Save the document types (reason, If-Match, audited) |
 | GET | `/settings/company-onboarding-items` | getCompanyOnboardingItems | The onboarding checklist items of the companies (label EN/AR, the company types each applies to) |
 | PUT | `/settings/company-onboarding-items` | setCompanyOnboardingItems | Save the checklist items (reason, If-Match, audited) |
+| GET | `/settings/company-score` | getCompanyScoreSettings | Weights, adjustment bound and delay ceiling of the company score |
+| PUT | `/settings/company-score` | setCompanyScoreSettings | Save the settings (reason, If-Match, audited) |
+| GET | `/settings/company-score/custom-factors` | getCompanyScoreCustomFactors | Custom score factors and the measures they may read |
+| PUT | `/settings/company-score/custom-factors` | setCompanyScoreCustomFactors | Save the custom factors (reason, If-Match, audited) |
 | GET | `/settings/contractor-performance` | getContractorPerformanceThresholds | Thresholds of the contractor performance view |
 | PUT | `/settings/contractor-performance` | setContractorPerformanceThresholds | Save the thresholds (reason, If-Match, audited) |
 | GET | `/settings/contractor-rules` | getContractorRules | Contractor rules (certificate alert lead time, alert roles, CW Delivery Model, internal team types, closed order statuses) |
@@ -699,6 +773,12 @@ Generated from `contracts/openapi.yaml` by `tools/docs/gen-docs.py`. Do not edit
 | PUT | `/settings/dashboard-finance-readers` | setDashboardFinanceReaders | Switch the financial summary on or off and choose its roles (reason, step-up, If-Match, audited) (0.15.206) (step-up) |
 | GET | `/settings/dashboard-target-policy` | getDashboardTargetPolicy | Whether the typed dashboard targets may override the derived ones (0.15.367) |
 | PUT | `/settings/dashboard-target-policy` | setDashboardTargetPolicy | Turn the manual target override on or off (reason, step-up, If-Match, audited) (step-up) |
+| GET | `/settings/dashboard/curve-source` | getCurveSource | Where the dashboard progress curve reads its figures (0.15.1190) |
+| PUT | `/settings/dashboard/curve-source` | setCurveSource | Save where the dashboard progress curve reads its figures (reason, If-Match, audited) |
+| GET | `/settings/dashboard/custom-widgets` | getCustomWidgets | The custom metric widgets of the dashboard (0.15.594) |
+| PUT | `/settings/dashboard/custom-widgets` | setCustomWidgets | Save the custom metric widgets (reason, If-Match, audited) |
+| GET | `/settings/dashboard/flow` | getDashboardFlowSettings | Flow metrics configuration (0.15.1379) |
+| PUT | `/settings/dashboard/flow` | setDashboardFlowSettings | Save Flow metrics configuration (0.15.1379) |
 | GET | `/settings/dashboard/forecast-method` | getForecastMethod | The method of the dashboard forecast (0.15.474) |
 | PUT | `/settings/dashboard/forecast-method` | setForecastMethod | Save the method of the dashboard forecast (reason, If-Match, audited) |
 | GET | `/settings/dashboard/forecast-window` | getForecastWindow | The number of weeks the dashboard forecast averages (0.15.431) |
@@ -709,6 +789,8 @@ Generated from `contracts/openapi.yaml` by `tools/docs/gen-docs.py`. Do not edit
 | PUT | `/settings/dashboard/progress-rag` | setProgressRag | Save the thresholds of the progress figures (reason, If-Match, audited) |
 | GET | `/settings/dashboard/snapshot-schedule` | getSnapshotSchedule | The weekday of the weekly dashboard snapshot (0.15.430) |
 | PUT | `/settings/dashboard/snapshot-schedule` | setSnapshotSchedule | Save the weekday of the weekly dashboard snapshot (reason, If-Match, audited) |
+| GET | `/settings/dashboard/tab-activities` | getTabActivities | The Project Status activities of the CW and TE dashboard tabs (0.15.1220) |
+| PUT | `/settings/dashboard/tab-activities` | setTabActivities | Save the activities of the CW and TE dashboard tabs (reason, If-Match, audited) |
 | GET | `/settings/data-quality` | getDataQualitySettings | The Data quality report settings (0.15.538) |
 | PUT | `/settings/data-quality` | setDataQualitySettings | Set the Data quality report settings (reason, step-up, If-Match, audited) (0.15.538) (step-up) |
 | GET | `/settings/data-reset` | getDataReset | Project data reset (System Admin only) |
@@ -735,10 +817,16 @@ Generated from `contracts/openapi.yaml` by `tools/docs/gen-docs.py`. Do not edit
 | PUT | `/settings/download-locks` | setDownloadLocks | Turn the download locks on or off (System Admin, reason, step-up, If-Match, audited) (0.15.193) (step-up) |
 | GET | `/settings/duplicate-rows` | getDuplicateRowsSettings | How a record that is in an upload file twice is treated (imports.duplicate_rows) |
 | PUT | `/settings/duplicate-rows` | setDuplicateRowsSettings | Change how a duplicate row in a file is treated (reason, If-Match, audited) |
+| GET | `/settings/expiry-radar` | getExpiryRadarSetting | Expiry radar setting (0.15.640) |
+| PUT | `/settings/expiry-radar` | setExpiryRadarSetting | Save the expiry radar (0.15.640) |
+| GET | `/settings/finance-budgets` | getFinanceBudgets | The planned budgets (0.15.673) |
+| PUT | `/settings/finance-budgets` | setFinanceBudgets | Save the planned budgets (reason, If-Match, audited) |
 | GET | `/settings/gecol-order-warnings` | getGecolOrderWarnings | The order warnings of the GECOL register (Q151) |
 | PUT | `/settings/gecol-order-warnings` | setGecolOrderWarnings | Save the GECOL order warnings (reason, If-Match, audited) |
 | GET | `/settings/goals` | getGoals | The goals and the catalogue of milestone tasks and regions (0.15.160) |
 | PUT | `/settings/goals` | setGoals | Save the goals (reason, If-Match, audited, versioned) |
+| GET | `/settings/guest-access` | getGuestAccess | The guest access setting (System Admin only) (0.15.730) |
+| PUT | `/settings/guest-access` | setGuestAccess | Turn guest access on or off and set its limits (System Admin, reason, step-up, If-Match, audited) (0.15.730) (step-up) |
 | GET | `/settings/historical-waiver` | getHistoricalWaiver | The one-time historical-load document waiver (Q462) |
 | PUT | `/settings/historical-waiver` | setHistoricalWaiver | Open or close the historical-load waiver (System Admin only) (step-up) |
 | GET | `/settings/identity` | getUiIdentity | The organization default UI design and whether users may choose their own (0.15.41) |
@@ -748,6 +836,9 @@ Generated from `contracts/openapi.yaml` by `tools/docs/gen-docs.py`. Do not edit
 | PATCH | `/settings/identity/logo/display` | setUiLogoDisplay | Where the logo shows outside the app, the sign-in pages and the browser tab icon (reason, step-up, If-Match, audited) (0.15.232) (step-up) |
 | GET | `/settings/idle-task-alert` | getIdleTaskAlertSetting | Idle-task alert setting |
 | PUT | `/settings/idle-task-alert` | setIdleTaskAlertSetting | Set the idle days that alert the lead (default 2 working days) |
+| GET | `/settings/imports/match` | getImportsMatch | The score thresholds of the data intake match engine (imports.match) |
+| PUT | `/settings/imports/match` | setImportsMatch | Change the thresholds (reason, If-Match, audited) |
+| POST | `/settings/imports/match/test` | testImportsMatch | Try written names against the match engine (writes nothing) |
 | GET | `/settings/imports/upload-policy` | getImportsUploadPolicy | The upload policy of the imports (imports.upload_policy) |
 | PUT | `/settings/imports/upload-policy` | setImportsUploadPolicy | Change the upload policy (reason, If-Match, audited) |
 | GET | `/settings/integrations/outbound` | getOutbound | Outbound notifications, the switch and the destinations (0.15.475) |
@@ -758,10 +849,18 @@ Generated from `contracts/openapi.yaml` by `tools/docs/gen-docs.py`. Do not edit
 | PUT | `/settings/integrations/outbound/enabled` | setOutboundEnabled | Turn outbound sending on or off (reason, If-Match, audited) |
 | GET | `/settings/issue-task-map` | listIssueTaskMap | Task code to issue category and blocker reason (editable map) |
 | PUT | `/settings/issue-task-map/{task_code}` | saveIssueTaskMap | Set the issue category and blocker reason of a task code |
+| GET | `/settings/job-registry` | getJobRegistry | The scheduler registry (0.15.1097) |
+| PUT | `/settings/job-registry` | setJobRegistry | Switch a scheduled job on or off (System Admin, reason, If-Match, audited) |
 | GET | `/settings/kanban-wip` | getKanbanWip | The WIP limits of the sites board (kanban.wip_limits) |
 | PUT | `/settings/kanban-wip` | setKanbanWip | Change the WIP limits of the sites board (reason, If-Match, audited) |
 | GET | `/settings/library-archive` | getLibraryArchiveSetting | Settings > Documents > Archive (visible cards and their order, default columns, bulk zip limit) |
 | PUT | `/settings/library-archive` | setLibraryArchiveSetting | Set the Archive cards, default columns and zip limit |
+| GET | `/settings/link-fills` | getLinkFills | The fill rules of the register links, with the declared links and the fields to pick from |
+| PUT | `/settings/link-fills` | setLinkFills | Save link fill rules (reason, If-Match, audited) |
+| GET | `/settings/link-triggers` | getLinkTriggers | The link triggers and the declared links with their copyable fields (0.15.488) |
+| POST | `/settings/link-triggers` | createLinkTrigger | Declare a link trigger (0.15.488) |
+| PUT | `/settings/link-triggers/{trigger_id}` | updateLinkTrigger | Change or switch a link trigger (0.15.488) |
+| POST | `/settings/link-triggers/{trigger_id}/preview` | previewLinkTrigger | Dry run of a link trigger (0.15.488) |
 | GET | `/settings/log-retention` | getLogRetention | Retention of the System Log and the security log |
 | PUT | `/settings/log-retention` | setLogRetention | Set the retention days of the System Log and the security log (step-up) |
 | GET | `/settings/login-page` | getLoginPage | The sign-in page settings (announcement, animation, default language, support links) (0.15.97) |
@@ -786,6 +885,8 @@ Generated from `contracts/openapi.yaml` by `tools/docs/gen-docs.py`. Do not edit
 | PUT | `/settings/ops-limits` | setOpsLimits | Change the operational limits (System Admin, reason, step-up, If-Match, audited) (0.15.312) (step-up) |
 | GET | `/settings/partial-credit` | getPartialCredit | Partial credit for in-progress tasks |
 | PUT | `/settings/partial-credit` | putPartialCredit | Set partial credit for in-progress tasks |
+| GET | `/settings/party-type-map` | getPartyTypeMap | The Company Type to party type conversion (Settings-managed, LS-5) |
+| PUT | `/settings/party-type-map` | setPartyTypeMap | Save the Company Type to party type conversion (reason, If-Match, audited) |
 | GET | `/settings/passkeys` | getPasskeys | The passkey setting (0.15.194) |
 | PUT | `/settings/passkeys` | setPasskeys | Turn passkeys on or off (System Admin, reason, step-up, If-Match, audited) (0.15.194) (step-up) |
 | GET | `/settings/pm-schedules` | getPmSchedules | The preventive-maintenance schedules the caller may see (0.15.161) |
@@ -796,12 +897,18 @@ Generated from `contracts/openapi.yaml` by `tools/docs/gen-docs.py`. Do not edit
 | PUT | `/settings/register-rules/{register_key}` | setRegisterRules | Change rules of one register |
 | GET | `/settings/register-state` | listRegisterStates | Every register with its enabled and locked state (disabled registers included) |
 | PUT | `/settings/register-state/{register_key}` | setRegisterState | Enable, disable and lock or unlock a whole register |
+| GET | `/settings/registry` | getSettingsRegistry | The settings registry (0.15.1097, read only) |
 | GET | `/settings/scenario-rules` | listScenarioRules | Scenario applicability rules (Q15, Q3, Q2) |
 | PUT | `/settings/scenario-rules` | setScenarioRules | Replace the scenario applicability rules (step-up, reason, If-Match, audited) (step-up) |
+| GET | `/settings/scope-flags` | getScopeFlags | The workflow scope flags (Settings-managed, LS-6) |
+| PUT | `/settings/scope-flags` | setScopeFlags | Save the scope flags (reason, If-Match, audited) |
 | GET | `/settings/security-alerts` | getSecurityAlertSettings | Thresholds of the security alert rules |
 | PUT | `/settings/security-alerts` | setSecurityAlertSettings | Set the thresholds (closed schema, allowed ranges, reason, If-Match; audited with before and after) (step-up) |
 | GET | `/settings/security-locks` | getSecurityLocks | The admin lock keys, block public sharing and disable export (0.15.190) |
 | PUT | `/settings/security-locks` | setSecurityLocks | Turn the lock keys on or off (System Admin, reason, step-up, If-Match, audited) (0.15.190) (step-up) |
+| GET | `/settings/security-pages-access` | getSecurityPagesAccess | May the caller open the security settings pages? (0.15.893) |
+| GET | `/settings/security-role-access` | getSecurityRoleAccess | The roles allowed to open the security settings pages (0.15.893) |
+| PUT | `/settings/security-role-access` | setSecurityRoleAccess | Set the roles allowed to open the security settings pages (System Admin, reason, step-up, If-Match, audited) (0.15.893) (step-up) |
 | POST | `/settings/site-merge` | mergeSites | Merge a duplicate site into the site that stays (reason, audited) |
 | GET | `/settings/site-merge/preview` | getSiteMergePreview | Preview the merge of a duplicate site into the site that stays (read only) |
 | GET | `/settings/sla-master-columns` | listSlaMasterColumns | The 45 SLA sheet columns D:AV and GSDN Workspace task of each (Q14) |
@@ -814,6 +921,7 @@ Generated from `contracts/openapi.yaml` by `tools/docs/gen-docs.py`. Do not edit
 | GET | `/settings/sla-rules` | listSlaRules | SLA rules with version history |
 | GET | `/settings/sla-tasks` | listSlaTasks | Every task with its SLA status (set, no SLA by choice, not decided) |
 | PUT | `/settings/sla-tasks/{task_code}/no-sla` | setSlaTaskNoSla | Record or clear the explicit "this task has no SLA" choice |
+| GET | `/settings/start-checklist` | getStartChecklist | The project start checklist (0.15.660) |
 | GET | `/settings/structural-freeze` | getStructuralFreeze | Structural-change freeze (B9) |
 | PUT | `/settings/structural-freeze` | setStructuralFreeze | Set the freeze window (pilot start to end of the parallel-run month) (step-up) |
 | POST | `/settings/structural-freeze/lift` | liftStructuralFreeze | Lift the freeze (System Admin only) (step-up) |
@@ -834,6 +942,11 @@ Generated from `contracts/openapi.yaml` by `tools/docs/gen-docs.py`. Do not edit
 | PUT | `/settings/training-mode` | setTrainingMode | Turn the training mode banner on or off (System Admin, reason, step-up, If-Match, audited) (0.15.829) (step-up) |
 | GET | `/settings/ui-features` | getUiFeaturesSetting | Interface features (avatars, New badge) (0.15.185) |
 | PUT | `/settings/ui-features` | setUiFeaturesSetting | Set the interface features (Administration > Settings > Screens > Interface) |
+| GET | `/settings/view-log` | getViewLog | The who-viewed log rows (System Admin only) (0.15.899) |
+| GET | `/settings/view-log-settings` | getViewLogSettings | Which sensitive reads the who-viewed log records (System Admin only) (0.15.899) |
+| PUT | `/settings/view-log-settings` | setViewLogSettings | Set which sensitive reads are recorded (System Admin, reason, step-up, If-Match, audited) (0.15.899) (step-up) |
+| GET | `/settings/warranty-default-months` | getWarrantyDefaultMonths | The default warranty months by contractor and scope (0.15.1366) |
+| PUT | `/settings/warranty-default-months` | setWarrantyDefaultMonths | Save the default warranty months (reason, If-Match, audited) |
 | GET | `/settings/weight-sets` | listWeightSets | Weight sets (Project Status, health index, delay attribution), also the version history |
 | POST | `/settings/weight-sets` | createWeightSetDraft | Create a draft weight set (a copy of the set in force, or of an older one) |
 | GET | `/settings/weight-sets/{set_id}` | getWeightSet | One weight set version with its activities and items |
@@ -902,6 +1015,7 @@ Generated from `contracts/openapi.yaml` by `tools/docs/gen-docs.py`. Do not edit
 
 | Method | Path | Operation | Summary |
 |---|---|---|---|
+| GET | `/sites/{site_id}/weekly-status-draft` | getSiteWeeklyStatusDraft | Weekly status draft of one site, assembled from current data (0.15.825, B5) |
 | GET | `/status-updates` | listStatusUpdates | Weekly status updates (0.4.10, X7) |
 | POST | `/status-updates` | createStatusUpdate | Write this week's update (0.4.10, X7) |
 | GET | `/status-updates/region-health` | getRegionHealth | Region health of the current week (0.15.241, item 12) |
@@ -940,9 +1054,15 @@ Generated from `contracts/openapi.yaml` by `tools/docs/gen-docs.py`. Do not edit
 | DELETE | `/comments/{comment_id}/resolved` | unresolveComment | Open a resolved comment again (0.15.247) |
 | GET | `/files/{file_id}/download` | downloadFile | Download a file (audited before streaming) |
 | POST | `/overrides/{override_id}/revert` | revertOverride | Revert an admin override (step-up) |
+| GET | `/settings/comment-threads` | getCommentThreadSettings | The comment thread settings (0.15.833) |
+| PUT | `/settings/comment-threads` | setCommentThreadSettings | Change the comment thread settings (System Admin, reason, step-up, If-Match, audited) (0.15.833) (step-up) |
 | GET | `/tasks/{task_id}` | getTask | Task detail (drawer) |
 | PATCH | `/tasks/{task_id}` | updateTaskEntry | Save entry data (dates, values, custom fields) at level 1 |
 | POST | `/tasks/{task_id}/approve` | approveTask | Final approval (level N) (step-up) |
+| GET | `/tasks/{task_id}/checklist` | listTaskChecklist | The checklist of a task (0.15.887, N-067) |
+| POST | `/tasks/{task_id}/checklist` | addTaskChecklistItem | Add an item to the checklist of a task (0.15.887, N-067) |
+| PATCH | `/tasks/{task_id}/checklist/{item_id}` | setTaskChecklistItem | Tick or untick an item (0.15.887, N-067) |
+| DELETE | `/tasks/{task_id}/checklist/{item_id}` | removeTaskChecklistItem | Remove an item from the checklist (0.15.887, N-067) |
 | POST | `/tasks/{task_id}/claim` | claimTask | Claim a group-assigned level (any one member) |
 | GET | `/tasks/{task_id}/comments` | listTaskComments | Comment thread |
 | POST | `/tasks/{task_id}/comments` | addTaskComment | Add a comment (with optional mentions) |
@@ -964,11 +1084,14 @@ Generated from `contracts/openapi.yaml` by `tools/docs/gen-docs.py`. Do not edit
 | Method | Path | Operation | Summary |
 |---|---|---|---|
 | GET | `/data-hub/summary` | getDataHubSummary | The Data hub landing page, in one call (0.15.311) |
+| GET | `/finance-hub/budget` | getFinanceBudget | Planned versus actual cost per site and per contractor (0.15.673) |
+| GET | `/finance-hub/outstanding` | getFinanceHubOutstanding | The outstanding-advances money tile of the Finance hub (0.15.1004, B4) |
 | GET | `/finance-hub/summary` | getFinanceHubSummary | The Finance hub landing page, in one call (0.15.361) |
-| GET | `/import-aliases` | listImportAliases | The values of other files that mean a region or a PMIS role (Q8, Q10) |
+| GET | `/import-aliases` | listImportAliases | The values of other files that mean a region, a PMIS role, a site, a contractor or a person (Q8, Q10, DI-1) |
 | PUT | `/import-aliases` | saveImportAlias | Create or change one alias (reason, audited) |
 | GET | `/import-batches` | listImportBatches | Upload batches visible to the caller |
 | POST | `/import-batches` | uploadImportBatch | Upload a filled template: validate and create a batch |
+| GET | `/import-batches/limits` | getImportLimits | The size and row limits a template upload is checked against |
 | GET | `/import-batches/{batch_id}` | getImportBatch | One batch (status and counts follow the rows and the records they created) |
 | POST | `/import-batches/{batch_id}/decisions` | decideImportBatch | Approve, return or discard: row by row, or all at once (step-up) |
 | GET | `/import-batches/{batch_id}/error-report` | downloadImportBatchErrorReport | The refused rows of a batch as an .xlsx to correct and upload again (0365, P4) |
@@ -976,6 +1099,9 @@ Generated from `contracts/openapi.yaml` by `tools/docs/gen-docs.py`. Do not edit
 | GET | `/import-batches/{batch_id}/sites` | listImportBatchSites | Every site of the batch with its status, warnings and data gaps (0.15.4) |
 | POST | `/import-batches/{batch_id}/submit` | submitImportBatch | Send the validated batch into the normal flow (L1 Data Entry) |
 | POST | `/import-batches/{batch_id}/undo` | undoImportBatch | Undo an applied batch (admin override, reversible) (step-up) |
+| GET | `/import-intake` | getImportIntake | The review queue of the data intake (DI-3) |
+| POST | `/import-intake/decide` | decideImportIntake | Accept or reject staged names (a reason is required) |
+| POST | `/import-intake/stage` | stageImportIntake | Put written names in the review queue (links nothing) |
 | PATCH | `/master-import/diffs/{diff_id}` | resolveMasterImportDiff | Record the resolution of one difference (who, when, why) |
 | GET | `/master-import/runs` | listMasterImportRuns | Legacy Master imports and reconciliation runs (Q1, Q211) |
 | POST | `/master-import/runs` | uploadLegacyMaster | Upload the real Site Master (no _tpl): identify, check, compare; nothing is applied |
@@ -997,6 +1123,13 @@ Generated from `contracts/openapi.yaml` by `tools/docs/gen-docs.py`. Do not edit
 |---|---|---|---|
 | GET | `/email-change-requests` | listEmailChangeRequests | Email change requests to decide (0.9.2) |
 | POST | `/email-change-requests/{request_id}/decide` | decideEmailChangeRequest | Approve or reject an email change (0.9.2) (step-up) |
+| GET | `/guests` | listGuests | The guest accounts, newest first, with their state (System Admin only) (0.15.730) |
+| POST | `/guests` | createGuest | Create a view-only guest account with an end date (System Admin, step-up, reason, rate limited) (0.15.730) (step-up) |
+| POST | `/guests/{user_id}/end` | endGuest | End a guest account now (System Admin, step-up, reason) (0.15.730) (step-up) |
+| POST | `/guests/{user_id}/expiry` | extendGuest | Change the end date of a guest (System Admin, step-up, reason) (0.15.730) (step-up) |
+| GET | `/me/api-tokens` | listApiTokens | My API tokens, newest first; `?all=1` lists everyone's (System Admin) (0.15.731) |
+| POST | `/me/api-tokens` | createApiToken | Make a read-only API token with an end date (step-up, reason, rate limited) (0.15.731) (step-up) |
+| POST | `/me/api-tokens/{token_id}/revoke` | revokeApiToken | Stop an API token at once (its owner or a System Admin, reason) (0.15.731) |
 | GET | `/phone-change-requests` | listPhoneChangeRequests | Phone change requests to decide (0.12.6) |
 | POST | `/phone-change-requests/{request_id}/decide` | decidePhoneChangeRequest | Approve or reject a phone change (0.12.6) (step-up) |
 | GET | `/users` | listUsers | Registered employees (everyone who signed in with M365) |
@@ -1011,6 +1144,7 @@ Generated from `contracts/openapi.yaml` by `tools/docs/gen-docs.py`. Do not edit
 | GET | `/users/{user_id}` | getUser | One user with assignments and groups |
 | PATCH | `/users/{user_id}` | updateUser | Change status, display name or employee ID (admin) (step-up) |
 | POST | `/users/{user_id}/delete` | deleteUser | Soft-delete a user (B14); reversible with restore (step-up) |
+| GET | `/users/{user_id}/effective-access` | getUserEffectiveAccess | What one person can open today (read-only) |
 | PUT | `/users/{user_id}/org` | setUserOrg | Set a user's direct manager and department (step-up) |
 | POST | `/users/{user_id}/password-reset` | resetUserPassword | Set a temporary password for a user (local sign-in) (step-up) |
 | POST | `/users/{user_id}/purge` | purgeUser | Delete a soft-deleted user permanently; the identifiers are freed (0.15.6) (step-up) |
@@ -1030,8 +1164,11 @@ Generated from `contracts/openapi.yaml` by `tools/docs/gen-docs.py`. Do not edit
 | POST | `/entity-locks/{kind}/{target_id}` | lockEntity | Lock one item, movement, plan or plan row (0.15.408) (step-up) |
 | DELETE | `/entity-locks/{kind}/{target_id}` | unlockEntity | Unlock one item, movement, plan or plan row (0.15.408) (step-up) |
 | GET | `/warehouse/config-gaps` | getWarehouseConfigGaps | The owner data still missing (Q107, D58, Q32) |
+| GET | `/warehouse/demand` | warehouseDemand | The material demand of the plan |
 | GET | `/warehouse/dispatch-status` | listSiteDispatch | TE dispatch of the sites (D6), the Q65 date and the need-based status |
 | GET | `/warehouse/dispatch-status/{site_id}` | getSiteDispatch | TE dispatch of one site, line by line (shown on the site and in the Warehouse) |
+| GET | `/warehouse/gate-log` | listGateLog | The material gate log |
+| POST | `/warehouse/gate-log` | addGateLog | Log one gate pass |
 | GET | `/warehouse/item-columns` | listWarehouseItemColumns | Extra columns of the item master (active ones for whoever reads the items; hidden ones too with `include_inactive` for the System Admin or the `fields` delegate) |
 | POST | `/warehouse/item-columns` | createWarehouseItemColumn | Add an extra column to the item master |
 | PATCH | `/warehouse/item-columns/{code}` | updateWarehouseItemColumn | Edit, order or hide an extra column (hiding keeps the values) |
@@ -1041,6 +1178,7 @@ Generated from `contracts/openapi.yaml` by `tools/docs/gen-docs.py`. Do not edit
 | PATCH | `/warehouse/items/{item_id}` | updateWarehouseItem | Edit or deactivate (never deleted) |
 | DELETE | `/warehouse/items/{item_id}` | deleteWarehouseItem | Hide an item (never deleted since 0.15.408) |
 | GET | `/warehouse/items/{item_id}/history` | getWarehouseItemHistory | History of one item (0.15.410) |
+| GET | `/warehouse/materials-flow` | getMaterialsFlow | Materials flow per item, with the differences (0.15.1414) |
 | GET | `/warehouse/movements` | listStockMovements | Stock movements |
 | POST | `/warehouse/movements` | createStockMovement | Create a warehouse document (DN, RN, PL, OPEN or ADJ) with its lines |
 | GET | `/warehouse/movements/{movement_id}` | getStockMovement | One movement |
@@ -1052,6 +1190,8 @@ Generated from `contracts/openapi.yaml` by `tools/docs/gen-docs.py`. Do not edit
 | PUT | `/warehouse/reorder-limits/{item_id}` | putReorderLimit | Set or clear the reorder limit of an item (System Admin or a delegate of warehouse.items.edit for all regions) |
 | GET | `/warehouse/rma` | listWarehouseRma | Supplier returns (RMA), newest first (contract 0.15.342) |
 | POST | `/warehouse/rma` | createWarehouseRma | Record a supplier return (needs the warehouse create right). Tracking only, no stock effect |
+| GET | `/warehouse/rma/prefill` | getWarehouseRmaPrefill | A draft supplier return from the latest returned-to-supplier exit of an item (0.15.1517) |
+| GET | `/warehouse/rma/suppliers` | listWarehouseRmaSuppliers | Active supplier parties for the RMA picker (0.15.1517) |
 | POST | `/warehouse/rma/{rma_id}/status` | setWarehouseRmaStatus | Move a supplier return on (sent, then replaced, credited or rejected, then closed) |
 | GET | `/warehouse/stock` | listStockLevels | On hand, reserved and pending quantities |
 

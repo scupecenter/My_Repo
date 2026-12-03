@@ -2,7 +2,7 @@
 
 Generated from `apps/api/prisma/schema.prisma` by `tools/docs/gen-docs.py`. Do not edit by hand; run the script.
 
-141 models. Each line reads "parent has many children"; `|o` marks an optional parent.
+143 models. Each line reads "parent has many children"; `|o` marks an optional parent.
 
 ```mermaid
 erDiagram
@@ -610,6 +610,20 @@ erDiagram
 | decided_by | String | optional |
 | decision_reason | String | optional |
 
+### entity_aliases
+
+| Column | Type | Notes |
+|---|---|---|
+| kind | String |  |
+| alias | String |  |
+| label | String |  |
+| target_id | String |  |
+| source | String |  |
+| is_active | Boolean |  |
+| note | String | optional |
+| updated_by | String | optional |
+| updated_at | DateTime |  |
+
 ### external_parties
 
 | Column | Type | Notes |
@@ -881,6 +895,28 @@ erDiagram
 | part_sheet | String | optional |
 | mode | String |  |
 | file_template_version | Int | optional |
+
+### intake_staged
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| batch | String |  |
+| kind | String |  |
+| value | String |  |
+| value_norm | String |  |
+| source | String | optional |
+| decision | String |  |
+| top_score | Int | optional |
+| candidates | Json |  |
+| preselected | Boolean |  |
+| status | String |  |
+| target_id | String | optional |
+| decided_by | String | optional |
+| decided_at | DateTime | optional |
+| decision_note | String | optional |
+| created_by | String | optional |
+| created_at | DateTime |  |
 
 ### issues
 
@@ -1330,6 +1366,9 @@ erDiagram
 | code | String | unique |
 | name_en | String |  |
 | name_ar | String | optional |
+| is_active | Boolean |  |
+| sort_order | Int |  |
+| version | Int |  |
 
 ### register_definitions
 
@@ -2255,6 +2294,7 @@ erDiagram
 | name | String |  |
 | unit | String | optional |
 | serialised | Boolean |  |
+| expiry_date | DateTime | optional |
 | custom | Json |  |
 
 ### warehouse_serials
