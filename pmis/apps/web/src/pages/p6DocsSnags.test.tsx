@@ -1,5 +1,12 @@
 import { cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+
+/** Pick an option from a ChooserSelect: open it, then click the option (the list portals to document.body). */
+const pickChooser = async (u: ReturnType<typeof userEvent.setup>, testid: string, name: string | RegExp) => {
+  await u.click(screen.getByTestId(testid));
+  await u.click(await screen.findByRole('option', { name }));
+};
+
 import { Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, ApiError } from '@/api/client';
@@ -26,7 +33,7 @@ async function raise(title: string): Promise<string> {
   const u = userEvent.setup();
   await u.click(await screen.findByTestId('snag-raise'));
   await u.type(await screen.findByTestId('snag-raise-title'), title);
-  await u.selectOptions(screen.getByTestId('snag-raise-severity'), await screen.findByRole('option', { name: 'Minor' }));
+  await pickChooser(u, 'snag-raise-severity', 'Minor');
   await u.click(screen.getByTestId('snag-raise-send'));
   const card = (await screen.findAllByTestId(/^snag-[0-9a-f-]{36}$/))[0]!;
   return card.dataset.testid!.replace('snag-', '');
@@ -85,7 +92,9 @@ describe('P6: QC snags', () => {
     renderApp(<SiteAt />, { route: `/sites/${SITE}?tab=snags`, locale: 'ar' });
     const u = userEvent.setup();
     await u.click(await screen.findByTestId('snag-raise'));
+    await u.click(await screen.findByTestId('snag-raise-severity'));
     expect(await screen.findByRole('option', { name: 'رئيسية' })).toBeInTheDocument();
+    await u.keyboard('{Escape}');
     expect(screen.getByText('الخطورة')).toBeInTheDocument();
   });
 

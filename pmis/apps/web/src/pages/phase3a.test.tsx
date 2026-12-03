@@ -1,5 +1,12 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+
+/** Pick an option from a ChooserSelect: open it, then click the option (the list portals to document.body). */
+const pickChooser = async (u: ReturnType<typeof userEvent.setup>, testid: string, name: string | RegExp) => {
+  await u.click(screen.getByTestId(testid));
+  await u.click(await screen.findByRole('option', { name }));
+};
+
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
@@ -56,8 +63,10 @@ describe('assignment edit', () => {
     await u.click(screen.getByTestId('users-assign'));
     const dlg = await screen.findByTestId('assign-dialog');
     await u.click(within(dlg).getByTestId('assign-mode-role'));
-    await waitFor(() => expect(within(dlg).getByTestId('assign-role-select').querySelectorAll('option').length).toBeGreaterThan(3));
-    await u.selectOptions(within(dlg).getByTestId('assign-role-select'), (within(dlg).getByTestId('assign-role-select').querySelectorAll('option')[3] as HTMLOptionElement).value);
+    await u.click(within(dlg).getByTestId('assign-role-select'));
+    const opts = await screen.findAllByTestId(/^assign-role-select-opt-./);
+    expect(opts.length).toBeGreaterThan(3);
+    await u.click(opts[3]!);
     await u.type(within(dlg).getByTestId('assign-people-search'), 'Demo');
     await u.click(await within(dlg).findByTestId('assign-people-opt-1211'));
     // Confirm stays off until a preview of the same selection has run.
