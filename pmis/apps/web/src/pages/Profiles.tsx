@@ -12,6 +12,7 @@ import { useToast } from '@/components/Toast';
 import { Tip } from '@/components/Tip';
 import { profilePreviewOn } from '@/lib/profilePreview';
 import { columnFull, describeGrants, filterRows, grantDiff, grantKey, rowFull, setColumn, setRow, startFrom } from '@/lib/profileGrid';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const gk = grantKey;
 
@@ -58,16 +59,16 @@ function ProfileForm({ profile, from, onClose }: { profile?: PermissionProfile; 
         else create.mutate(body, { onSuccess: done });
       }}>
       <div className="grid gap-3 sm:grid-cols-3">
-        <label className="block text-sm font-semibold">{t('profiles.code')}<input className="input mono mt-1 font-normal" data-testid="profile-code" dir="ltr" disabled={!!profile} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} /></label>
-        <label className="block text-sm font-semibold">{t('profiles.name_en')}<input className="input mt-1 font-normal" data-testid="profile-name-en" value={en} onChange={(e) => setEn(e.target.value)} /></label>
-        <label className="block text-sm font-semibold">{t('profiles.name_ar')}<input className="input mt-1 font-normal" data-testid="profile-name-ar" dir="rtl" value={ar} onChange={(e) => setAr(e.target.value)} /></label>
+        <label className="block text-sm font-semibold">{t('profiles.code')}<PlainInput type="text" code="profile-code" value={code} onChange={(nv) => setCode(nv.toUpperCase())} disabled={!!profile} extra={{ className: "input mono mt-1 font-normal", testid: "profile-code", dir: "ltr" }} /></label>
+        <label className="block text-sm font-semibold">{t('profiles.name_en')}<PlainInput type="text" code="profile-name-en" value={en} onChange={(nv) => setEn(nv)} extra={{ className: "input mt-1 font-normal", testid: "profile-name-en" }} /></label>
+        <label className="block text-sm font-semibold">{t('profiles.name_ar')}<PlainInput type="text" code="profile-name-ar" value={ar} onChange={(nv) => setAr(nv)} extra={{ className: "input mt-1 font-normal", testid: "profile-name-ar", dir: "rtl" }} /></label>
       </div>
-      <label className="block text-sm font-semibold">{t('profiles.description')}<textarea className="input mt-1 font-normal" data-testid="profile-desc" value={desc} onChange={(e) => setDesc(e.target.value)} /></label>
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="profile-active" checked={active} onChange={(e) => setActive(e.target.checked)} />{t('profiles.active')}</label>
+      <label className="block text-sm font-semibold">{t('profiles.description')}<PlainInput type="longtext" code="profile-desc" value={desc} onChange={(nv) => setDesc(nv)} extra={{ className: "input mt-1 font-normal", testid: "profile-desc" }} /></label>
+      <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="profile-active" value={(active) ? 'true' : ''} onChange={(nv) => setActive((nv === 'true'))} extra={{ testid: "profile-active" }} />{t('profiles.active')}</label>
       {!!profile?.field_rules?.length && <p className="text-sm text-mute" data-testid="profile-field-rules">{t('profiles.field_rules', { count: profile.field_rules.length })}</p>}
       {profile && <p className="text-sm text-mute" data-testid="profile-used-by">{t('profiles.used_by', { count: usedBy.length })} {usedBy.length > 0 && <Link className="text-accentText underline" to="/admin/roles" data-testid="profile-used-by-link">{t('profiles.used_by_open')}</Link>}</p>}
       <div className="flex flex-wrap items-end gap-2" data-testid="profile-grid-tools">
-        <label className="text-sm font-semibold">{t('profiles.grid_search')}<input className="input mt-1 font-normal" data-testid="profile-grid-search" value={search} onChange={(e) => setSearch(e.target.value)} /></label>
+        <label className="text-sm font-semibold">{t('profiles.grid_search')}<PlainInput type="text" code="profile-grid-search" value={search} onChange={(nv) => setSearch(nv)} extra={{ className: "input mt-1 font-normal", testid: "profile-grid-search" }} /></label>
         <label className="text-sm font-semibold">{t('profiles.start_from')}
           <select className="input mt-1 font-normal" data-testid="profile-start-from" value={base} onChange={(e) => setBase(e.target.value)}>
             <option value="">{t('profiles.start_none')}</option>{(profiles.data ?? []).filter((p) => p.id !== profile?.id).map((p) => <option key={p.id} value={p.id}>{(i18n.language === 'ar' && p.name_ar) || p.name_en}</option>)}
@@ -80,20 +81,20 @@ function ProfileForm({ profile, from, onClose }: { profile?: PermissionProfile; 
           <p className="font-semibold">{t('profiles.preview_applies', { count: affected })}</p>
           {diffNow.added.length > 0 && <p className="mt-1"><b>{t('profiles.preview_added')}</b> {describeGrants(diffNow.added, gridRows, (a) => t(`profiles.action.${a}`)).join('; ')}</p>}
           {diffNow.removed.length > 0 && <p className="mt-1"><b>{t('profiles.preview_removed')}</b> {describeGrants(diffNow.removed, gridRows, (a) => t(`profiles.action.${a}`)).join('; ')}</p>}
-          <label className="mt-2 flex items-center gap-2"><input type="checkbox" data-testid="profile-preview-seen" checked={seen} onChange={(e) => setSeen(e.target.checked)} />{t('profiles.preview_seen')}</label>
+          <label className="mt-2 flex items-center gap-2"><PlainInput type="yes_no" code="profile-preview-seen" value={(seen) ? 'true' : ''} onChange={(nv) => setSeen((nv === 'true'))} extra={{ testid: "profile-preview-seen" }} />{t('profiles.preview_seen')}</label>
         </div>
       )}
       <div className="card max-h-72 overflow-auto" data-testid="profile-grid" role="region" aria-label={t('profiles.grants')}>
         <table className="w-full text-xs">
-          <thead className="sticky top-0 bg-card2 text-mute"><tr><th className="p-1.5 text-start">{t('profiles.module')}</th><th className="p-1.5 text-center font-semibold">{t('profiles.row_all')}</th>{actions.map((a) => <th key={a} className="p-1.5 text-center font-semibold">{t(`profiles.action.${a}`)}<input type="checkbox" className="ms-1" data-testid={`grant-col-${a}`} aria-label={`${t('profiles.col_all')} ${t(`profiles.action.${a}`)}`} checked={columnFull(on, shown, a)} onChange={(e) => setOn((p) => setColumn(p, shown, a, e.target.checked))} /></th>)}</tr></thead>
+          <thead className="sticky top-0 bg-card2 text-mute"><tr><th className="p-1.5 text-start">{t('profiles.module')}</th><th className="p-1.5 text-center font-semibold">{t('profiles.row_all')}</th>{actions.map((a) => <th key={a} className="p-1.5 text-center font-semibold">{t(`profiles.action.${a}`)}<PlainInput type="yes_no" code="field" value={(columnFull(on, shown, a)) ? 'true' : ''} onChange={(nv) => setOn((p) => setColumn(p, shown, a, (nv === 'true')))} extra={{ className: "ms-1", testid: `grant-col-${a}`, 'aria-label': `${t('profiles.col_all')} ${t(`profiles.action.${a}`)}` }} /></th>)}</tr></thead>
           <tbody>
             {modules.filter((mod) => shown.some((x) => x.key === mod.key)).map((mod) => (
               <tr key={mod.key} className="border-t border-line">
                 <td className={`p-1.5 ${mod.sub ? 'ps-5 text-mute' : 'font-semibold'}`}>{mod.name} <span className="mono text-mute" dir="ltr">{mod.key}</span></td>
-                <td className="p-1.5 text-center"><input type="checkbox" data-testid={`grant-row-${mod.key}`} aria-label={`${mod.name} ${t('profiles.row_all')}`} checked={rowFull(on, { key: mod.key, name: mod.name, allowed: mod.allowed })} onChange={(e) => setOn((p) => setRow(p, { key: mod.key, name: mod.name, allowed: mod.allowed }, e.target.checked))} /></td>
+                <td className="p-1.5 text-center"><PlainInput type="yes_no" code="field" value={(rowFull(on, { key: mod.key, name: mod.name, allowed: mod.allowed })) ? 'true' : ''} onChange={(nv) => setOn((p) => setRow(p, { key: mod.key, name: mod.name, allowed: mod.allowed }, (nv === 'true')))} extra={{ testid: `grant-row-${mod.key}`, 'aria-label': `${mod.name} ${t('profiles.row_all')}` }} /></td>
                 {actions.map((a) => (
                   <td key={a} className="p-1.5 text-center">
-                    {mod.allowed.includes(a) && <input type="checkbox" data-testid={`grant-${mod.key}-${a}`} aria-label={`${mod.name} ${t(`profiles.action.${a}`)}`} checked={on.has(gk(mod.key, a))} onChange={(e) => toggle(gk(mod.key, a), e.target.checked)} />}
+                    {mod.allowed.includes(a) && <PlainInput type="yes_no" code="field" value={(on.has(gk(mod.key, a))) ? 'true' : ''} onChange={(nv) => toggle(gk(mod.key, a), (nv === 'true'))} extra={{ testid: `grant-${mod.key}-${a}`, 'aria-label': `${mod.name} ${t(`profiles.action.${a}`)}` }} />}
                   </td>
                 ))}
               </tr>
@@ -118,7 +119,7 @@ export function Profiles() {
       <UnopenableModulesNote />
       <div className="mb-4 flex items-center gap-3">
         <div className="me-auto"><h2 className="text-lg font-bold">{t('profiles.title')}</h2><p className="text-mute">{t('profiles.subtitle')}</p></div>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="profiles-inactive" checked={all} onChange={(e) => setAll(e.target.checked)} />{t('profiles.include_inactive')}</label>
+        <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="profiles-inactive" value={(all) ? 'true' : ''} onChange={(nv) => setAll((nv === 'true'))} extra={{ testid: "profiles-inactive" }} />{t('profiles.include_inactive')}</label>
         <button className="btn btn-accent" data-testid="profile-new" onClick={() => setDlg('new')}><Plus size={16} />{t('profiles.new')}</button>
       </div>
       <div className="card overflow-x-auto"><table className="w-full text-sm">

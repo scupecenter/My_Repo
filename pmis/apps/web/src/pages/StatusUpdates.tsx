@@ -12,6 +12,7 @@ import { PersonTag } from '@/components/PersonTag';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { canReassign } from '@/lib/x';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const HEALTH = ['on_track', 'at_risk', 'off_track'] as const;
 const TONE: Record<StatusHealth, string> = { on_track: 'bg-openBg text-openInk', at_risk: 'bg-waitBg text-waitInk', off_track: 'bg-lateBg text-lateInk' };
@@ -92,7 +93,7 @@ function UpdateDialog({ edit, onClose }: { edit: StatusUpdate | null; onClose: (
           <label key={h} className="flex items-center gap-2"><input type="radio" name="status-health" data-testid={`status-health-${h}`} checked={health === h} onChange={() => setHealth(h)} /><span className={`chip ${TONE[h]}`}>{t(`weekly.health_${h}`)}</span></label>))}</div>
       </fieldset>
       <label className="block text-sm font-semibold">{t('weekly.summary')}
-        <textarea className="input mt-1 min-h-28 font-normal" data-testid="status-summary" maxLength={4000} value={summary} onChange={(e) => setSummary(e.target.value)} />
+        <PlainInput type="longtext" code="status-summary" value={summary} onChange={(nv) => setSummary(nv)} extra={{ className: "input mt-1 min-h-28 font-normal", testid: "status-summary", maxLength: 4000 }} />
         <span className="text-xs font-normal text-mute">{summary.length} / 4000</span>
       </label>
     </FormDialog>

@@ -21,6 +21,7 @@ import { type EmailChangeRequestAdmin, type PhoneChangeRequestAdmin, useDecideEm
 import { fmtDateTime } from '@/lib/time';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
 import { decodeFilter, encodeFilter } from '@/api/views';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 export const STATUS_TONE: Record<string, string> = { active: 'bg-doneBg text-doneInk', pending_assignment: 'bg-waitBg text-waitInk', suspended: 'bg-lateBg text-lateInk', disabled: 'bg-lockBg text-lockInk' };
 
@@ -140,7 +141,7 @@ function EmailChangesTab() {
             <div>
               <p className="rounded-md bg-waitBg p-2 text-sm text-waitInk" data-testid="email-change-unverified">{t('emailChange.unverified_note')}</p>
               <label htmlFor="email-change-check" className="mt-2 block text-sm font-semibold">{t('emailChange.identity_check')}</label>
-              <textarea id="email-change-check" data-testid="email-change-check" className="input mt-1 min-h-16" value={check} onChange={(e) => setCheck(e.target.value)} />
+              <PlainInput type="longtext" code="email-change-check" value={check} onChange={(nv) => setCheck(nv)} extra={{ id: "email-change-check", testid: "email-change-check", className: "input mt-1 min-h-16" }} />
             </div>
           )}
         </FormDialog>
@@ -221,7 +222,7 @@ export function Users() {
     <div data-testid="page-users">
       {online ? <OnlineNow embedded /> : listView === 'invitations' ? <InvitationsTab /> : listView === 'email_changes' ? <EmailChangesTab /> : listView === 'phone_changes' ? <PhoneChangesTab /> : listView === 'departments' ? <Departments /> : <>
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <input className="input max-w-64" data-testid="users-search" aria-label={t('users.search')} placeholder={t('users.search')} value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
+        <PlainInput type="text" code="users-search" value={f.q} onChange={(nv) => setF({ ...f, q: nv })} extra={{ className: "input max-w-64", testid: "users-search", 'aria-label': t('users.search'), placeholder: t('users.search') }} />
         <select className="input w-auto" data-testid="users-filter-status" aria-label={t('users.status')} value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>
           <option value="">{t('users.all_statuses')}</option>
           {['active', 'pending_assignment', 'suspended', 'disabled'].map((s) => <option key={s} value={s}>{t(`userStatus.${s}`)}</option>)}

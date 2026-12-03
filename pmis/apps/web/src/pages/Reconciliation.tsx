@@ -18,6 +18,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { registerErrorMessage } from '@/lib/registerErrors';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const KINDS = ['diff', 'missing_in_pmis', 'missing_in_master', 'exception'];
 const RESOLUTIONS = ['open', 'pmis_correct', 'master_correct', 'fixed', 'ignored'];
@@ -256,7 +257,7 @@ function RunDetail({ id }: { id: string }) {
           <option value="">{t('mi.all_resolutions')}</option>
           {RESOLUTIONS.map((k) => <option key={k} value={k}>{t(`mi.res_${k}`)}</option>)}
         </select>
-        <input className="input w-40" aria-label={t('mi.col_site')} placeholder={t('mi.col_site')} data-testid="mi-filter-site" value={f.site_code} onChange={(e) => setF({ ...f, site_code: e.target.value })} />
+        <PlainInput type="text" code="mi-filter-site" value={f.site_code} onChange={(nv) => setF({ ...f, site_code: nv })} extra={{ className: "input w-40", 'aria-label': t('mi.col_site'), placeholder: t('mi.col_site'), testid: "mi-filter-site" }} />
       </div>
       <div className="card overflow-x-auto">
         <table className="w-full min-w-[960px] text-sm" data-testid="mi-diffs-table">
@@ -395,12 +396,12 @@ function ApplyDialog({ run, reapply = false, onClose }: { run: MasterImportRun; 
           {offer && hist.on && (
             <div className="space-y-1 rounded-md border border-line bg-waitBg p-3 text-sm" data-testid="mi-direct-option">
               <label className="flex items-start gap-2">
-                <input type="checkbox" data-testid="mi-approve-directly" checked={directChoice || reapplyMode} disabled={reapplyMode} onChange={(e) => setDirect(e.target.checked)} />
+                <PlainInput type="yes_no" code="mi-approve-directly" value={(directChoice || reapplyMode) ? 'true' : ''} onChange={(nv) => setDirect((nv === 'true'))} disabled={reapplyMode} extra={{ testid: "mi-approve-directly" }} />
                 <span className="font-semibold text-waitInk">{t('mi.approve_directly')}</span>
               </label>
               {(directChoice || reapplyMode) && <p role="note" className="text-xs text-lateInk" data-testid="mi-approve-directly-warn">{t('mi.approve_directly_warn')}</p>}
               <label className="flex items-start gap-2 pt-1">
-                <input type="checkbox" data-testid="mi-load-registers" checked={registersChoice} onChange={(e) => setRegisters(e.target.checked)} />
+                <PlainInput type="yes_no" code="mi-load-registers" value={(registersChoice) ? 'true' : ''} onChange={(nv) => setRegisters((nv === 'true'))} extra={{ testid: "mi-load-registers" }} />
                 <span>{t('mi.load_registers')}</span>
               </label>
               {registersChoice && <p role="note" className="text-xs text-mute" data-testid="mi-load-registers-note">{t('mi.load_registers_note')}</p>}
@@ -408,8 +409,7 @@ function ApplyDialog({ run, reapply = false, onClose }: { run: MasterImportRun; 
           )}
           <div className="space-y-1 rounded-md border border-line p-3 text-sm" data-testid="mi-create-sites-option">
             <label className="flex items-start gap-2">
-              <input type="checkbox" data-testid="mi-create-sites" checked={createSites && csAllowed} disabled={!csAllowed}
-                aria-describedby="mi-create-sites-note" onChange={(e) => setCreateSites(e.target.checked)} />
+              <PlainInput type="yes_no" code="mi-create-sites" value={(createSites && csAllowed) ? 'true' : ''} onChange={(nv) => setCreateSites((nv === 'true'))} disabled={!csAllowed} extra={{ testid: "mi-create-sites", 'aria-describedby': "mi-create-sites-note" }} />
               <span className="font-semibold">{t('mi.create_sites')}</span>
             </label>
             <p id="mi-create-sites-note" className="text-xs text-mute" data-testid="mi-create-sites-note">
@@ -425,7 +425,7 @@ function ApplyDialog({ run, reapply = false, onClose }: { run: MasterImportRun; 
           </div>
           <div>
             <label htmlFor="mi-reason" className="text-sm font-semibold">{t('mi.reason')}</label>
-            <textarea id="mi-reason" className="input mt-1 w-full" data-testid="mi-apply-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
+            <PlainInput type="longtext" code="mi-apply-reason" value={reason} onChange={(nv) => setReason(nv)} extra={{ id: "mi-reason", className: "input mt-1 w-full", testid: "mi-apply-reason" }} />
           </div>
           {alreadyApplied && !reapplyMode && offer && (
             <button type="button" className="btn px-2 py-1 text-xs" data-testid="mi-reapply-offer" onClick={toReapply}><RotateCcw size={14} />{t('mi.reapply_offer')}</button>
@@ -448,7 +448,7 @@ function ResolveDialog({ diff, onClose }: { diff: MasterImportDiff; onClose: () 
       <select className="input w-full" aria-label={t('mi.col_resolution')} data-testid="mi-resolution" value={resolution} onChange={(e) => setResolution(e.target.value)}>
         {RESOLUTIONS.map((k) => <option key={k} value={k}>{t(`mi.res_${k}`)}</option>)}
       </select>
-      <textarea className="input w-full" aria-label={t('mi.note')} placeholder={t('mi.note')} data-testid="mi-resolve-note" value={note} onChange={(e) => setNote(e.target.value)} />
+      <PlainInput type="longtext" code="mi-resolve-note" value={note} onChange={(nv) => setNote(nv)} extra={{ className: "input w-full", 'aria-label': t('mi.note'), placeholder: t('mi.note'), testid: "mi-resolve-note" }} />
     </FormDialog>
   );
 }

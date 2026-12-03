@@ -29,6 +29,7 @@ import { hasGrant, isAdmin } from '@/lib/perm';
 import { registerErrorMessage } from '@/lib/registerErrors';
 import { DateInput } from '@/components/DateInput';
 import { ReorderLimits, SupplierReturns } from './WarehouseLogistics';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 type Tab = 'items' | 'movements' | 'stock' | 'reorder' | 'rma' | 'dispatch' | 'gate' | 'demand' | 'gaps';
 type Dlg = { mode: 'new' } | { mode: 'edit' | 'off' | 'del'; item: WarehouseItem } | null;
@@ -112,7 +113,7 @@ function Items() {
   };
   const Fld = ({ k, label, dir, disabled }: { k: 'code' | 'name_en' | 'name_ar' | 'uom' | 'category'; label: string; dir?: string; disabled?: boolean }) => (
     <label className="block text-sm font-semibold">{label}
-      <input className="input mt-1 font-normal" dir={dir} data-testid={`wh-f-${k}`} disabled={disabled} value={f[k]} onChange={(e) => set(k)(e.target.value)} />
+      <PlainInput type="text" code="field" value={f[k]} onChange={(nv) => set(k)(nv)} disabled={disabled} extra={{ className: "input mt-1 font-normal", dir: dir, testid: `wh-f-${k}` }} />
       {fe[k] && <span role="alert" data-testid={`wh-error-${k}`} className="mt-1 block font-normal text-lateInk">{fe[k]}</span>}
     </label>
   );
@@ -147,7 +148,7 @@ function Items() {
         loading={list.isLoading} error={list.isError} onRetry={() => void list.refetch()} empty={t('wh.empty')} exportName="warehouse-items" noun="items"
         query={q} onQuery={setQ} searchTestId="wh-search"
         views={<SavedViews<Record<string, unknown>> screen="warehouse-items" value={{ q, inactive }} empty={{ q: '', inactive: false }} onApply={(v) => { setQ(String(v.q ?? '')); setInactive(v.inactive === true); }} />}
-        extra={<><ScanButton testId="wh-scan" onScan={setQ} /><label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="wh-show-inactive" checked={inactive} onChange={(e) => setInactive(e.target.checked)} />{t('wh.show_inactive')}</label></>}
+        extra={<><ScanButton testId="wh-scan" onScan={setQ} /><label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="wh-show-inactive" value={(inactive) ? 'true' : ''} onChange={(nv) => setInactive((nv === 'true'))} extra={{ testid: "wh-show-inactive" }} />{t('wh.show_inactive')}</label></>}
         primary={admin ? <button className="btn btn-primary" data-testid="wh-new" onClick={() => open({ mode: 'new' })}><Plus size={16} />{t('wh.new_item')}</button> : undefined} />
       {hist && <HistoryPanel testid="wh-history-dialog" title={t('history.title_item', { code: hist.code })} entries={histQ.data} loading={histQ.isLoading} onClose={() => setHist(null)}
         onRestore={(e) => {
@@ -178,7 +179,7 @@ function Items() {
             {Fld({ k: 'name_ar', label: t('wh.name_ar'), dir: 'rtl' })}
             {Fld({ k: 'uom', label: t('wh.uom') })}
             {Fld({ k: 'category', label: t('wh.category') })}
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="wh-f-serial" checked={f.serial_tracked} onChange={(e) => set('serial_tracked')(e.target.checked)} />{t('wh.serial')}</label>
+            <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="wh-f-serial" value={(f.serial_tracked) ? 'true' : ''} onChange={(nv) => set('serial_tracked')((nv === 'true'))} extra={{ testid: "wh-f-serial" }} />{t('wh.serial')}</label>
             {fe.serial_tracked && <p role="alert" data-testid="wh-error-serial_tracked" className="text-lateInk">{fe.serial_tracked}</p>}
             <label className="block text-sm font-semibold">{t('wh.code_source')}
               <select className="input mt-1 font-normal" data-testid="wh-f-code_source" value={f.code_source} onChange={(e) => set('code_source')(e.target.value)}>
@@ -281,7 +282,7 @@ function MovementEdit({ recordId, doc, onClose }: { recordId: string; doc: strin
       <label className="block text-sm font-semibold">{t('wh.mv_doc_date')}
         <DateInput className="input mt-1 font-normal" data-testid="wh-mv-edit-date" value={val('doc_date')} onChange={(e) => setF({ ...f, doc_date: e.target.value })} /></label>
       <label className="block text-sm font-semibold">{t('wh.mv_remark')}
-        <input className="input mt-1 font-normal" data-testid="wh-mv-edit-remark" value={val('remark')} onChange={(e) => setF({ ...f, remark: e.target.value })} /></label>
+        <PlainInput type="text" code="wh-mv-edit-remark" value={val('remark')} onChange={(nv) => setF({ ...f, remark: nv })} extra={{ className: "input mt-1 font-normal", testid: "wh-mv-edit-remark" }} /></label>
       <p className="text-xs text-mute">{t('wh.mv_lines_note')}</p>
     </InlinePanel>
   );
@@ -349,7 +350,7 @@ function ExitDialog({ row, onClose }: { row: StockLevel; onClose: () => void }) 
         <input type="number" min={0} step="any" className="input mt-1 font-normal" data-testid="wh-qx-qty" value={qty} onChange={(e) => setQty(e.target.value)} />
       </label>
       <label className="block text-sm font-semibold">{t('wh.qx_serials')}
-        <textarea className="input mt-1 min-h-16 font-normal" dir="ltr" data-testid="wh-qx-serials" value={serials} onChange={(e) => setSerials(e.target.value)} />
+        <PlainInput type="longtext" code="wh-qx-serials" value={serials} onChange={(nv) => setSerials(nv)} extra={{ className: "input mt-1 min-h-16 font-normal", dir: "ltr", testid: "wh-qx-serials" }} />
       </label>
       <ScanButton testId="wh-qx-scan" onScan={(v) => setSerials((x) => (x.split('\n').map((l) => l.trim()).includes(v) ? x : `${x.trimEnd()}${x.trim() ? '\n' : ''}${v}\n`))} />
     </FormDialog>
@@ -524,8 +525,8 @@ function GateLog() {
           <div className="flex gap-1" role="radiogroup" aria-label={t('wh.gate_direction')}>
             {(['in', 'out'] as const).map((x) => <button key={x} type="button" role="radio" aria-checked={dir === x} data-testid={`wh-gate-dir-${x}`} onClick={() => setDir(x)} className={`btn px-2 py-1 text-xs ${dir === x ? 'btn-accent' : ''}`}>{t(`wh.gate_${x}`)}</button>)}
           </div>
-          <label className="block text-sm font-semibold">{t('wh.gate_vehicle')}<input className="input mt-1 w-full font-normal" data-testid="wh-gate-vehicle" value={vehicle} onChange={(e) => setVehicle(e.target.value)} /></label>
-          <label className="block text-sm font-semibold">{t('wh.gate_driver')}<input className="input mt-1 w-full font-normal" data-testid="wh-gate-driver" value={driver} onChange={(e) => setDriver(e.target.value)} /></label>
+          <label className="block text-sm font-semibold">{t('wh.gate_vehicle')}<PlainInput type="text" code="wh-gate-vehicle" value={vehicle} onChange={(nv) => setVehicle(nv)} extra={{ className: "input mt-1 w-full font-normal", testid: "wh-gate-vehicle" }} /></label>
+          <label className="block text-sm font-semibold">{t('wh.gate_driver')}<PlainInput type="text" code="wh-gate-driver" value={driver} onChange={(nv) => setDriver(nv)} extra={{ className: "input mt-1 w-full font-normal", testid: "wh-gate-driver" }} /></label>
         </FormDialog>
       )}
     </div>

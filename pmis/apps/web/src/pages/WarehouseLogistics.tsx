@@ -6,6 +6,7 @@ import { useCreateRma, useReorderLimits, useRmaList, useSaveReorderLimit, useSet
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { hasGrant, isAdmin } from '@/lib/perm';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /** Warehouse > Reorder limits (contract 0.15.342): the level under which an item is flagged, and the quantity to reorder. Admins edit; everyone with the Warehouse view reads. */
 export function ReorderLimits() {
@@ -38,7 +39,7 @@ export function ReorderLimits() {
     <div data-testid="wh-reorder">
       <p className="mb-2 text-sm text-mute">{t('wh.rl_note')}</p>
       <div className="mb-3 flex flex-wrap items-center gap-3">
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="wh-rl-below" checked={below} onChange={(e) => setBelow(e.target.checked)} />{t('wh.rl_only_below')}</label>
+        <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="wh-rl-below" value={(below) ? 'true' : ''} onChange={(nv) => setBelow((nv === 'true'))} extra={{ testid: "wh-rl-below" }} />{t('wh.rl_only_below')}</label>
         {admin && (
           <select className="input ms-auto w-auto" aria-label={t('wh.rl_add')} data-testid="wh-rl-add" value="" onChange={(e) => { const i = free.find((x) => x.id === e.target.value); if (i) open(i.id, `${i.code}`); }}>
             <option value="">{t('wh.rl_add')}</option>
@@ -132,7 +133,7 @@ export function SupplierReturns() {
           <label className="block text-sm font-semibold">{t('wh.rma_qty')}
             <input type="number" min={0} step="any" className="input mt-1 font-normal" data-testid="wh-rma-qty" value={f.qty} onChange={(e) => setF({ ...f, qty: e.target.value })} /></label>
           <label className="block text-sm font-semibold">{t('wh.rma_supplier')}
-            <input className="input mt-1 font-normal" maxLength={200} data-testid="wh-rma-supplier" value={f.supplier} onChange={(e) => setF({ ...f, supplier: e.target.value })} /></label>
+            <PlainInput type="text" code="wh-rma-supplier" value={f.supplier} onChange={(nv) => setF({ ...f, supplier: nv })} extra={{ className: "input mt-1 font-normal", maxLength: 200, testid: "wh-rma-supplier" }} /></label>
         </FormDialog>
       )}
       {step && (

@@ -13,6 +13,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { ScopePicker, useModuleOptions } from '@/components/ScopePicker';
 import { useToast } from '@/components/Toast';
 import { Tip } from '@/components/Tip';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -75,19 +76,19 @@ function RoleForm({ role, from, onClose }: { role?: Role; from?: Role; onClose: 
       </div>
       <div role="tabpanel" id="role-tab-panel-basics" aria-labelledby="role-tab-btn-basics" hidden={tab !== 'basics'} className="space-y-3">
       <label className="block text-sm font-semibold">{t('roles.code')}
-        <input className="input mono mt-1 font-normal" data-testid="role-code" dir="ltr" value={code} disabled={!!role && builtIn} title={builtIn ? t('roles.code_locked') : undefined} onChange={(e) => setCode(e.target.value.toUpperCase())} />
+        <PlainInput type="text" code="role-code" value={code} onChange={(nv) => setCode(nv.toUpperCase())} disabled={!!role && builtIn} extra={{ className: "input mono mt-1 font-normal", testid: "role-code", dir: "ltr", title: builtIn ? t('roles.code_locked') : undefined }} />
         <span className="text-xs font-normal text-mute">{builtIn ? t('roles.code_locked') : t('roles.code_hint')}</span>
         {role && !builtIn && code !== role.code && <span className="mt-1 block rounded border border-warn/40 bg-warn/10 p-2 text-xs font-normal" role="note" data-testid="role-code-warning">{t('roles.code_change_warning')}</span>}
       </label>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block text-sm font-semibold">{t('roles.name_en')}<input className="input mt-1 font-normal" data-testid="role-name-en" value={en} onChange={(e) => setEn(e.target.value)} /></label>
-        <label className="block text-sm font-semibold">{t('roles.name_ar')}<input className="input mt-1 font-normal" data-testid="role-name-ar" dir="rtl" value={arName ?? ''} onChange={(e) => setAr(e.target.value)} /></label>
+        <label className="block text-sm font-semibold">{t('roles.name_en')}<PlainInput type="text" code="role-name-en" value={en} onChange={(nv) => setEn(nv)} extra={{ className: "input mt-1 font-normal", testid: "role-name-en" }} /></label>
+        <label className="block text-sm font-semibold">{t('roles.name_ar')}<PlainInput type="text" code="role-name-ar" value={arName ?? ''} onChange={(nv) => setAr(nv)} extra={{ className: "input mt-1 font-normal", testid: "role-name-ar", dir: "rtl" }} /></label>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block text-sm font-semibold">{t('roles.description')}<textarea className="input mt-1 font-normal" data-testid="role-desc" value={desc ?? ''} onChange={(e) => setDesc(e.target.value)} /></label>
-        <label className="block text-sm font-semibold">{t('roles.description_ar')}<textarea className="input mt-1 font-normal" data-testid="role-desc-ar" dir="rtl" value={descAr} onChange={(e) => setDescAr(e.target.value)} /></label>
+        <label className="block text-sm font-semibold">{t('roles.description')}<PlainInput type="longtext" code="role-desc" value={desc ?? ''} onChange={(nv) => setDesc(nv)} extra={{ className: "input mt-1 font-normal", testid: "role-desc" }} /></label>
+        <label className="block text-sm font-semibold">{t('roles.description_ar')}<PlainInput type="longtext" code="role-desc-ar" value={descAr} onChange={(nv) => setDescAr(nv)} extra={{ className: "input mt-1 font-normal", testid: "role-desc-ar", dir: "rtl" }} /></label>
       </div>
-      {role && <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="role-active" checked={active} onChange={(e) => setActive(e.target.checked)} />{t('roles.active')}</label>}
+      {role && <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="role-active" value={(active) ? 'true' : ''} onChange={(nv) => setActive((nv === 'true'))} extra={{ testid: "role-active" }} />{t('roles.active')}</label>}
       {role && !active && role.is_active && (role.active_assignment_count ?? 0) > 0 && <p className="text-sm text-lateInk" data-testid="role-in-use-hint">{t('roles.in_use_hint')}</p>}
       </div>
       <div role="tabpanel" id="role-tab-panel-defaults" aria-labelledby="role-tab-btn-defaults" hidden={tab !== 'defaults'} className="space-y-3">
@@ -99,15 +100,14 @@ function RoleForm({ role, from, onClose }: { role?: Role; from?: Role; onClose: 
       </div>
       <ScopePicker id="role-regions" label={t('roles.default_regions')} options={(regions.data ?? []).map((r): [number, string] => [r.id, (ar && r.name_ar) || r.name_en])} value={reg} onChange={setReg} />
       <ScopePicker id="role-modules" label={t('roles.default_modules')} options={modules} value={mods} onChange={setMods} />
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="role-can-hold" checked={hold} onChange={(e) => setHold(e.target.checked)} />{t('roles.can_hold')}</label>
+      <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="role-can-hold" value={(hold) ? 'true' : ''} onChange={(nv) => setHold((nv === 'true'))} extra={{ testid: "role-can-hold" }} />{t('roles.can_hold')}</label>
       </div>
       <div role="tabpanel" id="role-tab-panel-access" aria-labelledby="role-tab-btn-access" hidden={tab !== 'access'} className="space-y-3">
       {role && admin && (
         <fieldset className="space-y-1 rounded-md border border-line p-2" data-testid="role-capabilities">
           <legend className="px-1 text-sm font-semibold">{t('roles.capabilities')}</legend>
           {(['audit_full_reader', 'team_lead'] as const).map((c) => (
-            <label key={c} className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid={`role-cap-${c}`} checked={caps.includes(c)}
-              onChange={(e) => setCaps((x) => (e.target.checked ? [...x, c].sort() : x.filter((y) => y !== c)))} />{t(`roles.cap_${c}`)}</label>))}
+            <label key={c} className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="field" value={(caps.includes(c)) ? 'true' : ''} onChange={(nv) => setCaps((x) => ((nv === 'true') ? [...x, c].sort() : x.filter((y) => y !== c)))} extra={{ testid: `role-cap-${c}` }} />{t(`roles.cap_${c}`)}</label>))}
           <p className="text-xs text-mute">{t('roles.cap_hint')}</p>
         </fieldset>
       )}
@@ -116,10 +116,9 @@ function RoleForm({ role, from, onClose }: { role?: Role; from?: Role; onClose: 
           <legend className="px-1 text-sm font-semibold">{t('roles.dash_access')}</legend>
           <p className="text-xs text-mute">{t('roles.dash_tabs')}</p>
           {(['pmo', 'cw', 'te'] as const).map((k) => (
-            <label key={k} className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid={`role-tab-${k}`} checked={tabs.includes(k)}
-              onChange={(e) => setTabs((x) => (e.target.checked ? [...x, k] : x.filter((y) => y !== k)))} />{t(`dash.tabs.${k}`)}</label>))}
+            <label key={k} className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="field" value={(tabs.includes(k)) ? 'true' : ''} onChange={(nv) => setTabs((x) => ((nv === 'true') ? [...x, k] : x.filter((y) => y !== k)))} extra={{ testid: `role-tab-${k}` }} />{t(`dash.tabs.${k}`)}</label>))}
           {tabs.length === 0 && <p className="text-xs text-lateInk" data-testid="role-tabs-none">{t('roles.dash_tabs_none')}</p>}
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="role-hide-msg" checked={hideMsg} onChange={(e) => setHideMsg(e.target.checked)} />{t('roles.hide_msg')}</label>
+          <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="role-hide-msg" value={(hideMsg) ? 'true' : ''} onChange={(nv) => setHideMsg((nv === 'true'))} extra={{ testid: "role-hide-msg" }} />{t('roles.hide_msg')}</label>
           <p className="text-xs text-mute">{t('roles.dash_hint')}</p>
         </fieldset>
       )}

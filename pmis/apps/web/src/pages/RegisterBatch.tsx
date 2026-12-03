@@ -19,6 +19,7 @@ import { isAdmin } from '@/lib/perm';
 import { registerErrorMessage } from '@/lib/registerErrors';
 import { ImportSitesPanel } from '@/components/WorkflowLocks';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 
 const ACTION_TONE: Record<string, string> = { create: 'bg-doneBg text-doneInk', update: 'bg-openBg text-openInk', unchanged: 'bg-lockBg text-lockInk', error: 'bg-lateBg text-lateInk' };
@@ -235,7 +236,7 @@ export function RegisterBatch() {
                 <p className="rounded-md bg-doneBg p-2 text-doneInk" data-testid="batch-undone">{t('batch.undone', { voided: undoOutcome.voided ?? 0, corrected: undoOutcome.corrected ?? 0 })}</p>
               ) : (
                 <div className="flex items-center gap-2">
-                  <input className="input flex-1" data-testid="batch-undo-reason" placeholder={t('batch.undo_reason')} value={undoReason} onChange={(e) => setUndoReason(e.target.value)} />
+                  <PlainInput type="text" code="batch-undo-reason" value={undoReason} onChange={(nv) => setUndoReason(nv)} extra={{ className: "input flex-1", testid: "batch-undo-reason", placeholder: t('batch.undo_reason') }} />
                   <button className="btn btn-danger" data-testid="batch-undo" disabled={undoReason.trim().length < 3 || undo.isPending}
                     onClick={() => undo.mutate({ batch: b, reason: undoReason.trim() }, { onSuccess: (r) => setUndoOutcome((r.outcome ?? {}) as unknown as { voided?: number; corrected?: number; held?: { row_no: number; reason: string }[] }), onError: fail })}>
                     <Undo2 size={16} />{t('batch.undo_button')}
