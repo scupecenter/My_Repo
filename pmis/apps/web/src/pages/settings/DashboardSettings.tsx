@@ -73,7 +73,7 @@ export function DashboardSettings() {
   if (!q.data)
     return (
       <section className="card p-4" data-testid="page-dashboard-settings">
-        <QueryFallback queries={[q]} testid="dash-settings-loading" />
+        <QueryFallback queries={[q]} testid="dash-settings-loading" variant="table" />
       </section>
     );
   const s = q.data;
@@ -422,7 +422,7 @@ function PartialCreditCard() {
   if (!q.data)
     return (
       <section className="card p-4" data-testid="partial-credit-card">
-        <QueryFallback queries={[q]} testid="partial-credit-loading" />
+        <QueryFallback queries={[q]} testid="partial-credit-loading" variant="table" />
       </section>
     );
   const s = q.data;

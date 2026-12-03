@@ -37,7 +37,7 @@ export function OutboundSettings() {
   const [events, setEvents] = useState<string[]>([]);
   const [registers, setRegisters] = useState<string[]>([]);
   const [active, setActive] = useState(true);
-  if (!q.data) return <QueryFallback queries={[q]} testid="outbound-loading" />;
+  if (!q.data) return <QueryFallback queries={[q]} testid="outbound-loading" variant="table" />;
   const s = q.data;
   const close = () => setDlg(null);
   const done = () => {
