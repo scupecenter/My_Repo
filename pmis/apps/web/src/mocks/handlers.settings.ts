@@ -683,6 +683,7 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     dpcState = { ...dpcState, version: dpcState.version + 1, enabled: b.enabled!, updated_at: new Date().toISOString() };
     return HttpResponse.json({ ...dpcState }, tag(dpcState.version));
+  }),
   http.get(`${B}/import-header-aliases`, ({ request }) => {
     const g = guard(); if (g) return g;
     const reg = new URL(request.url).searchParams.get('register');
