@@ -534,6 +534,9 @@ export function useRevokeSessions() {
 }
 
 // ---------------------------------------------------------------- users: deactivate, delete, restore
+/** The Users list is one page (picker uses) or pages of a cursor list (the Users screen); an optimistic edit applies to both shapes. */
+type UsersCache = Page<User> | { pages: Page<User>[]; pageParams: unknown[] };
+const editUsers = (d: UsersCache, fn: (xs: User[]) => User[]): UsersCache => ('pages' in d ? { ...d, pages: d.pages.map((p) => ({ ...p, items: fn(p.items) })) } : { ...d, items: fn(d.items) });
 export const useDeletedUsers = (enabled: boolean) => useQuery({ queryKey: ['users-deleted'], enabled, queryFn: () => api.get<Page<DeletedUser>>('/users/deleted').then((r) => r.items) });
 export function useDeactivateUser() {
   const qc = useQueryClient();
@@ -541,8 +544,8 @@ export function useDeactivateUser() {
     mutationFn: ({ user, status, reason }) => api.patch(`/users/${user.id}`, { version: user.version, body: { status, reason } }),
     onMutate: async ({ user, status }) => {
       await qc.cancelQueries({ queryKey: ['users'] });
-      const snaps = qc.getQueriesData<Page<User>>({ queryKey: ['users'] });
-      snaps.forEach(([k, d]) => d && qc.setQueryData(k, { ...d, items: d.items.map((x) => (x.id === user.id ? { ...x, status } : x)) }));
+      const snaps = qc.getQueriesData<UsersCache>({ queryKey: ['users'] });
+      snaps.forEach(([k, d]) => d && qc.setQueryData(k, editUsers(d, (xs) => xs.map((x) => (x.id === user.id ? { ...x, status } : x)))));
       return { rollback: () => snaps.forEach(([k, d]) => qc.setQueryData(k, d)) };
     },
     onError: (_e, _v, c) => c?.rollback(),
@@ -555,8 +558,8 @@ export function useDeleteUser() {
     mutationFn: ({ user, reason }) => api.post(`/users/${user.id}/delete`, { version: user.version, body: { reason } }),
     onMutate: async ({ user }) => {
       await qc.cancelQueries({ queryKey: ['users'] });
-      const snaps = qc.getQueriesData<Page<User>>({ queryKey: ['users'] });
-      snaps.forEach(([k, d]) => d && qc.setQueryData(k, { ...d, items: d.items.filter((x) => x.id !== user.id) }));
+      const snaps = qc.getQueriesData<UsersCache>({ queryKey: ['users'] });
+      snaps.forEach(([k, d]) => d && qc.setQueryData(k, editUsers(d, (xs) => xs.filter((x) => x.id !== user.id))));
       return { rollback: () => snaps.forEach(([k, d]) => qc.setQueryData(k, d)) };
     },
     onError: (_e, _v, c) => c?.rollback(),
