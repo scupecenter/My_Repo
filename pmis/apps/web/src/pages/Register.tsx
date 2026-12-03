@@ -76,6 +76,7 @@ import { RegisterQuickPreview } from "@/components/RegisterQuickPreview";
 import { SplitNewButton } from "@/components/SplitNewButton";
 import { WhatsNewHint } from "@/components/WhatsNewHint";
 import { RegisterDrawer, RegisterRecordBody, STATE_TONE, TRIAGE_TONE } from "@/components/RegisterDrawer";
+import { RegisterPresence } from "@/components/RegisterPresence";
 import {
   ALL_CAP,
   BY_STATE,
@@ -778,7 +779,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
 
   return (
     <div data-testid={`page-register-${key}`}>
-      <PageHeader title={name} />
+      <PageHeader title={name} context={<RegisterPresence registerKey={key} onOpen={setRecord} />} />
       {OWNER_NOTE[key] && (
         <p className="mb-3 text-mute" data-testid="register-owner-note">
           {t(OWNER_NOTE[key])}

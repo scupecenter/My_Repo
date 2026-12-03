@@ -523,7 +523,7 @@ function feedTime(r: RegisterRecord): string {
 }
 
 /** "3 hours ago" in the caller's language; empty when the record carries no time. */
-function relTime(iso: string, lang: string): string {
+export function relTime(iso: string, lang: string): string {
   if (!iso) return '';
   const sec = Math.round((Date.parse(iso) - Date.now()) / 1000);
   if (Number.isNaN(sec)) return '';
