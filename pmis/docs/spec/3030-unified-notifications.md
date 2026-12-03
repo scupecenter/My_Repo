@@ -55,6 +55,7 @@ NotificationPanel (bell), NotificationPrefsSection, NotificationEscalationCard, 
 - Producers are re-emitted with their INSERT replaced by `notify_emit` parameter-mapped to the identical rows (waves: W1 engine+setting 3030; W2 registers/workflow/qc; W3 media/expiry/template/digests; W4 the 38 inline doors; W5 Settings UI + contract + tests + docs). Each wave carries old-vs-new SQL equality tests (fixtures: same inputs, same notifications rows).
 - Nothing is dropped: every suppression (HDA quiet, seeding, historical), every dedupe variant, every localized string, every fallback (admins when nobody holds a level) is carried over as listed in table B.
 - No new table, no new permission key, no grant widening. `notify_emit`/`notify_one` are internal (owned by `pmis_definer`, not granted to `pmis_app`); producers and the setting doors keep their current grants.
+- The identity writers (`idm_*`, owner `pmis_identity_owner`) call the engine from the W4 door patches, so `pmis_identity_owner` holds EXECUTE on `notify_emit` and `notify_one` (the same pattern as `log_setting` and `wf_err` in 044/054). `pmis_app` still has neither. Without it the two-factor, email-change and phone-change doors answered `permission denied for function notify_emit`.
 
 ## Build notes (waves W4/W5, migrations 3033-3035)
 

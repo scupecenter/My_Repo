@@ -175,6 +175,12 @@ BEGIN
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
+  -- the identity writers (idm_*, owner pmis_identity_owner) emit their notices through the engine since W4; they get the two emit
+  -- functions and nothing else (the 044 / 054 precedent), pmis_app gets neither
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_identity_owner') THEN
+    GRANT EXECUTE ON FUNCTION notify_emit(uuid[],text,text,text,text,uuid,integer,text,text,interval),
+      notify_one(uuid,text,text,text,text,uuid,integer,text,text,interval) TO pmis_identity_owner;
+  END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION notifications_module_json(), admin_set_notifications_module(boolean,text,integer) TO pmis_app;
   END IF;
