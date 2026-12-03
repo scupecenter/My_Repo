@@ -3294,7 +3294,7 @@
     "new_item": "New item",
     "edit": "Edit",
     "delete": "Hide",
-    "delete_note": "The item is hidden, not deleted: its movements, serials and history stay. It is audited with the reason, and a System Admin can show it again.",
+    "delete_note": "The item is deleted for good. It has no movements, serials or history, so nothing is lost. The delete is audited with the reason.",
     "delete_title": "Hide item",
     "deactivate": "Deactivate",
     "new_title": "New item",
