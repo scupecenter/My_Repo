@@ -150,15 +150,15 @@
 .auth-card input,.auth-card textarea{transition:border-color var(--motion-micro) var(--ease-out),box-shadow var(--motion-micro) var(--ease-out)}
 .auth-card input:focus,.auth-card textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accentSoft);outline:none}
 @media (prefers-reduced-motion:no-preference){
-  .auth-shell[data-anim='1'] .glow-a{animation:auth-drift-a 26s ease-in-out infinite alternate}
-  .auth-shell[data-anim='1'] .glow-b{animation:auth-drift-b 32s ease-in-out infinite alternate}
-  .auth-shell[data-anim='1'] .auth-backdrop .link{animation:auth-flow 9s linear infinite}
-  .auth-shell[data-anim='1'] .auth-backdrop .pulse{animation:auth-pulse 5.5s ease-in-out infinite}
-  .auth-shell[data-anim='1'] .auth-brand-art .link{animation:auth-flow 9s linear infinite}
-  .auth-shell[data-anim='1'] .auth-brand-art .pulse{animation:auth-pulse 6s ease-in-out infinite}
+  .auth-shell[data-anim='1'] .glow-a{animation:auth-drift-a var(--motion-loop-drift-a) ease-in-out infinite alternate}
+  .auth-shell[data-anim='1'] .glow-b{animation:auth-drift-b var(--motion-loop-drift-b) ease-in-out infinite alternate}
+  .auth-shell[data-anim='1'] .auth-backdrop .link{animation:auth-flow var(--motion-loop-flow) linear infinite}
+  .auth-shell[data-anim='1'] .auth-backdrop .pulse{animation:auth-pulse var(--motion-loop-pulse) ease-in-out infinite}
+  .auth-shell[data-anim='1'] .auth-brand-art .link{animation:auth-flow var(--motion-loop-flow) linear infinite}
+  .auth-shell[data-anim='1'] .auth-brand-art .pulse{animation:auth-pulse var(--motion-loop-pulse-alt) ease-in-out infinite}
   .auth-shell[data-anim='1'] .auth-enter{animation:auth-enter var(--motion-panel) cubic-bezier(.2,.7,.3,1) both}
-  .auth-shell[data-anim='1'] .auth-enter-d1{animation-delay:.08s}
-  .auth-shell[data-anim='1'] .auth-enter-d2{animation-delay:.16s}
+  .auth-shell[data-anim='1'] .auth-enter-d1{animation-delay:var(--motion-stagger-1)}
+  .auth-shell[data-anim='1'] .auth-enter-d2{animation-delay:var(--motion-stagger-2)}
   /* The sign-in button is the main call to action (visual review 2026-11-27, item 9): a deeper shade of the design's accent (toward its own text-accent, so it
      follows every design and both themes) and a disabled state that still reads as the primary button, not as an inactive one. */
   .auth-card .btn-accent{background-color:color-mix(in srgb,var(--accent) 55%,var(--accentText));font-weight:700}

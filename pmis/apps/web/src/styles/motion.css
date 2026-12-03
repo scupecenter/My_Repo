@@ -14,6 +14,18 @@
   --motion-fast: var(--motion-micro);
   --motion-base: var(--motion-panel);
   --motion-slow: calc(360ms * var(--motion-speed));
+  /* MO-6: ambient loops and staggers. Decorative loops follow the speed choice only (not the level factor, which would make a calmer level run them faster); the reduced-motion rule still stops them. */
+  --motion-loop-drift-a: calc(26s * var(--speed-factor, 1));
+  --motion-loop-drift-b: calc(32s * var(--speed-factor, 1));
+  --motion-loop-flow: calc(9s * var(--speed-factor, 1));
+  --motion-loop-pulse: calc(5.5s * var(--speed-factor, 1));
+  --motion-loop-pulse-alt: calc(6s * var(--speed-factor, 1));
+  --motion-loop-late: calc(2s * var(--speed-factor, 1));
+  --motion-loop-travel: calc(1.8s * var(--speed-factor, 1));
+  --motion-loop-shimmer: calc(1.4s * var(--speed-factor, 1));
+  --motion-celebrate: calc(2600ms * var(--motion-speed));
+  --motion-stagger-1: calc(80ms * var(--motion-speed));
+  --motion-stagger-2: calc(160ms * var(--motion-speed));
   /* Curves: standard (settle), exit (leaves quickly), spring (a light overshoot, entering only), in-out (both ends). */
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
   --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
@@ -32,7 +44,7 @@
 .motion-rise { animation: motion-rise var(--motion-base) var(--ease-out) both; }
 .motion-pop { animation: motion-pop var(--motion-base) var(--ease-out) both; }
 .motion-slide-in { animation: motion-slide-in var(--motion-base) var(--ease-out) both; }
-.motion-shimmer { animation: motion-shimmer 1.4s var(--ease-in-out) infinite; }
+.motion-shimmer { animation: motion-shimmer var(--motion-loop-shimmer) var(--ease-in-out) infinite; }
 .motion-lift { transition: transform var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out); }
 .motion-lift:hover { transform: translateY(-2px); }
 .motion-fill { transition: width var(--motion-slow) var(--ease-out); }
@@ -85,7 +97,7 @@ html[data-ui-motion-level=reduced] .motion-lift:hover { transform: none; }
 
 /* On-Air celebration (item 20): falling pieces. Reduced motion below sets every animation to nothing, so the pieces stay out of sight and only the message shows. */
 @keyframes celebrate-fall { from { transform: translateY(-10vh) rotate(0); opacity: 1; } to { transform: translateY(105vh) rotate(540deg); opacity: 0.9; } }
-.celebrate-piece { position: absolute; top: 0; width: 8px; height: 14px; border-radius: 2px; animation: celebrate-fall 2.6s var(--ease-in-out) both; }
+.celebrate-piece { position: absolute; top: 0; width: 8px; height: 14px; border-radius: 2px; animation: celebrate-fall var(--motion-celebrate) var(--ease-in-out) both; }
 @media (prefers-reduced-motion: reduce) { .celebrate-piece { display: none; } }
 html[data-motion='reduced'] .celebrate-piece { display: none; }
 
