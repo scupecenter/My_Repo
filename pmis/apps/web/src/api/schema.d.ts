@@ -14763,6 +14763,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/site-compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Two sites side by side (0.15.1494)
+         * @description 0.15.1494 (migration 1494). Needs `view` on `sites`; a site outside the caller's regions answers 404 for the pair. The same site twice is 422. Per site the identity, the task counts and the worst delay, and the stages of `getSiteStageTimes` merged by code with the days of each side and the difference (b minus a). Nothing is written.
+         */
+        get: operations["getSiteCompare"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports/workload": {
         parameters: {
             query?: never;
@@ -22657,6 +22677,16 @@ export interface components {
             updated_by?: components["schemas"]["UserRef"] | null;
         };
         FinanceBudgetReportLine: {
+            /** @description 0.15.594. Site lines only: the approved share of the milestone-counting tasks of the site (the site map rule); null for a contractor line or a site without such tasks. */
+            progress_pct: number | null;
+            /** @description 0.15.594. Earned value = planned x progress. null when progress is null. */
+            ev: number | null;
+            /** @description 0.15.594. Cost performance index = earned value / actual cost; null while nothing is spent or progress is unknown. */
+            cpi: number | null;
+            /** @description 0.15.594. Estimate at completion = planned / CPI; null when CPI is null or zero. */
+            eac: number | null;
+            /** @description 0.15.594. Variance at completion = planned minus EAC. */
+            vac: number | null;
             /** @enum {string} */
             scope: "site" | "party";
             /** Format: uuid */
@@ -29862,6 +29892,45 @@ export interface components {
                 rank?: number | null;
             }[];
         };
+        SiteCompareSide: {
+            /** Format: uuid */
+            id: string;
+            site_code: string;
+            name?: string | null;
+            name_ar?: string | null;
+            region_id: number;
+            status: string;
+            current_milestone?: string | null;
+            delivery_scenario?: string | null;
+            project_phase?: string | null;
+            tasks: {
+                applicable: number;
+                approved: number;
+                open: number;
+                overdue: number;
+                worst_delay_days: number;
+            };
+        };
+        SiteCompare: {
+            /** Format: date */
+            as_of: string;
+            a: components["schemas"]["SiteCompareSide"];
+            b: components["schemas"]["SiteCompareSide"];
+            stages: {
+                code: string;
+                seq: number;
+                name_en: string;
+                name_ar?: string | null;
+                a_state?: string | null;
+                a_days?: number | null;
+                a_finished?: string | null;
+                b_state?: string | null;
+                b_days?: number | null;
+                b_finished?: string | null;
+                /** @description b minus a; set when both sides have days. */
+                diff_days?: number | null;
+            }[];
+        };
         StageTimesReport: {
             /** Format: date */
             as_of: string;
@@ -29956,11 +30025,8 @@ export interface components {
             scope: "region" | "team";
             /** @description Required for a region update; optional for a team update (omitted = all regions). */
             region_id?: number;
-            /**
-             * @description Required for a team update.
-             * @enum {string}
-             */
-            team?: "cw" | "te";
+            /** @description Required for a team update: a code of the StatusUpdateTeam list (Settings > Registers > Lists). */
+            team?: string;
             health: components["schemas"]["StatusHealth"];
             summary: string;
         };
@@ -57878,6 +57944,33 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getSiteCompare: {
+        parameters: {
+            query: {
+                a: string;
+                b: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The comparison. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteCompare"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getWorkload: {
         parameters: {
             query?: {
@@ -57909,7 +58002,7 @@ export interface operations {
             query?: {
                 scope?: "region" | "team";
                 region_id?: number;
-                team?: "cw" | "te";
+                team?: string;
                 week_start?: string;
                 limit?: components["parameters"]["Limit"];
                 /** @description Opaque cursor from `page.next_cursor`. */
