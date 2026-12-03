@@ -17733,6 +17733,7 @@ export interface components {
         /** @description DI-14 (migration 2002): the batch undo switch (Settings > Screens > Interface). Off hides the Undo action on the import batch screen; the door itself is unchanged. */
         UiImportUndo: {
             enabled?: boolean;
+        };
         /** @description 0.15.851 (N-101): one pass of a posted warehouse document through the gate of its site. */
         GateLogEntry: {
             /** Format: uuid */
