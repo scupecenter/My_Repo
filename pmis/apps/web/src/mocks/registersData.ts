@@ -209,9 +209,10 @@ export const toolsEquipment: RegisterDefinition = {
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
   ],
 };
-// G-2 (migration 1131): Acceptance Tests & Commissioning.
-export const acceptanceTests: RegisterDefinition = {
-  register_key: 'acceptance_tests', name_en: 'Acceptance Tests & Commissioning', name_ar: 'اختبارات القبول والتشغيل', module_key: 'acceptance_tests', site_scoped: true, multiple_per_site: true, approval_levels: 2,
+
+// G-1 (migration 1130): Contract Quantities (BOQ).
+export const contractBoq: RegisterDefinition = {
+  register_key: 'contract_boq', name_en: 'Contract Quantities (BOQ)', name_ar: 'كميات العقد (BOQ)', module_key: 'contract_boq', site_scoped: false, multiple_per_site: true, approval_levels: 2,
   fields: [
     F('test_no', 'Test No.', 'رقم الاختبار', 'text', 'Test', { required: true, in_list: true }),
     F('test_type', 'Test Type', 'نوع الاختبار', 'list', 'Test', { required: true, in_list: true, options: ['RF', 'VSWR', 'Throughput', 'MwLink', 'PowerDc', 'Earthing', 'Other'] }),
@@ -224,17 +225,6 @@ export const acceptanceTests: RegisterDefinition = {
     F('result', 'Result', 'النتيجة', 'list', 'Result', { required: true, in_list: true, options: ['Pass', 'Fail', 'Retest'] }),
     F('retest_of_id', 'Retest Of', 'إعادة اختبار لـ', 'text', 'Result'),
     F('contractor_record_id', 'Contractor', 'المقاول', 'text', 'Links', { in_list: true }),
-    F('as_built_record_id', 'As-Built Record', 'سجل كما نُفّذ', 'text', 'Links'),
-    F('snag_record_id', 'Snag / Quality Record', 'سجل العيب / الجودة', 'text', 'Links'),
-    F('evidence_ref', 'Evidence Reference', 'مرجع الدليل', 'text', 'Evidence'),
-    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
-  ],
-};
-
-// G-1 (migration 1130): Contract Quantities (BOQ).
-export const contractBoq: RegisterDefinition = {
-  register_key: 'contract_boq', name_en: 'Contract Quantities (BOQ)', name_ar: 'كميات العقد (BOQ)', module_key: 'contract_boq', site_scoped: false, multiple_per_site: true, approval_levels: 2,
-  fields: [
     F('boq_no', 'BOQ Line No.', 'رقم بند الكميات', 'text', 'Line', { required: true, in_list: true }),
     F('item_desc', 'Item', 'البند', 'text', 'Line', { required: true, in_list: true }),
     F('package', 'Package', 'الحزمة', 'list', 'Line', { required: true, in_list: true, options: ['Civil', 'Installation', 'Power', 'Fiber', 'Supply', 'Other'] }),
@@ -266,7 +256,29 @@ export const warrantyDlp: RegisterDefinition = {
     F('claim_date', 'Claim Date', 'تاريخ المطالبة', 'date', 'Claim'),
     F('contractor_record_id', 'Contractor / Supplier', 'المقاول / المورد', 'text', 'Links', { in_list: true }),
     F('as_built_record_id', 'As-Built Record', 'سجل كما نُفّذ', 'text', 'Links'),
-    F('snag_record_id', 'Snag / Quality Record', 'سجل العيب', 'text', 'Links'),
+    F('snag_record_id', 'Snag / Quality Record', 'سجل العيب / الجودة', 'text', 'Links'),
+    F('evidence_ref', 'Evidence Reference', 'مرجع الدليل', 'text', 'Evidence'),
+  ],
+};
+
+// G-2 (migration 1131): Acceptance Tests & Commissioning.
+export const acceptanceTests: RegisterDefinition = {
+  register_key: 'acceptance_tests', name_en: 'Acceptance Tests & Commissioning', name_ar: 'اختبارات القبول والتشغيل', module_key: 'acceptance_tests', site_scoped: true, multiple_per_site: true, approval_levels: 2,
+  fields: [
+    F('test_no', 'Test No.', 'رقم الاختبار', 'text', 'Test', { required: true, in_list: true }),
+    F('test_type', 'Test Type', 'نوع الاختبار', 'list', 'Test', { required: true, in_list: true, options: ['RF', 'VSWR', 'Throughput', 'MwLink', 'PowerDc', 'Earthing', 'Other'] }),
+    F('test_date', 'Test Date', 'تاريخ الاختبار', 'date', 'Test', { required: true, in_list: true }),
+    F('sector', 'Sector / Equipment', 'القطاع / المعدة', 'text', 'Test', { in_list: true }),
+    F('equipment_serial', 'Equipment Serial', 'الرقم التسلسلي', 'text', 'Test'),
+    F('measured_value', 'Measured Value', 'القيمة المقاسة', 'number', 'Result', { in_list: true }),
+    F('limit_min', 'Limit Min', 'الحد الأدنى', 'number', 'Result'),
+    F('limit_max', 'Limit Max', 'الحد الأعلى', 'number', 'Result'),
+    F('result', 'Result', 'النتيجة', 'list', 'Result', { required: true, in_list: true, options: ['Pass', 'Fail', 'Retest'] }),
+    F('retest_of_id', 'Retest Of', 'إعادة اختبار لـ', 'text', 'Result'),
+    F('contractor_record_id', 'Contractor', 'المقاول', 'text', 'Links', { in_list: true }),
+    F('as_built_record_id', 'As-Built Record', 'سجل كما نُفّذ', 'text', 'Links'),
+    F('snag_record_id', 'Snag / Quality Record', 'سجل العيب / الجودة', 'text', 'Links'),
+    F('evidence_ref', 'Evidence Reference', 'مرجع الدليل', 'text', 'Evidence'),
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
   ],
 };

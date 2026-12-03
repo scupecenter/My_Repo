@@ -20,6 +20,7 @@ import { evidenceDot } from '../site-master/site-master.service';
 import { DUPLICATE_WARNED_FIELDS, normaliseNumber } from './duplicate-numbers';
 import { riskBand, riskScore } from '../dashboard/dashboard-extras.rules';
 import { DocumentsService } from '../documents/documents.service';
+import { FinanceControlsService } from '../finance-hub/finance-controls.service';
 import { WorkflowService } from '../workflow/workflow.service';
 import { MatrixAssigneeDto, TaskViewService, UserRefDto, accountStatus, levelCode } from '../workflow/task-view.service';
 
@@ -214,7 +215,16 @@ export class RegistersService {
     private readonly workflow: WorkflowService,
     private readonly documents: DocumentsService,
     private readonly filters: FilterCatalogService,
+    private readonly finance: FinanceControlsService,
   ) {}
+
+  /** GR-7: an invoice saved as Paid is refused while the payment switch is on and the 3-way match flags its order (the save is rolled back with the request). */
+  private async paymentGuard(key: string, rec: Record<string, unknown>): Promise<void> {
+    if (key !== 'invoices') return;
+    const d = (rec.data ?? {}) as Record<string, unknown>;
+    if (d.invoice_state !== 'Paid') return;
+    await this.finance.assertPaymentAllowed(typeof d.procurement_record_id === 'string' ? d.procurement_record_id : null);
+  }
 
   // ------------------------------------------------------------------ catalogue
   /** The register of the path: it must exist and be enabled (404 otherwise) and the caller must be able to use its module (403). */
@@ -252,10 +262,15 @@ export class RegistersService {
       SELECT register_key, name_en, name_ar, module_key, site_scoped, multiple_per_site, record_types, approval_levels, triage_enabled
       FROM register_definitions WHERE is_active AND enabled ORDER BY sort_order`);
     const items: unknown[] = [];
+    // N-023: the rights of a module are asked once per module, not once per register (the answers do not change inside one call)
+    const granted = new Map<string, boolean>();
+    const regionsOf = new Map<string, number[] | null>();
     for (const d of defs) {
-      if (!(await this.access.hasGrant(auth, d.module_key, 'view'))) continue;
+      if (!granted.has(d.module_key)) granted.set(d.module_key, await this.access.hasGrant(auth, d.module_key, 'view'));
+      if (!granted.get(d.module_key)) continue;
       const fields = await this.fieldsOf(d.register_key);
-      const regs = await this.access.regions(d.module_key, 'view');
+      if (!regionsOf.has(d.module_key)) regionsOf.set(d.module_key, await this.access.regions(d.module_key, 'view'));
+      const regs = regionsOf.get(d.module_key)!;
       // 0042: a register whose scopes have their own Matrix rows (Procurement, scope HLC) tells the caller which scopes they may enter
       const scopes = await this.db.tx.$queryRaw<{ s: string[] | null }[]>(Prisma.sql`SELECT reg_entry_scopes(${d.register_key}::text) AS s`);
       const cnt = await this.db.tx.$queryRaw<{ n: bigint }[]>(Prisma.sql`
@@ -929,7 +944,9 @@ export class RegistersService {
     await this.acceptanceContractFill(auth, key, id);
     await this.acceptanceFollowUps(auth, key, id);
     await this.acceptanceRefresh(auth, key, id);
-    return this.get(auth, key, id);
+    const made = await this.get(auth, key, id);
+    await this.paymentGuard(key, made);
+    return made;
   }
 
   async update(auth: AuthContext, key: string, id: string, ifMatch: string | undefined, rawBody: unknown): Promise<Record<string, unknown>> {
@@ -944,7 +961,9 @@ export class RegistersService {
     await this.acceptanceContractFill(auth, key, id);
     await this.acceptanceFollowUps(auth, key, id);
     await this.acceptanceRefresh(auth, key, id);
-    return this.get(auth, key, id);
+    const saved = await this.get(auth, key, id);
+    await this.paymentGuard(key, saved);
+    return saved;
   }
 
   /**
@@ -993,7 +1012,7 @@ export class RegistersService {
     const s = acceptanceSettings(cfg[0]?.j?.sections?.acceptance);
     if (!s.fail_opens_snag) return;
     const rows = await this.db.tx.$queryRaw<{ site_id: string | null; data: Record<string, unknown>; version: number }[]>(Prisma.sql`
-      SELECT site_id::text AS site_id, data, version FROM register_records WHERE id = ${id}::uuid AND register_key = 'acceptance_tests'`);
+      SELECT site_id::text AS site_id, data, version FROM register_records WHERE id = ${id}::uuid AND register_key = 'acceptance_tests' AND app_region_read(is_global, region_id)`);
     const r = rows[0];
     if (!r || !r.site_id || !shouldOpenSnag(s, r.data ?? {})) return;
     const t = snagText(r.data);
@@ -1011,7 +1030,7 @@ export class RegistersService {
     if (key !== 'acceptance_tests') return;
     const cfg = await this.db.tx.$queryRaw<{ j: { sections?: { acceptance?: unknown } } }[]>(Prisma.sql`SELECT ui_features_json() AS j`);
     if (!acceptanceSettings(cfg[0]?.j?.sections?.acceptance).gate_requires_pass) return;
-    const rows = await this.db.tx.$queryRaw<{ site_id: string | null }[]>(Prisma.sql`SELECT site_id::text AS site_id FROM register_records WHERE id = ${id}::uuid AND register_key = 'acceptance_tests'`);
+    const rows = await this.db.tx.$queryRaw<{ site_id: string | null }[]>(Prisma.sql`SELECT site_id::text AS site_id FROM register_records WHERE id = ${id}::uuid AND register_key = 'acceptance_tests' AND app_region_read(is_global, region_id)`);
     const site = rows[0]?.site_id;
     if (site) await this.call<string>(auth, Prisma.sql`SELECT acc_refresh_site(${site}::uuid)::text AS r`);
   }
