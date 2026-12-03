@@ -59,4 +59,13 @@ describe('file sources', () => {
     expect(Object.keys(f.fields.map((x: any) => x.name)).length).toBeGreaterThan(0);
     expect(f.fields.map((x: any) => x.name)).not.toContain('storage_key');
   });
+
+  it('2351: register record files are a source of kind register_record, read through a security-invoker view', async () => {
+    const r = await db.query(`SELECT owner_kind, source_table, module_key FROM file_sources WHERE source = 'register_record_file'`);
+    expect(r.rows[0]).toMatchObject({ owner_kind: 'register_record', source_table: 'register_record_files', module_key: 'registers' });
+    const f = await db.query(`SELECT files_of('register_record', '00000000-0000-4000-8000-000000000001'::uuid) AS j`);
+    expect(f.rows[0].j).toEqual([]);
+    const v = await db.query(`SELECT reloptions FROM pg_class WHERE relname = 'register_record_files'`);
+    expect(v.rows[0].reloptions).toContain('security_invoker=true');
+  });
 });
