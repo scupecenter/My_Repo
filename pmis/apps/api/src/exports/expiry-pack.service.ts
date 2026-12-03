@@ -25,7 +25,6 @@ interface Entry { register_key: string; field: string; lead: number }
 export class ExpiryPackService implements ExtraPack {
   readonly file = 'GSDN_Expiry_List';
   readonly part = 'expiry_list';
-export class ExpiryPackService {
   constructor(private readonly db: DbService, private readonly access: AccessService) {}
 
   private async entries(): Promise<Entry[]> {
