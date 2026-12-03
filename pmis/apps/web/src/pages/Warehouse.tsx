@@ -199,7 +199,7 @@ function Items() {
                 ) : (
                   c.data_type === 'date'
                     ? <DateInput className="input mt-1 font-normal" data-testid={`wh-f-cv-${c.code}`} value={cv[c.code] ?? ''} onChange={(e) => setCv((x) => ({ ...x, [c.code]: e.target.value }))} />
-                    : <input className="input mt-1 font-normal" type={c.data_type === 'number' ? 'number' : 'text'} step="any" data-testid={`wh-f-cv-${c.code}`} value={cv[c.code] ?? ''} onChange={(e) => setCv((x) => ({ ...x, [c.code]: e.target.value }))} />
+                    : <PlainInput type={c.data_type === 'number' ? 'number' : 'text'} code={`wh-f-cv-${c.code}`} value={cv[c.code] ?? ''} onChange={(nv) => setCv((x) => ({ ...x, [c.code]: nv }))} extra={{ className: 'input mt-1 font-normal', step: 'any', testid: `wh-f-cv-${c.code}` }} />
                 )}
               </label>
             ))}

@@ -10,6 +10,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { RejectDialog } from '@/components/RejectDialog';
 import { useToast } from '@/components/Toast';
 import { DateInput } from '@/components/DateInput';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 import { RequiredMark } from '@/components/RequiredMark';
 
 const SCENARIOS = ['new_build', 'expansion', 'hot_swap', 'cold_swap', 'relocation'];
@@ -93,7 +94,7 @@ export function NewSite() {
       <label htmlFor={`ns-${k}`} className="text-sm font-semibold">{label}{o.required && <RequiredMark />}</label>
       {o.type === 'date'
         ? <DateInput id={`ns-${k}`} data-testid={`ns-${k}`} className="input mt-1" value={f[k] ?? ''} onChange={(e) => set(k)(e.target.value)} />
-        : <input id={`ns-${k}`} data-testid={`ns-${k}`} className="input mt-1" type={o.type ?? 'text'} dir={o.dir} value={f[k] ?? ''} onChange={(e) => set(k)(e.target.value)} aria-invalid={!!errors[k]} aria-required={o.required || undefined} />}
+        : <PlainInput type={o.type === 'number' ? 'number' : 'text'} code={`ns-${k}`} value={f[k] ?? ''} onChange={set(k)} extra={{ id: `ns-${k}`, testid: `ns-${k}`, className: 'input mt-1', dir: o.dir, 'aria-invalid': !!errors[k], 'aria-required': o.required || undefined }} />}
       {errors[k] && <p role="alert" className="mt-1 text-sm text-lateInk" data-testid={`ns-error-${k}`}>{errors[k]}</p>}
     </div>
   );

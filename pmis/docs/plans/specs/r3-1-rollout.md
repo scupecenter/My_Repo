@@ -1,6 +1,6 @@
 # R3-1 rollout: where the shared field library is not yet used (decRC-1)
 
-Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 5, Pages). Remaining: 255 files, 1089 raw controls.
+Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 5, Pages). Remaining: 255 files, 1087 raw controls.
 
 Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), hidden camera/multi file pickers, combobox and DateInput library internals, controls with curried or dynamic handlers the codemod cannot prove safe, and selects (owned by DS-4, Package B / Unified Layout). Each conversion PR lists what it left.
 
@@ -129,10 +129,10 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/settings/studio/Studio.tsx`: 1
 - `pages/settings/studio/StudioClosing.tsx`: 1
 
-### Pages (40 files, 90 controls)
+### Pages (40 files, 88 controls)
 
 - `pages/Register.tsx`: 10
-- `pages/Warehouse.tsx`: 10
+- `pages/Warehouse.tsx`: 9
 - `pages/Profile.tsx`: 6
 - `pages/Dashboard.tsx`: 4
 - `pages/StatusUpdates.tsx`: 4
@@ -145,7 +145,6 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/CompaniesOnboarding.tsx`: 2
 - `pages/Field.tsx`: 2
 - `pages/InviteAccept.tsx`: 2
-- `pages/NewSite.tsx`: 2
 - `pages/SecurityLog.tsx`: 2
 - `pages/Sites.tsx`: 2
 - `pages/TemplateMapping.tsx`: 2
@@ -162,6 +161,7 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/IntakeReview.tsx`: 1
 - `pages/Matrix.tsx`: 1
 - `pages/MyLabels.tsx`: 1
+- `pages/NewSite.tsx`: 1
 - `pages/OnlineNow.tsx`: 1
 - `pages/Profiles.tsx`: 1
 - `pages/Roles.tsx`: 1
