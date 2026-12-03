@@ -11079,6 +11079,7 @@
     "group_rows": "Rows per request or file",
     "group_exports": "Exports and repeated requests",
     "group_media": "Media",
+    "group_rates": "Per-minute request caps",
     "session_idle_hours": "Idle sign-out",
     "session_idle_hours_hint": "A session ends after this many hours without any activity. The person signs in again.",
     "session_absolute_hours": "Longest session",
