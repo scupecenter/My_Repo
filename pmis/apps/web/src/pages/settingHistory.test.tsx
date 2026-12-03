@@ -43,6 +43,22 @@ describe('Setting history', () => {
     await api.put('/settings/training-mode', { version: (await api.get<{ version: number }>('/settings/training-mode')).version, body: { on: false, text_en: '', text_ar: '', reason: 'Reset after test' } });
   });
 
+  it('exports the change log as CSV (SET-DEEP-28)', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    renderSettings('/admin/settings/data/training');
+    await screen.findByTestId('page-training-mode');
+    await u.click(await screen.findByTestId('sh-open'));
+    await screen.findAllByTestId('sh-row');
+    let blob: Blob | null = null;
+    URL.createObjectURL = (b: Blob | MediaSource) => { blob = b as Blob; return 'blob:x'; };
+    URL.revokeObjectURL = () => undefined;
+    await u.click(screen.getByTestId('sh-export'));
+    const text = await (blob as unknown as Blob).text();
+    expect(text).toContain('When,Who,Reason,Field,Before,After');
+    expect(text.split('\n').length).toBeGreaterThan(1);
+  });
+
   it('the Security tab shows history and offers no restore', async () => {
     await signIn('pm');
     renderSettings('/admin/settings/security/locks');

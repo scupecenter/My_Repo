@@ -7,6 +7,7 @@ import { api } from '@/api/client';
 import { useRestoreSetting, useSettingHistory, useSettingHistorySettings } from '@/api/settingHistory';
 import type { SettingHistoryItem } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { ExportCsvButton } from '@/components/TableStandard';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { Tip } from '@/components/Tip';
@@ -76,6 +77,12 @@ export function SettingHistory({ tab, section }: { tab: string; section: string 
             </div>
           )}
           {keys.length === 1 && <p className="mono text-xs text-mute">{key}</p>}
+          {q.data && q.data.items.length > 0 && (
+            <ExportCsvButton testid="sh-export" name={`setting-history-${key}`}
+              head={[t('sh.col_at'), t('sh.col_actor'), t('changeLog.reason'), t('sh.col_field'), t('sh.col_before'), t('sh.col_after')]}
+              rows={() => q.data.items.flatMap((it) => it.changes.map((c) => [it.at, it.actor ? `${it.actor.display_name}${it.actor.employee_id ? ` (${it.actor.employee_id})` : ''}` : '-', it.reason ?? '', c.field, show(c.before), show(c.after)]))}
+              label={t('sh.export')} />
+          )}
           {!q.data ? <QueryFallback queries={[q]} testid="sh-loading" /> : q.data.items.length === 0 ? (
             <p className="text-sm text-mute" data-testid="sh-empty">{t('sh.empty')}</p>
           ) : (
