@@ -42,6 +42,13 @@ INSERT INTO entity_kinds (kind, name_en, name_ar, source_table, id_column, where
   ('register_record','Register record',  'سجل في سجل',      'register_records', 'entity_id', 't.is_current',      'coalesce(nullif(t.data ->> ''record_code'', ''''), nullif(t.data ->> ''title'', ''''), t.entity_id::text)', 't.state', 't.site_id::text', 't.region_id', 'registers', '/registers/{register_key}?record={id}', false, 70),
   ('user',           'Person',           'شخص',             'users',            'id',        NULL,                't.display_name',                 NULL,                'NULL::text', 'NULL::int',   'staff',       NULL, false, 80);
 
+ALTER TABLE entity_kinds ENABLE ROW LEVEL SECURITY;
+ALTER TABLE entity_kinds FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS rls_select ON entity_kinds;
+CREATE POLICY rls_select ON entity_kinds FOR SELECT USING (true);
+DROP POLICY IF EXISTS rls_seed_write ON entity_kinds;
+CREATE POLICY rls_seed_write ON entity_kinds FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+
 REVOKE ALL ON entity_kinds FROM PUBLIC;
 GRANT SELECT ON entity_kinds TO pmis_definer;
 DO $$ BEGIN
