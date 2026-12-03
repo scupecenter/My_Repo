@@ -23,7 +23,7 @@ export interface BoardCell<C> { cards: C[]; more?: ReactNode }
  * record (a site, a register record), so a card moves only through the record's own actions. The screen gives the columns, the lanes, the
  * cells and how a card is drawn.
  */
-export function BoardGrid<C>(props: Parameters<typeof BoardBody<C>>[0]) {
+export function BoardGrid<C>(props: BoardProps<C>) {
   const { onDropTo, onDragId } = props;
   if (!onDropTo) return <BoardBody {...props} />;
   return (
@@ -35,7 +35,7 @@ export function BoardGrid<C>(props: Parameters<typeof BoardBody<C>>[0]) {
 
 const ZONE_SEP = '\u001f';
 
-function BoardBody<C>({ columns, lanes, showLanes, cell, card, cardKey, testid, empty, emptyTestid, label, total: totalIn, onDropTo, dragId, dropHint, size = 'md' }: {
+interface BoardProps<C> {
   /** Optional: a card dropped on a cell (the column key, the lane key). Without it nothing can be dropped, as before. */
   onDropTo?: (column: string, lane: string, itemId: string) => void;
   /** MO-4: the id of a card that can be dragged (null = this card stays put). Without it no card is dragged. */
@@ -62,7 +62,9 @@ function BoardBody<C>({ columns, lanes, showLanes, cell, card, cardKey, testid, 
   emptyTestid: string;
   /** the accessible name of a cell's card list */
   label: (column: BoardColumn, lane: BoardLane) => string;
-}) {
+}
+
+function BoardBody<C>({ columns, lanes, showLanes, cell, card, cardKey, testid, empty, emptyTestid, label, total: totalIn, onDropTo, dragId, dropHint, size = 'md' }: BoardProps<C>) {
   const total = totalIn ?? columns.reduce((n, c) => n + c.count, 0);
   const over = useDndState().overId;
   const hint = (c: string, l: string) => (over === `${c}${ZONE_SEP}${l}` && dropHint ? dropHint(c, l) : null);
