@@ -3,6 +3,7 @@ import { API_BASE } from '@/api/client';
 import type { DelayParty, DelayPeriod, ManualItem, ManualPlanPoint, PipelineVariant } from '@/api/dashboard';
 import { tripoliToday } from '@/lib/today';
 import { guard, problem } from './handlers';
+import { customWidgetItems } from './handlers.settings';
 import { buildDashboard, CENTRAL_ITEMS } from './dashboardData';
 import { db, viewer, type Db } from './db';
 import { MAP_MILESTONES, mapItem, SITE_COUNT, STREAMS as SITE_STREAMS } from './sites';
@@ -50,7 +51,7 @@ const fields = (path: string, code: string) => problem(422, 'validation_failed',
 // ---------------------------------------------------------------- mock state (per mock database, so resetDb() starts it again)
 type Value = { id: string; item_code: string; version: number; value_pct: number; effective_date: string; reason: string; created_at: string; by: string; source: string; historical_correction: boolean };
 type Plan = { id: string; item_code: string; version: number; points: ManualPlanPoint[]; reason: string; source: string; created_at: string; by: string };
-type MineTab = { order: string[]; hidden: string[]; version: number };
+type MineTab = { order: string[]; hidden: string[]; half?: string[]; sections?: Record<string, string>; version: number };
 type Tpl = { id: string; name: string; layouts: Record<string, { order: string[]; hidden: string[] }>; created_at: string };
 type CheckItem = { id: string; position: number; label: string; done: boolean; done_by: { id: string; display_name: string } | null; done_at: string | null };
 type SubItemMock = { link_type: string; link_name_en: string; link_name_ar: string; kind: string; id: string; label: string; state: string | null; href: string | null };
@@ -123,11 +124,11 @@ const widgetHandlers = [
     if (!canUse()) return problem(403, 'forbidden', 'No access');
     const tab = String(params.tab);
     if (!['pmo', 'cw', 'te'].includes(tab)) return fields('/tab', 'unknown_tab');
-    const b = (await request.json()) as { order: string[]; hidden: string[]; version: number };
+    const b = (await request.json()) as { order: string[]; hidden: string[]; half?: string[]; sections?: Record<string, string>; version: number };
     if (dupCards(b.order, b.hidden)) return fields('/cards', 'duplicate');
     const cur = mineOf()[tab];
     if ((cur?.version ?? 0) !== b.version) return problem(412, 'precondition_failed', 'The layout changed since you read it.');
-    const next = { order: b.order, hidden: b.hidden, version: (cur?.version ?? 0) + 1 };
+    const next = { order: b.order, hidden: b.hidden, half: b.half ?? [], sections: b.sections ?? {}, version: (cur?.version ?? 0) + 1 };
     mineOf()[tab] = next;
     return HttpResponse.json({ tab, ...next });
   }),
@@ -255,6 +256,19 @@ export const dashboardHandlers = [
     return HttpResponse.json({ from, to, totals: { received: sum('received'), issued: sum('issued'), returned: sum('returned'), on_hand: sum('on_hand'), reserved: sum('reserved'), available: sum('available') }, groups });
   }),
   // 0.15.96: the follow-up sections (procurement and materials), synthetic figures
+  // 0.15.594: a custom metric widget, a fixed demo value; the real value is read from the register by the API
+  http.get(`${B}/dashboard/custom-widgets/:code`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    const w = customWidgetItems().find((x) => x.code === params.code);
+    if (!w) return problem(404, 'not_found', 'There is no such widget');
+    const by_state = w.chart && w.chart !== 'none' ? [{ state: 'active', count: 12 }, { state: 'draft', count: 5 }] : [];
+    const value = w.measure === 'count' ? 17 : w.measure === 'share' ? 42.5 : 6.3;
+    return HttpResponse.json({
+      code: w.code, name_en: w.name_en, name_ar: w.name_ar ?? '', register_key: w.register_key, measure: w.measure, chart: w.chart ?? 'none',
+      available: true, reason: null, value, unit: w.measure === 'count' ? 'count' : w.measure === 'share' ? 'pct' : 'days', matching: 17, total: 40, by_state,
+    });
+  }),
   http.get(`${B}/dashboard/ops`, () => {
     const g = guard(); if (g) return g;
     if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
@@ -393,6 +407,15 @@ export const dashboardHandlers = [
           { role_id: '00000000-0000-4000-8000-000000000303', name_en: 'Finance Officer', name_ar: 'مسؤول المالية', count: 5, oldest_days: 12, buckets: [{ key: 'd0_7', count: 2 }, { key: 'd8_14', count: 2 }, { key: 'd15_30', count: 1 }, { key: 'over_30', count: 0 }] },
         ],
       },
+    });
+  }),
+  http.get(`${B}/dashboard/alerts-strip`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({
+      expiries: [{ register_key: 'permits_hse', name_en: 'Permits and HSE', name_ar: null, field: 'valid_to', expired: 1, soon: 3, lead_days: 30 }],
+      failed_jobs: { count: 0, names: [] },
+      link_health: { links: 0, orphan_rows: 0 },
+      team_certs: { expired: 0, soon: 2, lead_days: 30 },
     });
   }),
   http.get(`${B}/dashboard/sparklines`, () => {
