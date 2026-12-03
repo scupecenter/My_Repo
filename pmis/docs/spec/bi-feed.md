@@ -12,7 +12,7 @@ A read-only, paged JSON feed of the datasets the Report Center already knows. Th
 - Every call passes `bi_feed_gate()`: feed off, or owner removed, stops the feed at once. It returns the row cap.
 - Paged JSON: `page` and `page_size` (at most `row_cap`), a hard cap per call. No export, download or file path. GET only (the token rules of 0890 stay).
 - Rate limit: the 0890 limit of 120 calls a minute per token (429). Refusals go to the security log as before.
-- Every read writes one audit row `bi_feed_read` (dataset, rows, page) through `bi_feed_audit_read()`.
+- Every read writes one audit row `bi_feed_read` (dataset, rows, page and `token_id`, the personal API token that made the read) through `bi_feed_audit_read()`. The token id is a reference only, never the secret. It is NULL when the call has no token. It goes in the existing audit after-json: no new table or column.
 
 ## Reused
 Personal API tokens (#660, merged), the token guard and rate limiter, region RLS, the Report Center run (#1684 to #1698, still open, so the endpoint steps stack on #1698), the settings pattern and `log_audit_write`.
