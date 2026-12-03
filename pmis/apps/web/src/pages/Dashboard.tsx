@@ -1,3 +1,4 @@
+import { ChooserSelect } from '@/components/ui';
 import { CardToolsHost } from "@/components/CardTools";
 import { ChangeChip, PeriodCompareSelect } from "./dashboardPeriod";
 import { changeOf, compareRefDate, parseCompare } from "@/lib/periodCompare";
@@ -1245,52 +1246,43 @@ export function Dashboard() {
         </div>
         <label className="text-sm font-semibold" title={t("dash.filters.phase_hint")}>
           {t("dash.filters.phase")}
-          <Select
-            className="input mt-1 w-auto font-normal"
-            data-testid="dash-filter-phase"
+          <span className="mt-1 block w-auto font-normal"><ChooserSelect
+            testid="dash-filter-phase"
+            label={t("dash.filters.phase")}
             value={q.project_phase}
-            onChange={(e) => setParam({ project_phase: e.target.value })}
-          >
-            <option value="">{t("dash.filters.all_phases")}</option>
-            {(d?.filters.phases ?? []).map((p) => (
-              <option key={p} value={p}>
-                {p}
-              </option>
-            ))}
-          </Select>
+            onChange={(v) => setParam({ project_phase: v })}
+            placeholder={t("dash.filters.phase")}
+            noneLabel={t("dash.filters.all_phases")}
+            width="w-auto"
+            options={(d?.filters.phases ?? []).map((p) => ({ id: p, label: p }))}
+          /></span>
         </label>
         <label className="text-sm font-semibold">
           {t("dash.filters.stream")}
-          <Select
-            className="input mt-1 w-auto font-normal"
-            data-testid="dash-filter-stream"
+          <span className="mt-1 block w-auto font-normal"><ChooserSelect
+            testid="dash-filter-stream"
+            label={t("dash.filters.stream")}
             value={q.stream}
-            onChange={(e) => setParam({ stream: e.target.value })}
-          >
-            <option value="">{t("dash.filters.all_streams")}</option>
-            {(d?.filters.streams ?? []).map((s) => (
-              <option key={s.code} value={s.code}>
-                {streamName(t, i18n.language, s)}
-              </option>
-            ))}
-          </Select>
+            onChange={(v) => setParam({ stream: v })}
+            placeholder={t("dash.filters.stream")}
+            noneLabel={t("dash.filters.all_streams")}
+            width="w-auto"
+            options={(d?.filters.streams ?? []).map((s) => ({ id: s.code, label: streamName(t, i18n.language, s) }))}
+          /></span>
         </label>
         <label className="text-sm font-semibold">
           {t("dash.filters.view")}
-          <Select
-            className="input mt-1 w-auto font-normal"
-            data-testid="dash-filter-view"
+          <span className="mt-1 block w-auto font-normal"><ChooserSelect
+            testid="dash-filter-view"
+            label={t("dash.filters.view")}
             disabled={tab !== "pmo"}
             value={q.view}
-            onChange={(e) => setParam({ view: e.target.value })}
-          >
-            <option value="">{t("dash.filters.all_views")}</option>
-            {(d?.filters.views ?? []).map((v) => (
-              <option key={v.code} value={v.code}>
-                {name(v)}
-              </option>
-            ))}
-          </Select>
+            onChange={(v) => setParam({ view: v })}
+            placeholder={t("dash.filters.view")}
+            noneLabel={t("dash.filters.all_views")}
+            width="w-auto"
+            options={(d?.filters.views ?? []).map((v) => ({ id: v.code, label: name(v) }))}
+          /></span>
         </label>
         <QuickSiteFilters tree={advTree} onChange={(tree) => setParam({ adv: encodeFilter(tree) })} />
         <label className="text-sm font-semibold">

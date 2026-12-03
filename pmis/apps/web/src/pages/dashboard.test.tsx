@@ -127,7 +127,8 @@ describe('Dashboard', () => {
     expect(await screen.findByTestId('filter-chip-x-region_id')).toBeInTheDocument();
     expect(screen.queryByTestId('dash-filter-region')).toBeNull(); // the separate selects are gone
     await waitFor(() => expect(seen.some((s) => s.includes('region_id=5'))).toBe(true));
-    await u.selectOptions(await screen.findByTestId('dash-filter-stream'), 'TE');
+    await u.click(await screen.findByTestId('dash-filter-stream'));
+    await u.click(await screen.findByTestId('dash-filter-stream-opt-TE'));
     await waitFor(() => expect(seen.some((s) => s.includes('stream=TE') && s.includes('region_id=5'))).toBe(true));
     await waitFor(() => expect(within(screen.getByTestId('dash-pipeline')).queryByTestId('pipe-node-MS1')).toBeNull());
     expect(screen.getByTestId('dash-central-hidden')).toHaveTextContent('14');
@@ -201,7 +202,9 @@ describe('Dashboard', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('لوحة القيادة');
     expect(document.documentElement.dir).toBe('rtl');
     expect(screen.queryByTestId('dash-health-draft')).toBeNull();
-    expect(within(screen.getByTestId('dash-filter-view')).getByRole('option', { name: 'التشغيل والصيانة' })).toBeInTheDocument();
+    await userEvent.click(screen.getByTestId('dash-filter-view'));
+    expect((await screen.findAllByTestId(/^dash-filter-view-opt-/)).map((o) => o.textContent)).toContain('التشغيل والصيانة');
+    await userEvent.keyboard('{Escape}');
     expect(screen.getByTestId('dash-snapshot-kind-2026-10-31')).toHaveTextContent('نهاية الشهر');
     expect(screen.getByTestId('dash-kpi-rfi')).toHaveTextContent('جاهزية الموقع للتركيب');
     expect(screen.getByTestId('dash-region-1')).toHaveTextContent('طرابلس');

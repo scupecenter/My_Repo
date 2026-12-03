@@ -24,10 +24,11 @@ describe('Dashboard phase quick filter and group-by phase', () => {
     const u = userEvent.setup();
     page();
     await screen.findByTestId('dash-progress-value');
-    const sel = screen.getByTestId('dash-filter-phase');
-    expect(within(sel).getByRole('option', { name: 'Phase 1' })).toBeInTheDocument();
-    expect(within(sel).getByRole('option', { name: 'Phase 2' })).toBeInTheDocument();
-    await u.selectOptions(sel, 'Phase 1');
+    await u.click(screen.getByTestId('dash-filter-phase'));
+    const phaseOpts = (await screen.findAllByTestId(/^dash-filter-phase-opt-/)).map((o) => o.textContent);
+    expect(phaseOpts).toContain('Phase 1');
+    expect(phaseOpts).toContain('Phase 2');
+    await u.click(screen.getByTestId('dash-filter-phase-opt-Phase 1'));
     await waitFor(() => expect(seen.some((p) => p.endsWith('/dashboard'))).toBe(true));
     await waitFor(() => expect(seen.some((p) => p.endsWith('/dashboard/ops'))).toBe(true));
     await waitFor(() => expect(seen.some((p) => p.endsWith('/dashboard/extras'))).toBe(true));
@@ -38,6 +39,6 @@ describe('Dashboard phase quick filter and group-by phase', () => {
     expect(within(grp).getByTestId('dash-ps-phase-Phase 2')).toHaveTextContent('23.8');
     // the reset button clears the phase too
     await u.click(screen.getByTestId('dash-reset'));
-    await waitFor(() => expect((screen.getByTestId('dash-filter-phase') as HTMLSelectElement).value).toBe(''));
+    await waitFor(() => expect(screen.getByTestId('dash-filter-phase')).toHaveValue('All phases'));
   }, 30_000);
 });
