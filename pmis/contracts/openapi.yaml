@@ -37569,7 +37569,7 @@ components:
       nullable: true
       additionalProperties: false
       required: [from, to]
-      description: '0.15.4071 (migration 4071, SET-PROP-11): the organization default quiet hours, in `timezone`; may cross midnight. null (the default) = off. A person with no do-not-disturb schedule of their own follows this window: e-mail written in quiet time is not sent and push waits; the bell always receives. A change is a protected change (System Admin with a step-up), like the digest hour.'
+      description: '0.15.4073 (migration 4073, SET-PROP-11): the organization default quiet hours, in `timezone`; may cross midnight. null (the default) = off. A person with no do-not-disturb schedule of their own follows this window: e-mail written in quiet time is not sent and push waits; the bell always receives. A change is a protected change (System Admin with a step-up), like the digest hour.'
       properties:
         from: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', example: '22:00' }
         to: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', example: '07:00' }

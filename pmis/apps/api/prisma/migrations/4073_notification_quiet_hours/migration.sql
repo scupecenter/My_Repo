@@ -1,10 +1,10 @@
--- 4071 (SET-PROP-11, contract 0.15.4071): the organization default quiet hours live in the existing notification policy
+-- 4073 (SET-PROP-11, contract 0.15.4073): the organization default quiet hours live in the existing notification policy
 -- (key notifications.policy, migration 0145) as an optional quiet {from, to} window (HH:MM, 24 h, may cross midnight); null
 -- (the default) keeps today's behaviour, so the setting is OFF until set. A person with no do-not-disturb schedule of their
 -- own (migration 0582) follows the organization window: e-mail written in quiet time is not sent and push waits, the bell
 -- always receives. Like the digest hour, changing the window is a protected change (a System Admin with a step-up; the
 -- System Admins are told). No new table, no new permission key, no grant change.
--- Mirror: db/sql/4071_notification_quiet_hours.sql (kept identical).
+-- Mirror: db/sql/4073_notification_quiet_hours.sql (kept identical).
 
 CREATE OR REPLACE FUNCTION notif_user_quiet(p_user uuid, p_at timestamptz DEFAULT now()) RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -14,7 +14,7 @@ BEGIN
   IF coalesce((cfg ->> 'allow_personal')::boolean, true) IS NOT TRUE THEN RETURN false; END IF;
   SELECT * INTO p FROM public.notification_user_prefs x WHERE x.user_id = p_user;
   IF p.user_id IS NOT NULL AND p.snooze_until IS NOT NULL AND p.snooze_until > p_at THEN RETURN true; END IF;
-  -- 4071 (SET-PROP-11): a person with no schedule of their own follows the organization quiet hours of the policy; unset (the default) means never quiet
+  -- 4073 (SET-PROP-11): a person with no schedule of their own follows the organization quiet hours of the policy; unset (the default) means never quiet
   IF p.user_id IS NULL OR NOT p.dnd_enabled OR coalesce((cfg ->> 'allow_dnd')::boolean, true) IS NOT TRUE THEN
     IF p.user_id IS NOT NULL AND p.dnd_enabled THEN RETURN false; END IF;
     q := pol -> 'quiet';
@@ -139,7 +139,7 @@ BEGIN
     errs := errs || public.reg_err_item('/timezone', 'invalid_timezone', 'Not an IANA time zone.');
   END IF;
   errs := errs || public.notif_int_err(p_body -> 'digest_hour', '/digest_hour', 0, 23);
-  -- 4071 (SET-PROP-11): the organization default quiet hours, null (the default) or a {from, to} window (HH:MM, 24 h); may cross midnight
+  -- 4073 (SET-PROP-11): the organization default quiet hours, null (the default) or a {from, to} window (HH:MM, 24 h); may cross midnight
   IF p_body ? 'quiet' AND jsonb_typeof(p_body -> 'quiet') IS DISTINCT FROM 'null' THEN
     IF jsonb_typeof(p_body -> 'quiet') IS DISTINCT FROM 'object' THEN
       errs := errs || public.reg_err_item('/quiet', 'invalid', 'null or a {from, to} window.');
