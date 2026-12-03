@@ -262,7 +262,7 @@ function AssignmentRules() {
 }
 
 /**
- * Dispatch skills (contract 0.15.827, migration 0827): the guarded setting `dispatch.skills` - the skills a person has, used by the
+ * Dispatch skills (contract 0.15.827, migration 2070): the guarded setting `dispatch.skills` - the skills a person has, used by the
  * smart dispatch suggestion (skill match first, then lightest open load). Skill codes reuse the capacity-plan catalogue when it exists.
  * System Admin only; every change carries a reason and shows in the Audit Log as `dispatch_skills_update`. Saving replaces the whole map.
  */

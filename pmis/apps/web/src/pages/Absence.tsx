@@ -41,7 +41,7 @@ function ActDialog({ alert, onClose }: { alert: ReassignmentAlert; onClose: () =
 }
 
 
-/** Smart dispatch suggestion (contract 0.15.827, migration 0827): who this level should go to, ranked by skill (the task's capacity-plan
+/** Smart dispatch suggestion (contract 0.15.827, migration 2070): who this level should go to, ranked by skill (the task's capacity-plan
  * effort skill against `dispatch.skills`) then lightest open load; the first is flagged suggested. A suggestion never assigns - it only
  * fills the picker; the lead still decides with a reason. */
 function SuggestPick({ task, onPick }: { task: ReassignmentAlert['task']; onPick: (u: UserPickerItem) => void }) {
