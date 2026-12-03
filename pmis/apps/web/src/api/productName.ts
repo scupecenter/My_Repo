@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
 import type { components } from './schema';
 
-/** The product name as a setting (contract 0.15.1821, migration 4731): user-visible text names the product from it; the calendar feeds name their calendar from it. */
+/** The product name as a setting (contract 0.15.4731, migration 4731): user-visible text names the product from it; the calendar feeds name their calendar from it. */
 export type UiProductName = components['schemas']['UiProductName'];
 
 export const useUiProductName = (enabled = true) =>

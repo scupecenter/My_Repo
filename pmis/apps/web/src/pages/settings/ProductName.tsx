@@ -11,7 +11,7 @@ import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
 
 /**
- * Administration > Settings > Identity: the product name (owner decision 2026-12-02, migration 4731, contract 0.15.1821). User-visible text names the
+ * Administration > Settings > Identity: the product name (owner decision 2026-12-02, migration 4731, contract 0.15.4731). User-visible text names the
  * product from it (default PMIS); the calendar feeds name their calendar from it. Saved by a System Admin or an all-regions delegate of admin.settings,
  * with a reason, If-Match and an audit row (before and after).
  */
