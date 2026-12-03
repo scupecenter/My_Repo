@@ -55,7 +55,7 @@ export class LinkTypesService {
    * entity_ref); on top of that each other end is dropped unless the caller holds the view right of its module for its region, the same rule as the related
    * panel. A hidden end is counted, never described.
    */
-  async ofRecord(_auth: AuthContext, kind: string, id: string): Promise<{ kind: string; id: string; items: Record<string, unknown>[]; hidden: number }> {
+  async ofRecord(_auth: AuthContext, kind: string, id: string): Promise<{ kind: string; id: string; items: Record<string, unknown>[]; hidden: number; truncated: boolean }> {
     if (!/^[a-z][a-z0-9_]{1,40}$/.test(kind)) throw problems.validation([{ path: "/kind", code: "invalid", message: "Not a kind of record." }]);
     if (!uuidSchema.safeParse(id).success) throw problems.validation([{ path: "/id", code: "invalid", message: "id is a uuid." }]);
     const k = await this.db.tx.$queryRaw<{ module_key: string }[]>`SELECT module_key FROM entity_kinds WHERE kind = ${kind} AND is_active`;
@@ -76,6 +76,7 @@ export class LinkTypesService {
         items.push(pub);
       } else hidden += 1;
     }
-    return { kind, id, items, hidden };
+    // the database reads at most 500 rows: 500 rows back means the record may have more
+    return { kind, id, items, hidden, truncated: rows.length >= 500 };
   }
 }
