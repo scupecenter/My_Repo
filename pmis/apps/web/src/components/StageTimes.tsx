@@ -1,3 +1,4 @@
+import { ResponsiveTable } from './ResponsiveTable';
 import { useTranslation } from 'react-i18next';
 import { useStageTimesReport, useSiteStageTimes } from '@/api/x';
 import { ErrorState, LoadingSkeleton } from '@/components/States';
@@ -62,7 +63,7 @@ export function StageTimesRanking({ region }: { region: string }) {
     <section aria-label={t('stageTimes.rank_title')} data-testid="stage-times-ranking">
       <h2 className="mb-1 font-bold" title={t('stageTimes.tip')}>{t('stageTimes.rank_title')}</h2>
       <p className="mb-2 text-xs text-mute">{t('stageTimes.rank_note')}</p>
-      <table className="w-full text-sm">
+      <ResponsiveTable className="w-full text-sm">
         <thead><tr className="text-mute">
           <th className="p-1 text-start">#</th><th className="p-1 text-start">{t('stageTimes.col_stage')}</th><th className="p-1 text-start">{t('stageTimes.col_done')}</th>
           <th className="p-1 text-start">{t('stageTimes.col_avg')}</th><th className="p-1 text-start">{t('stageTimes.col_p85')}</th><th className="p-1 text-start">{t('stageTimes.col_worst')}</th>
@@ -78,7 +79,7 @@ export function StageTimesRanking({ region }: { region: string }) {
           ))}
           {d.stages.length === 0 && <tr><td colSpan={7} className="p-2 text-center text-mute" data-testid="str-empty">{t('stageTimes.empty')}</td></tr>}
         </tbody>
-      </table>
+      </ResponsiveTable>
       {d.slowest_sites.length > 0 && (
         <>
           <h3 className="mt-3 text-sm font-semibold">{t('stageTimes.slow_sites')}</h3>

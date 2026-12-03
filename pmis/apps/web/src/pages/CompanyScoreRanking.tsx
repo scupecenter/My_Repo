@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '@/components/ResponsiveTable';
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
@@ -17,7 +18,7 @@ export function CompanyScoreRanking() {
       <p className="text-sm text-mute">{t('companyScore.note')}</p>
       {q.data && !q.data.items.length && <p className="text-sm">{t('companyScore.none')}</p>}
       {!!q.data?.items.length && (
-        <table className="w-full text-sm">
+        <ResponsiveTable className="w-full text-sm">
           <thead className="text-mute"><tr><th className="p-2 text-start">#</th><th className="p-2 text-start">{t('companyScore.company')}</th><th className="p-2 text-start">{t('companyScore.total')}</th><th className="p-2" /></tr></thead>
           <tbody>
             {q.data.items.map((s, i) => (
@@ -32,7 +33,7 @@ export function CompanyScoreRanking() {
               </Fragment>
             ))}
           </tbody>
-        </table>
+        </ResponsiveTable>
       )}
       <MonthRanking />
     </section>

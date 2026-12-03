@@ -1,3 +1,4 @@
+import { ResponsiveTable } from './ResponsiveTable';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BATCH_CONFIRM_ABOVE, countChanges, type BatchDraft } from '@/lib/batchDraft';
@@ -41,7 +42,7 @@ export function BatchEditBar({ draft, results, busy, fieldLabel, valueText, onSa
         </ul>
       )}
       {review && (
-        <table className="w-full text-sm" data-testid="batch-review-list">
+        <ResponsiveTable className="w-full text-sm" data-testid="batch-review-list">
           <thead className="text-mute"><tr><th className="p-1 text-start">{t('batchedit.record')}</th><th className="p-1 text-start">{t('batchedit.field')}</th><th className="p-1 text-start">{t('batchedit.was')}</th><th className="p-1 text-start">{t('batchedit.now')}</th></tr></thead>
           <tbody>
             {Object.entries(draft.changes).flatMap(([id, r]) => Object.entries(r.set).map(([code, c]) => (
@@ -50,7 +51,7 @@ export function BatchEditBar({ draft, results, busy, fieldLabel, valueText, onSa
               </tr>
             )))}
           </tbody>
-        </table>
+        </ResponsiveTable>
       )}
     </section>
   );
