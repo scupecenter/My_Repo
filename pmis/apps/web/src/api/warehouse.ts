@@ -34,6 +34,15 @@ export function useReverseMovement() {
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-stock'] }); void qc.invalidateQueries({ queryKey: ['wh-movements'] }); },
   });
 }
+/** 10c field note: a quick goods receipt (RN) or issue (DN) from the Warehouse movements tab, through the existing POST /warehouse/movements; it waits for the normal approval. */
+export type FieldNoteBody = { record_type: 'te_dn' | 'te_rn'; site_id: string; reason: string; remark: string; lines: { item_id: string; qty: number }[] };
+export function useCreateMovement() {
+  const qc = useQueryClient();
+  return useMutation<StockMovement, ApiError, FieldNoteBody>({
+    mutationFn: (body) => api.post<StockMovement>('/warehouse/movements', { body }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-stock'] }); void qc.invalidateQueries({ queryKey: ['wh-movements'] }); },
+  });
+}
 export const useConfigGaps = () => useQuery({ queryKey: ['wh-gaps'], queryFn: () => api.get<WarehouseConfigGaps>('/warehouse/config-gaps') });
 /** D58: the WL vendor of each region (the Setting tblRegionVendor) and its save; the gaps list refreshes with it. */
 export type RegionVendor = { region_id: number; region_name: string; wl_vendor: 'Cambium' | 'Intracom' | null; version: number };

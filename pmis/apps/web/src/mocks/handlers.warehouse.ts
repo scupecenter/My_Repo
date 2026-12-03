@@ -325,6 +325,33 @@ export const warehouseHandlers = [
     const g = guard(); if (g) return g;
     return HttpResponse.json({ days: 90, planned_sites: 0, items: [] });
   }),
+  http.post(`${B}/warehouse/movements`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { record_type?: string; site_id?: string; reason?: string; remark?: string; lines?: { item_id: string; qty: number }[] };
+    const rb = bad(b); if (rb) return rb;
+    const isRN = b.record_type === 'te_rn' || b.record_type === 'cw_rn';
+    if (!isRN && b.record_type !== 'te_dn' && b.record_type !== 'cw_dn') return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/record_type', code: 'invalid' }] });
+    if (!b.site_id) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/site_id', code: 'required', message: 'A delivery or return note needs a site.' }] });
+    const lines = b.lines ?? [];
+    if (!lines.length) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/lines', code: 'required' }] });
+    for (let i = 0; i < lines.length; i++) {
+      const l = lines[i]!;
+      if (!W().items.find((x) => x.id === l.item_id)) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: `/lines/${i}/item_id`, code: 'unknown_item' }] });
+      if (!(l.qty > 0)) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: `/lines/${i}/qty`, code: 'not_positive' }] });
+    }
+    let site_code: string | null = null;
+    for (let i = 0; i < SITE_COUNT; i++) if (siteMeta(i).id === b.site_id) { site_code = siteMeta(i).code; break; }
+    const pref = isRN ? 'RN-2026-' : 'DN-2026-';
+    const seq = Math.max(0, ...W().movements.map((m) => m.doc_no?.startsWith(pref) ? Number(m.doc_no.slice(pref.length)) || 0 : 0)) + 1;
+    const n = W().movements.length + 1;
+    const mvt = {
+      id: uid(`wh-mv-${n}`), doc_no: `${pref}${String(seq).padStart(4, '0')}`, record_type: b.record_type, kind: isRN ? 'return' : 'issue', status: 'pending',
+      site_id: b.site_id, site_code, register_record_id: uid(`wh-mv-rec-${n}`), reserved: !isRN, version: 1, doc_no_locked: false, sequence_key: null, doc_date: '2026-11-04',
+      lines: lines.map((l) => ({ item_id: l.item_id, item_code: W().items.find((x) => x.id === l.item_id)!.code, qty: l.qty })), created_by: { id: uid('user-pm'), display_name: 'Demo User 01' }, created_at: '2026-11-04T08:00:00Z', posted_at: null,
+    } as never as (typeof W extends () => infer R ? R : never)['movements'][number];
+    W().movements.push(mvt);
+    return HttpResponse.json(mvt, { status: 201, ...tag(1) });
+  }),
   http.get(`${B}/warehouse/movements`, ({ request }) => {
     const g = guard(); if (g) return g;
     const u = new URL(request.url).searchParams, status = u.get('status'), kind = u.get('kind');
