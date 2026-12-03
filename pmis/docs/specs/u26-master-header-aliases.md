@@ -1,6 +1,6 @@
 # U-26: master_header_aliases into entity_aliases
 
-Source: unification proposal U-26 (unification-opportunities-2026-12-02). Approved by Ahmed, build by the idle-agent assignment.
+Source: unification proposal U-26 (unification-opportunities-2026-12-02).
 
 ## Spec
 - The renamed headers of the legacy Master import become rows of `entity_aliases` with `kind = 'master_header'`. One alias table, one normaliser (`alias_norm`), one door (`GET /import-aliases?kind=master_header`).
