@@ -1,0 +1,4 @@
+EN: Retire the eleven legacy register projection tables (rf_design_records, acquisition_candidates, readiness_handover, permits, permit_incidents, permit_gecol_requests, permit_expiry_log, procurement_direct_award, hlc_clearances, quality_inspections, as_built_records) plus meeting_actions, meeting_attendees and meetings: every reader now reads the approved register_records rows directly, and the migration stops if any legacy row was never copied to the register.
+
+AR:
+إيقاف جداول الإسقاط القديمة الأحد عشر للسجلات (rf_design_records وacquisition_candidates وreadiness_handover وpermits وpermit_incidents وpermit_gecol_requests وpermit_expiry_log وprocurement_direct_award وhlc_clearances وquality_inspections وas_built_records) إضافة إلى meeting_actions وmeeting_attendees وmeetings: كل قارئ يقرأ الآن صفوف register_records المعتمدة مباشرة، ويتوقف الترحيل إذا وُجد أي صف قديم لم يُنسخ إلى السجل.
