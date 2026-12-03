@@ -978,7 +978,6 @@ export class RegistersService {
     const s = acceptanceSettings(cfg[0]?.j?.sections?.acceptance);
     if (!s.fail_opens_snag) return;
     const rows = await this.db.tx.$queryRaw<{ site_id: string | null; data: Record<string, unknown>; version: number }[]>(Prisma.sql`
-      SELECT site_id::text AS site_id, data, version FROM register_records WHERE id = ${id}::uuid AND register_key = 'acceptance_tests'`);
       SELECT site_id::text AS site_id, data, version FROM register_records WHERE id = ${id}::uuid AND register_key = 'acceptance_tests' AND app_region_read(is_global, region_id)`);
     const r = rows[0];
     if (!r || !r.site_id || !shouldOpenSnag(s, r.data ?? {})) return;
