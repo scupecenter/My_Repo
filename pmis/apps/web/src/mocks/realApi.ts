@@ -161,6 +161,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/import-batches/:id/decisions'],
   // FR-9 (migration 1098): undo an applied register batch (the declared door of the contract).
   ['post', '/import-batches/:id/undo'],
+  // DI-14 step 2 (0.15.928): run the undo plan through the existing flows; own door since FR-9 holds /undo.
+  ['post', '/import-batches/:id/undo-run'],
   // Contract 0.12.8 (P3, migration 0060): the legacy Master import and its comparison report, the template mapping screen and the import aliases.
   ['get', '/master-import/runs'],
   ['post', '/master-import/runs'],

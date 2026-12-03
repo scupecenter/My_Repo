@@ -272,7 +272,7 @@ describe('hybrid mode list', () => {
       'POST /custom-registers/:key/enable', 'POST /import-batches', 'GET /import-batches/:id', 'GET /import-batches/:id/rows',
       'GET /import-batches/:id/error-report', 'GET /import-batches/:id/undo-plan', 
       'POST /import-batches/:id/submit', 'POST /import-batches/:id/decisions',
-      'POST /import-batches/:id/undo',
+      'POST /import-batches/:id/undo', 'POST /import-batches/:id/undo-run',
       // contract 0.12.8 (P3): the legacy Master import and its comparison report, the template mapping screen and the import aliases
       'GET /master-import/runs', 'POST /master-import/runs', 'GET /master-import/runs/:id', 'GET /master-import/runs/:id/diffs', 'GET /master-import/runs/:id/export',
       'GET /master-import/runs/:id/file', 'POST /master-import/runs/:id/apply', 'PATCH /master-import/diffs/:id',
