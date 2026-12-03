@@ -10835,8 +10835,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The messenger channels with their counts (0.15.1007)
-         * @description 0.15.1007. `admin.settings` view. Every channel is off by default; the key is never returned (`has_key` only).
+         * The messenger channels with their counts (0.15.4038)
+         * @description 0.15.4038. `admin.settings` view. Every channel is off by default; the key is never returned (`has_key` only).
          */
         get: operations["getOutboundChannels"];
         put?: never;
@@ -10857,7 +10857,7 @@ export interface paths {
         get?: never;
         /**
          * Save one channel (reason, audited, key write-only)
-         * @description 0.15.1007. `admin.settings` edit. Turning a channel on needs its key (except the mock) and, for whatsapp and sms, a sender. `secret` is optional (kept when absent); `clear_key` removes it. Audited as `outbound_channel_save`; the audit row never holds the key.
+         * @description 0.15.4038. `admin.settings` edit. Turning a channel on needs its key (except the mock) and, for whatsapp and sms, a sender. `secret` is optional (kept when absent); `clear_key` removes it. Audited as `outbound_channel_save`; the audit row never holds the key.
          */
         put: operations["saveOutboundChannel"];
         post?: never;
@@ -10878,7 +10878,7 @@ export interface paths {
         put?: never;
         /**
          * Queue one test message to a destination of a messenger channel
-         * @description 0.15.1007. `admin.settings` edit. Refused (422) while the master switch or the channel is off. Audited as `outbound_test`.
+         * @description 0.15.4038. `admin.settings` edit. Refused (422) while the master switch or the channel is off. Audited as `outbound_test`.
          */
         post: operations["testOutboundDestination"];
         delete?: never;
@@ -10898,7 +10898,7 @@ export interface paths {
         put?: never;
         /**
          * Put a dead delivery back in the queue
-         * @description 0.15.1007. `admin.settings` edit. Only a dead delivery (409 otherwise). Audited as `outbound_requeue`.
+         * @description 0.15.4038. `admin.settings` edit. Only a dead delivery (409 otherwise). Audited as `outbound_requeue`.
          */
         post: operations["requeueOutboundDelivery"];
         delete?: never;
@@ -26836,12 +26836,12 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             sent_at?: string | null;
-            /** @description 0.15.1007. whatsapp, sms, telegram or mock; null for a webhook or an email. */
+            /** @description 0.15.4038. whatsapp, sms, telegram or mock; null for a webhook or an email. */
             channel?: string | null;
             provider_message_id?: string | null;
             /**
              * Format: date-time
-             * @description 0.15.1007. Set while the quiet time of the person holds the message.
+             * @description 0.15.4038. Set while the quiet time of the person holds the message.
              */
             held_since?: string | null;
         };
@@ -31628,7 +31628,7 @@ export interface operations {
                             email?: boolean;
                         };
                     };
-                    /** @description Channels the person does not want on their own phone (0.15.1008). */
+                    /** @description Channels the person does not want on their own phone (0.15.4039). */
                     channel_optout?: ("whatsapp" | "sms")[];
                     dnd?: {
                         enabled?: boolean;

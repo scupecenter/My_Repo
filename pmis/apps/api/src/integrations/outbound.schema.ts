@@ -40,7 +40,7 @@ export const outboundDestinationSchema = z
 
 export const outboundArchiveSchema = z.object({ reason, archived: z.boolean().default(true) }).strict();
 
-/** PUT /settings/integrations/outbound/channels/{key} (contract 0.15.1007). The key is write-only: optional on update, kept when absent, removed with clear_key. */
+/** PUT /settings/integrations/outbound/channels/{key} (contract 0.15.4038). The key is write-only: optional on update, kept when absent, removed with clear_key. */
 export const outboundChannelSchema = z
   .object({
     reason,

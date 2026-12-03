@@ -1,5 +1,5 @@
--- 1006_notification_to_recipient (N-063, contract 0.15.1008): "send to the recipient". Spec: docs/specs/n063-notification-delivery.md, section "Send to the recipient".
--- Mirror: db/sql/1006_notification_to_recipient.sql (kept byte-identical).
+-- 4039_notification_to_recipient (N-063, contract 0.15.4039): "send to the recipient". Spec: docs/specs/n063-notification-delivery.md, section "Send to the recipient".
+-- Mirror: db/sql/4039_notification_to_recipient.sql (kept byte-identical).
 --
 -- OFF after this migration. The number is the phone already on the user profile (users.phone); no new phone field. The admin switch is outbound_channels.to_recipient (whatsapp and sms
 -- only, default false). Each person can opt out for themselves (notification_user_prefs.channel_optout). The number is read inside the claim door at send time; it is never written
@@ -28,7 +28,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 $$;
 
 -- The enqueue for the recipient: one delivery per notice and channel, only when the master switch is on, the channel is on with to_recipient on, the person has a valid number and
--- has not opted out. A separate trigger, so the destination path (0613, 1005) is untouched. The payload holds no number.
+-- has not opted out. A separate trigger, so the destination path (0613, 4038) is untouched. The payload holds no number.
 CREATE OR REPLACE FUNCTION outbound_on_notification_recipient() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE ch text; pl jsonb; optout text[];
@@ -48,7 +48,7 @@ END $$;
 DROP TRIGGER IF EXISTS notifications_outbound_recipient ON notifications;
 CREATE TRIGGER notifications_outbound_recipient AFTER INSERT ON notifications FOR EACH ROW EXECUTE FUNCTION outbound_on_notification_recipient();
 
--- The claim door of 1005, now also for the recipient rows: the target is the number of the person (read here, returned to the API worker only), and the channel switch, to_recipient
+-- The claim door of 4038, now also for the recipient rows: the target is the number of the person (read here, returned to the API worker only), and the channel switch, to_recipient
 -- and the opt-out are checked again at send time.
 CREATE OR REPLACE FUNCTION outbound_claim_channels(p_limit integer)
 RETURNS TABLE (id uuid, destination_id uuid, channel text, target text, payload jsonb, attempts integer, provider text, sender text, secret_enc text, templates jsonb)

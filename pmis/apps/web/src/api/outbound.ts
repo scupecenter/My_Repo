@@ -39,13 +39,13 @@ export interface OutboundDelivery {
   last_error: string | null;
   created_at: string;
   sent_at: string | null;
-  /** 0.15.1007 */
+  /** 0.15.4038 */
   channel: string | null;
   provider_message_id: string | null;
   held_since: string | null;
 }
 
-/** 0.15.1007 (N-063): the messenger channels. Every channel is off by default; the key is write-only (has_key only). */
+/** 0.15.4038 (N-063): the messenger channels. Every channel is off by default; the key is write-only (has_key only). */
 export interface OutboundChannel {
   channel: ChannelKey;
   enabled: boolean;
