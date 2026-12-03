@@ -134,3 +134,17 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON job_registry FROM pmis_app;  -- 1097:
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON link_triggers, link_trigger_proposals FROM pmis_app;  -- 0629: the link triggers and their proposals are written only through link_trigger_save and the trigger run functions (owner pmis_definer, audited)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON scope_flags, scope_flag_state FROM pmis_app;  -- 1093: the workflow scope flags and their version are written only through admin_save_scope_flags (owner pmis_definer, audited, with a reason); read through scope_flags_json. SELECT stays (the blanket grant): the scenario_task_rules -> scope_flags foreign key needs it when pmis_app writes the rules
 REVOKE ALL ON api_tokens FROM pmis_app;  -- 0890: personal API tokens only through api_tokens_state, admin_set_api_tokens, api_token_list, api_token_create, api_token_revoke, api_token_lookup and api_token_used (owner pmis_definer, audited); the setting security.api_tokens changes only through admin_set_api_tokens (guarded key)
+-- MF-GRANT-OUTBOUND-CHANNELS (N-063): outbound_channels (messenger channels and their encrypted key). Deny by default: pmis_app gets no write and no read of secret_enc;
+-- it reads only the listed columns. The block runs only when the table exists (the table and its definer doors come with the N-063 migrations), and a column is granted only
+-- when it exists (to_recipient comes with the second N-063 migration). Idempotent. The key is read only by outbound_claim_channels (owner pmis_definer).
+DO $$
+DECLARE cols text;
+BEGIN
+  IF to_regclass('public.outbound_channels') IS NULL THEN RETURN; END IF;
+  REVOKE ALL ON outbound_channels FROM pmis_app;
+  SELECT string_agg(quote_ident(column_name), ', ' ORDER BY ordinal_position) INTO cols
+    FROM information_schema.columns
+   WHERE table_schema = 'public' AND table_name = 'outbound_channels'
+     AND column_name IN ('channel', 'enabled', 'provider', 'sender', 'templates', 'max_attempts', 'backoff_minutes', 'version', 'updated_at', 'updated_by', 'to_recipient');
+  IF cols IS NOT NULL THEN EXECUTE format('GRANT SELECT (%s) ON outbound_channels TO pmis_app', cols); END IF;
+END $$;
