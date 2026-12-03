@@ -9,6 +9,7 @@ import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
 import { FieldErr } from "./Calendar";
+import { useSettingsPageBar } from './SettingsShell';
 
 const HOURS = ["daily", "storage_purge", "malware_rescan", "integrity"] as const;
 const hh = (n: number) => `${String(n).padStart(2, "0")}:00`;
@@ -28,6 +29,8 @@ export function SchedulesSettings() {
   const [open, setOpen] = useState(false);
   const [runCode, setRunCode] = useState<RunNowCode | null>(null);
   const errs = fieldErrors(save.error);
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own buttons
+  const inShell = useSettingsPageBar({ id: 'sch', dirty: !!draft, saveDisabled: false, enabled: true, saveTestId: 'schedules-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="schedules-error">{errText(q.error, t)}</p>;
   if (!q.data) return <QueryFallback queries={[q]} testid="schedules-loading" />;
   const s = q.data;
@@ -50,10 +53,12 @@ export function SchedulesSettings() {
           ))}
         </div>
         {s.updated_by && <p className="text-xs text-mute">{t("tstd.settings_updated", { name: s.updated_by.display_name, at: s.updated_at ?? "" })}</p>}
-        <div className="flex gap-2">
-          <button type="button" className="btn btn-accent" data-testid="schedules-save" disabled={!draft} onClick={() => setOpen(true)}>{t("common.save")}</button>
-          <button type="button" className="btn" data-testid="schedules-discard" disabled={!draft} onClick={() => setDraft(null)}>{t("common.cancel")}</button>
-        </div>
+        {inShell ? null : (
+          <div className="flex gap-2">
+            <button type="button" className="btn btn-accent" data-testid="schedules-save" disabled={!draft} onClick={() => setOpen(true)}>{t("common.save")}</button>
+            <button type="button" className="btn" data-testid="schedules-discard" disabled={!draft} onClick={() => setDraft(null)}>{t("common.cancel")}</button>
+          </div>
+        )}
       </section>
       <section className="card space-y-2 p-4" data-testid="schedules-run">
         <div><h3 className="font-semibold">{t("schedules.run_title")}</h3><p className="text-sm text-mute">{t("schedules.run_note")}</p></div>
