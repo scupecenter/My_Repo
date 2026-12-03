@@ -474,6 +474,7 @@ info:
     - 0.15.1414 (2026-12-01): FINAL-H4, the materials flow per item. Additive, no migration. `GET /warehouse/materials-flow` (BOQ, ordered, received, issued, returned, installed and the differences; derived, read only, null without the Warehouse register). Shown as the Flow tab of the Warehouse screen.
     - 0.15.1450 (2026-12-01): the expiry radar entries carry three optional per-source options, `enabled`, `recipients` (matrix, responsible or both) and `repeat_days` (0 = off), on `GET` and `PUT /settings/expiry-radar` (REN-1 step 1; migration 1450, mirror `db/sql/1450_expiry_radar_sources.sql`). A reminder goes only to people who already have access to the record, else the Matrix holders, else the System Admins. Five new sources are added off. A register may have more than one date field (the same register key in several rows, each field once) and `overdue_days` adds an optional notice after the date. Additive.
     - 0.15.3904 (2026-12-02): a `lookup` register column (migration 3904, mirror `db/sql/3904_register_lookup_column.sql`). Additive. `RegisterColumnType` gains `lookup`; create and patch take `lookup` (`RegisterColumnLookup`: `link_field`, a declared link of the register, and `source_field`, a column of the register that link points to) and `RegisterColumn.lookup` returns it. The column shows that value of the linked record. It is read when the record is read and never stored, so it is current in the record, the list, the export, the saved views, the filter and the list search (`q`). The reader needs the view right of the linked register in the record's region, otherwise the value is empty. People cannot type it (derived). Not covered: the global search (it reads the stored values) and a sort by the column (the register list has no column sort). No new table, no permission change.
+    - 0.15.4091 (2026-12-03): the lookup column joins global search and the register list sort (stacked on 0.15.3904; no migration). The `/search` registers group matches a record by the resolved value of its lookup columns, read live and never stored, with the target register view right and region rule applied. `GET /registers/{key}/records` accepts `sort=<field>` (`-` for descending) for any active field of the register; a lookup column sorts by its resolved value; the cursor carries the sort key when a sort is given. No permission or security change.
 
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
@@ -17675,6 +17676,10 @@ paths:
         description: Default false = the latest version of each logical record.
         schema: {type: boolean}
       - $ref: '#/components/parameters/SiteSearch'
+      - name: sort
+        in: query
+        description: '0.15.4091: sort by an active field of the register (a lookup column sorts by its resolved value) or created_at; prefix - for descending. Default: creation order. With a sort the cursor carries (sort key, created_at, id).'
+        schema: {type: string}
       - {$ref: '#/components/parameters/Limit'}
       - {$ref: '#/components/parameters/Cursor'}
       responses:
