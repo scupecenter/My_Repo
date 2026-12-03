@@ -752,6 +752,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/site-master/sites/:siteId/sources'],
   ['post', '/sites/:id/admin-edits'],
   ['get', '/sites/:id/admin-edits'],
+  ['get', '/sites/:id/pending-changes'],
   ['get', '/settings/sla-rules'],
   // Contract 0.15.85: the SLA status of every task and the explicit "no SLA" choice.
   ['get', '/settings/sla-tasks'],
