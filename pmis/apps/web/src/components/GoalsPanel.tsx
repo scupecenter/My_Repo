@@ -14,7 +14,7 @@ const TONE: Record<GoalProgress["status"], string> = {
 };
 
 /**
- * Dashboard card "Goals" (contract 0.15.160; 0.15.1990 for the automatic target, DAY1-44): every active goal with its automatic progress, the share of
+ * Dashboard card "Goals" (contract 0.15.160; 0.15.1637 for the automatic target, DAY1-44): every active goal with its automatic progress, the share of
  * the period that has passed (the tick) and a status. The target is derived from the sites in the scope of the goal unless the exceptional manual
  * override of the target policy is on (target_source says which; the number carries a hover hint). Each goal links to the sites list it counts
  * (region filter), and the card links to Settings, Screens, Goals for an administrator.

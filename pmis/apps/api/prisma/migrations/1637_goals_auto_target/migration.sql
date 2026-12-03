@@ -1,5 +1,5 @@
--- 1990_goals_auto_target: the target number of a goal is fully automatic (DAY1-44, approved 2026-11-27 20:28). Contract 0.15.1990.
--- Mirror: db/sql/1990_goals_auto_target.sql (kept identical to prisma/migrations/1990_goals_auto_target/migration.sql).
+-- 1637_goals_auto_target: the target number of a goal is fully automatic (DAY1-44, approved 2026-11-27 20:28). Contract 0.15.1637.
+-- Mirror: db/sql/1637_goals_auto_target.sql (kept identical to prisma/migrations/1637_goals_auto_target/migration.sql).
 --
 --   A goal used to type its target N by hand. Now the target is the number of sites in the goal's scope (active, not cancelled, in the region of
 --   the goal, or in all regions), counted as the caller, so the same row-level security limits the figure as limits the progress. A typed number
@@ -19,7 +19,7 @@ BEGIN
            WHERE coalesce((e ->> 'active')::boolean, true) LOOP
     d0 := date_trunc(g ->> 'period', today)::date;
     d1 := (d0 + CASE g ->> 'period' WHEN 'month' THEN interval '1 month' WHEN 'quarter' THEN interval '3 months' ELSE interval '1 year' END)::date - 1;
-    -- 1990 (DAY1-44): the automatic target is every site that could reach the milestone in the scope of the goal.
+    -- 1637 (DAY1-44): the automatic target is every site that could reach the milestone in the scope of the goal.
     SELECT count(*) INTO derived
       FROM public.sites s
       WHERE s.is_active AND s.overall_status <> 'cancelled'
@@ -74,7 +74,7 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(cat -> 'metrics') m WHERE m ->> 'code' = g ->> 'metric') THEN errs := errs || public.reg_err_item('/goals/' || i || '/metric', 'unknown_metric', 'Not a milestone task.'); END IF;
     IF g ? 'region_id' AND jsonb_typeof(g -> 'region_id') <> 'null' AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(cat -> 'regions') r WHERE r ->> 'id' = g ->> 'region_id') THEN errs := errs || public.reg_err_item('/goals/' || i || '/region_id', 'unknown_region', 'Not a region.'); END IF;
     IF coalesce(g ->> 'period', '') NOT IN ('month', 'quarter', 'year') THEN errs := errs || public.reg_err_item('/goals/' || i || '/period', 'invalid', 'month, quarter or year.'); END IF;
-    -- 1990 (DAY1-44): the target may stay empty (fully automatic); a typed one is the exceptional manual override and is checked as before.
+    -- 1637 (DAY1-44): the target may stay empty (fully automatic); a typed one is the exceptional manual override and is checked as before.
     IF g ? 'target' AND jsonb_typeof(g -> 'target') IS DISTINCT FROM 'null'
        AND (jsonb_typeof(g -> 'target') IS DISTINCT FROM 'number' OR (g ->> 'target')::numeric < 1 OR (g ->> 'target')::numeric > 100000 OR (g ->> 'target')::numeric <> trunc((g ->> 'target')::numeric))
     THEN errs := errs || public.reg_err_item('/goals/' || i || '/target', 'invalid', 'A whole number from 1 to 100000, or empty for the automatic target.'); END IF;

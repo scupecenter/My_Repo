@@ -26,7 +26,7 @@ export function goalId(name: string, taken: string[]): string {
 }
 
 /**
- * Settings, Screens, Goals (contract 0.15.160; 0.15.1990 for the automatic target, DAY1-44): each goal counts the sites that reach a milestone task
+ * Settings, Screens, Goals (contract 0.15.160; 0.15.1637 for the automatic target, DAY1-44): each goal counts the sites that reach a milestone task
  * (in a region, or in all) during the current month, quarter or year. The progress is counted by the system and shown in the Dashboard card Goals;
  * nobody types it. The target number is derived from the sites in the scope of the goal; a typed number is the exceptional manual override and counts
  * only while Settings > Dashboard target policy has the manual override on (off by default, a written reason, audited). Needs admin.settings edit and
@@ -64,7 +64,7 @@ export function GoalsSettings() {
         active: true,
       },
     ]);
-  // 0.15.1990 (DAY1-44): the target may stay empty (derived from the sites in scope); a typed one is the exceptional manual override.
+  // 0.15.1637 (DAY1-44): the target may stay empty (derived from the sites in scope); a typed one is the exceptional manual override.
   const invalid = rows.some(
     (g) => g.name_en.trim() === "" || (g.target != null && (!Number.isInteger(g.target) || g.target < 1 || g.target > 100000)),
   );

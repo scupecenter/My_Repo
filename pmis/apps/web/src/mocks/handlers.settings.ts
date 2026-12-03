@@ -594,7 +594,7 @@ type MockGoal = { id: string; name_en: string; name_ar?: string | null; metric: 
 let goalsState = { version: 0, goals: [] as MockGoal[], updated_at: null as string | null, updated_by: null as null | { id: string; display_name: string } };
 const goalsView = () => ({ ...goalsState, catalogue: GOALS_CATALOGUE });
 const goalsProgress = () => goalsState.goals.filter((g) => g.active !== false).map((g) => {
-  // 0.15.1990 (DAY1-44): the demo derivation stands in for the sites in scope; a typed target counts only while the target policy override is on.
+  // 0.15.1637 (DAY1-44): the demo derivation stands in for the sites in scope; a typed target counts only while the target policy override is on.
   const derived_target = 12;
   const manual = targetPolicy.manual_override && typeof g.target === 'number';
   const target = manual ? (g.target as number) : derived_target;

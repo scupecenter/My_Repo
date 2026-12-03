@@ -6,7 +6,7 @@ import { team, type Team } from "./reg-helpers";
 import { plainAdmin } from "./wf-helpers";
 
 /**
- * Goals with automatic progress (contract 0.15.160, migration 0260; 0.15.1990 / migration 1990 for the automatic target, DAY1-44). Reads need
+ * Goals with automatic progress (contract 0.15.160, migration 0260; 0.15.1637 / migration 1637 for the automatic target, DAY1-44). Reads need
  * dashboard.view; the write needs admin.settings edit for all regions, a reason and If-Match, and is audited. The database checks the rules again
  * (known milestone task, known region, period, whole target when one is typed, unique id). The target is derived from the sites in scope unless the
  * target policy manual override is on; a goal may leave the target empty.

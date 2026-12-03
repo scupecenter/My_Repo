@@ -8,7 +8,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
-    - 0.15.1990 (2026-12-03): DAY1-44 (approved 2026-11-27), the target number of a goal is fully automatic (migration 1990, mirror `db/sql/1990_goals_auto_target.sql`). Additive. A goal's target is derived from the sites in its scope (active, not cancelled, in the goal's region or in all), counted as the caller; a typed `target` is the exceptional manual override and counts only while the target policy `manual_override` of Settings > Dashboard is on (0.15.367: off by default, a written reason, audited). `GoalProgress` gains `derived_target` and `target_source`, `percent` can be null and `status` gains `no_sites` (a scope without sites). `GoalInput.target` may be null. No new endpoint, table, grant or permission.
+    - 0.15.1637 (2026-12-03): DAY1-44, the target number of a goal is fully automatic (migration 1637, mirror `db/sql/1637_goals_auto_target.sql`). Additive. A goal's target is derived from the sites in its scope (active, not cancelled, in the goal's region or in all), counted as the caller; a typed `target` is the exceptional manual override and counts only while the target policy `manual_override` of Settings > Dashboard is on (0.15.367: off by default, a written reason, audited). `GoalProgress` gains `derived_target` and `target_source`, `percent` can be null and `status` gains `no_sites` (a scope without sites). `GoalInput.target` may be null. No new endpoint, table, grant or permission.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     ## Conventions
@@ -16685,7 +16685,7 @@ paths:
       summary: Save the goals (reason, If-Match, audited, versioned)
       description: |
         0.15.160. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). The body replaces the whole list.
-        0.15.1990 (DAY1-44): `target` may stay null (fully automatic); a typed number is the exceptional manual override and is still checked (a whole number from 1 to 100000).
+        0.15.1637 (DAY1-44): `target` may stay null (fully automatic); a typed number is the exceptional manual override and is still checked (a whole number from 1 to 100000).
         Field errors (422 `validation_failed`): `unknown_key`, `invalid`, `duplicate`, `unknown_metric`, `unknown_region`, `too_many`. One audit row per save.
       x-db-path: admin_save_goals
       parameters:
@@ -16715,10 +16715,10 @@ paths:
     get:
       tags: [dashboard]
       operationId: getGoalsProgress
-      summary: Progress of every active goal (0.15.160; automatic target 0.15.1990)
+      summary: Progress of every active goal (0.15.160; automatic target 0.15.1637)
       description: |
         0.15.160. Counted from approved milestone tasks (actual date in the period; active, not cancelled sites; distinct sites), as the caller: row-level security limits the sites to the regions the caller may read.
-        0.15.1990 (DAY1-44): the target in force is derived from the sites in the scope of the goal unless the target policy `manual_override` is on and the goal types a number; `target_source` says which and `derived_target` is always the automatic figure.
+        0.15.1637 (DAY1-44): the target in force is derived from the sites in the scope of the goal unless the target policy `manual_override` is on and the goal types a number; `target_source` says which and `derived_target` is always the automatic figure.
         `status`: achieved (100% or more), on_track (at or above the share of the period that has passed), at_risk (within 15 points below), behind, no_sites (the scope holds no site; `percent` is null). Needs `dashboard.view`.
       responses:
         '200':
@@ -35408,7 +35408,7 @@ components:
         metric: { type: string, description: 'A milestone task code of the catalogue.' }
         region_id: { type: [integer, 'null'], minimum: 1, maximum: 99, description: 'null = all regions.' }
         period: { type: string, enum: [month, quarter, year] }
-        target: { type: [integer, 'null'], minimum: 1, maximum: 100000, description: '0.15.1990 (DAY1-44). The exceptional manual target, in force only while the target policy manual_override is on; null or absent = the target is derived automatically from the sites in scope.' }
+        target: { type: [integer, 'null'], minimum: 1, maximum: 100000, description: '0.15.1637 (DAY1-44). The exceptional manual target, in force only while the target policy manual_override is on; null or absent = the target is derived automatically from the sites in scope.' }
         active: { type: boolean }
     GoalsInput:
       type: object
@@ -35463,9 +35463,9 @@ components:
         period: { type: string, enum: [month, quarter, year] }
         period_start: { type: string, format: date }
         period_end: { type: string, format: date }
-        target: { type: integer, description: 'The target in force: the derived one, or the typed one while the manual override is on (0.15.1990).' }
-        derived_target: { type: integer, description: '0.15.1990 (DAY1-44). The automatic target: the sites in the scope of the goal (active, not cancelled, in the region or in all), counted as the caller.' }
-        target_source: { type: string, enum: [derived, manual], description: '0.15.1990: which target is in force.' }
+        target: { type: integer, description: 'The target in force: the derived one, or the typed one while the manual override is on (0.15.1637).' }
+        derived_target: { type: integer, description: '0.15.1637 (DAY1-44). The automatic target: the sites in the scope of the goal (active, not cancelled, in the region or in all), counted as the caller.' }
+        target_source: { type: string, enum: [derived, manual], description: '0.15.1637: which target is in force.' }
         actual: { type: integer }
         percent: { type: [number, 'null'], description: 'Null when the target in force is zero (a scope without sites).' }
         expected_percent: { type: number }

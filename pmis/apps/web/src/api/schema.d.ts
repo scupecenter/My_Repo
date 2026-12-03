@@ -10818,6 +10818,7 @@ export interface paths {
         /**
          * Save the goals (reason, If-Match, audited, versioned)
          * @description 0.15.160. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). The body replaces the whole list.
+         *     0.15.1637 (DAY1-44): `target` may stay null (fully automatic); a typed number is the exceptional manual override and is still checked (a whole number from 1 to 100000).
          *     Field errors (422 `validation_failed`): `unknown_key`, `invalid`, `duplicate`, `unknown_metric`, `unknown_region`, `too_many`. One audit row per save.
          */
         put: operations["setGoals"];
@@ -10836,9 +10837,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Progress of every active goal (0.15.160)
+         * Progress of every active goal (0.15.160; automatic target 0.15.1637)
          * @description 0.15.160. Counted from approved milestone tasks (actual date in the period; active, not cancelled sites; distinct sites), as the caller: row-level security limits the sites to the regions the caller may read.
-         *     `status`: achieved (100% or more), on_track (at or above the share of the period that has passed), at_risk (within 15 points below), behind. Needs `dashboard.view`.
+         *     0.15.1637 (DAY1-44): the target in force is derived from the sites in the scope of the goal unless the target policy `manual_override` is on and the goal types a number; `target_source` says which and `derived_target` is always the automatic figure.
+         *     `status`: achieved (100% or more), on_track (at or above the share of the period that has passed), at_risk (within 15 points below), behind, no_sites (the scope holds no site; `percent` is null). Needs `dashboard.view`.
          */
         get: operations["getGoalsProgress"];
         put?: never;
@@ -26437,7 +26439,7 @@ export interface components {
             region_id?: number | null;
             /** @enum {string} */
             period: "month" | "quarter" | "year";
-            /** @description 0.15.1990 (DAY1-44). The exceptional manual target, in force only while the target policy manual_override is on; null or absent = the target is derived automatically from the sites in scope. */
+            /** @description 0.15.1637 (DAY1-44). The exceptional manual target, in force only while the target policy manual_override is on; null or absent = the target is derived automatically from the sites in scope. */
             target?: number | null;
             active?: boolean;
         };
@@ -26480,11 +26482,14 @@ export interface components {
             period_start: string;
             /** Format: date */
             period_end: string;
-            /** @description The target in force: the derived one, or the typed one while the manual override is on (0.15.1990). */
+            /** @description The target in force: the derived one, or the typed one while the manual override is on (0.15.1637). */
             target: number;
-            /** @description 0.15.1990 (DAY1-44). The automatic target: the sites in the scope of the goal (active, not cancelled, in the region or in all), counted as the caller. */
+            /** @description 0.15.1637 (DAY1-44). The automatic target: the sites in the scope of the goal (active, not cancelled, in the region or in all), counted as the caller. */
             derived_target: number;
-            /** @description 0.15.1990: which target is in force. */
+            /**
+             * @description 0.15.1637: which target is in force.
+             * @enum {string}
+             */
             target_source: "derived" | "manual";
             actual: number;
             /** @description Null when the target in force is zero (a scope without sites). */

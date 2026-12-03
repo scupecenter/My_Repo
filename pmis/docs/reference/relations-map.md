@@ -337,4 +337,4 @@ Access requests: `access_requests` rows are written and read only by three datab
 
 
 
-**Goals automatic target (1990, DAY1-44).** A goal's target number is derived from the sites in its scope (`goals_progress()`, as the caller, so the region and row rules apply); the exceptional typed number counts only while the target policy `manual_override` (0524) is on. Spec: `docs/specs/goals-auto-target.md`.
+**Goals automatic target (1637, DAY1-44).** A goal's target number is derived from the sites in its scope (`goals_progress()`, as the caller, so the region and row rules apply); the exceptional typed number counts only while the target policy `manual_override` (0524) is on. Spec: `docs/specs/goals-auto-target.md`.

@@ -1,6 +1,6 @@
-# Goals: the target number is fully automatic (DAY1-44, 0.15.1990, migration 1990)
+# Goals: the target number is fully automatic (DAY1-44, 0.15.1637, migration 1637)
 
-Approved 2026-11-27 20:28 (WhatsApp): the dashboard target number is never typed; it is computed. An exceptional manual override stays possible, is
+The dashboard target number is never typed; it is computed. An exceptional manual override stays possible, is
 locked by default and is enabled in Settings with a written reason. Builds on 0251 (goals with automatic progress, PR #272) and 0524 (the target
 policy `dashboard.target_policy.manual_override`, off by default, reason and audit, PR #465).
 
