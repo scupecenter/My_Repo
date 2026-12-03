@@ -11,8 +11,8 @@ DECLARE
   def text;
   seed_marker text := '"panel": {';
   seed_add text := '"format": {"digits": "latn", "date_style": "medium"}, ';
-  list_marker text := '''panel'', ''data_hub''';
-  list_add text := '''panel'', ''data_hub'', ''format''';
+  list_marker text := '''panel'', ''data_hub'', ''map''';
+  list_add text := '''panel'', ''data_hub'', ''map'', ''format''';
   block_marker text := '  s := p_sections -> ''panel'';';
   block_add text := $blk$  s := p_sections -> 'format';
   IF s IS NOT NULL THEN
