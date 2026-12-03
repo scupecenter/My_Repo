@@ -10,7 +10,7 @@
 --   my_alert_rules_run()   called by the daily job: for every enabled rule of an active person, one in-app notification (kind alert_rule) for every CURRENT record
 --                          the person created or that is pinned to the person (ball in court), in one of the watched states and idle for at least the days.
 --                          The rule only ever sees the person's own records, so no record the person may not see is named.
--- No permission, no role grant and no existing function is changed. The daily job step is added in jobs.service.
+-- RLS is enabled and forced on both tables (owner-only SELECT policy); the grants on users, register_records and register_definitions are column grants. No permission key, no role, no existing function is changed. The daily job step is added in jobs.service.
 
 CREATE TABLE IF NOT EXISTS public.user_alert_rules (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -138,9 +138,24 @@ END $$;
 ALTER TABLE public.user_alert_rules OWNER TO pmis_definer;
 ALTER TABLE public.user_alert_rule_fires OWNER TO pmis_definer;
 REVOKE ALL ON public.user_alert_rules, public.user_alert_rule_fires FROM PUBLIC;
+-- Row security, deny by default (RULE-59 least privilege): RLS is enabled and FORCED on both tables. The only policy is owner-only SELECT (a person sees only their own rules,
+-- and the fires of their own rules). There is no insert, update or delete policy: only the definer functions above (BYPASSRLS owner, the pattern of 254 and 1181) write.
+-- pmis_app has no grant on either table (REVOKEd below), so the policy is a second lock, not the only one.
+ALTER TABLE public.user_alert_rules ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.user_alert_rules FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.user_alert_rule_fires ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.user_alert_rule_fires FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS rls_owner_select ON public.user_alert_rules;
+CREATE POLICY rls_owner_select ON public.user_alert_rules FOR SELECT USING (user_id = public.app_actor());
+DROP POLICY IF EXISTS rls_owner_select ON public.user_alert_rule_fires;
+CREATE POLICY rls_owner_select ON public.user_alert_rule_fires FOR SELECT USING (EXISTS (SELECT 1 FROM public.user_alert_rules r WHERE r.id = rule_id AND r.user_id = public.app_actor()));
 GRANT SELECT, INSERT, UPDATE ON public.user_alert_rules TO pmis_definer;
 GRANT SELECT, INSERT ON public.user_alert_rule_fires TO pmis_definer;
-GRANT SELECT ON public.users, public.register_records, public.register_definitions TO pmis_definer;
+-- Least privilege: the functions read only these columns of other people's tables (column grants, not the whole table). users: the owner's status, locale and break-glass flag.
+-- register_records: the columns of the rule match. register_definitions: the key and module. Nothing else of these tables is reachable through this feature.
+GRANT SELECT (id, status, deleted_at, is_break_glass, locale) ON public.users TO pmis_definer;
+GRANT SELECT (id, register_key, state, data, entity_id, created_by, ball_in_court_user_id, updated_at, is_current) ON public.register_records TO pmis_definer;
+GRANT SELECT (register_key, module_key) ON public.register_definitions TO pmis_definer;
 GRANT INSERT ON public.notifications TO pmis_definer;
 
 DO $$
