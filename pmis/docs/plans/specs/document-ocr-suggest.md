@@ -20,7 +20,7 @@ of a scanned document should offer the document number and date instead of a per
 - A file the caller cannot see is a 404 (same as download). No audit row: a read that stores nothing.
 - No new table, migration, permission key, grant or role change. The OCR itself stays as ENG-14 ships it (off by default,
   `documents.ocr` setting); this only reads what the index already holds, so it also serves plain indexed PDF/DOCX text.
-- Web wiring (an offer button on the record form's scan and date columns) is a follow-up; the API carries everything it needs.
+- Web: every current file line of a document slot (record Documents section, task slots) has a "Suggest number and date" button (`DocMetaSuggest.tsx`, in `DocSlots.tsx`). It lists the candidates with the names of the register's scan and date columns; each value is a button that copies it for the person to paste into the column. Nothing is filled by the screen either. EN/AR strings under `docMeta`.
 
-Validated: `apps/api/test/doc-meta-suggest.test.ts` (pure): labelled English and Arabic reads, Arabic-Indic digits, month names
+Validated: `apps/web/src/components/DocMetaSuggest.test.tsx` (offer, columns, no text, error) and `apps/api/test/doc-meta-suggest.test.ts` (pure): labelled English and Arabic reads, Arabic-Indic digits, month names
 in both languages, day-first dates and two-digit years, candidate caps, impossible dates refused, a date never read as a number.

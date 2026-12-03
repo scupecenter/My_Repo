@@ -5382,6 +5382,18 @@
     "proposed": "Proposal {{id}} created in Change Control. Submit it there for L2 approval.",
     "propose_failed": "The proposal could not be created."
   },
+  "docMeta": {
+    "button": "Suggest number and date",
+    "hint": "Reads the indexed or scanned text of this file and offers a document number and date. Nothing is saved: copy a value into the column.",
+    "number": "Number",
+    "date": "Date",
+    "labelled": "Read next to a label in the document",
+    "guessed": "A guess from the text",
+    "copied": "copied",
+    "none": "No readable text for this file yet.",
+    "nothing": "No number or date found.",
+    "error": "The suggestion could not be read."
+  },
   "recDocs": {
     "global": "A record that is not tied to a site has no document slots.",
     "error": "The documents of this record could not be loaded.",
