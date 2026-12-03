@@ -560,7 +560,8 @@ export class SitesService {
     const nodes = await this.pipeline(site);
     const counts = await this.db.tx.$queryRaw<{ open_snags: bigint; open_issues: bigint; documents_missing: bigint }[]>(Prisma.sql`
       SELECT (SELECT count(*) FROM snags WHERE site_id = ${site.id}::uuid AND status IN ('open', 'fix_uploaded', 'in_review')) AS open_snags,
-        (SELECT count(*) FROM issues WHERE site_id = ${site.id}::uuid AND status IN ('open', 'in_progress')) AS open_issues,
+        (SELECT count(*) FROM register_records rr WHERE rr.register_key = 'issues' AND rr.site_id = ${site.id}::uuid AND rr.state = 'approved' AND rr.is_current AND rr.voided_at IS NULL
+          AND public.p4a_status(rr.data ->> 'issue_status') IN ('open', 'in_progress')) AS open_issues,
         (SELECT count(*) FROM document_slots ds JOIN document_types dt ON dt.id = ds.doc_type_id
            WHERE ds.site_id = ${site.id}::uuid AND ds.status = 'missing' AND dt.is_mandatory) AS documents_missing`);
     const cluster = site.cluster_id ? await this.clusterProgress(String(site.cluster_id), String(site.cluster_code)) : null;
