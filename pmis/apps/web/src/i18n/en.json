@@ -603,6 +603,7 @@
     "id": "Employee ID"
   },
   "myWork": {
+    "load_more": "Show more",
     "title": "My Work",
     "hello": "Hello {{name}}. Your tasks, newest first.",
     "late": "Late",

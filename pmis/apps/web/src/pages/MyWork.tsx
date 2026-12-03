@@ -162,6 +162,7 @@ export function MyWork() {
                     <span className="chip border border-line" data-testid={`my-work-count-${id}`}>{slaPick ? items.length : (qs[id].data?.counts?.filtered ?? items.length)}</span>
                     <GroupSummary testid={`my-work-summary-${id}`} group={t(`myWork.${id}`)} segments={segments} active={slaPick} onPick={(k) => setParams({ sla: k ?? '' })} show={tbl.display.groupbar} /></h2>
                   {items.length ? <div role="list">{items.map((x) => <Row key={x.id} task={x} n={++n} tbl={tbl} onOpen={setOpen} />)}</div> : <p className="p-3 text-center text-sm text-mute">{t('myWork.nothing')}</p>}
+                  {qs[id].hasNextPage && <div className="p-2 text-center"><button type="button" className="btn" data-testid={`my-work-more-${id}`} disabled={qs[id].isFetchingNextPage} onClick={() => void qs[id].fetchNextPage()}>{t('myWork.load_more')}</button></div>}
                 </section>
               </Fragment>
             );
