@@ -150,8 +150,6 @@ export const REAL_API_AUTH_USERS = [
   // Migration 1840: hourly rate per role
   ['get', '/settings/finance-rates'],
   ['put', '/settings/finance-rates'],
-  ['get', '/settings/dashboard/index-texts'],
-  ['put', '/settings/dashboard/index-texts'],
   // Migration 0592: custom registers (apps/api: custom-registers)
   ['get', '/custom-registers'],
   ['post', '/custom-registers'],
@@ -843,6 +841,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/dashboard/flow'],
   ['get', '/settings/dashboard/flow'],
   ['put', '/settings/dashboard/flow'],
+  ['get', '/settings/dashboard/index-texts'],
+  ['put', '/settings/dashboard/index-texts'],
   ['get', '/settings/change-log'],
   ['get', '/settings/goals'],
   ['put', '/settings/goals'],
