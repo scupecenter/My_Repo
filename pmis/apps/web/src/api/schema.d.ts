@@ -4779,7 +4779,7 @@ export interface paths {
         };
         /**
          * Health for an external monitor (no session; words only)
-         * @description For a monitor outside GSDN Workspace (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.
+         * @description For a monitor outside GSDN Workspace (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours, the document store not writable, or the database behind the code's migration level); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.
          */
         get: operations["getHealth"];
         put?: never;
@@ -22278,6 +22278,16 @@ export interface components {
             updated_by?: components["schemas"]["UserRef"] | null;
         };
         FinanceBudgetReportLine: {
+            /** @description 0.15.594. Site lines only: the approved share of the milestone-counting tasks of the site (the site map rule); null for a contractor line or a site without such tasks. */
+            progress_pct: number | null;
+            /** @description 0.15.594. Earned value = planned x progress. null when progress is null. */
+            ev: number | null;
+            /** @description 0.15.594. Cost performance index = earned value / actual cost; null while nothing is spent or progress is unknown. */
+            cpi: number | null;
+            /** @description 0.15.594. Estimate at completion = planned / CPI; null when CPI is null or zero. */
+            eac: number | null;
+            /** @description 0.15.594. Variance at completion = planned minus EAC. */
+            vac: number | null;
             /** @enum {string} */
             scope: "site" | "party";
             /** Format: uuid */
@@ -28610,6 +28620,21 @@ export interface components {
             checks: {
                 /** @enum {string} */
                 database: "ok" | "down";
+                /**
+                 * @description The migration level the installer recorded in the database against the newest migration shipped with the code. `unmanaged`: no level recorded (a development database).
+                 * @enum {string}
+                 */
+                migrations: "ok" | "behind" | "unmanaged" | "unknown";
+                /**
+                 * @description The document store is writable (local disk) or the bucket answers (S3).
+                 * @enum {string}
+                 */
+                storage: "ok" | "failing" | "unknown";
+                /**
+                 * @description A Chromium binary for the PDF engine was found. `missing` is not a fault: the engine is optional.
+                 * @enum {string}
+                 */
+                pdf: "ok" | "missing" | "unknown";
                 /** @enum {string} */
                 mail: "ok" | "disabled" | "unverified" | "failing" | "unknown";
                 /** @enum {string} */
