@@ -32,3 +32,15 @@ describe('field_save and list_value_save (4820)', () => {
     await expect(asNobody(`SELECT list_value_save('field:00000000-0000-4000-8000-000000000001', NULL, '{}'::jsonb, 'r', NULL)`)).rejects.toBeTruthy();
   });
 });
+
+describe('register field doors (4825)', () => {
+  it('refuse a call without an actor and a permission key in the patch', async () => {
+    const asNobody = async (sql: string) => {
+      await db.query('BEGIN');
+      try { await db.query(sql); } finally { await db.query('ROLLBACK'); }
+    };
+    await expect(asNobody(`SELECT register_field_save('hlc', 'x', true, '{}'::jsonb, 'r', NULL, false)`)).rejects.toBeTruthy();
+    await expect(asNobody(`SELECT register_field_delete('hlc', 'x', 'r', NULL)`)).rejects.toBeTruthy();
+    await expect(asNobody(`SELECT register_fields_order('hlc', ARRAY['x'], 'r')`)).rejects.toBeTruthy();
+  });
+});
