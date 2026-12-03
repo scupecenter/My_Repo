@@ -25,6 +25,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Money in the field tile (B4) | `apps/api/prisma/migrations/0816_finance_hub_outstanding`, `apps/web/src/pages/FinanceHub.tsx` | Finance hub tile of open advances per custodian and site; rows are exactly what the register screen shows the caller, each amount follows `fin_amounts_visible()` (null when hidden); widget `outstanding` in Settings > Screens > Finance hub. Read only; no permission change. |
 |---|---|---|
 | Absence warns at assignment (TRG-PROP-5) | `apps/api/prisma/migrations/4120_absence_assignment_warnings` | `ui.features.assignment_warnings.absence` (off): `GET /absences/assignment-warning` warns when a task cover, a daily plan row or a car booking picks a person absent on those days; advisory only, names only readable absences. |
+| Register error-state tests | `apps/web/src/pages/registerErrorStates.test.tsx` | Backfill: list retry, definitions failure, record-page miss, save failure keeps data, stale-version edit. Web tests only. |
 | Data model | `apps/api/prisma/schema.prisma` | Prisma schema (141 models and 34 enums on 2026-11-28) |
 | Migrations | `apps/api/prisma/migrations/0001`–`0023` | 0001 init to 0023 CW/TE/O&M views. Each mirrors a file in `db/sql/` where one exists; keep both copies identical. |
 | Row-level security, identity writes | `db/sql/002`–`008` | Region RLS, config write checks, `idm_*` functions. Read ADR 0003 before touching them. |
