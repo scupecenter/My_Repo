@@ -64,7 +64,7 @@ function RelatedPicker({ onPick }: { onPick: (r: RelatedPick | null) => void }) 
           </select>
           {register && (
             <>
-              <input className="input mt-2 font-normal" data-testid="new-message-related-q" placeholder={t('messages.related_search')} value={q} onChange={(e) => setQ(e.target.value)} />
+              <input className="input mt-2 font-normal" data-testid="new-message-related-q" aria-label={t('messages.related_search')} placeholder={t('messages.related_search')} value={q} onChange={(e) => setQ(e.target.value)} />
               <select key={`${register}:${q}`} className="input mt-2 font-normal" data-testid="new-message-related-record" defaultValue=""
                 onChange={(e) => onPick(e.target.value ? { kind: 'record', id: e.target.value } : null)}>
                 <option value="">{t('messages.related_choose_record')}</option>
