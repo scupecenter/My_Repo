@@ -39,7 +39,7 @@ export function RecycleBinScreen() {
         <button type="button" className="btn ms-auto" onClick={() => setEditDays(String(d.retention_days))} data-testid="rb-edit-retention">{t('recycleBin.edit_retention')}</button>
       </div>
       {items.length === 0 ? <p className="text-sm text-mute" data-testid="rb-none">{t('recycleBin.none')}</p> : (
-        <table className="w-full text-sm" data-testid="rb-table">
+        <div className="overflow-x-auto"><table className="w-full text-sm" data-testid="rb-table">
           <thead><tr className="text-mute"><th className="text-start">{t('recycleBin.record')}</th><th className="text-start">{t('recycleBin.voided')}</th><th className="text-start">{t('recycleBin.reason')}</th><th className="text-start">{t('recycleBin.until')}</th><th /></tr></thead>
           <tbody>
             {items.map((i) => (
@@ -55,7 +55,7 @@ export function RecycleBinScreen() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       )}
       <p className="text-xs text-mute"><Link className="link" to="/audit">{t('recycleBin.audit_link')}</Link></p>
       <FormDialog open={!!target} onClose={() => setTarget(null)} title={t('recycleBin.restore_title', { label: target?.label ?? '' })} testid="rb-restore-dialog"
