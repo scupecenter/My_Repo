@@ -6473,6 +6473,7 @@
     "review_forbidden": "طابور المراجعة لمن يديرون ربط الاستيراد.",
     "review_kind": "النوع",
     "review_names": "الأسماء، اسم في كل سطر",
+    "source_learned": "مُتعلَّم",
     "review_stage": "أضف إلى الطابور",
     "review_staged": "أُضيف {{staged}}، معروف {{known}}، ينتظر {{waiting}}.",
     "review_done": "قُبل {{accepted}}، رُفض {{rejected}}، في تعارض {{conflicts}}، لم يُحسم {{failed}}.",

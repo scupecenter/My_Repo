@@ -53,6 +53,11 @@ describe('data intake review queue', () => {
     const row = (await q<{ status: string; target_id: string; decided_by: string }>(db, `SELECT status, target_id, decided_by FROM intake_staged WHERE id = $1`, [byValue(writtenSame).id]))[0]!;
     expect(row).toMatchObject({ status: 'accepted', target_id: site.id });
     expect((await q<{ r: { status: string; target_id: string } }>(db, `SELECT entity_alias_resolve('site', $1) AS r`, [writtenSame]))[0]!.r).toMatchObject({ status: 'mapped', target_id: site.id });
+    // DI-4 (migration 4158): the accepted name is kept as a learned alias; staged again it is known at once
+    const learned = await admin.api.call('get', '/import-aliases?kind=site');
+    expect(learned.body.items.find((x: { target: string }) => x.target === site.code)).toMatchObject({ source: 'learned' });
+    const again = await admin.api.call('post', '/import-intake/stage', { kind: 'site', values: [writtenSame] });
+    expect(again.body).toMatchObject({ staged: 0, already_known: 1 });
     expect(await q(db, `SELECT 1 FROM audit_log WHERE action = 'intake.accept' AND entity_id = $1`, [byValue(writtenSame).id])).toHaveLength(1);
     expect((await q<{ name: string }>(db, `SELECT name FROM sites WHERE id = $1`, [site.id]))[0]!.name).toBe(`Hilltop Relay ${tag}`);
 
