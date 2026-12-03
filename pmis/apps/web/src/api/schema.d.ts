@@ -17822,6 +17822,7 @@ export interface components {
             width?: "narrow" | "medium" | "wide";
             /** @description Open the first row by itself. */
             open_first?: boolean;
+        };
         /** @description 0.15.851 (N-101): one pass of a posted warehouse document through the gate of its site. */
         GateLogEntry: {
             /** Format: uuid */
