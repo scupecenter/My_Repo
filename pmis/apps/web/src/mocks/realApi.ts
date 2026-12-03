@@ -813,6 +813,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/dashboard/progress-rag'],
   ['get', '/settings/dashboard/delay-risk'],
   ['put', '/settings/dashboard/delay-risk'],
+  ['get', '/settings/rag-thresholds'],
+  ['put', '/settings/rag-thresholds'],
   ['get', '/dashboard/delay-risk'],
   ['get', '/settings/integrations/outbound'],
   ['put', '/settings/integrations/outbound/enabled'],
