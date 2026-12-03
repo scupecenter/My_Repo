@@ -88,10 +88,24 @@ export function useDatePatch(siteId: string) {
     },
     onSuccess: (d) => qc.setQueryData(['task', d.id], d),
     onError: (_e, _v, ctx) => ctx?.rollback(),
-    onSettled: () => settleTask(qc, siteId),
+    onSettled: (_d, _e, v) => { settleTask(qc, siteId); void qc.invalidateQueries({ queryKey: ['task-field-changes', v.task.id] }); },
   });
 }
 export const useTaskSave = useDatePatch;
+
+/** R3-7 step 3: the three dates of a task changed inside the undo window, each with the value before (audit log). */
+export type TaskFieldChange = { field: string; old_value: unknown; new_value: unknown; at: string; expires_at: string };
+export const useTaskFieldChanges = (taskId: string) =>
+  useQuery({ queryKey: ['task-field-changes', taskId], retry: false, queryFn: () => api.get<{ window_minutes: number; items: TaskFieldChange[] }>(`/tasks/${taskId}/field-changes`) });
+/** R3-7 step 3: put the old value of ONE date back through the normal entry save (If-Match = task version). */
+export function useUndoTaskField(siteId: string) {
+  const qc = useQueryClient();
+  return useMutation<TaskDetail, ApiError, { task: TaskSummary; code: string }>({
+    mutationFn: ({ task, code }) => api.post(`/tasks/${task.id}/fields/${code}/undo`, { version: task.version }),
+    onSuccess: (d) => qc.setQueryData(['task', d.id], d),
+    onSettled: (_d, _e, v) => { settleTask(qc, siteId); void qc.invalidateQueries({ queryKey: ['task-field-changes', v.task.id] }); },
+  });
+}
 
 export type TaskOp = 'start' | 'submit' | 'review' | 'approve' | 'reject' | 'claim' | 'release';
 const NEXT: Record<TaskOp, Partial<TaskSummary>> = { start: { state: 'entry' }, submit: { state: 'in_review' }, review: { state: 'in_approval' }, approve: { state: 'approved' }, reject: { state: 'entry' }, claim: {}, release: {} };

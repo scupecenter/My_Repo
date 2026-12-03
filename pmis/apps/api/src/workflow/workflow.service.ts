@@ -55,6 +55,8 @@ const patchSchema = z
   })
   .strict()
   .refine((v) => Object.keys(v).length > 0, 'send at least one field');
+/** R3-7 step 3: the entry fields of a task that can be undone one by one (the three dates of the task drawer; the audit row of a save holds the values of the entry only after the change, so they are not undone). */
+const UNDO_TASK_FIELDS = ['planned_date', 'actual_start', 'actual_date'] as const;
 /** B12b choice 3 (contract 0.2.5, POST /tasks/{task_id}/act-on-behalf). */
 const actOnBehalfSchema = z
   .object({
@@ -269,6 +271,27 @@ export class WorkflowService {
     // after the save, so the rights, the state and the version are decided first; a refusal rolls the whole request back (the transaction of the request)
     await assertListParents(this.db, taskId, patch.values);
     return this.detail.get(auth, taskId);
+  }
+
+  // ------------------------------------------------------------------ R3-7 step 3: undo the last change of one entry field of a task
+  async fieldChanges(auth: AuthContext, taskId: string): Promise<{ window_minutes: number; items: { field: string; old_value: unknown; new_value: unknown; at: string; expires_at: string }[] }> {
+    await this.visible(auth, taskId);
+    const w = await this.db.tx.$queryRaw<{ m: number }[]>(Prisma.sql`SELECT (reg_field_undo_policy_json() ->> 'window_minutes')::int AS m`);
+    const r = await this.db.tx.$queryRaw<{ j: { field: string; old_value: unknown; new_value: unknown; at: string; expires_at: string }[] }[]>(Prisma.sql`SELECT task_field_last_changes(${taskId}::uuid) AS j`);
+    const ok = new Set<string>(UNDO_TASK_FIELDS);
+    return { window_minutes: w[0]?.m ?? 30, items: (r[0]?.j ?? []).filter((x) => ok.has(x.field)) };
+  }
+
+  /** The old value goes back through the normal entry save (`PATCH /tasks/{id}`: rights, state, date rules and the version check apply). */
+  async undoField(auth: AuthContext, taskId: string, code: string, ifMatch: string | undefined): Promise<TaskDetailDto> {
+    if (!(UNDO_TASK_FIELDS as readonly string[]).includes(code)) throw problems.validation([{ path: '/field', code: 'not_undoable', message: 'This field has no single value to put back.' }]);
+    const { items } = await this.fieldChanges(auth, taskId);
+    const last = items.find((x) => x.field === code);
+    if (!last) throw new ProblemException(409, 'invalid_transition', { detail: 'This field has no change inside the undo window to put back.' });
+    const cur = await this.db.tx.$queryRaw<{ v: unknown }[]>(Prisma.sql`SELECT to_jsonb(to_jsonb(t) ->> ${code}::text) AS v FROM task_instances t WHERE t.id = ${taskId}::uuid`);
+    if (JSON.stringify(cur[0]?.v ?? null) !== JSON.stringify(last.new_value ?? null)) throw new ProblemException(409, 'invalid_transition', { detail: 'The field was changed again after that change, so nothing was put back.' });
+    const old = last.old_value ?? null;
+    return this.saveEntry(auth, taskId, ifMatch, { [code]: old });
   }
 
   // ------------------------------------------------------------------ history and comments

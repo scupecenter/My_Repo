@@ -20,6 +20,9 @@ const REGIONS = [['Tripoli', 'طرابلس'], ['Middle', 'الوسطى'], ['WM',
 const TEMPLATES = [['TPL-SITE', 'Site tasks (dates and statuses)', 'مهام الموقع (التواريخ والحالات)']];
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const validDate = (s: unknown) => s === null || (typeof s === 'string' && ISO.test(s) && !Number.isNaN(Date.parse(s)));
+// R3-7 step 3: the last change of each date of a task (the audit log in the real API), inside a 30 minute window.
+const taskChanges = new Map<string, { field: string; old_value: unknown; new_value: unknown; at: number }>();
+const TASK_UNDO_MS = 30 * 60_000;
 const tagged = (t: MockTask) => HttpResponse.json(toDetail(t), { headers: { ETag: `"${t.version}"` } });
 const invalid = (path: string, code: string, title = 'Validation failed') => problem(422, code === 'invalid_date' ? 'validation_failed' : code, title, { errors: [{ path, code }] });
 
@@ -119,6 +122,31 @@ export const siteHandlers = [
     });
   }),
 
+  http.get(`${B}/tasks/:id/field-changes`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const t = find(params.id as string);
+    if (!t) return problem(404, 'not_found', 'Task not found');
+    const items = [...taskChanges.entries()].filter(([k, v]) => k.startsWith(`${t.id}:`) && Date.now() - v.at < TASK_UNDO_MS)
+      .map(([, v]) => ({ field: v.field, old_value: v.old_value, new_value: v.new_value, at: new Date(v.at).toISOString(), expires_at: new Date(v.at + TASK_UNDO_MS).toISOString() }));
+    return HttpResponse.json({ window_minutes: TASK_UNDO_MS / 60000, items });
+  }),
+  http.post(`${B}/tasks/:id/fields/:code/undo`, ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const t = find(params.id as string);
+    if (!t) return problem(404, 'not_found', 'Task not found');
+    const code = params.code as string;
+    if (code !== 'planned_date' && code !== 'actual_start' && code !== 'actual_date') return invalid('/field', 'not_undoable');
+    const bad = ifMatch(request, t); if (bad) return bad;
+    if ((t.state !== 'entry' && t.state !== 'open') || !canEditTask(t)) return problem(403, 'forbidden', 'You cannot edit this task');
+    const last = taskChanges.get(`${t.id}:${code}`);
+    if (!last || Date.now() - last.at >= TASK_UNDO_MS) return problem(409, 'invalid_transition', 'This field has no change inside the undo window to put back.');
+    if ((t[code] ?? null) !== (last.new_value ?? null)) return problem(409, 'invalid_transition', 'The field was changed again after that change, so nothing was put back.');
+    t[code] = last.old_value as string | null;
+    taskChanges.delete(`${t.id}:${code}`);
+    t.version += 1;
+    save();
+    return tagged(t);
+  }),
   http.patch(`${B}/tasks/:id`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     const t = find(params.id as string);
@@ -131,6 +159,7 @@ export const siteHandlers = [
     const lsd = (body.values as Record<string, unknown> | undefined)?.layout_submitted_date;
     if (lsd !== undefined && lsd !== null && (!validDate(lsd) || (lsd as string) > TODAY)) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/values/layout_submitted_date', code: validDate(lsd) ? 'future_date' : 'invalid_date' }] });
     if (body.values && typeof body.values === 'object') (t as MockTask & { values?: Record<string, unknown> }).values = { ...((t as MockTask & { values?: Record<string, unknown> }).values ?? {}), ...(body.values as Record<string, unknown>) };
+    for (const k of ['planned_date', 'actual_start', 'actual_date'] as const) if (k in body && (t[k] ?? null) !== (body[k] ?? null)) taskChanges.set(`${t.id}:${k}`, { field: k, old_value: t[k] ?? null, new_value: body[k] ?? null, at: Date.now() });
     if ('planned_date' in body) t.planned_date = body.planned_date as string | null;
     if ('actual_start' in body) t.actual_start = body.actual_start as string | null;
     if ('actual_date' in body) t.actual_date = body.actual_date as string | null;

@@ -55,7 +55,7 @@ info:
     - 0.15.833 (2026-11-29): N-062, comment threads (migration 0833, mirror `db/sql/833_comment_threads.sql`). Additive. A comment gains `parent_id` (the first comment of the thread it answers, one level only) and `cell_key` (the field it is about); `POST /tasks/{task_id}/comments` and `POST /registers/{register_key}/records/{record_id}/comments` accept both as optional. A refused reply (reply to a reply, another record, unknown comment, switch off) writes no comment. `GET`/`PUT /settings/comment-threads` (on by default; System Admin, reason, step-up, If-Match, audit `comment_threads_update`) holds the switch and whether the author of the answered comment is notified. No permission change: the bar to reply is the bar to comment.
     - 0.15.870 (2026-11-29): read-only access views (N-040, N-045; no migration). Additive. New `GET /users/{user_id}/effective-access` (`getUserEffectiveAccess`; View on `admin.users`, 403 otherwise): the final access of a person today from their active assignments and delegations, the same union as their own `GET /me` (`effective`), plus the active `assignments` it came from. New `GET /permissions/unopenable-modules` (`getUnopenableModules`; View on `admin.roles` or `admin.users`): the watched modules (car_dispatcher, daily_plan, deliverables, financial_advances, incidents, invoices, lessons_learned, tools_equipment) that no active profile gives View to, each with an optional `suggested_profile`. Neither stores or grants anything. No permission, role or default changes.
     - 0.15.594 (2026-11-28): custom metric widgets of the dashboard (migration 0886, mirror `db/sql/886_dash_custom_widgets.sql`). Additive. `GET`/`PUT /settings/dashboard/custom-widgets` (`getCustomWidgets`, `setCustomWidgets`; `admin.settings` edit, reason, If-Match, audited `custom_widgets_update`) keep up to 30 widgets in the new setting `dashboard.custom_widgets`; each is a register, a saved-views filter, a measure (count, share, average days between two date fields) and an optional chart (bar or donut by state). `GET /dashboard/custom-widgets/{code}` (`getCustomWidget`, `dashboard.view`) returns its value read with the register list engine and the caller's regions. Each widget is a card of the dashboard catalogue (code `custom_<n>`), so it is placed, hidden and ordered per tab in Settings > Dashboard. No new table.
-    - 0.15.973 (2026-11-29): R3-7, "Undo last change" for one field of a register record (migration 0973, mirror `db/sql/0973_field_undo.sql`). Additive. `GET /registers/{register_key}/records/{record_id}/field-changes` lists the fields changed inside the undo window with the value before; `POST .../fields/{code}/undo` (If-Match) puts the old value back through the normal record edit (rights, locks, field rules and audit apply; 409 `invalid_transition` when there is no change in the window or the field changed again since). `GET`/`PUT /settings/field-undo` (setting `registers.field_undo`) holds `window_minutes` (1 to 1440, default 30). Step 1 (Grid cells): `GET /registers/{register_key}/field-changes?ids=` reads the same for a page of records (at most 200 ids, only visible records). Step 2 (sites): `GET /sites/{site_id}/field-changes` and `POST /sites/{site_id}/fields/{code}/undo` (If-Match) for the custom fields of a site, through the normal site edit (a rule-changing field that needs approval is still refused). Migration 0973 gains the two read functions `reg_field_last_changes_many(uuid[])` and `site_field_last_changes(uuid)`, with the grants of the other 3 functions; no table, column or permission.
+    - 0.15.973 (2026-11-29): R3-7, "Undo last change" for one field of a register record (migration 0973, mirror `db/sql/0973_field_undo.sql`). Additive. `GET /registers/{register_key}/records/{record_id}/field-changes` lists the fields changed inside the undo window with the value before; `POST .../fields/{code}/undo` (If-Match) puts the old value back through the normal record edit (rights, locks, field rules and audit apply; 409 `invalid_transition` when there is no change in the window or the field changed again since). `GET`/`PUT /settings/field-undo` (setting `registers.field_undo`) holds `window_minutes` (1 to 1440, default 30). Step 1 (Grid cells): `GET /registers/{register_key}/field-changes?ids=` reads the same for a page of records (at most 200 ids, only visible records). Step 2 (sites): `GET /sites/{site_id}/field-changes` and `POST /sites/{site_id}/fields/{code}/undo` (If-Match) for the custom fields of a site, through the normal site edit (a rule-changing field that needs approval is still refused). Step 3 (tasks): `GET /tasks/{task_id}/field-changes` and `POST /tasks/{task_id}/fields/{code}/undo` (If-Match) for `planned_date`, `actual_start` and `actual_date`, through the normal entry save. Migration 0973 gains the three read functions `reg_field_last_changes_many(uuid[])`, `site_field_last_changes(uuid)` and `task_field_last_changes(uuid)`, with the grants of the other 3 functions; no table, column or permission.
     - 0.15.832 (2026-11-29): N-054, range copy, paste and fill-down on the Site Master grid. Additive. `TableDisplay` (GET/PUT `/settings/table-display`, the `display` of a saved view) gains the optional boolean `rangeedit` (default true), on the same framework as `groupbar`: the organization default is Settings > Screens > Tables, the personal choice is per screen in the Layout panel. Every pasted or filled cell is saved through the existing one-cell edit, so its validation, version check and audit apply. Migration 0832 (mirror `db/sql/832_range_edit_display.sql`) changes `table_display_seed()` and `admin_set_table_display` in place; no table, no new route, no permission change.
     - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
     - 0.15.931 (2026-11-29): data intake DI-2, the match engine with a confidence score (migration 0931, mirror `db/sql/931_data_match.sql`; builds on 0930). Additive. `GET` and `PUT /settings/imports/match` (`getImportsMatch`, `setImportsMatch`): the setting `imports.match`, three whole numbers `auto` (default 90), `review` (60) and `gap` (10); every signed-in user reads, a System Admin or an all-regions delegate of `settings` edit changes (reason, If-Match, audited `imports_match_update`). `POST /settings/imports/match/test` (`testImportsMatch`, same right as the import aliases): up to 50 written names of one kind (site, contractor, user) against the engine; each answer lists candidates with a score 0 to 100 and a reason (`code` 100, `alias` 98, `name` 95, `similar` up to 90) and a decision `match`, `review` or `none`. The decision is a label only; nothing is linked or changed. The engine itself (`data_match`) is not callable by the application role.
@@ -4769,6 +4769,64 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
 
   # ------------------------------------------------------------------ tasks
+  /tasks/{task_id}/field-changes:
+    parameters:
+      - $ref: '#/components/parameters/TaskId'
+    get:
+      tags: [tasks]
+      operationId: listTaskFieldChanges
+      summary: The entry fields of the task changed inside the undo window, with the value before
+      description: 0.15.973 (R3-7 step 3, migration 0973). Read from the audit log (`task_entry_update`); the window is the setting `registers.field_undo`. The fields are `planned_date`, `actual_start` and `actual_date`. Needs the right to see the task.
+      x-db-path: task_field_last_changes
+      responses:
+        '200':
+          description: The latest change of each field inside the window.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [window_minutes, items]
+                properties:
+                  window_minutes: { type: integer }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [field, at, expires_at]
+                      properties:
+                        field: { type: string }
+                        old_value: {}
+                        new_value: {}
+                        at: { type: string, format: date-time }
+                        expires_at: { type: string, format: date-time }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /tasks/{task_id}/fields/{code}/undo:
+    parameters:
+      - $ref: '#/components/parameters/TaskId'
+      - {name: code, in: path, required: true, schema: {type: string, enum: [planned_date, actual_start, actual_date]}}
+    post:
+      tags: [tasks]
+      operationId: undoTaskField
+      summary: Undo the last change of one entry field of a task
+      description: 0.15.973 (R3-7 step 3, migration 0973). The value before the last change (audit log, inside the undo window) is written back through the normal entry save (`PATCH /tasks/{task_id}`): the edit right, the task state, the date rules and the version check apply. 409 `invalid_transition` when there is no change in the window or the field changed again since; 422 for another field.
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      responses:
+        '200':
+          description: The task after the undo.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TaskDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /tasks/{task_id}:
     parameters:
       - $ref: '#/components/parameters/TaskId'

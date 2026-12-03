@@ -48,6 +48,21 @@ export class TasksController {
     return t;
   }
 
+  /** R3-7 step 3: the entry fields of the task changed inside the undo window, with the value before. */
+  @Get('tasks/:id/field-changes')
+  fieldChanges(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.workflow.fieldChanges(auth, id);
+  }
+
+  /** R3-7 step 3: put the old value of one entry field back through the normal entry save (If-Match = task version). */
+  @Post('tasks/:id/fields/:code/undo')
+  @HttpCode(200)
+  async undoField(@Auth() auth: AuthContext, @Param('id') id: string, @Param('code') code: string, @Headers('if-match') ifMatch: string | undefined, @Res({ passthrough: true }) res: Response): Promise<TaskDetailDto> {
+    const t = await this.workflow.undoField(auth, id, code, ifMatch);
+    res.setHeader('ETag', etagHeader(t.version));
+    return t;
+  }
+
   private tag(res: Response, r: TransitionResultDto): TransitionResultDto {
     res.setHeader('ETag', etagHeader(r.task.version));
     return r;
