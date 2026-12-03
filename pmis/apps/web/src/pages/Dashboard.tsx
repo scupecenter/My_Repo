@@ -109,7 +109,6 @@ import {
 } from "./dashboardTabs";
 import { DateInput } from '@/components/DateInput';
 import { ShareDashboardButton } from "@/components/DashboardShare";
-import { NoAccess } from "./dashboardNoAccess";
 
 type DashMilestone = Dash["pipeline"]["nodes"][number];
 const STATUSES = [

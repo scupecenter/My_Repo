@@ -6,11 +6,11 @@ import { useTranslation } from 'react-i18next';
  * line instead of hiding or saying "unavailable". It never grants or checks a right: the server decides, this only shows the answer. Callers pass their own
  * test id so older tests keep finding the place.
  */
-export function NoAccess({ testid, inline = false }: { testid?: string; inline?: boolean }) {
+export function NoAccess({ testid, inline = false, reason }: { testid?: string; inline?: boolean; reason?: string }) {
   const { t } = useTranslation();
   const Tag = inline ? 'span' : 'p';
   return (
-    <Tag className="inline-flex items-center gap-1 text-mute" data-testid={testid} data-no-access="" role="note">
+    <Tag className="inline-flex items-center gap-1 text-mute" title={reason} data-testid={testid} data-no-access="" role="note">
       <Lock size={14} aria-hidden />
       {t('noAccess.line')}
     </Tag>
