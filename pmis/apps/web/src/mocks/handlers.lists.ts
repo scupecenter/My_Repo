@@ -36,27 +36,13 @@ export function seedLists(): ListCatalogue[] {
       [val('CRITICAL', ++seq, { label_en: 'Critical', label_ar: 'حرجة' }), val('MAJOR', ++seq, { label_en: 'Major', label_ar: 'رئيسية' }), val('MINOR', ++seq, { label_en: 'Minor', label_ar: 'ثانوية' })],
       [{ register_key: 'quality', field_code: 'severity' }]),
     cat('RiskStatus', 'Risk status', 'حالة الخطر', { allow_other: true }, vals(['Open', 'Monitoring', 'Closed', 'Materialized']), [{ register_key: 'risks', field_code: 'status' }]),
-    // B3 (migration 1419): the fixed-code lists behind the register fields whose options sat inline as JSON.
-    cat('ContractStatus', 'Contract status', 'حالة العقد', { critical: true, status: 'confirmed' },
-      [val('Active', ++seq, { label_ar: 'نشط' }), val('Suspended', ++seq, { label_ar: 'موقوف' }), val('Terminated', ++seq, { label_ar: 'منهى' }), val('Expired', ++seq, { label_ar: 'منتهي' })],
-      [{ register_key: 'contractors', field_code: 'contract_status' }]),
-    cat('PermitStream', 'Permit stream', 'مسار التصريح', { critical: true, status: 'confirmed' },
-      [val('CW', ++seq, { label_en: 'Civil Works (CW)', label_ar: 'الأعمال المدنية (CW)' }), val('TE', ++seq, { label_en: 'Installation (TE)', label_ar: 'التركيب (TE)' }), val('ACQ', ++seq, { label_en: 'Acquisition / RF & Design', label_ar: 'الاستحواذ / التصميم' }), val('OM', ++seq, { label_en: 'O&M', label_ar: 'التشغيل والصيانة' })],
-      [{ register_key: 'permits_hse', field_code: 'permit_stream' }]),
-    cat('ExecutionMode', 'Execution mode', 'طريقة التنفيذ', { critical: true, status: 'confirmed' },
-      [val('Outsourced', ++seq, { label_ar: 'بمقاول خارجي' }), val('In-House', ++seq, { label_ar: 'بفريق داخلي' })],
-      [{ register_key: 'dismantle', field_code: 'execution_mode' }]),
-    cat('Delivery', 'Delivery method', 'طريقة التنفيذ', { critical: true, status: 'confirmed' },
-      [val('Outsourced', ++seq, { label_ar: 'بمقاول خارجي' }), val('In-House', ++seq, { label_ar: 'بفريق داخلي' }), val('TE Vendor', ++seq, { label_ar: 'مورّد التركيب (TE)' })],
-      [{ register_key: 'procurement', field_code: 'delivery' }]),
-    cat('YesMarker', 'Yes marker', 'علامة نعم', { critical: true, status: 'confirmed' }, [val('Yes', ++seq, { label_ar: 'نعم' })],
-      [{ register_key: 'change_control', field_code: 'withdrawn' }, { register_key: 'as_built', field_code: 'part_not_applicable' }]),
-    cat('ApprovalMarker', 'Approval marker', 'علامة الاعتماد', { critical: true, status: 'confirmed' }, [val('Approved', ++seq, { label_ar: 'معتمد' })],
-      [{ register_key: 'change_control', field_code: 'approval' }]),
+
+'ContractStatus', 'Contract status', 'حالة العقد', 'confirmed', 'Active', 'نشط', 'Suspended', 'موقوف', 'Terminated', 'منهى', 'Expired', 'منتهي', 'contractors', 'contract_status', 'PermitStream', 'Permit stream', 'مسار التصريح', 'CW', 'Civil Works (CW)', 'الأعمال المدنية (CW)', 'TE', 'Installation (TE)', 'التركيب (TE)', 'ACQ', 'Acquisition / RF & Design', 'الاستحواذ / التصميم', 'OM', 'O&M', 'التشغيل والصيانة', 'permits_hse', 'permit_stream', 'ExecutionMode', 'Execution mode', 'طريقة التنفيذ', 'Outsourced', 'بمقاول خارجي', 'In-House', 'بفريق داخلي', 'dismantle', 'execution_mode', 'Delivery', 'Delivery method', 'TE Vendor', 'مورّد التركيب (TE)', 'procurement', 'delivery', 'YesMarker', 'Yes marker', 'علامة نعم', 'Yes', 'نعم', 'change_control', 'withdrawn', 'as_built', 'part_not_applicable', 'ApprovalMarker', 'Approval marker', 'علامة الاعتماد', 'Approved', 'معتمد', 'approval', 'StatusUpdateTeam', 'Status update team', 'فريق تحديث الحالة', 'cw', 'أعمال مدنية', 'te',
     cat('MeetingType', 'Meeting type', 'نوع الاجتماع', { allow_other: true }, [], [{ register_key: 'meetings', field_code: 'meeting_type' }]),
     cat('ActionStatus', 'Action status', 'حالة الإجراء', {},
       [val('Open', ++seq, { groups: ['open'] }), val('In Progress', ++seq, { groups: ['open'] }), val('Done', ++seq, { groups: ['closed'] }), val('Cancelled', ++seq, { groups: ['closed'] })],
       [{ register_key: 'meetings', field_code: 'action_items_list', column: 'status' }]),
+    cat('Regions', 'Regions', 'المناطق', { critical: true, status: 'confirmed' }, [['TRIPOLI', 'Tripoli', 'طرابلس'], ['MIDDLE', 'Middle', 'الوسطى'], ['WM', 'WM', 'الجبل الغربي'], ['ZAWIA', 'Zawia', 'الزاوية'], ['BENGHAZI', 'Benghazi', 'بنغازي'], ['GM', 'GM', 'الجبل الأخضر'], ['SEBHA', 'Sebha', 'سبها']].map(([c, en, ar]) => val(c!, ++seq, { label_en: en!, label_ar: ar! }))),
   ];
 }
 type Store = { lists?: ListCatalogue[] };
