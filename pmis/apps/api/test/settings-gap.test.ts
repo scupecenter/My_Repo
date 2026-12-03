@@ -5,7 +5,7 @@ import { startApp, superDb } from "./helpers";
 import { plainAdmin } from "./wf-helpers";
 
 /**
- * Settings editable-values audit (migration 3990): GET /settings/gap-settings and the eight PUTs of this screen. Every write goes through the audited door
+ * Settings editable-values audit (migration 4003): GET /settings/gap-settings and the eight PUTs of this screen. Every write goes through the audited door
  * (admin.settings edit for all regions, a reason, closed body, audit row settings_gap_update); the two versioned cards also take If-Match.
  * Runs only where a database is available (CI).
  */
@@ -23,7 +23,7 @@ afterAll(async () => {
 const getValue = async (key: string) =>
   (await db.query(`SELECT value FROM settings WHERE key = $1`, [key])).rows[0]?.value;
 
-describe("settings gap editors (migration 3990)", () => {
+describe("settings gap editors (migration 4003)", () => {
   it("GET returns the eight cards with their seeded values; a non-admin is refused", async () => {
     const admin = await plainAdmin(app, db);
     const r = await admin.api.call("get", "/settings/gap-settings");

@@ -17,11 +17,11 @@ export interface GapSettingsValues {
 }
 
 /**
- * Settings > Data > Other settings (settings editable-values audit, migration 3990). Reads and edits the six non-security seeded settings
+ * Settings > Data > Other settings (settings editable-values audit, migration 4003). Reads and edits the six non-security seeded settings
  * this screen owns (forms.blank_rows.DN/RN/PAC are three keys behind one card), plus calc.timezone and
  * dashboard.exclude_overrides. drafts.retention_days, calc.gate_lock_exempt_tasks, calc.milestone_ge_gate and dashboard.health_approved_factors
  * are edited by the System values screen, not duplicated here. Read needs `admin.settings` view, edit needs
- * `admin.settings` edit for all regions plus a reason; every write goes through the audited door of migration 3990 (closed body, audit row
+ * `admin.settings` edit for all regions plus a reason; every write goes through the audited door of migration 4003 (closed body, audit row
  * `settings_gap_update`). The security-classified keys of the audit (invitations.expiry_hours and the log/sign-in/MFA keys) stay code-only.
  */
 @Injectable()

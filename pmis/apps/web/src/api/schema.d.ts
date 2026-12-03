@@ -10665,7 +10665,7 @@ export interface paths {
         };
         /**
          * The other settings of the editable-values audit (read)
-         * @description Settings editable-values audit (migration 3990). The eight non-security seeded settings this screen owns: `approvals.digest` (enabled and stale_days; the registers map is returned read only),
+         * @description Settings editable-values audit (migration 4003). The eight non-security seeded settings this screen owns: `approvals.digest` (enabled and stale_days; the registers map is returned read only),
          *     `dashboard.manual_items.roles`, `forms.blank_rows.DN/RN/PAC`, `imports.master_order_status_derived`, `trip.settings`, `views.om_team_assigned`, `calc.timezone` and `dashboard.exclude_overrides`.
          *     `drafts.retention_days`, `calc.gate_lock_exempt_tasks`, `calc.milestone_ge_gate` and `dashboard.health_approved_factors` are edited by the System values screen (migrations 2785-2792). System Admin, or a delegation of `admin.settings` view (403 otherwise). The ETag is a content hash of the whole answer.
          */

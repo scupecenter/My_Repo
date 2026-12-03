@@ -1,8 +1,8 @@
-# Settings > Data > Other settings (migration 3990)
+# Settings > Data > Other settings (migration 4003)
 
 Closes the non-security gaps of `docs/spec/settings-editable-values-audit.md` that this screen owns: the eight seeded settings listed there (the six first audited plus calc.timezone and dashboard.exclude_overrides from the follow-up census) get one screen (Settings > Data > Other settings, adminOnly section `other` of the data tab) and one audited door each. drafts.retention_days, calc.gate_lock_exempt_tasks, calc.milestone_ge_gate and dashboard.health_approved_factors are edited by the System values screen (migrations 2785-2792) and are not duplicated here.
 
-## Database (migration 3990, mirror db/sql/3990_settings_gap_editors.sql)
+## Database (migration 4003, mirror db/sql/4003_settings_gap_editors.sql)
 
 One door per card, each `calc_require_admin('admin.settings', true)` + `calc_require_reason`, a closed validated body, an `UPDATE` with `updated_by`/`updated_at`, and `log_audit_write('settings_gap_update', 'setting', <key>, before, after, reason)`:
 

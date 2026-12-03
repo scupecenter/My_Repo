@@ -8,7 +8,7 @@ import { SettingsRoutes } from './Settings';
 import en from '@/i18n/en.json';
 import ar from '@/i18n/ar.json';
 
-/** Settings editable-values audit (migration 3990): Settings > Data > Other settings. Eight cards, one audited door each. */
+/** Settings editable-values audit (migration 4003): Settings > Data > Other settings. Eight cards, one audited door each. */
 const open = () => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/data/other' });
 const errCode = async (p: Promise<unknown>) => p.then(() => null, (e: ApiError) => `${e.status}:${e.code}`);
 const cards = ['digest', 'roles', 'forms', 'master_status', 'trip', 'om', 'tz', 'excl'];

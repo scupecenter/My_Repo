@@ -1,4 +1,4 @@
--- 3990_settings_gap_editors (settings editable-values audit): every seeded setting value has an editor. This migration adds the audited
+-- 4003_settings_gap_editors (settings editable-values audit): every seeded setting value has an editor. This migration adds the audited
 --   doors for the eight non-security keys this screen owns (forms.blank_rows.DN/RN/PAC are three keys written by one door): approvals.digest,
 --   imports.master_order_status_derived, trip.settings, views.om_team_assigned, dashboard.manual_items.roles, the form blank rows,
 --   calc.timezone and dashboard.exclude_overrides. The census also found logs.audit.entity_modules,
@@ -220,4 +220,4 @@ END $$;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('settings_gap_editors_applied', 'workflow', NULL,
         jsonb_build_object('settings_gap_editors', 'audited doors and guarded keys for the eight non-security seeded settings this screen owns'),
-        'Settings editable-values audit: close the non-security gaps (migration 3990).');
+        'Settings editable-values audit: close the non-security gaps (migration 4003).');

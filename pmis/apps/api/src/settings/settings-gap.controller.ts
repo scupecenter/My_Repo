@@ -7,7 +7,7 @@ import { SettingsGapService } from './settings-gap.service';
  * Settings > Data > Other settings (contract tag `settings`): GET /settings/gap-settings (System Admin or a delegate of `admin.settings`
  * view) and one PUT per card (`admin.settings` edit for all regions plus a reason; the two versioned cards also take If-Match).
  * drafts.retention_days, calc.gate_lock_exempt_tasks, calc.milestone_ge_gate and dashboard.health_approved_factors live on the System values screen.
- * Bodies are closed; the write goes through the audited doors of migration 3990.
+ * Bodies are closed; the write goes through the audited doors of migration 4003.
  */
 @Controller('settings')
 export class SettingsGapController {

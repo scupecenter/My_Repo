@@ -593,7 +593,7 @@ const fcView = () => ({ ...fcState });
 type WdmRow = { contractor: string | null; scope: string | null; months: number };
 let wdmState = { version: 0, rows: [] as WdmRow[], updated_at: null as string | null, updated_by: null as null };
 
-// Other settings (migration 3990): the six seeded settings this screen owns, at their seed values; the PUTs above mutate this.
+// Other settings (migration 4003): the six seeded settings this screen owns, at their seed values; the PUTs above mutate this.
 interface GapState {
   approval_digest: { enabled: boolean; stale_days: number; registers: Record<string, unknown>; version: number };
   manual_items_roles: string[];
@@ -1076,7 +1076,7 @@ export const settingsHandlers = [
     mem.over.set(key, enabled); mem.version += 1;
     return HttpResponse.json({ key, source: 'ui_feature', area: 'ui', enabled, updated_at: new Date().toISOString(), editable: true, version: mem.version }, tag(mem.version));
   }),
-  // ------------------------------------------------------------------ other settings (settings editable-values audit, migration 3990): the six seeded settings this screen owns, same check order as the API
+  // ------------------------------------------------------------------ other settings (settings editable-values audit, migration 4003): the six seeded settings this screen owns, same check order as the API
   http.get(`${B}/settings/gap-settings`, () => {
     const g = needAdmin(); if (g) return g;
     return HttpResponse.json(gapState(), tag(gapState().approval_digest.version + gapState().trip_settings.version));

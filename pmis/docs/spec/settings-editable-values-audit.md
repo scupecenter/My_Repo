@@ -6,7 +6,7 @@ The question: every editable value has a Settings UI. The method: list every see
 
 Every `admin_set_*` and `admin_save_*` door has an API route and a web screen. All 22 `ui.features` sections have a panel (InterfaceSettings covers avatars, new_badge, inbox, panel, unsaved_guard, derived_dates, field_first, my_day, calendar_feed, polling, records, charts; data_hub, finance_hub, the six dash_* sections, field_pwa and map have their own screens). integrations.outbound_enabled, ops.limits, ui.training_mode, notifications.escalation, notifications.personal, system_log_days, calc.timezone, dashboard.pipeline_variant, load.historical_waiver and master_export.schedules all have editors.
 
-## Gaps closed by migration 3990 (non-security, this screen)
+## Gaps closed by migration 4003 (non-security, this screen)
 
 | key | shape | seed |
 | --- | --- | --- |
