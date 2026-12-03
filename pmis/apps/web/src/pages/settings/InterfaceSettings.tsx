@@ -14,7 +14,7 @@ import { INBOX_TABS } from '@/lib/inboxPriority';
 import { FieldErr } from './Calendar';
 import { NAV_GADGET_KEYS, useNavGadgets } from '@/lib/navGadgets';
 import { HomeScreenCard } from './HomeScreenCard';
-import { Switch } from '@/components/ui';
+import { Button, Switch } from '@/components/ui';
 
 const INBOX_KINDS = ['mention', 'followed_change', 'task_assigned', 'task_returned', 'task_rejected', 'task_approved', 'approval_due', 'reassigned', 'absence_alert', 'idle_task_alert', 'no_holder', 'system'] as const;
 
@@ -43,7 +43,7 @@ export function InterfaceSettings() {
     <fieldset className="space-y-1" disabled={!can}>
       <legend className="text-sm font-semibold">{t(`ui.av_${name}`)}</legend>
       <div className="flex flex-wrap gap-1" role="radiogroup" aria-label={t(`ui.av_${name}`)}>
-        {values.map((x) => <button key={x} type="button" role="radio" aria-checked={cur === x} data-testid={`ui-av-${name}-${x}`} onClick={() => on(x)} className={`btn px-2 py-1 text-xs ${cur === x ? 'bg-accentSoft text-accentText' : ''}`}>{t(`ui.av_${name}_${x}`)}</button>)}
+        {values.map((x) => <Button key={x} type="button" role="radio" aria-checked={cur === x} data-testid={`ui-av-${name}-${x}`} onClick={() => on(x)} className={`btn px-2 py-1 text-xs ${cur === x ? 'bg-accentSoft text-accentText' : ''}`}>{t(`ui.av_${name}_${x}`)}</Button>)}
       </div>
       <FieldErr errs={errs} path={`/sections/avatars/${name}`} />
     </fieldset>
@@ -233,8 +233,8 @@ export function InterfaceSettings() {
       {q.data.updated_by && <p className="text-xs text-mute" data-testid="ui-updated">{t('tstd.settings_updated', { name: q.data.updated_by.display_name, at: q.data.updated_at ?? '' })}</p>}
       {can ? (
         <div className="flex gap-2">
-          <button type="button" className="btn btn-accent" data-testid="ui-save" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</button>
-          <button type="button" className="btn" data-testid="ui-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</button>
+          <Button type="button" className="btn-accent" data-testid="ui-save" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</Button>
+          <Button type="button"  data-testid="ui-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</Button>
         </div>
       ) : <p className="text-sm text-mute" data-testid="ui-read-only">{t('tstd.settings_read_only')}</p>}
       {open && (

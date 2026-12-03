@@ -3,6 +3,7 @@ import { CheckCircle2, Lock } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { DataResetPart, DataResetRequest } from '@/api/dataReset';
+import { Button } from '@/components/ui';
 
 /**
  * The reset categories (owner request relayed 2026-11-28): a friendly layer over the EXISTING reset parts (no new part, no migration, the server still
@@ -126,8 +127,8 @@ export function ConfirmDialog({ rows, catalogue, everything, onClose, onConfirm,
           <p className="text-sm text-mute" data-testid="dr-confirm-kept">{t('dr.confirm_kept')}</p>
           {error && <p role="alert" className="text-sm text-lateInk" data-testid="dr-confirm-error">{error}</p>}
           <div className="flex justify-end gap-2">
-            <button className="btn" data-testid="dr-confirm-back" disabled={busy} onClick={onClose}>{t('common.cancel')}</button>
-            <button className="btn btn-danger" data-testid="dr-confirm-go" disabled={busy} onClick={onConfirm}>{t('dr.confirm_go')}</button>
+            <Button  data-testid="dr-confirm-back" disabled={busy} onClick={onClose}>{t('common.cancel')}</Button>
+            <Button priority="danger"  data-testid="dr-confirm-go" disabled={busy} onClick={onConfirm}>{t('dr.confirm_go')}</Button>
           </div>
         </Dialog.Content>
       </Dialog.Portal>
@@ -160,7 +161,7 @@ export function ResultDialog({ r, catalogue, onClose }: { r: DataResetRequest; c
           <Dialog.Description className="text-sm text-mute" data-testid="dr-result-total">{t('dr.result_done_total', { count: total })}</Dialog.Description>
           <div className="text-start"><CatList rows={rows} catalogue={catalogue} /></div>
           <p className="text-sm text-mute">{t('dr.result_done_kept')}</p>
-          <button className="btn btn-accent" data-testid="dr-result-close" onClick={close}>{t('common.close')}</button>
+          <Button className="btn-accent" data-testid="dr-result-close" onClick={close}>{t('common.close')}</Button>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
