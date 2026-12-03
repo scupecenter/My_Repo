@@ -12,5 +12,7 @@ WarehouseExitKind is open on purpose: the quarantine exit writes its own wording
 
 Values already typed in records are seeded as choices, so no saved value becomes invalid. Suggestions are seeded editable and can be switched off in Settings.
 
-Already done, not touched: deliverables task_code and gate_code (1089), car booking vehicle (1088), hlc team (1111 in the S2 chain), meetings attendees (0056).
+Migration 4096 (mirror `db/sql/4096_hlc_fiber_team_list.sql`) adds the part 1503 left out: `hlc.internal_fiber_team` becomes the open list FiberTeam, seeded with the team names already typed in HLC records (test `hlc-fiber-team-list.test.ts`).
+
+Already done, not touched: deliverables task_code and gate_code (1089, pickers over the task definitions and the phase gates), car booking vehicle (1088), meetings attendees (0056).
 Rollout: lessons learned and warehouse (quarantine exit). Does not apply to other text fields.
