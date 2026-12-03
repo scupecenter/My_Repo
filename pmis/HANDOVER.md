@@ -102,3 +102,4 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 
 There is no fixed list here any more. Open work is in the open pull requests and in the `open` (مفتوح) lines of the newest `CHANGELOG.md` entries. Still planned for a later phase: the CPE / end-user installation module and the mobile app.
 - 2026-12-03 (PR #631, draft): feat(automation): preview and log of one alert rule (see the PR description).
+- 2026-12-03 (migration 0626, contract 0.15.485, draft PR auto/feat/link-conflict): new automation rule kind `link_conflict` {register_key?, field_code?, min_rows} - weekly, per declared register link: approved records whose linked record in the target register is still open (neither approved nor voided) notify the rule audience. Notifications only; no record is changed. Web: kind in the alert rule form, Automation centre line, template, EN/AR. Stacked on #625 (itself stacked on #575).
