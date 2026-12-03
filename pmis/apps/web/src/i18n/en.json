@@ -119,7 +119,6 @@
     }
   },
   "ffset": {
-    "type_check": "Checklist item", "photo": "Photo", "photo_tip": "Whether a ticked item takes a photo of the work", "photo_none": "No photo", "photo_optional": "Photo optional", "photo_required": "Photo required when ticked",
     "title": "Field forms",
     "note": "The forms a site team fills in Field mode, with or without a connection. Each kind has its own fields and can ask for a signature drawn on the screen. A filled form is saved on the device and sent later; it is never changed afterwards.",
     "code": "Form code", "name_en": "Name (English)", "name_ar": "Name (Arabic)",
