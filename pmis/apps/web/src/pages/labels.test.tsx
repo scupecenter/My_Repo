@@ -63,6 +63,8 @@ describe('personal labels', () => {
     expect(await screen.findByTestId(`labels-company-${company}`)).toBeInTheDocument();
     expect(screen.getByTestId(`labels-item-${item}`)).toBeInTheDocument();
     await api.post(`/labels/${a.id}/archive`);
+  });
+
   it('ENG-9a: a task and a document slot take a personal label', async () => {
     await signIn('pm');
     const a = await api.post<{ id: string }>('/labels', { body: { name: 'Gamma', colour: 'blue' } });
