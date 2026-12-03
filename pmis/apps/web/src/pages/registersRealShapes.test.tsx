@@ -1,5 +1,12 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+
+/** Pick an option from a ChooserSelect: open it, then click the option (the list portals to document.body). */
+const pickChooser = async (u: ReturnType<typeof userEvent.setup>, testid: string, id: string) => {
+  await u.click(screen.getByTestId(testid));
+  await u.click(await screen.findByTestId(`${testid}-opt-${id}`));
+};
+
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
@@ -260,7 +267,7 @@ describe('Dismantle register (migration 0021): CW / TE parts and the server rule
     await u.click(await screen.findByTestId('register-new'));
     await u.type(await screen.findByTestId('reg-site-search'), 'WM103');
     await u.click(await screen.findByTestId('reg-site-opt-WM103'));
-    await u.selectOptions(screen.getByTestId('reg-record-type'), 'cw');
+    await pickChooser(u, 'reg-record-type', 'cw');
     await u.type(screen.getByTestId('reg-field-rfd_date'), '2026-09-01');
     await u.click(screen.getByTestId('reg-save'));
     expect(await screen.findByTestId('reg-error-work_end_date')).toHaveTextContent('The work end is before the work start.');

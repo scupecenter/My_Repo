@@ -8,7 +8,7 @@ import { DATE_MAX, DATE_MIN, type FieldIssue } from '@/lib/registerForms';
 import { ChildListInput, FileFieldInput, MultiSiteInput, MultiUserInput, showTyped, type FieldCtx } from './RegisterFieldTypes';
 import { DateInput } from '@/components/DateInput';
 import { ScanButton } from './ScanButton';
-import { Select } from '@/components/Select';
+import { ChooserSelect } from '@/components/ui';
 
 export const fieldLabel = (f: RegisterField, lang: string) => (lang === 'ar' && f.label_ar) || f.label_en;
 
@@ -68,10 +68,9 @@ export function FieldInput({ field, value, onChange, disabled, invalid, ctx }: {
         </>
       );
       if (field.options?.length) return (
-        <Select className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common}>
-          <option value="">{t('registers.choose')}</option>
-          {field.options.map((o) => <option key={o.value} value={o.value}>{(i18n.language === 'ar' && o.label_ar) || o.label_en}</option>)}
-        </Select>
+        <ChooserSelect testid={id} label={fieldLabel(field, i18n.language)} value={(value as string) ?? ''} onChange={(v) => onChange(v)} placeholder={t('registers.choose')} noneLabel={t('registers.choose')} width="w-full"
+          inputId={common.id} disabled={common.disabled} invalid={common['aria-invalid'] === true} describedBy={common['aria-describedby']}
+          options={field.options.map((o) => ({ id: o.value, label: (i18n.language === 'ar' && o.label_ar) || o.label_en }))} />
       );
       return <input className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common} />;
     case 'user':

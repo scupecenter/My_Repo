@@ -31,7 +31,8 @@ async function advancedGroup(u: U, field: string, index = 0) {
   await u.click(screen.getByTestId('filter-advanced'));
   const dlg = await screen.findByTestId('filter-dialog');
   await u.click(within(dlg).getByTestId('filter-add-group'));
-  await u.selectOptions(within(dlg).getByTestId(`filter-group-${index}-cond-0-field`), field);
+  await u.click(within(dlg).getByTestId(`filter-group-${index}-cond-0-field`));
+  await u.click(await screen.findByTestId(`filter-group-${index}-cond-0-field-opt-${field}`));
   await u.click(within(dlg).getByTestId('filter-dialog-submit'));
 }
 
