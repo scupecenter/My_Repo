@@ -16785,7 +16785,7 @@ paths:
       tags: [settings]
       operationId: previewSettingImpact
       summary: What a proposed value of a setting would change, before it is saved (0.15.941)
-      description: A read, nothing is saved. Needs the right of the save of that setting (System Admin or a settings delegate for every region; 403 otherwise). `key` is `tasks.idle_alert` (body `{enabled, working_days}`) or `kanban.wip_limits` (body `{limits}`). 422 for a value out of range or an unknown key.
+      description: A read, nothing is saved. Needs the right of the save of that setting (System Admin or a settings delegate for every region; 403 otherwise). `key` is `tasks.idle_alert` (body `{enabled, working_days}`), `kanban.wip_limits` (body `{limits}`) or `contractors.performance` (body `{thresholds}`, the same object the save takes). 422 for a value out of range or an unknown key.
       x-db-path: preview_idle_alert
       requestBody:
         required: true
@@ -16801,6 +16801,7 @@ paths:
                 oneOf:
                   - {$ref: '#/components/schemas/IdleImpactPreview'}
                   - {$ref: '#/components/schemas/WipImpactPreview'}
+                  - {$ref: '#/components/schemas/ContractorImpactPreview'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
@@ -40195,7 +40196,7 @@ components:
       type: object
       required: [key, body]
       properties:
-        key: {type: string, enum: [tasks.idle_alert, kanban.wip_limits]}
+        key: {type: string, enum: [tasks.idle_alert, kanban.wip_limits, contractors.performance]}
         body: {type: object, additionalProperties: true}
     IdleImpactPreview:
       type: object
@@ -40240,6 +40241,33 @@ components:
               limit_after: {type: [integer, 'null']}
               over_now: {type: boolean}
               over_after: {type: boolean}
+    ContractorImpactPreview:
+      type: object
+      required: [key, contractors, now, after, changed, samples]
+      properties:
+        key: {type: string, enum: [contractors.performance]}
+        contractors: {type: integer}
+        now: {$ref: '#/components/schemas/ContractorLevelCounts'}
+        after: {$ref: '#/components/schemas/ContractorLevelCounts'}
+        changed: {type: integer}
+        samples:
+          type: array
+          items:
+            type: object
+            required: [party_id, name, from, to]
+            properties:
+              party_id: {type: string}
+              name: {type: string}
+              from: {type: string, enum: [ok, amber, red, insufficient]}
+              to: {type: string, enum: [ok, amber, red, insufficient]}
+    ContractorLevelCounts:
+      type: object
+      required: [red, amber, ok, insufficient]
+      properties:
+        red: {type: integer}
+        amber: {type: integer}
+        ok: {type: integer}
+        insufficient: {type: integer}
     TaskSourceRule:
       type: object
       required: [register_key, task_code, date_field, data_eq, data_in, sort_order, is_active]

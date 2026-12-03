@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
@@ -39,5 +39,14 @@ describe('Affected-preview before saving a setting', () => {
     expect(await screen.findByTestId('impact-wip')).toBeInTheDocument();
     expect(screen.getByTestId('impact-wip-summary')).toBeInTheDocument();
     expect(await screen.findByTestId('impact-wip-columns')).toBeInTheDocument();
+  });
+
+  it('the contractor thresholds dialog shows the levels after the change', async () => {
+    await signIn('pm');
+    renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/registers/contractors' });
+    fireEvent.change(await screen.findByTestId('cperf-snag_overdue_pct-amber'), { target: { value: '15' } });
+    fireEvent.click(screen.getByTestId('cperf-save'));
+    expect(await screen.findByTestId('impact-contractors-summary')).toBeInTheDocument();
+    expect(await screen.findByTestId('impact-contractors-samples')).toBeInTheDocument();
   });
 });

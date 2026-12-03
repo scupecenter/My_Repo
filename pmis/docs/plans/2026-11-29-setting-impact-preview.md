@@ -7,4 +7,5 @@ Migration 0941 (db/sql/941_setting_impact_preview.sql), contract 0.15.941. Addit
 - **Rights**: the right of the save of that setting (System Admin or a settings delegate for every region). Nothing widened. Nothing is written.
 - **Screen**: the confirm step of Settings > Workflow > Idle tasks and Settings > Workflow > Board shows the counts above the reason. It never blocks the save; if it cannot be read the step says so. EN and AR, RTL.
 - **Tests**: API `test/setting-impact.test.ts`, web `settingImpact.test.tsx`, Playwright `e2e/setting-impact.spec.ts` (EN/AR).
+- **Third key, `contractors.performance`** (no migration, no new table, right or key): `ContractorPerformanceService.previewThresholds` runs the contractor report twice (saved and proposed thresholds) and returns counts per level, the number whose level changes and up to 10 samples. Needs the same `can_edit` as the save.
 - **Not built**: previews for other settings (add a key to the request when a setting needs one).

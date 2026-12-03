@@ -52,6 +52,20 @@ describe('Setting impact preview (0941)', () => {
     expect(b.over_after).toBe(b.columns.filter((c) => c.over_after).length);
   });
 
+  it('previews the contractor thresholds with consistent counts, and stores nothing', async () => {
+    const th = { min_sample: 1, snag_overdue_pct: { amber: 1, red: 2 }, snag_return_pct: { amber: 1, red: 2 }, quality_fail_pct: { amber: 1, red: 2 }, contract_expiry_days: { amber: 60, red: 30 } };
+    const r = await post(admin, { key: 'contractors.performance', body: { thresholds: th } });
+    expect(r.status).toBe(200);
+    const b = r.body as { key: string; contractors: number; now: Record<string, number>; after: Record<string, number>; changed: number; samples: unknown[] };
+    expect(b.key).toBe('contractors.performance');
+    const sum = (o: Record<string, number>) => (o.red ?? 0) + (o.amber ?? 0) + (o.ok ?? 0) + (o.insufficient ?? 0);
+    expect(sum(b.now)).toBe(b.contractors);
+    expect(sum(b.after)).toBe(b.contractors);
+    expect(b.samples.length).toBeLessThanOrEqual(10);
+    expect((await post(reader, { key: 'contractors.performance', body: { thresholds: th } })).status).toBe(403);
+    expect((await post(admin, { key: 'contractors.performance', body: { thresholds: { min_sample: 0 } } })).status).toBe(422);
+  });
+
   it('refuses a caller without the right, a signed-out caller, an unknown key and a value out of range', async () => {
     expect((await post(reader, { key: 'tasks.idle_alert', body: { enabled: true, working_days: 3 } })).status).toBe(403);
     expect((await new Api(app).raw('post', '/settings/impact-preview', { key: 'tasks.idle_alert', body: { enabled: true, working_days: 3 } })).status).toBe(401);

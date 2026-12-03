@@ -31199,7 +31199,7 @@ export interface components {
         };
         SettingImpactRequest: {
             /** @enum {string} */
-            key: "tasks.idle_alert" | "kanban.wip_limits";
+            key: "tasks.idle_alert" | "kanban.wip_limits" | "contractors.performance";
             body: {
                 [key: string]: unknown;
             };
@@ -31241,6 +31241,28 @@ export interface components {
                 over_now: boolean;
                 over_after: boolean;
             }[];
+        };
+        ContractorImpactPreview: {
+            /** @enum {string} */
+            key: "contractors.performance";
+            contractors: number;
+            now: components["schemas"]["ContractorLevelCounts"];
+            after: components["schemas"]["ContractorLevelCounts"];
+            changed: number;
+            samples: {
+                party_id: string;
+                name: string;
+                /** @enum {string} */
+                from: "ok" | "amber" | "red" | "insufficient";
+                /** @enum {string} */
+                to: "ok" | "amber" | "red" | "insufficient";
+            }[];
+        };
+        ContractorLevelCounts: {
+            red: number;
+            amber: number;
+            ok: number;
+            insufficient: number;
         };
         TaskSourceRule: {
             register_key: string;
@@ -50474,7 +50496,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["IdleImpactPreview"] | components["schemas"]["WipImpactPreview"];
+                    "application/json": components["schemas"]["IdleImpactPreview"] | components["schemas"]["WipImpactPreview"] | components["schemas"]["ContractorImpactPreview"];
                 };
             };
             401: components["responses"]["Unauthorized"];

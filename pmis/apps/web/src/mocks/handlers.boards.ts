@@ -128,6 +128,10 @@ export const boardHandlers = [
       });
       return HttpResponse.json({ key: 'kanban.wip_limits', columns, newly_over: columns.filter((c) => c.over_after && !c.over_now).length, no_longer_over: columns.filter((c) => c.over_now && !c.over_after).length, over_after: columns.filter((c) => c.over_after).length });
     }
+    if (b.key === 'contractors.performance') {
+      return HttpResponse.json({ key: 'contractors.performance', contractors: 6, now: { red: 1, amber: 2, ok: 2, insufficient: 1 }, after: { red: 2, amber: 2, ok: 1, insufficient: 1 }, changed: 1,
+        samples: [{ party_id: 'p-1', name: 'Contractor A', from: 'ok', to: 'red' }] });
+    }
     return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/key', code: 'invalid' }] });
   }),
 ];
