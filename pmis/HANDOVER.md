@@ -18,6 +18,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 7. `docs/archive/db-gaps.md` (archived, historical): schema and SQL work that contract 0.2.5 and 0.2.6 need and the database does not have yet, as a checklist for database-engineer.
 
 ## 2. What exists
+- 2026-12-03 (10c field note, no migration): a Field note button on the Warehouse movements tab records a quick receipt (RN) or issue (DN): approved-order picker fills site and remark, item picker shows the unit and pre-fills the last quantity, site suggested from the last movement. Posts through the existing `POST /warehouse/movements` and waits for the normal approval; task/snag link deferred (no relation write endpoint). Source: `pages/WarehouseFieldNote.tsx`, spec `docs/plans/specs/wh-field-note.md`.
 - **Guest access** (migration 0872, contract 0.15.730, off by default): a System Admin makes a view-only account with an end date for a person outside the staff (Settings > Security > Guest access). Spec and limits: `docs/spec/guest-access.md`. A guest signs in to the calm read-only portal (`/portal`) instead of the staff shell: `docs/spec/client-readonly-portal.md`.
 
 | Area | Path | State |

@@ -1,11 +1,13 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { useDownloadGate } from '@/lib/downloadGate';
-import { ArrowLeft, Download, Eye, FileArchive, FilePlus2, FolderOpen, History, Printer, X } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { EntityQrButton, entityLink } from '@/components/EntityQr';
+import { ArrowLeft, Download, Eye, FileArchive, FilePlus2, FolderOpen, History, Lock, Printer, X } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { downloadFile, fetchBlob, type ApiError } from '@/api/client';
 import { useDocuments } from '@/api/documents';
+import { useEntityLocks } from '@/api/entityLocks';
 import { allArchiveRows, archiveZip, useArchive, useArchiveRows, useArchiveSetting, DOC_STATUSES, type ArchiveQuery, type LibraryArchiveRow, type LibraryDocStatus } from '@/api/library';
 import { decodeFilter, encodeFilter, type FilterTree } from '@/api/views';
 import { LibraryTabs } from './LibraryTabs';
@@ -145,10 +147,12 @@ function MarkChip({ yes, needed, label, id }: { yes?: boolean | null; needed?: b
 }
 
 /** One row of the Archive list. */
-function Row({ r, n, tbl, onPreview, onHistory }: { r: LibraryArchiveRow; n: number; tbl: TableApi; onPreview: (r: LibraryArchiveRow) => void; onHistory: (r: LibraryArchiveRow) => void }) {
+function Row({ r, n, tbl, locked, focus, onPreview, onHistory }: { r: LibraryArchiveRow; locked: boolean; focus: boolean; n: number; tbl: TableApi; onPreview: (r: LibraryArchiveRow) => void; onHistory: (r: LibraryArchiveRow) => void }) {
   const gate = useDownloadGate();
   const { t, i18n } = useTranslation();
   const toast = useToast();
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (focus) ref.current?.scrollIntoView?.({ block: 'center' }); }, [focus]);
   const ar = i18n.language === 'ar';
   const cell = (id: string): ReactNode => {
     switch (id) {
@@ -157,7 +161,7 @@ function Row({ r, n, tbl, onPreview, onHistory }: { r: LibraryArchiveRow; n: num
       case 'site_name': return r.site_name ? <Trunc text={r.site_name} /> : <Empty />;
       case 'region': return r.region_name ? <Trunc text={(ar && r.region_name_ar) || r.region_name} /> : <Empty />;
       case 'cluster': return r.cluster ? <span className="mono">{r.cluster}</span> : <Empty />;
-      case 'doc_type': return <span className="block min-w-0"><span className="mono">{r.doc_code}</span> <Trunc text={((ar && r.doc_name_ar) || r.doc_name_en) + (r.candidate_label ? ` · ${r.candidate_label}` : '')} /></span>;
+      case 'doc_type': return <span className="block min-w-0">{locked && <Lock size={12} className="me-1 inline text-mute" aria-label={t('entity_locks.locked_doc')} data-testid={`lib-row-lock-${r.key}`} />}<span className="mono">{r.doc_code}</span> <Trunc text={((ar && r.doc_name_ar) || r.doc_name_en) + (r.candidate_label ? ` · ${r.candidate_label}` : '')} /></span>;
       case 'doc_number': return r.doc_number ? <span className="mono">{r.doc_number}</span> : <Empty />;
       case 'version': return r.version ? <span className="chip bg-card2 text-mute">v{r.version}</span> : <Empty />;
       case 'status': return <StatusChip status={r.status} />;
@@ -172,6 +176,7 @@ function Row({ r, n, tbl, onPreview, onHistory }: { r: LibraryArchiveRow; n: num
         <span className="flex items-center gap-1">
           {r.file_id && <Tip text={t('lib.preview_file')}><button type="button" className="btn px-1.5 py-0.5" aria-label={t('lib.preview_file')} data-testid={`lib-row-preview-${r.key}`} onClick={() => onPreview(r)}><Eye size={14} /></button></Tip>}
           {r.file_id && <Tip text={t('lib.download')}><button type="button" className="btn px-1.5 py-0.5" aria-label={t('lib.download')} disabled={gate.filesLocked} title={gate.note(gate.filesLocked)} onClick={() => void downloadFile(`/files/${r.file_id}/download`).catch((e) => toast((e as ApiError).message, 'err'))}><Download size={14} /></button></Tip>}
+          <EntityQrButton testid={`lib-row-qr-${r.key}`} labels={[{ url: entityLink('document', { id: r.slot_id, site_id: r.site_id, doc_code: r.doc_code }), code: `${r.site_code} ${r.doc_code}`, name: r.doc_name_en, name_ar: r.doc_name_ar, lines: [r.site_code, r.doc_number ?? ''].filter(Boolean) }]} />
           {r.file_group_id && <Tip text={t('lib.history')}><button type="button" className="btn px-1.5 py-0.5" aria-label={t('lib.history')} data-testid={`lib-row-history-${r.key}`} onClick={() => onHistory(r)}><History size={14} /></button></Tip>}
           {r.form_id && (r.status === 'due' || r.status === 'generated' || r.status === 'rejected') && (
             <Tip text={t('lib.generate')}><Link className="btn px-1.5 py-0.5" aria-label={t('lib.generate')} data-testid={`lib-row-generate-${r.key}`} to={`/library/forms?form=${r.form_id}&site=${r.site_id}&site_code=${encodeURIComponent(r.site_code)}`}><FilePlus2 size={14} /></Link></Tip>)}
@@ -180,7 +185,7 @@ function Row({ r, n, tbl, onPreview, onHistory }: { r: LibraryArchiveRow; n: num
     }
   };
   return (
-    <div role="row" data-testid={`lib-row-${r.key}`} data-status={r.status} data-zebra={n % 2 === 0 ? '1' : '0'} className={`gx-row grid items-center border-b border-line text-sm ${rowPad(tbl.density)}`}
+    <div role="row" ref={ref} data-focus={focus ? '1' : undefined} data-testid={`lib-row-${r.key}`} data-status={r.status} data-zebra={n % 2 === 0 ? '1' : '0'} className={`gx-row grid items-center border-b border-line text-sm ${focus ? 'bg-openBg' : ''} ${rowPad(tbl.density)}`}
       style={{ gridTemplateColumns: tracks(tbl.cols, false), minWidth: totalWidth(tbl.cols, false) }}>
       {tbl.cols.map((c) => { const p = pin(c, false, tbl.cols); return <div key={c.id} role="cell" data-col={c.id} className={`min-w-0 px-2 ${p.className}`} style={p.style}>{cell(c.id)}</div>; })}
     </div>
@@ -196,9 +201,13 @@ export function ArchiveList() {
   const [sp, setSp] = useSearchParams();
   const setting = useArchiveSetting();
   const cards = useArchive();
+  // item 22: a lock icon on a locked document (only while document locks are on in Settings)
+  const docLocks = useEntityLocks('document');
+  const lockedSlots = new Set(docLocks.data?.enabled?.document ? docLocks.data.records.map((l) => l.target_id) : []);
+  const siteId = sp.get('site_id') ?? '', slotId = sp.get('slot') ?? '';
   const q = sp.get('q') ?? '', adv = sp.get('adv') ?? '', superseded = sp.get('superseded') === 'true';
   const advTree = decodeFilter(adv);
-  const query: ArchiveQuery = { doc_code: docCode, q, filter: adv || undefined, include_superseded: superseded };
+  const query: ArchiveQuery = { doc_code: docCode, site_id: siteId || undefined, q, filter: adv || undefined, include_superseded: superseded };
   const rows = useArchiveRows(query);
   const defaults = setting.data?.default_columns;
   const defs = COLS.map((c) => (c.pinned || c.id === 'rowno' || c.id === 'actions' || !defaults ? c : { ...c, off: !defaults.includes(c.id as never) }));
@@ -253,10 +262,11 @@ export function ArchiveList() {
         columns={<ColumnMenu density={false} api={tbl} label={label} />}
         layout={<LayoutPanel testid="lib-archive-layout" table={tbl} />}
         exporter={<Tip text={t('tstd.export_view')}><button type="button" className="btn" data-testid="lib-archive-export" aria-label={t('tstd.export_view')} disabled={gate.exportLocked} title={gate.note(gate.exportLocked)} onClick={() => void exportView()}><Download size={16} /></button></Tip>} />
+      {siteId && <p className="mb-2 text-sm" data-testid="lib-site-filter"><span className="chip bg-card2">{t('lib.only_site', { site: items[0]?.site_code ?? '' })}</span> <button type="button" className="btn px-2 py-0.5 text-xs" data-testid="lib-site-filter-clear" onClick={() => setParams({ site_id: '', slot: '' })}>{t('lib.only_site_clear')}</button></p>}
       <div className="card gx relative overflow-auto" {...displayAttrs(tbl.display)} data-testid="lib-archive-table" role="table" aria-label={title}>
         <div className="sticky top-0 z-20"><HeaderRow api={tbl} label={label} testid="lib-archive-head" /></div>
         <div role="rowgroup" style={{ minWidth: totalWidth(tbl.cols, false) }}>
-          {items.map((r) => <Row key={r.key} r={r} n={++n} tbl={tbl} onPreview={setPreview} onHistory={setHistory} />)}
+          {items.map((r) => <Row key={r.key} r={r} n={++n} tbl={tbl} focus={!!slotId && r.slot_id === slotId} locked={lockedSlots.has(r.slot_id)} onPreview={setPreview} onHistory={setHistory} />)}
         </div>
         {rows.isSuccess && !items.length && <EmptyState testid="lib-archive-none" title={t('lib.no_rows')} />}
         {!rows.data && <QueryFallback queries={[rows]} />}
