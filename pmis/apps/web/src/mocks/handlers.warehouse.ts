@@ -26,7 +26,6 @@ function saveStore(id: string | null, b: Record<string, unknown>) {
   STORES.set(row.id, row);
   return HttpResponse.json(row, { status: id ? 200 : 201 });
 }
-const LIMITS = new Map<string, { level: number; qty: number | null; n: number }>();
 const LIMITS = new Map<string, { level: number; qty: number | null; max?: number | null; n: number }>();
 // 0.15.851 (N-101): the gate log and the demand of the plan (in memory, reset with the module).
 const GATE_LOG: { id: string; movement_id: string; direction: 'in' | 'out'; site_id: string; region_id: number; vehicle: string | null; driver: string | null; note: string | null; passed_at: string; record_type: string; doc_no: string | null; site_code: string | null }[] = [];
