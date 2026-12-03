@@ -6,6 +6,7 @@ import { useAllCompanyCompliance, useAllCompanyOnboarding, useBulkCompanyOnboard
 import { CompanyTemplatesBar, ONBOARDING_STATES, stateChip } from '@/components/CompanyOnboarding';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { Button } from '@/components/ui';
 import { registerErrorMessage } from '@/lib/registerErrors';
 
 /**
@@ -48,7 +49,7 @@ export function CompaniesOnboarding() {
             {ONBOARDING_STATES.map((s) => <option key={s} value={s}>{t(`companyOnb.s_${s}`)}</option>)}
           </select>
         </label>
-        <button type="button" className="btn btn-accent" data-testid="companies-bulk-apply" disabled={!picked.length || !item || bulk.isPending} onClick={apply}>{t('companyOnb.apply')}</button>
+        <Button type="button" className="btn-accent" data-testid="companies-bulk-apply" disabled={!picked.length || !item || bulk.isPending} onClick={apply}>{t('companyOnb.apply')}</Button>
       </div>
       <input className="input w-72" aria-label={t('companyOnb.search')} placeholder={t('companyOnb.search')} data-testid="companies-search" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="overflow-x-auto">
