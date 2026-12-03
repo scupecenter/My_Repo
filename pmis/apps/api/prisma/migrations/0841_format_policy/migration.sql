@@ -32,7 +32,7 @@ DECLARE
 $blk$;
 BEGIN
   def := pg_get_functiondef('public.ui_features_seed()'::regprocedure);
-  IF position(X IN def) = 0 THEN
+  IF position('"format": {' IN def) = 0 THEN
     IF position(seed_marker IN def) = 0 THEN RAISE EXCEPTION 'ui_features_seed() has no panel section to patch'; END IF;
     EXECUTE replace(def, seed_marker, seed_add || seed_marker);
   END IF;
