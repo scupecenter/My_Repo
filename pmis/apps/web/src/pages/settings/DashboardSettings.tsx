@@ -179,7 +179,7 @@ export function DashboardSettings() {
           {t("dashSettings.thresholds")}
         </legend>
         <p className="text-xs text-mute">{t("dashSettings.thresholds_note")}</p>
-        <table className="w-full text-sm">
+        <div className="overflow-x-auto"><table className="w-full text-sm">
           <thead>
             <tr className="text-start text-mute">
               <th className="text-start font-semibold">
@@ -243,7 +243,7 @@ export function DashboardSettings() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       </fieldset>
 
       {TABS.map((tab) => {

@@ -56,7 +56,7 @@ export function ExportSchedulesScreen() {
         )}
       </div>
       {q.data.length === 0 ? <p className="text-sm text-mute" data-testid="es-none">{t('exportSchedules.none')}</p> : (
-        <table className="w-full text-sm" data-testid="es-table">
+        <div className="overflow-x-auto"><table className="w-full text-sm" data-testid="es-table">
           <thead><tr className="text-mute"><th className="text-start">{t('exportSchedules.name')}</th><th className="text-start">{t('exportSchedules.when')}</th><th className="text-start">{t('exportSchedules.content')}</th><th className="text-start">{t('exportSchedules.next')}</th><th className="text-start">{t('exportSchedules.last')}</th><th /></tr></thead>
           <tbody>
             {q.data.map((s) => (
@@ -73,7 +73,7 @@ export function ExportSchedulesScreen() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       )}
       {!f && <button type="button" className="btn" onClick={() => setF({ ...EMPTY })} data-testid="es-new">{t('exportSchedules.add')}</button>}
       {f && (
