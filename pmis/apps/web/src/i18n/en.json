@@ -10686,6 +10686,12 @@
     "when_link_orphans": "at least {{min}} row(s) of a register link point to a missing record"
   },
   "alertRules": {
+    "link_fields": "Linked record date fields",
+    "link_fields_on": "On",
+    "link_fields_off": "Off",
+    "link_fields_turn_on": "Turn on",
+    "link_fields_turn_off": "Turn off",
+    "link_fields_note": "While this is on, a rule of the kind A date approaches may name a date field of the linked record (lk_<link field>__<target field>). Only a System Admin is offered these fields. Off by default.",
     "title": "Alert rules",
     "note": "General if/then rules, notifications only. The daily job checks each enabled rule and sends one in-app notification per recipient, in their language. A rule never changes a record, a state or a holder.",
     "col_code": "Code",

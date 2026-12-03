@@ -705,6 +705,14 @@ export interface AlertRuleDryRun { rule_id: string; would_fire: number; notifica
 export interface AlertRuleLog { runs: { run_at: string; fired: number }[]; fires: { fired_at: string; period_key: string; target: string }[] }
 export const getAlertRuleDryRun = (id: string) => api.get<AlertRuleDryRun>(`/settings/alert-rules/${id}/dry-run`);
 export const getAlertRuleLog = (id: string) => api.get<AlertRuleLog>(`/settings/alert-rules/${id}/log`);
+/** 4153 (triggers gap C.8): the alert_rules.link_fields switch (settings edit, reason, step-up). */
+export const useSetAlertLinkFields = () => {
+  const qc = useQueryClient();
+  return useMutation<{ enabled: boolean }, ApiError, { enabled: boolean; reason: string }>({
+    mutationFn: (body) => api.put('/settings/alert-rules/link-fields', { body }),
+    onSettled: () => refresh(qc, 'alertRules'),
+  });
+};
 export const useCreateAlertRule = () => {
   const qc = useQueryClient();
   return useMutation<AlertRuleSaved, ApiError, AlertRuleInput & { reason: string }>({

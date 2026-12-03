@@ -1,7 +1,8 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
+import { api } from '@/api/client';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
@@ -210,5 +211,24 @@ describe('Settings, alert rules', () => {
     expect(screen.getByTestId('ar-min-late-days')).toHaveValue(1);
     expect(screen.getByTestId('ar-min-snags')).toHaveValue(1);
     expect(screen.getByTestId('ar-party-type')).toHaveValue('');
+  });
+
+  it('the linked date fields switch turns on with a reason and offers the linked date in the form (0.15.4153)', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    await api.post('/__mock/step-up');
+    page();
+    const state = await screen.findByTestId('ar-link-fields-state');
+    expect(state.textContent).toContain(': Off');
+    await u.click(screen.getByTestId('ar-link-fields-toggle'));
+    const dialog = await screen.findByTestId('ar-link-fields-dialog');
+    expect(dialog).toBeInTheDocument();
+    await u.type(screen.getByTestId('ar-link-fields-dialog-reason'), 'Watch linked due dates');
+    await u.click(screen.getByTestId('ar-link-fields-dialog-submit'));
+    await waitFor(() => expect(screen.getByTestId('ar-link-fields-state').textContent).toContain(': On'));
+    await u.click(await screen.findByTestId('ar-new'));
+    await u.selectOptions(screen.getByTestId('ar-kind'), 'date_approaching');
+    await u.selectOptions(screen.getByTestId('ar-register'), 'issues');
+    expect(screen.getByRole('option', { name: 'Parent > Target Date' })).toBeInTheDocument();
   });
 });

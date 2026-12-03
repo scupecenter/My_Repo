@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
+import { StepUpService } from '../auth/step-up.service';
+import type { AuthContext } from '../auth/auth.types';
 import { MODULES } from '../permissions/catalogue';
 import { customModuleDefs } from '../permissions/custom-modules';
 import { parseIfMatch } from '../common/etag';
@@ -72,7 +74,15 @@ const TEMPLATES = [
 
 @Injectable()
 export class AlertRulesService {
-  constructor(private readonly db: DbService, private readonly access: AccessService) {}
+  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly stepUp: StepUpService) {}
+
+  /** PUT /settings/alert-rules/link-fields (4153): the switch for naming a linked record date field in a rule. Settings edit, reason, step-up. */
+  async setLinkFields(auth: AuthContext, raw: unknown): Promise<{ enabled: boolean }> {
+    const body = parse(z.object({ enabled: z.boolean(), reason }), raw);
+    await this.requireAdmin();
+    await this.stepUp.require(auth);
+    return (await this.db.tx.$queryRaw<{ r: { enabled: boolean } }[]>(Prisma.sql`SELECT admin_set_alert_link_fields(${body.enabled}::boolean, ${body.reason}::text) AS r`))[0]!.r;
+  }
 
   private async requireAdmin(): Promise<void> {
     if (!(await this.access.isSystemAdmin())) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin manages the alert rules.' });
@@ -84,14 +94,30 @@ export class AlertRulesService {
     const rules = (await this.db.tx.$queryRaw<{ j: RuleRow[] }[]>(Prisma.sql`SELECT alert_rules_json() AS j`))[0]!.j;
     const registers = await this.db.tx.$queryRaw<{ register_key: string; name_en: string; name_ar: string | null; module_key: string }[]>(Prisma.sql`
       SELECT register_key, name_en, name_ar, module_key FROM register_definitions WHERE is_active ORDER BY sort_order`);
+    // 4153 (triggers gap C.8): while the alert_rules.link_fields setting is on, a System Admin is also offered the date fields one hop
+    // through a declared link (lk_<link>__<target>, the #2067 name rules and caps). The save check and the daily run are in the database.
     const date_fields = await this.db.tx.$queryRaw<{ register_key: string; code: string; label_en: string; label_ar: string | null }[]>(Prisma.sql`
       SELECT f.register_key, f.code, f.label_en, f.label_ar FROM register_fields f JOIN register_definitions d ON d.register_key = f.register_key
-       WHERE d.is_active AND f.field_type = 'date' ORDER BY d.sort_order, f.sort_order`);
+       WHERE d.is_active AND f.field_type = 'date'
+      UNION ALL
+      SELECT l.register_key, 'lk_' || l.field_code || '__' || tf.code,
+             (lf.label_en || ' > ' || tf.label_en), ((lf.label_ar ?? lf.label_en) || ' > ' || (tf.label_ar ?? tf.label_en))
+        FROM register_links l
+        JOIN register_definitions d ON d.register_key = l.register_key AND d.is_active
+        JOIN register_fields lf ON lf.register_key = l.register_key AND lf.code = l.field_code AND lf.is_active
+        JOIN register_definitions td ON td.register_key = l.target_register AND td.is_active
+        JOIN register_fields tf ON tf.register_key = l.target_register AND tf.is_active AND tf.field_type = 'date'
+       WHERE l.is_active AND l.field_code NOT LIKE '%\_\_%' AND l.field_code NOT LIKE '%\_' AND tf.code NOT LIKE '%\_\_%' AND tf.code NOT LIKE '%\_'
+         AND length('lk_' || l.field_code || '__' || tf.code) <= 61
+         AND alert_link_fields_on() AND app_user_is_system_admin(app_actor())
+       ORDER BY 1, 2 LIMIT 200`);
     const kpis = (await this.db.tx.$queryRaw<{ k: { code: string; label_en: string; label_ar: string; unit: string; direction: string }[] }[]>(Prisma.sql`
       SELECT dashboard_settings_catalogue() -> 'kpis' AS k`))[0]!.k;
+    const link_fields = (await this.db.tx.$queryRaw<{ r: { enabled: boolean } }[]>(Prisma.sql`SELECT alert_link_fields_state() AS r`))[0]!.r;
     return {
       rules,
       catalogue: {
+        link_fields,
         kinds: [
           { kind: 'weekly_status_missing', params: [] },
           { kind: 'record_idle', params: ['register_key', 'state', 'days'] },

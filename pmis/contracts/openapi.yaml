@@ -483,6 +483,7 @@ info:
     - 0.15.1414 (2026-12-01): FINAL-H4, the materials flow per item. Additive, no migration. `GET /warehouse/materials-flow` (BOQ, ordered, received, issued, returned, installed and the differences; derived, read only, null without the Warehouse register). Shown as the Flow tab of the Warehouse screen.
     - 0.15.4082 (2026-12-03): filter through a link, one hop (gap 4 of the links review; no migration; spec `docs/plans/specs/filter-through-link.md`). The filter catalog of a register screen lists extra fields `lk_<link field>__<target field>` (the filterable fields of the linked register, read from the current linked record under the caller's row security). Additive and read only; no route or schema change.
     - 0.15.1450 (2026-12-01): the expiry radar entries carry three optional per-source options, `enabled`, `recipients` (matrix, responsible or both) and `repeat_days` (0 = off), on `GET` and `PUT /settings/expiry-radar` (REN-1 step 1; migration 1450, mirror `db/sql/1450_expiry_radar_sources.sql`). A reminder goes only to people who already have access to the record, else the Matrix holders, else the System Admins. Five new sources are added off. A register may have more than one date field (the same register key in several rows, each field once) and `overdue_days` adds an optional notice after the date. Additive.
+    - 0.15.4153 (2026-12-04): an alert rule of kind date_approaching may name a linked record date field (triggers review gap C.8; migration 4153, mirror `db/sql/4153_alert_link_date.sql`; spec `docs/plans/specs/alert-rule-linked-date-fields.md`). The date_field param accepts `lk_<link field>__<target field>` (the one-hop read of 0.15.4082) while the setting `alert_rules.link_fields` is on; it is OFF by default and changes only through the new `PUT /settings/alert-rules/link-fields` (`setAlertLinkFields`, settings edit, reason, step-up, audited `alert_link_fields_update`). The catalogue of `GET /settings/alert-rules` gains `link_fields` {enabled} and, for a System Admin while the setting is on, the lk_ entries in `date_fields`. Additive; notifications only.
 
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
@@ -9439,6 +9440,39 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/alert-rules/link-fields:
+    put:
+      tags: [settings]
+      operationId: setAlertLinkFields
+      summary: Switch the linked date fields of alert rules
+      description: |
+        0.15.4153 (migration 4153): settings edit, a reason, step-up. Sets `alert_rules.link_fields` {"enabled"}: while on, a date_approaching rule may name a linked record date field `lk_<link field>__<target field>` (the one-hop read of 0.15.4082), offered in the catalogue to a System Admin only. OFF by default. Audited (`alert_link_fields_update`). `invalid_transition` when nothing changes.
+      x-db-path: admin_set_alert_link_fields
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, reason]
+              additionalProperties: false
+              properties:
+                enabled: { type: boolean }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: The new state.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled]
+                properties:
+                  enabled: { type: boolean }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/alert-rules:
     get:
@@ -32121,8 +32155,14 @@ components:
           items: { $ref: '#/components/schemas/AlertRule' }
         catalogue:
           type: object
-          required: [kinds, kpis, audiences, registers, modules, templates]
+          required: [kinds, kpis, audiences, registers, modules, templates, link_fields]
           properties:
+            link_fields:
+              type: object
+              description: '0.15.4153: the alert_rules.link_fields switch (OFF by default; PUT /settings/alert-rules/link-fields).'
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
             kinds:
               type: array
               items:
@@ -32172,7 +32212,7 @@ components:
                   module_key: { type: string }
             date_fields:
               type: array
-              description: '0.15.560: the date fields of the active registers that date_approaching rules pick from.'
+              description: '0.15.560: the date fields of the active registers that date_approaching rules pick from. 0.15.4153: while alert_rules.link_fields is on, a System Admin is also offered the linked-record date fields as `lk_<link field>__<target field>`.'
               items:
                 type: object
                 required: [register_key, code, label_en, label_ar]

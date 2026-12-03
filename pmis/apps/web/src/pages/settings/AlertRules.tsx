@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAlertRules, useCreateAlertRule, useUpdateAlertRule } from '@/api/settings';
+import { useAlertRules, useCreateAlertRule, useSetAlertLinkFields, useUpdateAlertRule } from '@/api/settings';
 import type { AlertRule, AlertRuleInput } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
@@ -98,8 +98,10 @@ export function AlertRules() {
   const q = useAlertRules();
   const create = useCreateAlertRule();
   const update = useUpdateAlertRule();
+  const setLf = useSetAlertLinkFields();
   const [f, setF] = useState<Form | null>(null);
   const [askReason, setAskReason] = useState(false);
+  const [askLf, setAskLf] = useState(false);
   if (!q.data) return <section className="card p-4" data-testid="page-alert-rules"><QueryFallback queries={[q]} testid="ar-loading" /></section>;
 
   const { rules, catalogue } = q.data;
@@ -132,6 +134,11 @@ export function AlertRules() {
     <section className="card space-y-3 p-4" data-testid="page-alert-rules">
       <h2 className="font-bold">{t('alertRules.title')}</h2>
       <p className="text-sm text-mute">{t('alertRules.note')}</p>
+      {/* 4153 (triggers gap C.8): the switch for naming a linked record date field (lk_<link>__<target>); OFF by default, reason and step-up. */}
+      <div className="flex items-center gap-2 text-sm">
+        <span data-testid="ar-link-fields-state">{t('alertRules.link_fields')}: {catalogue.link_fields?.enabled ? t('alertRules.link_fields_on') : t('alertRules.link_fields_off')}</span>
+        <button className="btn" data-testid="ar-link-fields-toggle" onClick={() => setAskLf(true)}>{catalogue.link_fields?.enabled ? t('alertRules.link_fields_turn_off') : t('alertRules.link_fields_turn_on')}</button>
+      </div>
       <table className="w-full text-sm">
         <thead><tr className="text-start text-mute">
           <th className="p-1 text-start">{t('alertRules.col_code')}</th>
@@ -347,6 +354,12 @@ export function AlertRules() {
         <FormDialog open onClose={() => setAskReason(false)} testid="ar-dialog" title={t('alertRules.title')} busy={busy}
           error={(create.isError || update.isError) && !Object.keys(errs).length ? errText((create.error ?? update.error)!, t) : null}
           onSubmit={save} />
+      )}
+      {askLf && (
+        <FormDialog open onClose={() => setAskLf(false)} testid="ar-link-fields-dialog" title={t('alertRules.link_fields')} busy={setLf.isPending} error={setLf.isError ? errText(setLf.error, t) : null}
+          onSubmit={(reason) => setLf.mutate({ enabled: !(catalogue.link_fields?.enabled ?? false), reason }, { onSuccess: () => { toast(t('settings.audited')); setAskLf(false); }, onError: () => setAskLf(false) })}>
+          <p className="text-sm text-mute">{t('alertRules.link_fields_note')}</p>
+        </FormDialog>
       )}
     </section>
   );

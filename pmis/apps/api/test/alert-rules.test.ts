@@ -498,6 +498,58 @@ describe('date_approaching alert rules (0700)', () => {
   });
 });
 
+describe('date_approaching through a linked record (4153, TRG-PROP-8)', () => {
+  const lkRule = (code: string, over: Record<string, unknown> = {}): Record<string, unknown> => rule(code, {
+    kind: 'date_approaching', params: { register_key: 'gecol', date_field: 'lk_procurement_record_id__pr_date', days_before: 10 },
+    title_en: 'PR date {{due}} for {{record}}', body_en: '{{days}} days', ...over,
+  });
+  const setLinkFields = (enabled: boolean) => db.query(
+    `INSERT INTO settings (key, value, updated_at) VALUES ('alert_rules.link_fields', $1::jsonb, now())
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [JSON.stringify({ enabled })]);
+
+  it('rejects a lk_ date_field while the setting is off, accepts it while on, and off again rejects', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    await setLinkFields(false);
+    await expect(save(lkRule(`${PREFIX}-lk-off`), 'try the linked date while off')).rejects.toThrow(/\/params\/date_field/);
+    await setLinkFields(true);
+    await save(lkRule(`${PREFIX}-lk-on`), 'add the linked date rule');
+    await setLinkFields(false);
+    await expect(save(lkRule(`${PREFIX}-lk-off2`), 'try the linked date again while off')).rejects.toThrow(/\/params\/date_field/);
+    await db.query('ROLLBACK');
+  });
+
+  it('fires from the linked record date, one hop only', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    await setLinkFields(true);
+    const r = await save(lkRule(`${PREFIX}-lk-run`), 'add the linked date rule');
+    const site = await makeSite(db, REGION, { prefix: PREFIX.toUpperCase() });
+    const prEntity = 'a4153000-0000-4000-8000-0000000000aa';
+    const prFar = 'a4153000-0000-4000-8000-0000000000bb';
+    const prNone = 'a4153000-0000-4000-8000-0000000000cc';
+    const prIns = (entity: string, data: Record<string, unknown>) => db.query(
+      `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data)
+       VALUES ($1::uuid, 'procurement', NULL, $2, $3, false, true, 'approved', 1, 3, 0, $4, $5::jsonb) RETURNING id`,
+      [entity, site.id, REGION, adminId, JSON.stringify(data)]);
+    await prIns(prEntity, { pr_date: '2031-03-28' });
+    await prIns(prFar, { pr_date: '2031-06-01' });
+    const gIns = (data: Record<string, unknown>) => db.query(
+      `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data)
+       VALUES (gen_random_uuid(), 'gecol', NULL, $1, $2, false, true, 'approved', 1, 3, 0, $3, $4::jsonb) RETURNING id`,
+      [site.id, REGION, adminId, JSON.stringify(data)]);
+    const soon = await gIns({ procurement_record_id: prEntity });
+    const far = await gIns({ procurement_record_id: prFar });
+    const missing = await gIns({ procurement_record_id: prNone });
+    await db.query(`SELECT alert_rules_run('2031-03-21'::date)`);
+    expect(await targetFires(r.rows[0].j.id, 'due:2031-03-28', soon.rows[0].id)).toBe(1);
+    for (const x of [far, missing]) {
+      expect((await db.query('SELECT count(*)::int AS c FROM alert_rule_fires WHERE rule_id = $1 AND target = $2', [r.rows[0].j.id, x.rows[0].id])).rows[0].c).toBe(0);
+    }
+    await db.query('ROLLBACK');
+  });
+});
+
 describe('stock_below_reorder draft_pr param (0631)', () => {
   it('accepts draft_pr only as a boolean and links the notification to the prefilled Procurement form', async () => {
     await db.query('BEGIN');
