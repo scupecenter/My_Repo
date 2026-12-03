@@ -12,6 +12,9 @@ describe('register list card layout (narrow width)', () => {
     expect(s).toContain('reg-card grid');
     expect(s).toContain('data-label=');
     expect(s).toContain('register-select-all-narrow');
+    // Empty list: no select-all bar (nothing to select); the visible text is not read twice next to the checkbox label.
+    expect(s).toContain('real.length > 0 && (');
+    expect(s).toContain('<span aria-hidden="true">{t("table.select_all")}</span>');
   });
   it('the stylesheet turns rows into cards only below md and hides the table header there', () => {
     const c = src('../styles/index.css');
