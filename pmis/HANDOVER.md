@@ -47,6 +47,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Dashboard number format | `apps/web/src/lib/dashFormat.ts`, `api/dashNumberFormat.ts`, `pages/settings/DashNumberFormatSettings.tsx`; `db/sql/1071_dash_number_format.sql` | `fmtNum` / `fmtPct` behind `dashboardBits.num` / `pct`; the Dashboard sets the format from ui.features section `dash_number_format` (`grouping` true, `arabic_digits` false). Replaces the ad-hoc `toFixed` and `Intl.NumberFormat` calls of the dashboard files. |
 | Installer | `tools/install/` | `install-ubuntu.sh` and `update.sh`, the Ubuntu installer scripts. |
 | Capacity sizer | `tools/capacity-sizer/index.html` | Customer sizing tool, a single HTML page (Arabic, RTL). |
+| Display extras | `apps/web/src/lib/uiExtras.ts`, `components/DisplayExtrasCard.tsx` | Per-device switches for small display features; plan `docs/plans/2026-11-28-display-extras.md`, customer text `docs/customer/display-extras.md`. |
 | Anomaly alerts | `db/sql/800_anomaly_alerts.sql`, `docs/spec/anomaly-alerts.md` | Three kinds of the generic alert rules (region progress drop, stuck site, contractor rejection spike), notifications only. Built with migration 0801. |
 | Display extras | `apps/web/src/lib/uiExtras.ts`, `components/DisplayExtrasCard.tsx` | Per-device switches for small display features; plan `docs/plans/2026-11-28-display-extras.md`, customer text `docs/customer/display-extras.md`. |
 | Capacity planning | `docs/plans/2026-11-28-capacity-planning.md` | Migration 0666 views and functions; no new table. |
@@ -185,6 +186,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 - 2026-11-29 (N-077, no migration, contract 0.15.812): the Risks register has a Matrix view (probability by impact grid); dragging a risk to another cell re-rates it through the normal record edit, with undo. Source: `RegisterRiskMatrix.tsx`.
 | Global search coverage | `apps/api/src/search/search.service.ts`, spec `docs/plans/specs/gap-2-search-coverage.md` | Ctrl+K groups for risks, issues, invoices and linked records (through Register links); hits open the record |
 There is no fixed list here any more. Open work is in the open pull requests and in the `open` (مفتوح) lines of the newest `CHANGELOG.md` entries. Still planned for a later phase: the CPE / end-user installation module and the mobile app.
+- 2026-12-03 (PR #619, draft): Item 1: column totals row (sum, average, count, min, max) at the foot of register grids. Stacked on #617.
 
 - 2026-11-29 (N-067, no migration, contract 0.15.813): Settings > Documents > Form templates has a "Build a checklist" panel that turns a list of items into the HTML file of a form template (placeholders site_code and site_name). Per-task tick state is not built: it needs a new table with row-level security.
 - 2026-11-29 (N-029, migration 0848, contract 0.15.848): the permit type field of the Permits & HSE register is titled "Permit type" so it no longer repeats the title "Type" of the record type column (an admin-edited title is kept).
