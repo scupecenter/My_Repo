@@ -9,6 +9,7 @@ import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
 import { useCreateRecord } from '@/api/registers';
 import { localToday } from '@/lib/dailyPlan';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 export type Member = { user_id: string; member_role: 'supervisor' | 'executor'; is_lead?: boolean };
 
@@ -27,7 +28,7 @@ export function MembersEditor({ value, onChange, disabled, names }: { value: unk
           <select className="input w-auto" aria-label={t('procAssign.role')} disabled={disabled} value={r.member_role} onChange={(e) => patch(i, { member_role: e.target.value as Member['member_role'] })}>
             <option value="supervisor">{t('procAssign.supervisor')}</option><option value="executor">{t('procAssign.executor')}</option>
           </select>
-          <label className="flex items-center gap-1 text-sm"><input type="checkbox" disabled={disabled} checked={!!r.is_lead} onChange={(e) => patch(i, { is_lead: e.target.checked })} />{t('procAssign.lead')}</label>
+          <label className="flex items-center gap-1 text-sm"><PlainInput type="yes_no" code="field" value={(r.is_lead) ? 'true' : ''} onChange={(nv) => patch(i, { is_lead: (nv === 'true') })} disabled={disabled} />{t('procAssign.lead')}</label>
           {!disabled && <button type="button" className="btn px-2 py-0.5 text-xs" onClick={() => onChange(rows.filter((_, j) => j !== i))}>{t('common.remove')}</button>}
         </div>
       ))}

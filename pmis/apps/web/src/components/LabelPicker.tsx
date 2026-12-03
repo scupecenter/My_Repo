@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { LABEL_COLOURS, useLabelLinks, useLabelOps, useLabels, type Label, type LabelColour, type LabelKind } from '@/api/labels';
 import { useToast } from './Toast';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 export const LABEL_TONE: Record<LabelColour, string> = {
   red: 'bg-lateBg text-lateInk', orange: 'bg-waitBg text-waitInk', amber: 'bg-waitBg text-waitInk', green: 'bg-doneBg text-doneInk', teal: 'bg-openBg text-openInk',
@@ -48,8 +49,7 @@ export function LabelPicker({ kind, refId, context }: { kind: LabelKind; refId: 
             {labels.data.map((l) => (
               <li key={l.id} className="flex items-center gap-2">
                 <label className="flex flex-1 items-center gap-2">
-                  <input type="checkbox" checked={mine.has(l.id)} data-testid={`label-tick-${l.name}`}
-                    onChange={(e) => ops.assign.mutate({ id: l.id, kind, ref_id: refId, ...(context ? { context } : {}), on: e.target.checked }, { onError: fail })} />
+                  <PlainInput type="yes_no" code="field" value={(mine.has(l.id)) ? 'true' : ''} onChange={(nv) => ops.assign.mutate({ id: l.id, kind, ref_id: refId, ...(context ? { context } : {}), on: (nv === 'true') }, { onError: fail })} extra={{ testid: `label-tick-${l.name}` }} />
                   <LabelChip l={l} />
                 </label>
                 <button type="button" className="text-xs text-mute underline" data-testid={`label-hide-${l.name}`} onClick={() => ops.archive.mutate(l.id, { onError: fail })}>{t('labels.hide')}</button>

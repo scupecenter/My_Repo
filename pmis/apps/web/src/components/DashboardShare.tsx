@@ -5,6 +5,7 @@ import { Check, Copy, Link2, Share2, Trash2 } from 'lucide-react';
 import { useCreateShareLink, useResolveShareLink, useRevokeShareLink, useShareLinks, type DashboardShareLink } from '@/api/dashboardShares';
 import { Dashboard } from '@/pages/Dashboard';
 import { useToast } from '@/components/Toast';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /** The GET /dashboard parameters a share link may carry (contract 0.15.402). */
 const SHARE_KEYS = ['ref_date', 'region_id', 'cluster_code', 'scenario', 'stream', 'view', 'exclude_overrides'] as const;
@@ -50,7 +51,7 @@ export function ShareDashboardButton({ sp, inMenu = false }: { sp: URLSearchPara
             {!made ? (
               <>
                 <label className="block text-sm font-semibold" htmlFor="dsh-label">{t('dashshare.label')}
-                  <input id="dsh-label" data-testid="dashshare-label" className="input mt-1 w-full" maxLength={120} value={label} onChange={(e) => setLabel(e.target.value)} placeholder={t('dashshare.label_ph')} />
+                  <PlainInput type="text" code="dashshare-label" value={label} onChange={(nv) => setLabel(nv)} extra={{ id: "dsh-label", testid: "dashshare-label", className: "input mt-1 w-full", maxLength: 120, placeholder: t('dashshare.label_ph') }} />
                 </label>
                 <label className="block text-sm font-semibold" htmlFor="dsh-days">{t('dashshare.days')}
                   <select id="dsh-days" data-testid="dashshare-days" className="input mt-1 w-full" value={days} onChange={(e) => setDays(Number(e.target.value))}>
@@ -58,7 +59,7 @@ export function ShareDashboardButton({ sp, inMenu = false }: { sp: URLSearchPara
                   </select>
                 </label>
                 <label className="block text-sm font-semibold" htmlFor="dsh-reason">{t('dashshare.reason')}
-                  <input id="dsh-reason" data-testid="dashshare-reason" className="input mt-1 w-full" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+                  <PlainInput type="text" code="dashshare-reason" value={reason} onChange={(nv) => setReason(nv)} extra={{ id: "dsh-reason", testid: "dashshare-reason", className: "input mt-1 w-full", maxLength: 500 }} />
                 </label>
                 <div className="flex justify-end gap-2">
                   <button className="btn" data-testid="dashshare-cancel" onClick={close}>{t('common.cancel')}</button>
@@ -176,7 +177,7 @@ export function ShareLinksCard() {
           <div className="card w-full max-w-sm space-y-3 p-4">
             <h3 className="font-semibold">{t('dashshare.revoke_title', { label: ask.label || t('dashshare.untitled') })}</h3>
             <label className="block text-sm font-semibold" htmlFor="dsh-rev-reason">{t('dashshare.reason')}
-              <input id="dsh-rev-reason" data-testid="dashshare-revoke-reason" className="input mt-1 w-full" value={reason} onChange={(e) => setReason(e.target.value)} />
+              <PlainInput type="text" code="dashshare-revoke-reason" value={reason} onChange={(nv) => setReason(nv)} extra={{ id: "dsh-rev-reason", testid: "dashshare-revoke-reason", className: "input mt-1 w-full" }} />
             </label>
             <div className="flex justify-end gap-2">
               <button className="btn" data-testid="dashshare-revoke-cancel" onClick={() => setAsk(null)}>{t('common.cancel')}</button>

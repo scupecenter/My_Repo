@@ -13,6 +13,7 @@ import { AnnotatePhoto } from './AnnotatePhoto';
 import { RecordVideo } from './RecordVideo';
 import { LabelPicker } from './LabelPicker';
 import { useToast } from './Toast';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const SLOT_TONE: Record<string, string> = { approved: 'bg-doneBg text-doneInk', uploaded: 'bg-openBg text-openInk', in_review: 'bg-waitBg text-waitInk', rejected: 'bg-lateBg text-lateInk', missing: 'bg-lockBg text-lockInk', not_required: 'bg-lockBg text-lockInk' };
 const IMAGE_FORMATS = new Set(['jpg', 'jpeg', 'png', 'heic', 'webp']);
@@ -167,8 +168,8 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
       )}
       {canUpload && needsMarks && (
         <div className="mt-2 flex flex-wrap gap-3 text-xs" data-testid={`slot-marks-${slot.id}`}>
-          {slot.needs_signature && <label className="flex items-center gap-1"><input type="checkbox" data-testid={`slot-mark-signed-${slot.id}`} checked={signed} onChange={(e) => setSigned(e.target.checked)} />{t('docs.mark_signed')}</label>}
-          {slot.needs_stamp && <label className="flex items-center gap-1"><input type="checkbox" data-testid={`slot-mark-stamped-${slot.id}`} checked={stamped} onChange={(e) => setStamped(e.target.checked)} />{t('docs.mark_stamped')}</label>}
+          {slot.needs_signature && <label className="flex items-center gap-1"><PlainInput type="yes_no" code="field" value={(signed) ? 'true' : ''} onChange={(nv) => setSigned((nv === 'true'))} extra={{ testid: `slot-mark-signed-${slot.id}` }} />{t('docs.mark_signed')}</label>}
+          {slot.needs_stamp && <label className="flex items-center gap-1"><PlainInput type="yes_no" code="field" value={(stamped) ? 'true' : ''} onChange={(nv) => setStamped((nv === 'true'))} extra={{ testid: `slot-mark-stamped-${slot.id}` }} />{t('docs.mark_stamped')}</label>}
         </div>
       )}
       {canUpload && (
@@ -203,7 +204,7 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
         <details className="mt-1 text-xs">
           <summary className="cursor-pointer text-mute">{t('docs.more')}</summary>
           <div className="mt-1 flex gap-2">
-            <input className="input py-1 text-sm" aria-label={t('docs.candidate_label')} placeholder={t('docs.candidate_label')} data-testid={`slot-candidate-input-${slot.id}`} value={label} maxLength={100} onChange={(e) => setLabel(e.target.value)} />
+            <PlainInput type="text" code="field" value={label} onChange={(nv) => setLabel(nv)} extra={{ className: "input py-1 text-sm", 'aria-label': t('docs.candidate_label'), placeholder: t('docs.candidate_label'), testid: `slot-candidate-input-${slot.id}`, maxLength: 100 }} />
             <button type="button" className="btn text-sm" data-testid={`slot-add-candidate-${slot.id}`} disabled={!label.trim() || busy} onClick={() => { onAddCandidate(label.trim()); setLabel(''); }}><Plus size={12} />{t('docs.add_candidate')}</button>
           </div>
         </details>

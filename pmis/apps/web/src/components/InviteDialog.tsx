@@ -13,6 +13,7 @@ import { ScopePicker, useModuleOptions } from '@/components/ScopePicker';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/api/auth';
 import { DateInput } from '@/components/DateInput';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const E164 = /^\+[1-9][0-9]{7,14}$/;
@@ -101,9 +102,9 @@ export function InviteDialog({ onClose }: { onClose: () => void }) {
       </div>
       <fieldset data-testid="invite-groups"><legend className="text-sm font-semibold">{t('invite.groups')}</legend>
         <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm">
-          {(groups.data ?? []).map((g) => <label key={g.id} className="flex items-center gap-1"><input type="checkbox" data-testid={`invite-group-${g.id}`} checked={gids.includes(g.id)} onChange={(e) => setGids(e.target.checked ? [...gids, g.id] : gids.filter((x) => x !== g.id))} />{g.name}</label>)}
+          {(groups.data ?? []).map((g) => <label key={g.id} className="flex items-center gap-1"><PlainInput type="yes_no" code="field" value={(gids.includes(g.id)) ? 'true' : ''} onChange={(nv) => setGids((nv === 'true') ? [...gids, g.id] : gids.filter((x) => x !== g.id))} extra={{ testid: `invite-group-${g.id}` }} />{g.name}</label>)}
         </div></fieldset>
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="invite-two-factor" checked={tf} onChange={(e) => setTf(e.target.checked)} />{t('invite.two_factor')}</label>
+      <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="invite-two-factor" value={(tf) ? 'true' : ''} onChange={(nv) => setTf((nv === 'true'))} extra={{ testid: "invite-two-factor" }} />{t('invite.two_factor')}</label>
       {tf && <p className="text-xs text-mute">{t('invite.two_factor_hint')}</p>}
     </FormDialog>
   );

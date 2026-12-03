@@ -9,6 +9,7 @@ import type { RegisterColumn, RegisterColumnCreate, RegisterColumnPatch, Registe
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { parseFormula } from '../lib/columnFormula';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /** The types the admin picks, in the order of the picker. `child_list` and `multi_site` are kept for the existing columns only. */
 export const COLUMN_TYPES: RegisterColumnType[] = ['text', 'long_text', 'number', 'currency', 'percentage', 'date', 'datetime', 'yes_no', 'list', 'multi_list', 'user', 'multi_user', 'site', 'external_party', 'warehouse_item', 'email', 'phone', 'link', 'document', 'computed', 'auto_number', 'scan'];
@@ -130,9 +131,9 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
       {locked && <p className="rounded border border-line bg-card2 p-2 text-sm" data-testid="column-protected">{t('regcols.protected_note', { reason: column!.system_reason ?? '' })}</p>}
       <div className="grid gap-3 sm:grid-cols-2">
         <div><label className="text-sm font-semibold" htmlFor="col-en">{t('regcols.label_en')}</label>
-          <input id="col-en" data-testid="col-label-en" className="input mt-1" value={label_en} maxLength={200} onChange={(e) => setEn(e.target.value)} /></div>
+          <PlainInput type="text" code="col-label-en" value={label_en} onChange={(nv) => setEn(nv)} extra={{ id: "col-en", testid: "col-label-en", className: "input mt-1", maxLength: 200 }} /></div>
         <div><label className="text-sm font-semibold" htmlFor="col-ar">{t('regcols.label_ar')}</label>
-          <input id="col-ar" data-testid="col-label-ar" dir="rtl" className="input mt-1" value={label_ar} maxLength={200} onChange={(e) => setAr(e.target.value)} /></div>
+          <PlainInput type="text" code="col-label-ar" value={label_ar} onChange={(nv) => setAr(nv)} extra={{ id: "col-ar", testid: "col-label-ar", dir: "rtl", className: "input mt-1", maxLength: 200 }} /></div>
         {!edit && <details data-testid="col-code-details" className="text-sm"><summary className="cursor-pointer text-mute">{t('regcols.code_generated', { code: finalCode || '-' })}</summary>
           <label className="font-semibold" htmlFor="col-code">{t('regcols.code')}</label>
 
@@ -160,7 +161,7 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
             <option value="">{t('regcols.no_section')}</option>{sections.map((s) => <option key={s.id} value={s.name_en}>{secName(s)}</option>)}
           </select></div>
       </div>
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="col-required" checked={required} disabled={locked || type === 'computed' || type === 'auto_number' || type === 'document'} onChange={(e) => setRequired(e.target.checked)} />{t('regcols.required')}</label>
+      <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="col-required" value={(required) ? 'true' : ''} onChange={(nv) => setRequired((nv === 'true'))} disabled={locked || type === 'computed' || type === 'auto_number' || type === 'document'} extra={{ testid: "col-required" }} />{t('regcols.required')}</label>
       <p className="-mt-2 text-xs text-mute">{t('regcols.required_note')}</p>
 
       {isList && (
@@ -175,8 +176,8 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
                 <option value="">{t('regcols.list_pick')}</option>{(lists.data ?? []).map((c) => <option key={c.code} value={c.code}>{(i18n.language === 'ar' && c.name_ar) || c.name_en}</option>)}
               </select>
             : <>
-                <input className="input" data-testid="col-list-name" aria-label={t('regcols.list_name')} placeholder={t('regcols.list_name')} value={listName} onChange={(e) => setListName(e.target.value)} />
-                <textarea className="input min-h-20" data-testid="col-list-values" aria-label={t('regcols.list_values')} placeholder={t('regcols.list_values')} value={listValues} onChange={(e) => setListValues(e.target.value)} />
+                <PlainInput type="text" code="col-list-name" value={listName} onChange={(nv) => setListName(nv)} extra={{ className: "input", testid: "col-list-name", 'aria-label': t('regcols.list_name'), placeholder: t('regcols.list_name') }} />
+                <PlainInput type="longtext" code="col-list-values" value={listValues} onChange={(nv) => setListValues(nv)} extra={{ className: "input min-h-20", testid: "col-list-values", 'aria-label': t('regcols.list_values'), placeholder: t('regcols.list_values') }} />
                 <p className="text-xs text-mute">{t('regcols.list_values_note', { count: valueList.length })}</p>
               </>}
         </fieldset>
@@ -185,9 +186,9 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
       {type === 'computed' && (
         <fieldset className="grid gap-2 rounded border border-line p-3 sm:grid-cols-3" data-testid="col-formula-box">
           <legend className="px-1 text-sm font-semibold">{t('regcols.formula')}</legend>
-          <label className="flex items-center gap-2 text-sm sm:col-span-3"><input type="checkbox" data-testid="col-formula-expr-switch" checked={exprMode} onChange={(e) => setExprMode(e.target.checked)} />{t('regcols.formula_expr_switch')}</label>
+          <label className="flex items-center gap-2 text-sm sm:col-span-3"><PlainInput type="yes_no" code="col-formula-expr-switch" value={(exprMode) ? 'true' : ''} onChange={(nv) => setExprMode((nv === 'true'))} extra={{ testid: "col-formula-expr-switch" }} />{t('regcols.formula_expr_switch')}</label>
           {exprMode && <>
-            <input className="input mono sm:col-span-3" dir="ltr" data-testid="col-formula-expr" aria-label={t('regcols.formula_expr')} placeholder="(price*qty)-discount" value={exprText} onChange={(e) => setExprText(e.target.value)} />
+            <PlainInput type="text" code="col-formula-expr" value={exprText} onChange={(nv) => setExprText(nv)} extra={{ className: "input mono sm:col-span-3", dir: "ltr", testid: "col-formula-expr", 'aria-label': t('regcols.formula_expr'), placeholder: "(price*qty)-discount" }} />
             <p className={`text-xs sm:col-span-3 ${parsed && !parsed.ok && parsed.error !== 'empty' ? 'text-lateInk' : 'text-mute'}`} role={parsed && !parsed.ok && parsed.error !== 'empty' ? 'alert' : undefined} data-testid="col-formula-expr-note">
               {parsed && !parsed.ok && parsed.error !== 'empty' ? t(`regcols.formula_err_${parsed.error}`, { name: parsed.detail ?? '' }) : t('regcols.formula_expr_help', { codes: numCodes.join(', ') })}
             </p>
@@ -208,16 +209,16 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
       )}
       {type === 'currency' && (
         <div><label className="text-sm font-semibold" htmlFor="col-currency">{t('regcols.currency_code')}</label>
-          <input id="col-currency" className="input mt-1 mono w-32" dir="ltr" maxLength={3} placeholder="USD" data-testid="col-currency" value={cur} onChange={(e) => setCur(e.target.value.toUpperCase())} />
+          <PlainInput type="text" code="col-currency" value={cur} onChange={(nv) => setCur(nv.toUpperCase())} extra={{ id: "col-currency", className: "input mt-1 mono w-32", dir: "ltr", maxLength: 3, placeholder: "USD", testid: "col-currency" }} />
           <p className="text-xs text-mute">{t('regcols.currency_note')}</p></div>
       )}
       {type === 'auto_number' && (
         <fieldset className="grid gap-2 rounded border border-line p-3 sm:grid-cols-4" data-testid="col-autonum-box">
           <legend className="px-1 text-sm font-semibold">{t('regcols.autonum')}</legend>
-          <label className="text-sm">{t('regcols.autonum_prefix')}<input className="input mt-1 mono" dir="ltr" maxLength={12} data-testid="col-autonum-prefix" value={an.prefix} onChange={(e) => setAn({ ...an, prefix: e.target.value })} /></label>
+          <label className="text-sm">{t('regcols.autonum_prefix')}<PlainInput type="text" code="col-autonum-prefix" value={an.prefix} onChange={(nv) => setAn({ ...an, prefix: nv })} extra={{ className: "input mt-1 mono", dir: "ltr", maxLength: 12, testid: "col-autonum-prefix" }} /></label>
           <label className="text-sm">{t('regcols.autonum_pad')}<input className="input mt-1" type="number" min={1} max={10} data-testid="col-autonum-pad" value={an.pad} onChange={(e) => setAn({ ...an, pad: Number(e.target.value) })} /></label>
           <label className="text-sm">{t('regcols.autonum_start')}<input className="input mt-1" type="number" min={1} data-testid="col-autonum-start" value={an.start} onChange={(e) => setAn({ ...an, start: Number(e.target.value) })} /></label>
-          <label className="flex items-center gap-2 pt-6 text-sm"><input type="checkbox" data-testid="col-autonum-yearly" checked={an.yearly} onChange={(e) => setAn({ ...an, yearly: e.target.checked })} />{t('regcols.autonum_yearly')}</label>
+          <label className="flex items-center gap-2 pt-6 text-sm"><PlainInput type="yes_no" code="col-autonum-yearly" value={(an.yearly) ? 'true' : ''} onChange={(nv) => setAn({ ...an, yearly: (nv === 'true') })} extra={{ testid: "col-autonum-yearly" }} />{t('regcols.autonum_yearly')}</label>
           <p className="text-xs text-mute sm:col-span-4" data-testid="col-autonum-preview">{t('regcols.autonum_preview', { example: `${an.prefix}${an.yearly ? `${new Date().getFullYear()}-` : ''}${String(an.start).padStart(an.pad, '0')}` })}</p>
         </fieldset>
       )}
@@ -236,7 +237,7 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
           {impact.isLoading && <p className="text-mute">{t('common.loading')}</p>}
           {conv && (conv.failed ?? 0) === 0 && <>
             <p data-testid="col-conv-ok">{t('regcols.conv_ok', { count: conv.convertible ?? 0 })}</p>
-            {(conv.rewritten ?? 0) > 0 && <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="col-conv-confirm" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} />{t('regcols.conv_confirm', { count: conv.rewritten ?? 0 })}</label>}
+            {(conv.rewritten ?? 0) > 0 && <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="col-conv-confirm" value={(confirm) ? 'true' : ''} onChange={(nv) => setConfirm((nv === 'true'))} extra={{ testid: "col-conv-confirm" }} />{t('regcols.conv_confirm', { count: conv.rewritten ?? 0 })}</label>}
           </>}
           {conv && (conv.failed ?? 0) > 0 && <>
             <p role="alert" className="text-lateInk" data-testid="col-conv-failed">{t('regcols.conv_failed', { count: conv.failed ?? 0 })}</p>
