@@ -196,7 +196,7 @@ export function InterfaceSettings() {
           <legend className="text-sm font-semibold">{t('ui.charts_tones')}</legend>
           <div className="mt-1 flex flex-wrap items-center gap-2" data-testid="ui-charts-tones">
             {(v.charts?.tones ?? []).map((c, i) => (
-              <input key={i} type="color" aria-label={t('ui.charts_tone_n', { n: i + 1 })} data-testid={`ui-charts-tone-${i}`} value={c} className="h-8 w-10 cursor-pointer rounded border border-line p-0.5" onChange={(e) => set('charts', { tones: (v.charts?.tones ?? []).map((x, j) => (j === i ? e.target.value : x)) })} />
+              <PlainInput key={i} type="color" code={`ui-charts-tone-${i}`} value={c} onChange={(nv) => set('charts', { tones: (v.charts?.tones ?? []).map((x, j) => (j === i ? nv : x)) })} extra={{ 'aria-label': t('ui.charts_tone_n', { n: i + 1 }), testid: `ui-charts-tone-${i}`, className: 'h-8 w-10 cursor-pointer rounded border border-line p-0.5' }} />
             ))}
           </div>
           <FieldErr errs={errs} path="/sections/charts/tones" />
