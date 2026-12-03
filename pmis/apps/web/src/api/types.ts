@@ -311,3 +311,4 @@ export type StageTimesReport = S['StageTimesReport'];
 export type WikiPage = S['WikiPage'];
 export type WikiPageInput = S['WikiPageInput'];
 export type WikiPagesSettings = S['WikiPagesSettings'];
+export type SiteCompare = S['SiteCompare'];
