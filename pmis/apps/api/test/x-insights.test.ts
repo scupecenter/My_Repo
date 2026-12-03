@@ -299,6 +299,11 @@ describe('X6 blocked-by', () => {
     const ids = res.body.linked_pending.map((r: { record_id: string }) => r.record_id).sort();
     expect(ids).toEqual([open1, open2].sort());
     for (const bad of [done, old, elsewhere]) expect(ids).not.toContain(bad);
+    // NULL regions (a System Admin) means every region: the admin sees the same two records, and the other site's record only when asked for that site
+    const adm = await plainAdmin(app, db);
+    const asAdmin = (await adm.api.call('get', `/tasks/${a2}/blocked-by`)).body;
+    expect(asAdmin.linked_pending.map((r: { record_id: string }) => r.record_id).sort()).toEqual([open1, open2].sort());
+    expect(asAdmin.linked_pending_more).toBe(false);
     // information only: the same task blocks or not exactly as before, and no item is a linked record
     expect(res.body.blocked).toBe(before.blocked);
     expect(res.body.items).toEqual(before.items);

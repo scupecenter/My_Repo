@@ -3927,6 +3927,7 @@
   },
   "blocked": {
     "linked_pending": "Information only, not blocking: records of this site still in entry or approval.",
+    "linked_more": "More than {{count}} records match; only the newest {{count}} are shown.",
     "title": "Blocked by",
     "kind_predecessor_not_approved": "Earlier task",
     "kind_gate_closed": "Gate",
