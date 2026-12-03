@@ -4779,7 +4779,7 @@ export interface paths {
         };
         /**
          * Health for an external monitor (no session; words only)
-         * @description For a monitor outside GSDN Workspace (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.
+         * @description For a monitor outside GSDN Workspace (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours, the document store not writable, or the database behind the code's migration level); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.
          */
         get: operations["getHealth"];
         put?: never;
@@ -17824,6 +17824,7 @@ export interface components {
         /** @description 0.15.3121 (ENG-27): the shared comment engine (Settings > Screens > Interface). Off by default; off, the two legacy comment doors run unchanged. */
         UiCommentEngine: {
             enabled?: boolean;
+        };
         /** @description 0.15.946 (UX-5): the phone layout (Settings > Screens > Interface). */
         UiFieldFirst: {
             /** @description A bottom tab bar on phones. */
@@ -28615,6 +28616,21 @@ export interface components {
             checks: {
                 /** @enum {string} */
                 database: "ok" | "down";
+                /**
+                 * @description The migration level the installer recorded in the database against the newest migration shipped with the code. `unmanaged`: no level recorded (a development database).
+                 * @enum {string}
+                 */
+                migrations: "ok" | "behind" | "unmanaged" | "unknown";
+                /**
+                 * @description The document store is writable (local disk) or the bucket answers (S3).
+                 * @enum {string}
+                 */
+                storage: "ok" | "failing" | "unknown";
+                /**
+                 * @description A Chromium binary for the PDF engine was found. `missing` is not a fault: the engine is optional.
+                 * @enum {string}
+                 */
+                pdf: "ok" | "missing" | "unknown";
                 /** @enum {string} */
                 mail: "ok" | "disabled" | "unverified" | "failing" | "unknown";
                 /** @enum {string} */
