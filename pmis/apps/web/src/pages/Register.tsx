@@ -71,8 +71,6 @@ import {
 import { HlcLegacyDialog } from "@/components/P4cPanels";
 import { setDuplicateSource, DUPLICATE_EVENT } from "@/lib/registerDuplicate";
 import { fieldLabel, showValue } from "@/components/RegisterFields";
-import { BulkConfirmDialog } from "@/components/BulkConfirmDialog";
-import { useUiFeatures } from "@/api/uiFeatures";
 import { BulkSetFieldDialog } from "@/components/BulkSetFieldDialog";
 import { RegisterQuickPreview } from "@/components/RegisterQuickPreview";
 import { SplitNewButton } from "@/components/SplitNewButton";
@@ -444,43 +442,6 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   const [bulk, setBulk] = useState<null | "lock" | "unlock" | "void">(null);
   const [pickOpen, setPickOpen] = useState(false);
   const [bulkSet, setBulkSet] = useState(false);
-  const [approveOpen, setApproveOpen] = useState(false);
-  const [loadingAll, setLoadingAll] = useState(false);
-  const be = useUiFeatures().bulk_entry;
-  // contract 0.15.1103: how many of the selected records the server lets this action run on (the preview of a bulk approve and a bulk void)
-  const eligibleCount = (action: "approve" | "void") => real.filter((r) => picked.has(r.id) && !!r.allowed_actions?.includes(action)).length;
-  const previewText = (action: "approve" | "void") => {
-    const n = picked.size, ok = eligibleCount(action);
-    return t("registers.bulk_preview", { ok, total: n, skipped: n - ok });
-  };
-  const runBulkApprove = async () => {
-    const rows = real.filter((r) => picked.has(r.id) && !!r.allowed_actions?.includes("approve"));
-    let done = 0;
-    const notDone: string[] = [];
-    for (const r of picked.size ? real.filter((x) => picked.has(x.id)) : []) if (!rows.includes(r)) notDone.push(r.site_code ?? r.id.slice(0, 8));
-    for (const r of rows) {
-      try { await voidRec.mutateAsync({ record: r, op: "approve" }); done += 1; }
-      catch { notDone.push(r.site_code ?? r.id.slice(0, 8)); }
-    }
-    toast(t("registers.bulk_result", { done, refused: notDone.length }));
-    if (notDone.length) toast(t("registers.bulk_refused", { list: notDone.join(", ") }), "err");
-    setApproveOpen(false);
-  };
-  // select every record that matches the filters, on every page: the remaining pages are loaded (up to ALL_CAP), then all are selected
-  const selectAllMatching = async () => {
-    setLoadingAll(true);
-    try {
-      let pages = list.data?.pages ?? [];
-      let more = !!list.hasNextPage;
-      let guard = 0;
-      while (more && guard++ < 200 && pages.reduce((n, p) => n + p.items.length, 0) < ALL_CAP) {
-        const r = await list.fetchNextPage();
-        pages = r.data?.pages ?? pages;
-        more = !!r.hasNextPage;
-      }
-      setPicked(new Set(pages.flatMap((p) => p.items).filter((r) => !r.id.startsWith("tmp-")).map((r) => r.id)));
-    } finally { setLoadingAll(false); }
-  };
   const [frOpen, setFrOpen] = useState(false); // N-058
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [colDlg, setColDlg] = useState<null | {
@@ -1467,16 +1428,6 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             total={total}
             onClear={() => setPicked(new Set())}
           >
-            {be.select_matching && total > picked.size && (
-              <button type="button" className="btn" data-testid="register-bulk-select-all" disabled={loadingAll} onClick={() => void selectAllMatching()}>
-                {loadingAll ? t("common.loading") : t("registers.select_matching", { count: total })}
-              </button>
-            )}
-            {be.approve_selected && real.some((r) => picked.has(r.id) && r.allowed_actions?.includes("approve")) && (
-              <button type="button" className="btn btn-primary" data-testid="register-bulk-approve" onClick={() => setApproveOpen(true)}>
-                {t("registers.approve_selected")}
-              </button>
-            )}
             <button
               type="button"
               className="btn"
@@ -1586,16 +1537,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             onClose={() => setPreviewId(null)}
             onOpen={setRecord}
           />
-          <BulkConfirmDialog
-            open={approveOpen}
-            title={t("registers.bulk_title_approve", { count: picked.size })}
-            preview={be.preview_counts ? previewText("approve") : ""}
-            confirmLabel={t("registers.approve_selected")}
-            onClose={() => setApproveOpen(false)}
-            onConfirm={() => void runBulkApprove()}
-          />
           <RejectDialog
-            hint={be.preview_counts && bulk === "void" ? previewText("void") : undefined}
             open={bulk !== null}
             title={
               bulk

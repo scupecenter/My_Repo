@@ -2,8 +2,6 @@ import { useState } from 'react';
 import { QueryFallback } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
-import { useRegisterDefs } from '@/api/registers';
-import { fieldLabel } from '@/components/RegisterFields';
 import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting, type UiFeatures } from '@/api/uiFeatures';
 import { Avatar } from '@/components/Avatar';
 import { DisplayExtrasCard } from '@/components/DisplayExtrasCard';
@@ -19,41 +17,6 @@ import { HomeScreenCard } from './HomeScreenCard';
 const INBOX_KINDS = ['mention', 'followed_change', 'task_assigned', 'task_returned', 'task_rejected', 'task_approved', 'approval_due', 'reassigned', 'absence_alert', 'idle_task_alert', 'no_holder', 'system'] as const;
 
 const SAMPLE = ['Demo Person A', 'سالم المصراتي', 'Demo Person B', 'خالد الزاوي', 'Demo CW Team'];
-
-/** The per-field hint texts: pick a register and a field, type the English and Arabic text, add; the list below edits or removes. */
-function FieldHintsEditor({ items, disabled, onChange }: { items: Record<string, { en?: string; ar?: string }>; disabled: boolean; onChange: (items: Record<string, { en?: string; ar?: string }>) => void }) {
-  const { t, i18n } = useTranslation();
-  const defs = useRegisterDefs();
-  const [reg, setReg] = useState(''), [code, setCode] = useState(''), [en, setEn] = useState(''), [ar, setAr] = useState('');
-  const def = (defs.data ?? []).find((d) => d.register_key === reg);
-  const nameOf = (k: string) => { const [r, c] = k.split('.'); const d = (defs.data ?? []).find((x) => x.register_key === r); const f = d?.fields.find((x) => x.code === c); return `${d ? (i18n.language.startsWith('ar') && d.name_ar ? d.name_ar : d.name_en) : r}: ${f ? fieldLabel(f, i18n.language) : c}`; };
-  const add = () => { if (!reg || !code || (!en.trim() && !ar.trim())) return; onChange({ ...items, [`${reg}.${code}`]: { ...(en.trim() ? { en: en.trim() } : {}), ...(ar.trim() ? { ar: ar.trim() } : {}) } }); setCode(''); setEn(''); setAr(''); };
-  return (
-    <div className="space-y-2" data-testid="ui-hints-editor">
-      <div className="grid gap-2 sm:grid-cols-2">
-        <select className="input" aria-label={t('ui.field_hints_register')} data-testid="ui-hint-register" disabled={disabled} value={reg} onChange={(e) => { setReg(e.target.value); setCode(''); }}>
-          <option value="">{t('ui.field_hints_register')}</option>
-          {(defs.data ?? []).map((d) => <option key={d.register_key} value={d.register_key}>{i18n.language.startsWith('ar') && d.name_ar ? d.name_ar : d.name_en}</option>)}
-        </select>
-        <select className="input" aria-label={t('ui.field_hints_field')} data-testid="ui-hint-field" disabled={disabled || !def} value={code} onChange={(e) => setCode(e.target.value)}>
-          <option value="">{t('ui.field_hints_field')}</option>
-          {(def?.fields ?? []).map((f) => <option key={f.code} value={f.code}>{fieldLabel(f, i18n.language)}</option>)}
-        </select>
-        <input className="input" maxLength={300} aria-label={t('ui.field_hints_en')} placeholder={t('ui.field_hints_en')} data-testid="ui-hint-en" disabled={disabled} value={en} onChange={(e) => setEn(e.target.value)} />
-        <input className="input" dir="rtl" maxLength={300} aria-label={t('ui.field_hints_ar')} placeholder={t('ui.field_hints_ar')} data-testid="ui-hint-ar" disabled={disabled} value={ar} onChange={(e) => setAr(e.target.value)} />
-      </div>
-      <button type="button" className="btn" data-testid="ui-hint-add" disabled={disabled || !reg || !code || (!en.trim() && !ar.trim())} onClick={add}>{t('ui.field_hints_add')}</button>
-      <ul className="space-y-1 text-sm" data-testid="ui-hint-list">
-        {Object.entries(items).map(([k, h]) => (
-          <li key={k} className="flex items-center gap-2" data-testid={`ui-hint-${k}`}>
-            <span className="min-w-0 flex-1"><b>{nameOf(k)}</b>: {i18n.language.startsWith('ar') ? (h.ar || h.en) : (h.en || h.ar)}</span>
-            <button type="button" className="btn px-2 py-1" aria-label={t('ui.field_hints_remove')} title={t('ui.field_hints_remove')} data-testid={`ui-hint-remove-${k}`} disabled={disabled} onClick={() => { const n = { ...items }; delete n[k]; onChange(n); }}>×</button>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
 
 /**
  * Administration > Settings > Screens > Interface (migration 0280): the interface features in one place. Now: generated avatars (style, shape, palette, in lists)
@@ -157,28 +120,6 @@ export function InterfaceSettings() {
           <FieldErr errs={errs} path="/sections/panel/width" />
         </label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can || v.panel.mode !== 'side_panel'} data-testid="ui-panel-tabs" checked={v.panel.show_tabs} onChange={(e) => set('panel', { show_tabs: e.target.checked })} />{t('ui.panel_tabs')}</label>
-      </section>
-      <section className="card space-y-3 p-4" data-testid="ui-bulk_entry">
-        <div>
-          <h2 className="font-bold">{t('ui.bulk_entry_title')}</h2>
-          <p className="text-sm text-mute">{t('ui.bulk_entry_note')}</p>
-        </div>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can} data-testid="ui-bulk_entry-approve_selected" checked={v.bulk_entry.approve_selected} onChange={(e) => set('bulk_entry', { approve_selected: e.target.checked })} />{t('ui.bulk_entry_approve_selected')}</label>
-        <FieldErr errs={errs} path="/sections/bulk_entry/approve_selected" />
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can} data-testid="ui-bulk_entry-preview_counts" checked={v.bulk_entry.preview_counts} onChange={(e) => set('bulk_entry', { preview_counts: e.target.checked })} />{t('ui.bulk_entry_preview_counts')}</label>
-        <FieldErr errs={errs} path="/sections/bulk_entry/preview_counts" />
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can} data-testid="ui-bulk_entry-select_matching" checked={v.bulk_entry.select_matching} onChange={(e) => set('bulk_entry', { select_matching: e.target.checked })} />{t('ui.bulk_entry_select_matching')}</label>
-        <FieldErr errs={errs} path="/sections/bulk_entry/select_matching" />
-      </section>
-      <section className="card space-y-3 p-4" data-testid="ui-field_hints">
-        <div>
-          <h2 className="font-bold">{t('ui.field_hints_title')}</h2>
-          <p className="text-sm text-mute">{t('ui.field_hints_note')}</p>
-        </div>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can} data-testid="ui-field_hints-enabled" checked={v.field_hints.enabled} onChange={(e) => set('field_hints', { enabled: e.target.checked })} />{t('ui.field_hints_enabled')}</label>
-        <FieldErr errs={errs} path="/sections/field_hints/enabled" />
-        <FieldHintsEditor items={v.field_hints.items} disabled={!can} onChange={(items) => set('field_hints', { items })} />
-        <FieldErr errs={errs} path="/sections/field_hints/items" />
       </section>
       <section className="card space-y-3 p-4" data-testid="ui-guard">
         <div>

@@ -22695,23 +22695,6 @@ export interface components {
             /** @description 0.15.863. The map link of the route planner: empty (the built-in default) or an https address with {points}. Optional in a stored section. */
             route_link_url?: string;
         };
-        /** @description 0.15.1103 (migration 1103). Bulk approve, a count preview before bulk void and select all matching records: one switch per key. */
-        UiBulkEntry: {
-            approve_selected: boolean;
-            preview_counts: boolean;
-            select_matching: boolean;
-        };
-        /** @description 0.15.1104 (migration 1104). Hint text under a field of a register form, set per field in Settings: one switch per key. */
-        UiFieldHints: {
-            enabled: boolean;
-            /** @description Hints keyed by `register.column`; each has `en` and `ar` text, at most 300 characters. */
-            items: {
-                [key: string]: {
-                    en?: string;
-                    ar?: string;
-                };
-            };
-        };
         /** @description 0.15.262. The unsaved-changes guard: the master switch and one switch per area. */
         UiUnsavedGuard: {
             enabled: boolean;
@@ -22741,8 +22724,6 @@ export interface components {
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
             unsaved_guard: components["schemas"]["UiUnsavedGuard"];
-            field_hints: components["schemas"]["UiFieldHints"];
-            bulk_entry: components["schemas"]["UiBulkEntry"];
             polling: components["schemas"]["UiPolling"];
             records: components["schemas"]["UiRecords"];
             charts: components["schemas"]["UiCharts"];
@@ -22766,8 +22747,6 @@ export interface components {
             finance_hub?: components["schemas"]["UiFinanceHub"];
             panel?: components["schemas"]["UiPanel"];
             unsaved_guard?: components["schemas"]["UiUnsavedGuard"];
-            field_hints?: components["schemas"]["UiFieldHints"];
-            bulk_entry?: components["schemas"]["UiBulkEntry"];
             polling?: components["schemas"]["UiPolling"];
             records?: components["schemas"]["UiRecords"];
             charts?: components["schemas"]["UiCharts"];
