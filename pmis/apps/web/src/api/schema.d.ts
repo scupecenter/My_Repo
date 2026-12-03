@@ -11137,6 +11137,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/holders/{kind}/{ref}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who holds it now, and who covers for them (0.15.4386)
+         * @description 0.15.4386. `kind` is `task`, `register_record` or `daily_plan`. `state` is `claimed` (a person claimed it), `eligible` (nobody claimed it and one person can act) or `open`.
+         *     `available` is false when the holder has an absence today (`why: absent`) or the account is suspended, disabled or deleted (`why: inactive`); then `cover_*` names the
+         *     person of the holder's oldest effective delegation to one user (`cover_why: delegate`), or is null when there is none. 404 when the thing does not exist or is outside the caller's regions.
+         */
+        get: operations["getHolder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/job-registry": {
         parameters: {
             query?: never;
@@ -18047,6 +18069,26 @@ export interface components {
             custom?: boolean;
             /** @description Shown by default on the list screen. */
             default_visible?: boolean;
+        };
+        /** @description 0.15.4386. Who holds one thing now and who covers for them. */
+        Holder: {
+            /** @enum {string} */
+            kind: "task" | "register_record" | "daily_plan";
+            /** Format: uuid */
+            ref: string;
+            /** Format: uuid */
+            holder_id: string | null;
+            holder_name: string | null;
+            /** @enum {string} */
+            state: "claimed" | "eligible" | "open";
+            available: boolean;
+            /** @enum {string|null} */
+            why: "absent" | "inactive" | null;
+            /** Format: uuid */
+            cover_id: string | null;
+            cover_name: string | null;
+            /** @enum {string|null} */
+            cover_why: "delegate" | null;
         };
         /** @description The current view of a list screen. The export has exactly these rows (filters), columns and order, in the Master layout of the source part. */
         ExportView: {
@@ -50677,6 +50719,31 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getHolder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "task" | "register_record" | "daily_plan";
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The holder. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Holder"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     getJobRegistry: {

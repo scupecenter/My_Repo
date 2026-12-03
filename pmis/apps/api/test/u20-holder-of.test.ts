@@ -1,0 +1,88 @@
+import type { Client as PgClient } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { beginAs, makeAdmin, makeUser, superDb } from './helpers';
+import { makeSite } from './wf-helpers';
+
+/** Migration 4386 (U-20): holder_of answers who holds a record or a daily plan now, whether they are available today, and who covers. Every case is a rolled-back transaction. */
+const REGION = 7;
+let db: PgClient;
+let holderId: string;     // a System Admin, so a delegation from them is effective
+let coverId: string;
+let otherId: string;
+
+beforeAll(async () => {
+  db = await superDb();
+  holderId = (await makeAdmin(db)).id;
+  coverId = (await makeUser(db, { status: 'active' })).id;
+  otherId = (await makeUser(db, { status: 'active' })).id;
+});
+afterAll(async () => { await db.end(); });
+
+async function record(pinned: string | null): Promise<string> {
+  const reg = (await db.query(`SELECT register_key FROM register_definitions ORDER BY register_key LIMIT 1`)).rows[0] as { register_key: string };
+  const site = await makeSite(db, REGION, { prefix: 'U20' });
+  const r = await db.query(
+    `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data, ball_in_court_user_id)
+     VALUES (gen_random_uuid(), $1, $2, $3, false, true, 'entry', 1, 3, 0, $4, '{"code":"U20-R1"}'::jsonb, $5) RETURNING id`,
+    [reg.register_key, site.id, REGION, holderId, pinned]);
+  return (r.rows[0] as { id: string }).id;
+}
+const ask = async (kind: string, ref: string) => (await db.query(`SELECT * FROM holder_of($1, $2::uuid)`, [kind, ref])).rows as Record<string, unknown>[];
+
+describe('holder_of (4386)', () => {
+  it('a claimed record names its holder as available, with no cover', async () => {
+    await db.query('BEGIN');
+    const id = await record(holderId);
+    await beginAs(db, holderId);
+    const r = (await ask('register_record', id))[0]!;
+    expect(r).toMatchObject({ holder_id: holderId, state: 'claimed', available: true, why: null, cover_id: null, cover_why: null });
+    await db.query('ROLLBACK');
+  });
+
+  it('an unclaimed record is open', async () => {
+    await db.query('BEGIN');
+    const id = await record(null);
+    await beginAs(db, holderId);
+    expect((await ask('register_record', id))[0]).toMatchObject({ holder_id: null, state: 'open', available: true });
+    await db.query('ROLLBACK');
+  });
+
+  it('a holder with an absence today is unavailable (absent) and the person of their delegation covers', async () => {
+    await db.query('BEGIN');
+    const id = await record(holderId);
+    await db.query(`INSERT INTO absences (user_id, kind, from_date, to_date, recorded_by) VALUES ($1, 'annual', cal_today() - 1, cal_today() + 1, $1)`, [holderId]);
+    await db.query(`INSERT INTO delegations (from_user_id, target_kind, target_user_id, is_full, all_regions, valid_from) VALUES ($1, 'user', $2, true, true, now() - interval '1 hour')`, [holderId, coverId]);
+    await beginAs(db, holderId);
+    expect((await ask('register_record', id))[0]).toMatchObject({ holder_id: holderId, available: false, why: 'absent', cover_id: coverId, cover_why: 'delegate' });
+    await db.query('ROLLBACK');
+  });
+
+  it('an absent holder with no delegation shows no cover, and a revoked delegation is not a cover', async () => {
+    await db.query('BEGIN');
+    const id = await record(holderId);
+    await db.query(`INSERT INTO absences (user_id, kind, from_date, to_date, recorded_by) VALUES ($1, 'sick', cal_today(), cal_today(), $1)`, [holderId]);
+    await db.query(`INSERT INTO delegations (from_user_id, target_kind, target_user_id, is_full, all_regions, valid_from, revoked, revoked_at) VALUES ($1, 'user', $2, true, true, now() - interval '1 hour', true, now())`, [holderId, coverId]);
+    await beginAs(db, holderId);
+    expect((await ask('register_record', id))[0]).toMatchObject({ available: false, why: 'absent', cover_id: null, cover_why: null });
+    await db.query('ROLLBACK');
+  });
+
+  it('a suspended holder is inactive', async () => {
+    await db.query('BEGIN');
+    const id = await record(otherId);
+    await db.query(`UPDATE users SET status = 'suspended' WHERE id = $1`, [otherId]);
+    await beginAs(db, holderId);
+    expect((await ask('register_record', id))[0]).toMatchObject({ holder_id: otherId, available: false, why: 'inactive' });
+    await db.query('ROLLBACK');
+  });
+
+  it('a daily plan answers with its region claim, and an unknown kind or ref answers nothing', async () => {
+    await db.query('BEGIN');
+    const p = await db.query(`INSERT INTO daily_plans (region_id, plan_date, claimed_by, claimed_at) VALUES ($1, '2031-03-04', $2, now()) RETURNING id`, [REGION, holderId]);
+    await beginAs(db, holderId);
+    expect((await ask('daily_plan', (p.rows[0] as { id: string }).id))[0]).toMatchObject({ holder_id: holderId, state: 'claimed', available: true });
+    expect(await ask('nope', (p.rows[0] as { id: string }).id)).toHaveLength(0);
+    expect(await ask('task', '00000000-0000-4000-8000-000000000000')).toHaveLength(0);
+    await db.query('ROLLBACK');
+  });
+});

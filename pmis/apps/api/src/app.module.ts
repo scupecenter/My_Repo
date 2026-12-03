@@ -331,6 +331,8 @@ import { StaffRegistryService } from './staff-registry/staff-registry.service';
 import { DuplicateRowsSettingsController } from './settings/duplicate-rows-settings.controller';
 import { DuplicateRowsSettingsService } from './settings/duplicate-rows-settings.service';
 import { EntityLocksController } from './entity-locks/entity-locks.controller';
+import { HoldersController } from './holders/holders.controller';
+import { HoldersService } from './holders/holders.service';
 import { EntityLocksService } from './entity-locks/entity-locks.service';
 
 import { CustomWidgetsController } from './dashboard/custom-widgets.controller';
@@ -339,6 +341,7 @@ import { CustomWidgetsService } from './dashboard/custom-widgets.service';
 export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
+      HoldersController,
       CustomWidgetsController, // 0.15.594 (own line)
       CustomRegistersController,
       InvitationsController, PublicInvitationsController, // 0091: before UsersController, so /users/invitations is not read as /users/{user_id}
@@ -396,6 +399,7 @@ TrainingModeController, CapacityController, DashboardController, DashboardShares
       FinanceBudgetController, // 0.15.673 (0673): budget and cost tracking
     ],
     providers: [
+      HoldersService,
       CustomWidgetsService, // 0.15.594 (own line)
       CustomRegistersService,
       { provide: APP_CONFIG, useValue: config },
