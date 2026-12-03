@@ -40,6 +40,7 @@ import {
   useRegisterDefs,
   useRegisterRecord,
   useRegisterRecords,
+  useRegisterTotals,
   useTemplates,
   useUpdateRecord,
   type RecordFilters,
@@ -47,6 +48,7 @@ import {
 import { decodeFilter, encodeFilter, useFilterFields, type FilterTree } from "@/api/views";
 import { checklistSelOf, withChecklist, withoutField } from "@/lib/registerChecklist";
 import { ColumnChecklist } from "@/components/ColumnChecklist";
+import { RegisterTotalsRow } from "@/components/RegisterTotalsRow";
 import { PIVOT_NONE } from "@/lib/pivot";
 import { cellRule, rowRule, TONE_STYLE, type RuleKind } from "@/lib/condFormat";
 import { FormDialog } from "@/components/FormDialog";
@@ -360,6 +362,13 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     { id: "ball", w: 180, min: 90, max: 320 },
   ];
   const tbl = useTablePrefs(`register-${key}`, defs);
+  // grid Excel b3: the totals row. Number columns shown in the grid, only while the switch is on and the person turned the row on (this device).
+  const totalsCols = menus?.totals === false || (layout !== "list" && layout !== "wide") || view !== "vertical" ? [] : fieldCols
+    .filter((x) => x.type === "number" && !tbl.prefs.hidden.includes(`f:${x.code}`))
+    .slice(0, 12)
+    .map((x) => ({ id: x.code, label: fieldLabel(x, i18n.language) }));
+  const totalsOn = !!tbl.display.totals && totalsCols.length > 0;
+  const totalsQ = useRegisterTotals(key, totalsCols.map((x) => x.id), { ...f, record_type: tab, ...(adv ? { filter: adv } : {}) }, totalsOn);
   const grid = useGridColumnMenu(key, tbl); // header menu: hide and personal order for all, add, rename, delete and global order for the admin
   // 0.15.3014: the sort entries of the header menu, ahead of the column entries (the server sorts; blanks last, the fixed order breaks ties).
   const sortMenu = (id: string): HeaderMenuItem[] => {
@@ -1034,6 +1043,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             ) : undefined}
             cards={view === "vertical" && layout === "board" ? { value: tbl.display.card, onChange: (v) => tbl.setDisplay({ card: v }) } : undefined}
             table={view === "vertical" && (layout === "list" || layout === "wide") ? tbl : undefined}
+            totals={totalsCols.length > 0}
             formatCols={layout === "list" ? formatCols : undefined}
           />
         }
@@ -1623,6 +1633,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
           />
         </>
       )}
+      {totalsOn && <RegisterTotalsRow cols={totalsCols} data={totalsQ.data} loading={totalsQ.isFetching} />}
       <ShownFooter shown={real.length} filtered={total} />
       {list.hasNextPage && (
         <button

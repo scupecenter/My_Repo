@@ -343,6 +343,26 @@ export const registerHandlers = [
     const rows = [...counts.entries()].map(([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count || String(a.value).localeCompare(String(b.value)));
     return HttpResponse.json({ values: rows.slice(0, 50).map((x) => ({ value: x.value === 'null' ? null : x.value, count: x.count })), more: rows.length > 50 });
   }),
+  // 0.15.3016 (grid Excel b3): the totals row, count / sum / average of number columns over the filtered rows, declared before records/:id.
+  http.get(`${B}/registers/:key/records/totals`, ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const def = defOf(params.key as string);
+    if (!def || !viewer()!.nav.includes(def.module_key)) return problem(404, 'not_found', 'Register not found');
+    const u = new URL(request.url).searchParams;
+    const cols = (u.get('cols') ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+    const numeric = new Set(def.fields.filter((x: { type: string }) => x.type === 'number').map((x: { code: string }) => x.code));
+    if (!cols.length || cols.length > 12 || cols.some((c) => !numeric.has(c)))
+      return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/cols', code: 'invalid' }] });
+    const res = filteredRecords(def, u);
+    if ('err' in res) return res.err as never;
+    const totals: Record<string, { count: number; sum: number | null; avg: number | null }> = {};
+    for (const c of cols) {
+      const nums = res.all.map((r) => (r.data as Record<string, unknown>)[c]).filter((v) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v))).map(Number);
+      const sum = nums.reduce((a, b) => a + b, 0);
+      totals[c] = { count: nums.length, sum: nums.length ? sum : null, avg: nums.length ? sum / nums.length : null };
+    }
+    return HttpResponse.json({ totals });
+  }),
   http.post(`${B}/registers/:key/records`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     const def = defOf(params.key as string);

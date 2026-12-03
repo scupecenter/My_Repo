@@ -599,6 +599,39 @@ export class RegistersService {
     return { values: top, more: rows.length > 50 };
   }
 
+  /** Grid Excel b3 (0.15.3016, spec docs/plans/specs/grid-excel-features.md S3): the totals row. Per number column `{ count, sum, avg }` over the
+   * permitted + filtered rows (the same conditions as the list, before paging). The whitelist is the register's active `number` fields only (up to 12
+   * columns); anything else is 422. A bad stored value counts as blank (sv_try_numeric), never an error. Read only: no new right, no stored data. */
+  async totals(auth: AuthContext, key: string, q: Record<string, unknown>): Promise<{ totals: Record<string, { count: number; sum: number | null; avg: number | null }> }> {
+    const def = await this.definition(key);
+    const regs = await this.access.requireRegions(def.module_key, 'view');
+    const colsParam = oneParam(q, 'cols');
+    const cols = (colsParam ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+    if (!cols.length || cols.length > 12 || new Set(cols).size !== cols.length)
+      throw problems.validation([{ path: '/cols', code: 'invalid', message: 'cols is 1 to 12 different number columns, separated by commas.' }]);
+    const fields = await this.db.tx.$queryRaw<{ code: string; field_type: string }[]>`
+      SELECT code, field_type FROM register_fields WHERE register_key = ${key} AND is_active AND field_type = 'number'`;
+    const numeric = new Set(fields.map((f) => f.code));
+    for (const c of cols)
+      if (!/^[a-z0-9_]{1,60}$/.test(c) || !numeric.has(c))
+        throw problems.validation([{ path: '/cols', code: 'invalid', message: 'Every column must be an active number field of the register.' }]);
+    const { conds } = await this.listConds(key, regs, q);
+    const parts = cols.map((c, i) => {
+      const expr = Prisma.sql`sv_try_numeric(reg_data_for(r.id, r.register_key, r.record_type, r.entity_id, r.data) ->> ${c})`;
+      return Prisma.sql`count(${expr}) AS n${Prisma.raw(String(i))}, sum(${expr})::float8 AS s${Prisma.raw(String(i))}, avg(${expr})::float8 AS a${Prisma.raw(String(i))}`;
+    });
+    const row = (await this.db.tx.$queryRaw<Record<string, bigint | number | null>[]>(Prisma.sql`
+      SELECT ${Prisma.join(parts, ', ')}
+      FROM register_records r LEFT JOIN sites s ON s.id = r.site_id LEFT JOIN task_instances ti ON ti.id = r.task_id LEFT JOIN task_definitions td ON td.id = ti.task_def_id
+      WHERE ${Prisma.join(conds, ' AND ')}`))[0] ?? {};
+    const totals: Record<string, { count: number; sum: number | null; avg: number | null }> = {};
+    cols.forEach((c, i) => {
+      const n = Number(row[`n${i}`] ?? 0);
+      totals[c] = { count: n, sum: n ? Number(row[`s${i}`] ?? 0) : null, avg: n ? Number(row[`a${i}`] ?? 0) : null };
+    });
+    return { totals };
+  }
+
   async get(auth: AuthContext, key: string, id: string, info?: TransitionInfo): Promise<Record<string, unknown>> {
     const { row } = await this.rowFor(auth, key, id);
     const [dto] = await this.dtos(auth, [row]);

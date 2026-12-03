@@ -8844,6 +8844,10 @@
     "cadence_daily": "Every day",
     "cadence_weekly": "Every week"
   },
+  "gridx": {
+    "totals_title": "Totals",
+    "totals_tip": "Average {{avg}}, {{count}} filled cells"
+  },
   "tstd": {
     "empty": "Nothing to show.",
     "search_table": "Search this table",
@@ -8881,6 +8885,7 @@
     "display_zebra": "Zebra rows",
     "display_groupbar": "Group summary: count and status bar on each group header",
     "display_rangeedit": "Spreadsheet editing: copy, paste and fill down a range of cells",
+    "display_totals": "Totals row under the grid (this device)",
     "display_colors": "Value colours",
     "display_card": "Card size",
     "display_reset": "Back to the defaults",
