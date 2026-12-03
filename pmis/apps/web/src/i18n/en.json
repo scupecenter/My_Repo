@@ -11049,6 +11049,8 @@
     "finance_scan_max_rows_hint": "{{min}} to {{max}} (default {{def}}). The 3-way match and the duplicate invoice check list at most this many rows and say when more exist.",
     "export_link_days": "Export link lifetime, days",
     "export_link_days_hint": "{{min}} to {{max}} (default {{def}}). How many days a finished zip export stays available before it is deleted.",
+    "import_max_chunk_failures": "Import chunk failures before a run stops",
+    "import_max_chunk_failures_hint": "{{min}} to {{max}} (default {{def}}). How many times in a row a chunk of a template import run may fail before the whole run is abandoned.",
     "invalid": "Check the highlighted numbers: each must be a whole number inside its range.",
     "env_title": "Set by the installer (read-only)",
     "env_note": "These import limits come from the server environment. Changing one needs the installer and a restart.",
