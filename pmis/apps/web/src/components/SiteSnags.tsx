@@ -1,11 +1,5 @@
 import { Camera, Check, Download, FileUp, Pencil, Plus, Trash2, Undo2 } from 'lucide-react';
-<<<<<<< ours
 import { EntityRelatedButton } from './EntityRelated';
-||||||| base
-=======
-import { EntityRelatedButton } from './EntityRelated';
-import { RecordLockButton } from './RecordLockButton';
->>>>>>> theirs
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
@@ -151,16 +145,11 @@ function SnagCard({ snag, siteId }: { snag: Snag; siteId: string }) {
         {can('submit') && <button className="btn btn-primary ms-auto" data-testid={`snag-submit-${snag.id}`} disabled={busy} onClick={() => run('submit')}><Check size={14} />{t('snags.submit')}</button>}
         {can('approve') && <button className="btn btn-primary ms-auto" data-testid={`snag-approve-${snag.id}`} disabled={busy} onClick={() => run('approve')}><Check size={14} />{t('snags.approve')}</button>}
       </div>
-<<<<<<< ours
 
       <div className="mt-2"><EntityRelatedButton kind="snag" id={snag.id} testid={`snag-related-${snag.id}`} /></div>
 
       <FormDialog open={!!deciding} onClose={() => setDeciding(null)} title={t(`snags.evidence_${deciding?.decision ?? 'accept'}_prompt`)} testid="snag-evidence-dialog" busy={ev.isPending} onSubmit={decide} />
 
-||||||| base
-=======
-      <div className="mt-2 flex items-center gap-2"><EntityRelatedButton kind="snag" id={snag.id} testid={`snag-related-${snag.id}`} /><RecordLockButton kind="snag" id={snag.id} testid={`snag-record-lock-${snag.id}`} /></div>
->>>>>>> theirs
       <div className="mt-2 flex items-center gap-2"><RecordLockButton kind="snag" id={snag.id} testid={`snag-record-lock-${snag.id}`} /></div>
       <RejectDialog open={rejecting} title={t('snags.reject_title', { title: snag.title ?? '' })} onClose={() => setRejecting(false)} onSend={(note) => run('reject', note)} />
     </li>

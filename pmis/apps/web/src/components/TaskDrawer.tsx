@@ -1,11 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog';
-<<<<<<< ours
 import { EntityRelated } from './EntityRelated';
-||||||| base
-=======
-import { RecordLockButton } from './RecordLockButton';
-import { EntityRelated } from './EntityRelated';
->>>>>>> theirs
 import { Check, Clock, ExternalLink, HandMetal, Play, Save, ShieldAlert, Undo2, UserMinus, UserX, X } from 'lucide-react';
 import { RecordLockButton } from './RecordLockButton';
 import { useEffect, useRef, useState } from 'react';
@@ -120,7 +114,6 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
       <header className="flex items-start gap-2 border-b border-line p-4">
         <div className="flex-1">
           <Dialog.Title className="font-bold"><span className="mono">{task.site_code}</span> · {task.task_code} {name}</Dialog.Title>
-          <RecordLockButton kind="task" id={task.id} testid="task-record-lock" />
           <RecordLockButton kind="task" id={task.id} testid="task-record-lock" />
           <Dialog.Description className="mt-1 flex flex-wrap items-center gap-2 text-sm text-mute"><span className="chip bg-card2" data-testid="drawer-state">{t(`taskState.${task.state}`)}</span>{task.historical_no_documents ? <OverrideBadge taskId={task.id} /> : task.historical_direct_approved ? <OverrideBadge taskId={task.id} direct /> : task.lock_bypassed ? <OverrideBadge taskId={task.id} bypass={task.lock_bypass_reason} /> : task.admin_override ? <OverrideBadge taskId={task.id} admin /> : null}{t('drawer.level', { level: task.current_level ?? 1, total: task.levels_required ?? 3 })}</Dialog.Description>
         </div>
