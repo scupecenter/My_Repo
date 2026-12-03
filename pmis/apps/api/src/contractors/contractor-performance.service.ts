@@ -126,7 +126,7 @@ export class ContractorPerformanceService {
       ? Prisma.sql`at AS (SELECT rr.data ->> 'contractor_record_id' AS cref, (count(*))::int AS total, (count(*) FILTER (WHERE rr.data ->> 'result' = 'Pass'))::int AS passed
             FROM register_records rr
             WHERE rr.register_key = 'acceptance_tests' AND rr.is_current AND rr.state = 'approved' AND rr.data ->> 'result' IN ('Pass', 'Fail')
-              AND btrim(coalesce(rr.data ->> 'retest_of_id', '')) = '' AND btrim(coalesce(rr.data ->> 'contractor_record_id', '')) <> '' ${inPhase('rr.site_id')}
+              AND app_region_read(rr.is_global, rr.region_id) AND btrim(coalesce(rr.data ->> 'retest_of_id', '')) = '' AND btrim(coalesce(rr.data ->> 'contractor_record_id', '')) <> '' ${inPhase('rr.site_id')}
             GROUP BY 1),`
       : Prisma.empty;
     const rows = await this.db.tx.$queryRaw<Row[]>(Prisma.sql`
