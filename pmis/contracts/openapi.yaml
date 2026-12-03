@@ -30133,7 +30133,8 @@ components:
       description: Personal-data fields that follow visibility settings.
     StaffRegion:
       type: string
-      enum: [Tripoli, Middle, WM, Zawia, Benghazi, GM, Sebha, All]
+      description: Migration 2782. The home region as `Region N` (N is the region id) or `All`. An old name (Tripoli, Middle, WM, Zawia, Benghazi, GM, Sebha) or a region code is still accepted on input and stored as `Region N`.
+      pattern: '^(All|Region [0-9]{1,2})$'
     StaffMemberFields:
       type: object
       properties:

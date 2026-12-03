@@ -60,7 +60,7 @@ async function freeRow(db: PgClient, over: Partial<Record<'status' | 'name_en', 
     const email = `staff.${id}.${randomInt(0, 1e6)}@example.com`;
     const r = await db.query(
       `INSERT INTO staff_registry (employee_id, name_en, name_ar, email, phone, position, team, region, status)
-       VALUES ($1, $2, 'موظف تجريبي', $3, $4, 'Site Engineer (CW)', 'cw', 'Tripoli', $5) ON CONFLICT DO NOTHING RETURNING employee_id`,
+       VALUES ($1, $2, 'موظف تجريبي', $3, $4, 'Site Engineer (CW)', 'cw', 'Region 1', $5) ON CONFLICT DO NOTHING RETURNING employee_id`,
       [id, over.name_en ?? `Test Staff ${id}`, email, phone, over.status ?? 'active'],
     ).catch(() => ({ rowCount: 0 }));
     if (r.rowCount === 1) return { id, email, phone };
