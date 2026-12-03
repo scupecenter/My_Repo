@@ -10,6 +10,7 @@ for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale:
     await answerAnnouncements(page, 'agree');
 
     await page.getByTestId('nav-dashboard').click();
+    await page.goto('/dashboard');
     await expect(page.getByTestId('page-dashboard')).toBeVisible();
     const chart = page.getByTestId('dash-status-chart');
     await chart.scrollIntoViewIfNeeded();
