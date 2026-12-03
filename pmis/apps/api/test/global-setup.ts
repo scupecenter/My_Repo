@@ -49,16 +49,6 @@ async function buildDatabaseOnce(adminUrl: string, dbName: string, appPassword: 
   await db.connect();
   try {
 
-  const migrationsDir = join(API_ROOT, 'prisma', 'migrations');
-  const dirs = readdirSync(migrationsDir, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && /^\d/.test(d.name))
-    .map((d) => d.name)
-    .sort();
-  for (const d of dirs) {
-    try {
-      await db.query(readFileSync(join(migrationsDir, d, 'migration.sql'), 'utf8'));
-    } catch (e) {
-      throw new Error(`migration ${d} failed: ${(e as Error).message}`);
     const migrationsDir = join(API_ROOT, 'prisma', 'migrations');
     const dirs = readdirSync(migrationsDir, { withFileTypes: true })
       .filter((d) => d.isDirectory() && /^\d/.test(d.name))
