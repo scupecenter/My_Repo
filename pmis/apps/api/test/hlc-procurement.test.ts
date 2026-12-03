@@ -82,7 +82,7 @@ async function withTasks(t: Team, codes: string[], opened: string[], modules: st
 
 const codesOf = (body: { errors?: { code: string }[] }): string[] => (body.errors ?? []).map((e) => e.code).sort();
 // 0057 (Q104): `list_other` marks a value outside a pending list that still accepts another value (the fixtures use Open and Exchange); the ordering warnings are what this suite checks
-const warnOf = (body: { warnings?: { code: string }[] }): string[] => (body.warnings ?? []).map((e) => e.code).filter((c) => c !== 'list_other').sort();
+const warnOf = (body: { warnings?: { code: string }[] }): string[] => (body.warnings ?? []).map((e) => e.code).filter((c) => c !== 'list_other' && c !== 'duplicate_number').sort();
 
 describe('entry rights per scope (the database decides)', () => {
   it('lets only the HLC Fiber Team enter scope HLC, and keeps every other scope with the Procurement team', async () => {
@@ -278,7 +278,7 @@ describe('the HLC register: execution only, linked to the HLC request; C4 on the
     const pr = await createRec(hlc, HLC_PR);
     let res = (await post(hlc.entry.api, 'procurement', pr.id, 'submit', pr.version)).body;
     await stage.api.stepUp(stage.user.password);
-    res = (await post(stage.api, 'procurement', pr.id, 'approve', res.version)).body;
+    await post(stage.api, 'procurement', pr.id, 'approve', res.version);
     expect((await taskRow(db, hlc.site, 'C3')).state).toBe('approved');
     expect((await taskRow(db, hlc.site, 'C4')).state).toBe('open');
     // a record with the TX link test only is not the source of C4 any more

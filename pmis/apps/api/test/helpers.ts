@@ -33,6 +33,7 @@ export function testConfig(over: Partial<AppConfig> = {}): AppConfig {
     totpEncKey: TEST_TOTP_ENC_KEY,
     contextKey: TEST_CONTEXT_KEY,
     jobsEnabled: false,
+    webPush: { enabled: false, publicKey: '', privateKey: '', subject: '' },
     storage: { driver: 'local', localDir: TEST_STORAGE_DIR },
     fileEnc: parseMasterKeys({ FILE_ENC_KEY: TEST_FILE_ENC_KEY, FILE_ENC_KEY_ID: 'k1' }),
     scan: { mode: 'off', host: '127.0.0.1', port: 3310, timeoutMs: 5000, onFailure: 'fail_closed' },
@@ -41,6 +42,8 @@ export function testConfig(over: Partial<AppConfig> = {}): AppConfig {
 }
 
 export async function startApp(over: Partial<AppConfig> = {}): Promise<NestExpressApplication> {
+  // The /dashboard cache (30 s) is off in the suites: many of them change data straight in the database and read the dashboard again. test/dashboard-cache.test.ts sets its own value.
+  process.env.DASHBOARD_CACHE_TTL_MS ??= '0';
   const app = await createApp(testConfig(over), { logger: false });
   await app.init();
   return app;
@@ -200,6 +203,13 @@ export async function superDbWfg(): Promise<PgClient> {
   return c;
 }
 
+/** Superuser connection to the progress-standards database (migrations 0540+; see global-setup). */
+export async function superDbPstd(): Promise<PgClient> {
+  const c = new PgClient({ connectionString: process.env.TEST_SUPER_URL_PSTD });
+  await c.connect();
+  return c;
+}
+
 /** Superuser connection to the register-columns database (migration 0095; see global-setup). */
 export async function superDbRcols(): Promise<PgClient> {
   const c = new PgClient({ connectionString: process.env.TEST_SUPER_URL_RCOLS });
@@ -333,9 +343,9 @@ export async function makeUser(db: PgClient, o: MakeUserOptions = {}): Promise<T
   const name = o.name ?? `Test User ${tag}`;
   const status = o.status ?? (o.assigned === false ? 'pending_assignment' : 'active');
   // Suites run in parallel on one database: another suite may take the same random employee id or phone between the check and the insert.
-  let employeeId = '';
-  let phone = '';
-  let id = '';
+  let employeeId: string;
+  let phone: string;
+  let id: string;
   for (let attempt = 0; ; attempt++) {
     employeeId = await freeEmployeeId(db);
     phone = await freePhone(db);
@@ -477,10 +487,19 @@ export function tokenFromSetCookie(res: request.Response): string | undefined {
 }
 
 export async function loggedIn(app: NestExpressApplication, u: TestUser, by: 'email' | 'employeeId' | 'phone' = 'email'): Promise<Api> {
-  const api = new Api(app);
-  const res = await api.login(u[by], u.password);
-  if (res.status !== 200) throw new Error(`login failed in test setup: ${res.status} ${JSON.stringify(res.body)}`);
-  return api;
+  // new-device.test.ts switches the global new-device code setting on for a few seconds in the shared database. A sign-in of another test
+  // file that straddles the switch gets 403 action_forbidden ("no recent new-device check") once. That answer is retried, a wrong password
+  // or any other status is not.
+  for (let attempt = 1; ; attempt++) {
+    const api = new Api(app);
+    const res = await api.login(u[by], u.password);
+    if (res.status === 200) return api;
+    if (res.status === 403 && res.body?.code === 'action_forbidden' && attempt < 4) {
+      await new Promise((r) => setTimeout(r, 400 * attempt));
+      continue;
+    }
+    throw new Error(`login failed in test setup: ${res.status} ${JSON.stringify(res.body)}`);
+  }
 }
 
 export const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));

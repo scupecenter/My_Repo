@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useGroups, useProfiles, useRoles } from '@/api/admin';
 import { type UserInvitationAssignment, useCreateInvitation } from '@/api/invitations';
 import { useDepartments } from '@/api/msg';
-import { useRegions } from '@/api/sites';
+import { regionChoice, useRegions } from '@/api/sites';
 import type { UserPickerItem } from '@/api/types';
 import { LEVELS, TEAMS } from '@/components/AssignDialog';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -12,6 +12,7 @@ import { PeoplePicker } from '@/components/PeoplePicker';
 import { ScopePicker, useModuleOptions } from '@/components/ScopePicker';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/api/auth';
+import { DateInput } from '@/components/DateInput';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const E164 = /^\+[1-9][0-9]{7,14}$/;
@@ -81,11 +82,11 @@ export function InviteDialog({ onClose }: { onClose: () => void }) {
               <label className="text-sm font-semibold">{t('assign.team')}
                 <select className="input mt-1 font-normal" data-testid={`invite-team-${i}`} value={r.team} onChange={(e) => upd(i, { team: e.target.value as Row['team'] })}>{TEAMS.map((l) => <option key={l} value={l}>{t(`team.${l}`)}</option>)}</select></label>
               <label className="text-sm font-semibold">{t('assign.valid_to')}
-                <input type="date" className="input mt-1 font-normal" data-testid={`invite-valid-to-${i}`} value={r.to} onChange={(e) => upd(i, { to: e.target.value })} /></label>
+                <DateInput className="input mt-1 font-normal" data-testid={`invite-valid-to-${i}`} value={r.to} onChange={(e) => upd(i, { to: e.target.value })} /></label>
             </div>
             <label className="block text-sm font-semibold">{t('assign.profile')}
               <select className="input mt-1 font-normal" data-testid={`invite-profile-${i}`} value={r.profile} onChange={(e) => upd(i, { profile: e.target.value })}><option value="">{t('assign.role_default')}</option>{(profiles.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.name_en}</option>)}</select></label>
-            <ScopePicker id={`invite-regions-${i}`} label={t('assign.regions')} options={(regions.data ?? []).map((x): [number, string] => [x.id, (ar && x.name_ar) || x.name_en])} value={r.reg} onChange={(v) => upd(i, { reg: v })} />
+            <ScopePicker id={`invite-regions-${i}`} label={t('assign.regions')} options={(regions.data ?? []).map((r) => regionChoice(r, ar, t))} value={r.reg} onChange={(v) => upd(i, { reg: v })} />
             <ScopePicker id={`invite-modules-${i}`} label={t('assign.modules')} options={modules} value={r.mods} onChange={(v) => upd(i, { mods: v })} />
             <div className="text-end"><button type="button" className="btn" data-testid={`invite-remove-role-${i}`} onClick={() => setRows(rows.filter((_, j) => j !== i))}><Trash2 size={14} />{t('invite.remove_role')}</button></div>
           </div>

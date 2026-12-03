@@ -1,12 +1,14 @@
 import * as Popover from '@radix-ui/react-popover';
-import { AtSign, BellRing, CheckCheck, Clock3, ExternalLink, Eye, EyeOff, Flag, Info } from 'lucide-react';
+import { AtSign, BellRing, CheckCheck, Clock3, ExternalLink, Eye, EyeOff, Flag, Info, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { notificationTitle } from '@/lib/notificationTitle';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { Notification } from '@/api/types';
 import { useInbox, useNotificationOps, type InboxFilter } from '@/api/x';
 import { errText } from '@/components/FormDialog';
 import { PageHeader, Toolbar } from '@/components/PageHeader';
+import { SavedViews } from '@/components/SavedViews';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { TaskDrawer } from '@/components/TaskDrawer';
 import { useToast } from '@/components/Toast';
@@ -15,8 +17,8 @@ import { tripoliToday } from '@/lib/today';
 import { useUiFeatures } from '@/api/uiFeatures';
 import { byPriority, INBOX_TABS, inTab, isPriority, type InboxTab } from '@/lib/inboxPriority';
 import { notificationTarget, snoozeDate } from '@/lib/x';
+import { DateInput } from '@/components/DateInput';
 
-const KINDS = ['mention', 'followed_change', 'task_assigned', 'task_returned', 'task_rejected', 'task_approved', 'approval_due', 'reassigned', 'absence_alert', 'idle_task_alert', 'no_holder', 'system'] as const;
 
 function SnoozeMenu({ n, onPick }: { n: Notification; onPick: (until: string | null) => void }) {
   const { t } = useTranslation();
@@ -33,7 +35,7 @@ function SnoozeMenu({ n, onPick }: { n: Notification; onPick: (until: string | n
             <button key={c} type="button" className="btn w-full justify-start" data-testid={`inbox-snooze-${c}-${n.id}`} onClick={() => pick(snoozeDate(c, today))}>{t(`inbox.snooze_${c}`)}</button>
           ))}
           <label className="block text-xs text-mute">{t('inbox.snooze_date')}
-            <input type="date" className="input mt-1" min={snoozeDate('tomorrow', today)} data-testid={`inbox-snooze-date-${n.id}`} value={date} onChange={(e) => setDate(e.target.value)} />
+            <DateInput className="input mt-1" min={snoozeDate('tomorrow', today)} data-testid={`inbox-snooze-date-${n.id}`} value={date} onChange={(e) => setDate(e.target.value)} />
           </label>
           <button type="button" className="btn w-full" data-testid={`inbox-snooze-pick-${n.id}`} disabled={!date || date < snoozeDate('tomorrow', today)} onClick={() => pick(date)}>{t('inbox.snooze_until_date')}</button>
           {n.snoozed_until && <button type="button" className="btn w-full" data-testid={`inbox-unsnooze-${n.id}`} onClick={() => pick(null)}>{t('inbox.unsnooze')}</button>}
@@ -42,6 +44,18 @@ function SnoozeMenu({ n, onPick }: { n: Notification; onPick: (until: string | n
     </Popover.Root>
   );
 }
+
+/** P6: one Show select replaces the All/Unread buttons and the snoozed select (the kind select duplicated the tabs and is gone; a kind from a saved view shows as a removable chip). */
+const SHOW = {
+  all: { unread: false, snoozed: 'hide' },
+  unread: { unread: true, snoozed: 'hide' },
+  snoozed: { unread: false, snoozed: 'only' },
+  unread_snoozed: { unread: true, snoozed: 'only' },
+  all_incl: { unread: false, snoozed: 'include' },
+  unread_incl: { unread: true, snoozed: 'include' },
+} as const;
+type ShowKey = keyof typeof SHOW;
+const showKeyOf = (unread: boolean, snoozed: string): ShowKey => (Object.keys(SHOW) as ShowKey[]).find((k) => SHOW[k].unread === unread && SHOW[k].snoozed === snoozed) ?? 'all';
 
 /** X1: everything addressed to me in one place. Read and unread, snooze to a date, filter by kind. The server hides what the caller can no longer read. */
 export function Inbox() {
@@ -59,6 +73,7 @@ export function Inbox() {
   const tab: InboxTab = !cfg.tabs_enabled ? (sp.get('priority') === '1' ? 'priority' : 'all')
     : (INBOX_TABS as readonly string[]).includes(tabParam ?? '') ? (tabParam as InboxTab) : sp.get('priority') === '1' ? 'priority' : cfg.default_tab;
   const priorityOnly = tab === 'priority';
+  const showValue = showKeyOf(filter.unread, filter.snoozed);
   const loaded = q.data?.pages.flatMap((p) => p.items) ?? [];
   const priorityCount = loaded.filter((n) => isPriority(n.kind, pk)).length;
   const items = tab === 'all' ? byPriority(loaded, pk) : loaded.filter((n) => inTab(tab, n.kind, pk));
@@ -93,22 +108,17 @@ export function Inbox() {
       <Toolbar
         settings="inbox"
         filters={<>
-          <div role="group" aria-label={t('inbox.show')} className="inline-flex overflow-hidden rounded-md border border-line">
-            {([['', 'inbox.all'], ['1', 'inbox.unread']] as const).map(([v, k]) => (
-              <button key={k} type="button" aria-pressed={(filter.unread ? '1' : '') === v} data-testid={`inbox-show-${v ? 'unread' : 'all'}`} onClick={() => setF({ unread: v })}
-                className={`px-3 py-1.5 text-sm ${(filter.unread ? '1' : '') === v ? 'bg-accentSoft font-semibold text-accentText' : 'bg-card text-mute hover:bg-hover'}`}>{t(k)}</button>
-            ))}
-          </div>
+          <SavedViews<Record<string, unknown>> screen="inbox" value={{ unread: filter.unread ? '1' : '', snoozed: filter.snoozed === 'hide' ? '' : filter.snoozed, kind: filter.kind, tab: tabParam ?? '' }} empty={{ unread: '', snoozed: '', kind: '', tab: '' }}
+            onApply={(v) => setF({ unread: String(v.unread ?? ''), snoozed: String(v.snoozed ?? ''), kind: String(v.kind ?? ''), tab: String(v.tab ?? ''), priority: '' })} />
+          <label className="flex items-center gap-1 text-sm"><span className="text-mute">{t('inbox.show')}</span>
+            <select className="input w-auto" data-testid="inbox-show" value={showValue} onChange={(e) => { const m = SHOW[e.target.value as ShowKey]; setF({ unread: m.unread ? '1' : '', snoozed: m.snoozed === 'hide' ? '' : m.snoozed }); }}>
+              {(Object.keys(SHOW) as ShowKey[]).map((k) => <option key={k} value={k}>{t(`inbox.show_${k}`)}</option>)}
+            </select>
+          </label>
           {!cfg.tabs_enabled && <button type="button" className={`btn ${priorityOnly ? 'bg-accentSoft font-semibold text-accentText' : ''}`} aria-pressed={priorityOnly} data-testid="inbox-priority-only" onClick={() => setF({ priority: priorityOnly ? '' : '1' })}>
             <Flag size={14} aria-hidden />{t('inbox.priority_only')}{priorityCount > 0 && <span className="chip bg-card2" data-testid="inbox-priority-count">{priorityCount}</span>}
           </button>}
-          <select className="input w-auto" aria-label={t('inbox.snoozed')} data-testid="inbox-snoozed" value={filter.snoozed} onChange={(e) => setF({ snoozed: e.target.value === 'hide' ? '' : e.target.value })}>
-            {(['hide', 'only', 'include'] as const).map((x) => <option key={x} value={x}>{t(`inbox.snoozed_${x}`)}</option>)}
-          </select>
-          <select className="input w-auto" aria-label={t('inbox.kind')} data-testid="inbox-kind" value={filter.kind} onChange={(e) => setF({ kind: e.target.value })}>
-            <option value="">{t('inbox.all_kinds')}</option>
-            {KINDS.map((k) => <option key={k} value={k}>{t(`inbox.kind_${k}`)}</option>)}
-          </select>
+          {filter.kind && <span className="chip bg-accentSoft text-accentText" data-testid="inbox-kind-chip">{t('inbox.kind')}: {t(`inbox.kind_${filter.kind}`, { defaultValue: filter.kind })}<button type="button" className="ms-1" aria-label={t('inbox.kind_clear')} data-testid="inbox-kind-clear" onClick={() => setF({ kind: '' })}><X size={12} aria-hidden /></button></span>}
         </>}
         primary={<button type="button" className="btn btn-primary" data-testid="inbox-read-all" disabled={unread === 0 || ops.readAll.isPending} onClick={() => ops.readAll.mutate(undefined, { onSuccess: () => toast(t('inbox.all_read')), onError: fail })}><CheckCheck size={16} aria-hidden />{t('top.mark_all_read')}</button>}
       />
@@ -121,7 +131,7 @@ export function Inbox() {
               <li key={n.id} data-testid={`inbox-item-${n.id}`} data-read={n.read_at ? 'true' : 'false'} data-kind={n.kind} className={`flex flex-wrap items-start gap-3 p-3 ${n.read_at ? '' : 'bg-accentSoft/30'}`}>
                 <span className="mt-1 text-mute" aria-hidden>{n.kind === 'mention' ? <AtSign size={16} /> : n.kind === 'followed_change' ? <BellRing size={16} /> : <Info size={16} />}</span>
                 <div className="min-w-60 flex-1">
-                  <button type="button" className={`text-start ${n.read_at ? '' : 'font-semibold'}`} data-testid={`inbox-open-${n.id}`} onClick={() => open(n)}>{n.title}</button>
+                  <button type="button" className={`text-start ${n.read_at ? '' : 'font-semibold'}`} data-testid={`inbox-open-${n.id}`} onClick={() => open(n)}>{notificationTitle(n.title, i18n.language, t)}</button>
                   {n.body && <p className="text-sm text-mute">{n.body}</p>}
                   <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-mute">
                     {isPriority(n.kind, pk) && <span className="chip bg-lateBg text-lateInk" data-testid={`inbox-priority-${n.id}`}><Flag size={12} aria-hidden />{t('inbox.priority')}</span>}

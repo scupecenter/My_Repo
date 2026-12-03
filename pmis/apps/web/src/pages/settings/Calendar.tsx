@@ -1,13 +1,15 @@
 import { AlertTriangle, CalendarCheck, CheckCircle2, Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import { Fragment, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useCalendar, useCalendarConfirmation, useCreateHoliday, useDeleteHoliday, useHolidayChange, useHolidays, useImportHolidays, useSetCalendarConfirmation, useSetWeekend } from '@/api/settings';
+import { useCalendar, useCalendarConfirmation, useCalendarReminderDays, useSetReminderDays, useCreateHoliday, useDeleteHoliday, useHolidayChange, useHolidays, useImportHolidays, useSetCalendarConfirmation, useSetWeekend } from '@/api/settings';
 import type { Holiday } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { InlineCell } from '@/components/InlineCell';
 import { InlinePanel } from '@/components/InlinePanel';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
+import { DateInput } from '@/components/DateInput';
 
 export const FieldErr = ({ errs, path }: { errs: Record<string, string>; path: string }) => {
   const { t } = useTranslation();
@@ -29,7 +31,7 @@ function HolidayDialog({ h, onClose }: { h: Holiday | null; onClose: () => void 
         const body = { date: f.date, name_en: f.name_en, ...(f.name_ar ? { name_ar: f.name_ar } : {}), kind: f.kind, reason };
         if (h) change.mutate({ h, patch: body }, done); else create.mutate({ ...body, tentative: f.tentative }, done);
       }}>
-      <label className="block text-sm font-semibold">{t('cal.date')}<input type="date" className="input mt-1 font-normal" data-testid="holiday-date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></label>
+      <label className="block text-sm font-semibold">{t('cal.date')}<DateInput className="input mt-1 font-normal" data-testid="holiday-date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></label>
       <FieldErr errs={errs} path="/date" />
       <label className="block text-sm font-semibold">{t('cal.name_en')}<input className="input mt-1 font-normal" data-testid="holiday-name-en" value={f.name_en} onChange={(e) => setF({ ...f, name_en: e.target.value })} /></label>
       <FieldErr errs={errs} path="/name_en" />
@@ -83,6 +85,32 @@ function Confirmation() {
   );
 }
 
+/** 0.15.849 (B-025): how many days before a tentative holiday the daily job reminds the System Admins (setting calendar.tentative_reminder_days; audited with a reason). */
+function ReminderDays() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useCalendarReminderDays(), set = useSetReminderDays();
+  const [open, setOpen] = useState(false);
+  const [days, setDays] = useState(14);
+  const can = !!useCalendarConfirmation().data?.can_edit;
+  if (!q.data) return null;
+  return (
+    <section className="card space-y-2 p-4" data-testid="cal-reminder-days">
+      <h2 className="font-bold">{t('cal.reminder_title')}</h2>
+      <p className="text-sm text-mute">{t('cal.reminder_note', { count: q.data.reminder_days })}</p>
+      {can && <button className="btn" data-testid="cal-reminder-edit" onClick={() => { setDays(q.data.reminder_days); setOpen(true); }}>{t('cal.reminder_edit')}</button>}
+      {open && (
+        <FormDialog open onClose={() => setOpen(false)} testid="cal-reminder-dialog" title={t('cal.reminder_title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
+          onSubmit={(reason) => set.mutate({ reminder_days: days, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); } })}>
+          <label className="block text-sm font-semibold">{t('cal.reminder_days')}
+            <input type="number" min={1} max={90} className="input mt-1 w-28 font-normal" data-testid="cal-reminder-input" value={days} onChange={(e) => setDays(Number(e.target.value))} />
+          </label>
+        </FormDialog>
+      )}
+    </section>
+  );
+}
+
 export function Calendar() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
@@ -119,7 +147,7 @@ export function Calendar() {
       {dlg?.kind === 'confirm' && (
         <InlinePanel onClose={() => setDlg(null)} testid="holiday-confirm-dialog" title={t('cal.confirm_title', { date: dlg.h.date })} busy={change.isPending} error={change.isError ? errText(change.error, t) : null}
           onSubmit={(reason) => change.mutate({ h: dlg.h, patch: { reason, confirm: true, ...(confirmDate ? { date: confirmDate } : {}) } }, { onSuccess: () => { toast(t('settings.audited')); setDlg(null); } })}>
-          <label className="block text-sm font-semibold">{t('cal.announced_date')}<input type="date" className="input mt-1 font-normal" data-testid="holiday-confirm-date" value={confirmDate} onChange={(e) => setConfirmDate(e.target.value)} /><span className="text-xs font-normal text-mute">{t('cal.announced_hint')}</span></label>
+          <label className="block text-sm font-semibold">{t('cal.announced_date')}<DateInput className="input mt-1 font-normal" data-testid="holiday-confirm-date" value={confirmDate} onChange={(e) => setConfirmDate(e.target.value)} /><span className="text-xs font-normal text-mute">{t('cal.announced_hint')}</span></label>
         </InlinePanel>
       )}
     </>
@@ -131,6 +159,7 @@ export function Calendar() {
       {/* 0.12.0 (Q4, D4b): the official calendar is pending owner data; tentative dates count now and mark the due dates */}
       {sum?.official_calendar_pending && <div role="status" className="flex gap-2 rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="cal-banner-official"><AlertTriangle size={16} />{t('cal.banner_official')}</div>}
       <Confirmation />
+      <ReminderDays />
       <section className="card p-4" data-testid="cal-weekend">
         <h2 className="mb-2 font-bold">{t('cal.weekend')}</h2>
         <div className="flex flex-wrap gap-3 text-sm">
@@ -182,6 +211,7 @@ export function Calendar() {
           <p className="text-xs text-mute">{t('cal.recalc_note')}</p>
         </FormDialog>
       )}
+      <UnsavedGuard scope="settings" dirty={!!days} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => weekend.mutate({ weekend_days: wk, reason }, { onSuccess: () => { setDays(null); res(true); }, onError: () => res(false) }))} />
       {dlg?.kind === 'weekend' && (
         <FormDialog open onClose={() => setDlg(null)} testid="weekend-dialog" title={t('cal.weekend')} busy={weekend.isPending} error={weekend.isError ? errText(weekend.error, t) : null}
           onSubmit={(reason) => weekend.mutate({ weekend_days: wk, reason }, { onSuccess: (r) => { toast(`${t('settings.audited')} ${t('cal.recalculated', { count: r.affected_open_tasks })}`); setDays(null); setDlg(null); } })}><p className="text-sm text-mute">{t('cal.recalc_note')}</p></FormDialog>

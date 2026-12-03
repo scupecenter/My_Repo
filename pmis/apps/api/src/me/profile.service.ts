@@ -222,7 +222,7 @@ export class ProfileService {
     const assignments = (await this.repo.assignmentsOf(auth.user.id)).filter((a) => a.is_active_now);
     const roles = [...new Map(assignments.map((a) => [a.role.id, a.role])).values()].sort((a, b) => (a.code < b.code ? -1 : a.code > b.code ? 1 : 0));
     const teams = [...new Set(assignments.map((a) => a.team).filter((t) => t !== 'none'))].sort();
-    let regionIds: 'all' | number[] = [];
+    let regionIds: 'all' | number[];
     if (assignments.some((a) => a.region_ids === 'all')) regionIds = 'all';
     else regionIds = [...new Set(assignments.flatMap((a) => a.region_ids as number[]))].sort((a, b) => a - b);
     const tf = await this.twoFactor.state(auth.user.id);

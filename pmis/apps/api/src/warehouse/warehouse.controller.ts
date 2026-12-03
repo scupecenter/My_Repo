@@ -16,7 +16,9 @@ import type { Response } from "express";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth } from "../auth/decorators";
 import { etagHeader } from "../common/etag";
+import { IdempotencyService } from "../common/idempotency.service";
 import { AsBuiltItemsService } from "./as-built-items.service";
+import { MaterialsFlowService } from "./materials-flow.service";
 import { WarehouseConfigService } from "./warehouse-config.service";
 import { WarehouseService } from "./warehouse.service";
 
@@ -26,7 +28,15 @@ export class WarehouseController {
   constructor(
     private readonly wh: WarehouseService,
     private readonly cfg: WarehouseConfigService,
+    private readonly flow: MaterialsFlowService,
+    private readonly idem: IdempotencyService,
   ) {}
+
+  /** FINAL-H4: BOQ, received, issued, returned and installed per item with the differences, derived and read only. */
+  @Get("materials-flow")
+  materialsFlow() {
+    return this.flow.flow();
+  }
 
   // Migration 0053 (P7): the TE dispatch of each site (D6), the region WL vendors (D58) and the owner data still missing (Q107).
   @Get("dispatch-status")
@@ -54,6 +64,52 @@ export class WarehouseController {
     const r = await this.cfg.putRegionVendor(regionId, ifMatch, body);
     res.setHeader("ETag", etagHeader(r.version));
     return r;
+  }
+
+  // Contract 0.15.342: reorder limits and supplier returns (RMA).
+  @Get("reorder-limits")
+  reorderLimits(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.cfg.listReorderLimits(auth, q);
+  }
+
+  @Put("reorder-limits/:itemId")
+  async putReorderLimit(
+    @Param("itemId") itemId: string,
+    @Headers("if-match") ifMatch: string | undefined,
+    @Body() body: unknown,
+  ) {
+    return this.cfg.putReorderLimit(itemId, ifMatch, body);
+  }
+
+  @Get("rma")
+  rmaList(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.cfg.listRma(auth, q);
+  }
+
+  @Get("rma/suppliers")
+  rmaSuppliers(@Auth() auth: AuthContext) {
+    return this.cfg.rmaSuppliers(auth);
+  }
+
+  @Get("rma/prefill")
+  rmaPrefill(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.cfg.rmaPrefill(auth, q);
+  }
+
+  @Post("rma")
+  rmaCreate(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.cfg.createRma(auth, body);
+  }
+
+  @Post("rma/:id/status")
+  @HttpCode(200)
+  rmaStatus(
+    @Auth() auth: AuthContext,
+    @Param("id") id: string,
+    @Headers("if-match") ifMatch: string | undefined,
+    @Body() body: unknown,
+  ) {
+    return this.cfg.setRmaStatus(auth, id, ifMatch, body);
   }
 
   @Get("config-gaps")
@@ -128,6 +184,12 @@ export class WarehouseController {
     return r;
   }
 
+  /** Migration 0567: the audit trail of one item with the field changes (System Admin or a warehouse_items delegate). Restore uses PATCH items/:id. */
+  @Get("items/:id/history")
+  itemHistory(@Auth() auth: AuthContext, @Param("id") id: string) {
+    return this.wh.itemHistory(auth, id);
+  }
+
   @Delete("items/:id")
   @HttpCode(200)
   deleteItem(
@@ -142,6 +204,23 @@ export class WarehouseController {
   @Get("stock")
   stock(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
     return this.wh.stock(auth, q);
+  }
+
+  // N-101 (migration 0851): the gate log and the demand forecast of the plan.
+  @Get("gate-log")
+  gateLog(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.wh.listGateLog(auth, q);
+  }
+
+  @Post("gate-log")
+  @HttpCode(201)
+  addGateLog(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.wh.addGateLog(auth, body);
+  }
+
+  @Get("demand")
+  demand(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.wh.demand(auth, q);
   }
 
   @Get("movements")
@@ -167,9 +246,11 @@ export class WarehouseController {
   async createQuarantineExit(
     @Auth() auth: AuthContext,
     @Body() body: unknown,
+    @Headers("idempotency-key") key: string | undefined,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const r = await this.wh.createQuarantineExit(auth, body);
+    // 1406 (idempotency audit): a replay after a lost answer returns the first answer and does not take the stock out twice.
+    const r = await this.idem.run(auth.user.id, "createQuarantineExit", key, body ?? null, () => this.wh.createQuarantineExit(auth, body));
     res.setHeader("ETag", etagHeader(r.version as number));
     return r;
   }

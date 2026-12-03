@@ -1,4 +1,5 @@
 // MSW handlers for phase 3a: users and roles, groups, delegation, absence and cover, exports. Synthetic data only.
+import { isBuiltInRoleCode } from '@/lib/roleCodes';
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
 import type { Assignment, UserDetail } from '@/api/types';
@@ -55,7 +56,9 @@ const profileBody = (p: MockProfile) => ({
 });
 
 /** Scheduled Master exports (contract 0.15.99): demo rows. */
-type MockSchedule = { id: string; name: string; cadence: string; weekday?: number; day_of_month?: number; spec: { parts?: string[] }; enabled: boolean; created_at: string; last_started_at: string | null; last_job_id: string | null; last_error: string | null; next_due_at: string; due: boolean };
+type MockSchedule = { id: string; name: string; cadence: string; weekday?: number; day_of_month?: number; spec: { parts?: string[]; pack?: 'weekly'; format?: 'xlsx' | 'pdf' }; enabled: boolean; mail?: boolean; unattended?: boolean; created_at: string; last_started_at: string | null; last_job_id: string | null; last_error: string | null; next_due_at: string; due: boolean };
+/** The switch for unattended scheduled exports (contract 0.15.584), default OFF. */
+const UNATTENDED = { enabled: false, version: 1 };
 const SCHEDULES: MockSchedule[] = [{ id: '00000000-0000-4000-8000-0000000000b1', name: 'Weekly Master', cadence: 'weekly', weekday: 1, spec: {}, enabled: true, created_at: '2026-11-20T08:00:00.000Z', last_started_at: null, last_job_id: null, last_error: null, next_due_at: '2026-11-30T22:00:00.000Z', due: true }];
 
 export const adminHandlers = [
@@ -80,6 +83,18 @@ export const adminHandlers = [
     const u = userBy(params.id as string);
     return u ? HttpResponse.json(detail(u), tag(u.version)) : problem(404, 'not_found', 'User not found');
   }),
+  http.get(`${B}/access-requests/texts`, () => HttpResponse.json({ title: '', body: '', granted: '', declined: '', version: 0 })),
+  http.put(`${B}/access-requests/texts`, () => HttpResponse.json({ title: 'T', body: '', granted: '', declined: '', version: 1 })),
+  http.post(`${B}/access-requests`, () => HttpResponse.json({ id: uid('9301') }, { status: 201 })),
+  http.get(`${B}/access-requests`, () => HttpResponse.json({ items: [{ id: uid('9301'), user_id: uid('9201'), user_name: 'Sara', area: '/reports/finance', module_key: 'reports', note: null, status: 'open', created_at: '2026-03-01T08:00:00Z', decided_at: null, decision_reason: null, profile_id: null }] })),
+  http.post(`${B}/access-requests/:id/decision`, () => new HttpResponse(null, { status: 204 })),
+  http.get(`${B}/users/:id/effective-access`, ({ params }) => {
+    const g = needAdmin(); if (g) return g;
+    const u = userBy(params.id as string);
+    if (!u) return problem(404, 'not_found', 'User not found');
+    return HttpResponse.json({ user_id: params.id as string, effective: { grants: [{ module_key: 'sites', action: 'view', region_ids: 'all' }, { module_key: 'sites', action: 'edit', region_ids: [1] }], nav: ['sites'] }, assignments: detail(u).assignments ?? [] });
+  }),
+  http.get(`${B}/permissions/unopenable-modules`, () => HttpResponse.json({ items: [{ module_key: 'invoices', name_en: 'Invoices', suggested_profile: null }] })),
   http.patch(`${B}/users/:id`, async ({ params, request }) => {
     const g = needAdmin(); if (g) return g;
     if (!stepUpValid()) return stepUp();
@@ -356,6 +371,12 @@ export const adminHandlers = [
     if (request.headers.get('If-Match') !== `"${role.version ?? 1}"`) return problem(412, 'precondition_failed', 'The role changed; reload and retry');
     const { reason, ...patch } = (await request.json()) as { reason?: string; is_active?: boolean };
     const r = noReason({ reason }); if (r) return r;
+    const nc = (patch as { code?: string }).code;
+    if (nc !== undefined && nc !== role.code) {
+      if (!/^[A-Z][A-Z0-9_]{1,40}$/.test(nc)) return problem(422, 'validation_failed', 'role code must be 2 to 41 characters: A-Z, 0-9 and _, starting with a letter');
+      if (isBuiltInRoleCode(role.code)) return problem(422, 'validation_failed', `role code ${role.code} is used by the platform by name and cannot be changed`);
+      if (A().roles.some((x) => x.code === nc && x.id !== role.id)) return problem(409, 'duplicate', 'A role with this code exists');
+    }
     if (patch.is_active === false && A().assignments.some((a) => a.is_active_now && a.role.id === role.id)) return problem(409, 'role_in_use', 'The role is assigned to people');
     Object.assign(role, patch, { version: (role.version ?? 1) + 1 }); save();
     return HttpResponse.json(role, tag(role.version ?? 1));
@@ -558,20 +579,19 @@ export const adminHandlers = [
   }),
   http.post(`${B}/exports/master`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    const b = ((await request.json().catch(() => ({}))) ?? {}) as { parts?: string[]; view?: { source: string; filters: object; columns: string[] }; regions?: number[]; as_of?: string };
+    const b = ((await request.json().catch(() => ({}))) ?? {}) as { parts?: string[]; view?: { source: string; filters: object; columns: string[] }; regions?: number[]; as_of?: string; site_pack?: { site_id: string; parts?: string[] } };
+    if (b.site_pack && (b.parts?.length || b.view || b.regions)) return bad('/site_pack', 'site_pack_exclusive');
     if (b.parts?.length && b.view) return bad('/view', 'parts_and_view_exclusive');
     if (b.view && (!b.view.source || !b.view.columns?.length)) return bad('/view/columns', 'required');
     if (b.as_of && b.as_of > TODAY) return bad('/as_of', 'future_date');
     // contract 0.15.34: only today can be exported (the Master values keep no history)
     if (b.as_of && b.as_of < TODAY) return bad('/as_of', 'as_of_unsupported');
-    const outside = [...(b.parts ?? []), ...(b.view ? [b.view.source] : [])].filter((p) => p === 'car_dispatcher' || p === 'financial_advances');
-    if (outside.length) return problem(422, 'validation_failed', 'Not part of the Master', { errors: outside.map((p) => ({ path: `/parts/${p}`, code: 'not_in_master' })) });
     if (b.regions && (!b.regions.length || b.regions.some((r) => r < 1 || r > 7))) return bad('/regions', 'out_of_scope');
     const no = [...(b.parts ?? []), ...(b.view ? [b.view.source] : [])].filter((p) => denied().includes(p));
     if (no.length) return problem(403, 'action_forbidden', 'You may not export these parts', { errors: no.map((p) => ({ path: `/parts/${p}`, code: 'export_denied' })) });
     const id = crypto.randomUUID();
     A().exports.unshift({
-      id, kind: b.view ? 'view' : b.parts?.length ? 'partial' : 'full', parts: b.view ? [] : (b.parts ?? []), view: b.view, job_id: id, created_at: now(), status: 'queued', regions: b.regions ?? [1, 2, 3, 4, 5, 6, 7],
+      id, kind: b.site_pack ? 'site_pack' : b.view ? 'view' : b.parts?.length ? 'partial' : 'full', ...(b.site_pack ? { site_id: b.site_pack.site_id } : {}), parts: b.view ? [] : (b.parts ?? []), view: b.view, job_id: id, created_at: now(), status: 'queued', regions: b.regions ?? [1, 2, 3, 4, 5, 6, 7],
       as_of: b.as_of ?? TODAY, row_count: null, expires_at: null, progress: 0, polls: 0, size: 2048,
     } as never);
     save();
@@ -580,11 +600,20 @@ export const adminHandlers = [
   http.get(`${B}/exports/schedules`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: SCHEDULES }); }),
   http.put(`${B}/exports/schedules`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    const b = (await request.json()) as { id?: string; name: string; cadence: string; weekday?: number; day_of_month?: number; spec?: { parts?: string[] }; enabled?: boolean };
+    const b = (await request.json()) as { id?: string; name: string; cadence: string; weekday?: number; day_of_month?: number; spec?: { parts?: string[] }; enabled?: boolean; mail?: boolean; unattended?: boolean };
     const row = { id: b.id ?? crypto.randomUUID(), name: b.name, cadence: b.cadence, ...(b.weekday !== undefined ? { weekday: b.weekday } : {}), ...(b.day_of_month !== undefined ? { day_of_month: b.day_of_month } : {}),
-      spec: b.spec ?? {}, enabled: b.enabled !== false, created_at: new Date().toISOString(), last_started_at: null, last_job_id: null, last_error: null, next_due_at: new Date(Date.now() + 86_400_000).toISOString(), due: false };
+      spec: b.spec ?? {}, enabled: b.enabled !== false, mail: b.mail === true, unattended: b.unattended === true, created_at: new Date().toISOString(), last_started_at: null, last_job_id: null, last_error: null, next_due_at: new Date(Date.now() + 86_400_000).toISOString(), due: false };
     const i = SCHEDULES.findIndex((x) => x.id === row.id); if (i >= 0) SCHEDULES[i] = row; else SCHEDULES.push(row);
     return HttpResponse.json({ items: SCHEDULES });
+  }),
+  http.get(`${B}/exports/unattended`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ enabled: UNATTENDED.enabled, updated_at: null, updated_by: null, version: UNATTENDED.version, can_edit: true }, { headers: { ETag: `"${UNATTENDED.version}"` } }); }),
+  http.put(`${B}/exports/unattended`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { enabled: boolean; reason?: string };
+    if (!b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'A reason is required');
+    if (b.enabled === UNATTENDED.enabled) return problem(409, 'invalid_transition', 'This value is already set.');
+    UNATTENDED.enabled = b.enabled; UNATTENDED.version += 1;
+    return HttpResponse.json({ enabled: UNATTENDED.enabled, updated_at: new Date().toISOString(), updated_by: null, version: UNATTENDED.version, can_edit: true }, { headers: { ETag: `"${UNATTENDED.version}"` } });
   }),
   http.delete(`${B}/exports/schedules/:id`, ({ params }) => { const g = guard(); if (g) return g; const i = SCHEDULES.findIndex((x) => x.id === params.id); if (i >= 0) SCHEDULES.splice(i, 1); return HttpResponse.json({ items: SCHEDULES }); }),
   http.get(`${B}/exports/master`, () => {
@@ -621,20 +650,24 @@ export const adminHandlers = [
 ];
 
 const PARTS = ([
-  // contract 0.15.34: the sheet each part is written on, as the API names it (Car Dispatcher and Financial Advances are not part of the Master)
+  // contract 0.15.34: the sheet each part is written on, as the API names it (contract 0.15.310: the five registers with no Master columns have their own sheet)
   ['sites', 'Sites', 'المواقع', 'Master'], ['milestones', 'Milestones', 'المعالم', 'Master'], ['tasks', 'Tasks by stage', 'المهام حسب المرحلة', 'Master'], ['project_status', 'Project Status', 'حالة المشروع', 'Project Status'],
   ['procurement', 'Procurement (PR/PO/WO)', 'المشتريات', 'PR-PO'], ['gecol', 'GECOL power', 'كهرباء GECOL', 'GECOL'], ['hlc', 'HLC fiber', 'ألياف HLC', 'HLC'],
   ['permits_hse', 'Permits & HSE', 'التصاريح والسلامة', 'Permission Log'], ['warehouse', 'Warehouse', 'المخزن', 'Warehouse'], ['quality', 'Quality', 'الجودة', 'Quality Inspections'], ['issues', 'Issue Log', 'سجل المشاكل', 'Issue Log'],
   ['risks', 'Risk Register', 'سجل المخاطر', 'Risk Register'], ['change_control', 'Change Control', 'ضبط التغيير', 'Change Control'], ['readiness_handover', 'Readiness & Handover', 'الجاهزية والتسليم', 'Readiness & Handover'],
   ['as_built', 'As-Built', 'كما بُني', 'As-Built'], ['meetings', 'Meetings', 'الاجتماعات', 'Meetings'], ['contractors', 'Contractors', 'المقاولون', 'Contractors'],
   ['rf_design', 'RF & Design', 'التصميم الراديوي', 'RF & Design'], ['acquisition', 'Acquisition', 'الاستحواذ', 'Acquisition'], ['dismantle', 'Dismantle', 'الإزالة', 'Master'],
+  ['car_dispatcher', 'Car Dispatcher', 'حجز وتوزيع السيارات', 'Car Dispatcher'], ['financial_advances', 'Financial Advances', 'السلف المالية', 'Financial Advances'], ['incidents', 'Incidents', 'الحوادث', 'Incidents'],
+  ['lessons_learned', 'Lessons Learned', 'الدروس المستفادة', 'Lessons Learned'], ['invoices', 'Invoices', 'الفواتير', 'Invoices'], ['deliverables', 'Deliverables', 'المخرجات', 'Deliverables'], ['tools_equipment', 'Tools & Equipment', 'الأدوات والمعدات', 'Tools & Equipment'], ['contract_boq', 'Contract Quantities (BOQ)', 'كميات العقد (BOQ)', 'Contract Quantities (BOQ)'], ['warranty_dlp', 'Warranty / DLP Tracker', 'متابعة الضمان وفترة العيوب', 'Warranty / DLP Tracker'],
 ] as const).map(([key, label_en, label_ar, master_sheet]) => ({ key, label_en, label_ar, master_sheet }));
 const COLUMNS: Record<string, string[]> = {
   sites: ['site_code', 'site_name', 'region', 'scenario', 'overall_status', 'current_stage'],
   tasks: ['site_code', 'task_code', 'task_name', 'stage', 'task_state', 'holder', 'due_date', 'sla_status', 'approved_at'],
+  permits_hse: ['site_code', 'region', 'record_type', 'state', 'permit_type', 'status', 'valid_to'],
+  quality: ['site_code', 'region', 'record_type', 'state', 'inspection_date', 'result'],
 };
-// A reviewer lacks the export grant for the commercial registers.
-const denied = (): string[] => (viewer()?.key === 'pm' ? [] : ['procurement', 'contractors', 'warehouse']);
+// A reviewer lacks the export grant for the commercial and finance registers.
+const denied = (): string[] => (viewer()?.key === 'pm' ? [] : ['procurement', 'contractors', 'warehouse', 'financial_advances', 'invoices']);
 
 function groupBody(id: string) {
   const grp = A().groups.find((x) => x.id === id);

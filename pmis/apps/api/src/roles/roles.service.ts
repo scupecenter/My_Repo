@@ -10,12 +10,13 @@ import { boolParam, Query } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { TOP_LEVEL_KEYS } from '../permissions/catalogue';
+import { customModuleKeys } from '../permissions/custom-modules';
 
 const reason = z.string().trim().min(3).max(1000);
 /** Role capabilities (migration 0055, Q165): who reads the whole Audit Log, and who reads it as a Team Lead (their modules and regions). */
 export const ROLE_CAPABILITIES = ['audit_full_reader', 'team_lead'] as const;
-const regionId = z.number().int().min(1).max(7);
-const regionScope = z.union([z.literal('all'), z.array(regionId).max(7)]);
+const regionId = z.number().int().min(1).max(99);
+const regionScope = z.union([z.literal('all'), z.array(regionId).max(99)]);
 const moduleScope = z.union([z.literal('all'), z.array(z.string().min(1).max(60)).max(100)]);
 
 export const DASHBOARD_TABS = ['pmo', 'cw', 'te'] as const;
@@ -36,6 +37,8 @@ const inputSchema = z.object({
 }).strict();
 
 const patchSchema = z.object({
+  /** 0500 (D51): the code is editable; the database checks format, uniqueness and the built-in lock, and audits role_code_changed. */
+  code: z.string().trim().regex(/^[A-Z][A-Z0-9_]{1,40}$/).optional(),
   name_en: z.string().trim().min(2).max(200).optional(),
   name_ar: z.string().trim().max(200).optional(),
   description_en: z.string().max(2000).optional(),
@@ -165,7 +168,7 @@ export class RolesService {
     const allRegions = regionsGiven ? b.default_region_ids === 'all' : cur.default_region_ids === 'all';
     const allModules = modulesGiven ? b.default_module_keys === 'all' : cur.default_module_keys === 'all';
     // idm_role_save overwrites the optional columns, so every value not in the patch is passed back unchanged.
-    await this.db.tx.$executeRaw(Prisma.sql`SELECT idm_role_save(${id}::uuid, ${cur.code}::text, ${b.name_en ?? cur.name_en}::text,
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT idm_role_save(${id}::uuid, ${b.code ?? cur.code}::text, ${b.name_en ?? cur.name_en}::text,
       ${b.name_ar !== undefined ? b.name_ar : cur.name_ar}::text, ${b.description_en !== undefined ? b.description_en : cur.description_en}::text,
       ${b.description_ar !== undefined ? b.description_ar : cur.description_ar}::text, NULL::uuid, NULL::"TeamKind",
       ${b.default_profile_id !== undefined ? b.default_profile_id : cur.default_profile_id}::uuid, ${allRegions}::boolean, ${allModules}::boolean,
@@ -193,7 +196,8 @@ export class RolesService {
       errors.push({ path: '/default_profile_id', code: 'not_found', message: 'No such permission profile.' });
     }
     if (Array.isArray(modules)) {
-      modules.forEach((m, i) => { if (!TOP_LEVEL_KEYS.has(m)) errors.push({ path: `/default_module_keys/${i}`, code: 'unknown_module', message: `Unknown module ${m}.` }); });
+      const custom = await customModuleKeys(this.db);
+      modules.forEach((m, i) => { if (!TOP_LEVEL_KEYS.has(m) && !custom.has(m)) errors.push({ path: `/default_module_keys/${i}`, code: 'unknown_module', message: `Unknown module ${m}.` }); });
     }
     if (errors.length > 0) throw problems.validation(errors);
   }

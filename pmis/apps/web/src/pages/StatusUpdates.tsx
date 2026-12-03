@@ -4,9 +4,11 @@ import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { useRegions } from '@/api/sites';
 import type { StatusHealth, StatusUpdate } from '@/api/types';
-import { useStatusOps, useStatusUpdates, type StatusFilter } from '@/api/x';
+import { useRegionHealth, useStatusOps, useStatusUpdates, type StatusFilter } from '@/api/x';
+import { useListCatalogue } from '@/api/lists';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { PageHeader, Toolbar } from '@/components/PageHeader';
+import { StatusUpdatePhotos } from '@/components/PhotoField';
 import { PersonTag } from '@/components/PersonTag';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -14,6 +16,43 @@ import { canReassign } from '@/lib/x';
 
 const HEALTH = ['on_track', 'at_risk', 'off_track'] as const;
 const TONE: Record<StatusHealth, string> = { on_track: 'bg-openBg text-openInk', at_risk: 'bg-waitBg text-waitInk', off_track: 'bg-lateBg text-lateInk' };
+
+/** Item 12 (0.15.241): the region health board — the current-week health of every visible region, with the "missing update" flag. */
+export function RegionHealthBoard() {
+  const { t, i18n } = useTranslation();
+  const q = useRegionHealth();
+  const regions = useRegions();
+  const name = (id: number) => { const r = regions.data?.find((x) => x.id === id); return (i18n.language === 'ar' && r?.name_ar) || r?.name_en || String(id); };
+  if (q.isError) return <ErrorState onRetry={() => void q.refetch()} testid="region-health-error" />;
+  if (!q.data) return <LoadingSkeleton testid="region-health-loading" />;
+  return (
+    <section className="mb-4" aria-label={t('weekly.health_board')} data-testid="region-health-board">
+      <h2 className="mb-1 text-sm font-semibold text-mute">{t('weekly.health_board')} · <span className="mono">{q.data.week_start}</span></h2>
+      <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {q.data.items.map((r) => (
+          <li key={r.region_id} className="card p-3" data-testid={`region-health-${r.region_id}`} data-health={r.health ?? 'missing'}>
+            <div className="flex items-center gap-2">
+              <b>{name(r.region_id)}</b>
+              {r.health
+                ? <span className={`chip ${TONE[r.health as StatusHealth]}`} data-testid={`region-health-chip-${r.region_id}`}>{t(`weekly.health_${r.health}`)}</span>
+                : <span className="chip bg-waitBg text-waitInk" data-testid={`region-health-chip-${r.region_id}`}>{t('weekly.missing_update')}</span>}
+            </div>
+            <p className="mt-1 line-clamp-2 text-sm text-mute" data-testid={`region-health-summary-${r.region_id}`}>{r.summary ?? t('weekly.missing_hint')}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Audit B7 (migration 1424): the teams of a status update are the StatusUpdateTeam list (Settings > Registers > Lists). Falls back to the two system teams with their i18n labels until the list loads. */
+function useStatusTeams(): { code: string; label: string }[] {
+  const { t, i18n } = useTranslation();
+  const q = useListCatalogue('StatusUpdateTeam');
+  const vals = q.data?.values?.filter((v) => v.is_active) ?? [];
+  if (!vals.length) return ['cw', 'te'].map((code) => ({ code, label: t(`weekly.team_${code}`) }));
+  return vals.map((v) => ({ code: v.code, label: (i18n.language === 'ar' && v.label_ar) || v.label_en || v.code }));
+}
 
 /** Create or edit: a region or a team, how it is going, and a few lines. Edit changes only the health and the summary (the week and the scope stay). */
 function UpdateDialog({ edit, onClose }: { edit: StatusUpdate | null; onClose: () => void }) {
@@ -23,7 +62,8 @@ function UpdateDialog({ edit, onClose }: { edit: StatusUpdate | null; onClose: (
   const ops = useStatusOps();
   const [scope, setScope] = useState<'region' | 'team'>(edit?.scope ?? 'region');
   const [region, setRegion] = useState(edit?.region_id ? String(edit.region_id) : '');
-  const [team, setTeam] = useState<'cw' | 'te'>(edit?.team ?? 'cw');
+  const [team, setTeam] = useState<string>(edit?.team ?? 'cw');
+  const teams = useStatusTeams();
   const [health, setHealth] = useState<StatusHealth>(edit?.health ?? 'on_track');
   const [summary, setSummary] = useState(edit?.summary ?? '');
   const busy = ops.post.isPending || ops.edit.isPending;
@@ -51,8 +91,8 @@ function UpdateDialog({ edit, onClose }: { edit: StatusUpdate | null; onClose: (
           </label>
           {scope === 'team' && (
             <label className="block text-sm font-semibold">{t('weekly.team')}
-              <select className="input mt-1 font-normal" data-testid="status-team" value={team} onChange={(e) => setTeam(e.target.value as 'cw' | 'te')}>
-                {(['cw', 'te'] as const).map((x) => <option key={x} value={x}>{t(`weekly.team_${x}`)}</option>)}
+              <select className="input mt-1 font-normal" data-testid="status-team" value={team} onChange={(e) => setTeam(e.target.value)}>
+                {teams.map((x) => <option key={x.code} value={x.code}>{x.label}</option>)}
               </select>
             </label>
           )}
@@ -81,10 +121,13 @@ export function StatusUpdates() {
   const items = q.data?.pages.flatMap((p) => p.items) ?? [];
   const lead = canReassign(me.data);
   const rname = (id: number | null) => { const r = regions.data?.find((x) => x.id === id); return (i18n.language === 'ar' && r?.name_ar) || r?.name_en || t('sites.all_regions'); };
+  const teams = useStatusTeams();
+  const teamLabel = (code: string) => teams.find((x) => x.code === code)?.label ?? (i18n.exists(`weekly.team_${code}`) ? t(`weekly.team_${code}`) : code);
   const weeks = [...new Set(items.map((i) => i.week_start))];
   return (
     <div data-testid="page-status-updates">
       <PageHeader title={t('weekly.title')} subtitle={t('weekly.subtitle')} />
+      <RegionHealthBoard />
       <Toolbar
         filters={<>
           <select className="input w-auto" aria-label={t('weekly.scope')} data-testid="status-filter-scope" value={f.scope} onChange={(e) => setF({ ...f, scope: e.target.value, team: e.target.value === 'region' ? '' : f.team })}>
@@ -106,12 +149,13 @@ export function StatusUpdates() {
               {items.filter((i) => i.week_start === w).map((u) => (
                 <li key={u.id} className="card p-3" data-testid={`status-update-${u.id}`} data-health={u.health}>
                   <div className="flex flex-wrap items-center gap-2">
-                    <b>{u.scope === 'region' ? rname(u.region_id) : `${t(`weekly.team_${u.team ?? 'cw'}`)} · ${u.region_id ? rname(u.region_id) : t('sites.all_regions')}`}</b>
+                    <b>{u.scope === 'region' ? rname(u.region_id) : `${teamLabel(u.team ?? 'cw')} · ${u.region_id ? rname(u.region_id) : t('sites.all_regions')}`}</b>
                     <span className={`chip ${TONE[u.health]}`} data-testid={`status-health-chip-${u.id}`}>{t(`weekly.health_${u.health}`)}</span>
                     <span className="ms-auto text-sm text-mute">{t('weekly.by')} <PersonTag name={u.author.display_name} employeeId={u.author.employee_id} /></span>
                     {u.editable && <button className="btn px-2 py-1 text-xs" data-testid={`status-edit-${u.id}`} onClick={() => setDialog({ edit: u })}><Pencil size={14} aria-hidden />{t('common.edit')}</button>}
                   </div>
                   <p className="mt-2 whitespace-pre-wrap text-sm" data-testid={`status-summary-${u.id}`}>{u.summary}</p>
+                  <div className="mt-2"><StatusUpdatePhotos updateId={u.id} region={u.region_id} /></div>
                 </li>
               ))}
             </ul>

@@ -3,12 +3,6 @@ import { Prisma } from "@prisma/client";
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { AccessService } from "../access/access.service";
-import {
-  LOGIN_IP_BASE_SECONDS,
-  LOGIN_IP_MAX_SECONDS,
-  LOGIN_IP_WINDOW_MS,
-  LOGIN_LIMIT_PER_IP,
-} from "../auth/auth.service";
 import type { AuthContext } from "../auth/auth.types";
 import { PasswordService } from "../auth/password.service";
 import {
@@ -17,6 +11,7 @@ import {
   passwordPolicyErrors,
 } from "../auth/password.policy";
 import { RateLimiter } from "../auth/rate-limiter";
+import { loginLimits } from "../ops/ops-limits";
 import { StepUpService } from "../auth/step-up.service";
 import {
   decodeTypedCursor,
@@ -38,7 +33,7 @@ const assignmentSchema = z
     permission_level: z.enum(["view", "entry", "review", "approve", "admin"]),
     team: z.enum(["cw", "te", "both", "none"]).optional(),
     all_regions: z.boolean().optional(),
-    region_ids: z.array(z.number().int().min(1).max(7)).max(7).optional(),
+    region_ids: z.array(z.number().int().min(1).max(99)).max(99).optional(),
     all_modules: z.boolean().optional(),
     module_keys: z.array(z.string().min(1).max(100)).max(100).optional(),
     profile_ids: z.array(z.guid()).max(50).optional(),
@@ -397,17 +392,17 @@ export class InvitationsService {
     const key = `invite:ip:${ip ?? "unknown"}`;
     const wait = this.limiter.progressiveWait(
       key,
-      LOGIN_LIMIT_PER_IP,
-      LOGIN_IP_WINDOW_MS,
-      LOGIN_IP_BASE_SECONDS,
-      LOGIN_IP_MAX_SECONDS,
+      loginLimits().perIp,
+      loginLimits().windowMs,
+      loginLimits().baseSeconds,
+      loginLimits().maxSeconds,
     );
     if (wait) throw problems.rateLimited(wait);
     const release = this.limiter.progressiveBegin(key);
     try {
       const r = await fn();
       if (r === null) {
-        this.limiter.progressiveFail(key, LOGIN_IP_WINDOW_MS);
+        this.limiter.progressiveFail(key, loginLimits().windowMs);
         throw InvitationsService.invalid();
       }
       return r;
