@@ -55,3 +55,19 @@
 | [dash_print.md](dash_print.md) | Print and export of the dashboard |
 | [dash_screen.md](dash_screen.md) | Dashboard screen settings, preview and reset |
 | [phone-layout.md](phone-layout.md) | Bottom tab bar, pull to refresh and one-hand shortcuts on a phone |
+| [pinned-rows.md](pinned-rows.md) | Pinned tasks and sites on My Work and the Daily Plan |
+| [company-ranking-by-trade.md](company-ranking-by-trade.md) | Company ranking by trade |
+| [table-paste-limit.md](table-paste-limit.md) | Paste limit for tables |
+| [dash-compare-finance-ops.md](dash-compare-finance-ops.md) | Dashboard "Compare with" on the finance and operations cards |
+| [dash-compare-map-since.md](dash-compare-map-since.md) | Dashboard map: sites that reached a milestone since the earlier date |
+| [report-center.md](report-center.md) | Report Center |
+| [record-links.md](record-links.md) | Links between records |
+| [settings-bundle-and-registry.md](settings-bundle-and-registry.md) | Settings bundle and Settings registry |
+| [bi-feed.md](bi-feed.md) | Report feed for business intelligence tools |
+| [settings-redesign.md](settings-redesign.md) | Settings screens, the new look |
+| [assistant.md](assistant.md) | Assistant |
+| [files-panel.md](files-panel.md) | Files panel |
+| [dash-cards-and-tabs.md](dash-cards-and-tabs.md) | Dashboard cards and tabs |
+| [company-status-history.md](company-status-history.md) | Company status line |
+| [calendar-drag-reschedule.md](calendar-drag-reschedule.md) | Drag to reschedule on the calendars |
+| [site-tasks-range-edit.md](site-tasks-range-edit.md) | Spreadsheet editing on the Site Tasks grid |
