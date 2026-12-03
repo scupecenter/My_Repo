@@ -4784,6 +4784,8 @@
     }
   },
   "docs": {
+    "count_of": "{{count}} of {{total}} documents shown",
+    "load_more": "Show more",
     "open": "Open",
     "open_hint": "Open the file in a new tab (PDF and images; other types download)",
     "replace": "Replace",
