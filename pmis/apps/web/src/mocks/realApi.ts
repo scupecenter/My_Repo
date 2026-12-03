@@ -204,6 +204,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/reports/time-in-state'],
   ['get', '/sites/:siteId/stage-times'],
   ['get', '/reports/stage-times'],
+  ['get', '/reports/site-compare'],
   ['get', '/reports/workload'],
   ['get', '/status-updates'],
   ['get', '/status-updates/region-health'], // 0.15.241, item 12
@@ -399,6 +400,7 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.12.1: work package P7 (apps/api: warehouse; migration 0053). The TE dispatch of the sites (D6), the region WL vendors (D58), the owner data still
   // missing (Q107) and the numbering service (Q106).
   ['get', '/warehouse/dispatch-status'],
+  ['get', '/warehouse/materials-flow'],
   ['get', '/warehouse/dispatch-status/:id'],
   ['get', '/warehouse/region-vendors'],
   ['put', '/warehouse/region-vendors/:id'],
@@ -831,6 +833,9 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/dashboard/forecast-method'],
   ['get', '/settings/dashboard/health-bands'],
   ['put', '/settings/dashboard/health-bands'],
+  ['get', '/dashboard/flow'],
+  ['get', '/settings/dashboard/flow'],
+  ['put', '/settings/dashboard/flow'],
   ['get', '/settings/change-log'],
   ['get', '/settings/goals'],
   ['put', '/settings/goals'],
