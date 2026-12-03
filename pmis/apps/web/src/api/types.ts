@@ -310,3 +310,4 @@ export type SiteStageTimes = S['SiteStageTimes'];
 export type StageTimesReport = S['StageTimesReport'];
 
 export type DashboardViewDefaults = S['DashboardViewDefaults'];
+export type SiteCompare = S['SiteCompare'];
