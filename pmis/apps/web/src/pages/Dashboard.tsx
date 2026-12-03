@@ -55,10 +55,10 @@ import { EmptyState } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { streamName } from "@/lib/streams";
 import { tripoliToday } from "@/lib/today";
-import { effectiveLayout, orderedVisible, parseViewLayout, viewLayout, type TabLayout } from "./dashboardLayout";
 import { cellClass, effectiveLayout, orderedVisible, parseViewLayout, viewLayout, type TabLayout } from "./dashboardLayout";
 import { DashboardWidgets } from "./dashboardWidgets";
 import { useMyDashboardLayouts, useMyDashboardWidgetOps } from "@/api/dashboardWidgets";
+import {
   Bar,
   Card,
   Kpi,
@@ -94,6 +94,7 @@ import { LazyBlock } from "@/components/LazyBlock";
 import { SavedViews } from "@/components/SavedViews";
 import { UnifiedFilter } from "@/components/UnifiedFilter";
 import { decodeFilter, encodeFilter, type FilterTree } from "@/api/views";
+import {
   DASH_TABS,
   readRemembered,
   resolveTab,
