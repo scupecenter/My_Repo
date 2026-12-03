@@ -101,3 +101,15 @@ describe('snag approval votes on the level engine (4839)', () => {
     await db.query('ROLLBACK');
   });
 });
+
+describe('snag photo files read by the register (4840)', () => {
+  it('the view lists only photos of copied snags and the parity check is empty after the copy', async () => {
+    await db.query('BEGIN');
+    await db.query('SET LOCAL ROLE pmis_app');
+    await db.query(`SELECT set_config('app.user_id', $1, true)`, [adminId]);
+    await db.query(`SELECT snag_register_copy()`);
+    expect((await db.query(`SELECT * FROM snag_photos_parity() WHERE problem = 'photo of a snag that is not copied'`)).rows).toEqual([]);
+    expect((await db.query(`SELECT count(*)::int AS n FROM snag_register_photo_files`)).rows[0].n).toBe((await db.query(`SELECT count(*)::int AS n FROM snag_photos`)).rows[0].n);
+    await db.query('ROLLBACK');
+  });
+});
