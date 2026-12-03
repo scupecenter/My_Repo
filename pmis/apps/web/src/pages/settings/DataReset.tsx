@@ -12,6 +12,7 @@ import {
 import { ResetResultDialog } from '@/components/ResetResultDialog';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 type Dialog = 'approve' | 'cancel' | 'run' | 'retry' | 'settings' | null;
 
@@ -170,7 +171,7 @@ export function DataReset() {
           <BackupChoice requireBackup={requireBackup} setRequireBackup={(v) => { setRequireBackup(v); setNoBackupTyped(''); }} typed={noBackupTyped} setTyped={setNoBackupTyped}
             phrase={noBackupPhrase} hours={s.settings.backup_max_age_hours} disabled={!s.can.request} />
           <label className="block text-sm font-semibold">{t('dr.reason_label')}
-            <textarea className="input mt-1 min-h-16 font-normal" data-testid="dr-reason" value={reason} onChange={(e) => setReason(e.target.value)} disabled={!s.can.request} />
+            <PlainInput type="longtext" code="dr-reason" value={reason} onChange={(nv) => setReason(nv)} disabled={!s.can.request} extra={{ className: "input mt-1 min-h-16 font-normal", testid: "dr-reason" }} />
           </label>
           <label className="block text-sm font-semibold">{t('dr.type_phrase', { phrase: s.confirmation_phrase })}
             <input className="input mt-1 font-normal" dir="ltr" data-testid="dr-phrase" value={typed} onChange={(e) => setTyped(e.target.value)} disabled={!s.can.request} autoComplete="off" />
@@ -356,7 +357,7 @@ function ReasonDialog({ testid, title, hint, min, busy, error, onClose, onSubmit
       <p className="text-sm text-mute">{hint}</p>
       {children}
       <label className="block text-sm font-semibold">{t('dr.reason_label')}
-        <textarea className="input mt-1 min-h-16 font-normal" data-testid={`${testid}-reason`} value={r} onChange={(e) => setR(e.target.value)} />
+        <PlainInput type="longtext" code="field" value={r} onChange={(nv) => setR(nv)} extra={{ className: "input mt-1 min-h-16 font-normal", testid: `${testid}-reason` }} />
       </label>
     </FormDialog>
   );

@@ -8,6 +8,7 @@ import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * Settings > Screens > Dashboard, card (DB-P13, migration 1072): how the dashboard shows a figure that is not available and an empty result. Saved with a reason, If-Match and an audit row like the other interface features (ui.features, section dash_empty_state). Display only.
@@ -29,11 +30,11 @@ export function DashEmptyStateSettings() {
     <section className="card space-y-3 p-4" data-testid="page-des">
       <div><h2 className="font-bold">{t('des.title')}</h2><p className="text-sm text-mute">{t('des.note')}</p></div>
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" disabled={!can} data-testid="des-na-label" checked={v.na_label} onChange={(e) => setF({ ...v, na_label: e.target.checked })} />
+        <PlainInput type="yes_no" code="des-na-label" value={(v.na_label) ? 'true' : ''} onChange={(nv) => setF({ ...v, na_label: (nv === 'true') })} disabled={!can} extra={{ testid: "des-na-label" }} />
         {t('des.na_label')}
       </label>
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" disabled={!can} data-testid="des-empty-actions" checked={v.empty_actions} onChange={(e) => setF({ ...v, empty_actions: e.target.checked })} />
+        <PlainInput type="yes_no" code="des-empty-actions" value={(v.empty_actions) ? 'true' : ''} onChange={(nv) => setF({ ...v, empty_actions: (nv === 'true') })} disabled={!can} extra={{ testid: "des-empty-actions" }} />
         {t('des.empty_actions')}
       </label>
       <FieldErr errs={errs} path="/sections/dash_empty_state/na_label" />

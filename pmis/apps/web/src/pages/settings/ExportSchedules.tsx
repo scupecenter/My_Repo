@@ -5,6 +5,7 @@ import { useDeleteExportSchedule, useExportSchedules, useExportUnattended, useSa
 import { errText } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const EMPTY: ExportScheduleInput = { name: '', cadence: 'weekly', weekday: 1, day_of_month: 1, spec: {}, enabled: true, mail: false, unattended: false };
 
@@ -46,7 +47,7 @@ export function ExportSchedulesScreen() {
         <p className="text-mute">{t('exportSchedules.switch_note')}</p>
         {sw.data?.can_edit && (
           <div className="flex flex-wrap items-center gap-2">
-            <input className="input" maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('exportSchedules.switch_reason')} aria-label={t('exportSchedules.switch_reason')} data-testid="es-switch-reason" />
+            <PlainInput type="text" code="es-switch-reason" value={reason} onChange={(nv) => setReason(nv)} extra={{ className: "input", maxLength: 1000, placeholder: t('exportSchedules.switch_reason'), 'aria-label': t('exportSchedules.switch_reason'), testid: "es-switch-reason" }} />
             <button type="button" className="btn" disabled={reason.trim().length < 3 || setSw.isPending} title={sw.data.enabled ? t('exportSchedules.switch_turn_off') : t('exportSchedules.switch_turn_on')}
               onClick={() => setSw.mutate({ version: sw.data.version, enabled: !sw.data.enabled, reason: reason.trim() }, { onSuccess: () => { setReason(''); toast(t('exportSchedules.switch_saved')); } })} data-testid="es-switch-toggle">
               {sw.data.enabled ? t('exportSchedules.switch_turn_off') : t('exportSchedules.switch_turn_on')}
@@ -78,7 +79,7 @@ export function ExportSchedulesScreen() {
       {!f && <button type="button" className="btn" onClick={() => setF({ ...EMPTY })} data-testid="es-new">{t('exportSchedules.add')}</button>}
       {f && (
         <div className="space-y-2 rounded border border-line p-3 text-sm" data-testid="es-form">
-          <label className="flex items-center gap-2">{t('exportSchedules.name')}<input className="input" maxLength={80} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} data-testid="es-name" /></label>
+          <label className="flex items-center gap-2">{t('exportSchedules.name')}<PlainInput type="text" code="es-name" value={f.name} onChange={(nv) => setF({ ...f, name: nv })} extra={{ className: "input", maxLength: 80, testid: "es-name" }} /></label>
           <label className="flex items-center gap-2">{t('exportSchedules.when')}
             <select className="input" value={f.cadence} onChange={(e) => setF({ ...f, cadence: e.target.value as ExportScheduleInput['cadence'] })} data-testid="es-cadence">
               <option value="daily">{t('exportSchedules.cad_daily')}</option><option value="weekly">{t('exportSchedules.cad_weekly')}</option><option value="monthly">{t('exportSchedules.cad_monthly')}</option>
@@ -87,8 +88,7 @@ export function ExportSchedulesScreen() {
             {f.cadence === 'monthly' && <input className="input w-20" type="number" min={1} max={28} value={f.day_of_month} onChange={(e) => setF({ ...f, day_of_month: Number(e.target.value) })} data-testid="es-dom" />}
           </label>
           <label className="flex items-center gap-2" title={t('exportSchedules.pack_hint')}>
-            <input type="checkbox" checked={f.spec?.pack === 'weekly'} data-testid="es-pack"
-              onChange={(e) => setF({ ...f, spec: e.target.checked ? { pack: 'weekly', format: f.spec?.format ?? 'xlsx' } : {} })} />{t('exportSchedules.pack')}
+            <PlainInput type="yes_no" code="es-pack" value={(f.spec?.pack === 'weekly') ? 'true' : ''} onChange={(nv) => setF({ ...f, spec: (nv === 'true') ? { pack: 'weekly', format: f.spec?.format ?? 'xlsx' } : {} })} extra={{ testid: "es-pack" }} />{t('exportSchedules.pack')}
           </label>
           {f.spec?.pack === 'weekly' && (
             <label className="flex items-center gap-2" title={t('exportSchedules.pack_format_hint')}>{t('exportSchedules.pack_format')}
@@ -106,9 +106,9 @@ export function ExportSchedulesScreen() {
               ))}
             </div>
           </fieldset>}
-          <label className="flex items-center gap-2"><input type="checkbox" checked={f.enabled !== false} onChange={(e) => setF({ ...f, enabled: e.target.checked })} data-testid="es-enabled" />{t('exportSchedules.enabled')}</label>
-          <label className="flex items-center gap-2"><input type="checkbox" checked={f.mail === true} onChange={(e) => setF({ ...f, mail: e.target.checked })} data-testid="es-mail" />{t('exportSchedules.mail')}</label>
-          <label className="flex items-center gap-2"><input type="checkbox" checked={f.unattended === true} onChange={(e) => setF({ ...f, unattended: e.target.checked })} data-testid="es-unattended" />{t('exportSchedules.unattended')}</label>
+          <label className="flex items-center gap-2"><PlainInput type="yes_no" code="es-enabled" value={(f.enabled !== false) ? 'true' : ''} onChange={(nv) => setF({ ...f, enabled: (nv === 'true') })} extra={{ testid: "es-enabled" }} />{t('exportSchedules.enabled')}</label>
+          <label className="flex items-center gap-2"><PlainInput type="yes_no" code="es-mail" value={(f.mail === true) ? 'true' : ''} onChange={(nv) => setF({ ...f, mail: (nv === 'true') })} extra={{ testid: "es-mail" }} />{t('exportSchedules.mail')}</label>
+          <label className="flex items-center gap-2"><PlainInput type="yes_no" code="es-unattended" value={(f.unattended === true) ? 'true' : ''} onChange={(nv) => setF({ ...f, unattended: (nv === 'true') })} extra={{ testid: "es-unattended" }} />{t('exportSchedules.unattended')}</label>
           {f.unattended && !sw.data?.enabled && <p className="text-warn" data-testid="es-unattended-off">{t('exportSchedules.unattended_off')}</p>}
           {save.error && <p className="text-bad" data-testid="es-save-error">{errText(save.error, t)}</p>}
           <div className="flex gap-2">

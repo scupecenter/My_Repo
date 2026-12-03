@@ -8,6 +8,7 @@ import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * Settings > Screens > Dashboard, card (DB-P12, migration 1071): the one number format of the dashboard (thousands separator, digit style). Saved with a reason, If-Match and an audit row like the other interface features (ui.features, section dash_number_format). Display only.
@@ -29,11 +30,11 @@ export function DashNumberFormatSettings() {
     <section className="card space-y-3 p-4" data-testid="page-dnf">
       <div><h2 className="font-bold">{t('dnf.title')}</h2><p className="text-sm text-mute">{t('dnf.note')}</p></div>
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" disabled={!can} data-testid="dnf-grouping" checked={v.grouping} onChange={(e) => setF({ ...v, grouping: e.target.checked })} />
+        <PlainInput type="yes_no" code="dnf-grouping" value={(v.grouping) ? 'true' : ''} onChange={(nv) => setF({ ...v, grouping: (nv === 'true') })} disabled={!can} extra={{ testid: "dnf-grouping" }} />
         {t('dnf.grouping')}
       </label>
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" disabled={!can} data-testid="dnf-arabic-digits" checked={v.arabic_digits} onChange={(e) => setF({ ...v, arabic_digits: e.target.checked })} />
+        <PlainInput type="yes_no" code="dnf-arabic-digits" value={(v.arabic_digits) ? 'true' : ''} onChange={(nv) => setF({ ...v, arabic_digits: (nv === 'true') })} disabled={!can} extra={{ testid: "dnf-arabic-digits" }} />
         {t('dnf.arabic_digits')}
       </label>
       <FieldErr errs={errs} path="/sections/dash_number_format/grouping" />

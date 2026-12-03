@@ -7,6 +7,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 type Pending = { kind: 'set' } | { kind: 'create' } | { kind: 'revoke'; id: string };
 
@@ -51,7 +52,7 @@ export function ApiTokens() {
       {cur && v && (
         <div className="space-y-2" data-testid="tokens-setting">
           <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" className="mt-1" data-testid="tokens-enabled" checked={v.enabled} onChange={(e) => setDraft({ ...v, enabled: e.target.checked })} />
+            <PlainInput type="yes_no" code="tokens-enabled" value={(v.enabled) ? 'true' : ''} onChange={(nv) => setDraft({ ...v, enabled: (nv === 'true') })} extra={{ className: "mt-1", testid: "tokens-enabled" }} />
             <span><span className="font-semibold">{t('apitokens.enable')}</span><span className="block text-xs text-mute">{t('apitokens.enable_note')}</span></span>
           </label>
           <div className="flex flex-wrap gap-3 text-sm">
@@ -66,13 +67,13 @@ export function ApiTokens() {
         <h3 className="font-semibold">{t('apitokens.create')}</h3>
         {!list.data.enabled && <p className="text-sm text-mute" data-testid="tokens-off">{t('apitokens.off')}</p>}
         <div className="flex flex-wrap gap-3 text-sm">
-          <label>{t('apitokens.name')}<input className="input ms-2 w-56" data-testid="tokens-name" disabled={!list.data.enabled} maxLength={80} value={name} onChange={(e) => setName(e.target.value)} /></label>
+          <label>{t('apitokens.name')}<PlainInput type="text" code="tokens-name" value={name} onChange={(nv) => setName(nv)} disabled={!list.data.enabled} extra={{ className: "input ms-2 w-56", testid: "tokens-name", maxLength: 80 }} /></label>
           <label>{t('apitokens.days')}<input type="number" min={1} max={list.data.max_days} className="input ms-2 w-24" data-testid="tokens-days" disabled={!list.data.enabled} value={d} onChange={(e) => setDays(Number(e.target.value))} /></label>
         </div>
         <fieldset className="text-sm">
           <legend>{t('apitokens.scopes')}</legend>
           {list.data.scopes.map((s) => (
-            <label key={s} className="me-3 inline-flex items-center gap-1"><input type="checkbox" data-testid={`tokens-scope-${s}`} disabled={!list.data.enabled} checked={scopes.includes(s)} onChange={(e) => toggle(s, e.target.checked)} />{scopeLabel(s)}</label>
+            <label key={s} className="me-3 inline-flex items-center gap-1"><PlainInput type="yes_no" code="field" value={(scopes.includes(s)) ? 'true' : ''} onChange={(nv) => toggle(s, (nv === 'true'))} disabled={!list.data.enabled} extra={{ testid: `tokens-scope-${s}` }} />{scopeLabel(s)}</label>
           ))}
         </fieldset>
         <button className="btn btn-accent" data-testid="tokens-create" disabled={!canCreate} onClick={() => setPending({ kind: 'create' })}>{t('apitokens.create_btn')}</button>
@@ -89,7 +90,7 @@ export function ApiTokens() {
 
       <div className="space-y-2 border-t border-line pt-4">
         <h3 className="font-semibold">{all ? t('apitokens.all') : t('apitokens.mine')}</h3>
-        {cur && <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="tokens-all" checked={all} onChange={(e) => setAll(e.target.checked)} />{t('apitokens.show_all')}</label>}
+        {cur && <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="tokens-all" value={(all) ? 'true' : ''} onChange={(nv) => setAll((nv === 'true'))} extra={{ testid: "tokens-all" }} />{t('apitokens.show_all')}</label>}
         {list.data.items.length === 0 && <p className="text-sm text-mute" data-testid="tokens-none">{t('apitokens.none')}</p>}
         <ul className="space-y-1 text-sm" data-testid="tokens-list">
           {list.data.items.map((k) => (

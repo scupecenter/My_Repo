@@ -14,6 +14,7 @@ import { useStartEvents } from '@/api/settings';
 import { fieldErrors } from '@/lib/fields';
 import { tripoliToday } from '@/lib/today';
 import { DateInput } from '@/components/DateInput';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const KINDS = ['scanned_document', 'photo', 'email', 'report', 'excel_template', 'generated_form'] as const;
 const FORM_KINDS = ['dn', 'rn', 'pac', 'fac', 'snag_list'] as const;
@@ -85,15 +86,15 @@ function DocForm({ d, setD, create, errs }: { d: Draft; setD: (x: Draft) => void
   const up = <K extends keyof Draft>(k: K, v: Draft[K]) => setD({ ...d, [k]: v });
   return (
     <div className="grid gap-3 sm:grid-cols-2" data-testid="doc-form">
-      <label className="text-sm font-semibold">{t('docs.lib.code')}<input className="input mt-1 font-normal" data-testid="doc-code" disabled={!create} value={d.code} onChange={(e) => up('code', e.target.value.toUpperCase())} />{err('/code')}</label>
+      <label className="text-sm font-semibold">{t('docs.lib.code')}<PlainInput type="text" code="doc-code" value={d.code} onChange={(nv) => up('code', nv.toUpperCase())} disabled={!create} extra={{ className: "input mt-1 font-normal", testid: "doc-code" }} />{err('/code')}</label>
       <label className="text-sm font-semibold">{t('docs.lib.kind')}
         <select className="input mt-1 font-normal" data-testid="doc-kind" value={d.kind} onChange={(e) => up('kind', e.target.value as Draft['kind'])}>{KINDS.map((k) => <option key={k} value={k}>{t(`docs.kind.${k}`)}</option>)}</select>{err('/kind')}</label>
       {d.kind === 'generated_form' && (
         <label className="text-sm font-semibold">{t('docs.lib.form_kind')}
           <select className="input mt-1 font-normal" data-testid="doc-form-kind" value={d.form_kind} onChange={(e) => up('form_kind', e.target.value)}><option value="">—</option>{FORM_KINDS.map((k) => <option key={k} value={k}>{k.toUpperCase()}</option>)}</select>{err('/form_kind')}</label>
       )}
-      <label className="text-sm font-semibold">{t('docs.lib.name_en')}<input className="input mt-1 font-normal" data-testid="doc-name-en" value={d.name_en} onChange={(e) => up('name_en', e.target.value)} />{err('/name_en')}</label>
-      <label className="text-sm font-semibold">{t('docs.lib.name_ar')}<input className="input mt-1 font-normal" dir="rtl" data-testid="doc-name-ar" value={d.name_ar} onChange={(e) => up('name_ar', e.target.value)} /></label>
+      <label className="text-sm font-semibold">{t('docs.lib.name_en')}<PlainInput type="text" code="doc-name-en" value={d.name_en} onChange={(nv) => up('name_en', nv)} extra={{ className: "input mt-1 font-normal", testid: "doc-name-en" }} />{err('/name_en')}</label>
+      <label className="text-sm font-semibold">{t('docs.lib.name_ar')}<PlainInput type="text" code="doc-name-ar" value={d.name_ar} onChange={(nv) => up('name_ar', nv)} extra={{ className: "input mt-1 font-normal", dir: "rtl", testid: "doc-name-ar" }} /></label>
       <fieldset className="sm:col-span-2">
         <legend className="text-sm font-semibold">{t('docs.lib.placements')}</legend>
         {d.placements.map((p, i) => (
@@ -107,23 +108,23 @@ function DocForm({ d, setD, create, errs }: { d: Draft; setD: (x: Draft) => void
         <button type="button" className="btn mt-1 text-sm" data-testid="doc-placement-add" onClick={() => up('placements', [...d.placements, { target: 'task', ref: '' }])}><Plus size={12} />{t('docs.lib.add_placement')}</button>
         {err('/placements')}{Object.keys(errs).filter((k) => k.startsWith('/placements/')).map((k) => <span key={k}>{err(k)}</span>)}
       </fieldset>
-      <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" data-testid="doc-mandatory" checked={d.mandatory} onChange={(e) => up('mandatory', e.target.checked)} />{t('docs.lib.mandatory')}</label>
-      <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" data-testid="doc-active" checked={d.active} onChange={(e) => up('active', e.target.checked)} />{t('docs.lib.active')}</label>
+      <label className="flex items-center gap-2 text-sm font-semibold"><PlainInput type="yes_no" code="doc-mandatory" value={(d.mandatory) ? 'true' : ''} onChange={(nv) => up('mandatory', (nv === 'true'))} extra={{ testid: "doc-mandatory" }} />{t('docs.lib.mandatory')}</label>
+      <label className="flex items-center gap-2 text-sm font-semibold"><PlainInput type="yes_no" code="doc-active" value={(d.active) ? 'true' : ''} onChange={(nv) => up('active', (nv === 'true'))} extra={{ testid: "doc-active" }} />{t('docs.lib.active')}</label>
       <label className="text-sm font-semibold sm:col-span-2">{t('docs.lib.rule')}<textarea className="input mono mt-1 min-h-14 font-normal" dir="ltr" data-testid="doc-rule" value={d.rule} placeholder='{"is_yes": "site.custom.near_airport"}' onChange={(e) => up('rule', e.target.value)} />
         <span className="text-xs font-normal text-mute">{t('docs.lib.rule_help')}</span>{err('/condition_rule')}</label>
-      <label className="text-sm font-semibold">{t('docs.lib.formats')}<input className="input mt-1 font-normal" dir="ltr" data-testid="doc-formats" value={d.formats} onChange={(e) => up('formats', e.target.value)} />{err('/formats')}</label>
-      <label className="text-sm font-semibold">{t('docs.lib.max_size')}<input type="number" className="input mt-1 font-normal" data-testid="doc-max-size" value={d.max_size_mb} onChange={(e) => up('max_size_mb', e.target.value)} />{err('/max_size_mb')}</label>
-      <label className="text-sm font-semibold">{t('docs.lib.min_files')}<input type="number" className="input mt-1 font-normal" data-testid="doc-min-files" value={d.min_files} onChange={(e) => up('min_files', e.target.value)} />{err('/min_files')}</label>
-      <label className="text-sm font-semibold">{t('docs.lib.max_files')}<input type="number" className="input mt-1 font-normal" data-testid="doc-max-files" value={d.max_files} placeholder={t('docs.lib.unlimited')} onChange={(e) => up('max_files', e.target.value)} />{err('/max_files')}</label>
-      <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" data-testid="doc-expiry" checked={d.expiry} onChange={(e) => up('expiry', e.target.checked)} />{t('docs.lib.expiry')}</label>
+      <label className="text-sm font-semibold">{t('docs.lib.formats')}<PlainInput type="text" code="doc-formats" value={d.formats} onChange={(nv) => up('formats', nv)} extra={{ className: "input mt-1 font-normal", dir: "ltr", testid: "doc-formats" }} />{err('/formats')}</label>
+      <label className="text-sm font-semibold">{t('docs.lib.max_size')}<PlainInput type="number" code="doc-max-size" value={String((d.max_size_mb) ?? '')} onChange={(nv) => up('max_size_mb', nv)} extra={{ className: "input mt-1 font-normal", testid: "doc-max-size" }} />{err('/max_size_mb')}</label>
+      <label className="text-sm font-semibold">{t('docs.lib.min_files')}<PlainInput type="number" code="doc-min-files" value={String((d.min_files) ?? '')} onChange={(nv) => up('min_files', nv)} extra={{ className: "input mt-1 font-normal", testid: "doc-min-files" }} />{err('/min_files')}</label>
+      <label className="text-sm font-semibold">{t('docs.lib.max_files')}<PlainInput type="number" code="doc-max-files" value={String((d.max_files) ?? '')} onChange={(nv) => up('max_files', nv)} extra={{ className: "input mt-1 font-normal", testid: "doc-max-files", placeholder: t('docs.lib.unlimited') }} />{err('/max_files')}</label>
+      <label className="flex items-center gap-2 text-sm font-semibold"><PlainInput type="yes_no" code="doc-expiry" value={(d.expiry) ? 'true' : ''} onChange={(nv) => up('expiry', (nv === 'true'))} extra={{ testid: "doc-expiry" }} />{t('docs.lib.expiry')}</label>
       {d.kind === 'photo' && (
         <fieldset className="sm:col-span-2 rounded-md border border-line p-2" data-testid="doc-photo-rules">
           <legend className="px-1 text-sm font-semibold">{t('docs.lib.photo_rules')}</legend>
           <div className="flex flex-wrap items-center gap-3 text-sm">
-            <label>{t('docs.lib.photo_min')}<input type="number" className="input ms-2 w-20" data-testid="doc-photo-min" value={d.photo_min} onChange={(e) => up('photo_min', e.target.value)} /></label>
-            {PHOTO_FORMATS.map((f) => <label key={f} className="flex items-center gap-1"><input type="checkbox" data-testid={`doc-photo-fmt-${f}`} checked={d.photo_formats.includes(f)} onChange={(e) => up('photo_formats', e.target.checked ? [...d.photo_formats, f] : d.photo_formats.filter((x) => x !== f))} />{f}</label>)}
-            <label className="flex items-center gap-1"><input type="checkbox" data-testid="doc-camera-only" checked={d.camera_only} onChange={(e) => up('camera_only', e.target.checked)} />{t('docs.lib.camera_only')}</label>
-            <label className="flex items-center gap-1"><input type="checkbox" data-testid="doc-blocks-send" checked={d.blocks_send} onChange={(e) => up('blocks_send', e.target.checked)} />{t('docs.lib.blocks_send')}</label>
+            <label>{t('docs.lib.photo_min')}<PlainInput type="number" code="doc-photo-min" value={String((d.photo_min) ?? '')} onChange={(nv) => up('photo_min', nv)} extra={{ className: "input ms-2 w-20", testid: "doc-photo-min" }} /></label>
+            {PHOTO_FORMATS.map((f) => <label key={f} className="flex items-center gap-1"><PlainInput type="yes_no" code="field" value={(d.photo_formats.includes(f)) ? 'true' : ''} onChange={(nv) => up('photo_formats', (nv === 'true') ? [...d.photo_formats, f] : d.photo_formats.filter((x) => x !== f))} extra={{ testid: `doc-photo-fmt-${f}` }} />{f}</label>)}
+            <label className="flex items-center gap-1"><PlainInput type="yes_no" code="doc-camera-only" value={(d.camera_only) ? 'true' : ''} onChange={(nv) => up('camera_only', (nv === 'true'))} extra={{ testid: "doc-camera-only" }} />{t('docs.lib.camera_only')}</label>
+            <label className="flex items-center gap-1"><PlainInput type="yes_no" code="doc-blocks-send" value={(d.blocks_send) ? 'true' : ''} onChange={(nv) => up('blocks_send', (nv === 'true'))} extra={{ testid: "doc-blocks-send" }} />{t('docs.lib.blocks_send')}</label>
             <p className="basis-full text-xs text-mute">{t('docs.lib.blocks_send_note')}</p>
           </div>
         </fieldset>
@@ -221,8 +222,8 @@ export function DocumentLibrary() {
       <div className="flex flex-wrap items-end gap-2">
         <h2 className="me-auto font-bold">{t('docs.lib.title')}</h2>
         <label className="text-sm">{t('docs.f_kind')}<select className="input mt-1" data-testid="lib-filter-kind" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}><option value="">{t('common.all')}</option>{KINDS.map((k) => <option key={k} value={k}>{t(`docs.kind.${k}`)}</option>)}</select></label>
-        <label className="text-sm">{t('docs.lib.placement_filter')}<input className="input mt-1 w-32" data-testid="lib-filter-ref" value={f.placement_ref} onChange={(e) => setF({ ...f, placement_ref: e.target.value })} placeholder="B7" /></label>
-        <label className="flex items-center gap-1 text-sm"><input type="checkbox" data-testid="lib-filter-inactive" checked={f.include_inactive} onChange={(e) => setF({ ...f, include_inactive: e.target.checked })} />{t('docs.lib.show_inactive')}</label>
+        <label className="text-sm">{t('docs.lib.placement_filter')}<PlainInput type="text" code="lib-filter-ref" value={f.placement_ref} onChange={(nv) => setF({ ...f, placement_ref: nv })} extra={{ className: "input mt-1 w-32", testid: "lib-filter-ref", placeholder: "B7" }} /></label>
+        <label className="flex items-center gap-1 text-sm"><PlainInput type="yes_no" code="lib-filter-inactive" value={(f.include_inactive) ? 'true' : ''} onChange={(nv) => setF({ ...f, include_inactive: (nv === 'true') })} extra={{ testid: "lib-filter-inactive" }} />{t('docs.lib.show_inactive')}</label>
         <button className="btn btn-accent" data-testid="lib-new" onClick={() => setDlg({ kind: 'new', id: null })}><Plus size={14} />{t('docs.lib.new')}</button>
       </div>
       {q.isError && <p role="alert" className="text-lateInk" data-testid="lib-error">{q.error instanceof ApiError && q.error.status === 403 ? t('errors.forbidden') : t('errors.generic')}</p>}

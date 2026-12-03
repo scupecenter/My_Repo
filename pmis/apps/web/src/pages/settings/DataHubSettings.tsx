@@ -9,6 +9,7 @@ import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * Administration > Settings > Screens > Data hub: every Data hub setting in one place. Which widgets show on the landing page, whether the Uploads & batches
@@ -35,12 +36,12 @@ export function DataHubSettings() {
         <div><h2 className="font-bold">{t('dhs.widgets_title')}</h2><p className="text-sm text-mute">{t('dhs.widgets_note')}</p></div>
         {HUB_WIDGETS.map((k: HubWidget) => (
           <label key={k} className="flex items-center gap-2 text-sm">
-            <input type="checkbox" disabled={!can} data-testid={`dh-widget-${k}`} checked={v.widgets[k]} onChange={(e) => setF({ ...v, widgets: { ...v.widgets, [k]: e.target.checked } })} />
+            <PlainInput type="yes_no" code="field" value={(v.widgets[k]) ? 'true' : ''} onChange={(nv) => setF({ ...v, widgets: { ...v.widgets, [k]: (nv === 'true') } })} disabled={!can} extra={{ testid: `dh-widget-${k}` }} />
             {t(`dhs.widget_${k}`)}
           </label>
         ))}
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" disabled={!can} data-testid="dh-badge" checked={v.badge} onChange={(e) => setF({ ...v, badge: e.target.checked })} />
+          <PlainInput type="yes_no" code="dh-badge" value={(v.badge) ? 'true' : ''} onChange={(nv) => setF({ ...v, badge: (nv === 'true') })} disabled={!can} extra={{ testid: "dh-badge" }} />
           {t('dhs.badge')}
         </label>
         <label className="block text-sm font-semibold">{t('dhs.change_days')}

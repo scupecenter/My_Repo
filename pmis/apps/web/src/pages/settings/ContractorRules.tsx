@@ -6,6 +6,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { QueryFallback } from '@/components/States';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 type Form = { lead: string; roles: string; scopes: string[]; internal: string; closed: string };
 const list = (s: string) => s.split(/[,;،]/).map((x) => x.trim()).filter(Boolean);
@@ -38,24 +39,23 @@ export function ContractorRules() {
         <input type="number" min={0} max={365} className="input mt-1 font-normal" aria-invalid={bad} data-testid="cr-lead" value={v.lead} onChange={(e) => setF({ ...v, lead: e.target.value })} />
         <span className="text-xs font-normal text-mute">{t('contractorRules.lead_note')}</span>{err('/safety_cert_lead_days')}</label>
       <label className="block text-sm font-semibold">{t('contractorRules.roles')}
-        <input className="input mt-1 font-normal" data-testid="cr-roles" value={v.roles} onChange={(e) => setF({ ...v, roles: e.target.value })} />{err('/recipient_roles')}</label>
+        <PlainInput type="text" code="cr-roles" value={v.roles} onChange={(nv) => setF({ ...v, roles: nv })} extra={{ className: "input mt-1 font-normal", testid: "cr-roles" }} />{err('/recipient_roles')}</label>
       <fieldset className="space-y-1">
         <legend className="text-sm font-semibold">{t('contractorRules.cw_scopes')}</legend>
         <p className="text-xs text-mute">{t('contractorRules.cw_scopes_note')}</p>
         <div className="flex flex-wrap gap-3">
           {(m.data?.scopes ?? []).map((s) => (
             <label key={s.scope} className="flex items-center gap-1 text-sm">
-              <input type="checkbox" data-testid={`cr-scope-${s.scope}`} checked={v.scopes.includes(s.scope)}
-                onChange={(e) => setF({ ...v, scopes: e.target.checked ? [...v.scopes, s.scope] : v.scopes.filter((x) => x !== s.scope) })} />{s.scope}
+              <PlainInput type="yes_no" code="field" value={(v.scopes.includes(s.scope)) ? 'true' : ''} onChange={(nv) => setF({ ...v, scopes: (nv === 'true') ? [...v.scopes, s.scope] : v.scopes.filter((x) => x !== s.scope) })} extra={{ testid: `cr-scope-${s.scope}` }} />{s.scope}
             </label>
           ))}
         </div>
         {err('/cw_delivery_scopes')}
       </fieldset>
       <label className="block text-sm font-semibold">{t('contractorRules.internal_types')}
-        <input className="input mt-1 font-normal" data-testid="cr-internal" value={v.internal} onChange={(e) => setF({ ...v, internal: e.target.value })} />{err('/internal_team_types')}</label>
+        <PlainInput type="text" code="cr-internal" value={v.internal} onChange={(nv) => setF({ ...v, internal: nv })} extra={{ className: "input mt-1 font-normal", testid: "cr-internal" }} />{err('/internal_team_types')}</label>
       <label className="block text-sm font-semibold">{t('contractorRules.closed')}
-        <input className="input mt-1 font-normal" data-testid="cr-closed" value={v.closed} onChange={(e) => setF({ ...v, closed: e.target.value })} />{err('/closed_order_statuses')}</label>
+        <PlainInput type="text" code="cr-closed" value={v.closed} onChange={(nv) => setF({ ...v, closed: nv })} extra={{ className: "input mt-1 font-normal", testid: "cr-closed" }} />{err('/closed_order_statuses')}</label>
       <p className="mono text-xs text-mute" data-testid="cr-version">{t('scopeMatch.version', { version: q.data?.version })}</p>
       <button className="btn btn-accent" data-testid="cr-save" disabled={bad || !q.data || !f} onClick={() => setOpen(true)}>{t('common.save')}</button>
       <UnsavedGuard scope="settings" dirty={!!f} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: q.data.version, body: { reason, safety_cert_lead_days: n, recipient_roles: list(v.roles), cw_delivery_scopes: v.scopes, internal_team_types: list(v.internal), closed_order_statuses: list(v.closed), } }, { onSuccess: () => res(true), onError: () => res(false) }))} />
