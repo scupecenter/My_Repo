@@ -1,3 +1,4 @@
+import { ChooserSelect } from '@/components/ui';
 import { Camera } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,7 +7,6 @@ import { api } from '@/api/client';
 import { dailyPlanPhotoTarget, statusPhotoTarget, useDailyPlanPhotos, useNewPhoto, useStatusPhotos, type ScreenPhotos, type SlotTarget } from '@/api/documents';
 import { SlotList, uploadMessage } from './DocSlots';
 import { useToast } from './Toast';
-import { Select } from '@/components/Select';
 
 /**
  * The photo field of a screen (decision 32, 0473): the Daily Plan (one photo set per site and day) and Status Updates (per update, with a site of its region).
@@ -39,9 +39,8 @@ export function PhotoField({ data, target, sites, testid }: { data: ScreenPhotos
       {data.can_upload && sites.length > 0 && (
         <div className="flex flex-wrap items-end gap-2">
           <label className="text-sm font-semibold">{t('photoField.site')}
-            <Select className="input mt-1 w-auto font-normal" data-testid={`${testid}-site`} value={pick} onChange={(e) => setSite(e.target.value)}>
-              {sites.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-            </Select>
+            <span className="mt-1 block w-auto font-normal"><ChooserSelect testid={`${testid}-site`} label={t('photoField.site')} value={pick} onChange={(v) => setSite(v)} placeholder={t('photoField.site')} width="w-auto"
+              options={sites.map((s) => ({ id: String(s.id), label: s.label }))} /></span>
           </label>
           <label className="btn cursor-pointer" data-testid={`${testid}-add`}>
             <Camera size={16} aria-hidden />{t('photoField.add')}
