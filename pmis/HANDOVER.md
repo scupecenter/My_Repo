@@ -102,3 +102,4 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 ## 7. Next
 
 There is no fixed list here any more. Open work is in the open pull requests and in the `open` (مفتوح) lines of the newest `CHANGELOG.md` entries. Still planned for a later phase: the CPE / end-user installation module and the mobile app.
+- 2026-12-03 (PR #619, draft): Item 1: column totals row (sum, average, count, min, max) at the foot of register grids. Stacked on #617.
