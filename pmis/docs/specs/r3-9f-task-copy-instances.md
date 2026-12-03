@@ -2,7 +2,7 @@
 
 Status: draft. No migration, no contract change. Web only.
 
-The task copy (R3-9 follow-up for tasks) understands repeatable tasks (migration 1148, #1174): a task is identified by its type code and its instance number (1 unless the type is repeatable).
+The task copy (R3-9 follow-up for tasks) understands repeatable tasks (migration 1779, #1800): a task is identified by its type code and its instance number (1 unless the type is repeatable).
 
 ## What it does
 
