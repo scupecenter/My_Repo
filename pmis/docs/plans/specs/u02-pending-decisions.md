@@ -25,3 +25,6 @@ Scope: complete, safest, nothing lost, full Settings. Step 1 is read only and ne
 
 ## Safety
 Nothing is decided or changed. No new table, RLS policy, permission key or role. EXECUTE: `pending_decisions(text[],integer)` to pmis_definer and pmis_app, revoked from PUBLIC. A failure of one kind's door hides that kind only (the list still answers).
+
+## Failures are not hidden
+A kind whose gate denies the caller (insufficient_privilege or the door's own RAISE EXCEPTION) is skipped. Any other error in a kind's read is logged (RAISE WARNING with the kind, SQLERRM and SQLSTATE) and the function returns one row for that kind with `unavailable = true`; the API returns those kinds in `unavailable[]` and the page shows "source unavailable" for them. Every row carries `total`, the true count of that kind's open rows (not capped by `limit`); the API `counts` come from it.

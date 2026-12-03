@@ -1,16 +1,16 @@
 -- 4530_pending_decisions_work: U-02 pending-decisions list, the two kinds the first function does not read: task approvals and register-record approvals. Additive. No table, no policy, no permission key.
 -- Mirror: db/sql/4530_pending_decisions_work.sql (kept byte-identical to prisma/migrations/4530_pending_decisions_work/migration.sql).
 --
--- pending_decisions_work(p_kinds, p_limit) returns the same shape as pending_decisions(text[], integer) (4385) and decides nothing. The API appends its rows to that list.
+-- pending_decisions_work(p_kinds, p_limit) returns the same shape as pending_decisions(text[], integer) (4385, including total and unavailable) and decides nothing. The API appends its rows to that list.
 -- Each kind applies the test its own inbox applies today:
 --   task_approval      task_instances in review/approval, in the regions of approvals.view and sites.view, where the caller is the actable holder of the current level
 --                      (all_members: an open vote of the caller; otherwise eligible, and the level is pinned to the caller, to nobody, or to someone no longer eligible;
 --                      a System Admin also sees a level that has no holder), as the Approvals inbox (workflow/approvals.service.ts).
 --   register_approval  current register_records in entry/review/approval of a register whose view the caller has (its regions, or a global record), with the same actable test
 --                      over reg_is_eligible and register_level_voters. Entry-level rows where the caller only enters are not decisions and are left out.
--- p_limit caps each kind (1 to 200, default 100). A kind the caller may not read is absent, never an error.
+-- p_limit caps each kind (1 to 200, default 100). `total` is the true count of the kind's actable rows (not capped), repeated on each row. A kind the caller may not read is absent. Any other failure is not hidden: RAISE WARNING with the kind, SQLERRM and SQLSTATE, plus one row with unavailable = true, so the screen shows "source unavailable".
 CREATE OR REPLACE FUNCTION pending_decisions_work(p_kinds text[] DEFAULT NULL, p_limit integer DEFAULT 100) RETURNS TABLE (
-  kind text, ref uuid, title text, requester_id uuid, requester_name text, requested_at timestamptz, door text)
+  kind text, ref uuid, title text, requester_id uuid, requester_name text, requested_at timestamptz, door text, total bigint, unavailable boolean)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE lim integer := greatest(1, least(coalesce(p_limit, 100), 200)); me uuid := public.app_actor(); ar int[]; sr int[]; adm boolean;
 BEGIN
@@ -24,7 +24,7 @@ BEGIN
       IF (ar IS NULL OR cardinality(ar) > 0) AND (sr IS NULL OR cardinality(sr) > 0) THEN
         RETURN QUERY
         SELECT 'task_approval'::text, t.id, coalesce(s.site_code || ' / ', '') || td.code || ' ' || td.name_en, NULL::uuid, NULL::text,
-               coalesce(t.level_opened_at, t.updated_at), '/approvals'::text
+               coalesce(t.level_opened_at, t.updated_at), '/approvals'::text, count(*) OVER ()::bigint, false
         FROM public.task_instances t
         JOIN public.task_definitions td ON td.id = t.task_def_id
         LEFT JOIN public.sites s ON s.id = t.site_id
@@ -38,7 +38,10 @@ BEGIN
             OR (adm AND NOT public.wf_has_holder(t.id, k.kind)))
         ORDER BY coalesce(t.level_opened_at, t.updated_at), t.id LIMIT lim;
       END IF;
-    EXCEPTION WHEN others THEN NULL;
+    EXCEPTION WHEN insufficient_privilege OR raise_exception THEN NULL;
+    WHEN others THEN
+      RAISE WARNING 'pending_decisions: kind % failed: % (%)', 'task_approval', SQLERRM, SQLSTATE;
+      RETURN QUERY SELECT 'task_approval'::text, NULL::uuid, NULL::text, NULL::uuid, NULL::text, NULL::timestamptz, NULL::text, 0::bigint, true;
     END;
   END IF;
 
@@ -46,7 +49,7 @@ BEGIN
     BEGIN
       RETURN QUERY
       SELECT 'register_approval'::text, r.id, r.register_key || coalesce(' / ' || s.site_code, ''), r.created_by, u.display_name,
-             coalesce(r.level_opened_at, r.submitted_at, r.updated_at), '/registers/' || r.register_key || '/records/' || r.id::text
+             coalesce(r.level_opened_at, r.submitted_at, r.updated_at), '/registers/' || r.register_key || '/records/' || r.id::text, count(*) OVER ()::bigint, false
       FROM public.register_records r
       LEFT JOIN public.sites s ON s.id = r.site_id
       LEFT JOIN public.users u ON u.id = r.created_by
@@ -59,7 +62,10 @@ BEGIN
               AND (r.ball_in_court_user_id IS NULL OR r.ball_in_court_user_id = me OR NOT public.reg_is_eligible(r.id, k.kind, r.ball_in_court_user_id)))
           OR (adm AND NOT public.reg_has_holder(r.id, k.kind)))
       ORDER BY coalesce(r.level_opened_at, r.submitted_at, r.updated_at), r.id LIMIT lim;
-    EXCEPTION WHEN others THEN NULL;
+    EXCEPTION WHEN insufficient_privilege OR raise_exception THEN NULL;
+    WHEN others THEN
+      RAISE WARNING 'pending_decisions: kind % failed: % (%)', 'register_approval', SQLERRM, SQLSTATE;
+      RETURN QUERY SELECT 'register_approval'::text, NULL::uuid, NULL::text, NULL::uuid, NULL::text, NULL::timestamptz, NULL::text, 0::bigint, true;
     END;
   END IF;
 END $$;

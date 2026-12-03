@@ -42,4 +42,12 @@ describe('Requests (U-02)', () => {
     await waitFor(() => expect(screen.queryByTestId('request-email_change')).toBeNull());
     expect(screen.getByTestId('request-access_request')).toBeInTheDocument();
   });
+
+  it('a kind whose source failed shows source unavailable', async () => {
+    await signIn('pm');
+    page();
+    await screen.findByTestId('request-email_change');
+    await userEvent.click(screen.getByTestId('requests-kind-data_reset'));
+    await screen.findByTestId('requests-unavailable-data_reset');
+  });
 });
