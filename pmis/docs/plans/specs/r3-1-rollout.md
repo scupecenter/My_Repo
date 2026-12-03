@@ -1,12 +1,12 @@
 # R3-1 rollout: where the shared field library is not yet used (decRC-1)
 
-Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 3, Settings screens C). Remaining: 248 files, 1100 raw controls.
+Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 3, Settings C). Remaining: 245 files, 1096 raw controls.
 
-Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), hidden file pickers, controls with extra attributes the library does not carry (min/max/step, refs, role=switch), and selects (owned by DS-4, Package B / Unified Layout). Each conversion PR lists what it left.
+Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), hidden camera/multi file pickers, combobox and DateInput library internals, controls with curried or dynamic handlers the codemod cannot prove safe, and selects (owned by DS-4, Package B / Unified Layout). Each conversion PR lists what it left.
 
 ## Remaining files (raw controls)
 
-### Settings screens (106 files, 587 controls)
+### Settings screens (103 files, 583 controls)
 
 - `pages/settings/AlertRules.tsx`: 43
 - `pages/settings/DocumentLibrary.tsx`: 25
@@ -59,7 +59,6 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/settings/IssueTaskMap.tsx`: 4
 - `pages/settings/LinkFills.tsx`: 4
 - `pages/settings/MatrixSimulate.tsx`: 4
-- `pages/settings/RegisterLinksPanel.tsx`: 4
 - `pages/settings/SlaRuleAdmin.tsx`: 4
 - `pages/settings/studio/StudioLists.tsx`: 4
 - `pages/settings/AccessExplanation.tsx`: 3
@@ -75,6 +74,7 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/settings/MotionSettings.tsx`: 3
 - `pages/settings/OpenRecordSettings.tsx`: 3
 - `pages/settings/PmSchedulesSettings.tsx`: 3
+- `pages/settings/RegisterLinksPanel.tsx`: 3
 - `pages/settings/StaffVisibility.tsx`: 3
 - `pages/settings/CommentThreadsSettings.tsx`: 2
 - `pages/settings/DashCompareAllSettings.tsx`: 2
@@ -103,12 +103,9 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/settings/PartyTypeMap.tsx`: 1
 - `pages/settings/RecycleBin.tsx`: 1
 - `pages/settings/RegisterColumns.tsx`: 1
-- `pages/settings/RegisterRulesPanel.tsx`: 1
-- `pages/settings/RegisterStatePanel.tsx`: 1
 - `pages/settings/SiteMerge.tsx`: 1
 - `pages/settings/SlaTasksPanel.tsx`: 1
 - `pages/settings/SnapshotSchedule.tsx`: 1
-- `pages/settings/StructureByTemplate.tsx`: 1
 - `pages/settings/StructurePolicyCard.tsx`: 1
 - `pages/settings/WorkflowStructure.tsx`: 1
 - `pages/settings/studio/OldVersions.tsx`: 1
