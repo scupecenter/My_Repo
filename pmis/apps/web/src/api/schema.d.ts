@@ -8531,12 +8531,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The field form kinds (0.15.596)
+         * The field form kinds (0.15.1496)
          * @description Every signed-in user may read it (Field mode lists the enabled kinds). `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.
          */
         get: operations["getFieldForms"];
         /**
-         * Set the field form kinds (reason, step-up, If-Match, audited) (0.15.596)
+         * Set the field form kinds (reason, step-up, If-Match, audited) (0.15.1496)
          * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required. Unknown keys and invalid values are 422 (codes and field keys are unique, a choice field has 2 to 20 options); saving the values in force is 409 `invalid_transition`. Audited `field_forms_update`.
          */
         put: operations["setFieldForms"];
@@ -8557,13 +8557,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The filled field forms of a site, newest first, at most 100 (0.15.596)
+         * The filled field forms of a site, newest first, at most 100 (0.15.1496)
          * @description Needs the view right on `sites` in the region of the site (403 `action_forbidden`). The signature image is not included; `GET /field-forms/{id}/signature` reads it.
          */
         get: operations["listFieldForms"];
         put?: never;
         /**
-         * Fill a field form (0.15.596)
+         * Fill a field form (0.15.1496)
          * @description Needs the view right on `sites` in the region of the site. `client_id` is the id of the queued action on the device: a replay returns the first row with `replayed` true and writes nothing. The answers are checked against the form kind (unknown key, required, type, option) and a kind with a signature needs `signature` and `signer_name` (422). Answers are never changed afterwards.
          */
         post: operations["submitFieldForm"];
@@ -8581,7 +8581,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The signature image of a filled field form (0.15.596)
+         * The signature image of a filled field form (0.15.1496)
          * @description Needs the view right on `sites` in the region of the form (404 otherwise).
          */
         get: operations["getFieldFormSignature"];
@@ -25232,7 +25232,7 @@ export interface components {
             signature: boolean;
             fields: components["schemas"]["FieldFormField"][];
         };
-        /** @description 0.15.596. Setting `field.forms` (migration 0667). */
+        /** @description 0.15.1496. Setting `field.forms` (migration 1496). */
         FieldForms: {
             forms: components["schemas"]["FieldFormKind"][];
             /** Format: date-time */

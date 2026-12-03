@@ -45,13 +45,14 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Dashboard number format | `apps/web/src/lib/dashFormat.ts`, `api/dashNumberFormat.ts`, `pages/settings/DashNumberFormatSettings.tsx`; `db/sql/1071_dash_number_format.sql` | `fmtNum` / `fmtPct` behind `dashboardBits.num` / `pct`; the Dashboard sets the format from ui.features section `dash_number_format` (`grouping` true, `arabic_digits` false). Replaces the ad-hoc `toFixed` and `Intl.NumberFormat` calls of the dashboard files. |
 | Installer | `tools/install/` | `install-ubuntu.sh` and `update.sh`, the Ubuntu installer scripts. |
 | Capacity sizer | `tools/capacity-sizer/index.html` | Customer sizing tool, a single HTML page (Arabic, RTL). |
-| Field forms | `apps/api/src/field-forms/`, setting `field.forms` | Offline forms (0667); stacked on field mode; customer text `docs/customer/05-field-mode.md`. |
+| Field forms | `apps/api/src/field-forms/`, setting `field.forms` | Offline forms (1496); stacked on field mode; customer text `docs/customer/05-field-mode.md`. |
 | Field register entry | `components/FieldRegistersPanel.tsx`, `lib/fieldRegisters.ts`, `ui.features` section `field_registers` | Offline register entry in Field mode (1502): queue action `register_entry`, 412 shows needs attention, nothing overwritten |
 | Anomaly alerts | `db/sql/800_anomaly_alerts.sql`, `docs/spec/anomaly-alerts.md` | Three kinds of the generic alert rules (region progress drop, stuck site, contractor rejection spike), notifications only. Built with migration 0801. |
 | Display extras | `apps/web/src/lib/uiExtras.ts`, `components/DisplayExtrasCard.tsx` | Per-device switches for small display features; plan `docs/plans/2026-11-28-display-extras.md`, customer text `docs/customer/display-extras.md`. |
 | Capacity planning | `docs/plans/2026-11-28-capacity-planning.md` | Migration 0666 views and functions; no new table. |
 | Login card display | `docs/plans/2026-11-28-login-card.md` | Render-only admin settings; authentication untouched. |
 | Login screen | `docs/plans/2026-11-29-login-screen.md` | Layout, panel, background images, frozen notice, preview; authentication untouched. |
+| Field forms | `apps/api/src/field-forms/`, setting `field.forms` | Offline forms (1496); stacked on field mode; customer text `docs/customer/05-field-mode.md`. |
 | Design | `design/tokens.*`, `design/GSDN_Workspace_Prototype_v2.html`, `design/screens/` | Clickable prototype, 120 Playwright checks passing |
 | Map pin clustering | `apps/web/src/lib/tileMapCluster.ts`, `docs/spec/dashboard-map-clusters.md` | Pins group into counted clusters below zoom 12 on the tile map, with a colour legend. Browser only, no migration. |
 | Treemap and funnel cards | `db/sql/801_dash_treemap_funnel.sql`, `apps/web/src/pages/dashboardCharts.tsx`, `docs/spec/dashboard-treemap-funnel.md` | Two dashboard cards (sites by region and status; pipeline funnel) from the numbers the dashboard already returns. Built with migration 0802. |

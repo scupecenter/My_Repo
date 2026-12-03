@@ -5,7 +5,7 @@ import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { FieldFormsDto, FieldFormsService } from './field-forms.service';
 
-/** Contract 0.15.596 (migration 0667): GET and PUT /settings/field-forms (the kinds), POST and GET /sites/{site_id}/field-forms (fill, list), GET /field-forms/{id}/signature. */
+/** Contract 0.15.1496 (migration 1496): GET and PUT /settings/field-forms (the kinds), POST and GET /sites/{site_id}/field-forms (fill, list), GET /field-forms/{id}/signature. */
 @Controller()
 export class FieldFormsController {
   constructor(private readonly svc: FieldFormsService) {}

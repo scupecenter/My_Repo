@@ -8,8 +8,7 @@ import type { ContractorRulesInput, Holiday, NotificationPolicyInput, SecurityLo
 import { tripoliToday } from '@/lib/today';
 import { weightIssues } from '@/lib/weights';
 import { NAV_SIDE } from '@/lib/navLayout';
-import { accountKeyOf, CARD_KEYS, cred, db, fieldFormRows, fieldForms, identity, loginBgSlots, loginPage, loginPagePublic, putUiAssetBytes, save, stepUpValid, uiAssetBytesOf, viewer } from './db';
-import { accountKeyOf, capacityPlan, CARD_KEYS, cred, db, identity, loginBgSlots, loginPage, loginPagePublic, putUiAssetBytes, save, stepUpValid, uiAssetBytesOf, viewer } from './db';
+import { accountKeyOf, capacityPlan, fieldFormRows, fieldForms, CARD_KEYS, cred, db, identity, loginBgSlots, loginPage, loginPagePublic, putUiAssetBytes, save, stepUpValid, uiAssetBytesOf, viewer } from './db';
 import { BRANDS, isBrand } from '@/lib/brands';
 import { APPEARANCE_OPTIONS } from '../lib/appearance';
 import { guard, page, problem, stepUp } from './handlers';
@@ -517,6 +516,7 @@ const DASH_CATALOGUE = {
     { code: 'region_health', label_en: 'Region health', label_ar: 'صحة المناطق' },
     { code: 'ops_procurement', label_en: 'Procurement and materials', label_ar: 'المشتريات والمواد' },
     { code: 'pinned_views', label_en: 'Pinned views', label_ar: 'العروض المثبتة' },
+    { code: 'pinned_cards', label_en: 'Pinned cards', label_ar: 'البطاقات المثبتة' },
     { code: 'warehouse_stock', label_en: 'Warehouse stock: received, issued, returned, on hand and available per item group', label_ar: 'مخزون المستودع: المستلم والمصروف والمرتجع والمتوفر لكل مجموعة أصناف' },
     { code: 'ops_scurve', label_en: 'Progress curve: planned vs actual, velocity and forecast', label_ar: 'منحنى التقدم: المخطط مقابل الفعلي والسرعة والتوقع' },
     { code: 'ops_permits_hse', label_en: 'Permits and HSE: status, validity, stop-work and PTW checks', label_ar: 'التصاريح والسلامة: الحالة والصلاحية وإيقاف العمل وفحوصات تصاريح العمل' },
@@ -1276,59 +1276,6 @@ export const settingsHandlers = [
     return HttpResponse.json(j, tag(j.version));
   }),
 
-  // ------------------------------------------------------------------ 0.15.596: field forms (kinds, fill, list, signature)
-  http.get(`${B}/settings/field-forms`, () => { const g = guard(); if (g) return g; const j = { ...fieldForms(), can_edit: isAdmin() }; return HttpResponse.json(j, tag(j.version)); }),
-  http.put(`${B}/settings/field-forms`, async ({ request }) => {
-    const g = needAdmin(); if (g) return g;
-    const b = await body<{ forms?: FieldFormsBody; reason?: string } & Record<string, unknown>>(request);
-    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['forms', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
-    if (!Array.isArray(b.forms) || b.forms.length > 20 || !b.forms.every(formKindOk) || new Set(b.forms.map((f) => f.code)).size !== b.forms.length) errs.push({ path: '/forms', code: 'invalid' });
-    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
-    if (errs.length) return fields(...errs);
-    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, fieldForms().version); if (p) return p;
-    if (!stepUpValid()) return stepUp();
-    const cur = fieldForms();
-    if (JSON.stringify(b.forms) === JSON.stringify(cur.forms)) return problem(409, 'invalid_transition', 'These are already the field forms.');
-    const v = viewer()!;
-    Object.assign(cur, { forms: b.forms, version: cur.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } }); save();
-    const j = { ...cur, can_edit: isAdmin() };
-    return HttpResponse.json(j, tag(j.version));
-  }),
-  http.post(`${B}/sites/:id/field-forms`, async ({ request, params }) => {
-    const g = guard(); if (g) return g;
-    const b = await body<{ client_id?: string; form_code?: string; answers?: Record<string, unknown>; signature?: string | null; signer_name?: string | null; captured_at?: string }>(request);
-    const first = fieldFormRows().find((r) => r.client_id === b.client_id);
-    if (first) return HttpResponse.json({ id: first.id, replayed: true, submitted_at: first.submitted_at }, { status: 201 });
-    const kind = fieldForms().forms.find((f) => f.code === b.form_code && f.enabled);
-    if (!kind || typeof b.client_id !== 'string' || !b.answers || typeof b.answers !== 'object') return fields({ path: '/form_code', code: 'unknown_form' });
-    const errs: { path: string; code: string }[] = [];
-    for (const k of Object.keys(b.answers)) if (!kind.fields.some((f) => f.key === k)) errs.push({ path: `/answers/${k}`, code: 'unknown_field' });
-    for (const f of kind.fields) {
-      const v = b.answers[f.key];
-      const empty = v === undefined || v === null || (typeof v === 'string' && v.trim() === '');
-      if (empty) { if (f.required) errs.push({ path: `/answers/${f.key}`, code: 'required' }); continue; }
-      if ((f.type === 'number' && typeof v !== 'number') || (f.type === 'yesno' && typeof v !== 'boolean') || (f.type === 'choice' && !f.options.includes(String(v)))) errs.push({ path: `/answers/${f.key}`, code: 'invalid' });
-    }
-    if (kind.signature && (!b.signature || !b.signer_name)) errs.push({ path: '/signature', code: 'required' });
-    if (!kind.signature && b.signature) errs.push({ path: '/signature', code: 'invalid' });
-    if (errs.length) return fields(...errs);
-    const v = viewer()!;
-    const row = { id: crypto.randomUUID(), client_id: b.client_id, site_id: String(params.id), form_code: kind.code, answers: b.answers, signature: b.signature ?? null, signer_name: b.signer_name ?? null,
-      captured_at: b.captured_at ?? new Date().toISOString(), submitted_at: new Date().toISOString(), submitted_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } };
-    fieldFormRows().push(row); save();
-    return HttpResponse.json({ id: row.id, replayed: false, submitted_at: row.submitted_at }, { status: 201 });
-  }),
-  http.get(`${B}/sites/:id/field-forms`, ({ params }) => {
-    const g = guard(); if (g) return g;
-    const items = fieldFormRows().filter((r) => r.site_id === String(params.id)).sort((a, b) => (a.submitted_at < b.submitted_at ? 1 : -1))
-      .map((r) => ({ id: r.id, form_code: r.form_code, answers: r.answers, signed: r.signature !== null, signer_name: r.signer_name, captured_at: r.captured_at, submitted_at: r.submitted_at, submitted_by: r.submitted_by }));
-    return HttpResponse.json({ items });
-  }),
-  http.get(`${B}/field-forms/:id/signature`, ({ params }) => {
-    const g = guard(); if (g) return g;
-    const r = fieldFormRows().find((x) => x.id === String(params.id));
-    return r?.signature ? HttpResponse.json({ signature: r.signature }) : problem(404, 'not_found', 'Not found');
   // ------------------------------------------------------------------ 0.15.595: resource capacity planning (settings and the weekly plan). The mock plan puts 2 tasks per effort entry in week 2 of region 1.
   http.get(`${B}/settings/capacity-plan`, () => { const g = guard(); if (g) return g; const j = { ...capacityPlan(), can_edit: isAdmin() }; return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/capacity-plan`, async ({ request }) => {
@@ -1381,6 +1328,62 @@ export const settingsHandlers = [
     });
     return HttpResponse.json({ horizon_weeks: c.horizon_weeks, weeks, regions, undated_tasks: 0 });
   }),
+
+  // ------------------------------------------------------------------ 0.15.1496: field forms (kinds, fill, list, signature)
+  http.get(`${B}/settings/field-forms`, () => { const g = guard(); if (g) return g; const j = { ...fieldForms(), can_edit: isAdmin() }; return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/field-forms`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ forms?: FieldFormsBody; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['forms', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if (!Array.isArray(b.forms) || b.forms.length > 20 || !b.forms.every(formKindOk) || new Set(b.forms.map((f) => f.code)).size !== b.forms.length) errs.push({ path: '/forms', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, fieldForms().version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    const cur = fieldForms();
+    if (JSON.stringify(b.forms) === JSON.stringify(cur.forms)) return problem(409, 'invalid_transition', 'These are already the field forms.');
+    const v = viewer()!;
+    Object.assign(cur, { forms: b.forms, version: cur.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } }); save();
+    const j = { ...cur, can_edit: isAdmin() };
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  http.post(`${B}/sites/:id/field-forms`, async ({ request, params }) => {
+    const g = guard(); if (g) return g;
+    const b = await body<{ client_id?: string; form_code?: string; answers?: Record<string, unknown>; signature?: string | null; signer_name?: string | null; captured_at?: string }>(request);
+    const first = fieldFormRows().find((r) => r.client_id === b.client_id);
+    if (first) return HttpResponse.json({ id: first.id, replayed: true, submitted_at: first.submitted_at }, { status: 201 });
+    const kind = fieldForms().forms.find((f) => f.code === b.form_code && f.enabled);
+    if (!kind || typeof b.client_id !== 'string' || !b.answers || typeof b.answers !== 'object') return fields({ path: '/form_code', code: 'unknown_form' });
+    const errs: { path: string; code: string }[] = [];
+    for (const k of Object.keys(b.answers)) if (!kind.fields.some((f) => f.key === k)) errs.push({ path: `/answers/${k}`, code: 'unknown_field' });
+    for (const f of kind.fields) {
+      const v = b.answers[f.key];
+      const empty = v === undefined || v === null || (typeof v === 'string' && v.trim() === '');
+      if (empty) { if (f.required) errs.push({ path: `/answers/${f.key}`, code: 'required' }); continue; }
+      if ((f.type === 'number' && typeof v !== 'number') || (f.type === 'yesno' && typeof v !== 'boolean') || (f.type === 'choice' && !f.options.includes(String(v)))) errs.push({ path: `/answers/${f.key}`, code: 'invalid' });
+    }
+    if (kind.signature && (!b.signature || !b.signer_name)) errs.push({ path: '/signature', code: 'required' });
+    if (!kind.signature && b.signature) errs.push({ path: '/signature', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    const v = viewer()!;
+    const row = { id: crypto.randomUUID(), client_id: b.client_id, site_id: String(params.id), form_code: kind.code, answers: b.answers, signature: b.signature ?? null, signer_name: b.signer_name ?? null,
+      captured_at: b.captured_at ?? new Date().toISOString(), submitted_at: new Date().toISOString(), submitted_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } };
+    fieldFormRows().push(row); save();
+    return HttpResponse.json({ id: row.id, replayed: false, submitted_at: row.submitted_at }, { status: 201 });
+  }),
+  http.get(`${B}/sites/:id/field-forms`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const items = fieldFormRows().filter((r) => r.site_id === String(params.id)).sort((a, b) => (a.submitted_at < b.submitted_at ? 1 : -1))
+      .map((r) => ({ id: r.id, form_code: r.form_code, answers: r.answers, signed: r.signature !== null, signer_name: r.signer_name, captured_at: r.captured_at, submitted_at: r.submitted_at, submitted_by: r.submitted_by }));
+    return HttpResponse.json({ items });
+  }),
+  http.get(`${B}/field-forms/:id/signature`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const r = fieldFormRows().find((x) => x.id === String(params.id));
+    return r?.signature ? HttpResponse.json({ signature: r.signature }) : problem(404, 'not_found', 'Not found');
+  }),
+
 
   // ------------------------------------------------------------------ 0.15.97: Settings, Screens, Login page (the sign-in page settings); the public door answers only what the page renders
   http.get(`${B}/settings/login-page/public`, () => HttpResponse.json(loginPagePublic(), { headers: { 'Cache-Control': 'public, max-age=30' } })),
@@ -2220,7 +2223,6 @@ export const settingsHandlers = [
   http.put(`${B}/settings/ui-features`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const p = ver(request, UF().version); if (p) return p;
-    if (!stepUpValid()) return stepUp();
     const b = await body<{ sections?: Record<string, Record<string, unknown>>; reason?: string } & Record<string, unknown>>(request);
     const errs: { path: string; code: string }[] = [];
     for (const k of Object.keys(b)) if (k !== 'sections' && k !== 'reason') errs.push({ path: `/${k}`, code: 'unknown_key' });
@@ -2270,10 +2272,6 @@ export const settingsHandlers = [
           if (!['templates', 'uploads', 'exports', 'master_import'].includes(k)) errs.push({ path: `${path}/default_view/${k}`, code: 'unknown_key' });
           else if (!['cards', 'rows', 'table', 'compact'].includes(String(v[k]))) errs.push({ path: `${path}/default_view/${k}`, code: 'invalid' });
         }
-      } else if (name === 'field_registers') {
-        for (const k of Object.keys(o)) if (k !== 'keys') errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
-        const ks = o.keys;
-        if (ks !== undefined && (!Array.isArray(ks) || ks.length > 20 || ks.some((x) => typeof x !== 'string' || !/^[a-z0-9_]{2,40}$/.test(x)))) errs.push({ path: `${path}/keys`, code: 'invalid' });
       } else if (name === 'dash_number_format') {
         for (const k of Object.keys(o)) {
           if (!['grouping', 'arabic_digits'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
@@ -2334,6 +2332,13 @@ export const settingsHandlers = [
           else if (k === 'equipment_interval_months') { if (!Number.isInteger(o[k]) || (o[k] as number) < 1 || (o[k] as number) > 120) errs.push({ path: `${path}/${k}`, code: 'out_of_range' }); }
           else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
         }
+      } else if (name === 'field_registers') {
+        for (const k of Object.keys(o)) if (k !== 'keys') errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        const ks = o.keys;
+        if (ks !== undefined && (!Array.isArray(ks) || ks.length > 20 || ks.some((x) => typeof x !== 'string' || !/^[a-z0-9_]{2,40}$/.test(x)))) errs.push({ path: `${path}/keys`, code: 'invalid' });
+      } else if (name === 'field_first') {
+        for (const key of Object.keys(o)) if (!['tab_bar', 'pull_refresh', 'one_hand'].includes(key)) errs.push({ path: `${path}/${key}`, code: 'unknown_key' });
+        for (const key of ['tab_bar', 'pull_refresh', 'one_hand']) if (o[key] !== undefined && typeof o[key] !== 'boolean') errs.push({ path: `${path}/${key}`, code: 'invalid' });
       } else if (name === 'my_day') {
         for (const k of Object.keys(o)) if (!['enabled', 'change_days'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         if (o.enabled !== undefined && typeof o.enabled !== 'boolean') errs.push({ path: `${path}/enabled`, code: 'invalid' });

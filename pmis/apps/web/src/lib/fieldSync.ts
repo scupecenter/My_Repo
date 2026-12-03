@@ -85,7 +85,7 @@ export function outcomeOfError(e: unknown): SendOutcome {
 }
 
 export const apiSender: Sender = async (a) => {
-  if (!SNAG_KINDS.includes(a.kind)) {
+  if (!SNAG_KINDS.includes(a.kind) && a.kind !== 'form_submit' && a.kind !== 'register_entry') {
     const send = SENDERS.get(a.kind);
     // a kind nobody can send any more (an older app version wrote it): the person decides
     if (!send) return { kind: 'refused', reason: 'unknown_kind', message: a.kind };

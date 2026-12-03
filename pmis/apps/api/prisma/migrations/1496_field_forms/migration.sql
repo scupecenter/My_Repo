@@ -1,5 +1,5 @@
--- 0667: offline field forms with a signature pad (Ahmed's approved suggestion list, item 1, 2026-11-28). Stacked on field mode (0411).
--- Mirror of this file: apps/api/prisma/migrations/0667_field_forms/migration.sql (kept byte-identical).
+-- 1496: offline field forms with a signature pad. Stacked on field mode (0411).
+-- Mirror of this file: apps/api/prisma/migrations/1477_field_forms/migration.sql (kept byte-identical).
 --
 -- WHAT.
 --   * Guarded setting `field.forms` = {forms: [...]}: up to 20 admin-defined form kinds {code, name_en, name_ar, enabled, signature, fields[]}; a field is
@@ -16,7 +16,7 @@ GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
 
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('field.forms', '{"forms": []}'::jsonb,
-        'Field forms (0667): {forms: [{code, name_en, name_ar, enabled, signature, fields[]}]}. Changed only through admin_set_field_forms.', now())
+        'Field forms (1496): {forms: [{code, name_en, name_ar, enabled, signature, fields[]}]}. Changed only through admin_set_field_forms.', now())
 ON CONFLICT (key) DO NOTHING;
 
 DROP TRIGGER IF EXISTS b_settings_field_forms ON settings;
@@ -116,7 +116,7 @@ BEGIN
     n := n + 1;
   END LOOP;
   INSERT INTO public.settings (key, value, description, updated_at)
-  VALUES ('field.forms', '{"forms": []}'::jsonb, 'Field forms (0667). Changed only through admin_set_field_forms.', now())
+  VALUES ('field.forms', '{"forms": []}'::jsonb, 'Field forms (1496). Changed only through admin_set_field_forms.', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'field.forms' FOR UPDATE;
   cur := public.field_forms_cfg();
@@ -229,4 +229,4 @@ END $$;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('field_forms_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'field.forms', 'table', 'field_form_submissions', 'doors', jsonb_build_array('field_form_submit', 'field_forms_of_site', 'field_form_signature', 'admin_set_field_forms')),
-        'Offline field forms with a signature pad (migration 0667).');
+        'Offline field forms with a signature pad (migration 1496).');

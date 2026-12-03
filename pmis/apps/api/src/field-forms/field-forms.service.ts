@@ -53,7 +53,7 @@ export function checkAnswers(form: FieldForm, answers: Record<string, unknown>):
 }
 
 /**
- * Offline field forms (migration 0667, contract 0.15.596). The kinds are an admin setting; a filled form is one row (answers, the signature drawn on the device, the signer),
+ * Offline field forms (migration 1496, contract 0.15.1496). The kinds are an admin setting; a filled form is one row (answers, the signature drawn on the device, the signer),
  * sent from the Field outbox with its action id as client_id, so a replay never writes twice. Rights: reading the kinds is for every signed-in user; filling and reading the
  * forms of a site needs the view right on the site's region (checked in the database).
  */

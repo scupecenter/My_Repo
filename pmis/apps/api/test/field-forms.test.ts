@@ -7,7 +7,7 @@ import { Api, delegate, startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, makeSite, plainAdmin } from './wf-helpers';
 
-/** Offline field forms (migration 0667, contract 0.15.596): the kinds are the setting field.forms; a filled form is one idempotent row. The suite puts the setting back at the end. */
+/** Offline field forms (migration 1496, contract 0.15.1496): the kinds are the setting field.forms; a filled form is one idempotent row. The suite puts the setting back at the end. */
 let app: NestExpressApplication;
 let db: PgClient;
 let admin: Actor;
@@ -16,7 +16,7 @@ let viewer: Actor;
 let outsider: Actor;
 let regDelegate: Actor;
 let siteId: string;
-const REASON = 'Owner request 2026-11-28';
+const REASON = 'Field forms test';
 const PNG = 'data:image/png;base64,iVBORw0KGgo=';
 const KIND = { code: 'handover', name_en: 'Handover', name_ar: 'تسليم', enabled: true, signature: true, fields: [
   { key: 'note', label_en: 'Note', label_ar: '', type: 'text', required: true, options: [] },
