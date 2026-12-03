@@ -6,7 +6,11 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '@/api/client';
-import { useSession } from '@/api/hooks';
+import { useMe, useSession } from "@/api/hooks";
+import { useCancelImpact, clashOf, canChangeSiteCode, useSiteVersion, type ActiveSiteClash } from '@/api/siteCancel';
+import { SiteCancelImpact } from './SiteCancelImpact';
+import { SiteIdRestoreWarning } from './SiteIdRestoreWarning';
+import { ChangeSiteCodeDialog } from './ChangeSiteCodeDialog';
 import { useHandoverOpenCounts, useCancelSnagRecord, useCreateRecord, useNewVersion, useRecordClaim, useRecordHistory, useRecordOp, useRecordTriage, useRecordTransfer, useRegisterRecord, useRegisterRecords, useUpdateRecord, useContractorCompanies, type RecordOp, type TriageOp } from '@/api/registers';
 import { useMatrix } from '@/api/sites';
 import { EditingNotice } from './EditingNotice';
@@ -266,7 +270,10 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
     if (r.region_id) void api.post(`/registers/${key}/records/${r.id}/comments`, { body: t('registers.dup_note', { code: copyOf.site_code ?? copyOf.id.slice(0, 8) }) }).catch(() => undefined);
   };
   const duplicate = () => { if (!record) return; setDuplicateSource(key, record); nav(`/registers/${key}?record=new`); };
-  const fail = (e: unknown) => { setServer(serverFieldIssues(e)); const m = reservedMessage(t, e) ?? registerErrorMessage(t, e); if (m) toast(m, 'err'); };
+  // Same Site ID after cancellation: the restore is refused while an active site holds the code; the warning names the ways out instead of a toast
+  const [clash, setClash] = useState<ActiveSiteClash | null>(null);
+  const [codeOpen, setCodeOpen] = useState(false);
+  const fail = (e: unknown) => { const c = clashOf(e); if (c) { setClash(c); return; } setServer(serverFieldIssues(e)); const m = reservedMessage(t, e) ?? registerErrorMessage(t, e); if (m) toast(m, 'err'); };
   const name = (i18n.language === 'ar' && def.name_ar) || def.name_en;
 
   // B5 / B6 preview from the Matrix row: who holds the next levels as well.
@@ -298,6 +305,11 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   /** A8: the readiness handover asks for a confirmation when snags, issues or quality records are still open on the site (a warning, never a block). */
   const handover = useHandoverOpenCounts(site?.id, key === 'readiness_handover' && (!record || record.state === 'entry'));
   const [confirmOpen, setConfirmOpen] = useState(false);
+  /** SC-1: a Cancellation Change Control shows the open work of its site while it is opened for approval or submitted (display only, never a block). */
+  const siteCancelling = key === 'change_control' && data.change_type === 'Cancellation' && data.withdrawn !== 'Yes' && record?.state !== 'approved' && record?.state !== 'voided';
+  const impact = useCancelImpact(site?.id, siteCancelling);
+  const meFull = useMe(true).data;
+  const siteVer = useSiteVersion(site?.id, codeOpen);
   const submit = () => {
     setTried(true);
     if (issueList.length) return;
@@ -536,6 +548,9 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
         {editable && (!record || act('submit')) && (finalSelf || skipTo) && <p className="text-sm text-waitInk" data-testid="reg-skip-note">{finalSelf ? t('drawer.self_approval_note') : t('drawer.skip_note', { level: skipTo })}</p>}
         {docsMissing.length > 0 && (!record || act('submit')) && <p className="text-sm text-lateInk" data-testid="reg-docs-missing">{t('recDocs.missing', { list: docsMissing.join(', ') })}</p>}
         {editable && tried && issueList.length > 0 && <p className="text-sm text-lateInk" data-testid="reg-missing">{t('registers.fix_list', { list: issueList.map((c) => (c === 'site_id' ? t('registers.site') : labelOf(c))).join(', ') })}</p>}
+        {siteCancelling && impact.data && <SiteCancelImpact impact={impact.data} siteCode={impact.data.site_code} />}
+        {clash && site?.id && <SiteIdRestoreWarning code={clash.existing_code} activeSiteId={(i18n.language === 'ar' && clash.existing_name_ar) || clash.existing_name_en || clash.existing_id} canChangeCode={canChangeSiteCode(meFull)} onChangeCode={() => setCodeOpen(true)} />}
+        {codeOpen && site?.id && siteVer.data?.version != null && <ChangeSiteCodeDialog siteId={site.id} siteCode={clash?.existing_code ?? siteVer.data.site_code ?? ''} version={siteVer.data.version} onClose={() => setCodeOpen(false)} onDone={() => setClash(null)} />}
         {confirmOpen && handover.total > 0 && (
           <div role="alertdialog" aria-label={t('handoverWarn.title')} className="space-y-2 rounded-md border border-waitInk bg-waitBg p-3 text-sm text-waitInk" data-testid="reg-handover-warn">
             <p className="font-semibold">{t('handoverWarn.title')}</p>

@@ -5444,6 +5444,7 @@
     "decided_by": "decided by {{name}}"
   },
   "batchWarn": {
+    "duplicate_cancelled": "A cancelled site with this Site ID exists. The row is still added.",
     "sla_negative": "The actual date is before the SLA start: the duration is negative and raises a data-quality alert.",
     "sla_late": "The actual date is after the SLA limit: the task is late.",
     "date_order": "The actual start is after the actual date.",
@@ -6992,6 +6993,7 @@
     },
     "warn": {
       "saved_title": "{{code}} is saved. Check these before it is sent:",
+      "duplicate_cancelled": "A cancelled site with this Site ID exists. The new site is still added.",
       "similar_site_code": "Another Site ID is almost the same.",
       "duplicate_name": "A site with this name exists.",
       "close_coordinates": "These coordinates are within 100 metres of another site.",
@@ -7674,6 +7676,34 @@
     "menus": "Site Master menus",
     "studio_note": "This list has every Master column, whatever feeds it. A column fed by a task can also be renamed, retyped, deactivated or added from that task in the",
     "studio_link": "Workflow editor"
+  },
+  "cancelImpact": {
+    "title": "Open work of this site",
+    "lead": "The site will leave the execution scope. This is the work still open on it.",
+    "lead_site": "{{code}} will leave the execution scope. This is the work still open on it.",
+    "none": "No open tasks, issues or register records.",
+    "tasks": "open tasks",
+    "issues": "open issues and snags",
+    "note": "For information. Nothing is blocked or unlinked."
+  },
+  "siteIdRestore": {
+    "title": "The Site ID is now used by another site",
+    "body": "An active site already holds {{code}}, so this site cannot come back with the same Site ID.",
+    "option_change": "Change the Site ID of the site being restored, then restore it.",
+    "option_leave": "Or leave it cancelled.",
+    "change_button": "Change Site ID",
+    "ask_admin": "Changing a Site ID needs a System Admin with that permission."
+  },
+  "changeSiteCode": {
+    "title": "Change the Site ID of {{code}}",
+    "new_code": "New Site ID",
+    "note": "The links of the site (tasks, records, documents) stay with it. The change is audited with your reason. A code held only by cancelled sites is allowed.",
+    "saved": "Site ID changed to {{code}}.",
+    "clash": "An active site already holds this Site ID ({{code}}).",
+    "stale": "The site changed meanwhile. Reload and try again.",
+    "invalid": "This Site ID is not valid.",
+    "required": "Enter the new Site ID.",
+    "forbidden": "You cannot change a Site ID."
   },
   "timing": {
     "late": "+{{count}} wd late",
