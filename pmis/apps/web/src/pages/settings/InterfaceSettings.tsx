@@ -175,6 +175,7 @@ export function InterfaceSettings() {
           <input type="number" min={2} max={500} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="ui-triage-bulk-confirm" value={v.triage?.bulk_confirm ?? 20} onChange={(e) => set('triage', { ...v.triage, bulk_confirm: Math.min(500, Math.max(2, Number(e.target.value) || 20)) })} />
         </label>
         <FieldErr errs={errs} path="/sections/triage" />
+      </section>
       <section className="card space-y-3 p-4" data-testid="ui-gadgets">
         <div>
           <h2 className="font-bold">{t('ui.gadgets_title')}</h2>
