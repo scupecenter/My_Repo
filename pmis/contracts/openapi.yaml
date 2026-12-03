@@ -8,7 +8,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
-    - 0.15.2447 (2026-12-04): the files and the links of a record say when they may be cut. Additive. `RecordFileList` and `RecordLinkList` gain `truncated` (boolean): true when 500 rows came back, the most the database reads. No path, rule or other schema change.
+    - 0.15.2448 (2026-12-04): the files and the links of a record say when they may be cut. Additive. `RecordFileList` and `RecordLinkList` gain `truncated` (boolean): true when 500 rows came back, the most the database reads. No path, rule or other schema change.
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
@@ -36283,7 +36283,7 @@ components:
         id: {type: string, format: uuid}
         items: {type: array, items: {$ref: '#/components/schemas/RecordLink'}}
         hidden: {type: integer}
-        truncated: {type: boolean, description: '0.15.2447. True when the record has 500 or more rows and the answer may be cut at 500.'}
+        truncated: {type: boolean, description: '0.15.2448. True when the record has 500 or more rows and the answer may be cut at 500.'}
     FileSource:
       type: object
       required: [source, name_en, name_ar, owner_kind, module_key, is_active, sort_order, version]
@@ -36329,7 +36329,7 @@ components:
         id: {type: string, format: uuid}
         items: {type: array, items: {$ref: '#/components/schemas/RecordFile'}}
         hidden: {type: integer}
-        truncated: {type: boolean, description: '0.15.2447. True when the record has 500 or more rows and the answer may be cut at 500.'}
+        truncated: {type: boolean, description: '0.15.2448. True when the record has 500 or more rows and the answer may be cut at 500.'}
     SnapshotSchedule:
       description: '0.15.430. The setting dashboard.snapshot_weekday (default 4, Thursday).'
       allOf:

@@ -27130,7 +27130,7 @@ export interface components {
             id: string;
             items: components["schemas"]["RecordLink"][];
             hidden: number;
-            /** @description 0.15.2447. True when the record has 500 or more rows and the answer may be cut at 500. */
+            /** @description 0.15.2448. True when the record has 500 or more rows and the answer may be cut at 500. */
             truncated?: boolean;
         };
         FileSource: {
@@ -27171,7 +27171,7 @@ export interface components {
             id: string;
             items: components["schemas"]["RecordFile"][];
             hidden: number;
-            /** @description 0.15.2447. True when the record has 500 or more rows and the answer may be cut at 500. */
+            /** @description 0.15.2448. True when the record has 500 or more rows and the answer may be cut at 500. */
             truncated?: boolean;
         };
         /** @description 0.15.430. The setting dashboard.snapshot_weekday (default 4, Thursday). */

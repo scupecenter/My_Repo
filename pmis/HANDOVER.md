@@ -312,4 +312,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 
 - 2026-12-03 (ci: API and Web job timeout 60 minutes (s13n)): CI config only: timeout-minutes raised from 45 to 60 on the API and Web jobs in .github/workflows/ci.yml (the s13n row).
 
-- 2026-12-04 (record files and links say when they are cut, no migration, contract 0.15.2447): `GET /files` and `GET /record-links` answer `truncated: true` when 500 rows came back (the most the database reads); `components/CutListNote.tsx` is the note for the panels that show them. Test `CutListNote.test.tsx`; the API services are thin, covered in CI. No new table, grant or permission.
+- 2026-12-04 (record files and links say when they are cut, no migration, contract 0.15.2448): `GET /files` and `GET /record-links` answer `truncated: true` when 500 rows came back (the most the database reads); `components/CutListNote.tsx` is the note for the panels that show them. Test `CutListNote.test.tsx`; the API services are thin, covered in CI. No new table, grant or permission.
