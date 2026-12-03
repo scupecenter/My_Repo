@@ -7777,7 +7777,7 @@ export interface paths {
         put?: never;
         /**
          * Put the files of a completed reset back from its quarantine
-         * @description Migration 2781 (quarantine with restore). A System Admin acting without delegation, a reason and a step-up, while the request is `completed` and has a quarantine directory (409 `invalid_transition` otherwise, 409 `reset_running` while a reset runs). Each file the reset moved goes back to its own place; a file is never replaced (a key that exists in the store is refused and stays in the quarantine) and never deleted. The claim and the outcome counts are audited (`data_reset_files_restore_begin`, `data_reset_files_restored`). The database rows are not touched here; they come back from the archive (template upload) or the backup.
+         * @description Migration 2804 (quarantine with restore). A System Admin acting without delegation, a reason and a step-up, while the request is `completed` and has a quarantine directory (409 `invalid_transition` otherwise, 409 `reset_running` while a reset runs). Each file the reset moved goes back to its own place; a file is never replaced (a key that exists in the store is refused and stays in the quarantine) and never deleted. The claim and the outcome counts are audited (`data_reset_files_restore_begin`, `data_reset_files_restored`). The database rows are not touched here; they come back from the archive (template upload) or the backup.
          */
         post: operations["restoreDataResetFiles"];
         delete?: never;

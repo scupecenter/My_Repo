@@ -230,7 +230,7 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
   }
 
   /**
-   * Quarantine with restore (migration 2781): puts the files of a completed reset back from its quarantine. A System Admin, reason and step-up; the database
+   * Quarantine with restore (migration 2804): puts the files of a completed reset back from its quarantine. A System Admin, reason and step-up; the database
    * door audits it, the move never replaces a file and never deletes. Answers the counts; the database rows come back from the archive or the backup.
    */
   async restoreFiles(auth: AuthContext, rawId: string, raw: unknown): Promise<Json> {
