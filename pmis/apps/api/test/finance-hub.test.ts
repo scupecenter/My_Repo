@@ -55,6 +55,17 @@ describe('Finance hub', () => {
     const sum = await admin.api.call('get', '/finance-hub/summary');
     expect(sum.status).toBe(200);
     expect(sum.body.cost.packages.find((x: { package: string }) => x.package === 'Civil')).toMatchObject({ budget: 1000, baseline: 0, invoiced: 0, forecast: 0 });
+    // 1020: the aging bounds are a list of 2 to 6 ascending bounds
+    const four = await admin.api.call('put', '/settings/ui-features', { sections: { finance_hub: { ...HUB, aging_days: [10, 30, 60, 120] } }, reason: 'Four aging bounds' }, { 'If-Match': String(ok.headers.etag) });
+    expect(four.status).toBe(200);
+    expect(four.body.sections.finance_hub.aging_days).toEqual([10, 30, 60, 120]);
+    for (const bad of [[30], [1, 2, 3, 4, 5, 6, 7], [30, 30, 60], [60, 30, 90]]) {
+      const r = await admin.api.call('put', '/settings/ui-features', { sections: { finance_hub: { ...HUB, aging_days: bad } }, reason: 'Bad aging bounds' }, { 'If-Match': String(four.headers.etag) });
+      expect(r.status).toBe(422);
+    }
+    const back = await admin.api.call('put', '/settings/ui-features', { sections: { finance_hub: HUB }, reason: 'Back to two bounds' }, { 'If-Match': String((await admin.api.call('get', '/settings/ui-features')).headers.etag) });
+    expect(back.status).toBe(200);
+    expect((await putUiFeatures(plain, { sections: { finance_hub: HUB }, reason: 'No' })).status).toBe(403);
   });
 
   it('summary: a caller without a finance module gets null cards; the admin gets real counts under the threshold', async () => {
