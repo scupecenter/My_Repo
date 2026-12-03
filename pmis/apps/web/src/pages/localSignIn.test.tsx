@@ -478,6 +478,7 @@ describe('hybrid mode list', () => {
       'PUT /settings/warranty-default-months', 'GET /warranty-dlp/default-months', 'GET /settings/dashboard/curve-source',
       'PUT /settings/dashboard/curve-source', 'GET /dashboard/progress-curve', 'GET /settings/dashboard/forecast-method',
       'PUT /settings/dashboard/forecast-method', 'GET /settings/dashboard/health-bands', 'PUT /settings/dashboard/health-bands',
+      'GET /dashboard/flow', 'GET /settings/dashboard/flow', 'PUT /settings/dashboard/flow',
       'GET /settings/change-log', 'GET /settings/goals', 'PUT /settings/goals',
       'GET /goals/progress', 'GET /settings/pm-schedules', 'PUT /settings/pm-schedules',
       'POST /pm-schedules/:id/generate', 'GET /dashboard/extras', 'GET /dashboard/issues-trend',
