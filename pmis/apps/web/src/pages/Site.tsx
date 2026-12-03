@@ -94,7 +94,7 @@ export function Site() {
   const setPhase = (x: SitePhase | null) => setSp((p) => { const n = new URLSearchParams(p); n.delete('stage'); n.delete('stream'); n.delete('view'); if (x) n.set(x.stream || x.placeholder ? 'stream' : 'view', x.code); return n; }, { replace: true });
   const region = regions.data?.find((r) => r.id === s?.region_id);
   const cp = s?.cluster_progress;
-  if (site.isError) return <p role="alert" data-testid="site-error" className="text-lateInk">{t('site.not_found')}</p>;
+  if (site.isError) return <p role="alert" data-testid="site-error" className="text-lateInk">{t('site.not_found')} <button type="button" className="btn ms-2" data-testid="site-error-retry" onClick={() => void site.refetch()}>{t('states.retry')}</button></p>;
   const stages = (grid.data?.stages ?? []).filter((x) => !stage || x.code === stage);
   // the stream summary shows for the selected phase when that phase is a stream
   const st = phase?.stream ? statusOf(s?.streams, phase.code) : undefined;
