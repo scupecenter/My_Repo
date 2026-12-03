@@ -35,6 +35,10 @@ function BudgetCard() {
     { id: 'paid', label: t('fhub.budget_paid'), w: 120, cell: (l) => <span className="block text-end tnum">{fmtAmount(l.paid, i18n.language)}</span>, text: (l) => fmtAmount(l.paid, i18n.language) },
     { id: 'variance', label: t('fhub.budget_variance'), w: 120, cell: (l) => <span className={`block text-end tnum ${l.over ? 'font-bold text-lateInk' : ''}`} data-testid={`fh-budget-var-${l.scope}-${l.ref}`}>{fmtAmount(l.variance, i18n.language)}</span>, text: (l) => fmtAmount(l.variance, i18n.language) },
     { id: 'used', label: t('fhub.budget_used'), w: 90, cell: (l) => <span className={`block text-end tnum ${l.over ? 'font-bold text-lateInk' : ''}`}>{l.used_pct == null ? '—' : `${l.used_pct}%`}</span>, text: (l) => (l.used_pct == null ? '' : `${l.used_pct}%`) },
+    { id: 'progress', label: t('fhub.ev_progress'), w: 90, cell: (l) => <span className="block text-end tnum">{l.progress_pct == null ? '—' : `${l.progress_pct}%`}</span>, text: (l) => (l.progress_pct == null ? '' : `${l.progress_pct}%`) },
+    { id: 'ev', label: t('fhub.ev_ev'), w: 110, cell: (l) => <span className="block text-end tnum">{l.ev == null ? '—' : fmtAmount(l.ev, i18n.language)}</span>, text: (l) => (l.ev == null ? '' : fmtAmount(l.ev, i18n.language)) },
+    { id: 'cpi', label: t('fhub.ev_cpi'), w: 80, cell: (l) => <span className={`block text-end tnum ${l.cpi != null && l.cpi < 1 ? 'font-bold text-lateInk' : ''}`} data-testid={`fh-budget-cpi-${l.scope}-${l.ref}`}>{l.cpi == null ? '—' : l.cpi.toFixed(2)}</span>, text: (l) => (l.cpi == null ? '' : l.cpi.toFixed(2)) },
+    { id: 'eac', label: t('fhub.ev_eac'), w: 110, cell: (l) => <span className={`block text-end tnum ${l.eac != null && l.eac > l.planned ? 'font-bold text-lateInk' : ''}`} data-testid={`fh-budget-eac-${l.scope}-${l.ref}`}>{l.eac == null ? '—' : fmtAmount(l.eac, i18n.language)}</span>, text: (l) => (l.eac == null ? '' : fmtAmount(l.eac, i18n.language)) },
   ];
   return (
     <section className="card flex flex-col gap-2 p-4 md:col-span-2" data-testid="fh-card-budget" aria-labelledby="fh-c-budget">
