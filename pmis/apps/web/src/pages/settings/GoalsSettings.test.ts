@@ -17,4 +17,11 @@ describe('goals i18n', () => {
     const k = (o: unknown) => Object.keys((o as Record<string, Record<string, string>>).goals).sort();
     expect(k(ar)).toEqual(k(en));
   });
+
+  it('DAY1-44: the automatic target has its auto label, its two hover hints and the no_sites status in both languages', () => {
+    for (const key of ['target_auto', 'target_hint', 'target_derived_hint', 'target_manual_hint', 'status_no_sites']) {
+      expect((en.goals as Record<string, string>)[key], `en ${key}`).toBeTruthy();
+      expect((ar.goals as Record<string, string>)[key], `ar ${key}`).toBeTruthy();
+    }
+  });
 });

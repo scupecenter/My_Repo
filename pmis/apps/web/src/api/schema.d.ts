@@ -26437,7 +26437,8 @@ export interface components {
             region_id?: number | null;
             /** @enum {string} */
             period: "month" | "quarter" | "year";
-            target: number;
+            /** @description 0.15.1990 (DAY1-44). The exceptional manual target, in force only while the target policy manual_override is on; null or absent = the target is derived automatically from the sites in scope. */
+            target?: number | null;
             active?: boolean;
         };
         GoalsInput: {
@@ -26479,12 +26480,18 @@ export interface components {
             period_start: string;
             /** Format: date */
             period_end: string;
+            /** @description The target in force: the derived one, or the typed one while the manual override is on (0.15.1990). */
             target: number;
+            /** @description 0.15.1990 (DAY1-44). The automatic target: the sites in the scope of the goal (active, not cancelled, in the region or in all), counted as the caller. */
+            derived_target: number;
+            /** @description 0.15.1990: which target is in force. */
+            target_source: "derived" | "manual";
             actual: number;
-            percent: number;
+            /** @description Null when the target in force is zero (a scope without sites). */
+            percent: number | null;
             expected_percent: number;
             /** @enum {string} */
-            status: "achieved" | "on_track" | "at_risk" | "behind";
+            status: "achieved" | "on_track" | "at_risk" | "behind" | "no_sites";
         };
         DashboardSettingsInput: {
             targets: {

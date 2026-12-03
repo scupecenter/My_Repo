@@ -26,9 +26,11 @@ export function goalId(name: string, taken: string[]): string {
 }
 
 /**
- * Settings, Screens, Goals (contract 0.15.160): each goal counts the sites that reach a milestone task (in a region, or in all) during the current month,
- * quarter or year. The progress is counted by the system and shown in the Dashboard card Goals; nobody types it. Needs admin.settings edit and a reason.
- * The fixed targets of Settings, Screens, Dashboard (sites per batch, monthly On-Air) stay there and keep feeding the On-Air counter.
+ * Settings, Screens, Goals (contract 0.15.160; 0.15.1990 for the automatic target, DAY1-44): each goal counts the sites that reach a milestone task
+ * (in a region, or in all) during the current month, quarter or year. The progress is counted by the system and shown in the Dashboard card Goals;
+ * nobody types it. The target number is derived from the sites in the scope of the goal; a typed number is the exceptional manual override and counts
+ * only while Settings > Dashboard target policy has the manual override on (off by default, a written reason, audited). Needs admin.settings edit and
+ * a reason. The fixed targets of Settings, Screens, Dashboard (sites per batch, monthly On-Air) stay there and keep feeding the On-Air counter.
  */
 export function GoalsSettings() {
   const { t, i18n } = useTranslation();
@@ -58,12 +60,13 @@ export function GoalsSettings() {
         metric: s.catalogue.metrics.find((m) => m.code === "MS6")?.code ?? s.catalogue.metrics[0]?.code ?? "",
         region_id: null,
         period: "month",
-        target: 1,
+        target: null,
         active: true,
       },
     ]);
+  // 0.15.1990 (DAY1-44): the target may stay empty (derived from the sites in scope); a typed one is the exceptional manual override.
   const invalid = rows.some(
-    (g) => g.name_en.trim() === "" || !Number.isInteger(g.target) || g.target < 1 || g.target > 100000,
+    (g) => g.name_en.trim() === "" || (g.target != null && (!Number.isInteger(g.target) || g.target < 1 || g.target > 100000)),
   );
   return (
     <section className="card space-y-4 p-4" data-testid="page-goals-settings">
@@ -129,7 +132,7 @@ export function GoalsSettings() {
                   </select>
                 </td>
                 <td className="px-2 text-end">
-                  <input type="number" min={1} max={100000} className="input w-24" aria-label={t("goals.target")} data-testid={`goal-target-${g.id}`} value={Number.isFinite(g.target) ? g.target : ""} onChange={(e) => change(i, { target: e.target.value === "" ? NaN : Number(e.target.value) })} />
+                  <input type="number" min={1} max={100000} className="input w-24" aria-label={t("goals.target")} title={t("goals.target_hint")} placeholder={t("goals.target_auto")} data-testid={`goal-target-${g.id}`} value={g.target ?? ""} onChange={(e) => change(i, { target: e.target.value === "" ? null : Number(e.target.value) })} />
                 </td>
                 <td className="px-2 text-center">
                   <input type="checkbox" aria-label={t("goals.active")} data-testid={`goal-active-${g.id}`} checked={g.active ?? true} onChange={(e) => change(i, { active: e.target.checked })} />

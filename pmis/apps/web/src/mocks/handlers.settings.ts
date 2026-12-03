@@ -590,12 +590,17 @@ const GOALS_CATALOGUE = {
   regions: [{ id: 1, code: 'R1', name_en: 'Region 1', name_ar: 'منطقة 1' }, { id: 5, code: 'R5', name_en: 'Region 5', name_ar: 'منطقة 5' }],
   periods: ['month', 'quarter', 'year'],
 };
-type MockGoal = { id: string; name_en: string; name_ar?: string | null; metric: string; region_id?: number | null; period: 'month' | 'quarter' | 'year'; target: number; active?: boolean };
+type MockGoal = { id: string; name_en: string; name_ar?: string | null; metric: string; region_id?: number | null; period: 'month' | 'quarter' | 'year'; target?: number | null; active?: boolean };
 let goalsState = { version: 0, goals: [] as MockGoal[], updated_at: null as string | null, updated_by: null as null | { id: string; display_name: string } };
 const goalsView = () => ({ ...goalsState, catalogue: GOALS_CATALOGUE });
 const goalsProgress = () => goalsState.goals.filter((g) => g.active !== false).map((g) => {
-  const actual = Math.min(g.target, 3), percent = Math.round((1000 * actual) / g.target) / 10;
-  return { id: g.id, name_en: g.name_en, name_ar: g.name_ar ?? null, metric: g.metric, region_id: g.region_id ?? null, period: g.period, period_start: '2026-11-01', period_end: '2026-11-30', target: g.target, actual, percent, expected_percent: 90, status: (percent >= 100 ? 'achieved' : percent >= 90 ? 'on_track' : percent >= 75 ? 'at_risk' : 'behind') as 'achieved' | 'on_track' | 'at_risk' | 'behind' };
+  // 0.15.1990 (DAY1-44): the demo derivation stands in for the sites in scope; a typed target counts only while the target policy override is on.
+  const derived_target = 12;
+  const manual = targetPolicy.manual_override && typeof g.target === 'number';
+  const target = manual ? (g.target as number) : derived_target;
+  const actual = Math.min(target, 3), percent = target > 0 ? Math.round((1000 * actual) / target) / 10 : null;
+  const status = target <= 0 ? 'no_sites' : (percent ?? 0) >= 100 ? 'achieved' : (percent ?? 0) >= 90 ? 'on_track' : (percent ?? 0) >= 75 ? 'at_risk' : 'behind';
+  return { id: g.id, name_en: g.name_en, name_ar: g.name_ar ?? null, metric: g.metric, region_id: g.region_id ?? null, period: g.period, period_start: '2026-11-01', period_end: '2026-11-30', target, derived_target, target_source: (manual ? 'manual' : 'derived') as 'derived' | 'manual', actual, percent, expected_percent: 90, status: status as 'achieved' | 'on_track' | 'at_risk' | 'behind' | 'no_sites' };
 });
 
 /** GET /settings/sla-tasks and PUT /settings/sla-tasks/:task/no-sla (contract 0.15.85): demo tasks, one per status, one in the open draft. */

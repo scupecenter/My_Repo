@@ -10,11 +10,14 @@ const TONE: Record<GoalProgress["status"], string> = {
   on_track: "bg-doneBg text-doneInk",
   at_risk: "bg-waitBg text-waitInk",
   behind: "bg-lateBg text-lateInk",
+  no_sites: "bg-waitBg text-waitInk",
 };
 
 /**
- * Dashboard card "Goals" (contract 0.15.160): every active goal with its automatic progress, the share of the period that has passed (the tick) and a
- * status. Each goal links to the sites list it counts (region filter), and the card links to Settings, Screens, Goals for an administrator.
+ * Dashboard card "Goals" (contract 0.15.160; 0.15.1990 for the automatic target, DAY1-44): every active goal with its automatic progress, the share of
+ * the period that has passed (the tick) and a status. The target is derived from the sites in the scope of the goal unless the exceptional manual
+ * override of the target policy is on (target_source says which; the number carries a hover hint). Each goal links to the sites list it counts
+ * (region filter), and the card links to Settings, Screens, Goals for an administrator.
  */
 export function GoalsPanel() {
   const { t, i18n } = useTranslation();
@@ -56,7 +59,7 @@ export function GoalsPanel() {
       ) : (
         <ul className="grid gap-3 md:grid-cols-2">
           {goals.map((g) => {
-            const shown = Math.min(100, g.percent);
+            const shown = Math.min(100, g.percent ?? 0);
             return (
               <li
                 key={g.id}
@@ -97,7 +100,11 @@ export function GoalsPanel() {
                 </div>
                 <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-sm">
                   <span className="tnum">
-                    <b>{g.actual}</b> / {g.target} ({g.percent}%)
+                    <b>{g.actual}</b> /{" "}
+                    <span title={g.target_source === "derived" ? t("goals.target_derived_hint") : t("goals.target_manual_hint")} data-testid={`dash-goal-${g.id}-target`}>
+                      {g.target}
+                    </span>{" "}
+                    ({g.percent ?? "—"}%)
                   </span>
                   <Link
                     className="text-accent hover:underline"

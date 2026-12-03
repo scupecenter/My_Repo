@@ -10455,7 +10455,12 @@
     "active": "Active",
     "remove": "Remove goal",
     "add": "Add goal",
-    "save_title": "Save the goals"
+    "save_title": "Save the goals",
+    "target_auto": "Auto",
+    "target_hint": "Empty = automatic: the target is the number of sites in the scope of the goal. A typed number is the exceptional manual override and counts only while the target policy manual override is on (Settings > Dashboard).",
+    "status_no_sites": "No sites in scope",
+    "target_derived_hint": "Automatic target: the sites in the scope of the goal.",
+    "target_manual_hint": "Manual override: the target policy of Settings > Dashboard allows a typed number."
   },
   "passkeys": {
     "title": "Passkeys",

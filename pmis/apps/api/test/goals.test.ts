@@ -6,8 +6,10 @@ import { team, type Team } from "./reg-helpers";
 import { plainAdmin } from "./wf-helpers";
 
 /**
- * Goals with automatic progress (contract 0.15.160, migration 0260). Reads need dashboard.view; the write needs admin.settings edit for all regions,
- * a reason and If-Match, and is audited. The database checks the rules again (known milestone task, known region, period, whole target, unique id).
+ * Goals with automatic progress (contract 0.15.160, migration 0260; 0.15.1990 / migration 1990 for the automatic target, DAY1-44). Reads need
+ * dashboard.view; the write needs admin.settings edit for all regions, a reason and If-Match, and is audited. The database checks the rules again
+ * (known milestone task, known region, period, whole target when one is typed, unique id). The target is derived from the sites in scope unless the
+ * target policy manual override is on; a goal may leave the target empty.
  */
 let app: NestExpressApplication;
 let db: PgClient;
@@ -83,12 +85,27 @@ describe("goals (contract 0.15.160)", () => {
     expect(pr.status).toBe(200);
     expect(pr.body.goals).toHaveLength(1);
     const p = pr.body.goals[0];
-    expect(p).toMatchObject({ id: "on-air-month", metric: "MS6", period: "month", target: 10 });
+    // DAY1-44: the override is off by default, so the typed 10 stays in the goal but the target in force is derived from the sites in scope
+    const sitesInScope = await db.query("SELECT count(*)::int AS n FROM sites WHERE is_active AND overall_status <> 'cancelled'");
+    expect(p).toMatchObject({ id: "on-air-month", metric: "MS6", period: "month", target: sitesInScope.rows[0].n, derived_target: sitesInScope.rows[0].n, target_source: "derived" });
     // the count is the same as a direct count of sites with an approved MS6 task this month (other suites may have seeded some)
     const direct = await db.query("SELECT count(DISTINCT s.id)::int AS n FROM task_instances ti JOIN task_definitions td ON td.id = ti.task_def_id JOIN sites s ON s.id = ti.site_id WHERE td.code = 'MS6' AND ti.state::text = 'approved' AND ti.actual_date >= date_trunc('month', cal_today())::date AND ti.actual_date <= cal_today() AND s.is_active AND s.overall_status <> 'cancelled'");
     expect(p.actual).toBe(direct.rows[0].n);
-    expect(p.percent).toBe(Math.round((1000 * direct.rows[0].n) / 10) / 10);
+    expect(p.percent).toBe(Math.round((1000 * direct.rows[0].n) / sitesInScope.rows[0].n) / 10);
     expect(p.period_start <= p.period_end).toBe(true);
     expect(["behind", "at_risk", "on_track"]).toContain(p.status);
+
+    // DAY1-44: a goal may leave the target empty (fully automatic)
+    const auto = await admin.api.call("put", "/settings/goals", body([goal({ target: null })]), { "If-Match": ok.headers.etag as string });
+    expect(auto.status, JSON.stringify(auto.body)).toBe(200);
+    // DAY1-44: with the manual override on (the door of 0524), the typed number is the target in force
+    await db.query(`UPDATE settings SET value = jsonb_set(coalesce(value, '{}'::jsonb), '{manual_override}', 'true'::jsonb) WHERE key = 'dashboard.target_policy'`);
+    const pr2 = await admin.api.call("get", "/goals/progress");
+    const p2 = pr2.body.goals[0];
+    expect(p2).toMatchObject({ target: 10, target_source: "manual", derived_target: sitesInScope.rows[0].n });
+    expect(p2.percent).toBe(Math.round((1000 * direct.rows[0].n) / 10) / 10);
+    await db.query(`UPDATE settings SET value = jsonb_set(coalesce(value, '{}'::jsonb), '{manual_override}', 'false'::jsonb) WHERE key = 'dashboard.target_policy'`);
+    const pr3 = await admin.api.call("get", "/goals/progress");
+    expect(pr3.body.goals[0]).toMatchObject({ target: sitesInScope.rows[0].n, target_source: "derived" });
   });
 });
