@@ -3994,9 +3994,7 @@
     "reset": "Reset view"
   },
   "dash": {
-<<<<<<< HEAD
     "registerCard": {"approved": "approved", "inProgress": "{{count}} in the approval path", "na": "Not available for your regions or rights."},
-=======
     "kpis": {
       "title": "KPI per discipline",
       "hint": "Sites that reached the last stage of each stream",
@@ -4031,7 +4029,6 @@
     "na_hint": "Not available: there is no data for this figure. This is not 0.",
     "empty_filtered": "No sites match the filters of this view.",
     "no_access": "No access to this.",
->>>>>>> origin/build/final-s1-register-gate
     "card_tools": {"note": "Card note", "pdf": "Print this card as PDF", "note_hint": "Kept in this browser, shown on this card's PDF. Up to {{max}} characters. Empty removes it.", "drill": "Click a part of the chart to open the matching sites"},
     "print_as_of": "As of",
     "print_region": "Region",
