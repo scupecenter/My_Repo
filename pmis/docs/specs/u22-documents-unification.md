@@ -34,3 +34,6 @@ No permission or RLS rule changes in this plan: slot access keeps its present ri
 
 ## Not changed by this PR
 Everything. It adds this file, a changelog fragment and one HANDOVER line.
+
+## Build status of the later steps (read 2026-12-03)
+Steps 2 and 3 (company documents, generated forms; migrations 4034 and 4035) and steps 4 and 5 (snag photos, media gallery; migrations 4480 and 4481) are built on their own branches (`feat/u22-company-document-slots`, `feat/u22-snag-photos-slots`), each behind a read switch. This file stays the spec of step 1; it changes no code. U-17 step 7 (migration 4840) leaves snag photos in `snag_photos` and reads them through a view: it does not conflict with step 4, which maps the same photos to slots.
