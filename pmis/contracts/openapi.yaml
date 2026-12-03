@@ -506,6 +506,8 @@ security:
   - cookieAuth: []
     csrfHeader: []
 tags:
+  - name: reports
+    description: "Report Center: the ready report library and a run of one report (0.15.598)."
   - name: messages
     description: "Threads between an employee and their direct manager; a System Admin may write to anyone (ADR 0013)."
   - name: announcements
@@ -26072,7 +26074,6 @@ components:
                     name: {type: string}
                     company: {type: string}
                     status: {type: string, enum: [queued, skipped, failed]}
-                    error: {type: string, nullable: true}
                     error: {type: [string, 'null']}
     ReportScheduleInput:
       type: object
@@ -26111,7 +26112,6 @@ components:
         params: {type: object, additionalProperties: true}
         recipients: {type: array, items: {type: string, format: uuid}}
         contact_ids: {type: array, items: {type: string, format: uuid}}
-        note: {type: string, nullable: true}
         note: {type: [string, 'null']}
         cadence: {type: string, enum: [daily, weekly, monthly]}
         weekday: {type: [integer, 'null']}
@@ -26121,6 +26121,9 @@ components:
         last_run_at: {type: [string, 'null'], format: date-time}
         last_error: {type: [string, 'null']}
         last_delivery_id: {type: [string, 'null'], format: uuid}
+        alert: {$ref: '#/components/schemas/ReportAlert'}
+        last_alert_hit: {type: [boolean, 'null']}
+        last_alert_value: {type: [number, 'null']}
         next_due_at: {type: string, format: date-time}
     ReportDesignOptions:
       type: object
