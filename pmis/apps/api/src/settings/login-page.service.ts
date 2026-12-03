@@ -9,6 +9,7 @@ import { parseIfMatch } from '../common/etag';
 import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { limit as opsLimit } from '../ops/ops-limits';
 
 /** The system version shown to signed-in users (the post-login splash and the settings screen). Keep in sync with contracts/openapi.yaml info.version. */
 export const SYSTEM_VERSION = '0.15.97';
@@ -60,7 +61,6 @@ export type SupportLink = z.infer<typeof supportLink>;
 
 /** A background image slot (1 to 6) of the sign-in page, kept in the identity image store as login_bg_N. */
 export interface LoginBgSlot { slot: number; version: number; mime: string; enabled: boolean }
-const BG_MAX_BYTES = 262144;
 
 export interface LoginPageDto {
   announcement_en: string;
@@ -184,7 +184,8 @@ export class LoginPageService {
   async putBackground(auth: AuthContext, ifMatch: string | undefined, slot: number, file: { mimetype: string; buffer: Buffer } | undefined, reason: unknown): Promise<LoginPageDto> {
     this.checkSlot(slot);
     if (!file || !file.buffer?.length) throw problems.validation([{ path: '/file', code: 'required', message: 'Choose an image file.' }]);
-    if (file.buffer.length > BG_MAX_BYTES) throw problems.validation([{ path: '/file', code: 'invalid', message: 'The image must be 256 KiB at most.' }]);
+    const maxKb = opsLimit('branding.image_max_kb');
+    if (file.buffer.length > maxKb * 1024) throw problems.validation([{ path: '/file', code: 'invalid', message: `The image must be ${maxKb} KiB at most.` }]);
     const r = z.string().trim().min(3).max(1000).safeParse(reason);
     if (!r.success) throw problems.validation([{ path: '/reason', code: 'invalid', message: 'A reason of 3+ characters is required.' }]);
     await this.access.requireAdmin('settings', 'edit');
