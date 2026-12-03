@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tansta
 import { api, ApiError, downloadFile, type RequestOptions } from './client';
 import type { LoginPageInput, CapacityPlan, CapacityPlanSettings, OpsLimits, TrainingMode, PasskeyItem, PasskeySetting, MyPasskeys, AlertRuleInput, AlertRuleSaved, AlertRulesResponse, IssueStoppedRowList, IssueTaskMapItem, IssueTaskMapList, ActiveSession, ActOnBehalfRequest, DownloadLocks, UiAsset, UiPublicIdentity, Calendar, CalendarConfirmation, MailNotificationKinds, ImportsSettings, ContractorPerformanceReport, ContractorPerformanceThresholds, DashboardFinanceReaders, ContractorPerformanceSettings, NavLayoutSetting, UiIdentity, UiBrand, LoginPage, SecurityLocks, SupportAccessSetting, GuestAccessSetting, Guest, Delegation, LoginPagePublic, NavLayoutT, ContractorRules, ContractorRulesInput, GecolHlcCounts, ContractorsCompletenessReport, TeamScopeMismatchReport, DeletedUser, PurgedUser, DlpSettings, DlpVersion, DlpVersionInput, Holiday, HolidayChangeResult, HolidayInput, HolidayPatch, HolidaySummary, IdleTaskAlertSetting, Job, LogIntegrity, LogRetention, LogRetentionInput, NewDeviceCodeSetting, DashboardTargetPolicy, AlertRuleRun, ApiToken, ApiTokenSetting,
 import type { LoginPageInput, OpsLimits, TrainingMode, PasskeyItem, PasskeySetting, MyPasskeys, AlertRuleInput, AlertRuleSaved, AlertRulesResponse, IssueStoppedRowList, IssueTaskMapItem, IssueTaskMapList, ActiveSession, ApiToken, ApiTokenSetting, ActOnBehalfRequest, DownloadLocks, UiAsset, UiPublicIdentity, Calendar, CalendarConfirmation, MailNotificationKinds, ImportsSettings, ContractorPerformanceReport, ContractorPerformanceThresholds, DashboardFinanceReaders, ContractorPerformanceSettings, NavLayoutSetting, UiIdentity, UiBrand, LoginPage, SecurityLocks, SupportAccessSetting, GuestAccessSetting, Guest, Delegation, LoginPagePublic, NavLayoutT, ContractorRules, ContractorRulesInput, GecolHlcCounts, ContractorsCompletenessReport, TeamScopeMismatchReport, DeletedUser, PurgedUser, DlpSettings, DlpVersion, DlpVersionInput, Holiday, HolidayChangeResult, HolidayInput, HolidayPatch, HolidaySummary, IdleTaskAlertSetting, Job, LogIntegrity, LogRetention, LogRetentionInput, NewDeviceCodeSetting, DashboardTargetPolicy, AlertRuleRun,
+import type { LoginPageInput, OpsLimits, TrainingMode, PasskeyItem, PasskeySetting, MyPasskeys, AlertRuleInput, AlertRuleSaved, AlertRulesResponse, IssueStoppedRowList, IssueTaskMapItem, IssueTaskMapList, ActiveSession, ActOnBehalfRequest, DownloadLocks, UiAsset, UiPublicIdentity, Calendar, CalendarConfirmation, MailNotificationKinds, ImportsSettings, ContractorPerformanceReport, ContractorPerformanceThresholds, DashboardFinanceReaders, ContractorPerformanceSettings, NavLayoutSetting, UiIdentity, UiBrand, LoginPage, SecurityLocks, SupportAccessSetting, GuestAccessSetting, Guest, Delegation, LoginPagePublic, NavLayoutT, ContractorRules, ContractorRulesInput, GecolHlcCounts, ContractorsCompletenessReport, TeamScopeMismatchReport, DeletedUser, PurgedUser, DlpSettings, DlpVersion, DlpVersionInput, Holiday, HolidayChangeResult, HolidayInput, HolidayPatch, HolidaySummary, IdleTaskAlertSetting, Job, LogIntegrity, LogRetention, LogRetentionInput, NewDeviceCodeSetting, DashboardTargetPolicy, AlertRuleRun,
   NotificationPolicy, NotificationPolicyInput, NotificationTypeDef, Page, ReassignmentAlert, SecurityLogEntry, SessionRevokeResult, SlaPublishPreview, SlaRuleSet, SlaRuleSetPublishResult, SlaRuleSetSummary, SlaTaskRule, StaffCard, StaffVisibility, StructuralFreeze,
   TaskDefinition, TeamScopeMatch, TeamScopeMatchInput, TransitionResultT, User, UserDetail, WeekendDaysResult, WeightSet, WeightSetCode, WeightSetInput, WeightSetPreview, WeightSetPublishResult, WorkflowVersion, WorkflowVersionSummary,
   AccessExplanation, AccessReview, ViewLogSettings, ViewLog,
@@ -755,27 +756,6 @@ export const useSetDuplicateRowsSettings = () => {
   });
 };
 
-/** Personal API tokens (migration 0890, setting security.api_tokens): read-only tokens on chosen scopes with an end date. The setting is System Admin only; making and ending a token asks a reason and a fresh step-up. */
-export const useApiTokenSetting = () => useQuery({ queryKey: ['api-token-setting'], retry: false, queryFn: () => api.get<ApiTokenSetting>('/settings/api-tokens') });
-export const useSetApiTokenSetting = () => {
-  const qc = useQueryClient();
-  return useMutation<ApiTokenSetting, ApiError, { version: number; enabled: boolean; max_days: number; max_per_user: number; reason: string }>({
-    mutationFn: ({ version, ...body }) => api.put('/settings/api-tokens', { version, body }), onSettled: () => { void refresh(qc, 'api-token-setting'); void refresh(qc, 'api-tokens'); },
-  });
-};
-export const useApiTokens = (all = false) => useQuery({ queryKey: ['api-tokens', all], queryFn: () => api.get<{ enabled: boolean; max_days: number; scopes: string[]; items: ApiToken[] }>(`/me/api-tokens${all ? '?all=1' : ''}`) });
-export const useCreateApiToken = () => {
-  const qc = useQueryClient();
-  return useMutation<{ token: ApiToken; secret: string }, ApiError, { name: string; scopes: string[]; days: number; reason: string }>({
-    mutationFn: (body) => api.post('/me/api-tokens', { body }), onSettled: () => refresh(qc, 'api-tokens'),
-  });
-};
-export const useRevokeApiToken = () => {
-  const qc = useQueryClient();
-  return useMutation<ApiToken, ApiError, { id: string; reason: string }>({
-    mutationFn: ({ id, reason }) => api.post(`/me/api-tokens/${id}/revoke`, { body: { reason } }), onSettled: () => refresh(qc, 'api-tokens'),
-  });
-};
 /** GET /settings/start-checklist (0.15.660): the standard set-up items of a new project, computed from live state. */
 export interface StartChecklist { done: number; total: number; items: { key: string; done: boolean; count: number; link: string }[] }
 export const useStartChecklist = () => useQuery({ queryKey: ['startChecklist'], retry: false, queryFn: () => api.get<StartChecklist>('/settings/start-checklist') });

@@ -617,12 +617,6 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.193 (migration 0293; apps/api: security): the download lock categories (Settings, Security, Lock keys).
   ['get', '/settings/download-locks'],
   ['put', '/settings/download-locks'],
-  // Contract 0.15.731 (migration 0890; apps/api: security): personal API tokens (Settings, Security, API tokens).
-  ['get', '/settings/api-tokens'],
-  ['put', '/settings/api-tokens'],
-  ['get', '/me/api-tokens'],
-  ['post', '/me/api-tokens'],
-  ['post', '/me/api-tokens/:id/revoke'],
   // Contract 0.15.191 (migration 0291; apps/api: security): support access (Settings, Security, Support access).
   ['get', '/settings/support-access'],
   ['put', '/settings/support-access'],

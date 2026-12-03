@@ -69,11 +69,11 @@ export function contextFromRequest(req: Request, auth?: AuthContext, stepup?: bo
     ip,
     userAgent: ua ? ua.slice(0, UA_MAX) : null,
     requestId: req.id ?? null,
-    sessionId: auth && !auth.apiToken ? auth.session.id : null,
-    authMethod: auth && !auth.apiToken ? (auth.session.authMethod === 'm365' ? 'oidc' : auth.session.authMethod) : null,
-    mfa: auth && !auth.apiToken ? auth.session.twoFactor : null,
+    sessionId: auth?.session.id ?? null,
+    authMethod: auth ? (auth.session.authMethod === 'm365' ? 'oidc' : auth.session.authMethod) : null,
+    mfa: auth ? auth.session.twoFactor : null,
     stepup: stepup ?? null,
-    via: auth?.apiToken ? 'api' : 'manual',
+    via: 'manual',
   };
 }
 
