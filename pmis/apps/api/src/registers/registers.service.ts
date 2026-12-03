@@ -19,6 +19,7 @@ import { evidenceDot } from '../site-master/site-master.service';
 import { DUPLICATE_WARNED_FIELDS, normaliseNumber } from './duplicate-numbers';
 import { riskBand, riskScore } from '../dashboard/dashboard-extras.rules';
 import { DocumentsService } from '../documents/documents.service';
+import { FinanceControlsService } from '../finance-hub/finance-controls.service';
 import { WorkflowService } from '../workflow/workflow.service';
 import { MatrixAssigneeDto, TaskViewService, UserRefDto, accountStatus, levelCode } from '../workflow/task-view.service';
 
@@ -162,6 +163,7 @@ interface DefRow {
 
 interface FieldRow {
   default_value?: unknown;
+  prefill_from_last?: boolean;
   register_key: string;
   code: string;
   label_en: string;
@@ -212,7 +214,16 @@ export class RegistersService {
     private readonly workflow: WorkflowService,
     private readonly documents: DocumentsService,
     private readonly filters: FilterCatalogService,
+    private readonly finance: FinanceControlsService,
   ) {}
+
+  /** GR-7: an invoice saved as Paid is refused while the payment switch is on and the 3-way match flags its order (the save is rolled back with the request). */
+  private async paymentGuard(key: string, rec: Record<string, unknown>): Promise<void> {
+    if (key !== 'invoices') return;
+    const d = (rec.data ?? {}) as Record<string, unknown>;
+    if (d.invoice_state !== 'Paid') return;
+    await this.finance.assertPaymentAllowed(typeof d.procurement_record_id === 'string' ? d.procurement_record_id : null);
+  }
 
   // ------------------------------------------------------------------ catalogue
   /** The register of the path: it must exist and be enabled (404 otherwise) and the caller must be able to use its module (403). */
@@ -250,10 +261,15 @@ export class RegistersService {
       SELECT register_key, name_en, name_ar, module_key, site_scoped, multiple_per_site, record_types, approval_levels, triage_enabled
       FROM register_definitions WHERE is_active AND enabled ORDER BY sort_order`);
     const items: unknown[] = [];
+    // N-023: the rights of a module are asked once per module, not once per register (the answers do not change inside one call)
+    const granted = new Map<string, boolean>();
+    const regionsOf = new Map<string, number[] | null>();
     for (const d of defs) {
-      if (!(await this.access.hasGrant(auth, d.module_key, 'view'))) continue;
+      if (!granted.has(d.module_key)) granted.set(d.module_key, await this.access.hasGrant(auth, d.module_key, 'view'));
+      if (!granted.get(d.module_key)) continue;
       const fields = await this.fieldsOf(d.register_key);
-      const regs = await this.access.regions(d.module_key, 'view');
+      if (!regionsOf.has(d.module_key)) regionsOf.set(d.module_key, await this.access.regions(d.module_key, 'view'));
+      const regs = regionsOf.get(d.module_key)!;
       // 0042: a register whose scopes have their own Matrix rows (Procurement, scope HLC) tells the caller which scopes they may enter
       const scopes = await this.db.tx.$queryRaw<{ s: string[] | null }[]>(Prisma.sql`SELECT reg_entry_scopes(${d.register_key}::text) AS s`);
       const cnt = await this.db.tx.$queryRaw<{ n: bigint }[]>(Prisma.sql`
@@ -306,7 +322,7 @@ export class RegistersService {
   /** The raw field rows of a register with the catalogues they read (cached for one request). */
   private async fieldRows(key: string): Promise<{ rows: FieldRow[]; cats: Map<string, CatalogueInfo> }> {
     const rows = await this.db.tx.$queryRaw<FieldRow[]>(Prisma.sql`
-      SELECT rf.register_key, rf.code, rf.label_en, rf.label_ar, rf.field_type, rf.required, rf.derived, rf.options, rf.in_list, rf.section, rs.name_ar AS section_ar, rf.list_catalogue, rf.default_value
+      SELECT rf.register_key, rf.code, rf.label_en, rf.label_ar, rf.field_type, rf.required, rf.derived, rf.options, rf.in_list, rf.section, rs.name_ar AS section_ar, rf.list_catalogue, rf.default_value, rf.prefill_from_last
       FROM register_fields rf
       LEFT JOIN register_sections rs ON rs.register_key = rf.register_key AND rs.name_en = rf.section
       WHERE rf.register_key = ${key} AND rf.is_active ORDER BY rf.sort_order, rf.code COLLATE "C"`);
@@ -344,12 +360,14 @@ export class RegistersService {
         type: f.field_type === 'external_team' ? 'text' : f.field_type === 'list_code' ? (multiple ? 'multi_list' : 'list') : f.field_type,
         required: f.required,
         read_only: f.derived,
+        ...(f.field_type === 'text' && (f.options as { format?: string } | null)?.format === 'scan' ? { scan: true } : {}),
         locked: lockedCols.has(f.code),
         in_list: f.in_list,
         is_custom: false,
         ...(f.section ? { section: f.section } : {}),
         ...(f.section_ar ? { section_ar: f.section_ar } : {}),
         ...(f.default_value !== null && f.default_value !== undefined ? { default_value: f.default_value } : {}),
+        ...(f.prefill_from_last ? { prefill_from_last: true } : {}),
         ...(options ? { options } : {}),
         ...(cat ? { list: cat.ref } : {}),
         ...(f.field_type === 'child_list'
@@ -925,7 +943,9 @@ export class RegistersService {
         ${body.custom ? JSON.stringify(body.custom) : null}::jsonb, ${body.external_party_id ?? null}::uuid, false)::text AS r`,
     );
     void def;
-    return this.get(auth, key, id);
+    const made = await this.get(auth, key, id);
+    await this.paymentGuard(key, made);
+    return made;
   }
 
   async update(auth: AuthContext, key: string, id: string, ifMatch: string | undefined, rawBody: unknown): Promise<Record<string, unknown>> {
@@ -937,7 +957,9 @@ export class RegistersService {
       Prisma.sql`SELECT reg_save_record(${key}::text, ${id}::uuid, ${version}::int, NULL::uuid, NULL::text, ${body.data ? JSON.stringify(body.data) : null}::jsonb,
         ${body.custom ? JSON.stringify(body.custom) : null}::jsonb, ${body.external_party_id ?? null}::uuid, ${body.external_party_id === null}::boolean)::text AS r`,
     );
-    return this.get(auth, key, id);
+    const saved = await this.get(auth, key, id);
+    await this.paymentGuard(key, saved);
+    return saved;
   }
 
   async newVersion(auth: AuthContext, key: string, id: string, ifMatch: string | undefined): Promise<Record<string, unknown>> {
