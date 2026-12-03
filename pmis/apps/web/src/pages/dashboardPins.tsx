@@ -39,7 +39,7 @@ function PinRow({ pin }: { pin: HomeViewPin }) {
       <span className="flex-1 truncate">{pin.name}</span>
       {target.endpoint !== null && (
         <span className="tnum text-sm font-semibold" data-testid={`pin-count-${pin.view_id}`}>
-          {count.isLoading ? t("common.loading") : n === undefined ? t("dash.kpi.na") : n}
+          {count.isLoading ? <span role="status" aria-busy="true" aria-label={t("common.loading")} className="inline-block h-4 w-8 motion-shimmer rounded bg-card2 align-middle" /> : n === undefined ? t("dash.kpi.na") : n}
         </span>
       )}
     </>
