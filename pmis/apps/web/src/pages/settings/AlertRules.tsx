@@ -7,6 +7,7 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { QueryFallback } from '@/components/States';
 import { Select } from '@/components/Select';
+import { ChooserSelect } from '@/components/ui';
 import { Switch } from '@/components/ui';
 
 /**
@@ -164,31 +165,26 @@ export function AlertRules() {
           <div className="flex flex-wrap gap-3">
             <label className="text-sm font-semibold">{t('alertRules.code')}
               <input className="input mt-1 font-normal" data-testid="ar-code" value={v.code} disabled={v.id !== null} onChange={(e) => setF({ ...v, code: e.target.value })} /></label>
-            <label className="text-sm font-semibold">{t('alertRules.kind')}
-              <Select className="input mt-1 font-normal" data-testid="ar-kind" value={v.kind} disabled={v.id !== null}
-                onChange={(e) => setF({ ...v, kind: e.target.value, days: e.target.value === 'stuck_site' ? '14' : e.target.value === 'dlp_ending' ? '30' : '7' })}>
-                {catalogue.kinds.map((k) => <option key={k.kind} value={k.kind}>{t(`alertRules.kind_${k.kind}`)}</option>)}
-              </Select></label>
+            <span className="text-sm font-semibold">{t('alertRules.kind')}
+              <span className="mt-1 block"><ChooserSelect testid="ar-kind" label={t('alertRules.kind')} value={v.kind} disabled={v.id !== null} placeholder={t('alertRules.kind')}
+                onChange={(k) => setF({ ...v, kind: k, days: k === 'stuck_site' ? '14' : k === 'dlp_ending' ? '30' : '7' })}
+                options={catalogue.kinds.map((k) => ({ id: k.kind, label: t(`alertRules.kind_${k.kind}`) }))} /></span></span>
             <label className="text-sm font-semibold">{t('alertRules.audience')}
               <Select className="input mt-1 font-normal" data-testid="ar-audience" value={v.audience} onChange={(e) => setF({ ...v, audience: e.target.value })}>
                 <option value="system_admin">{t('alertRules.audience_system_admin')}</option>
                 <option value="module">{t('alertRules.audience_module')}</option>
               </Select></label>
             {v.audience === 'module' && (
-              <label className="text-sm font-semibold">{t('alertRules.module')}
-                <Select className="input mt-1 font-normal" data-testid="ar-module" value={v.module} onChange={(e) => setF({ ...v, module: e.target.value })}>
-                  <option value="">{t('registers.choose')}</option>
-                  {catalogue.modules.map((m) => <option key={m.key} value={m.key}>{m.name_en}</option>)}
-                </Select></label>
+              <span className="text-sm font-semibold">{t('alertRules.module')}
+                <span className="mt-1 block"><ChooserSelect testid="ar-module" label={t('alertRules.module')} value={v.module} onChange={(m) => setF({ ...v, module: m })} placeholder={t('registers.choose')} noneLabel={t('registers.choose')}
+                  options={catalogue.modules.map((m) => ({ id: m.key, label: m.name_en }))} /></span></span>
             )}
           </div>
           {v.kind === 'record_idle' && (
             <div className="flex flex-wrap gap-3">
-              <label className="text-sm font-semibold">{t('alertRules.register')}
-                <Select className="input mt-1 font-normal" data-testid="ar-register" value={v.register_key} onChange={(e) => setF({ ...v, register_key: e.target.value })}>
-                  <option value="">{t('registers.choose')}</option>
-                  {catalogue.registers.map((r) => <option key={r.register_key} value={r.register_key}>{i18n.language === 'ar' && r.name_ar ? r.name_ar : r.name_en}</option>)}
-                </Select></label>
+              <span className="text-sm font-semibold">{t('alertRules.register')}
+                <span className="mt-1 block"><ChooserSelect testid="ar-register" label={t('alertRules.register')} value={v.register_key} onChange={(r) => setF({ ...v, register_key: r })} placeholder={t('registers.choose')} noneLabel={t('registers.choose')}
+                  options={catalogue.registers.map((r) => ({ id: r.register_key, label: i18n.language === 'ar' && r.name_ar ? r.name_ar : r.name_en }))} /></span></span>
               <label className="text-sm font-semibold">{t('alertRules.state')}
                 <input className="input mt-1 w-36 font-normal" data-testid="ar-state" value={v.state} onChange={(e) => setF({ ...v, state: e.target.value })} /></label>
               <label className="text-sm font-semibold">{t('alertRules.days')}
@@ -197,16 +193,12 @@ export function AlertRules() {
           )}
           {v.kind === 'date_approaching' && (
             <div className="flex flex-wrap gap-3">
-              <label className="text-sm font-semibold">{t('alertRules.register')}
-                <Select className="input mt-1 font-normal" data-testid="ar-register" value={v.register_key} onChange={(e) => setF({ ...v, register_key: e.target.value, date_field: '' })}>
-                  <option value="">{t('registers.choose')}</option>
-                  {catalogue.registers.filter((r) => (catalogue.date_fields ?? []).some((d) => d.register_key === r.register_key)).map((r) => <option key={r.register_key} value={r.register_key}>{i18n.language === 'ar' && r.name_ar ? r.name_ar : r.name_en}</option>)}
-                </Select></label>
-              <label className="text-sm font-semibold">{t('alertRules.date_field')}
-                <Select className="input mt-1 font-normal" data-testid="ar-date-field" value={v.date_field} onChange={(e) => setF({ ...v, date_field: e.target.value })}>
-                  <option value="">{t('registers.choose')}</option>
-                  {(catalogue.date_fields ?? []).filter((d) => d.register_key === v.register_key).map((d) => <option key={d.code} value={d.code}>{i18n.language === 'ar' && d.label_ar ? d.label_ar : d.label_en}</option>)}
-                </Select></label>
+              <span className="text-sm font-semibold">{t('alertRules.register')}
+                <span className="mt-1 block"><ChooserSelect testid="ar-register" label={t('alertRules.register')} value={v.register_key} onChange={(r) => setF({ ...v, register_key: r, date_field: '' })} placeholder={t('registers.choose')} noneLabel={t('registers.choose')}
+                  options={catalogue.registers.filter((r) => (catalogue.date_fields ?? []).some((d) => d.register_key === r.register_key)).map((r) => ({ id: r.register_key, label: i18n.language === 'ar' && r.name_ar ? r.name_ar : r.name_en }))} /></span></span>
+              <span className="text-sm font-semibold">{t('alertRules.date_field')}
+                <span className="mt-1 block"><ChooserSelect testid="ar-date-field" label={t('alertRules.date_field')} value={v.date_field} onChange={(d) => setF({ ...v, date_field: d })} placeholder={t('registers.choose')} noneLabel={t('registers.choose')}
+                  options={(catalogue.date_fields ?? []).filter((d) => d.register_key === v.register_key).map((d) => ({ id: d.code, label: i18n.language === 'ar' && d.label_ar ? d.label_ar : d.label_en }))} /></span></span>
               <label className="text-sm font-semibold">{t('alertRules.days_before')}
                 <input type="number" min={0} max={365} className="input mt-1 w-28 font-normal" data-testid="ar-days" value={v.days} onChange={(e) => setF({ ...v, days: e.target.value })} /></label>
             </div>
@@ -227,11 +219,9 @@ export function AlertRules() {
           )}
           {(v.kind === 'link_orphans' || v.kind === 'link_empty' || v.kind === 'link_conflict') && (
             <div className="flex flex-wrap gap-3">
-              <label className="text-sm font-semibold">{t('alertRules.register')}
-                <Select className="input mt-1 font-normal" data-testid="ar-register" value={v.register_key} onChange={(e) => setF({ ...v, register_key: e.target.value, field_code: '' })}>
-                  <option value="">{t('alertRules.any_link')}</option>
-                  {catalogue.registers.map((r) => <option key={r.register_key} value={r.register_key}>{i18n.language === 'ar' && r.name_ar ? r.name_ar : r.name_en}</option>)}
-                </Select></label>
+              <span className="text-sm font-semibold">{t('alertRules.register')}
+                <span className="mt-1 block"><ChooserSelect testid="ar-register" label={t('alertRules.register')} value={v.register_key} onChange={(r) => setF({ ...v, register_key: r, field_code: '' })} placeholder={t('alertRules.any_link')} noneLabel={t('alertRules.any_link')}
+                  options={catalogue.registers.map((r) => ({ id: r.register_key, label: i18n.language === 'ar' && r.name_ar ? r.name_ar : r.name_en }))} /></span></span>
               {v.register_key !== '' && (
                 <label className="text-sm font-semibold">{t('alertRules.field_code')}
                   <input className="input mt-1 w-44 font-normal" dir="ltr" data-testid="ar-field-code" value={v.field_code} onChange={(e) => setF({ ...v, field_code: e.target.value })} /></label>
@@ -257,11 +247,9 @@ export function AlertRules() {
           )}
           {v.kind === 'result_failed' && (
             <div className="flex flex-wrap gap-3">
-              <label className="text-sm font-semibold">{t('alertRules.register')}
-                <select className="input mt-1 font-normal" data-testid="ar-register" value={v.register_key} onChange={(e) => setF({ ...v, register_key: e.target.value })}>
-                  <option value="" />
-                  {catalogue.registers.map((r) => <option key={r.register_key} value={r.register_key}>{i18n.language === 'ar' && r.name_ar ? r.name_ar : r.name_en}</option>)}
-                </select></label>
+              <span className="text-sm font-semibold">{t('alertRules.register')}
+                <span className="mt-1 block"><ChooserSelect testid="ar-register" label={t('alertRules.register')} value={v.register_key} onChange={(r) => setF({ ...v, register_key: r })} placeholder={t('registers.choose')} noneLabel={t('registers.choose')}
+                  options={catalogue.registers.map((r) => ({ id: r.register_key, label: i18n.language === 'ar' && r.name_ar ? r.name_ar : r.name_en }))} /></span></span>
               <label className="text-sm font-semibold">{t('alertRules.result_field')}
                 <input className="input mt-1 w-40 font-normal" dir="ltr" data-testid="ar-field-code" value={v.field_code} onChange={(e) => setF({ ...v, field_code: e.target.value })} /></label>
               <label className="text-sm font-semibold" title={t('alertRules.fail_values_hint')}>{t('alertRules.fail_values')}
@@ -278,8 +266,8 @@ export function AlertRules() {
                     <label className="text-sm font-semibold">{t('alertRules.auto_snag_severity')}
                       <input className="input mt-1 w-40 font-normal" dir="ltr" data-testid="ar-as-severity" value={v.as_severity} onChange={(e) => setF({ ...v, as_severity: e.target.value })} /></label>
                     <label className="text-sm font-semibold">{t('alertRules.auto_snag_scope')}
-                      <select className="input mt-1 font-normal" data-testid="ar-as-scope" value={v.as_scope} onChange={(e) => setF({ ...v, as_scope: e.target.value })}>
-                        <option value="CW">CW</option><option value="TE">TE</option></select></label>
+                      <Select className="input mt-1 font-normal" data-testid="ar-as-scope" value={v.as_scope} onChange={(e) => setF({ ...v, as_scope: e.target.value })}>
+                        <option value="CW">CW</option><option value="TE">TE</option></Select></label>
                     <p className="basis-full text-sm text-mute" data-testid="ar-auto-snag-note">{t('alertRules.auto_snag_note')}</p>
                   </div>
                 )}
@@ -302,11 +290,9 @@ export function AlertRules() {
           )}
           {v.kind === 'kpi_threshold' && (
             <div className="flex flex-wrap gap-3">
-              <label className="text-sm font-semibold">{t('alertRules.kpi')}
-                <Select className="input mt-1 font-normal" data-testid="ar-kpi" value={v.kpi} onChange={(e) => setF({ ...v, kpi: e.target.value })}>
-                  <option value="">{t('registers.choose')}</option>
-                  {catalogue.kpis.map((k) => <option key={k.code} value={k.code}>{i18n.language === 'ar' ? k.label_ar : k.label_en} ({k.unit})</option>)}
-                </Select></label>
+              <span className="text-sm font-semibold">{t('alertRules.kpi')}
+                <span className="mt-1 block"><ChooserSelect testid="ar-kpi" label={t('alertRules.kpi')} value={v.kpi} onChange={(k) => setF({ ...v, kpi: k })} placeholder={t('registers.choose')} noneLabel={t('registers.choose')}
+                  options={catalogue.kpis.map((k) => ({ id: k.code, label: `${i18n.language === 'ar' ? k.label_ar : k.label_en} (${k.unit})` }))} /></span></span>
               <label className="text-sm font-semibold">{t('alertRules.op')}
                 <Select className="input mt-1 font-normal" data-testid="ar-op" value={v.op} onChange={(e) => setF({ ...v, op: e.target.value })}>
                   <option value="above">{t('alertRules.op_above')}</option>

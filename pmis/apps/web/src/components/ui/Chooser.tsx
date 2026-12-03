@@ -39,6 +39,8 @@ export interface ChooserProps {
   inline?: boolean;
   /** Content under the list, for example an "add all" button. */
   footer?: ReactNode;
+  /** The whole field is disabled (a locked choice on an edit form). */
+  disabled?: boolean;
   rootTestId?: string;
   optionTestId?: (o: ChooserOption) => string;
   chipTestId?: (o: ChooserOption) => string;
@@ -127,8 +129,9 @@ export function Chooser(p: ChooserProps) {
         aria-activedescendant={listShown && rows[active] ? optId(active) : undefined} data-testid={testid} autoComplete="off" spellCheck={false}
         className="input w-full pe-8" placeholder={current ? current.label : p.placeholder}
         value={open || multiple || p.inline ? q : (current?.label ?? '')}
+        disabled={p.disabled}
         onChange={(e) => { setQ(e.target.value); p.onQuery?.(e.target.value); if (!open) setOpen(true); }} onKeyDown={onKey}
-        onClick={() => setOpen(true)} onFocus={(e) => { if (!multiple && !p.inline) e.currentTarget.select(); }}
+        onClick={() => { if (!p.disabled) setOpen(true); }} onFocus={(e) => { if (!multiple && !p.inline) e.currentTarget.select(); }}
       />
       {!p.inline && <ChevronDown size={14} aria-hidden className="pointer-events-none absolute end-2 top-1/2 -translate-y-1/2 text-mute" />}
     </div>
