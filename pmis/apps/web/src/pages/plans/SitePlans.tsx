@@ -36,7 +36,7 @@ export function SitePlans() {
       <section className="card space-y-3 p-4" data-testid="plan-upload">
         <h2 className="font-bold">{t('plans.upload')}</h2>
         <p className="text-sm text-mute">{t('plans.upload_note')}</p>
-        <input className="input min-h-11 w-full" data-testid="plan-title" placeholder={t('plans.title_ph')} value={title} onChange={(e) => setTitle(e.target.value)} />
+        <input className="input min-h-11 w-full" data-testid="plan-title" aria-label={t('plans.title_ph')} placeholder={t('plans.title_ph')} value={title} onChange={(e) => setTitle(e.target.value)} />
         <input ref={fileRef} type="file" accept="application/pdf,image/png,image/jpeg,image/webp" className="min-h-11" data-testid="plan-file" />
         {create.isError && <p role="alert" className="text-lateInk">{errText(create.error, t)}</p>}
         <button type="button" className="btn btn-accent min-h-11" data-testid="plan-upload-btn" disabled={create.isPending || !title.trim()} onClick={upload}>{t('plans.upload_btn')}</button>
