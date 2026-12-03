@@ -1,4 +1,4 @@
--- 1662_link_repoint (LH-3, R3-18): physical re-pointing of links that still name a merged duplicate. Mirror: db/sql/1662_link_repoint.sql (kept byte-identical).
+-- 1254_link_repoint (LH-3, R3-18): physical re-pointing of links that still name a merged duplicate. Mirror: db/sql/1254_link_repoint.sql (kept byte-identical).
 -- Decision relayed via Main, 17:41 EET: re-pointing with a dry-run preview and a per-change restore log, definer-only doors, no permission widening.
 -- Read-time following (1001, 1900) stays as it is; this is the explicit, admin-run second step.
 --   * link_repoint_log: one row per changed link (record, field, old target, new target, batch, who, when, restored). pmis_app has no grant on it: written and read only by the
