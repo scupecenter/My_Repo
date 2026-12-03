@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -100,6 +100,33 @@ describe('Workflow Studio', () => {
     expect(await screen.findByTestId('studio-edited-A1')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByTestId('studio-pending')).toHaveTextContent('1 pending change'));
     expect(screen.getByTestId('studio-task-A1')).toHaveTextContent('Site acceptance report');
+  }, 60_000);
+
+  it('keeps the reason tooltip on the locked milestone chooser of a published version, and drops it in a draft', async () => {
+    await signIn('pm');
+    await api.post('/__mock/step-up');
+    await api.post('/workflow/versions', { body: { parent_version: 1, reason: REASON } });
+    const f = await api.get<{ version: number }>('/settings/structural-freeze');
+    await api.put('/settings/structural-freeze', { version: f.version, body: { starts_on: '2026-12-01', ends_on: '2026-12-31', reason: REASON } });
+    page();
+    await screen.findByTestId('studio-tree');
+    await screen.findByTestId('studio-ms-MS1');
+    const u = userEvent.setup();
+    await u.click(await screen.findByTestId('studio-ms-toggle-MS1'));
+    await u.click(screen.getByTestId('studio-task-A1'));
+    const locked = await screen.findByTestId('studio-stage');
+    expect(locked).toBeDisabled();
+    expect(locked).toHaveAttribute('title', expect.stringMatching(/locked until/));
+    cleanup();
+    const f2 = await api.get<{ version: number }>('/settings/structural-freeze');
+    await api.post('/settings/structural-freeze/lift', { version: f2.version, body: { reason: REASON, confirm_text: 'structural-freeze' } });
+    page();
+    await screen.findByTestId('studio-ms-MS1');
+    await expand(u, 'MS1');
+    await u.click(screen.getByTestId('studio-task-A1'));
+    const editable = await screen.findByTestId('studio-stage');
+    expect(editable).toBeEnabled();
+    expect(editable).toHaveAttribute('title', 'Milestone');
   }, 60_000);
 
   it('opens the add menu: the Site Master column is on (it is not part of the draft); task, milestone and gate are off while the structure is locked', async () => {

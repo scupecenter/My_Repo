@@ -48,7 +48,7 @@ As-built record of rollout PR B (branch `feat/select-chooser-rollout-b`), stacke
 - `settings/studio/StudioAdd.tsx`: milestone, comes-after, comes-before, place-after and gate-after become `ChooserSelect`; the SLA start keeps `Select` (fixed list).
 - `settings/studio/StudioAddColumn.tsx`: after-position, list, task and site-field become `ChooserSelect`; column type and input key keep `Select` (fixed lists).
 - `settings/studio/StudioColumns.tsx`: the list for a list column becomes `ChooserSelect`; the column type keeps `Select` (fixed list).
-- `settings/studio/StudioForms.tsx`: the task's milestone, parallel-task picker, gate-from and gate-to become `ChooserSelect`. The "move to milestone" action now focuses the Chooser input by its test id; the disabled reason tooltip that the native select carried is not kept (the chooser shows its label as the title).
+- `settings/studio/StudioForms.tsx`: the task's milestone, parallel-task picker, gate-from and gate-to become `ChooserSelect`. The "move to milestone" action now focuses the Chooser input by its test id; the locked milestone chooser keeps the native select's disabled-reason tooltip through the ChooserSelect `tip` prop (the input's title falls back to the label when the choice is editable).
 - `settings/studio/StudioLists.tsx`: the milestone filter becomes `ChooserSelect`; the status filter keeps `Select` (fixed list).
 - `settings/wf/Conditions.tsx`: the date-reference task and the condition reference (task and milestone variants) become `ChooserSelect`; date kind, date field and condition type keep `Select` (fixed lists).
 - `settings/wf/Forms.tsx`: the site-lock region and stream become `ChooserSelect`.

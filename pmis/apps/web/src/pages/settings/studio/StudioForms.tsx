@@ -110,7 +110,7 @@ export function TaskForm({ c, code }: { c: Ctx; code: string }) {
           <label className={lbl}>{t('wfe.name_en')}<input className={field} dir="ltr" data-testid="studio-name-en" disabled={dis} value={en} onChange={(e) => setEn(e.target.value)} /></label>
           <label className={lbl}>{t('wfe.name_ar')}<input className={field} dir="rtl" data-testid="studio-name-ar" disabled={dis} value={ar} onChange={(e) => setAr(e.target.value)} /></label>
           <span className={lbl}>{t('studio.milestone')}
-            <ChooserSelect testid="studio-stage" label={t('studio.milestone')} disabled={!c.can.struct} value={stage} onChange={setStage} placeholder={t('studio.milestone')}
+            <ChooserSelect testid="studio-stage" label={t('studio.milestone')} disabled={!c.can.struct} tip={!c.can.struct ? why ?? undefined : undefined} value={stage} onChange={setStage} placeholder={t('studio.milestone')}
               options={c.milestones.filter((m) => m.is_active !== false || m.code === task.stage_code).map((m) => ({ id: m.code, label: `${m.code} ${c.nm(m)}` }))} /></span>
           <label className="flex min-h-11 items-center gap-2 self-end text-sm"><input type="checkbox" className="h-5 w-5" data-testid="studio-counts" disabled={dis} checked={counts} onChange={(e) => setCounts(e.target.checked)} />{t('studio.counts_toward')}</label>
           <ClosingToggle c={c} task={task} />
