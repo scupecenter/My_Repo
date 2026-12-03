@@ -55,7 +55,7 @@ export function StaffVisibility() {
       <button className="btn btn-accent" data-testid="sv-save" disabled={!draft} onClick={() => setOpen(true)}>{t('common.save')}</button>
       <section className="card space-y-2 p-4" data-testid="sv-hide">
         <h2 className="font-bold">{t('sv.hide_one')}</h2>
-        <label className="block max-w-48 text-sm font-semibold">{t('sv.employee_id')}<input className="input mono mt-1 font-normal" inputMode="numeric" maxLength={4} data-testid="sv-hide-emp" value={emp} onChange={(e) => setEmp(e.target.value)} /></label>
+        <label className="block max-w-48 text-sm font-semibold">{t('sv.employee_id')}<PlainInput type="text" code="sv-hide-emp" value={emp} onChange={(nv) => setEmp(nv)} extra={{ className: "input mono mt-1 font-normal", inputMode: "numeric", maxLength: 4, testid: "sv-hide-emp" }} /></label>
         <div className="flex gap-3 text-sm">{(['email', 'phone'] as const).map((f) => <label key={f} className="flex items-center gap-1"><PlainInput type="yes_no" code="field" value={(hidden.includes(f)) ? 'true' : ''} onChange={(nv) => setHidden((nv === 'true') ? [...hidden, f] : hidden.filter((x) => x !== f))} extra={{ testid: `sv-hide-${f}` }} />{t(`card.${f}`)}</label>)}</div>
         <button className="btn" data-testid="sv-hide-save" disabled={!/^\d{4}$/.test(emp)} onClick={() => setHOpen(true)}>{t('common.save')}</button>
       </section>

@@ -390,20 +390,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                       <PlainInput type="text" code="field" value={a.name_ar ?? ""} onChange={(nv) => setAct(ai, { name_ar: nv })} extra={{ className: "input w-full", dir: "rtl", 'aria-label': t("wtSet.name_ar"), testid: `weights-name-ar-${a.code}` }} />
                       <MissingArabicHint en={a.name_en} ar={a.name_ar} testid={`weights-name-ar-warn-${a.code}`} />
                     </span>
-                    <input
-                      type="number"
-                      min={0}
-                      max={100}
-                      step={0.001}
-                      className="input w-24"
-                      aria-label={t("wtSet.weight")}
-                      aria-invalid={!okWeight(a.weight)}
-                      data-testid={`weights-weight-${a.code}`}
-                      value={Number.isNaN(a.weight) ? "" : a.weight}
-                      onChange={(e) =>
-                        setAct(ai, { weight: num(e.target.value) })
-                      }
-                    />
+                    <PlainInput type="number" code="field" value={String((Number.isNaN(a.weight) ? "" : a.weight) ?? '')} onChange={(nv) => setAct(ai, { weight: num(nv) })} extra={{ min: 0, max: 100, step: 0.001, className: "input w-24", 'aria-label': t("wtSet.weight"), 'aria-invalid': !okWeight(a.weight), testid: `weights-weight-${a.code}` }} />
                   </>
                 ) : (
                   <>
@@ -435,20 +422,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                             value={it.measure_rule}
                             onChange={(text) => setItem(ai, ii, { measure_rule: text })}
                           />
-                          <input
-                            type="number"
-                            min={0}
-                            max={100}
-                            step={0.001}
-                            className="input w-24"
-                            aria-label={t("wtSet.weight")}
-                            aria-invalid={!okWeight(it.weight)}
-                            data-testid={`weights-item-weight-${it.code}`}
-                            value={Number.isNaN(it.weight) ? "" : it.weight}
-                            onChange={(e) =>
-                              setItem(ai, ii, { weight: num(e.target.value) })
-                            }
-                          />
+                          <PlainInput type="number" code="field" value={String((Number.isNaN(it.weight) ? "" : it.weight) ?? '')} onChange={(nv) => setItem(ai, ii, { weight: num(nv) })} extra={{ min: 0, max: 100, step: 0.001, className: "input w-24", 'aria-label': t("wtSet.weight"), 'aria-invalid': !okWeight(it.weight), testid: `weights-item-weight-${it.code}` }} />
                           <button
                             className="btn"
                             aria-label={t("common.remove")}

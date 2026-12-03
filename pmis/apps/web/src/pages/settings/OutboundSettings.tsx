@@ -225,7 +225,7 @@ export function OutboundSettings() {
               <div className="mt-1 grid grid-cols-1 gap-1 sm:grid-cols-2">
                 {s.event_kinds.map((e) => (
                   <label key={e} className="flex items-center gap-2 text-xs">
-                    <input type="checkbox" data-testid={`outbound-event-${e}`} checked={events.includes(e)} onChange={() => toggle(e)} />
+                    <PlainInput type="yes_no" code="field" value={(events.includes(e)) ? 'true' : ''} onChange={() => toggle(e)} extra={{ testid: `outbound-event-${e}` }} />
                     {t(`outbound.event_${e}`)}
                   </label>
                 ))}
@@ -238,7 +238,7 @@ export function OutboundSettings() {
                 <div className="mt-1 grid grid-cols-2 gap-1 sm:grid-cols-3">
                   {s.register_keys.map((k) => (
                     <label key={k} className="flex items-center gap-2 text-xs">
-                      <input type="checkbox" data-testid={`outbound-register-${k}`} checked={registers.includes(k)} onChange={() => toggleReg(k)} />
+                      <PlainInput type="yes_no" code="field" value={(registers.includes(k)) ? 'true' : ''} onChange={() => toggleReg(k)} extra={{ testid: `outbound-register-${k}` }} />
                       <span dir="ltr">{k}</span>
                     </label>
                   ))}

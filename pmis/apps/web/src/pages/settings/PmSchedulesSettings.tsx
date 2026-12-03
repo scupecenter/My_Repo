@@ -83,7 +83,7 @@ export function PmSchedulesSettings() {
                   <SiteCell id={g.site_id} onChange={(x) => change(i, { site_id: x?.id ?? null })} /></div>
                 <div className="flex items-end gap-2">
                   <label className="block space-y-1"><span className="text-xs font-semibold text-mute">{t("pm.every")}</span>
-                    <input type="number" min={1} max={52} className="input w-20" data-testid={`pm-every-${g.id}`} value={Number.isFinite(g.every) ? g.every : ""} onChange={(e) => change(i, { every: e.target.value === "" ? NaN : Number(e.target.value) })} /></label>
+                    <PlainInput type="number" code="field" value={String((Number.isFinite(g.every) ? g.every : "") ?? '')} onChange={(nv) => change(i, { every: nv === "" ? NaN : Number(nv) })} extra={{ min: 1, max: 52, className: "input w-20", testid: `pm-every-${g.id}` }} /></label>
                   <select className="input" aria-label={t("pm.unit")} data-testid={`pm-unit-${g.id}`} value={g.unit} onChange={(e) => change(i, { unit: e.target.value as PmScheduleInput["unit"] })}>
                     {UNITS.map((u) => <option key={u} value={u}>{t(`pm.unit_${u}`)}</option>)}
                   </select>

@@ -80,23 +80,11 @@ export function ProgressRag() {
               </label>
               <label className="text-sm">
                 {t("progressRag.green")}
-                <input
-                  className="input ms-1 w-24"
-                  inputMode="decimal"
-                  data-testid={`progress-rag-green-${i.code}`}
-                  value={r.green}
-                  onChange={(e) => patch(i.code, { green: e.target.value })}
-                />
+                <PlainInput type="text" code="field" value={r.green} onChange={(nv) => patch(i.code, { green: nv })} extra={{ className: "input ms-1 w-24", inputMode: "decimal", testid: `progress-rag-green-${i.code}` }} />
               </label>
               <label className="text-sm">
                 {t("progressRag.amber")}
-                <input
-                  className="input ms-1 w-24"
-                  inputMode="decimal"
-                  data-testid={`progress-rag-amber-${i.code}`}
-                  value={r.amber}
-                  onChange={(e) => patch(i.code, { amber: e.target.value })}
-                />
+                <PlainInput type="text" code="field" value={r.amber} onChange={(nv) => patch(i.code, { amber: nv })} extra={{ className: "input ms-1 w-24", inputMode: "decimal", testid: `progress-rag-amber-${i.code}` }} />
               </label>
               <button
                 type="button"

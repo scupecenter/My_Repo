@@ -267,12 +267,7 @@ export function SlaBulkAdmin() {
                 className="border-t"
               >
                 <td className="p-2">
-                  <input
-                    type="checkbox"
-                    aria-label={r.task_code}
-                    checked={picked.has(r.task_code)}
-                    onChange={() => toggle(r.task_code)}
-                  />
+                  <PlainInput type="yes_no" code="field" value={(picked.has(r.task_code)) ? 'true' : ''} onChange={() => toggle(r.task_code)} extra={{ 'aria-label': r.task_code }} />
                 </td>
                 <td className="mono p-2 text-xs">{r.task_code}</td>
                 <td className="p-2"><InlineCell kind="number" min={0} max={365} value={r.min_working_days} label={t("sla_admin.col_min")} testid={`sla-cell-min-${r.task_code}`} disabled={!draft} onCommit={(v) => saveCell(r, { min_working_days: num(v) })} /></td>
@@ -319,15 +314,7 @@ export function SlaBulkAdmin() {
           </label>
           <label>
             {t("sla_admin.col_warning")}
-            <input
-              className="input w-20"
-              type="number"
-              min={0}
-              max={100}
-              data-testid="sla-bulk-warn"
-              value={bulkWarn}
-              onChange={(e) => setBulkWarn(e.target.value)}
-            />
+            <PlainInput type="number" code="sla-bulk-warn" value={String((bulkWarn) ?? '')} onChange={(nv) => setBulkWarn(nv)} extra={{ className: "input w-20", min: 0, max: 100, testid: "sla-bulk-warn" }} />
           </label>
           <label>
             {t("sla_admin.col_pause")}

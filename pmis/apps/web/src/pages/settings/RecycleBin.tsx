@@ -68,7 +68,7 @@ export function RecycleBinScreen() {
         busy={setRet.isPending} error={setRet.error ? errText(setRet.error, t) : null}
         onSubmit={(reason) => setRet.mutate({ version: d.version, retention_days: Number(editDays), reason }, { onSuccess: () => { toast(t('settings.audited')); setEditDays(null); } })}>
         <label className="flex items-center gap-2 text-sm">{t('recycleBin.days')}
-          <input className="input w-24" type="number" min={30} max={730} value={editDays ?? ''} onChange={(e) => setEditDays(e.target.value)} data-testid="rb-days" />
+          <PlainInput type="number" code="rb-days" value={String(editDays ?? '')} onChange={(nv) => setEditDays(nv)} extra={{ className: "input w-24", min: 30, max: 730, testid: "rb-days" }} />
         </label>
       </FormDialog>
     </section>

@@ -1,12 +1,12 @@
 # R3-1 rollout: where the shared field library is not yet used (decRC-1)
 
-Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 3, Settings screens C). Remaining: 254 files, 1126 raw controls.
+Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 3, Settings screens C). Remaining: 248 files, 1100 raw controls.
 
 Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), hidden file pickers, controls with extra attributes the library does not carry (min/max/step, refs, role=switch), and selects (owned by DS-4, Package B / Unified Layout). Each conversion PR lists what it left.
 
 ## Remaining files (raw controls)
 
-### Settings screens (112 files, 613 controls)
+### Settings screens (106 files, 587 controls)
 
 - `pages/settings/AlertRules.tsx`: 43
 - `pages/settings/DocumentLibrary.tsx`: 25
@@ -24,7 +24,6 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/settings/wf/Conditions.tsx`: 11
 - `pages/settings/GuestAccess.tsx`: 10
 - `pages/settings/Calendar.tsx`: 9
-- `pages/settings/SlaRules.tsx`: 9
 - `pages/settings/CompanyDocumentTypes.tsx`: 8
 - `pages/settings/DailyPlanSettings.tsx`: 8
 - `pages/settings/ExpiryRadar.tsx`: 8
@@ -45,7 +44,6 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/settings/FinanceHubSettings.tsx`: 6
 - `pages/settings/Identity.tsx`: 6
 - `pages/settings/MediaSettings.tsx`: 6
-- `pages/settings/SlaRuleAdmin.tsx`: 6
 - `pages/settings/studio/StudioColumns.tsx`: 6
 - `pages/settings/studio/StudioReview.tsx`: 6
 - `pages/settings/ContractorRules.tsx`: 5
@@ -54,17 +52,15 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/settings/MailPolicy.tsx`: 5
 - `pages/settings/NewDeviceCode.tsx`: 5
 - `pages/settings/NumberSequences.tsx`: 5
+- `pages/settings/SlaRules.tsx`: 5
 - `pages/settings/TaskSourceRules.tsx`: 5
 - `pages/settings/DisplaySettings.tsx`: 4
 - `pages/settings/FieldPwaSettings.tsx`: 4
 - `pages/settings/IssueTaskMap.tsx`: 4
 - `pages/settings/LinkFills.tsx`: 4
 - `pages/settings/MatrixSimulate.tsx`: 4
-- `pages/settings/OutboundSettings.tsx`: 4
-- `pages/settings/PmSchedulesSettings.tsx`: 4
 - `pages/settings/RegisterLinksPanel.tsx`: 4
-- `pages/settings/StaffVisibility.tsx`: 4
-- `pages/settings/WeightSets.tsx`: 4
+- `pages/settings/SlaRuleAdmin.tsx`: 4
 - `pages/settings/studio/StudioLists.tsx`: 4
 - `pages/settings/AccessExplanation.tsx`: 3
 - `pages/settings/AlertSettings.tsx`: 3
@@ -78,9 +74,8 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/settings/MediaGeoSettings.tsx`: 3
 - `pages/settings/MotionSettings.tsx`: 3
 - `pages/settings/OpenRecordSettings.tsx`: 3
-- `pages/settings/Rules.tsx`: 3
-- `pages/settings/SupportAccess.tsx`: 3
-- `pages/settings/WarrantyDefaultMonths.tsx`: 3
+- `pages/settings/PmSchedulesSettings.tsx`: 3
+- `pages/settings/StaffVisibility.tsx`: 3
 - `pages/settings/CommentThreadsSettings.tsx`: 2
 - `pages/settings/DashCompareAllSettings.tsx`: 2
 - `pages/settings/DashDefaultFilterSettings.tsx`: 2
@@ -92,9 +87,9 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/settings/FinanceBudgets.tsx`: 2
 - `pages/settings/FinanceReadersPanel.tsx`: 2
 - `pages/settings/HealthBands.tsx`: 2
-- `pages/settings/ProgressRag.tsx`: 2
-- `pages/settings/RecycleBin.tsx`: 2
-- `pages/settings/StructurePolicyCard.tsx`: 2
+- `pages/settings/OutboundSettings.tsx`: 2
+- `pages/settings/WarrantyDefaultMonths.tsx`: 2
+- `pages/settings/WeightSets.tsx`: 2
 - `pages/settings/wf/Dialogs.tsx`: 2
 - `pages/settings/AccessReview.tsx`: 1
 - `pages/settings/ConfigChanges.tsx`: 1
@@ -106,16 +101,15 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/settings/MailKinds.tsx`: 1
 - `pages/settings/OpsLimits.tsx`: 1
 - `pages/settings/PartyTypeMap.tsx`: 1
+- `pages/settings/RecycleBin.tsx`: 1
 - `pages/settings/RegisterColumns.tsx`: 1
 - `pages/settings/RegisterRulesPanel.tsx`: 1
 - `pages/settings/RegisterStatePanel.tsx`: 1
-- `pages/settings/SettingsSearch.tsx`: 1
-- `pages/settings/SiteMasterColumns.tsx`: 1
 - `pages/settings/SiteMerge.tsx`: 1
 - `pages/settings/SlaTasksPanel.tsx`: 1
 - `pages/settings/SnapshotSchedule.tsx`: 1
 - `pages/settings/StructureByTemplate.tsx`: 1
-- `pages/settings/ViewLog.tsx`: 1
+- `pages/settings/StructurePolicyCard.tsx`: 1
 - `pages/settings/WorkflowStructure.tsx`: 1
 - `pages/settings/studio/OldVersions.tsx`: 1
 - `pages/settings/studio/Studio.tsx`: 1
