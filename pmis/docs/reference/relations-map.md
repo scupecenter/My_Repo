@@ -68,6 +68,7 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 | Company contacts, company documents | Contractor company (`external_parties`) | foreign key (0745) | `party_id` | chosen; hidden with `is_active`, never deleted |
 | Company documents | Company document types (`company_document_types`, Settings) | foreign key (0745) | `type_code` | chosen; "required for" company types seeded empty |
 | Company compliance (expired, expiring, missing) | Company documents and types | computed on read (`company_compliance`) | none stored | derived; feeds the red chip and the daily alert |
+| Company document expiry rule | Company documents and types, alert rules (0342) | daily evaluation (4740, kind `company_doc_expiry` in `alert_rules_run`) | one `alert_rule_fires` row per document and expiry date | configurable second channel next to `company_documents_daily_alerts()`; a renewed document is skipped |
 | Daily plans, rows and columns | Entity locks (`entity_locks`, `entity_column_locks`) | lock table (0565, used by 0566) | `entity_kind`, `target_id` | set with a reason; checked by `dp_for_change` |
 | Warehouse items and movements | Entity locks (`entity_locks`, `entity_column_locks`) | lock table (0565) | `entity_kind`, `target_id` | set with a reason; System Admins exempt |
 | Procurement | Contractor team (`external_teams`) | foreign key (0182, `_idfk`) | `team_id` | chosen |

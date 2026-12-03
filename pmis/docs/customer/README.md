@@ -18,6 +18,7 @@
 | [06-site-map-tiles.md](06-site-map-tiles.md) | خريطة المواقع على بلاطات من خادمك | Site map on map tiles served from your own server (off by default) |
 | [08-workflow-studio-lists.md](08-workflow-studio-lists.md) | استوديو مسار العمل: القوائم والتعديل داخل الجدول | Workflow Studio: lists and editing in the table |
 | [display-extras.md](display-extras.md) | مفاتيح الميزات الصغيرة لكل جهاز | Small display features (copy link, chart download, last updated, due dates in words, totals row, private notes) and where to switch them |
+| [company-doc-expiry-rule.md](company-doc-expiry-rule.md) | قاعدة تنبيه انتهاء وثائق الشركات | Company document expiry rule: a configurable alert in Settings > Automation > Rules |
 
 ## وثائق مخططة لاحقاً | Planned later
 

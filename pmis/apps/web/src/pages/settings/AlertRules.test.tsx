@@ -211,4 +211,16 @@ describe('Settings, alert rules', () => {
     expect(screen.getByTestId('ar-min-snags')).toHaveValue(1);
     expect(screen.getByTestId('ar-party-type')).toHaveValue('');
   });
+
+  it('offers the company document expiry kind with a document type and days that stay empty (the type decides)', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    page();
+    await u.click(await screen.findByTestId('ar-new'));
+    await u.selectOptions(screen.getByTestId('ar-kind'), 'company_doc_expiry');
+    expect(screen.getByTestId('ar-type-code')).toHaveValue('');
+    expect(screen.getByTestId('ar-days')).toHaveValue(null);
+    await u.type(screen.getByTestId('ar-days'), '400');
+    expect(screen.getByTestId('ar-days')).toHaveValue(400);
+  });
 });
