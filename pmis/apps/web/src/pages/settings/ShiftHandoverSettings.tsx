@@ -26,7 +26,13 @@ export function ShiftHandoverSettings() {
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="shs-error">{errText(q.error, t)}</p>;
   if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
   const saved = q.data.sections as unknown as { shift_handover?: Partial<UiFeatures['shift_handover']> };
-  const v: UiFeatures['shift_handover'] = f ?? { ...UI_FEATURES_SEED.shift_handover, ...saved.shift_handover };
+  const seed = UI_FEATURES_SEED.shift_handover;
+  const sv = saved.shift_handover;
+  const v: UiFeatures['shift_handover'] = f ?? {
+    enabled: sv?.enabled ?? seed.enabled,
+    notify_on_submit: sv?.notify_on_submit ?? seed.notify_on_submit,
+    require_confirm: sv?.require_confirm ?? seed.require_confirm,
+  };
   return (
     <section className="card space-y-3 p-4" data-testid="page-shs">
       <div><h2 className="font-bold">{t('sh.set_title')}</h2><p className="text-sm text-mute">{t('sh.note')}</p></div>
