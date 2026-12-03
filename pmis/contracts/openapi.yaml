@@ -17200,7 +17200,7 @@ paths:
       summary: Requests waiting for a decision, in one list (0.15.4385)
       description: |
         0.15.4385. Oldest first. Kinds: `email_change`, `phone_change`, `access_request`, `structure_proposal`, `link_trigger`, `data_reset`, `site_draft`,
-        `library_form_template`, and from 0.15.4530 `task_approval` and `register_approval` (the review and approval levels where the caller is the holder, as the Approvals inbox and the register inbox decide it). Each kind is read through the door that already exists for it, so a caller sees the kinds they may decide and no others
+        `library_form_template`, and from 0.15.4530 `task_approval`, `register_approval` and `import_intake` (the pending names of the data intake queue, read through its own gate; the review and approval levels where the caller is the holder, as the Approvals inbox and the register inbox decide it). Each kind is read through the door that already exists for it, so a caller sees the kinds they may decide and no others
         (a kind with no right is absent, not an error). `door` is the screen where the decision is made; this endpoint decides nothing. `limit` caps each kind.
       parameters:
       - {name: kind, in: query, required: false, schema: {type: string}, description: 'Comma list of kinds.'}
@@ -27135,7 +27135,7 @@ components:
       type: object
       required: [kind, ref, title, requester_id, requester_name, requested_at, door]
       properties:
-        kind: {type: string, enum: [email_change, phone_change, access_request, structure_proposal, link_trigger, data_reset, site_draft, library_form_template, task_approval, register_approval]}
+        kind: {type: string, enum: [email_change, phone_change, access_request, structure_proposal, link_trigger, data_reset, site_draft, library_form_template, task_approval, register_approval, import_intake]}
         ref: {type: string, format: uuid}
         title: {type: string}
         requester_id: {type: [string, 'null'], format: uuid}

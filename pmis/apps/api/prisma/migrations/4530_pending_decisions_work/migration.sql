@@ -8,6 +8,8 @@
 --                      a System Admin sees every task waiting at review or approval, with or without a holder; the requester is the last submitter), as the Approvals inbox (workflow/approvals.service.ts).
 --   register_approval  current register_records in entry/review/approval of a register whose view the caller has (its regions, or a global record), with the same actable test
 --                      over reg_is_eligible and register_level_voters. Entry-level rows where the caller only enters are not decisions and are left out. A System Admin sees every such record, with or without a holder.
+--   import_intake      the pending rows of the data intake queue (intake_staged, status pending), listed one per name as intake_queue lists them; the decision is per row through intake_decide.
+--                      Read through the same gate as intake_queue (templates edit for all regions); a System Admin sees all.
 -- p_limit caps each kind (1 to 200, default 100). `total` is the true count of the kind's actable rows (not capped), repeated on each row. A kind the caller may not read is absent. Any other failure is not hidden: RAISE WARNING with the kind, SQLERRM and SQLSTATE, plus one row with unavailable = true, so the screen shows "source unavailable".
 CREATE OR REPLACE FUNCTION pending_decisions_work(p_kinds text[] DEFAULT NULL, p_limit integer DEFAULT 100) RETURNS TABLE (
   kind text, ref uuid, title text, requester_id uuid, requester_name text, requested_at timestamptz, door text, total bigint, unavailable boolean)
@@ -68,6 +70,21 @@ BEGIN
     WHEN others THEN
       RAISE WARNING 'pending_decisions: kind % failed: % (%)', 'register_approval', SQLERRM, SQLSTATE;
       RETURN QUERY SELECT 'register_approval'::text, NULL::uuid, NULL::text, NULL::uuid, NULL::text, NULL::timestamptz, NULL::text, 0::bigint, true;
+    END;
+  END IF;
+  IF p_kinds IS NULL OR 'import_intake' = ANY (p_kinds) THEN
+    BEGIN
+      IF adm OR public.app_can('templates', 'edit') THEN
+        RETURN QUERY
+        SELECT 'import_intake'::text, s.id, s.kind || ': ' || s.value || ' (' || s.batch || ')', NULL::uuid, NULL::text, s.created_at,
+               '/admin/settings/mapping?tab=review'::text, count(*) OVER ()::bigint, false
+        FROM public.intake_staged s WHERE s.status = 'pending'
+        ORDER BY s.created_at, s.id LIMIT lim;
+      END IF;
+    EXCEPTION WHEN insufficient_privilege OR raise_exception THEN NULL;
+    WHEN others THEN
+      RAISE WARNING 'pending_decisions: kind % failed: % (%)', 'import_intake', SQLERRM, SQLSTATE;
+      RETURN QUERY SELECT 'import_intake'::text, NULL::uuid, NULL::text, NULL::uuid, NULL::text, NULL::timestamptz, NULL::text, 0::bigint, true;
     END;
   END IF;
 END $$;

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { usePendingDecisions } from '@/api/pendingDecisions';
 
-const KINDS = ['email_change', 'phone_change', 'access_request', 'structure_proposal', 'link_trigger', 'data_reset', 'site_draft', 'library_form_template', 'task_approval', 'register_approval'];
+const KINDS = ['email_change', 'phone_change', 'access_request', 'structure_proposal', 'link_trigger', 'data_reset', 'site_draft', 'library_form_template', 'task_approval', 'register_approval', 'import_intake'];
 
 /**
  * Requests (U-02 step 1): every request that waits for your decision, from all the request tables, oldest first. Read only: the Open link goes to the screen

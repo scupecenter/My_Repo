@@ -25,14 +25,26 @@ const seed = async (): Promise<void> => {
 };
 
 describe('pending_decisions_work (4530)', () => {
-  it('a plain user without the Approvals right gets no rows, and an administrator reads without error, only the two kinds', async () => {
+  it('a plain user without the Approvals right gets no rows, and an administrator reads without error, only the three kinds', async () => {
     await db.query('BEGIN');
     await beginAs(db, userId);
     expect((await db.query(`SELECT 1 FROM pending_decisions_work(NULL, 200)`)).rows).toHaveLength(0);
     await beginAs(db, adminId);
     const kinds = (await db.query(`SELECT DISTINCT kind FROM pending_decisions_work(NULL, 200)`)).rows as { kind: string }[];
-    expect(kinds.every((r) => ['task_approval', 'register_approval'].includes(r.kind))).toBe(true);
+    expect(kinds.every((r) => ['task_approval', 'register_approval', 'import_intake'].includes(r.kind))).toBe(true);
     expect((await db.query(`SELECT 1 FROM pending_decisions_work(ARRAY['email_change'], 200)`)).rows).toHaveLength(0);
+    await db.query('ROLLBACK');
+  });
+
+  it('lists the pending data intake names for a System Admin only, one row per name', async () => {
+    await db.query('BEGIN');
+    await db.query(`INSERT INTO intake_staged (batch, kind, value, value_norm, decision, status) VALUES ('u02-test', 'site', 'Zz Pending Name', 'zz pending name', 'none', 'pending')`);
+    await beginAs(db, userId);
+    expect((await db.query(`SELECT 1 FROM pending_decisions_work(ARRAY['import_intake'], 200)`)).rows).toHaveLength(0);
+    await beginAs(db, adminId);
+    const rows = (await db.query(`SELECT title, door FROM pending_decisions_work(ARRAY['import_intake'], 200) WHERE title LIKE '%Zz Pending Name%'`)).rows as { title: string; door: string }[];
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.door).toBe('/admin/settings/mapping?tab=review');
     await db.query('ROLLBACK');
   });
 

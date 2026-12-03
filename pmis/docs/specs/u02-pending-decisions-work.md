@@ -19,5 +19,7 @@ The API appends these rows to the list from `pending_decisions`. Counts, kind fi
 - Requester of a task row is the last submitter, read from `workflow_steps` (action submit), as the task inbox does.
 - A System Admin sees every task and every register record waiting at review or approval, with or without a holder (the rows are still decided through the existing doors; the admin-wide view only lists them).
 
+- Third kind `import_intake`: the pending rows of the data intake queue (`intake_staged`, status pending), one per name, read through the same gate as `intake_queue` (templates edit for all regions; a System Admin sees all). The decision stays per row through `intake_decide` on Settings > Template mapping > Review (`/admin/settings/mapping?tab=review`), so the list never decides or shows more than the queue itself.
+
 ## Not done
-Import batch decisions stay out (decided per row inside the import service, so a SQL list would over-show).
+Nothing open in this step.
