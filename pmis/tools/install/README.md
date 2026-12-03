@@ -50,6 +50,12 @@ Only the certificate question is skipped. Every other question is still asked.
 
 `TLS_MODE` takes `0` to `4` or `le-existing`. `TLS_LE_NAME` is required for option 4. For `update.sh` the saved answers are used.
 
+## Health gate
+
+After the API restarts, the installer (and so `update.sh`) runs `health-gate.sh <api-port>`. It reads `GET /api/v1/health` and stops the install when the database, the
+migrations (the level the installer recorded in the database setting `gsdn.migration_level` against the newest migration folder shipped) or the document storage is
+not `ok`. Mail, jobs, integrity and the PDF engine are shown, not required. The same endpoint is for an outside monitor.
+
 ## Database backup (pgBackRest, optional, Q196)
 
 - `install-db-backup.sh` (asked at the end of `install-ubuntu.sh`, or run on its own): installs pgbackrest, writes `/etc/pgbackrest/`
@@ -79,8 +85,30 @@ fails if a value is missing or a name is unknown, and replaces the destination o
 shell-expanded. `test-templates.sh` renders every template with sample values.
 
     bash pmis/tools/install/test-templates.sh
+## Update safety: copy, rollback, restore drill
+
+When the database already exists, the installer (and so `update.sh`) first runs `pre-update-backup.sh`: a `pg_dump` in `/var/backups/gsdn-pmis/pre-update`
+(newest 3 kept, checked with `pg_restore -l`). If it fails the update stops before any change; `GSDN_SKIP_PRE_UPDATE_BACKUP=1` skips it on purpose.
+The previous API (`/opt/gsdn-pmis/api.old`) and web app (`/var/www/gsdn-pmis.old`) are kept next to the new ones.
+
+    sudo bash pmis/tools/install/rollback.sh             # API and web app back to the previous release
+    sudo bash pmis/tools/install/rollback.sh --with-db   # and the database from the newest pre-update dump (current one renamed, not dropped)
+    sudo bash pmis/tools/install/restore-drill.sh        # restore the newest dump into a scratch database and check it
+
+Without `--with-db` the database keeps the migrations the update applied. Settings, certificates and the document store are never touched.
+`test-rollback.sh` covers the code swap with temporary folders.
 
 CI checks the scripts with `bash -n` and `shellcheck --severity=error` ("Installer scripts (syntax and shellcheck)").
+
+## Secret files
+
+`pmis.env` holds the generated keys (mode 640, root and the service user only); `install.conf` holds no secrets (mode 600).
+`check-secrets.sh` verifies the modes, owners and key formats and fails when one drifted:
+
+    sudo bash pmis/tools/install/check-secrets.sh
+
+The installer prints the list of keys to copy offline at the end of a run, and [`../../docs/ops/key-rotation.md`](../../docs/ops/key-rotation.md)
+describes how to rotate them.
 
 ## Stored files: encryption, virus scan and backup (ADR 0008, Q134)
 
@@ -113,7 +141,6 @@ The SMTP settings live only in `/etc/gsdn-pmis/pmis.env`. A first install writes
 never the body).
 
 | Setting | Meaning | Example |
-|---|---|---|
 | `SMTP_HOST` | The internal relay (empty = mail off) | `smtp.aljeel.local` |
 | `SMTP_PORT` | 587 for STARTTLS, 465 for implicit TLS, 25 for a relay without TLS | `587` |
 | `SMTP_TLS` | `starttls` (required: a relay that does not offer it is refused, never downgraded), `tls` (port 465) or `none` | `starttls` |
@@ -170,3 +197,7 @@ sudo -u postgres psql pmis -c "UPDATE settings SET value = '[\"task_assigned\", 
 
 The mails need SMTP (above); with `SMTP_HOST` empty they are only logged. The recipient limit per hour (`mail.cap_per_recipient_per_hour`, 30) still applies
 to these kinds, so a person with many waiting items gets the first 30 mails in an hour and the rest stay in-app.
+
+## Map tiles (optional)
+
+`install-map-tiles.sh` builds the road map tiles of the site map on this server from free OpenStreetMap data (zoom 5 to 11, about 100 MB, run once). See `docs/ops/map-tiles.md`.
