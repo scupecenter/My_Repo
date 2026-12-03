@@ -91,11 +91,8 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | System health page | `docs/plans/2026-11-29-system-health.md` | Read-only admin overview built from existing endpoints; no migration. |
 | Training mode banner | `docs/plans/2026-11-29-training-mode.md` | Banner only (confirmed by the owner, 2026-11-29): clear full-width strip, top-bar pill, live-system wording, admin link to the switch; no data, mail or permission change. |
 | Configuration changes (config diff) | `docs/plans/2026-11-29-config-diff.md` | Read-only diff of setting changes from the audit log; no migration. |
-<<<<<<< HEAD
-| Print and PDF of lists and records (E15) | `apps/web/src/lib/printPage.ts`, `apps/web/src/components/PrintAction.tsx`; `db/sql/925_print_options.sql` | Print / Save as PDF on every register list, Site Master and single records; Settings > Screens > Interface > Print; migration 0925 (print options), contract 0.15.925 history line only. |
-=======
 | Phone layout | `docs/plans/2026-11-29-field-first.md` | Bottom tab bar, pull to refresh, one-hand shortcuts on phones; ui.features section field_first (migration 0946, contract 0.15.946) |
->>>>>>> origin/main
+| Print and PDF of lists and records (E15) | `apps/web/src/lib/printPage.ts`, `apps/web/src/components/PrintAction.tsx`; `db/sql/925_print_options.sql` | Print / Save as PDF on every register list, Site Master and single records; Settings > Screens > Interface > Print; migration 0925 (print options), contract 0.15.925 history line only. |
 
 **Not verified in this refresh:** the number of operations in the contract, the current model count, and the state of every web screen. Check them in the code before quoting them. No server URL is recorded here: ask the owner or IT for the deployment address.
 - **Personal API tokens** (migration 0890, contract 0.15.731, off by default): a signed-in person makes a read-only token on chosen scopes with an end date, for a script (Settings > Security > API tokens). The secret is shown once and only its hash is stored; the token runs as its owner. Spec: `docs/spec/personal-api-tokens.md`.
