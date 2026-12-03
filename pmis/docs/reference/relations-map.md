@@ -338,3 +338,5 @@ Access requests: `access_requests` rows are written and read only by three datab
 
 **Save warnings (1626, L7).** While an order (Procurement or Dismantle) is typed, the form shows the conflicts it would meet later (`GET /registers/{key}/save-warnings`, `register_save_warnings()`): team not allowed for the scope, no active contract for the scope on the order date, an expired permit on the site. They reuse the rules of the save and the gates, are read only and never block. Spec: `docs/specs/l7-save-warnings.md`.
 
+**Assignment-copy and import-note caps (Settings > Security > Limits, migration 4012).** No table. `assignments.max_copy_rows` and `master_import.note_cells` are entries of `ops_limits_catalogue()` (setting `ops.limits`, `PUT /settings/ops-limits`). Read in the API by the assignment copy and the master-import sheet reader through `limit()`.
+

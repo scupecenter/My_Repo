@@ -27,6 +27,9 @@ export const OPS_LIMIT_DEFAULTS = {
   'rate.import_per_minute': 10,
   'rate.search_per_minute': 60,
   'registers.custom_max': 20,
+  // 4012: the assignment-copy bound and the master-import note cells
+  'assignments.max_copy_rows': 1000,
+  'master_import.note_cells': 25,
 } as const;
 
 export type OpsLimitKey = keyof typeof OPS_LIMIT_DEFAULTS;
