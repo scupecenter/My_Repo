@@ -99,10 +99,12 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 | Change Control | Procurement order, task | register link, typed by pick-list | `procurement_order_id`, `affected_task_code` (0325); the order shows the change-pending mark through `record_related` | chosen |
 | Issues | Task | text field filled by a task picker | `blocked_gate_or_task` (the task code) | chosen |
 | Register decisions, task approvals, snags | Notifications | `x_notify_watchers`, policy in setting `notifications.policy` | `notifications` | derived |
+| Report schedule (Report Center) | System users (owner and each recipient) | owner by id, recipients as an id list checked on save (`report_schedules`, migration 1632) |
 | Custom metric widget (dashboard) | Any register (records, region scope of its module), sites | read only, computed | `custom_widgets_json()`, `dash_custom_cards()`, `admin_save_custom_widgets()` | derived; definitions in setting `dashboard.custom_widgets`, each one a card of the dashboard catalogue (0886) |
 | Page help bubble | The page title and its settings gear | derived display, nothing stored | a ? beside the title opens three lines made from the title; a page may pass its own | chosen, never sent
 | Dashboard share link | Users (creator, revoker) | foreign key | `created_by`, `revoked_by` (0561) | chosen |
 | Photo or document image file | Its location record (`media_geo`, 0477) | derived, one per file, removed with the file | `file_id`, `lat`, `lon`, `media_kind` | derived; distance to the site is computed when listed |
+| Report delivery (Report Center) | System users (sender and each recipient) | door table, many (`report_deliveries`, `report_delivery_recipients`, migration 1631) | `created_by`, `user_id`; the snapshot is the run as read, with its as-of time | typed |
 
 **Declared links (0409, D60 phase 1).** Every register link field is declared once in `register_links` (register, field, target register, target record type, same site, label fields, `enforce`). `record_related()` reads the declaration, `GET /registers/{key}/links` and `GET /registers/{key}/link-options/{field}` serve the web (generic `RecordLinkSelect`, used for any declared field without a hand-coded picker), and a link with `enforce = true` is checked in entry (the id is a current approved record of the target that the caller can see, of the same site when `same_site`). The links above are declared with the check off (declared only, so no old row is refused); `register_link_orphans()` reports the ids that point nowhere, to decide when to switch a link on. A new link is one row. Phase 2 (0410) adds the filters `data_in` and `data_not_like` and the label tokens (`a|b`, `field>key`, `@party`), so the generic picker replaces the hand-coded order and advance pickers in the drawer (the Dismantle order and RN pickers, the risk picker and the supplier picker stay: they filter by part, by status or read another table).
 **Empty-link reminder (decision 4, 1083, 0.15.929).** Alert kind `link_empty`: the sibling of `link_orphans`. It reads `register_links` (active) and counts current, not voided records of the register whose link field is empty; once per link and week. Settings > Alert rules offers it; nothing new is stored.
@@ -240,6 +242,8 @@ SELECT cl.relname AS child, cf.relname AS parent, string_agg(a.attname, ',') AS 
 FROM pg_constraint k JOIN pg_class cl ON cl.oid = k.conrelid JOIN pg_class cf ON cf.oid = k.confrelid
 JOIN pg_namespace n ON n.oid = cl.relnamespace JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = ANY (k.conkey)
 WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.relname ORDER BY 2, 1;
+```
+| SLA tasks, access permits, issues, snags, inspections, orders (PO value), contracts, penalty rate | Company score (K5, 0878) | computed on read, no stored factor; only the bounded adjustment and the settings are stored | settings `company_score_config` and the adjustment table, read through definer functions | derived |
 **Plan-freeze variance by contractor (N-102, 0874).** `plan_freeze_report` derives each site's contractor from `procurement_records` + `external_parties` (the Site Master AJ "Contractor Name" rule: the party of the first active CW order) and adds a `contractors` aggregate plus `contractor_source`; no new table, endpoint or permission.
 
 ```
@@ -268,9 +272,7 @@ Access requests: `access_requests` rows are written and read only by three datab
 
 **Report builder (`/reports`).** No new relations; a report is a saved view (`register-<key>`) run through `POST /exports/master` (`view` block) or scheduled through `PUT /exports/schedules` (`spec.view`); the Data hub links to it. Export grant, regions and field rules are re-checked on every run.
 
-
 **Typo-tolerant search (N-090, 0.15.865).** `GET /search` falls back to pg_trgm similarity (`SearchGroup.fuzzy`) when a group has no exact match; the indexes are the existing trigram GIN ones, no table or setting.
-
 
 2026-11-28 (0.15.480, migration 0621): `plan_freezes` x `plan_freeze_rows` hold a named frozen copy of the approved baseline date of every active site's milestones (no foreign key to `sites`, so a later re-baseline never rewrites a freeze; the variance report joins `sites` and `task_instances` on read). Both tables are registered in the data reset plan as a sites delete. See `docs/customer/plan-baselines.md`.
 
