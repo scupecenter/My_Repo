@@ -38,4 +38,24 @@ describe('LNK-S1 merged site timeline', () => {
     fireEvent.click(screen.getByTestId('site-timeline-kind-document'));
     expect(screen.getAllByTestId('site-timeline-item')).toHaveLength(1);
   });
+
+  it('says when a source failed for another reason than permission, and when snags or documents hit the 200 cut', async () => {
+    const { http, HttpResponse } = await import('msw');
+    const { server } = await import('@/mocks/server');
+    const { API_BASE } = await import('@/api/client');
+    await signIn('auditor');
+    const sid = siteIdOf(2);
+    const snag = (i: number) => ({ id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`, site_id: sid, site_code: 'X', snag_type: { name_en: 'Paint' }, title: `S${i}`, state: 'open', raised_at: '2026-11-30T08:00:00Z', closed_at: null });
+    server.use(
+      http.get(`${API_BASE}/audit-log`, () => HttpResponse.json({ type: 'about:blank', title: 'Server error', status: 500, code: 'internal' }, { status: 500 })),
+      http.get(`${API_BASE}/sites/${sid}/snags`, () => HttpResponse.json({ items: Array.from({ length: 200 }, (_, i) => snag(i + 1)), open_count: 200 })),
+      http.get(`${API_BASE}/documents`, () => HttpResponse.json({ type: 'about:blank', title: 'Forbidden', status: 403, code: 'forbidden' }, { status: 403 })),
+    );
+    renderApp(<SiteAt />, { route: `/sites/${sid}?tab=activity` });
+    expect(await screen.findByTestId('site-timeline-failed')).toHaveTextContent('audit log');
+    expect(screen.getByTestId('site-timeline-retry')).toBeInTheDocument();
+    expect(screen.getByTestId('site-timeline-missing')).toHaveTextContent('documents');
+    expect(screen.getByTestId('site-timeline-cut')).toHaveTextContent('200');
+    expect(screen.getByTestId('site-timeline-cut')).toHaveTextContent('snags');
+  });
 });
