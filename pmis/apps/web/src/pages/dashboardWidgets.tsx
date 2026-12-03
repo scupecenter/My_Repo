@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BookmarkPlus, Columns2, LayoutGrid, RotateCcw, Square, Trash2 } from "lucide-react";
 import { Switch } from '@/components/ui/Switch';
 import { useState } from "react";
@@ -59,9 +60,9 @@ export function DashboardWidgets({
   return (
     <div className="print:hidden" data-testid="dash-widgets">
       <UnsavedGuard scope="inline" dirty={!!draft} label={t("dashWidgets.title")} onSave={() => new Promise<boolean>((res) => ops.save.mutate({ tab, ...toLayout(rows), version: versions[tab] ?? 0 }, { onSuccess: () => { done(); res(true); }, onError: () => res(false) }))} />
-      <button
+      <Button
         type="button"
-        className="btn"
+        
         aria-expanded={open}
         title={t("dashWidgets.open_hint")}
         data-testid="dash-widgets-toggle"
@@ -69,7 +70,7 @@ export function DashboardWidgets({
       >
         <LayoutGrid size={16} aria-hidden />
         {t("dashWidgets.open")}
-      </button>
+      </Button>
       {open && (
         <section className="card mt-2 grid gap-4 p-4 md:grid-cols-2" aria-label={t("dashWidgets.title")} data-testid="dash-widgets-panel">
           <div>
@@ -85,27 +86,27 @@ export function DashboardWidgets({
                       data-testid={`dw-shown-${r.code}`}
                       checked={r.shown}
                       onChange={(e) => set(rows.map((x) => (x.code === r.code ? { ...x, shown: e.target.checked } : x)))} label={<><span className={r.shown ? "" : "text-mute line-through"}>{labelOf[r.code] ?? r.code}</span></>} /></div>
-                  <button type="button" className="btn btn-ghost p-1" disabled={i === 0} title={t("dashWidgets.up_hint")} aria-label={t("dashWidgets.up", { name: labelOf[r.code] ?? r.code })} data-testid={`dw-up-${r.code}`} onClick={() => set(moveRow(rows, i, -1))}>
+                  <Button priority="ghost" type="button" className="p-1" disabled={i === 0} title={t("dashWidgets.up_hint")} aria-label={t("dashWidgets.up", { name: labelOf[r.code] ?? r.code })} data-testid={`dw-up-${r.code}`} onClick={() => set(moveRow(rows, i, -1))}>
                     <ArrowUp size={14} />
-                  </button>
-                  <button type="button" className="btn btn-ghost p-1" disabled={i === rows.length - 1} title={t("dashWidgets.down_hint")} aria-label={t("dashWidgets.down", { name: labelOf[r.code] ?? r.code })} data-testid={`dw-down-${r.code}`} onClick={() => set(moveRow(rows, i, 1))}>
+                  </Button>
+                  <Button priority="ghost" type="button" className="p-1" disabled={i === rows.length - 1} title={t("dashWidgets.down_hint")} aria-label={t("dashWidgets.down", { name: labelOf[r.code] ?? r.code })} data-testid={`dw-down-${r.code}`} onClick={() => set(moveRow(rows, i, 1))}>
                     <ArrowDown size={14} />
-                  </button>
+                  </Button>
                   {r.half && (
                     <>
-                      <button type="button" className="btn btn-ghost p-1" disabled={i === 0} title={t("dashWidgets.left_hint")} aria-label={t("dashWidgets.left", { name: labelOf[r.code] ?? r.code })} data-testid={`dw-left-${r.code}`} onClick={() => set(moveRow(rows, i, -1))}>
+                      <Button priority="ghost" type="button" className="p-1" disabled={i === 0} title={t("dashWidgets.left_hint")} aria-label={t("dashWidgets.left", { name: labelOf[r.code] ?? r.code })} data-testid={`dw-left-${r.code}`} onClick={() => set(moveRow(rows, i, -1))}>
                         <ArrowLeft size={14} className="rtl:hidden" />
                         <ArrowRight size={14} className="hidden rtl:block" />
-                      </button>
-                      <button type="button" className="btn btn-ghost p-1" disabled={i === rows.length - 1} title={t("dashWidgets.right_hint")} aria-label={t("dashWidgets.right", { name: labelOf[r.code] ?? r.code })} data-testid={`dw-right-${r.code}`} onClick={() => set(moveRow(rows, i, 1))}>
+                      </Button>
+                      <Button priority="ghost" type="button" className="p-1" disabled={i === rows.length - 1} title={t("dashWidgets.right_hint")} aria-label={t("dashWidgets.right", { name: labelOf[r.code] ?? r.code })} data-testid={`dw-right-${r.code}`} onClick={() => set(moveRow(rows, i, 1))}>
                         <ArrowRight size={14} className="rtl:hidden" />
                         <ArrowLeft size={14} className="hidden rtl:block" />
-                      </button>
+                      </Button>
                     </>
                   )}
-                  <button type="button" className="btn btn-ghost p-1" aria-pressed={!!r.half} title={r.half ? t("dashWidgets.width_full_hint") : t("dashWidgets.width_half_hint")} aria-label={t("dashWidgets.width", { name: labelOf[r.code] ?? r.code })} data-testid={`dw-width-${r.code}`} onClick={() => set(toggleWidth(rows, r.code))}>
+                  <Button priority="ghost" type="button" className="p-1" aria-pressed={!!r.half} title={r.half ? t("dashWidgets.width_full_hint") : t("dashWidgets.width_half_hint")} aria-label={t("dashWidgets.width", { name: labelOf[r.code] ?? r.code })} data-testid={`dw-width-${r.code}`} onClick={() => set(toggleWidth(rows, r.code))}>
                     {r.half ? <Columns2 size={14} /> : <Square size={14} />}
-                  </button>
+                  </Button>
                   <input
                     type="text"
                     className="input w-40"
@@ -121,23 +122,23 @@ export function DashboardWidgets({
               ))}
             </ol>
             <div className="mt-3 flex flex-wrap gap-2">
-              <button
+              <Button
                 type="button"
-                className="btn btn-accent"
+                className="btn-accent"
                 disabled={!draft || ops.save.isPending}
                 title={t("dashWidgets.save_hint")}
                 data-testid="dw-save"
                 onClick={() => ops.save.mutate({ tab, ...toLayout(rows), version: versions[tab] ?? 0 }, { onSuccess: done })}
               >
                 {t("dashWidgets.save")}
-              </button>
-              <button type="button" className="btn" disabled={!draft} title={t("dashWidgets.discard_hint")} data-testid="dw-discard" onClick={done}>
+              </Button>
+              <Button type="button"  disabled={!draft} title={t("dashWidgets.discard_hint")} data-testid="dw-discard" onClick={done}>
                 {t("dashWidgets.discard")}
-              </button>
-              <button type="button" className="btn" disabled={!mine || ops.reset.isPending} title={t("dashWidgets.reset_hint")} data-testid="dw-reset" onClick={() => ops.reset.mutate(tab, { onSuccess: done })}>
+              </Button>
+              <Button type="button"  disabled={!mine || ops.reset.isPending} title={t("dashWidgets.reset_hint")} data-testid="dw-reset" onClick={() => ops.reset.mutate(tab, { onSuccess: done })}>
                 <RotateCcw size={14} aria-hidden />
                 {t("dashWidgets.reset")}
-              </button>
+              </Button>
             </div>
           </div>
           <div>
@@ -153,9 +154,9 @@ export function DashboardWidgets({
                 data-testid="dw-template-name"
                 onChange={(e) => setName(e.target.value)}
               />
-              <button
+              <Button
                 type="button"
-                className="btn"
+                
                 disabled={!name.trim() || ops.saveTemplate.isPending}
                 title={t("dashWidgets.template_save_hint")}
                 data-testid="dw-template-save"
@@ -163,19 +164,19 @@ export function DashboardWidgets({
               >
                 <BookmarkPlus size={14} aria-hidden />
                 {t("dashWidgets.template_save")}
-              </button>
+              </Button>
             </div>
             <ul className="mt-2 grid gap-1">
               {(tpls.data ?? []).length === 0 && <li className="text-sm text-mute" data-testid="dw-template-empty">{t("dashWidgets.no_templates")}</li>}
               {(tpls.data ?? []).map((tp) => (
                 <li key={tp.id} className="flex items-center gap-2 rounded border border-line px-2 py-1" data-testid={`dw-template-${tp.id}`}>
                   <span className="flex-1 truncate">{tp.name}</span>
-                  <button type="button" className="btn" title={t("dashWidgets.template_apply_hint")} data-testid={`dw-template-apply-${tp.id}`} onClick={() => ops.applyTemplate.mutate(tp.id, { onSuccess: done })}>
+                  <Button type="button"  title={t("dashWidgets.template_apply_hint")} data-testid={`dw-template-apply-${tp.id}`} onClick={() => ops.applyTemplate.mutate(tp.id, { onSuccess: done })}>
                     {t("dashWidgets.template_apply")}
-                  </button>
-                  <button type="button" className="btn btn-ghost p-1" title={t("dashWidgets.template_delete_hint")} aria-label={t("dashWidgets.template_delete", { name: tp.name })} data-testid={`dw-template-delete-${tp.id}`} onClick={() => ops.deleteTemplate.mutate(tp.id)}>
+                  </Button>
+                  <Button priority="ghost" type="button" className="p-1" title={t("dashWidgets.template_delete_hint")} aria-label={t("dashWidgets.template_delete", { name: tp.name })} data-testid={`dw-template-delete-${tp.id}`} onClick={() => ops.deleteTemplate.mutate(tp.id)}>
                     <Trash2 size={14} />
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ul>
