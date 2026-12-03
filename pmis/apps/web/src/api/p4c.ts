@@ -118,7 +118,7 @@ export function useSetDeriveRules() {
 }
 
 /** D60: the declared links of a register (GET /registers/{key}/links): the fields that name a record of another register. */
-export type RegisterLink = { field: string; target_register: string; target_record_type?: string | null; same_site: boolean; enforce: boolean };
+export type RegisterLink = { field: string; target_register: string; target_source?: string | null; target_record_type?: string | null; same_site: boolean; enforce: boolean };
 export const useRegisterLinks = (key: string) =>
   useQuery({ queryKey: ['register-links', key], staleTime: 5 * 60_000, queryFn: () => api.get<{ items: RegisterLink[] }>(`/registers/${key}/links`).then((r) => r.items) });
 
