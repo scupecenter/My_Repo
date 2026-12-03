@@ -482,7 +482,7 @@ DECLARE k text[];
 BEGIN
   k := public.outbound_event_kinds();
   IF NOT ('attendance_punched' = ANY (k)) THEN
-    k := k || 'attendance_punched';
+    k := array_append(k, 'attendance_punched');
     EXECUTE format('CREATE OR REPLACE FUNCTION public.outbound_event_kinds() RETURNS text[] LANGUAGE sql IMMUTABLE SET search_path = pg_catalog AS %L',
                    'SELECT ' || quote_literal(k::text) || '::text[]');
   END IF;
