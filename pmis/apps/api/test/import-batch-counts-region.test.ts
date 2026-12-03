@@ -69,7 +69,7 @@ describe('imp_batch_counts (0114, 0115)', () => {
       expect(page[0]!.counts.create + page[0]!.counts.update + page[0]!.counts.error).toBeGreaterThanOrEqual(1);
       // a person with no template right in the region does not see the batch, so no counts come out of the function either
       const nobody = await tplTeam(app, db, 'gecol', 'gecol', OUT);
-      expect(find((await nobody.entry.api.call('get', '/import-batches?limit=100')).body.items, id)?.counts.create).not.toBe(3);
+      expect(find((await nobody.entry.api.call('get', '/import-batches?limit=100')).body.items, id)).toBeUndefined();
       const asApp = await q<{ c: unknown }>(db, `SELECT imp_batch_counts('00000000-0000-4000-8000-0000000000bc') AS c`);
       expect(asApp[0]!.c).toBeNull();
     } finally {
