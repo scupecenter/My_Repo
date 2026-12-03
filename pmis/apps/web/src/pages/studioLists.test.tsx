@@ -27,6 +27,12 @@ async function open({ lift = false } = {}) {
 }
 
 
+/** Pick an option from a ChooserSelect: open it, then click the option. */
+const pickChooser = async (u: ReturnType<typeof userEvent.setup>, testid: string, id: string) => {
+  await u.click(screen.getByTestId(testid));
+  await u.click(await screen.findByTestId(`${testid}-opt-${id}`));
+};
+
 describe('Workflow Studio lists', () => {
   beforeEach(() => { resetWorkflowEditorMock(); });
   it('opens on the task list with the three tabs, searches, filters and sorts', async () => {
@@ -39,9 +45,9 @@ describe('Workflow Studio lists', () => {
     expect(screen.queryByTestId('studio-trow-A1')).toBeNull();
     expect(screen.getByTestId('studio-trow-B2')).toBeInTheDocument();
     await u.clear(screen.getByTestId('studio-search'));
-    await u.selectOptions(screen.getByTestId('studio-filter-ms'), 'MS2');
+    await pickChooser(u, 'studio-filter-ms', 'MS2');
     expect(screen.queryByTestId('studio-trow-A1')).toBeNull();
-    await u.selectOptions(screen.getByTestId('studio-filter-ms'), '');
+    await pickChooser(u, 'studio-filter-ms', '');
     await u.click(screen.getByTestId('studio-sort-code'));
     await u.click(screen.getByTestId('studio-sort-code'));
     expect(screen.getByTestId('studio-sort-code').closest('th')).toHaveAttribute('aria-sort', 'descending');

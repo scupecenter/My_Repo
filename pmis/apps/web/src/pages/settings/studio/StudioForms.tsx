@@ -1,5 +1,5 @@
 import { Copy, Diamond, Link2, MoveRight, Power, PowerOff } from 'lucide-react';
-import { useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import type { GateCondition, SlaWeightItem } from '@/api/workflowEditor';
@@ -16,7 +16,7 @@ import { masterCol, nextMilestone } from './studioModel';
 import { ClosingToggle } from './StudioClosing';
 import type { Ctx } from './studioCtx';
 import { TaskColumnsCard } from './StudioColumns';
-import { Select } from '@/components/Select';
+import { ChooserSelect } from '@/components/ui';
 
 /** A calm card: white, 12px radius, 1px border, 16 to 18px padding. */
 export function StudioCard({ title, children, testid, aside }: { title: string; children: ReactNode; testid: string; aside?: ReactNode }) {
@@ -82,7 +82,7 @@ export function TaskForm({ c, code }: { c: Ctx; code: string }) {
   const [stage, setStage] = useState(task?.stage_code ?? '');
   const [dlg, setDlg] = useState<null | 'dup' | 'preds' | 'succs'>(null);
   const [other, setOther] = useState('');
-  const stageRef = useRef<HTMLSelectElement>(null);
+  const focusStage = () => (document.querySelector('[data-testid="studio-stage"]') as HTMLElement | null)?.focus();
   if (!task) return null;
   const ms = c.milestones.find((m) => m.code === task.stage_code);
   const dis = !c.can.edit;
@@ -100,7 +100,7 @@ export function TaskForm({ c, code }: { c: Ctx; code: string }) {
     <div className="space-y-4" data-testid="studio-task-form" data-code={code}>
       <Header crumbs={<><button type="button" className="text-mute hover:underline" data-testid="studio-crumb-ms" onClick={() => ms && c.select({ kind: 'milestone', code: ms.code })}>{ms ? c.nm(ms) : task.stage_code}</button><Chev className="mx-2 inline text-mute" size={14} /><Code>{code}</Code> <Name>{c.nm(task)}</Name></>}>
         <Act id="studio-duplicate" icon={<Copy size={14} aria-hidden />} label={t('wfe.duplicate')} disabled={dis} why={why} onClick={() => setDlg('dup')} />
-        <Act id="studio-move" icon={<MoveRight size={14} aria-hidden className="rtl:rotate-180" />} label={t('studio.move_to_ms')} disabled={!c.can.struct} why={why} onClick={() => stageRef.current?.focus()} />
+        <Act id="studio-move" icon={<MoveRight size={14} aria-hidden className="rtl:rotate-180" />} label={t('studio.move_to_ms')} disabled={!c.can.struct} why={why} onClick={focusStage} />
         <Act id="studio-toggle-active" icon={act ? <Power size={14} aria-hidden /> : <PowerOff size={14} aria-hidden />} label={t(act ? 'wfe.activate' : 'wfe.deactivate')} disabled={dis} why={why}
           onClick={() => c.askReason({ title: `${act ? t('wfe.activate') : t('wfe.deactivate')}: ${code}`, hint: t('wfe.toggle_task_hint'), run: (reason, cb) => c.W.updateTask.mutate({ code, is_active: act, reason }, cb) })} />
       </Header>
@@ -109,9 +109,9 @@ export function TaskForm({ c, code }: { c: Ctx; code: string }) {
         <div className="grid gap-3 sm:grid-cols-2">
           <label className={lbl}>{t('wfe.name_en')}<input className={field} dir="ltr" data-testid="studio-name-en" disabled={dis} value={en} onChange={(e) => setEn(e.target.value)} /></label>
           <label className={lbl}>{t('wfe.name_ar')}<input className={field} dir="rtl" data-testid="studio-name-ar" disabled={dis} value={ar} onChange={(e) => setAr(e.target.value)} /></label>
-          <label className={lbl}>{t('studio.milestone')}
-            <Select ref={stageRef} className={field} data-testid="studio-stage" disabled={!c.can.struct} title={!c.can.struct ? why ?? undefined : undefined} value={stage} onChange={(e) => setStage(e.target.value)}>
-              {c.milestones.filter((m) => m.is_active !== false || m.code === task.stage_code).map((m) => <option key={m.code} value={m.code}>{m.code} {c.nm(m)}</option>)}</Select></label>
+          <span className={lbl}>{t('studio.milestone')}
+            <ChooserSelect testid="studio-stage" label={t('studio.milestone')} disabled={!c.can.struct} value={stage} onChange={setStage} placeholder={t('studio.milestone')}
+              options={c.milestones.filter((m) => m.is_active !== false || m.code === task.stage_code).map((m) => ({ id: m.code, label: `${m.code} ${c.nm(m)}` }))} /></span>
           <label className="flex min-h-11 items-center gap-2 self-end text-sm"><input type="checkbox" className="h-5 w-5" data-testid="studio-counts" disabled={dis} checked={counts} onChange={(e) => setCounts(e.target.checked)} />{t('studio.counts_toward')}</label>
           <ClosingToggle c={c} task={task} />
         </div>
@@ -141,8 +141,8 @@ export function TaskForm({ c, code }: { c: Ctx; code: string }) {
           <p className="text-sm font-semibold">{t('wfe.parallel_with')}</p>
           <div className="mt-1 flex flex-wrap items-center gap-2">
             <span data-testid="studio-parallel" className="text-sm">{beside.length ? beside.map((x) => <Chip key={x} code={x} testid={`studio-parallel-${x}`} onClick={() => c.select({ kind: 'task', code: x })} />) : <span className="text-mute">{t('wfe.none')}</span>}</span>
-            <Select className="input min-h-11 w-auto" aria-label={t('wfe.parallel_pick')} data-testid="studio-parallel-pick" disabled={dis} value={other} onChange={(e) => setOther(e.target.value)}>
-              <option value="">{t('wfe.parallel_pick')}</option>{rows.filter((r) => r.task_code !== code && r.is_active !== false).map((r) => <option key={r.task_code} value={r.task_code}>{r.task_code}</option>)}</Select>
+            <ChooserSelect testid="studio-parallel-pick" label={t('wfe.parallel_pick')} disabled={dis} value={other} onChange={setOther} placeholder={t('wfe.parallel_pick')} noneLabel={t('wfe.parallel_pick')} width="w-auto"
+              options={rows.filter((r) => r.task_code !== code && r.is_active !== false).map((r) => ({ id: r.task_code, label: r.task_code }))} />
             <button type="button" className="btn min-h-11" data-testid="studio-parallel-go" disabled={dis || !target || !!loop}
               onClick={() => target && c.askReason({ title: t('wfe.parallel_title', { code, other: target.task_code }), hint: t('wfe.parallel_hint'), run: (reason, cb) => c.W.setPreds.mutate({ code, predecessors: target.predecessors ?? [], reason }, cb) })}>{t('wfe.parallel_go')}</button>
           </div>
@@ -226,8 +226,10 @@ export function GateForm({ c, code }: { c: Ctx; code: string }) {
       </StudioCard>
       <StudioCard title={t('studio.gate_opens')} testid="studio-card-opens">
         <div className="grid gap-3 sm:grid-cols-2" data-testid="studio-gate-move">
-          <label className={lbl}>{t('studio.gate_after')}<Select className={field} data-testid="studio-gate-from" disabled={!c.can.struct} value={mvFrom} onChange={(e) => setMvFrom(e.target.value)}>{active.filter((m) => freeFrom(m.code)).map((m) => <option key={m.code} value={m.code}>{m.code} {c.nm(m)}</option>)}</Select></label>
-          <label className={lbl}>{t('studio.gate_to')}<Select className={field} data-testid="studio-gate-to" disabled={!c.can.struct} value={mvTo} onChange={(e) => setMvTo(e.target.value)}>{active.filter((m) => m.code !== mvFrom).map((m) => <option key={m.code} value={m.code}>{m.code} {c.nm(m)}</option>)}</Select></label>
+          <span className={lbl}>{t('studio.gate_after')}<ChooserSelect testid="studio-gate-from" label={t('studio.gate_after')} disabled={!c.can.struct} value={mvFrom} onChange={setMvFrom} placeholder={t('studio.gate_after')}
+            options={active.filter((m) => freeFrom(m.code)).map((m) => ({ id: m.code, label: `${m.code} ${c.nm(m)}` }))} /></span>
+          <span className={lbl}>{t('studio.gate_to')}<ChooserSelect testid="studio-gate-to" label={t('studio.gate_to')} disabled={!c.can.struct} value={mvTo} onChange={setMvTo} placeholder={t('studio.gate_to')}
+            options={active.filter((m) => m.code !== mvFrom).map((m) => ({ id: m.code, label: `${m.code} ${c.nm(m)}` }))} /></span>
           <button type="button" className="btn min-h-11 sm:col-span-2" data-testid="studio-gate-move-save" disabled={!c.can.struct || !moved} title={!c.can.struct ? c.can.why ?? undefined : undefined} onClick={move}>{t('studio.gate_move')}</button>
         </div>
         <p className="text-sm text-mute">{from && next ? t('studio.gate_between', { from: c.nm(from), to: c.nm(next) }) : ''}</p>

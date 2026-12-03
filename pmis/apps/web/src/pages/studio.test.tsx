@@ -196,8 +196,8 @@ describe('Workflow Studio', () => {
     await open({ lift: true });
     await u.click(screen.getByTestId('studio-gate-G1'));
     expect(await screen.findByTestId('studio-gate-move-save')).toBeDisabled();
-    await u.selectOptions(screen.getByTestId('studio-gate-from'), 'MS2');
-    await u.selectOptions(screen.getByTestId('studio-gate-to'), 'MS1');
+    await pickChooser(u, 'studio-gate-from', 'MS2');
+    await pickChooser(u, 'studio-gate-to', 'MS1');
     await u.click(await waitForEnabled('studio-gate-move-save'));
     await reasonAndSave(u);
     await waitFor(async () => {
