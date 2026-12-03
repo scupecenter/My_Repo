@@ -7,8 +7,9 @@ import type { WideInput } from '@/components/WideTable';
  */
 export interface Pos { r: number; c: number }
 export interface Range { a: Pos; b: Pos }
-export interface PasteEdit { input: WideInput; initial: string; options?: { value: string; label: string }[] }
-export interface PasteItem { r: number; c: number; row: string; col: string; before: string; raw: string; value: string | number | boolean | null; ok: boolean; error?: 'read_only' | 'bad_number' | 'bad_date' | 'bad_list' | 'bad_boolean'; same: boolean }
+/** `check` is the screen's own rule for the value (FR-16 hookup: the same register rules the form and the server apply); it returns the reason text, or null when the value passes. */
+export interface PasteEdit { input: WideInput; initial: string; options?: { value: string; label: string }[]; check?: (value: string | number | boolean) => string | null }
+export interface PasteItem { r: number; c: number; row: string; col: string; before: string; raw: string; value: string | number | boolean | null; ok: boolean; error?: 'read_only' | 'bad_number' | 'bad_date' | 'bad_list' | 'bad_boolean' | 'rule'; /** the screen's rule text when error is 'rule' */ reason?: string; same: boolean }
 
 export const norm = (r: Range) => ({ r0: Math.min(r.a.r, r.b.r), r1: Math.max(r.a.r, r.b.r), c0: Math.min(r.a.c, r.b.c), c1: Math.max(r.a.c, r.b.c) });
 
@@ -71,7 +72,8 @@ export function planPaste(grid: string[][], at: Pos, rowCount: number, colCount:
   grid.forEach((line, i) => line.forEach((raw, j) => {
     const r = at.r + i, c = at.c + j;
     if (r >= rowCount || c >= colCount) return;
-    const x = cellOf(r, c); const res = checkCell(x.edit, raw);
+    const x = cellOf(r, c); let res: ReturnType<typeof checkCell> & { reason?: string } = checkCell(x.edit, raw);
+    if (res.ok && x.edit?.check && res.value !== '' && res.value !== null) { const why = x.edit.check(res.value); if (why) res = { value: null, ok: false, error: 'rule', reason: why }; }
     const before = x.edit?.initial ?? '';
     items.push({ r, c, row: x.row, col: x.col, before, raw, ...res, same: res.ok && String(res.value) === before });
   }));

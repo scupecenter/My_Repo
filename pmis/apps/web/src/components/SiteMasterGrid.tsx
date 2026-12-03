@@ -107,6 +107,7 @@ export function SiteMasterGrid({
   onSelectRows,
   onOpenCell,
   rangeEdit = false,
+  maxPasteCells = 500,
 }: {
   menu: SiteMasterMenuItem;
   rows: SiteMasterGridRow[];
@@ -123,6 +124,8 @@ export function SiteMasterGrid({
   onOpenCell?: (row: SiteMasterGridRow, ord: number) => void;
   /** N-054 (Display option `rangeedit`): copy a range, paste text from Excel into it, fill down. Every pasted cell goes through onEditCell, the one-cell save with its validation. */
   rangeEdit?: boolean;
+  /** Most cells one paste or fill down may write: the organization default `pastemax` (Settings > Display), passed by the page. */
+  maxPasteCells?: number;
 }) {
   const { i18n, t } = useTranslation();
   const ar = i18n.language === "ar";
@@ -664,7 +667,7 @@ export function SiteMasterGrid({
   }
   // N-054: copy, paste and fill-down of the selected range. A pasted or filled cell goes through onEditCell (the one-cell save and its validation); a
   // cell that is not editable is skipped and counted, never written.
-  const [rangeNote, setRangeNote] = useState<{ done: number; skipped: number } | null>(null);
+  const [rangeNote, setRangeNote] = useState<{ done: number; skipped: number; tooMany?: number } | null>(null);
   const cellText = (r: number, c: number): string => {
     const item = shown[r], ord = visibleOrds[c];
     return item && ord !== undefined ? (value(ord, item.index, item.row) ?? "") : "";
@@ -698,6 +701,8 @@ export function SiteMasterGrid({
     // one value pasted on a range fills the whole range; a block goes from the top left cell of the range
     const rows = single ? rect.r1 - rect.r0 + 1 : grid.length;
     const cols = single ? rect.c1 - rect.c0 + 1 : Math.max(...grid.map((g) => g.length));
+    // the same cap as the wide tables: nothing is written when the paste is bigger than `pastemax`
+    if (rows * cols > maxPasteCells) { setRangeNote({ done: 0, skipped: 0, tooMany: maxPasteCells }); return; }
     for (let i = 0; i < rows; i++)
       for (let j = 0; j < cols; j++) {
         const r = rect.r0 + i, c = rect.c0 + j;
@@ -710,6 +715,7 @@ export function SiteMasterGrid({
   };
   const fillDown = () => {
     if (!rangeEdit || !rect || rect.r1 === rect.r0) return;
+    if ((rect.r1 - rect.r0) * (rect.c1 - rect.c0 + 1) > maxPasteCells) { setRangeNote({ done: 0, skipped: 0, tooMany: maxPasteCells }); return; }
     let done = 0, skipped = 0;
     for (let c = rect.c0; c <= rect.c1; c++) {
       const top = cellText(rect.r0, c);
@@ -919,7 +925,7 @@ export function SiteMasterGrid({
                   ) : null}
                   {rangeNote ? (
                     <span className="ms-3 text-mute" role="status" data-testid={`${testid}-range-note`}>
-                      {t("siteMaster.range_done", { done: rangeNote.done, skipped: rangeNote.skipped })}
+                      {rangeNote.tooMany ? t("tablePaste.too_many", { max: rangeNote.tooMany }) : t("siteMaster.range_done", { done: rangeNote.done, skipped: rangeNote.skipped })}
                     </span>
                   ) : null}
                 </td>

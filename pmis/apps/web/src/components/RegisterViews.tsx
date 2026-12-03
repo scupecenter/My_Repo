@@ -8,7 +8,7 @@ import { BoardGrid, type BoardColumn } from '@/components/Board';
 import { CalendarGrid } from '@/components/CalendarGrid';
 import { INLINE_TYPES } from '@/components/GridCellEditor';
 import { Holders } from '@/components/HolderChip';
-import { fieldLabel, showValue } from '@/components/RegisterFields';
+import { fieldLabel, issueText, showValue } from '@/components/RegisterFields';
 import { STATE_TONE } from '@/components/RegisterDrawer';
 import { SiteMap } from '@/components/SiteMap';
 import { ChartView, type ChartKind } from '@/components/ChartView';
@@ -16,11 +16,12 @@ import { useChartTones } from '@/lib/chartTones';
 import { FieldValue } from '@/components/FieldValue';
 import { buildTimeline, posPct } from '@/lib/timeline';
 import { fmtDate } from '@/lib/time';
-import { StatusChip } from '@/components/TableKit';
+import { StateChip, StatusChip } from '@/components/TableKit';
 import { EmptyState } from '@/components/States';
 import { usePasteMaxCells } from '@/api/pasteLimit';
 import { WideTable, type WideCell, type WideColumn, type WideInput, type WideTableRow } from '@/components/WideTable';
-import { isHidden, sectionIdOf, typeHides } from '@/lib/registerForms';
+import { isHidden, sectionIdOf, typeHides, validateRecord } from '@/lib/registerForms';
+import { tripoliToday } from '@/lib/today';
 import { measureBreakdown } from '@/lib/viewAnalytics';
 import { buildPivot, cellKey, PIVOT_NONE, type PivotAxisValue } from '@/lib/pivot';
 import { GroupSummary, type SummarySegment } from '@/components/GroupSummary';
@@ -151,7 +152,9 @@ export function RegisterWide({ pending, def, records, admin, regionName, onOpen,
       : !input ? t('regviews.why_in_record') : undefined;
     if (reason || !input) return { text, reason, target: true };
     const initial = v === undefined || v === null ? '' : String(v);
-    return { text, ...(wait ? { node: <span data-testid={`wide-pending-${r.id}-${f.code}`}>{text}<span className="chip ms-1 bg-waitBg text-waitInk">{t('batchedit.pending_chip')}</span></span> } : {}), target: true, edit: { input, initial, options: (f.options ?? []).map((o) => ({ value: o.value, label: (lang === 'ar' && o.label_ar) || o.label_en })) } };
+    return { text, ...(wait ? { node: <span data-testid={`wide-pending-${r.id}-${f.code}`}>{text}<span className="chip ms-1 bg-waitBg text-waitInk">{t('batchedit.pending_chip')}</span></span> } : {}), target: true, edit: { input, initial, options: (f.options ?? []).map((o) => ({ value: o.value, label: (lang === 'ar' && o.label_ar) || o.label_en })),
+      // FR-16: a pasted or filled value meets the same register rules as the form (required, date range, not in the future, list, order of dates); the server repeats them
+      check: (nv) => { const iss = validateRecord(def, { ...r.data, [f.code]: nv }, r.site_id ?? null, tripoliToday())[f.code]; return iss ? issueText(t, fieldLabel(f, lang), iss) : null; } } };
   };
   const pasteMax = usePasteMaxCells();
   const rows: WRow[] = records.map((r, i) => ({ id: r.id, key: r.id, code: r.site_code ?? '-', rowNo: i + 1, rec: r }));
@@ -283,7 +286,7 @@ export function RegisterBoard({ def, records, by, lane, regionName, onOpen, part
                 {r.record_type && <span className="chip border border-line">{r.record_type.toUpperCase()}</span>}
                 {r.locked && <span className="chip bg-hover" data-testid={`board-record-locked-${r.id}`}>{t('registers.locked_badge')}</span>}
               </div>
-              {groupBy !== BY_STATE && <div className="mt-1 text-xs"><span className={`chip ${STATE_TONE[r.state] ?? ''}`}>{t(`regState.${r.state}`)}</span></div>}
+              {groupBy !== BY_STATE && <div className="mt-1 text-xs"><StateChip tone={STATE_TONE[r.state]}>{t(`regState.${r.state}`)}</StateChip></div>}
             </button>
           );
         }} />
@@ -341,8 +344,10 @@ export function RegisterChart({ def, records, axis, measure, kind, partial }: {
 }
 
 /** Decision V2: the register's records on a month calendar, read only, on the date field chosen in the Layout panel. */
-export function RegisterCalendar({ def, records, field, onOpen, partial }: {
+export function RegisterCalendar({ def, records, field, onOpen, partial, onMove, admin }: {
   def: RegisterDefinition; records: RegisterRecord[]; field: RegisterField | undefined; onOpen: (id: string) => void; partial?: { shown: number; total: number } | null;
+  /** drag a record to another day: the page saves the date field through the normal edit path */
+  onMove?: (r: RegisterRecord, date: string) => void; admin?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
@@ -350,11 +355,13 @@ export function RegisterCalendar({ def, records, field, onOpen, partial }: {
   const items = records.map((r) => {
     const titleField = def.fields.find((y) => y.in_list && y.code !== field.code && r.data[y.code] !== undefined && r.data[y.code] !== null && r.data[y.code] !== '');
     const label = [r.site_code, titleField ? valueText(titleField, r.data[titleField.code], lang, t) : ''].filter(Boolean).join(' ') || r.id;
-    return { id: r.id, label, date: String(r.data[field.code] ?? '').slice(0, 10), late: false };
+    return { id: r.id, label, date: String(r.data[field.code] ?? '').slice(0, 10), late: false,
+      movable: !!r.allowed_actions?.includes('edit') && !field.read_only && (!!admin || (!field.locked && !r.locked)) };
   });
   return (
     <section className="card p-3" data-testid="register-calendar-card" aria-label={t('calview.title')}>
       <CalendarGrid testid="register-calendar" items={items} onOpen={onOpen}
+        onMove={onMove ? (id, date) => { const r = records.find((x) => x.id === id); if (r) onMove(r, date); } : undefined}
         head={partial ? <span className="chip bg-waitBg text-waitInk" role="note" data-testid="register-calendar-partial">{t('regviews.partial', { shown: partial.shown, total: partial.total })}</span> : undefined} />
     </section>
   );
@@ -414,7 +421,7 @@ export function RegisterGallery({ def, records, regionName, onOpen, partial }: {
                     ))}
                   </dl>
                   <div className="mt-1 flex flex-wrap items-center gap-1 text-xs text-mute">
-                    <span className={`chip ${STATE_TONE[r.state] ?? ''}`} data-testid={`register-gallery-value-${r.id}-state`}>{t(`regState.${r.state}`)}</span>
+                    <StateChip tone={STATE_TONE[r.state]} testid={`register-gallery-value-${r.id}-state`}>{t(`regState.${r.state}`)}</StateChip>
                     {r.region_id ? <span data-testid={`register-gallery-value-${r.id}-site`}>{regionName(r.region_id as number)}</span> : null}
                     {r.record_type && <span className="chip border border-line">{r.record_type.toUpperCase()}</span>}
                     {r.locked && <span className="chip bg-hover" data-testid={`register-gallery-locked-${r.id}`}>{t('registers.locked_badge')}</span>}
@@ -567,7 +574,7 @@ export function RegisterFeed({ def, records, regionName, onOpen, partial }: {
                 aria-label={t('regviews.card', { code: r.site_code ?? '', title: titleOf(r) })}>
                 {r.site_code && <b className="mono" dir="ltr">{r.site_code}</b>}
                 <span className="font-medium" data-testid={`register-feed-title-${r.id}`}>{titleOf(r)}</span>
-                <span className={`chip ${STATE_TONE[r.state] ?? ''}`} data-testid={`register-feed-value-${r.id}-state`}>{t(`regState.${r.state}`)}</span>
+                <StateChip tone={STATE_TONE[r.state]} testid={`register-feed-value-${r.id}-state`}>{t(`regState.${r.state}`)}</StateChip>
                 {r.region_id ? <span className="text-xs text-mute" data-testid={`register-feed-value-${r.id}-site`}>{regionName(r.region_id as number)}</span> : null}
                 {r.record_type && <span className="chip border border-line">{r.record_type.toUpperCase()}</span>}
                 {r.locked && <span className="chip bg-hover" data-testid={`register-feed-locked-${r.id}`}>{t('registers.locked_badge')}</span>}

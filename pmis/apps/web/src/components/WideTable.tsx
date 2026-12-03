@@ -34,7 +34,7 @@ export interface WideCell {
   text: string;
   /** what to draw instead of the plain text (a chip); `text` stays the value of the empty check */
   node?: ReactNode;
-  edit?: { input: WideInput; initial: string; options?: { value: string; label: string }[]; hint?: string } | null;
+  edit?: { input: WideInput; initial: string; options?: { value: string; label: string }[]; hint?: string; /** FR-16: the screen's rule for a pasted or filled value; the reason text, or null when it passes */ check?: (value: string | number | boolean) => string | null } | null;
   reason?: string;
   target?: boolean;
 }
@@ -54,9 +54,9 @@ const FROZEN = [{ id: 'num', px: NUM_W, pinned: true }, { id: 'site', px: ID_W, 
  */
 export function WideTable<R extends WideTableRow>({
   testid, tableTestid, scrollTestid, label, dataMenu, idHeader, idCell, columns, rows, cell, onSave, errorText, depth, display, busy, height, sel,
-  picked, onPick, onPickAll, hasMore, loadingMore, onMore, moreTestid, loaded, filtered, onClear, emptyTestid, emptyTitle, maxPasteCells = WIDE_PASTE_MAX,
+  picked, onPick, onPickAll, hasMore, loadingMore, onMore, moreTestid, loaded, filtered, onClear, emptyTestid, emptyTitle, maxPasteCells: maxPasteOverride,
 }: {
-  /** most cells one paste or fill may write */
+  /** most cells one paste or fill may write; unset = the Display default `pastemax` (Settings > Display), else 500 */
   maxPasteCells?: number;
   testid: string; tableTestid: string; scrollTestid: string; label: string; dataMenu?: string;
   /** the header of the frozen second column (Site ID) */
@@ -76,6 +76,7 @@ export function WideTable<R extends WideTableRow>({
   loaded: boolean; filtered: boolean; onClear: () => void; emptyTestid: string; emptyTitle: string;
 }) {
   const { t } = useTranslation();
+  const maxPasteCells = maxPasteOverride ?? display?.pastemax ?? WIDE_PASTE_MAX;
   const [editing, setEditing] = useState<{ row: string; col: string; draft: string; error: string | null; pending: boolean } | null>(null);
   const cols = columns;
   const [range, setRange] = useState<Range | null>(null);
@@ -269,7 +270,7 @@ export function WideTable<R extends WideTableRow>({
                 {preview.items.filter((x) => !x.same).slice(0, 200).map((x) => (
                   <tr key={`${x.r}:${x.c}`} data-testid={`wide-paste-item-${x.row}-${cols[x.c]?.key}`} data-ok={x.ok}>
                     <td className="pe-2 mono">{x.row}</td><td className="pe-2">{x.col}</td><td className="pe-2 text-mute">{x.before || '-'}</td><td className="pe-2">{x.raw}</td>
-                    <td className={x.ok ? 'text-green-700' : 'text-red-600'}>{x.ok ? t('tablePaste.ok') : t(`tablePaste.err_${x.error}`)}</td>
+                    <td className={x.ok ? 'text-green-700' : 'text-red-600'}>{x.ok ? t('tablePaste.ok') : x.error === 'rule' ? (x.reason ?? t('tablePaste.err_rule')) : t(`tablePaste.err_${x.error}`)}</td>
                   </tr>
                 ))}
               </tbody></table>
