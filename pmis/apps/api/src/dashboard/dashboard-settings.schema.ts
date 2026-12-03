@@ -38,7 +38,7 @@ export const healthBandsPutSchema = z
   })
   .strict();
 
-/** PUT /settings/dashboard/index-texts body (contract 0.15.1054): the band edges and the wording of the SPI and CPI labels. The database checks the same rules again. */
+/** PUT /settings/dashboard/index-texts body (contract 0.15.3818): the band edges and the wording of the SPI and CPI labels. The database checks the same rules again. */
 const indexTextKeys = ["spi.ahead", "spi.on", "spi.behind", "spi.explain", "cpi.ahead", "cpi.on", "cpi.behind", "cpi.explain"] as const;
 const indexTexts = z.record(z.enum(indexTextKeys), z.string().max(200));
 export const indexTextsPutSchema = z
