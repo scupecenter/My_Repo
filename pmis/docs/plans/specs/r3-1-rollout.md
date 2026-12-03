@@ -1,6 +1,6 @@
 # R3-1 rollout: where the shared field library is not yet used (decRC-1)
 
-Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 6, Components A). Remaining: 246 files, 1085 raw controls.
+Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 6, Components A). Remaining: 246 files, 1083 raw controls.
 
 Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), hidden camera/multi file pickers, combobox and DateInput library internals, controls with curried or dynamic handlers the codemod cannot prove safe, and selects (owned by DS-4, Package B / Unified Layout). Each conversion PR lists what it left.
 
@@ -179,16 +179,16 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/logs/ActivityReport.tsx`: 1
 - `pages/logs/JobRuns.tsx`: 1
 
-### Components (79 files, 217 controls)
+### Components (79 files, 215 controls)
 
 - `components/RegisterFieldTypes.tsx`: 11
-- `components/InviteDialog.tsx`: 9
 - `components/SavedViews.tsx`: 9
 - `components/SiteSnags.tsx`: 9
 - `components/UnifiedFilter.tsx`: 9
 - `components/logs/LogFilters.tsx`: 8
 - `components/ColumnDialog.tsx`: 7
 - `components/FilterBuilder.tsx`: 7
+- `components/InviteDialog.tsx`: 7
 - `components/SiteAdminEdit.tsx`: 7
 - `components/SiteDocuments.tsx`: 7
 - `components/NotificationEscalationCard.tsx`: 5
