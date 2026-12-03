@@ -65,16 +65,6 @@ const decideBody = z
   })
   .strict();
 
-const headerAliasBody = z
-  .object({
-    register: z.string().trim().min(1).max(60),
-    template_header: z.string().trim().min(1).max(200),
-    alias: z.string().trim().min(1).max(120),
-    is_active: z.boolean().default(true),
-    reason: z.string().max(500),
-  })
-  .strict();
-
 const ALIAS_KINDS = ['region', 'role', 'site', 'contractor', 'user'] as const;
 
 const aliasBody = z
@@ -202,24 +192,6 @@ export class MappingService {
     const item = list.items.find((x) => (x as { alias: string }).alias === key);
     if (!item) throw problems.notFound();
     return item as Record<string, unknown>;
-  }
-
-  /** GET /import-header-aliases?register= : the column names a register import also accepts (DI-15). */
-  async headerAliases(auth: AuthContext, q: Record<string, unknown>): Promise<{ items: unknown[]; can_edit: boolean }> {
-    await this.access.requireModuleView(auth, 'templates');
-    const reg = oneParam(q, 'register') ?? null;
-    const items = await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
-      SELECT register, template_header, alias, label, is_active, updated_at FROM register_header_aliases
-      WHERE (${reg}::text IS NULL OR register = ${reg}::text) ORDER BY register, template_header, label`);
-    return { items, can_edit: await this.canEdit() };
-  }
-
-  /** PUT /import-header-aliases: one written column name (create or change; switched off, never deleted). */
-  async saveHeaderAlias(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
-    await this.access.requireModuleView(auth, 'templates');
-    const b = parse(headerAliasBody, raw);
-    return this.call<Record<string, unknown>>(Prisma.sql`
-      SELECT imp_header_alias_save(${b.register}::text, ${b.template_header}::text, ${b.alias}::text, ${b.is_active}::boolean, ${b.reason}::text) AS r`);
   }
 
   /** GET /import-intake?status=&kind=&batch=&limit= : the review queue of the data intake (DI-3). */
