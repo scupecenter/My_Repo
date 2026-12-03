@@ -222,6 +222,7 @@ enum FieldEntityType {
   as_built
   meeting
   external_party
+  register
 }
 
 enum WorkflowStatus {
@@ -239,6 +240,22 @@ enum FieldDataType {
   user
   external_party
   file
+  // 4833 (U-27 step 4): the register column types, used by rows with entity_type = register
+  long_text
+  email
+  phone
+  link
+  datetime
+  currency
+  percentage
+  yes_no
+  multi_user
+  site
+  multi_site
+  warehouse_item
+  document
+  child_list
+  computed
 }
 
 enum FieldAccess {
@@ -2197,6 +2214,13 @@ model FieldDefinition {
   master_export_column String? // column letter/name in the Master-format export
   in_list_filters      Boolean         @default(false)
   is_active            Boolean         @default(true)
+  // 4833 (U-27 step 4): a register row (entity_type = register) carries its owner key and the register-only attributes
+  register_key         String?
+  is_actual            Boolean         @default(false)
+  derived              Boolean         @default(false)
+  options              Json?           @db.JsonB
+  in_list              Boolean         @default(false)
+  list_catalogue       String?
   version              Int             @default(1)
   effective_from       DateTime        @default(now()) @db.Date
   reason               String?

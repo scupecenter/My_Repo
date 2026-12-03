@@ -4,6 +4,7 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.4833 (2026-12-04): U-27 step 4 (migration 4833, mirror `db/sql/4833_register_field_fold.sql`). The register field store folded into the one field definition table behind the off-by-default setting `fields.register_fold`: `field_definitions` gains the `register` owner and the register-only attributes, the fold / unfold / parity functions (never run by the migration), and the doors `register_fold_state` and `admin_set_register_fold`. New paths `GET`/`PUT /settings/register-fold` (fields admin; reason, If-Match, audited `register_fold_update`; ON runs the fold and refuses while a parity run is not empty). register_fields stays until a later reviewed change. No new permission key, no role, no access widening.
     - 0.15.4828 (2026-12-03): U-27 step 3 (migration 4828, mirror `db/sql/4828_field_lists_copy.sql`). SQL only.
     - 0.15.4825 (2026-12-03): U-27 step 2 (migration 4825, mirror `db/sql/4825_register_field_door.sql`). Register field doors in SQL; no route or key change.
     - 0.15.4820 (2026-12-03): U-27 write door (migration 4820, mirror `db/sql/4820_field_write_door.sql`). Additive, database only: functions `field_save` and `list_value_save` routing to the existing doors. No route or key.
@@ -13810,6 +13811,48 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/SecurityRoleAccess'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/register-fold:
+    get:
+      tags: [settings]
+      operationId: getRegisterFold
+      summary: The register field fold switch (fields admin) (0.15.4833)
+      description: A fields admin (`fields` view) reads the switch, the register_fields and folded row counts, the open parity rows, the version and can_edit. `enabled` is `false` until a fields admin turns it on.
+      x-db-path: register_fold_state
+      responses:
+        '200':
+          description: The switch and its counts.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegisterFoldState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setRegisterFold
+      summary: Turn the register field fold on or off (fields admin, reason, If-Match, audited) (0.15.4833)
+      description: |
+        The `fields` admin right. A reason (3+ characters) and `If-Match` (428 / 412) are required. Turning it on runs the fold and answers 422 `not_in_step` while a parity run is not empty.
+        Saving the state already in force is 409 `invalid_transition`. Audited `register_fold_update` with before and after. Turning it off never moves rows back; register_fields is dropped in a later reviewed change.
+      x-db-path: admin_set_register_fold
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RegisterFoldStateInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegisterFoldState'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
@@ -34735,6 +34778,25 @@ components:
               site_id: { type: [string, 'null'], format: uuid }
               region_id: { type: [integer, 'null'] }
         entity_types: { type: array, items: { type: string }, description: The types currently recorded. }
+    RegisterFoldState:
+      type: object
+      required: [enabled, register_rows, folded_rows, parity_open, updated_at, updated_by, version, can_edit]
+      properties:
+        enabled: {type: boolean}
+        register_rows: {type: integer}
+        folded_rows: {type: integer}
+        parity_open: {type: integer, description: Open parity rows; the switch may go on only at 0.}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {anyOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
+        version: {type: integer}
+        can_edit: {type: boolean}
+    RegisterFoldStateInput:
+      type: object
+      required: [enabled, reason]
+      additionalProperties: false
+      properties:
+        enabled: {type: boolean}
+        reason: {type: string, minLength: 3, maxLength: 900}
     SupportAccessSetting:
       type: object
       description: '0.15.191. The support access setting (`security.support_access`, migration 0291).'
