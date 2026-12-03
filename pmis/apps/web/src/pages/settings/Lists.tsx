@@ -221,6 +221,11 @@ export function Lists() {
               {t("lists.mirrored")}
             </p>
           )}
+          {cur.code === "Regions" && (
+            <p className="rounded-md bg-card2 p-3 text-sm" data-testid="lists-regions-note">
+              {t("lists.regions_note")}
+            </p>
+          )}
           <StandardTable export={false} screen={`lists-values-${cur.code}`} testid="lists-values" ariaLabel={t("lists.values")} noun="items" exportName={`lists-${cur.code}`} empty={t("lists.no_values")}
             rowClass={(v) => `${v.is_active ? '' : 'opacity-60'} ${drag === v.id ? 'bg-hover' : ''}`}
             rowHandlers={(v) => ({ onDragOver: (e) => { if (drag) e.preventDefault(); }, onDrop: () => { const d = drag; setDrag(null); if (d) void placeValue(d, cur.values.findIndex((x) => x.id === v.id)); }, onDragEnd: () => setDrag(null) })}
@@ -269,7 +274,7 @@ export function Lists() {
                         <button type="button" className="btn btn-ghost p-1" data-testid={`lists-value-up-${v.code}`} aria-label={t("lists.move_up", { code: v.code })} disabled={cur.values[0]?.id === v.id} onClick={() => void placeValue(v.id, cur.values.findIndex((x) => x.id === v.id) - 1)}><ArrowUp size={14} /></button>
                         <button type="button" className="btn btn-ghost p-1" data-testid={`lists-value-down-${v.code}`} aria-label={t("lists.move_down", { code: v.code })} disabled={cur.values[cur.values.length - 1]?.id === v.id} onClick={() => void placeValue(v.id, cur.values.findIndex((x) => x.id === v.id) + 1)}><ArrowDown size={14} /></button>
                         <button type="button" className="btn btn-ghost p-1" data-testid={`lists-value-edit-${v.code}`} aria-label={t("lists.edit_value", { code: v.code })} onClick={() => setDlg({ kind: "edit-value", list: cur, value: v })}><Pencil size={14} /></button>
-                        <button type="button" className="btn btn-ghost p-1" data-testid={`lists-value-delete-${v.code}`} aria-label={t("lists.delete_value", { code: v.code })} onClick={() => setDlg({ kind: "delete-value", list: cur, value: v })}><Trash2 size={14} /></button>
+                        {cur.code !== "Regions" && (<button type="button" className="btn btn-ghost p-1" data-testid={`lists-value-delete-${v.code}`} aria-label={t("lists.delete_value", { code: v.code })} onClick={() => setDlg({ kind: "delete-value", list: cur, value: v })}><Trash2 size={14} /></button>)}
                       </>
                     )}
                   </span>

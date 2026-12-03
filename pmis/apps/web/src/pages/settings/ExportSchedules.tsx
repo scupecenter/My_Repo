@@ -69,7 +69,7 @@ export function ExportSchedulesScreen() {
         )}
       </div>
       <StandardTable<S> screen="export-schedules" export={false} testid="es" cols={cols} rows={q.data} rowId={(s) => s.id} rowTestId={(s) => `es-row-${s.id}`}
-        empty={t('exportSchedules.none')} exportName="export-schedules" noun="items" />
+        empty={t('exportSchedules.none')} emptyState={<p className="text-sm text-mute" data-testid="es-none">{t('exportSchedules.none')}</p>} exportName="export-schedules" noun="items" />
       {!f && <button type="button" className="btn" onClick={() => setF({ ...EMPTY })} data-testid="es-new">{t('exportSchedules.add')}</button>}
       {f && (
         <div className="space-y-2 rounded border border-line p-3 text-sm" data-testid="es-form">

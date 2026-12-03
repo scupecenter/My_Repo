@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { useCompanyScoreRanking } from '@/api/companyScore';
 import { CompanyScoreBody } from '@/components/CompanyScoreCard';
+import { MonthRanking } from '@/components/ScoreHistory';
 import { StandardTable, type StdCol } from '@/components/StandardTable';
 
 /** Company score ranking (K5): best first; a row opens the figures behind its score. A caller without the contractors view sees nothing. */
@@ -25,6 +26,7 @@ export function CompanyScoreRanking() {
       <StandardTable<S> screen="company-score-ranking" export={false} testid="rank" cols={cols} rows={q.data?.items ?? []} rowId={(s) => s.party_id} rowTestId={(s) => `rank-${s.name}`}
         empty={t('companyScore.none')} exportName="company-score-ranking" noun="items"
         rowExpand={(s) => (open === s.party_id ? <div className="border-b border-line p-2"><CompanyScoreBody s={s} bound={q.data!.adjust_bound} /></div> : null)} />
+      <MonthRanking />
     </section>
   );
 }

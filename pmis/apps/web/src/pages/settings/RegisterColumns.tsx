@@ -236,13 +236,15 @@ function RegisterColumnsOf() {
                       </span>
                     ); })()}
                 </span> },
-              { id: 'prefill', label: t('regcols.prefill_from_last'), w: 150, action: true, text: () => '',
-                cell: (c) => <span data-testid={`regcols-prefill-${c.code}`} className="inline-flex items-center gap-1">
-                  <span className={(c as { prefill_from_last?: boolean }).prefill_from_last ? '' : 'text-mute'}>{(c as { prefill_from_last?: boolean }).prefill_from_last ? t('regcols.prefill_on') : '—'}</span>
-                  {c.is_active
-                    ? <button type="button" className="btn btn-ghost p-1" data-testid={`regcols-prefill-edit-${c.code}`} aria-pressed={(c as { prefill_from_last?: boolean }).prefill_from_last === true} aria-label={t('regcols.prefill_edit', { code: c.code })} title={t('regcols.prefill_edit', { code: c.code })}
-                        onClick={() => setDlg({ k: 'prefill', c })}><History size={14} /></button>
-                    : null}
+              { id: 'prefill', label: t('regcols.prefill_from_last'), w: 150, action: true, text: (c) => ((c as { prefill_from_last?: boolean }).prefill_from_last ? t('regcols.prefill_on') : ''),
+                cell: (c) => <span data-testid={`regcols-prefill-${c.code}`}>
+                  <span className="inline-flex items-center gap-1">
+                    <span className={(c as { prefill_from_last?: boolean }).prefill_from_last ? '' : 'text-mute'}>{(c as { prefill_from_last?: boolean }).prefill_from_last ? t('regcols.prefill_on') : '—'}</span>
+                    {c.is_active
+                      ? <button type="button" className="btn btn-ghost p-1" data-testid={`regcols-prefill-edit-${c.code}`} aria-pressed={(c as { prefill_from_last?: boolean }).prefill_from_last === true} aria-label={t('regcols.prefill_edit', { code: c.code })} title={t('regcols.prefill_edit', { code: c.code })}
+                          onClick={() => setDlg({ k: 'prefill', c })}><History size={14} /></button>
+                      : null}
+                  </span>
                 </span> },
               { id: 'usage', label: t('regcols.usage'), w: 90, text: (c) => String(c.usage?.records_with_value ?? 0), cell: (c) => c.usage?.records_with_value ?? 0 },
               { id: 'status', label: t('lists.status'), w: 110, text: (c) => t(c.is_active ? 'regcols.active' : 'regcols.inactive'), cell: (c) => (c.is_active ? t('regcols.active') : t('regcols.inactive')) },
