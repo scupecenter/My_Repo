@@ -261,11 +261,16 @@ export class RegistersService {
       SELECT register_key, name_en, name_ar, module_key, site_scoped, multiple_per_site, record_types, approval_levels, triage_enabled
       FROM register_definitions WHERE is_active AND enabled ORDER BY sort_order`);
     const items: unknown[] = [];
+    // N-023: the rights of a module are asked once per module, not once per register (the answers do not change inside one call)
+    const granted = new Map<string, boolean>();
+    const regionsOf = new Map<string, number[] | null>();
     for (const d of defs) {
-      if (!(await this.access.hasGrant(auth, d.module_key, 'view'))) continue;
+      if (!granted.has(d.module_key)) granted.set(d.module_key, await this.access.hasGrant(auth, d.module_key, 'view'));
+      if (!granted.get(d.module_key)) continue;
       const fields = await this.fieldsOf(d.register_key);
       const derivedColumns = await this.deriveColumns(d.register_key);
-      const regs = await this.access.regions(d.module_key, 'view');
+      if (!regionsOf.has(d.module_key)) regionsOf.set(d.module_key, await this.access.regions(d.module_key, 'view'));
+      const regs = regionsOf.get(d.module_key)!;
       // 0042: a register whose scopes have their own Matrix rows (Procurement, scope HLC) tells the caller which scopes they may enter
       const scopes = await this.db.tx.$queryRaw<{ s: string[] | null }[]>(Prisma.sql`SELECT reg_entry_scopes(${d.register_key}::text) AS s`);
       const cnt = await this.db.tx.$queryRaw<{ n: bigint }[]>(Prisma.sql`
