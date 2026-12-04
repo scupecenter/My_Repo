@@ -305,4 +305,5 @@ There is no fixed list here any more. Open work is in the open pull requests and
 
 - 2026-12-03 (ci: API and Web job timeout 60 minutes (s13n)): CI config only: timeout-minutes raised from 45 to 60 on the API and Web jobs in .github/workflows/ci.yml (the s13n row).
 
-- 2026-12-03 (PR #586, draft): Sub-tasks under tasks and register records (contract 0.15.736, migration 0620): a Sub-tasks tab in the task and record drawers.
+- 2026-12-03 (PR #586, draft): Sub-tasks under tasks and register records (contract 0.15.736, migration 6002): a Sub-tasks tab in the task and record drawers.
+- 2026-12-04 (F3-151 fix, on #586): migration 0620 (sub_tasks) collided with main's 620_plan_freezes.sql (same number, different content). Renumbered to 6002 in db/sql and prisma/migrations; all in-PR references (code comments, contract changelog, tests, docs) updated. db/sql mirror kept byte-identical. The "Reserved by Main" reservation record was left untouched.
