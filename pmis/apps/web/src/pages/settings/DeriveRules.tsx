@@ -19,7 +19,7 @@ export function DeriveRulesScreen() {
   const [draft, setDraft] = useState<DeriveRule[] | null>(null);
   const [open, setOpen] = useState(false);
   // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own Save button
-  const inShell = useSettingsPageBar({ dirty: !!draft, saving: set.isPending, saveDisabled: (draft?.some((r) => !r.target_register || !r.source_register || r.target_register === r.source_register) ?? false), saveTestId: 'derive-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
+  const inShell = useSettingsPageBar({ dirty: !!draft, saving: set.isPending, saveDisabled: (draft?.some((r) => !r.target_register || !r.source_register || r.target_register === r.source_register) ?? false), saveLabel: t('scopeMatch.save'), saveTestId: 'derive-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
   if (!q.data) return <section className="card p-4" data-testid="page-derive"><QueryFallback queries={[q]} testid="derive-loading" /></section>;
   const cur = draft ?? (q.data.rules as DeriveRule[]);
   const regs = q.data.registers;
