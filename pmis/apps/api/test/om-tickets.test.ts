@@ -5,7 +5,7 @@ import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
 import { G, Team, approveAll, createRec, recPath, team } from './reg-helpers';
 import { actor } from './wf-helpers';
 
-/** Migration 1141: G-6, the O&M Plan & Fault Tickets register. */
+/** Migration 5063: G-6, the O&M Plan & Fault Tickets register. */
 let app: NestExpressApplication;
 let db: PgClient;
 let t: Team;

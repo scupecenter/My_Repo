@@ -249,7 +249,7 @@ export const warrantyDlp: RegisterDefinition = {
   ],
 };
 
-// G-6 (migration 1141): O&M Plan & Fault Tickets.
+// G-6 (migration 5063): O&M Plan & Fault Tickets.
 export const omTickets: RegisterDefinition = {
   register_key: 'om_tickets', name_en: 'O&M Plan & Fault Tickets', name_ar: 'خطة التشغيل والصيانة وتذاكر الأعطال', module_key: 'om_tickets', site_scoped: true, multiple_per_site: true, approval_levels: 2,
   fields: [
