@@ -1,3 +1,4 @@
+import { Select } from '@/components/Select';
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -44,7 +45,7 @@ export function CurveSource() {
       </p>
       <label className="block text-sm">
         {t("curveSource.source")}
-        <select
+        <Select
           className="input mt-1 w-48"
           data-testid="curve-source-source"
           value={cur}
@@ -55,7 +56,7 @@ export function CurveSource() {
               {t(`curveSource.${d}`)}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       <UnsavedGuard
         scope="settings"
