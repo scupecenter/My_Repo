@@ -67,8 +67,8 @@ const scoreOf = () => {
   };
 };
 /** The files and exports limits (contract 0.15.2771): the setting files.limits; the defaults are the former code values. */
-const FL_RANGES = { company_file_max_mb: { default: 25, min: 1, max: 200 }, media_export_max_items: { default: 1000, min: 10, max: 5000 }, presence_minutes: { default: 5, min: 1, max: 60 }, finance_scan_max_rows: { default: 200, min: 50, max: 5000 }, export_link_days: { default: 7, min: 1, max: 90 } };
-let flState = { company_file_max_mb: 25, media_export_max_items: 1000, presence_minutes: 5, finance_scan_max_rows: 200, export_link_days: 7, version: 0, updated_at: null as string | null, updated_by: null };
+const FL_RANGES = { company_file_max_mb: { default: 25, min: 1, max: 200 }, media_export_max_items: { default: 1000, min: 10, max: 5000 }, presence_minutes: { default: 5, min: 1, max: 60 }, finance_scan_max_rows: { default: 200, min: 50, max: 5000 }, export_link_days: { default: 7, min: 1, max: 90 }, import_max_chunk_failures: { default: 3, min: 1, max: 10 } };
+let flState = { company_file_max_mb: 25, media_export_max_items: 1000, presence_minutes: 5, finance_scan_max_rows: 200, export_link_days: 7, import_max_chunk_failures: 3, version: 0, updated_at: null as string | null, updated_by: null };
 const flEnv = [{ key: 'PMIS_IMPORT_MAX_BYTES', value: 5242880, source: 'default' }, { key: 'PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES', value: 52428800, source: 'default' }, { key: 'PMIS_IMPORT_MAX_ROWS', value: 2000, source: 'default' }];
 
 /** The schedules (contract 0.15.2772): the setting jobs.hours; the defaults are the former code hours. */
@@ -526,6 +526,7 @@ const DASH_CATALOGUE = {
     { code: 'region_health', label_en: 'Region health', label_ar: 'صحة المناطق' },
     { code: 'ops_procurement', label_en: 'Procurement and materials', label_ar: 'المشتريات والمواد' },
     { code: 'pinned_views', label_en: 'Pinned views', label_ar: 'العروض المثبتة' },
+    { code: 'pinned_cards', label_en: 'Pinned cards', label_ar: 'البطاقات المثبتة' },
     { code: 'warehouse_stock', label_en: 'Warehouse stock: received, issued, returned, on hand and available per item group', label_ar: 'مخزون المستودع: المستلم والمصروف والمرتجع والمتوفر لكل مجموعة أصناف' },
     { code: 'ops_scurve', label_en: 'Progress curve: planned vs actual, velocity and forecast', label_ar: 'منحنى التقدم: المخطط مقابل الفعلي والسرعة والتوقع' },
     { code: 'ops_permits_hse', label_en: 'Permits and HSE: status, validity, stop-work and PTW checks', label_ar: 'التصاريح والسلامة: الحالة والصلاحية وإيقاف العمل وفحوصات تصاريح العمل' },
@@ -1857,7 +1858,7 @@ export const settingsHandlers = [
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     for (const [k, r] of Object.entries(FL_RANGES)) { const v = b[k]; if (!Number.isInteger(v) || (v as number) < r.min || (v as number) > r.max) errs.push({ path: `/${k}`, code: 'invalid' }); }
     if (errs.length) return fields(...errs);
-    flState = { ...flState, company_file_max_mb: b.company_file_max_mb as number, media_export_max_items: b.media_export_max_items as number, presence_minutes: b.presence_minutes as number, finance_scan_max_rows: b.finance_scan_max_rows as number, export_link_days: b.export_link_days as number, version: flState.version + 1, updated_at: new Date().toISOString() };
+    flState = { ...flState, company_file_max_mb: b.company_file_max_mb as number, media_export_max_items: b.media_export_max_items as number, presence_minutes: b.presence_minutes as number, finance_scan_max_rows: b.finance_scan_max_rows as number, export_link_days: b.export_link_days as number, import_max_chunk_failures: b.import_max_chunk_failures as number, version: flState.version + 1, updated_at: new Date().toISOString() };
     return HttpResponse.json({ ...flState, ranges: FL_RANGES, environment: flEnv }, tag(flState.version));
   }),
   // ------------------------------------------------------------------ schedules (contract 0.15.2772)
@@ -2338,6 +2339,9 @@ export const settingsHandlers = [
           else if (k === 'equipment_interval_months') { if (!Number.isInteger(o[k]) || (o[k] as number) < 1 || (o[k] as number) > 120) errs.push({ path: `${path}/${k}`, code: 'out_of_range' }); }
           else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
         }
+      } else if (name === 'field_first') {
+        for (const key of Object.keys(o)) if (!['tab_bar', 'pull_refresh', 'one_hand'].includes(key)) errs.push({ path: `${path}/${key}`, code: 'unknown_key' });
+        for (const key of ['tab_bar', 'pull_refresh', 'one_hand']) if (o[key] !== undefined && typeof o[key] !== 'boolean') errs.push({ path: `${path}/${key}`, code: 'invalid' });
       } else if (name === 'my_day') {
         for (const k of Object.keys(o)) if (!['enabled', 'change_days'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         if (o.enabled !== undefined && typeof o.enabled !== 'boolean') errs.push({ path: `${path}/enabled`, code: 'invalid' });

@@ -9,6 +9,7 @@ export const FILE_LIMIT_DEFAULTS = {
   presence_minutes: 5,
   finance_scan_max_rows: 200,
   export_link_days: 7,
+  import_max_chunk_failures: 3,
 } as const;
 
 export type FileLimitKey = keyof typeof FILE_LIMIT_DEFAULTS;
@@ -20,6 +21,7 @@ export const FILE_LIMIT_RANGES: Record<FileLimitKey, readonly [number, number]> 
   presence_minutes: [1, 60],
   finance_scan_max_rows: [50, 5000],
   export_link_days: [1, 90],
+  import_max_chunk_failures: [1, 10],
 };
 
 let current: Partial<Record<FileLimitKey, number>> = {};

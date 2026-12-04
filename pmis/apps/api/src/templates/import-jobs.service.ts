@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { DocumentsService } from '../documents/documents.service';
+import { fileLimit } from '../file-limits/file-limits';
 import { applyContext, jobContext } from '../logs/context';
 import { JobRunsService } from '../logs/job-runs.service';
 
@@ -13,6 +14,7 @@ export const IMPORT_RESUME_EVERY_MS = 2 * 60_000;
 /** A run is resumed by the job when nothing happened for this long (a run of this process is never taken twice). */
 export const IMPORT_RESUME_IDLE_S = 60;
 /** Consecutive chunk failures (not row failures, which are recorded on the row) after which the run is stopped. */
+/** Default only; the limit an admin sets (Settings > Data > Files and exports limits) is read through fileLimit('import_max_chunk_failures'). */
 export const IMPORT_MAX_CHUNK_FAILURES = 3;
 /** 0083: the rows of a stream part (or of a legacy Master) read in one transaction of an upload staged in the background. */
 export const UPLOAD_CHUNK_ROWS = 100;
@@ -290,7 +292,7 @@ export class ImportJobsService implements OnApplicationBootstrap, OnModuleDestro
         failures += 1;
         const msg = e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed';
         this.log.warn(`import run ${job.job_id}: chunk failed (${failures}): ${msg}`);
-        if (failures >= IMPORT_MAX_CHUNK_FAILURES) {
+        if (failures >= fileLimit('import_max_chunk_failures')) {
           await this.abandon(job, `A chunk failed ${failures} times: ${msg}`.slice(0, 500), true);
           return;
         }

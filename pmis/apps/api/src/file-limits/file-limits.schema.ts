@@ -12,5 +12,6 @@ export const fileLimitsPutSchema = z
     presence_minutes: n('presence_minutes'),
     finance_scan_max_rows: n('finance_scan_max_rows'),
     export_link_days: n('export_link_days'),
+    import_max_chunk_failures: n('import_max_chunk_failures'),
   })
   .strict();
