@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: docs(spec): AI foundation design (off by default, local or external model)
 - Base branch: `main`
-- Size: 3 files changed, 174 insertions(+)
+- Size: 5 files changed, 232 insertions(+)
 - Class: No runtime change beyond strings and docs.
 - Migration: none
 - Contract (`contracts/openapi.yaml`): unchanged
