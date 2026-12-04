@@ -115,6 +115,13 @@ const isAdmin = () => viewer()?.key === 'pm';
 const targetPolicy: { manual_override: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { manual_override: false, version: 1, updated_at: null, updated_by: null };
 const targetPolicyView = () => ({ ...targetPolicy, can_edit: isAdmin() });
+const RL = { enabled: false, excluded_kinds: [] as string[], version: 0 };
+const RL_COLS: Record<string, string[]> = { site: ['name', 'region_id', 'status'], company: ['name_en', 'name_ar'], task: ['status', 'due_date'], snag: ['status', 'severity'], document: ['status', 'expiry_date'] };
+const RL_COL_LOCKS = new Map<string, { kind: string; column: string; reason: string; locked_at: string }>();
+const rlCols = () => ({ locks: [...RL_COL_LOCKS.values()].map((l) => ({ ...l, locked_by: 'Admin' })), columns: RL_COLS });
+const RL_LOCKED = new Map<string, { reason: string; locked_at: string }>();
+const rlJson = () => ({ ...RL, kinds: ['site', 'company', 'task', 'snag', 'document'], updated_at: null, updated_by: null });
+const rlState = (kind: string, id: string) => ({ locked: RL_LOCKED.has(`${kind}:${id}`), ...(RL_LOCKED.get(`${kind}:${id}`) ?? {}), enabled: RL.enabled && !RL.excluded_kinds.includes(kind) });
 const needAdmin = () => guard() ?? (isAdmin() ? null : problem(403, 'action_forbidden', 'Administrators only'));
 const fields = (...errors: { path: string; code: string }[]) => problem(422, 'validation_failed', 'Validation failed', { errors });
 const reasonErr = (r?: string) => ((r ?? '').trim().length < 3 || (r ?? '').length > 1000 ? fields({ path: '/reason', code: 'required' }) : null);
@@ -848,6 +855,37 @@ export const settingsHandlers = [
     dashState = { ...dashState, version: dashState.version + 1, targets: b.targets, thresholds: b.thresholds, tabs: b.tabs, updated_at: new Date().toISOString() };
     return HttpResponse.json(dashView(), tag(dashState.version));
   }),
+  http.get(`${B}/settings/dashboard/custom-widgets`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...cwState }, tag(cwState.version)); }),
+  http.put(`${B}/settings/dashboard/custom-widgets`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, cwState.version); if (p) return p;
+    const b = (await request.json()) as { items?: CwItem[]; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if (String(b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (!Array.isArray(b.items) || b.items.length > 30) errs.push({ path: '/items', code: 'invalid' });
+    (b.items ?? []).forEach((w, i) => { if (!/^custom_[0-9]{1,6}$/.test(w.code) || !w.name_en?.trim()) errs.push({ path: `/items/${i}`, code: 'invalid' }); });
+    if (errs.length) return fields(...errs);
+    cwState = { ...cwState, version: cwState.version + 1, items: b.items!, updated_at: new Date().toISOString() };
+    return HttpResponse.json({ ...cwState }, tag(cwState.version));
+  }),
+  // ------------------------------------------------------------------ entity kinds (FR-1, contract 0.15.921)
+  http.get(`${B}/entity-kinds`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: entityKinds }); }),
+  http.patch(`${B}/settings/entity-kinds/:kind`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const cur = entityKinds.find((k) => k.kind === params.kind);
+    if (!cur) return problem(404, 'not_found', 'Unknown entity kind');
+    const p = ver(request, cur.version); if (p) return p;
+    const b = (await request.json()) as { reason?: string; name_en?: string; name_ar?: string | null; is_active?: boolean; sort_order?: number };
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (b.name_en !== undefined && b.name_en.trim().length < 2) errs.push({ path: '/name_en', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    const next = { ...cur, name_en: b.name_en?.trim() ?? cur.name_en, name_ar: b.name_ar === undefined ? cur.name_ar : (b.name_ar?.trim() || null), is_active: b.is_active ?? cur.is_active, sort_order: b.sort_order ?? cur.sort_order, version: cur.version + 1 };
+    entityKinds = entityKinds.map((k) => (k.kind === cur.kind ? next : k));
+    return HttpResponse.json(next, tag(next.version));
+  }),
   // ------------------------------------------------------------------ link types and record links (FR-2, contract 0.15.922)
   http.get(`${B}/link-types`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: linkTypes }); }),
   http.patch(`${B}/settings/link-types/:code`, async ({ params, request }) => {
@@ -883,7 +921,55 @@ export const settingsHandlers = [
     fileSources = fileSources.map((k) => (k.source === cur.source ? next : k));
     return HttpResponse.json(next, tag(next.version));
   }),
+  http.put(`${B}/entities/:kind/:id/follow`, ({ params }) => { const g = guard(); if (g) return g; if (!entityFeatures.some((x) => x.kind === params.kind && x.feature === 'follows' && x.is_active)) return problem(404, 'not_found', 'Not found'); return HttpResponse.json({ id: 'f1', entity_type: params.kind, entity_id: params.id, register_key: null, site_id: null, created_at: '2026-11-29T00:00:00.000Z' }); }),
+  http.delete(`${B}/entities/:kind/:id/follow`, () => { const g = guard(); if (g) return g; return new HttpResponse(null, { status: 204 }); }),
+  http.get(`${B}/entities/:kind/:id/labels`, ({ params }) => { const g = guard(); if (g) return g; if (!entityFeatures.some((x) => x.kind === params.kind && x.feature === 'labels' && x.is_active)) return problem(404, 'not_found', 'Not found'); return HttpResponse.json({ items: [] }); }),
+  http.get(`${B}/entities/:kind/:id/activity`, ({ params }) => { const g = guard(); if (g) return g; if (!entityFeatures.some((x) => x.kind === params.kind && x.is_active)) return problem(404, 'not_found', 'Not found'); return HttpResponse.json({ items: [], page: { limit: 50, next_cursor: null } }); }),
   http.get(`${B}/entities/:kind/:id/comments`, ({ params }) => { const g = guard(); if (g) return g; if (!entityFeatures.some((x) => x.kind === params.kind && x.feature === 'comments' && x.is_active)) return problem(404, 'not_found', 'Not found'); return HttpResponse.json({ items: [], page: { limit: 50, next_cursor: null } }); }),
+  http.get(`${B}/settings/record-locks`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json(rlJson(), tag(RL.version));
+  }),
+  http.put(`${B}/settings/record-locks`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, RL.version); if (p) return p;
+    const b = await body<{ reason?: string; enabled?: boolean; excluded_kinds?: string[] }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (typeof b.enabled !== 'boolean' || (b.excluded_kinds ?? []).some((x) => !['site', 'company', 'task', 'snag', 'document'].includes(x))) return fields({ path: '/excluded_kinds', code: 'unknown_kind' });
+    Object.assign(RL, { enabled: b.enabled, excluded_kinds: b.excluded_kinds ?? [], version: RL.version + 1 });
+    return HttpResponse.json(rlJson(), tag(RL.version));
+  }),
+  http.get(`${B}/settings/record-locks/columns`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(rlCols()); }),
+  http.put(`${B}/settings/record-locks/columns`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = await body<{ kind?: string; column?: string; locked?: boolean; reason?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (!b.kind || !(b.kind in RL_COLS)) return fields({ path: '/kind', code: 'not_in_list' });
+    if (!b.column || !RL_COLS[b.kind]!.includes(b.column)) return fields({ path: '/column', code: 'not_in_list' });
+    const key = `${b.kind}:${b.column}`;
+    if (b.locked === RL_COL_LOCKS.has(key)) return problem(409, 'invalid_transition', b.locked ? 'Already locked' : 'Not locked');
+    if (b.locked) RL_COL_LOCKS.set(key, { kind: b.kind, column: b.column, reason: b.reason!.trim(), locked_at: new Date().toISOString() }); else RL_COL_LOCKS.delete(key);
+    return HttpResponse.json(rlCols());
+  }),
+  http.get(`${B}/entities/:kind/:id/lock`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!['site', 'company', 'task', 'snag', 'document'].includes(String(params.kind))) return problem(404, 'not_found', 'Not found');
+    return HttpResponse.json(rlState(String(params.kind), String(params.id)));
+  }),
+  http.put(`${B}/entities/:kind/:id/lock`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const kind = String(params.kind), id = String(params.id);
+    const b = await body<{ locked?: boolean; reason?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (!RL.enabled || RL.excluded_kinds.includes(kind)) return problem(409, 'feature_off', 'Switched off');
+    if (!stepUpValid()) return stepUp();
+    if (b.locked === RL_LOCKED.has(`${kind}:${id}`)) return problem(409, 'invalid_transition', b.locked ? 'Already locked' : 'Not locked');
+    if (b.locked) RL_LOCKED.set(`${kind}:${id}`, { reason: b.reason!.trim(), locked_at: new Date().toISOString() }); else RL_LOCKED.delete(`${kind}:${id}`);
+    return HttpResponse.json(rlState(kind, id));
+  }),
   http.get(`${B}/entity-features`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: entityFeatures }); }),
   http.patch(`${B}/settings/entity-features/:code`, async ({ params, request }) => {
     const g = needAdmin(); if (g) return g;
@@ -901,37 +987,6 @@ export const settingsHandlers = [
     return HttpResponse.json(next, tag(next.version));
   }),
   http.get(`${B}/files`, ({ request }) => { const g = guard(); if (g) return g; const u = new URL(request.url); return HttpResponse.json({ kind: u.searchParams.get('kind') ?? '', id: u.searchParams.get('id') ?? '', items: [], hidden: 0 }); }),
-  // ------------------------------------------------------------------ entity kinds (FR-1, contract 0.15.921)
-  http.get(`${B}/entity-kinds`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: entityKinds }); }),
-  http.patch(`${B}/settings/entity-kinds/:kind`, async ({ params, request }) => {
-    const g = needAdmin(); if (g) return g;
-    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const cur = entityKinds.find((k) => k.kind === params.kind);
-    if (!cur) return problem(404, 'not_found', 'Unknown entity kind');
-    const p = ver(request, cur.version); if (p) return p;
-    const b = (await request.json()) as { reason?: string; name_en?: string; name_ar?: string | null; is_active?: boolean; sort_order?: number };
-    const errs: { path: string; code: string }[] = [];
-    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
-    if (b.name_en !== undefined && b.name_en.trim().length < 2) errs.push({ path: '/name_en', code: 'invalid' });
-    if (errs.length) return fields(...errs);
-    const next = { ...cur, name_en: b.name_en?.trim() ?? cur.name_en, name_ar: b.name_ar === undefined ? cur.name_ar : (b.name_ar?.trim() || null), is_active: b.is_active ?? cur.is_active, sort_order: b.sort_order ?? cur.sort_order, version: cur.version + 1 };
-    entityKinds = entityKinds.map((k) => (k.kind === cur.kind ? next : k));
-    return HttpResponse.json(next, tag(next.version));
-  }),
-  http.get(`${B}/settings/dashboard/custom-widgets`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...cwState }, tag(cwState.version)); }),
-  http.put(`${B}/settings/dashboard/custom-widgets`, async ({ request }) => {
-    const g = needAdmin(); if (g) return g;
-    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, cwState.version); if (p) return p;
-    const b = (await request.json()) as { items?: CwItem[]; reason?: string };
-    const errs: { path: string; code: string }[] = [];
-    if (String(b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
-    if (!Array.isArray(b.items) || b.items.length > 30) errs.push({ path: '/items', code: 'invalid' });
-    (b.items ?? []).forEach((w, i) => { if (!/^custom_[0-9]{1,6}$/.test(w.code) || !w.name_en?.trim()) errs.push({ path: `/items/${i}`, code: 'invalid' }); });
-    if (errs.length) return fields(...errs);
-    cwState = { ...cwState, version: cwState.version + 1, items: b.items!, updated_at: new Date().toISOString() };
-    return HttpResponse.json({ ...cwState }, tag(cwState.version));
-  }),
   // ------------------------------------------------------------------ weekly snapshot day (contract 0.15.430, settings review gap 3)
   http.get(`${B}/settings/dashboard/snapshot-schedule`, () => { const g = guard(); if (g) return g; return HttpResponse.json(snapView(), tag(snapState.version)); }),
   http.put(`${B}/settings/dashboard/snapshot-schedule`, async ({ request }) => {
