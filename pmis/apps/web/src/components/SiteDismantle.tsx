@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useRegisterRecords } from '@/api/registers';
 import { ApiError } from '@/api/client';
+import { Button } from '@/components/ui';
 import { StandardTable, type StdCol } from './StandardTable';
 
 const NO_FILTER = { q: '', region_id: '', state: '', record_type: '' };
@@ -29,7 +30,7 @@ export function SiteDismantle({ siteId }: { siteId: string }) {
     <div className="space-y-3" data-testid="site-dismantle">
       <div className="flex items-center gap-2">
         <p className="me-auto text-sm text-mute" data-testid="site-dismantle-count">{t('site.dismantle_count', { count: rows.length })}</p>
-        <Link className="btn" to="/registers/dismantle" data-testid="site-dismantle-open">{t('site.dismantle_open')}</Link>
+        <Button to="/registers/dismantle" data-testid="site-dismantle-open">{t('site.dismantle_open')}</Button>
       </div>
       {q.isLoading ? <p className="text-mute">{t('common.loading')}</p>
         : denied ? <p className="card p-6 text-mute" data-testid="site-dismantle-denied">{t('site.dismantle_denied')}</p>
