@@ -252,3 +252,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 
 - DB-M Flow style: stage tokens, moving connectors and >20% overdue pulse; spec docs/spec/dashboard-flow-followup.md. Metrics tab follows separately.
 | 2026-11-30 | UX-3 design-quality system | QueryFallback on 10 screens, optimisticPatch + Undo on home pins, design/RTL guard tests | docs/plans/2026-11-30-ux3-design-quality.md |
+- 2026-12-04 (PR #1801, R3-9F: copy task entries to another site (re-land of #1165, #1715)): 10 files; no migration; spec/plan docs/ops/task-copy-to-site.md; 2 test file(s). Full description in the PR body.
