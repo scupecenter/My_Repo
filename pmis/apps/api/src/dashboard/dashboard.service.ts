@@ -10,6 +10,7 @@ import { DbService } from '../db/db.service';
 import { applyContext } from '../logs/context';
 import { FilterCatalogService, phaseParam } from '../views/filter-catalog.service';
 import { DashboardCacheService } from './dashboard-cache.service';
+import { tabCodes, tabProjectStatus } from './dashboard-tab-activities.rules';
 import { z } from 'zod';
 import { parse } from '../common/zod';
 
@@ -177,7 +178,12 @@ export class DashboardService {
     const meta = (r.meta ?? {}) as Json;
     const basis = (r.basis ?? {}) as Json;
     const milestones = (r.milestones ?? []) as Json[];
-    const headline = (r.headline ?? {}) as Json;
+    const headlineRaw = (r.headline ?? {}) as Json;
+    // 0.15.1220: the CW and TE tabs count only the activities listed in Settings > Dashboard; PMO counts all
+    const tabLists = p.view === 'CW' || p.view === 'TE'
+      ? (await this.db.tx.$queryRaw<{ j: { cw?: unknown; te?: unknown } }[]>`SELECT dash_tab_activities_json() AS j`)[0]!.j
+      : {};
+    const headline: Json = { ...headlineRaw, project_status: tabProjectStatus(headlineRaw.project_status, tabCodes(p.view, tabLists)) };
     const ms6 = milestones.find((m) => m.code === 'MS6');
     const weightSet = await this.weightSetRef(meta.weight_set_id as string | undefined);
     const delay = (r.delay ?? { items: [] }) as Json;

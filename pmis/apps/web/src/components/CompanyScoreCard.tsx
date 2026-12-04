@@ -1,6 +1,7 @@
 import { ScoreReading } from '@/components/ScoreReading';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ScoreTrend } from '@/components/ScoreHistory';
 import { ApiError } from '@/api/client';
 import { FACTORS, useCompanyScore, useCompanyScoreSettings, useSetCompanyScoreAdjustment, type CompanyScore } from '@/api/companyScore';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -10,7 +11,7 @@ const tone = (v: number | null) => (v === null ? 'bg-card2 text-mute' : v >= 75 
 
 /** The score of one company with the figures behind it (K5). Mounted on the company page (Score tab); also the detail of a ranking row. */
 export function CompanyScoreBody({ s, bound }: { s: CompanyScore; bound?: number }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const toast = useToast();
   const settings = useCompanyScoreSettings();
   const set = useSetCompanyScoreAdjustment();
@@ -42,6 +43,13 @@ export function CompanyScoreBody({ s, bound }: { s: CompanyScore; bound?: number
               </tr>
             );
           })}
+          {s.factors.filter((l) => !(FACTORS as readonly string[]).includes(l.factor)).map((l) => (
+            <tr key={l.factor} className="border-t border-line" data-testid={`factor-${l.factor}`}>
+              <td className="p-2">{(i18n.language === 'ar' ? l.label_ar : l.label_en) ?? l.factor} <span className="chip bg-card2">{t('companyScore.custom_badge')}</span></td>
+              <td className="p-2"><span className={`chip ${tone(l.value)}`}>{l.value === null ? t('companyScore.no_data') : l.value}</span></td>
+              <td className="p-2">{l.value !== null ? `${l.used_weight}%` : '—'}</td>
+            </tr>
+          ))}
         </tbody>
       </table>
       <ul className="space-y-1 text-xs text-mute" data-testid="score-flow">
@@ -51,6 +59,7 @@ export function CompanyScoreBody({ s, bound }: { s: CompanyScore; bound?: number
         {fl.avg_days_access_to_start !== null && <li>{t('companyScore.flow_start', { n: fl.avg_days_access_to_start })}</li>}
         {fl.delay_cost !== null && <li>{t('companyScore.flow_cost', { cost: fl.delay_cost, cur: fl.currency ?? '' })}</li>}
       </ul>
+      <ScoreTrend partyId={s.party_id} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="score-dialog" title={t('companyScore.adjust')} busy={set.isPending} disabled={bad}
           error={set.isError ? errText(set.error instanceof ApiError ? set.error : null, t) : null}
