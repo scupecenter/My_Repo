@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: R3-1: field-type library in entity forms (family 1: Manual items, Absence, Announcements)
 - Base branch: `feat/e1-field-type-library`
-- Size: 11 files changed, 217 insertions(+), 77 deletions(-)
+- Size: 11 files changed, 252 insertions(+), 77 deletions(-)
 - Class: Behavior-changing: touches apps/web
 - Migration: none
 - Contract (`contracts/openapi.yaml`): unchanged
