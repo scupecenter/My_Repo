@@ -427,8 +427,9 @@ export const useSetContractorRules = () => {
     mutationFn: ({ version, body }) => api.put('/settings/contractor-rules', { version, body }), onSettled: () => refresh(qc, 'contractorRules'),
   });
 };
-export const useContractorPerformance = (enabled = true) =>
-  useQuery({ queryKey: ['contractorPerformance'], enabled, retry: false, queryFn: () => api.get<ContractorPerformanceReport>('/reports/contractor-performance') });
+/** 0.15.2002: `region` narrows the site-based counts to one region (the dashboard region filter on the ranking screen). */
+export const useContractorPerformance = (region: number | null = null, enabled = true) =>
+  useQuery({ queryKey: ['contractorPerformance', region], enabled, retry: false, queryFn: () => api.get<ContractorPerformanceReport>('/reports/contractor-performance', { query: { region_id: region ?? undefined } }) });
 export const useContractorPerfThresholds = () => useQuery({ queryKey: ['contractorPerfThresholds'], queryFn: () => api.get<ContractorPerformanceThresholds>('/settings/contractor-performance') });
 export const useSetContractorPerfThresholds = () => {
   const qc = useQueryClient();

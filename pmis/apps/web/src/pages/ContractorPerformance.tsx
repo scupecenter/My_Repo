@@ -1,8 +1,9 @@
 import { useTranslation } from 'react-i18next';
 import { EmptyState, QueryFallback } from '@/components/States';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError } from '@/api/client';
 import { useContractorPerformance } from '@/api/settings';
+import { useRegions } from '@/api/sites';
 import type { ContractorPerformanceRow } from '@/api/types';
 
 type Level = ContractorPerformanceRow['level'];
@@ -17,8 +18,14 @@ export const pctText = (p: number | null | undefined) => (p === null || p === un
 
 /** Contractor performance, read only (contract 0.15.89): a section of the Contractors reports; a caller who may not read it sees nothing. */
 export function ContractorPerformance() {
-  const { t } = useTranslation();
-  const q = useContractorPerformance();
+  const { t, i18n } = useTranslation();
+  // DB item 8 (part 3): the dashboard card link carries its region as `?region_id=`; the report narrows to it (0.15.2002) and the chip removes it.
+  const [sp, setSp] = useSearchParams();
+  const rv = sp.get('region_id');
+  const region = rv !== null && /^[1-7]$/.test(rv) ? Number(rv) : null;
+  const q = useContractorPerformance(region);
+  const regions = useRegions();
+  const regionName = region === null ? null : (regions.data ?? []).map((r) => (r.id === region ? (i18n.language === 'ar' && r.name_ar ? r.name_ar : r.name_en) : '')).join('') || String(region);
   if (q.error instanceof ApiError && q.error.status === 403) return null;
   const days = (c: ContractorPerformanceRow['contract']) =>
     c.days_left === null ? t('contractorPerf.no_contract') : c.days_left < 0 ? t('contractorPerf.expired', { n: -c.days_left }) : t('contractorPerf.days_left', { n: c.days_left });
@@ -26,7 +33,14 @@ export function ContractorPerformance() {
     <section className="card space-y-2 p-4" data-testid="cr-performance">
       <h2 className="font-bold">{t('contractorPerf.title')}</h2>
       <p className="text-sm text-mute">{t('contractorPerf.note')}</p>
-      {!q.data && <QueryFallback queries={[q]} testid="cr-perf-loading" />}
+      {region !== null && (
+        <span className="chip bg-card2" data-testid="perf-region-chip">
+          {t('contractorPerf.region_chip', { name: regionName })}{' '}
+          <button type="button" className="underline" aria-label={t('common.remove')} data-testid="perf-region-clear"
+            onClick={() => { const n = new URLSearchParams(sp); n.delete('region_id'); setSp(n, { replace: true }); }}>×</button>
+        </span>
+      )}
+            {!q.data && <QueryFallback queries={[q]} testid="cr-perf-loading" />}
       {q.data && !q.data.items.length && <EmptyState testid="cr-perf-empty" title={t('contractorPerf.none')} hint={t('contractorPerf.none_hint')} />}
       {!!q.data?.items.length && (
         <div className="overflow-x-auto">

@@ -1,5 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
+import { useDashLinkFilters, warehouseLink } from "./dashboardLinks";
+import { RegLink } from "./dashboardLinks";
 import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
 import { AgingRow } from "./dashboardOps";
@@ -28,9 +30,9 @@ export function OpsInvoicesCard({ ops }: { ops: Ops }) {
       className="print:break-inside-avoid"
       aside={
         c.available && (
-          <Link to="/registers/invoices" className="text-sm text-accent underline">
+          <RegLink to="/registers/invoices" className="text-sm text-accent underline">
             {t("dash.ops.open_invoices")}
-          </Link>
+          </RegLink>
         )
       }
     >
@@ -70,6 +72,7 @@ export function OpsInvoicesCard({ ops }: { ops: Ops }) {
 /** L4: the warehouse movements still in entry, review or approval. */
 export function OpsWarehouseCard({ ops }: { ops: Ops }) {
   const { t } = useTranslation();
+  const dashFilters = useDashLinkFilters();
   if (!ops) return <Loading id="dash-warehouse-loading" />;
   const c = ops.warehouse_pending;
   return (
@@ -79,7 +82,7 @@ export function OpsWarehouseCard({ ops }: { ops: Ops }) {
       className="print:break-inside-avoid"
       aside={
         c.available && (
-          <Link to="/warehouse" className="text-sm text-accent underline">
+          <Link to={warehouseLink(dashFilters)} className="text-sm text-accent underline">
             {t("dash.ops.open_warehouse")}
           </Link>
         )
@@ -120,14 +123,14 @@ export function OpsStaleCard({ ops }: { ops: Ops }) {
       aside={
         <span className="flex gap-3 text-sm">
           {c.risks && (
-            <Link to="/registers/risks" className="text-accent underline">
+            <RegLink to="/registers/risks" className="text-accent underline">
               {t("dash.ops.open_risks")}
-            </Link>
+            </RegLink>
           )}
           {c.issues && (
-            <Link to="/registers/issues" className="text-accent underline">
+            <RegLink to="/registers/issues" className="text-accent underline">
               {t("dash.ops.open_issues")}
-            </Link>
+            </RegLink>
           )}
         </span>
       }

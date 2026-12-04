@@ -1,8 +1,10 @@
-import { Body, Controller, Get, Headers, Put, Res } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
+import { problems } from '../common/problem';
+import { oneParam } from '../common/query';
 import { ContractorPerformanceService } from './contractor-performance.service';
 import { ContractorsService } from './contractors.service';
 
@@ -21,9 +23,13 @@ export class ContractorsController {
     return this.svc.completeness(auth);
   }
 
+  /** 0.15.2002: `region_id` (1 to 7) narrows the site-based counts to one region, like the dashboard region filter. */
   @Get('reports/contractor-performance')
-  performance(@Auth() auth: AuthContext) {
-    return this.perf.report(auth);
+  performance(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    const region = oneParam(q, 'region_id');
+    if (region !== undefined && !/^[1-7]$/.test(region))
+      throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'region_id is 1 to 7.' }]);
+    return this.perf.report(auth, region === undefined ? null : Number(region));
   }
 
   @Get('settings/contractor-performance')

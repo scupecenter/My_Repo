@@ -1,3 +1,4 @@
+import { DashLinkProvider } from "./dashboardLinks";
 import { CardToolsHost } from "@/components/CardTools";
 import { OnAirBoardCard } from "@/components/OnAirBoardCard";
 import { ChangeChip, PeriodCompareSelect } from "./dashboardPeriod";
@@ -1533,6 +1534,7 @@ export function Dashboard() {
       ) : (
         <>
           {/* F20 (owner default 2026-11-15): the counters card is on the PMO tab only, until the tab's layout is saved in the settings. */}
+          <DashLinkProvider value={{ region_id: q.region_id, cluster_code: q.cluster_code, project_phase: q.project_phase }}>
           {orderBlocks(
             effectiveLayout(tab, myLayouts.data, dashSettings.data?.tabs),
             {
@@ -2944,6 +2946,7 @@ export function Dashboard() {
                 />
               )
           )}
+          </DashLinkProvider>
         </>
       )}
     </div>
