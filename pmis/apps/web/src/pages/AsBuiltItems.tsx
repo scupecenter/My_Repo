@@ -64,12 +64,12 @@ export function AsBuiltItems() {
     </label>
   );
 
-  const nm = (x: AsBuiltItem) => (i18n.language === 'ar' && x.name_ar) || x.name_en;
+  const nm = (x: AsBuiltItem) => ((i18n.language === 'ar' && x.name_ar) || x.name_en) ?? '';
   const cols: StdCol<AsBuiltItem>[] = [
     { id: 'code', label: t('wh.code'), w: 120, pinned: true, cell: (x) => <span className="mono font-bold">{x.code}</span>, text: (x) => x.code },
     { id: 'section', label: t('asb.section'), w: 140, cell: (x) => t(`asb.${x.section}`), text: (x) => t(`asb.${x.section}`) },
     { id: 'name', label: t('wh.name'), w: 240, cell: nm, text: nm },
-    { id: 'unit', label: t('asb.unit'), w: 90, cell: (x) => x.unit, text: (x) => x.unit },
+    { id: 'unit', label: t('asb.unit'), w: 90, cell: (x) => x.unit ?? '', text: (x) => x.unit ?? '' },
     { id: 'link', label: t('asb.link'), w: 140, cell: (x) => <span className="mono">{x.warehouse_item_code ?? '—'}</span>, text: (x) => x.warehouse_item_code ?? '' },
     { id: 'status', label: t('wh.status'), w: 110, cell: (x) => <span className={`chip ${x.is_active ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{t(x.is_active ? 'wh.active' : 'wh.inactive')}</span>, text: (x) => t(x.is_active ? 'wh.active' : 'wh.inactive') },
     { id: 'actions', label: '', w: 190, action: true, cell: (x) => admin && x.is_active ? <>
