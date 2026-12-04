@@ -135,7 +135,8 @@ export class ExportDoorService {
         if (typeof runId !== 'string' || !uuidSchema.safeParse(runId).success) {
           throw problems.validation([{ path: '/params/run_id', code: 'required', message: 'The error report needs the import run id.' }]);
         }
-        const { run_id: _drop, ...q } = params;
+        const q = { ...params };
+        delete q.run_id;
         const f = await this.mi.exportReport(auth, runId, q);
         return { mode: 'sync', file: { file: f.buffer, name: f.name, contentType: XLSX_MIME } };
       }
