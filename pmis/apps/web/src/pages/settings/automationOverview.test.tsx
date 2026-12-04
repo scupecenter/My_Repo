@@ -5,7 +5,7 @@ import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
 /** Settings, Alerts, Automation overview (WH-29, 0.15.1514): every automatic switch with state, last run and the link to the owning screen; read only. */
-const page = () => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/alerts/overview' });
+const page = () => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/alerts/automation-overview' });
 
 describe('Settings, automation overview', () => {
   it('lists every automatic switch with its state, last run and owning screen', async () => {
