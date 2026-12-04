@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/components/ui';
+import { Button, StatusChip, type StatusTone } from '@/components/ui';
 import { ApiError } from '@/api/client';
 import { useCapacityPlan } from '@/api/settings';
 import { useRegions } from '@/api/sites';
@@ -8,7 +8,7 @@ import type { CapacityCell } from '@/api/types';
 import { PageHeader, Toolbar } from '@/components/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton, NoPermission } from '@/components/States';
 
-const TONE: Record<CapacityCell['status'], string> = { none: 'bg-card2 text-mute', ok: 'bg-openBg text-openInk', tight: 'bg-waitBg text-waitInk', over: 'bg-lateBg text-lateInk' };
+const TONE: Record<CapacityCell['status'], StatusTone> = { none: 'mute', ok: 'open', tight: 'wait', over: 'late' };
 
 /** Short date of a week's Monday, in the language of the page. */
 const weekLabel = (d: string, lang: string) => new Intl.DateTimeFormat(lang === 'ar' ? 'ar-LY' : 'en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`));
@@ -32,8 +32,8 @@ export function Capacity() {
     return (
       <div className="space-y-4">
         <p className="flex flex-wrap gap-2 text-xs" data-testid="capacity-legend">
-          {(['ok', 'tight', 'over'] as const).map((s) => <span key={s} className={`chip ${TONE[s]}`}>{t(`capacity.status_${s}`)}</span>)}
-          {p.undated_tasks > 0 && <span className="chip bg-card2 text-mute" data-testid="capacity-undated">{t('capacity.undated', { n: p.undated_tasks })}</span>}
+          {(['ok', 'tight', 'over'] as const).map((s) => <StatusChip key={s} tone={TONE[s]}>{t(`capacity.status_${s}`)}</StatusChip>)}
+          {p.undated_tasks > 0 && <StatusChip tone="mute" data-testid="capacity-undated">{t('capacity.undated', { n: p.undated_tasks })}</StatusChip>}
         </p>
         {p.regions.map((r) => (
           <section key={r.region_id} className="card overflow-x-auto p-3" data-testid={`capacity-region-${r.region_id}`}>
@@ -46,10 +46,10 @@ export function Capacity() {
                     <th scope="row" className="p-1 text-start font-semibold">{(lang === 'ar' && s.name_ar) || s.name_en}</th>
                     {s.cells.map((c, i) => (
                       <td key={i} className="p-1 text-center">
-                        <span className={`chip w-full justify-center ${TONE[c.status]}`} data-testid={`capacity-cell-${r.region_id}-${s.skill}-${i}`} data-status={c.status}
+                        <StatusChip tone={TONE[c.status]} className="w-full justify-center" data-testid={`capacity-cell-${r.region_id}-${s.skill}-${i}`} data-status={c.status}
                           title={t('capacity.cell_tip', { demand: c.demand_days, capacity: c.capacity_days })}>
                           {c.status === 'none' ? '-' : c.load_pct === null ? t('capacity.no_crew') : `${c.load_pct}%`}
-                        </span>
+                        </StatusChip>
                       </td>
                     ))}
                   </tr>

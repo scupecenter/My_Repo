@@ -3,12 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { useHealth } from '@/api/health';
 import { useAlerts, useDeployments, useJobRuns, useMailStatus, type JobRun } from '@/api/logs';
 import { QueryFallback } from '@/components/States';
-import { Button } from '@/components/ui';
+import { Button, StatusChip, type StatusTone } from '@/components/ui';
 import { Tip } from '@/components/Tip';
 import { fmtDateTime } from '@/lib/time';
 
-const TONE: Record<string, string> = { ok: 'bg-okSoft text-okText', degraded: 'bg-warnSoft text-warnText', down: 'bg-dangerSoft text-dangerText' };
-const toneOf = (v: string): string => (v === 'ok' ? TONE.ok : v === 'down' || v === 'failing' || v === 'broken' ? TONE.down : v === 'unknown' || v === 'disabled' ? 'bg-card2 text-mute' : TONE.degraded);
+const toneOf = (v: string): StatusTone => (v === 'ok' ? 'ok' : v === 'down' || v === 'failing' || v === 'broken' ? 'danger' : v === 'unknown' || v === 'disabled' ? 'mute' : 'warn');
 
 /**
  * Settings > Data > System health (N-095, part 2). A read-only overview for a System Admin: the answer of the public health door, the mail queue, the last run of
@@ -37,12 +36,12 @@ export function SystemHealth() {
         </Tip>
       </div>
 
-      <p className="flex items-center gap-2 text-sm font-semibold">{t('health.status')}<span className={`chip ${toneOf(h.status)}`} data-testid="health-status">{t(`health.s_${h.status}`)}</span></p>
+      <p className="flex items-center gap-2 text-sm font-semibold">{t('health.status')}<StatusChip tone={toneOf(h.status)} data-testid="health-status">{t(`health.s_${h.status}`)}</StatusChip></p>
       <ul className="grid gap-2 sm:grid-cols-4" data-testid="health-checks">
         {checks.map((c) => (
           <li key={c} className="rounded-md border border-line p-2 text-sm" data-testid={`health-check-${c}`}>
             <p className="text-xs text-mute">{t(`health.c_${c}`)}</p>
-            <span className={`chip ${toneOf(h.checks[c])}`}>{t(`health.v_${h.checks[c]}`)}</span>
+            <StatusChip tone={toneOf(h.checks[c])}>{t(`health.v_${h.checks[c]}`)}</StatusChip>
           </li>
         ))}
       </ul>
@@ -76,7 +75,7 @@ export function SystemHealth() {
                 {[...last.values()].map((j) => (
                   <tr key={j.name} className="border-t border-line" data-testid={`health-job-${j.name}`}>
                     <td className="p-1 font-mono text-xs">{j.name}</td>
-                    <td className="p-1"><span className={`chip ${j.outcome === 'failed' ? TONE.down : j.outcome === 'ok' ? TONE.ok : 'bg-card2 text-mute'}`}>{t(`health.o_${j.outcome}`)}</span></td>
+                    <td className="p-1"><StatusChip tone={j.outcome === 'failed' ? 'danger' : j.outcome === 'ok' ? 'ok' : 'mute'}>{t(`health.o_${j.outcome}`)}</StatusChip></td>
                     <td className="p-1">{fmtDateTime(j.started_at, lang)}</td>
                   </tr>
                 ))}
