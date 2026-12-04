@@ -247,6 +247,10 @@ const settleBatch = (qc: QueryClient, id: string) => {
   void qc.invalidateQueries({ queryKey: ['register-records'] });
 };
 
+/** `GET /import-batches/limits` (N-038): the file size and row limits an upload is checked against. */
+export const useImportLimits = (enabled = true) =>
+  useQuery({ queryKey: ['import-limits'], enabled, staleTime: 300_000, queryFn: () => api.get<{ max_bytes: number; max_rows: number }>('/import-batches/limits') });
+
 export function useUploadBatch() {
   const qc = useQueryClient();
   return useMutation<UploadedBatch, ApiError, { file: File; template_id: string; task_id?: string; mode?: 'submit' | 'draft'; historical_load_reason?: string }>({
@@ -275,6 +279,16 @@ export function useDecideBatch() {
   const qc = useQueryClient();
   return useMutation<ImportBatchResult, ApiError, { batch: ImportBatch; req: ImportDecisionRequest }>({
     mutationFn: ({ batch, req }) => api.post(`/import-batches/${batch.id}/decisions`, { version: batch.version, idempotencyKey: crypto.randomUUID(), body: req }),
+    onSuccess: (b) => qc.setQueryData(['import-batch', b.id], b),
+    onSettled: (_d, _e, v) => settleBatch(qc, v.batch.id),
+  });
+}
+
+/** FR-9 (migration 1098): undo an applied register batch (uploader or System Admin, a reason, a step-up, If-Match; the database undoes row by row through the existing record doors). */
+export function useUndoBatch() {
+  const qc = useQueryClient();
+  return useMutation<ImportBatchResult, ApiError, { batch: ImportBatch; reason: string }>({
+    mutationFn: ({ batch, reason }) => api.post(`/import-batches/${batch.id}/undo`, { version: batch.version, idempotencyKey: crypto.randomUUID(), body: { reason } }),
     onSuccess: (b) => qc.setQueryData(['import-batch', b.id], b),
     onSettled: (_d, _e, v) => settleBatch(qc, v.batch.id),
   });
@@ -310,3 +324,18 @@ export function useColumnLock(key: string) {
 export type ContractorCompany = { id: string; name: string; type: string; scopes: string[] | null };
 export const useContractorCompanies = (enabled = true) =>
   useQuery({ queryKey: ['contractor-companies'], enabled, staleTime: 60_000, queryFn: () => api.get<{ items: ContractorCompany[] }>('/registers/contractor-companies').then((r) => r.items) });
+
+/**
+ * A8: what is still open on a site when its readiness handover (O&M acceptance) is submitted: open snags and open issues (as the site page counts them) and the
+ * quality records not yet approved or voided. Read only; nothing here blocks the submit, the screen only asks for a confirmation.
+ */
+export function useHandoverOpenCounts(siteId: string | null | undefined, enabled: boolean) {
+  const on = enabled && !!siteId;
+  const site = useQuery({ queryKey: ['site', siteId ?? ''], enabled: on, queryFn: () => api.get<{ counts?: { open_snags?: number; open_issues?: number } }>(`/sites/${siteId}`) });
+  const quality = useQuery({
+    queryKey: ['handover-open-quality', siteId ?? ''], enabled: on, retry: false,
+    queryFn: () => api.get<Page<RegisterRecord>>('/registers/quality/records', { query: { site_id: siteId, limit: 100 } }).then((r) => r.items.filter((x) => x.state !== 'approved' && x.state !== 'voided').length),
+  });
+  const snags = site.data?.counts?.open_snags ?? 0, issues = site.data?.counts?.open_issues ?? 0, q = quality.data ?? 0;
+  return { ready: on && !site.isPending && !quality.isPending, snags, issues, quality: q, total: snags + issues + q };
+}

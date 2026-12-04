@@ -12,6 +12,7 @@ import en from '@/i18n/en.json';
 import { siteIdOf, siteMeta } from '@/mocks/sites';
 import { pickFilterField, renderApp, signIn } from '@/test/utils';
 import { NewSite } from './NewSite';
+import { setLiveLockModeMock } from '@/mocks/handlers.workflowEditor';
 import { Site } from './Site';
 import { Sites } from './Sites';
 
@@ -105,6 +106,17 @@ describe('Site Master: the column, the filter and the bulk action', () => {
 });
 
 describe('New site: the Workflow locks field', () => {
+  it('is preselected Open when the live version mode is Open, and the person can switch back', async () => {
+    await signIn('engineer');
+    setLiveLockModeMock('open');
+    const u = userEvent.setup();
+    renderApp(<Routed />, { route: '/sites/new' });
+    const sel = await screen.findByTestId('ns-workflow_locks');
+    await waitFor(() => expect(sel).toHaveValue('Open'));
+    await u.selectOptions(sel, '');
+    expect(sel).toHaveValue('');
+  });
+
   it('is Locked by default; Open shows the hint and goes with the draft', async () => {
     await signIn('engineer');
     const u = userEvent.setup();
@@ -115,6 +127,8 @@ describe('New site: the Workflow locks field', () => {
     await u.type(screen.getByTestId('ns-site_code'), 'WL-OPEN-1');
     await u.selectOptions(screen.getByTestId('ns-region_id'), '1');
     await u.type(screen.getByTestId('ns-name'), 'Open site');
+    await u.type(screen.getByTestId('ns-latitude'), '32.5');
+    await u.type(screen.getByTestId('ns-longitude'), '13.2');
     await u.selectOptions(sel, 'Open');
     expect(screen.getByTestId('ns-workflow-locks-hint')).toHaveTextContent(/delegated right to unlock/);
     await u.click(screen.getByTestId('ns-save'));

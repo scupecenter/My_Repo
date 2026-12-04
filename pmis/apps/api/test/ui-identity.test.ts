@@ -393,6 +393,19 @@ describe('the appearance profile: PATCH /me/profile ui_prefs and the identity de
     expect((await patchPrefs(api, { more_menu: 'cards' })).status).toBe(422);
   });
 
+  // 0842 (N-051): Settings Basic / Advanced mode is one more appearance dimension of the same framework.
+  it('settings_mode: in the options, advanced by default, chosen personally, validated', async () => {
+    const u = await makeUser(db, { assigned: true });
+    const api = await loggedIn(app, u);
+    const p = await api.call('get', '/me/profile');
+    expect(p.body.identity.pref_options.settings_mode).toEqual(['basic', 'advanced']);
+    expect(p.body.appearance).toMatchObject({ settings_mode: 'advanced' });
+    const r = await patchPrefs(api, { settings_mode: 'basic' });
+    expect(r.status).toBe(200);
+    expect(r.body.appearance).toMatchObject({ settings_mode: 'basic' });
+    expect((await patchPrefs(api, { settings_mode: 'expert' })).status).toBe(422);
+  });
+
   // 0347 (item 19 of the 2026-11-27 batch): `contrast` is an appearance dimension of the same framework - personal choice,
   // organization default and the admin lock all reach it through the same doors, with no parallel path.
   it('contrast: in the options, chosen personally, defaulted by the organization and locked with the rest', async () => {
@@ -464,6 +477,18 @@ describe('the personal sidebar: PATCH /me/profile ui_prefs.sidebar', () => {
     expect((await patchPrefs(api, { sidebar: { hidden: ['No Space'] } })).status).toBe(422);
     expect((await patchPrefs(api, { sidebar: { pins: Array.from({ length: 21 }, (_, i) => `k${i}`) } })).status).toBe(422);
     expect((await patchPrefs(api, { sidebar: 'everything' })).status).toBe(422);
+    expect((await patchPrefs(api, { sidebar: { mode: 'sideways' } })).status).toBe(422);
+  });
+
+  it('0527: the personal sidebar mode (pinned or autohide) is saved and read back; another value is refused', async () => {
+    const u = await makeUser(db, { assigned: true });
+    const api = await loggedIn(app, u);
+    const r = await patchPrefs(api, { sidebar: { mode: 'autohide' } });
+    expect(r.status).toBe(200);
+    expect(r.body.ui_prefs).toMatchObject({ sidebar: { mode: 'autohide' } });
+    const back = await patchPrefs(api, { sidebar: { mode: 'pinned' } });
+    expect(back.status).toBe(200);
+    expect(back.body.ui_prefs).toMatchObject({ sidebar: { mode: 'pinned' } });
   });
 
   it('while the admin locks the appearance, a sidebar-only change stays allowed; a dimension with it is refused and nothing changes', async () => {
