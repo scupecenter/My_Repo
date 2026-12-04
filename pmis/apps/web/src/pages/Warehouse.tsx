@@ -576,7 +576,6 @@ function Demand() {
 
 export function Warehouse() {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<Tab>('items');
   const printer = usePrintAction();
   const [sp] = useSearchParams();
   const wanted = sp.get('tab');
