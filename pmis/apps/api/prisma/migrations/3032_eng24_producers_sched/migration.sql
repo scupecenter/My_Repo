@@ -114,7 +114,7 @@ BEGIN
       WHERE w.uid IS NOT NULL AND public.wf_user_in_scope(w.uid, w.region_id)
       GROUP BY w.uid, w.site_id, w.region_id
     )
-    SELECT p.uid, p.slots, si.site_code FROM per p JOIN public.sites si ON si.id = p.site_id
+    SELECT pr.uid, pr.slots, si.site_code FROM per pr JOIN public.sites si ON si.id = pr.site_id
   ) LOOP
     IF public.notify_one(p.uid, 'system', 'Photos below the minimum at ' || p.site_code,
                          p.slots || ' photo slot(s) of this site have fewer photos than their minimum.', '/library/media?q=' || p.site_code,
@@ -498,6 +498,7 @@ BEGIN
     GROUP BY u.id
   ) LOOP
     IF (s.new_n > 0 OR s.wait_n > 0)
+       AND public.notif_digest_wanted(s.user_id, 'daily')
        AND public.notify_one(s.user_id, 'daily_digest', 'Daily digest for ' || to_char(d, 'YYYY-MM-DD'),
            s.new_n::text || ' new since the last digest: ' || s.mention_n::text || ' mention(s), '
              || s.assign_n::text || ' assignment(s), ' || s.appr_n::text || ' approval notice(s), '
@@ -545,7 +546,8 @@ BEGIN
     FROM reach JOIN reg ON reg.region_id = reach.region_id
     GROUP BY reach.user_id
   ) LOOP
-    IF public.notify_one(s.user_id, 'weekly_digest', 'Weekly summary, week of ' || to_char(wk, 'YYYY-MM-DD'),
+    IF public.notif_digest_wanted(s.user_id, 'weekly')
+       AND public.notify_one(s.user_id, 'weekly_digest', 'Weekly summary, week of ' || to_char(wk, 'YYYY-MM-DD'),
            s.open_n::text || ' open tasks in your scope: ' || s.red_n::text || ' past their SLA maximum, ' || s.amber_n::text || ' close to it.',
            '/my-work', NULL, NULL, 'sites', 'title') IS NOT NULL THEN
       n := n + 1;
