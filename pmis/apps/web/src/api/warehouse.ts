@@ -13,6 +13,10 @@ export const useWhItems = (f: { q: string; include_inactive: boolean }, enabled 
 export const useStock = (q: string) => useCursorList<StockLevel>(['wh-stock', q], '/warehouse/stock', { q });
 export const useMovements = (status: string, filter?: string) =>
   useCursorList<StockMovement>(['wh-movements', status, filter ?? ''], '/warehouse/movements', { status, filter: filter || undefined });
+/** GET /warehouse/materials-flow (contract 0.15.1067): BOQ, received, issued, returned, installed per item, read only. */
+import type { components } from './schema';
+export type MaterialsFlow = components['schemas']['MaterialsFlow'];
+export const useMaterialsFlow = () => useQuery({ queryKey: ['wh-materials-flow'], staleTime: 15_000, queryFn: () => api.get<MaterialsFlow | null>('/warehouse/materials-flow') });
 // Migration 0053 (P7): the TE dispatch of the sites (D6) and the owner data still missing (Q107).
 export const useDispatchList = (need_status: string) =>
   useCursorList<SiteDispatch>(['wh-dispatch', need_status], '/warehouse/dispatch-status', { ...(need_status ? { need_status } : {}) });
