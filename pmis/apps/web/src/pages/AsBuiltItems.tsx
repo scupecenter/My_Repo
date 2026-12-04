@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -90,7 +91,7 @@ export function AsBuiltItems() {
             ))}
           </tbody>
         </table>
-        {list.isSuccess && !items.length && <p className="p-6 text-center text-mute" data-testid="asb-empty">{t('wh.empty')}</p>}
+        {list.isSuccess && !items.length && <EmptyState testid="asb-empty" title={t('wh.empty')} />}
         {list.isError && <p role="alert" className="p-6 text-center text-lateInk">{t('errors.generic')}</p>}
       </div>
       {dlg && (

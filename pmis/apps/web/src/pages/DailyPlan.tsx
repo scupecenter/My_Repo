@@ -17,7 +17,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { MoreMenu, PageHeader } from '@/components/PageHeader';
 import { DailyPlanPhotos } from '@/components/PhotoField';
 import { SavedViews } from '@/components/SavedViews';
-import { ErrorState, LoadingSkeleton } from '@/components/States';
+import { ErrorState, LoadingSkeleton, EmptyState } from '@/components/States';
 import { LayoutPanel } from '@/components/LayoutPanel';
 import { ColumnMenu, useTablePrefs } from '@/components/TableKit';
 import { displayAttrs } from '@/components/TableStandard';
@@ -449,7 +449,7 @@ function CreatePlanDialog({ plans, name, onClose, onAdd }: {
         )}
       </div>
       <div className="max-h-72 space-y-1 overflow-y-auto" data-testid="daily-plan-create-sites">
-        {sites.length === 0 && !q.isPending && <p className="text-sm text-mute">{t('dailyPlan.no_candidates')}</p>}
+        {sites.length === 0 && !q.isPending && <EmptyState title={t('dailyPlan.no_candidates')} />}
         {sites.map((x: NeedsActionSite) => (
           <label key={x.site_id} className="flex items-center gap-2 rounded px-2 py-1 text-sm hover:bg-slate-50 dark:hover:bg-slate-800" data-testid={`daily-plan-create-site-${x.site_code}`}>
             <input type="checkbox" checked={picked.has(x.site_id)} onChange={() => toggle(x.site_id)} />

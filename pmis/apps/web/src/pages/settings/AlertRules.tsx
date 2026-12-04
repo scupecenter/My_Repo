@@ -5,7 +5,7 @@ import type { AlertRule, AlertRuleInput } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
-import { QueryFallback } from '@/components/States';
+import { QueryFallback, EmptyState } from '@/components/States';
 
 /**
  * Settings, Alerts, Rules (admin only): the generic if/then alert rules (contract 0.15.242, migration 0342; item 13 of the 2026-11-27
@@ -152,7 +152,7 @@ export function AlertRules() {
               <td className="p-1"><button className="btn" data-testid={`ar-edit-${r.code}`} onClick={() => setF(toForm(r))}>{t('common.edit')}</button></td>
             </tr>
           ))}
-          {rules.length === 0 && <tr><td colSpan={6} className="p-2 text-center text-mute" data-testid="ar-empty">{t('alertRules.empty')}</td></tr>}
+          {rules.length === 0 && <tr><td colSpan={6}><EmptyState testid="ar-empty" title={t('alertRules.empty')} /></td></tr>}
         </tbody>
       </table>
       {!v && <button className="btn btn-accent" data-testid="ar-new" onClick={() => setF(EMPTY)}>{t('alertRules.new')}</button>}

@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { Building2, Pencil, Power } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -78,7 +79,7 @@ export function Departments() {
                 )}</td>
               </tr>
             ))}
-            {q.isSuccess && !items.length && <tr><td colSpan={5} className="p-6 text-center text-mute" data-testid="dept-empty">{t('dept.empty')}</td></tr>}
+            {q.isSuccess && !items.length && <tr><td colSpan={5}><EmptyState testid="dept-empty" title={t('dept.empty')} /></td></tr>}
           </tbody>
         </table>
       </div>

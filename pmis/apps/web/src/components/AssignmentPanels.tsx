@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
@@ -31,7 +32,7 @@ export function MembersEditor({ value, onChange, disabled, names }: { value: unk
           {!disabled && <button type="button" className="btn px-2 py-0.5 text-xs" onClick={() => onChange(rows.filter((_, j) => j !== i))}>{t('common.remove')}</button>}
         </div>
       ))}
-      {!rows.length && <p className="text-sm text-mute">{t('procAssign.none')}</p>}
+      {!rows.length && <EmptyState title={t('procAssign.none')} />}
       {!disabled && <PeoplePicker id="reg-member-picker" single value={[]} onChange={([u]) => {
         if (!u || rows.some((r) => r.user_id === u.id)) return;
         setKnown((k) => ({ ...k, [u.id]: u.display_name }));
@@ -72,7 +73,7 @@ export function VehiclePicker({ value, onChange, from, to, vehicleType, homeRegi
         {typeof value === 'string' && value && !list.some((v) => v.vehicle_id === value) && <option value={value}>{value}</option>}
         {list.map((v) => <option key={v.vehicle_id} value={v.vehicle_id}>{[v.plate_no, v.vehicle_type, v.model, v.home_region].filter(Boolean).join(' · ')}</option>)}
       </select>
-      {q.isSuccess && !list.length && <p className="text-sm text-mute" data-testid="reg-no-vehicles">{t('fleet.none_free')}</p>}
+      {q.isSuccess && !list.length && <EmptyState testid="reg-no-vehicles" title={t('fleet.none_free')} />}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { useQuery } from '@tanstack/react-query';
 import { RequiredMark } from './RequiredMark';
 import { Plus, Trash2, X } from 'lucide-react';
@@ -94,7 +95,7 @@ export function FileFieldInput({ id, value, onChange, ctx, disabled }: { id: str
   const { t } = useTranslation();
   const files = ctx?.files ?? [];
   const cur = typeof value === 'string' ? value : '';
-  if (!files.length && !cur) return <p className="text-sm text-mute" data-testid={`${id}-none`}>{t('fieldTypes.file_none')}</p>;
+  if (!files.length && !cur) return <EmptyState testid={`${id}-none`} title={t('fieldTypes.file_none')} />;
   return (
     <select id={id} data-testid={id} className="input" disabled={disabled} value={cur} onChange={(e) => onChange(e.target.value)}>
       <option value="">{t('registers.choose')}</option>

@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { LogOut } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -43,7 +44,7 @@ export function OnlineNow({ embedded = false }: { embedded?: boolean }) {
                   <button className="btn" data-testid={`session-revoke-${s.session_id}`} onClick={() => setTarget({ session: s })}><LogOut size={14} />{t('online.end_session')}</button>
                   <button className="btn" data-testid={`user-revoke-${s.user.employee_id}-${s.session_id}`} onClick={() => setTarget({ user: s.user })}>{t('online.end_all')}</button></span>)}</td>
             </tr>))}
-          {list.isSuccess && !items.length && <tr><td colSpan={8} className="p-6 text-center text-mute" data-testid="online-empty">{t('online.empty')}</td></tr>}
+          {list.isSuccess && !items.length && <tr><td colSpan={8}><EmptyState testid="online-empty" title={t('online.empty')} /></td></tr>}
         </tbody>
       </table></div>
       {target && (

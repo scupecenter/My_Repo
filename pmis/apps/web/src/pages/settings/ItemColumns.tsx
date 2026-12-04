@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
@@ -60,7 +61,7 @@ export function ItemColumns() {
                   </td>
                 </tr>
               ))}
-              {!cols.length && <tr><td colSpan={5} className="p-3 text-mute" data-testid="item-columns-empty">{t('itemcols.empty')}</td></tr>}
+              {!cols.length && <tr><td colSpan={5}><EmptyState testid="item-columns-empty" title={t('itemcols.empty')} /></td></tr>}
             </tbody>
           </table>
         </div>

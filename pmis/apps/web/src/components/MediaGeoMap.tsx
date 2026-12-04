@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 
 /**
@@ -12,7 +13,7 @@ const W = 640, H = 380, PAD = 36;
 export function MediaGeoMap({ points, sites, onPick, selected, testid = 'media-map' }: { points: GeoPoint[]; sites: GeoSite[]; onPick?: (id: string) => void; selected?: string | null; testid?: string }) {
   const { t } = useTranslation();
   const all = [...points.map((p) => [p.lat, p.lon] as const), ...sites.map((s) => [s.lat, s.lon] as const)];
-  if (all.length === 0) return <p className="text-sm text-mute" data-testid={`${testid}-empty`}>{t('media.map_empty')}</p>;
+  if (all.length === 0) return <EmptyState testid={`${testid}-empty`} title={t('media.map_empty')} />;
   const lat0 = all.reduce((a, p) => a + p[0], 0) / all.length;
   const k = Math.cos((lat0 * Math.PI) / 180);
   const xs = all.map((p) => p[1] * k), ys = all.map((p) => p[0]);

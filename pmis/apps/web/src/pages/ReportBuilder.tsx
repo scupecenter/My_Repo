@@ -98,7 +98,7 @@ export function ReportBuilderPage() {
                 <li key={v.id}><button type="button" className={`w-full rounded px-2 py-1 text-start text-sm hover:bg-surface-2 ${open?.id === v.id ? 'bg-surface-2 font-semibold' : ''}`} onClick={() => load(v)} data-testid={`reports-open-${v.id}`}>{v.name}</button></li>
               ))}
             </ul>
-          ) : <p className="text-sm text-mute" data-testid="reports-empty">{t('reports.no_saved')}</p>}
+          ) : <EmptyState testid="reports-empty" title={t('reports.no_saved')} />}
           <p className="text-xs text-mute">{t('reports.sharing_note')}</p>
         </aside>
         <section className="card space-y-4 p-4" aria-label={t('reports.builder')}>

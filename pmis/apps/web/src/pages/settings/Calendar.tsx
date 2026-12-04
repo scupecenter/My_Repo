@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { AlertTriangle, CalendarCheck, CheckCircle2, Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import { Fragment, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -200,7 +201,7 @@ export function Calendar() {
               {dlg && dlg.kind !== 'weekend' && dlg.h?.id === h.id && <tr data-testid={`holiday-inline-${h.date}`}><td colSpan={5} className="p-2">{dlgPanel}</td></tr>}
               </Fragment>
             ))}
-            {list.isSuccess && !list.data.items.length && <tr><td colSpan={5} className="p-6 text-center text-mute" data-testid="cal-empty">{t('cal.empty')}</td></tr>}
+            {list.isSuccess && !list.data.items.length && <tr><td colSpan={5}><EmptyState testid="cal-empty" title={t('cal.empty')} /></td></tr>}
           </tbody>
         </table></div>
       </section>

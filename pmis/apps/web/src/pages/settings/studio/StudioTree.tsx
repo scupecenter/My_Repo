@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { ChevronDown, ChevronRight, Diamond, Plus } from 'lucide-react';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -25,7 +26,7 @@ export function StudioTree(p: Props) {
         <h3 className="text-xs font-bold uppercase tracking-wide text-mute" data-testid="studio-tree-title">{t(p.isDraft ? 'studio.tree_title_draft' : 'studio.tree_title', { version: p.version })}</h3>
         <p className="text-xs text-mute" data-testid="studio-tree-counts">{t('studio.tree_counts', { milestones: p.s.milestones.filter((m) => m.is_active !== false).length, tasks, gates })}</p>
       </div>
-      {rows.length === 0 && <p className="px-1 text-sm text-mute" data-testid="studio-tree-empty">{t('studio.no_match')}</p>}
+      {rows.length === 0 && <EmptyState testid="studio-tree-empty" title={t('studio.no_match')} />}
       <ul className="space-y-1">
         {rows.map(({ m, tasks: ts, gate, open }) => (
           <li key={m.code} data-testid={`studio-row-${m.code}`}>

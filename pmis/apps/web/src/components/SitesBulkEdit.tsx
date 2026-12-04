@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -58,7 +59,7 @@ export function SitesBulkEdit({ menu, rows, onClose, onRefresh }: { menu: SiteMa
           <Dialog.Description className="text-sm text-mute">{t('sites.wide_bulk_rights')}</Dialog.Description>
           {phase === 'form' && (
             <>
-              {!fields.length ? <p data-testid="bulk-edit-none" className="text-sm">{t('sites.wide_bulk_no_fields')}</p> : (
+              {!fields.length ? <EmptyState testid="bulk-edit-none" title={t('sites.wide_bulk_no_fields')} /> : (
                 <>
                   <label className="block text-sm font-semibold" htmlFor="bulk-edit-field">{t('sites.wide_bulk_field')}</label>
                   <select id="bulk-edit-field" data-testid="bulk-edit-field" className="input w-full" value={ord} onChange={(e) => { setOrd(Number(e.target.value)); setDraft(''); setClear(false); }}>

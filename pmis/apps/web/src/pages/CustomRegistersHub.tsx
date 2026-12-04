@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useRegisterDefs } from '@/api/registers';
@@ -18,7 +19,7 @@ export function CustomRegistersHub() {
       <h1 className="text-2xl font-bold">{t('custreg.hub_title')}</h1>
       <p className="text-sm text-mute">{t('custreg.hub_note')}</p>
       {defs.isLoading ? <p className="text-mute">{t('common.loading')}</p> : items.length === 0 ? (
-        <p className="text-sm text-mute" data-testid="custreg-hub-empty">{t('custreg.hub_empty')}</p>
+        <EmptyState testid="custreg-hub-empty" title={t('custreg.hub_empty')} />
       ) : (
         <ul className="grid gap-2 sm:grid-cols-2" data-testid="custreg-hub-list">
           {items.map((d) => (

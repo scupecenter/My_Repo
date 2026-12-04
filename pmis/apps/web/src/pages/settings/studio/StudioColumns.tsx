@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import * as Popover from '@radix-ui/react-popover';
 import { MoreHorizontal, Plus } from 'lucide-react';
 import { useState } from 'react';
@@ -46,7 +47,7 @@ export function TaskColumnsCard({ c, code }: { c: Ctx; code: string }) {
       </button>}>
       {q.isLoading && <p className="text-sm text-mute" data-testid="studio-col-loading">{t('studio.columns.loading')}</p>}
       {q.isError && <p role="alert" className="text-sm text-lateInk" data-testid="studio-col-error">{forbidden ? t('studio.columns.no_access') : t('errors.generic')}</p>}
-      {q.data && mine.length === 0 && <div className="rounded-lg border border-dashed border-line p-4 text-center text-sm text-mute" data-testid="studio-master-empty">{t('studio.columns.empty')}</div>}
+      {q.data && mine.length === 0 && <EmptyState testid="studio-master-empty" title={t('studio.columns.empty')} />}
       {mine.length > 0 && (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-sm" aria-label={t('studio.columns.table_aria', { code })} data-testid="studio-col-table">

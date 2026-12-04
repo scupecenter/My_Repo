@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { Star } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useDefaultViewOps, useDefaultViews } from '@/api/views';
@@ -21,7 +22,7 @@ export function DefaultViewsSection() {
       <h2 id="default-views-title" className="flex items-center gap-2 text-lg font-bold"><Star size={18} aria-hidden />{t('dv.title')}</h2>
       <p className="text-sm text-mute">{t('dv.hint')}</p>
       {items.length === 0
-        ? <p className="text-sm" data-testid="dv-empty">{t('dv.none')}</p>
+        ? <EmptyState testid="dv-empty" title={t('dv.none')} />
         : (
           <ul>
             {items.map((d) => (

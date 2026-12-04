@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { Megaphone, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -20,7 +21,7 @@ function Checklist({ id, label, options, value, onChange }: { id: string; label:
     <fieldset data-testid={id}>
       <legend className="text-sm font-semibold">{label}{value.length > 0 && <span className="ms-1 text-mute">({value.length})</span>}</legend>
       <div className="card mt-1 max-h-32 overflow-y-auto p-2">
-        {options.length === 0 && <p className="text-sm text-mute">{t('annNew.none_defined')}</p>}
+        {options.length === 0 && <EmptyState title={t('annNew.none_defined')} />}
         {options.map((o) => (
           <label key={o.id} className="flex items-center gap-2 py-0.5 text-sm font-normal">
             <input type="checkbox" data-testid={o.testid} checked={value.includes(o.id)} onChange={(e) => onChange(e.target.checked ? [...value, o.id] : value.filter((x) => x !== o.id))} />{o.name}
@@ -104,7 +105,7 @@ export function Announcements() {
                 <td className="p-2 text-end text-waitInk" data-testid={`ann-count-${a.id}-pending`}>{a.pending_count}</td>
               </tr>
             ))}
-            {q.isSuccess && !items.length && <tr><td colSpan={7} className="p-6 text-center text-mute" data-testid="ann-empty">{t('ann.empty')}</td></tr>}
+            {q.isSuccess && !items.length && <tr><td colSpan={7}><EmptyState testid="ann-empty" title={t('ann.empty')} /></td></tr>}
           </tbody>
         </table>
       </div>

@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { FormDialog } from '@/components/FormDialog';
 import * as Popover from '@radix-ui/react-popover';
 import { Plus } from 'lucide-react';
@@ -111,7 +112,7 @@ function Overrides() {
           </select>
         </label>
       </div>
-      {items.length === 0 ? <p className="text-sm text-mute" data-testid="matrix-overrides-empty">{t('matrix.overrides_none')}</p> : (
+      {items.length === 0 ? <EmptyState testid="matrix-overrides-empty" title={t('matrix.overrides_none')} /> : (
         <ul className="divide-y divide-line text-sm">
           {items.map(({ row, cell }) => (
             <li key={cell.id} className="flex flex-wrap items-center gap-2 py-1.5" data-testid={`matrix-override-${cell.id}`}>

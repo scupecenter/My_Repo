@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { useQueries } from '@tanstack/react-query';
 import { ArrowRightLeft, ChevronLeft, ChevronRight, Lock } from 'lucide-react';
 import { useState } from 'react';
@@ -44,7 +45,7 @@ function CarryOver({ from, regions, onClose }: { from: DailyPlanDay; regions: nu
     <FormDialog open withReason={false} onClose={onClose} testid="week-carry-dialog" title={t('week.carry_title', { from: from.date, to: from.next_working_day })}
       submitLabel={t('week.carry_do', { n: items.length - blocked.length })} busy={busy} disabled={items.length === 0 || items.length === blocked.length || to.isLoading} error={error} onSubmit={() => void run()}>
       <p className="text-sm text-mute">{t('week.carry_hint')}</p>
-      {items.length === 0 ? <p className="text-sm" data-testid="week-carry-none">{t('week.carry_none')}</p> : (
+      {items.length === 0 ? <EmptyState testid="week-carry-none" title={t('week.carry_none')} /> : (
         <ul className="space-y-1 text-sm" data-testid="week-carry-list">
           {items.map((i) => <li key={i.site_id} className="flex items-center gap-2"><b className="mono">{i.site_code}</b>{!canEdit(i.region_id) && <span className="chip bg-lockBg text-lockInk"><Lock size={12} aria-hidden />{t('week.carry_locked')}</span>}</li>)}
         </ul>

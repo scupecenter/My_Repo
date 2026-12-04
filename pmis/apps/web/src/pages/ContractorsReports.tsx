@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
@@ -30,7 +31,7 @@ export function ContractorsReports({ section }: { section?: CompanySection } = {
         <section className="card space-y-2 p-4" data-testid="cr-mismatch">
           <h2 className="font-bold">{t('contractorReports.mismatch')}</h2>
           <p className="text-sm text-mute">{t('contractorReports.mismatch_note')}</p>
-          {mm.data && !mm.data.items.length && <p className="text-sm" data-testid="cr-mismatch-empty">{t('contractorReports.none')}</p>}
+          {mm.data && !mm.data.items.length && <EmptyState testid="cr-mismatch-empty" title={t('contractorReports.none')} />}
           {!!mm.data?.items.length && (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">

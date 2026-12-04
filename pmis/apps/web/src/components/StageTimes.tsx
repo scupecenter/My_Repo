@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { useStageTimesReport, useSiteStageTimes } from '@/api/x';
-import { ErrorState, LoadingSkeleton } from '@/components/States';
+import { ErrorState, LoadingSkeleton, EmptyState } from '@/components/States';
 
 /**
  * Time in stage (contract 0.15.482, migration 0623). Read only. A stage runs from its first start to the approval of its last counted task that applies;
@@ -76,7 +76,7 @@ export function StageTimesRanking({ region }: { region: string }) {
               <td className="p-1">{s.open}{s.open_avg_days != null ? ` (${t('stageTimes.avg_age', { days: s.open_avg_days })})` : ''}</td>
             </tr>
           ))}
-          {d.stages.length === 0 && <tr><td colSpan={7} className="p-2 text-center text-mute" data-testid="str-empty">{t('stageTimes.empty')}</td></tr>}
+          {d.stages.length === 0 && <tr><td colSpan={7}><EmptyState testid="str-empty" title={t('stageTimes.empty')} /></td></tr>}
         </tbody>
       </table>
       {d.slowest_sites.length > 0 && (

@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import * as Dialog from '@radix-ui/react-dialog';
 import { GitCompare, Minus, Pencil, Plus, X } from 'lucide-react';
 import { useState } from 'react';
@@ -13,7 +14,7 @@ export function ChangeList({ c }: { c: TemplateChanges }) {
   const none = !c.added.length && !c.removed.length && !c.renamed.length;
   return (
     <div className="space-y-2 text-sm" data-testid="tpl-changes-list">
-      {none && <p className="text-mute" data-testid="tpl-changes-none">{t('tplChanges.none')}</p>}
+      {none && <EmptyState testid="tpl-changes-none" title={t('tplChanges.none')} />}
       {!!c.added.length && (
         <section data-testid="tpl-changes-added"><h3 className="flex items-center gap-1 font-semibold text-doneInk"><Plus size={14} aria-hidden />{t('tplChanges.added', { count: c.added.length })}</h3>
           <ul className="ps-5">{c.added.map((x) => <li key={x.code}>{x.label} <span className="mono text-mute">{x.code}</span></li>)}</ul></section>

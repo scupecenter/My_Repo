@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
@@ -15,7 +16,7 @@ export function CompanyScoreRanking() {
     <section className="card space-y-2 p-4" data-testid="cr-score">
       <h2 className="font-bold">{t('companyScore.ranking_title')}</h2>
       <p className="text-sm text-mute">{t('companyScore.note')}</p>
-      {q.data && !q.data.items.length && <p className="text-sm">{t('companyScore.none')}</p>}
+      {q.data && !q.data.items.length && <EmptyState title={t('companyScore.none')} />}
       {!!q.data?.items.length && (
         <table className="w-full text-sm">
           <thead className="text-mute"><tr><th className="p-2 text-start">#</th><th className="p-2 text-start">{t('companyScore.company')}</th><th className="p-2 text-start">{t('companyScore.total')}</th><th className="p-2" /></tr></thead>

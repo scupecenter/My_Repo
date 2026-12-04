@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -44,7 +45,7 @@ export function MyLabels() {
           {(labels.data ?? []).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
         </select>
       </label>
-      {labels.isSuccess && !labels.data.length && <p className="text-mute" data-testid="labels-empty">{t('labels.none')}</p>}
+      {labels.isSuccess && !labels.data.length && <EmptyState testid="labels-empty" title={t('labels.none')} />}
       {shown.map((l) => {
         const s = (sites.data ?? []).filter((x) => x.label_ids.includes(l.id));
         const r = (regs.data ?? []).filter((x) => x.label_ids.includes(l.id));

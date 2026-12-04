@@ -16,7 +16,7 @@ export function MaterialsFlowTab() {
       <p className="text-xs text-mute">{t('wh.flow_note')}</p>
       <p className="my-1 text-sm" data-testid="wh-flow-count">{t('wh.flow_flagged')}: <span className={f.flagged > 0 ? 'font-semibold text-lateInk' : ''}>{f.flagged}/{f.items}</span></p>
       {!f.installed_included && <p className="text-xs text-mute" data-testid="wh-flow-no-installed">{t('wh.flow_no_installed')}</p>}
-      {f.rows.length === 0 && <p className="text-sm text-mute">{t('wh.flow_none')}</p>}
+      {f.rows.length === 0 && <EmptyState title={t('wh.flow_none')} />}
       {f.rows.length > 0 && (
         <div className="overflow-x-auto" role="group" aria-label={t('wh.tab_flow')} tabIndex={0}>
           <table className="w-full text-sm" data-testid="wh-flow-table">

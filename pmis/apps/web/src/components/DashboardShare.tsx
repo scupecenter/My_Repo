@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams, useSearchParams } from 'react-router-dom';
@@ -142,7 +143,7 @@ export function ShareLinksCard() {
       <h2 className="font-semibold">{t('dashshare.settings_title')}</h2>
       <p className="text-sm text-mute">{t('dashshare.settings_hint')}</p>
       {links.isLoading && <p data-testid="dsettings-shares-loading">{t('common.loading')}</p>}
-      {links.data && links.data.length === 0 && <p className="text-sm text-mute" data-testid="dsettings-shares-empty">{t('dashshare.empty')}</p>}
+      {links.data && links.data.length === 0 && <EmptyState testid="dsettings-shares-empty" title={t('dashshare.empty')} />}
       {links.data && links.data.length > 0 && (
         <table className="w-full text-sm" data-testid="dsettings-shares-table">
           <thead><tr className="text-start text-mute">

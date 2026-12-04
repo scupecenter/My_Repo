@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { useCustomFactors, useSetCustomFactors, type CustomFactor } from '@/api/companyScore';
 import { errText, FormDialog } from '@/components/FormDialog';
-import { QueryFallback } from '@/components/States';
+import { QueryFallback, EmptyState } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 
@@ -36,7 +36,7 @@ export function CustomFactorsSettings() {
       <UnsavedGuard scope="settings" dirty={!!list && !over} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: q.data.version, factors: cur, reason }, { onSuccess: () => { setList(null); res(true); }, onError: () => res(false) }))} />
       <h2 className="font-bold">{t('companyScore.custom_title')}</h2>
       <p className="text-sm text-mute">{t('companyScore.custom_note')}</p>
-      {!cur.length && <p className="text-sm" data-testid="cfactor-none">{t('companyScore.custom_none')}</p>}
+      {!cur.length && <EmptyState testid="cfactor-none" title={t('companyScore.custom_none')} />}
       {!!cur.length && (
         <table className="w-full text-sm">
           <thead className="text-mute"><tr><th className="p-2 text-start">{t('companyScore.factor')}</th><th className="p-2 text-start">{t('companyScore.custom_measure')}</th><th className="p-2 text-start">{t('companyScore.weight')}</th><th className="p-2" /></tr></thead>
