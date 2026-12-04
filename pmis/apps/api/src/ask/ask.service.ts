@@ -14,11 +14,17 @@ import { FilterCatalogService } from '../views/filter-catalog.service';
 import { SearchService } from '../search/search.service';
 import { SyslogService } from '../auth/syslog.service';
 import { resolveAsk, type AskIntent } from './ask-intents';
+import { callModel, modelPayload, type GeneratedQuery } from './ask-model';
 
 type Json = Record<string, unknown>;
 type Query = Record<string, unknown>;
 
-const askSchema = z.object({ question: z.string().trim().min(2).max(500) }).strict();
+const askSchema = z
+  .object({
+    question: z.string().trim().min(2).max(500),
+    confirmed: z.object({ screen: z.enum(['sites']), filter: z.object({ op: z.enum(['and', 'or']), items: z.array(z.unknown()).min(1).max(10) }).strict(), note: z.string().max(300).optional() }).strict().optional(),
+  })
+  .strict();
 const saveSchema = z
   .object({
     enabled: z.boolean().optional(),
@@ -157,24 +163,44 @@ export class AskService {
     return { engine: 'model', resolved: { engine: 'model', screen: gen.screen, note: gen.note ?? null }, confirm_query: f.confirm_query !== false, ...out };
   }
 
+  /** The Sites count for a filter tree (JSON text or null), evaluated as the caller: shared by the deterministic count and the model path. */
+  private async countSites(_auth: AuthContext, screen: 'sites', filter: string | null): Promise<Json> {
+    await this.access.requireRegions('sites', 'view');
+    const { where, joins } = await this.filters.compile('sites', filter ? { filter } : {});
+    const regs = await this.access.regions('sites', 'view');
+    const scope = regs === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${regs}::int[])`;
+    const cond = where ?? Prisma.sql`true`;
+    const rows = await this.db.tx.$queryRaw<{ total: number; id: string; code: string; name: string }[]>(Prisma.sql`
+      SELECT count(*) OVER ()::int AS total, s.id::text AS id, s.site_code AS code, s.name AS name
+      FROM sites s ${joins} WHERE s.is_active ${scope} AND ${cond}
+      ORDER BY s.site_code LIMIT 6`);
+    const total = rows[0]?.total ?? 0;
+    const sample = rows.slice(0, 5).map((r) => ({ title: `${r.code} - ${r.name}`, href: `/sites/${r.id}` }));
+    return { count: { screen, total, sample }, links: [{ key: 'sites', href: '/sites' }] };
+  }
+
+  /** The deterministic on-demand checks: the dashboard alerts strip already computes them for the caller's scope; Ask only re-shapes the result. */
+  private async checkFlags(): Promise<Json> {
+    const s = await this.alertsStrip.strip();
+    const checks: Json[] = [];
+    for (const e of s.expiries)
+      checks.push({ kind: 'expiry', register_key: e.register_key, name_en: e.name_en, name_ar: e.name_ar, expired: e.expired, soon: e.soon, lead_days: e.lead_days, href: `/registers/${e.register_key}` });
+    if (s.failed_jobs && s.failed_jobs.count > 0)
+      checks.push({ kind: 'failed_jobs', count: s.failed_jobs.count, names: s.failed_jobs.names, href: '/admin/logs/job-runs' });
+    if (s.link_health && s.link_health.orphan_rows > 0)
+      checks.push({ kind: 'link_health', count: s.link_health.orphan_rows, href: '/admin/logs/integrity' });
+    if (s.team_certs && (s.team_certs.expired > 0 || s.team_certs.soon > 0))
+      checks.push({ kind: 'team_certs', expired: s.team_certs.expired, soon: s.team_certs.soon, lead_days: s.team_certs.lead_days, href: '/companies' });
+    return checks.length ? { checks } : { checks: [], hints: ['checks_clear'] };
+  }
+
   private async execute(auth: AuthContext, intent: AskIntent): Promise<Json> {
     if (intent.engine === 'count') {
       // Status and counts (the plan's item 1): the phrasing becomes a filter tree of the Sites list, compiled by the
       // existing catalogue machinery (whitelist fields, bound values) and evaluated for the caller, as dash_sites does:
       // the tree only narrows the caller's own scoped list. The Site Register right is needed, as for the list itself.
-      await this.access.requireRegions('sites', 'view');
       const tree = intent.conditions.length ? { op: 'and', items: intent.conditions } : null;
-      const { where, joins } = await this.filters.compile('sites', tree ? { filter: JSON.stringify(tree) } : {});
-      const regs = await this.access.regions('sites', 'view');
-      const scope = regs === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${regs}::int[])`;
-      const cond = where ?? Prisma.sql`true`;
-      const rows = await this.db.tx.$queryRaw<{ total: number; id: string; code: string; name: string }[]>(Prisma.sql`
-        SELECT count(*) OVER ()::int AS total, s.id::text AS id, s.site_code AS code, s.name AS name
-        FROM sites s ${joins} WHERE s.is_active ${scope} AND ${cond}
-        ORDER BY s.site_code LIMIT 6`);
-      const total = rows[0]?.total ?? 0;
-      const sample = rows.slice(0, 5).map((r) => ({ title: `${r.code} - ${r.name}`, href: `/sites/${r.id}` }));
-      return { count: { screen: intent.screen, total, sample }, links: [{ key: 'sites', href: '/sites' }] };
+      return this.countSites(auth, intent.screen, tree ? JSON.stringify(tree) : null);
     }
     if (intent.engine === 'check') return this.checkFlags();
     if (intent.engine === 'digest') {
