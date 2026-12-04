@@ -11374,5 +11374,30 @@
     "variant_none": "No variants.",
     "variant_reason": "Added from the item screen",
     "variant_hidden": "hidden"
+  },
+  "whReceipt": {
+    "title": "Receive one shipment",
+    "note": "Type one receipt. Only the item and the quantity are needed; shipment, pallet, pack and serial data can be added now or later. Mark a shipment from before the system as retro. A part of a split shipment names its parent.",
+    "doc_no": "Doc No. (empty = next number)",
+    "doc_date": "Doc date",
+    "shipment_no": "Shipment No.",
+    "invoice_no": "Invoice No.",
+    "bol_awb_no": "BOL / AWB No.",
+    "ship_date": "Ship date",
+    "parent": "Parent shipment",
+    "no_parent": "None (this is the whole shipment)",
+    "retro": "Retro (from before the system)",
+    "item_code": "Item code or variant",
+    "qty": "Quantity",
+    "pallet_no": "Pallet No. (SSCC)",
+    "pallet_type": "Pallet type",
+    "pack_no": "Carton / pack No.",
+    "serials": "Serials (one per line)",
+    "remove": "Remove line",
+    "add_line": "Add a line",
+    "save": "Save receipt",
+    "bad_qty": "Line {{n}}: the quantity must be above zero.",
+    "unknown_item": "Line {{n}}: no item or variant has this code.",
+    "created": "Receipt {{doc}} saved. It goes through submit and approval like any warehouse document."
   }
 }

@@ -1,0 +1,1 @@
+WH-D: Single-receipt entry form in Warehouse > Receive (shipment fields, parent, retro, lines with pallets, cartons and serials). POST /warehouse/movements takes the optional shipment fields. No migration. Contract 0.15.3381.

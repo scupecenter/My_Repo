@@ -27859,6 +27859,18 @@ export interface components {
             remark?: string;
             /** @description 0.15.91. PL and OPEN only: the entity id of an approved, active Procurement order (see GET /registers/warehouse/order-options). PR No., PO / WO No. and the contractor are then derived from it. */
             procurement_order_id?: string;
+            shipment_no?: string;
+            invoice_no?: string;
+            bol_awb_no?: string;
+            /** Format: date */
+            ship_date?: string;
+            /**
+             * Format: uuid
+             * @description A part of a split shipment: the entity id of the parent receipt.
+             */
+            parent_receipt_id?: string;
+            /** @description A shipment from before the system. */
+            is_retro?: boolean;
             lines: components["schemas"]["StockMovementLine"][];
         };
         AsBuiltItemFields: {
