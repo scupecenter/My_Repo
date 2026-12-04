@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useState, type DragEvent } from 'react';
+import { Fragment, useState, type DragEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
 import { useTasksBoard, type TaskBoardColumn, type TasksBoard as Board } from '@/api/boards';
@@ -8,6 +8,11 @@ import { Holders } from './HolderChip';
 import { BallSince, SlaOverrun, StaleBadge } from './TaskTiming';
 import { TaskDrawer, type DrawerIntent } from './TaskDrawer';
 import { useToast } from './Toast';
+import { intoLanes } from './BoardOptions';
+
+/** The card fields and lanes a person can choose in the Layout panel of My Work (the title line and the open-action menu always stay). */
+export const TASK_CARD_FIELDS = ['holders', 'timing', 'note'] as const;
+export const TASK_LANES = ['site', 'sla'] as const;
 
 /**
  * F5 (contract 0.15.32): the tasks board by approval state. A card dropped on a column, or moved with its "Open action" menu (keyboard),
@@ -26,7 +31,7 @@ export function intentFor(target: TaskBoardColumn, allowed: TaskDetail['allowed_
   return null; // nothing moves a task back to Data Entry except a rejection
 }
 
-function Card({ task, column, onMove, onOpen }: { task: TaskSummary; column: TaskBoardColumn; onMove: (t: TaskSummary, to: TaskBoardColumn) => void; onOpen: (id: string) => void }) {
+function Card({ task, column, onMove, onOpen, show }: { task: TaskSummary; column: TaskBoardColumn; onMove: (t: TaskSummary, to: TaskBoardColumn) => void; onOpen: (id: string) => void; show: (id: string) => boolean }) {
   const { t, i18n } = useTranslation();
   const name = (i18n.language === 'ar' && task.name_ar) || task.name_en;
   return (
@@ -36,11 +41,11 @@ function Card({ task, column, onMove, onOpen }: { task: TaskSummary; column: Tas
       <button type="button" data-ctx-open data-swipe-action className="block w-full text-start" data-testid={`board-task-open-${task.id}`} onClick={() => onOpen(task.id)}>
         <b className="mono" dir="ltr">{task.site_code}</b> {task.task_code} · {name}
       </button>
-      <div className="mt-1 flex flex-wrap items-center gap-1 text-xs">
+      {show('timing') && <div className="mt-1 flex flex-wrap items-center gap-1 text-xs">
         <SlaOverrun task={task} /><BallSince task={task} /><StaleBadge task={task} />
-      </div>
-      {task.ball_in_court?.holders?.length ? <div className="mt-1 text-xs"><Holders holders={task.ball_in_court.holders} /></div> : null}
-      {column === 'rejected' && task.last_return_note && <p className="mt-1 text-xs text-lateInk">{t('approvals.returned_note', { note: task.last_return_note })}</p>}
+      </div>}
+      {show('holders') && task.ball_in_court?.holders?.length ? <div className="mt-1 text-xs"><Holders holders={task.ball_in_court.holders} /></div> : null}
+      {show('note') && column === 'rejected' && task.last_return_note && <p className="mt-1 text-xs text-lateInk">{t('approvals.returned_note', { note: task.last_return_note })}</p>}
       <label className="mt-1 flex items-center gap-1 text-xs text-mute">
         <span>{t('board.open_action')}</span>
         <select className="input w-auto py-0 text-xs" data-testid={`board-task-move-${task.id}`} value="" aria-label={t('board.open_action_for', { code: `${task.site_code} ${task.task_code}` })}
@@ -53,8 +58,10 @@ function Card({ task, column, onMove, onOpen }: { task: TaskSummary; column: Tas
   );
 }
 
-export function TasksBoard({ query }: { query: Record<string, string | boolean | undefined> }) {
+export function TasksBoard({ query, fields, lane }: { query: Record<string, string | boolean | undefined>; /** the card fields switched on (null = all) */ fields?: Set<string> | null; /** one of TASK_LANES, or '' for no lanes */ lane?: string }) {
   const { t } = useTranslation();
+  const show = (id: string) => !fields || fields.has(id);
+  const laneOf = lane === 'site' ? (x: TaskSummary) => x.site_code : lane === 'sla' ? (x: TaskSummary) => (x.sla?.colour ? t(`timing.filter_${x.sla.colour}`, { defaultValue: x.sla.colour }) : '') : null;
   const toast = useToast();
   const qc = useQueryClient();
   const q = useTasksBoard(query);
@@ -95,7 +102,12 @@ export function TasksBoard({ query }: { query: Record<string, string | boolean |
               className={`card p-2 ${over === c.key ? 'outline outline-2 outline-accent' : ''}`}>
               <h3 id={`board-tcol-h-${c.key}`} className="mb-2 flex items-center gap-2 font-bold">{t(`board.col_${c.key}`)}<span className="chip ms-auto border border-line" data-testid={`board-tcol-count-${c.key}`}>{c.count}</span></h3>
               <ul className="space-y-2">
-                {c.items.map((x) => <Card key={x.id} task={x} column={c.key} onMove={(task, to) => void move(task, to)} onOpen={(id) => setOpen({ id })} />)}
+                {intoLanes(c.items, laneOf).map((l) => (
+                  <Fragment key={`l:${l.name}`}>
+                    {laneOf && <li className="border-b border-line pb-0.5 text-xs font-bold" data-testid={`board-tlane-${c.key}-${l.name}`}>{l.name || t('tstd.group_blank')} <span className="font-normal text-mute">({l.cards.length})</span></li>}
+                    {l.cards.map((x) => <Card key={x.id} task={x} column={c.key} show={show} onMove={(task, to) => void move(task, to)} onOpen={(id) => setOpen({ id })} />)}
+                  </Fragment>
+                ))}
                 {!c.items.length && <li className="p-3 text-center text-sm text-mute">{t('myWork.nothing')}</li>}
               </ul>
               {c.more && <p className="mt-1 text-xs text-mute" data-testid={`board-tcol-more-${c.key}`}>{t('board.more', { count: c.count - c.items.length })}</p>}

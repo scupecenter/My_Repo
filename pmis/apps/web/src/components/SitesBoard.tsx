@@ -24,7 +24,10 @@ export type Swimlane = (typeof SWIMLANES)[number];
 const STATUS_TONE: Record<string, string> = { completed: 'bg-doneBg text-doneInk', in_progress: 'bg-openBg text-openInk', on_hold: 'bg-waitBg text-waitInk', not_started: 'bg-lockBg text-lockInk', cancelled: 'bg-lateBg text-lateInk' };
 const SLA_TONE: Record<string, string> = { green: 'bg-doneBg text-doneInk', amber: 'bg-waitBg text-waitInk', red: 'bg-lateBg text-lateInk' };
 
-function Card({ c, region, column, size, onOpenAction }: { c: SiteBoardCard; region: string; column: string; size: CardSize; onOpenAction: (c: SiteBoardCard, column: string) => void }) {
+/** The card fields a person can switch off in the Layout panel (the title line stays). */
+export const SITE_CARD_FIELDS = ['region', 'contractor', 'status', 'age', 'sla', 'ball'] as const;
+
+function Card({ c, region, column, size, show, onOpenAction }: { c: SiteBoardCard; region: string; column: string; size: CardSize; show: (id: string) => boolean; onOpenAction: (c: SiteBoardCard, column: string) => void }) {
   const { t, i18n } = useTranslation();
   const name = (i18n.language === 'ar' && c.name_ar) || c.name;
   const pad = size === 'sm' ? 'p-1 text-xs' : size === 'lg' ? 'p-3 text-base' : 'p-2 text-sm';
@@ -35,16 +38,16 @@ function Card({ c, region, column, size, onOpenAction }: { c: SiteBoardCard; reg
         aria-label={t('board.site_card', { code: c.site_code, name, days: c.ageing_wd })}>
         <div className="flex items-baseline gap-2"><b className="mono" dir="ltr">{c.site_code}</b><span className="truncate">{name}</span></div>
         <div className="mt-1 flex flex-wrap items-center gap-1 text-xs text-mute">
-          <span>{region}</span>
-          {c.contractor && <span className="inline-flex items-center gap-1" data-testid={`board-site-party-${c.site_code}`}><Building2 size={12} aria-hidden />{c.contractor.name}</span>}
+          {show('region') && <span>{region}</span>}
+          {show('contractor') && c.contractor && <span className="inline-flex items-center gap-1" data-testid={`board-site-party-${c.site_code}`}><Building2 size={12} aria-hidden />{c.contractor.name}</span>}
         </div>
         <div className="mt-1 flex flex-wrap items-center gap-1 text-xs">
-          <span className={`chip ${STATUS_TONE[c.overall_status] ?? ''}`}>{t(`status.${c.overall_status}`)}</span>
-          <span className="chip bg-card2" data-testid={`board-site-age-${c.site_code}`} title={t('board.ageing_title', { date: c.entered_on })}>
+          {show('status') && <span className={`chip ${STATUS_TONE[c.overall_status] ?? ''}`}>{t(`status.${c.overall_status}`)}</span>}
+          {show('age') && <span className="chip bg-card2" data-testid={`board-site-age-${c.site_code}`} title={t('board.ageing_title', { date: c.entered_on })}>
             <Hourglass size={12} aria-hidden className="me-1" />{t('board.ageing', { count: c.ageing_wd })}
-          </span>
-          {c.sla_colour && <span className={`chip ${SLA_TONE[c.sla_colour]}`} data-testid={`board-site-sla-${c.site_code}`} data-colour={c.sla_colour}>{t(`board.sla_${c.sla_colour}`)}</span>}
-          {(c.at_l1 > 0 || c.at_l2 > 0) && <span className="chip border border-line" title={t('board.ball_title')}>{t('board.ball', { l1: c.at_l1, l2: c.at_l2 })}</span>}
+          </span>}
+          {show('sla') && c.sla_colour && <span className={`chip ${SLA_TONE[c.sla_colour]}`} data-testid={`board-site-sla-${c.site_code}`} data-colour={c.sla_colour}>{t(`board.sla_${c.sla_colour}`)}</span>}
+          {show('ball') && (c.at_l1 > 0 || c.at_l2 > 0) && <span className="chip border border-line" title={t('board.ball_title')}>{t('board.ball', { l1: c.at_l1, l2: c.at_l2 })}</span>}
         </div>
     </Link>
     {column !== 'closed' && <button type="button" data-swipe-action className="mt-1 text-xs text-accentText underline" data-testid={`board-site-action-${c.site_code}`} onClick={() => onOpenAction(c, column)}>{t('board.open_action')}</button>}
@@ -54,7 +57,7 @@ function Card({ c, region, column, size, onOpenAction }: { c: SiteBoardCard; reg
 
 /** `query` holds the filters of the Site Master list (the F3 tree as `filter`), so the board and the list show the same sites. The swimlane is
  *  chosen in the screen's Layout panel (decision V1); the board only draws it. */
-export function SitesBoard({ query, swimlane, size = 'md' }: { query: Record<string, string | undefined>; swimlane: Swimlane; /** V6: the card size (Display option of the screen) */ size?: CardSize }) {
+export function SitesBoard({ query, swimlane, size = 'md', fields }: { query: Record<string, string | undefined>; swimlane: Swimlane; /** the card fields switched on in the Layout panel (null = all) */ fields?: Set<string> | null; /** V6: the card size (Display option of the screen) */ size?: CardSize }) {
   const { t, i18n } = useTranslation();
   const regions = useRegions();
   const q = useSitesBoard({ ...query, swimlane });
@@ -63,6 +66,7 @@ export function SitesBoard({ query, swimlane, size = 'md' }: { query: Record<str
   const rname = (id: number) => { const r = regions.data?.find((x) => x.id === id); return (ar && r?.name_ar) || r?.name_en || String(id); };
   const colName = (c: Board['columns'][number]) => (c.kind === 'closed' ? t('board.closed') : (ar && c.name_ar) || t(`stage.${c.key}`, { defaultValue: c.name_en }));
   const laneName = (l: Board['lanes'][number]) => (swimlane === 'region' ? rname(Number(l.key)) : l.key === 'none' ? t('board.no_contractor') : l.key === 'all' ? t('board.all_sites') : (ar && l.label_ar) || l.label_en);
+  const show = (id: string) => !fields || fields.has(id);
   const toast = useToast();
   const qc = useQueryClient();
   const [open, setOpen] = useState<{ id: string; intent?: DrawerIntent } | null>(null);
@@ -119,7 +123,7 @@ export function SitesBoard({ query, swimlane, size = 'md' }: { query: Record<str
             const x = b.cells.find((y) => y.column === col && y.lane === lane);
             return x ? { cards: x.cards, more: x.more ? <Link className="mt-1 block text-xs text-accentText underline" to={moreLink(col)} data-testid={`board-more-${col}-${lane}`}>{t('board.more', { count: x.count - x.cards.length })}</Link> : undefined } : undefined;
           }}
-          cardKey={(x) => x.id} card={(x) => { const col = b.cells.find((y) => y.cards.some((z) => z.id === x.id))?.column ?? ''; return <Card c={x} region={rname(x.region_id)} column={col} size={size} onOpenAction={(cc, from) => void moveCard(cc.id, cc.site_code, from, nextOf(from))} />; }} />
+          cardKey={(x) => x.id} card={(x) => { const col = b.cells.find((y) => y.cards.some((z) => z.id === x.id))?.column ?? ''; return <Card c={x} region={rname(x.region_id)} column={col} size={size} show={show} onOpenAction={(cc, from) => void moveCard(cc.id, cc.site_code, from, nextOf(from))} />; }} />
       )}
       <TaskDrawer taskId={open?.id ?? null} intent={open?.intent} onClose={() => { setOpen(null); void qc.invalidateQueries({ queryKey: ['boards', 'sites'] }); }} />
     </section>
