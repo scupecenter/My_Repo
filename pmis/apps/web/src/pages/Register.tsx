@@ -77,6 +77,7 @@ import { SplitNewButton } from "@/components/SplitNewButton";
 import { WhatsNewHint } from "@/components/WhatsNewHint";
 import { RegisterDrawer, RegisterRecordBody, STATE_TONE, TRIAGE_TONE } from "@/components/RegisterDrawer";
 import { Select } from '@/components/Select';
+import { ChooserSelect } from '@/components/ui';
 import {
   ALL_CAP,
   BY_STATE,
@@ -788,10 +789,17 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       {/* P8: the column-lock controls live in the More menu; this dialog picks the column, the reason dialog below asks why */}
       <FormDialog open={pickOpen} onClose={() => setPickOpen(false)} title={t("registers.column_lock")} description={t("registers.column_lock_select")} testid="register-column-locks" withReason={false} danger
         submitTestid="register-column-lock-continue" submitLabel={t("registers.column_lock")} disabled={!colPick} onSubmit={() => { setPickOpen(false); setColDlg({ code: colPick, locked: true }); }}>
-        <Select className="input w-full" aria-label={t("registers.column_lock_select")} data-testid="register-column-lock-select" value={colPick} onChange={(e) => setColPick(e.target.value)}>
-          <option value="">{t("registers.column_lock_select")}</option>
-          {def.fields.filter((x) => !x.read_only && !x.locked).map((x) => <option key={x.code} value={x.code}>{fieldLabel(x, i18n.language)}</option>)}
-        </Select>
+            <ChooserSelect
+              testid="register-column-lock-select"
+              label={t("registers.column_lock_select")}
+              value={colPick}
+              onChange={setColPick}
+              placeholder={t("registers.column_lock_select")}
+              noneLabel={t("registers.column_lock_select")}
+              options={def.fields
+                .filter((x) => !x.read_only && !x.locked)
+                .map((x) => ({ id: x.code, label: fieldLabel(x, i18n.language) }))}
+            />
       </FormDialog>
       <RejectDialog
         open={colDlg !== null}
@@ -902,18 +910,14 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             views={{ value: view === "grid" ? "grid" : layout, options: viewOptions, onChange: pickView }}
             options={view === "vertical" && layout === "chart" ? (
               <>
-                <label className="flex items-center gap-2 text-sm"><span className="text-mute">{t("chartv.axis")}</span>
-                  <Select className="input w-auto py-1" data-testid="register-chart-axis" value={chAxis} onChange={(e) => setParams({ chx: e.target.value })}>
-                    <option value="">{t("analytics.by_state")}</option>
-                    {chAxisFields.map((x) => <option key={x.code} value={x.code}>{fieldLabel(x, i18n.language)}</option>)}
-                  </Select>
-                </label>
-                <label className="flex items-center gap-2 text-sm"><span className="text-mute">{t("chartv.measure")}</span>
-                  <Select className="input w-auto py-1" data-testid="register-chart-measure" value={chMeasure} onChange={(e) => setParams({ chm: e.target.value })}>
-                    <option value="">{t("chartv.count")}</option>
-                    {chNumeric.map((x) => <option key={x.code} value={x.code}>{fieldLabel(x, i18n.language)}</option>)}
-                  </Select>
-                </label>
+                <span className="flex items-center gap-2 text-sm"><span className="text-mute">{t("chartv.axis")}</span>
+                  <ChooserSelect testid="register-chart-axis" label={t("chartv.axis")} value={chAxis} onChange={(v) => setParams({ chx: v })} placeholder={t("analytics.by_state")} noneLabel={t("analytics.by_state")} width="w-auto"
+                    options={chAxisFields.map((x) => ({ id: x.code, label: fieldLabel(x, i18n.language) }))} />
+                </span>
+                <span className="flex items-center gap-2 text-sm"><span className="text-mute">{t("chartv.measure")}</span>
+                  <ChooserSelect testid="register-chart-measure" label={t("chartv.measure")} value={chMeasure} onChange={(v) => setParams({ chm: v })} placeholder={t("chartv.count")} noneLabel={t("chartv.count")} width="w-auto"
+                    options={chNumeric.map((x) => ({ id: x.code, label: fieldLabel(x, i18n.language) }))} />
+                </span>
                 <label className="flex items-center gap-2 text-sm"><span className="text-mute">{t("chartv.kind")}</span>
                   <Select className="input w-auto py-1" data-testid="register-chart-kind" value={chKind} onChange={(e) => setParams({ chk: e.target.value === "bar" ? "" : e.target.value })}>
                     <option value="bar">{t("chartv.bar")}</option>
@@ -923,38 +927,30 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
               </>
             ) : view === "vertical" && layout === "pivot" ? (
               <>
-                <label className="flex items-center gap-2 text-sm"><span className="text-mute">{t("regviews.pivot_rows")}</span>
-                  <Select className="input w-auto py-1" data-testid="register-pivot-rows" value={pvRow} onChange={(e) => setParams({ pvr: e.target.value === BY_STATE ? "" : e.target.value, ...(e.target.value === pvCol ? { pvc: "none" } : {}) })}>
-                    {pvAxes.map((a) => <option key={a} value={a}>{pivotAxisLabel(a)}</option>)}
-                  </Select>
-                </label>
-                <label className="flex items-center gap-2 text-sm"><span className="text-mute">{t("regviews.pivot_cols")}</span>
-                  <Select className="input w-auto py-1" data-testid="register-pivot-cols" value={pvCol || "none"} onChange={(e) => setParams({ pvc: e.target.value === pvColDefault || (e.target.value === "none" && !pvColDefault) ? "" : e.target.value })}>
-                    <option value="none">{t("regviews.pivot_no_cols")}</option>
-                    {pvAxes.filter((a) => a !== pvRow).map((a) => <option key={a} value={a}>{pivotAxisLabel(a)}</option>)}
-                  </Select>
-                </label>
-                <label className="flex items-center gap-2 text-sm"><span className="text-mute">{t("chartv.measure")}</span>
-                  <Select className="input w-auto py-1" data-testid="register-pivot-measure" value={pvMeasure} onChange={(e) => setParams({ pvm: e.target.value })}>
-                    <option value="">{t("chartv.count")}</option>
-                    {numericFields(def).map((x) => <option key={x.code} value={x.code}>{t("chartv.sum_of", { field: fieldLabel(x, i18n.language) })}</option>)}
-                  </Select>
-                </label>
+                <span className="flex items-center gap-2 text-sm"><span className="text-mute">{t("regviews.pivot_rows")}</span>
+                  <ChooserSelect testid="register-pivot-rows" label={t("regviews.pivot_rows")} value={pvRow} onChange={(v) => setParams({ pvr: v === BY_STATE ? "" : v, ...(v === pvCol ? { pvc: "none" } : {}) })} placeholder={t("regviews.pivot_rows")} width="w-auto"
+                    options={pvAxes.map((a) => ({ id: a, label: pivotAxisLabel(a) }))} />
+                </span>
+                <span className="flex items-center gap-2 text-sm"><span className="text-mute">{t("regviews.pivot_cols")}</span>
+                  <ChooserSelect testid="register-pivot-cols" label={t("regviews.pivot_cols")} value={pvCol || "none"} onChange={(v) => setParams({ pvc: v === pvColDefault || (v === "none" && !pvColDefault) ? "" : v })} placeholder={t("regviews.pivot_cols")} width="w-auto"
+                    options={[{ id: "none", label: t("regviews.pivot_no_cols") }, ...pvAxes.filter((a) => a !== pvRow).map((a) => ({ id: a, label: pivotAxisLabel(a) }))]} />
+                </span>
+                <span className="flex items-center gap-2 text-sm"><span className="text-mute">{t("chartv.measure")}</span>
+                  <ChooserSelect testid="register-pivot-measure" label={t("chartv.measure")} value={pvMeasure} onChange={(v) => setParams({ pvm: v })} placeholder={t("chartv.count")} noneLabel={t("chartv.count")} width="w-auto"
+                    options={numericFields(def).map((x) => ({ id: x.code, label: t("chartv.sum_of", { field: fieldLabel(x, i18n.language) }) }))} />
+                </span>
               </>
             ) : view === "vertical" && layout === "calendar" ? (
-              <label className="flex items-center gap-2 text-sm"><span className="text-mute">{t("calview.field")}</span>
-                <Select className="input w-auto py-1" data-testid="register-calendar-field" value={calField?.code ?? ""} onChange={(e) => setParams({ calf: e.target.value === calDates[0]?.code ? "" : e.target.value })}>
-                  {calDates.map((x) => <option key={x.code} value={x.code}>{fieldLabel(x, i18n.language)}</option>)}
-                </Select>
-              </label>
+              <span className="flex items-center gap-2 text-sm"><span className="text-mute">{t("calview.field")}</span>
+                <ChooserSelect testid="register-calendar-field" label={t("calview.field")} value={calField?.code ?? ""} onChange={(v) => setParams({ calf: v === calDates[0]?.code ? "" : v })} placeholder={t("calview.field")} width="w-auto"
+                  options={calDates.map((x) => ({ id: x.code, label: fieldLabel(x, i18n.language) }))} />
+              </span>
             ) : view === "vertical" && layout === "board" ? (
               <>
-                <label className="flex items-center gap-2 text-sm"><span className="text-mute">{t("regviews.board_by")}</span>
-                  <Select className="input w-auto py-1" data-testid="register-board-by" value={boardBy} onChange={(e) => setParams({ board_by: e.target.value === defaultBoardBy(def) ? "" : e.target.value })}>
-                    {statusFields(def).map((f) => <option key={f.code} value={f.code}>{fieldLabel(f, i18n.language)}</option>)}
-                    <option value={BY_STATE}>{t("regviews.by_state")}</option>
-                  </Select>
-                </label>
+                <span className="flex items-center gap-2 text-sm"><span className="text-mute">{t("regviews.board_by")}</span>
+                  <ChooserSelect testid="register-board-by" label={t("regviews.board_by")} value={boardBy} onChange={(v) => setParams({ board_by: v === defaultBoardBy(def) ? "" : v })} placeholder={t("regviews.board_by")} width="w-auto"
+                    options={[...statusFields(def).map((f) => ({ id: f.code, label: fieldLabel(f, i18n.language) })), { id: BY_STATE, label: t("regviews.by_state") }]} />
+                </span>
                 <label className="flex items-center gap-2 text-sm"><span className="text-mute">{t("board.swimlane")}</span>
                   <Select className="input w-auto py-1" data-testid="register-board-lane" value={lane} onChange={(e) => setParams({ lane: e.target.value === "none" ? "" : e.target.value })}>
                     {(def.record_types?.length ? ["none", "region", "type"] : ["none", "region"]).map((l) => <option key={l} value={l}>{l === "type" ? t("regviews.lane_type") : t(`board.lane_${l}`)}</option>)}

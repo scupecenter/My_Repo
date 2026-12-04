@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { RegisterField } from '@/api/types';
 import { FieldInput, fieldLabel } from './RegisterFields';
-import { Select } from '@/components/Select';
+import { ChooserSelect } from '@/components/ui';
 
 
 /**
@@ -22,11 +22,9 @@ export function BulkSetFieldDialog({ open, count, fields, onClose, onApply }: { 
         <Dialog.Content data-testid="bulk-set-dialog" className="card fixed inset-x-0 top-1/4 z-[70] mx-auto w-[min(460px,92vw)] space-y-3 p-5">
           <Dialog.Title className="font-bold">{t('registers.bulk_set_title', { count })}</Dialog.Title>
           <Dialog.Description className="text-sm text-mute">{t('registers.bulk_set_hint')}</Dialog.Description>
-          <label htmlFor="bulk-set-field" className="text-sm font-semibold">{t('registers.bulk_set_field')}</label>
-          <Select id="bulk-set-field" data-testid="bulk-set-field" className="input" value={code} onChange={(e) => { setCode(e.target.value); setValue(''); }}>
-            <option value="">{t('registers.bulk_set_pick')}</option>
-            {fields.map((f) => <option key={f.code} value={f.code}>{fieldLabel(f, i18n.language)}</option>)}
-          </Select>
+          <span className="text-sm font-semibold">{t('registers.bulk_set_field')}<span className="mt-1 block font-normal">
+            <ChooserSelect testid="bulk-set-field" label={t('registers.bulk_set_field')} value={code} onChange={(v) => { setCode(v); setValue(''); }} placeholder={t('registers.bulk_set_pick')} noneLabel={t('registers.bulk_set_pick')} width="w-full"
+              options={fields.map((f) => ({ id: f.code, label: fieldLabel(f, i18n.language) }))} /></span></span>
           {field && <div data-testid="bulk-set-value"><FieldInput field={field} value={value} onChange={setValue} /></div>}
           <div className="flex justify-end gap-2">
             <button type="button" className="btn" onClick={onClose}>{t('common.cancel')}</button>

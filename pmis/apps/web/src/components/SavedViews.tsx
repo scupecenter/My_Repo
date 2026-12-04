@@ -14,7 +14,7 @@ import type { Prefs } from '@/lib/tablePrefs';
 import { errText, FormDialog } from './FormDialog';
 import { PeoplePicker } from './PeoplePicker';
 import { useToast } from './Toast';
-import { Select } from '@/components/Select';
+import { ChooserSelect } from '@/components/ui';
 
 /** The column control of the screen, when it has one (TableKit `useTablePrefs`). */
 export type ViewTable = { prefs: Prefs; apply: (c: SavedViewColumns) => void; screen?: string };
@@ -137,23 +137,16 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
     <div className="flex flex-wrap items-center gap-2" data-testid="saved-views" data-screen={screen}>
       <Bookmark size={14} aria-hidden className="text-mute" />
       {foldersOn && foldersOf(items).length > 0 && (
-        <Select className="input w-auto" aria-label={t('savedViews.folder')} title={t('savedViews.folder_hint')} data-testid="views-folder" value={folder} onChange={(e) => { setFolder(e.target.value); if (cur && e.target.value && folderOf(view) !== e.target.value) { setCur(''); apply(undefined); } }}>
-          <option value="">{t('savedViews.all_folders')}</option>
-          {foldersOf(items).map((f) => <option key={f} value={f}>{f}</option>)}
-        </Select>
+        <ChooserSelect testid="views-folder" label={t('savedViews.folder')} tip={t('savedViews.folder_hint')} value={folder} onChange={(v) => { setFolder(v); if (cur && v && folderOf(view) !== v) { setCur(''); apply(undefined); } }} placeholder={t('savedViews.all_folders')} noneLabel={t('savedViews.all_folders')} width="w-auto"
+          options={foldersOf(items).map((f) => ({ id: f, label: f }))} />
       )}
       <ViewTabs screen={screen} cur={cur} items={foldersOn && folder ? items.filter((v) => folderOf(v) === folder) : items} onPick={(id) => { setCur(id); apply(items.find((x) => x.id === id)); }} />
-      <Select className="input w-auto md:hidden" aria-label={t('savedViews.label')} data-testid="views-select" value={cur}
-        onChange={(e) => { setCur(e.target.value); apply(items.find((x) => x.id === e.target.value)); }}>
-        <option value="">{t('savedViews.default')}</option>
-        {!!mine.length && <optgroup label={t('savedViews.mine')}>{mine.map((v) => <option key={v.id} value={v.id}>{v.name}{v.shared ? ` · ${t('savedViews.shared_mark')}` : ''}</option>)}</optgroup>}
-        {!!shared.length && <optgroup label={t('savedViews.shared_with_me')}>{shared.map((v) => <option key={v.id} value={v.id}>{v.name} · {v.owner.display_name}</option>)}</optgroup>}
-      </Select>
+      <span className="md:hidden"><ChooserSelect testid="views-select" label={t('savedViews.label')} value={cur}
+        onChange={(v) => { setCur(v); apply(items.find((x) => x.id === v)); }} placeholder={t('savedViews.default')} noneLabel={t('savedViews.default')} width="w-auto"
+        options={[...mine.map((v) => ({ id: v.id, label: `${v.name}${v.shared ? ` · ${t('savedViews.shared_mark')}` : ''}`, group: t('savedViews.mine') })), ...shared.map((v) => ({ id: v.id, label: `${v.name} · ${v.owner.display_name}`, group: t('savedViews.shared_with_me') }))]} /></span>
       {foldersOn && recent.length > 0 && (
-        <Select className="input w-auto" aria-label={t('savedViews.recent')} title={t('savedViews.recent_hint')} data-testid="views-recent" value="" onChange={(e) => { const r = recent[Number(e.target.value)]; if (r) { setCur(''); onApply({ ...(empty as object), ...(r as object) } as F); } }}>
-          <option value="">{t('savedViews.recent')}</option>
-          {recent.map((r, i) => <option key={i} value={i}>{Object.entries(r as Record<string, unknown>).filter(([, v]) => v !== '' && v !== null && v !== undefined && !(Array.isArray(v) && !v.length)).map(([k, v]) => `${k}: ${typeof v === 'object' ? '…' : String(v)}`).join(' · ').slice(0, 80) || '…'}</option>)}
-        </Select>
+        <ChooserSelect testid="views-recent" label={t('savedViews.recent')} tip={t('savedViews.recent_hint')} value="" onChange={(v) => { const r = recent[Number(v)]; if (r) { setCur(''); onApply({ ...(empty as object), ...(r as object) } as F); } }} placeholder={t('savedViews.recent')} noneLabel={t('savedViews.recent')} width="w-auto"
+          options={recent.map((r, i) => ({ id: String(i), label: Object.entries(r as Record<string, unknown>).filter(([, v]) => v !== '' && v !== null && v !== undefined && !(Array.isArray(v) && !v.length)).map(([k, v]) => `${k}: ${typeof v === 'object' ? '…' : String(v)}`).join(' · ').slice(0, 80) || '…' }))} />
       )}
       {view?.stripped_columns ? <span className="chip bg-waitBg text-waitInk" data-testid="views-stripped" title={t('savedViews.stripped_hint')}>{t('savedViews.stripped', { count: view.stripped_columns })}</span> : null}
       {view?.owner_left && <span className="chip bg-lateBg text-lateInk" data-testid="views-owner-left">{t('savedViews.owner_left')}</span>}

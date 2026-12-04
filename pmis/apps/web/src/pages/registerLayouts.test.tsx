@@ -30,6 +30,12 @@ async function pickView(u: ReturnType<typeof userEvent.setup>, prefix: string, i
   await u.click(await screen.findByTestId(`${prefix}-layout-${id}`));
 }
 
+/** Pick an option from a ChooserSelect: open it, then click the option. */
+const pickChooser = async (u: ReturnType<typeof userEvent.setup>, testid: string, id: string) => {
+  await u.click(screen.getByTestId(testid));
+  await u.click(await screen.findByTestId(`${testid}-opt-${id}`));
+};
+
 describe('W2 Procurement (records with a site): the view switcher of Site Master', () => {
   it('the toolbar shows one View menu after the count and before New; its items are List, Wide table, Grid, Board and Map, and the list stays the default', async () => {
     await signIn('pm');
@@ -166,7 +172,7 @@ describe('W2 Procurement (records with a site): the view switcher of Site Master
     });
     // the board's grouping and swimlanes live in the Layout panel (decision V1)
     await u.click(screen.getByTestId('register-view'));
-    await u.selectOptions(await screen.findByTestId('register-board-by'), 'state');
+    await pickChooser(u, 'register-board-by', 'state');
     expect(where()).toContain('board_by=state');
     expect(await screen.findByTestId('board-col-entry')).toBeTruthy();
     expect(screen.getByTestId('board-col-approved')).toBeTruthy();
@@ -204,12 +210,14 @@ describe('W2 Procurement (records with a site): the view switcher of Site Master
     await u.click(await screen.findByTestId('views-save'));
     await u.type(screen.getByTestId('views-name'), 'W2 board by region');
     await u.click(screen.getByTestId('views-name-ok'));
-    await waitFor(() => expect(within(screen.getByTestId('views-select')).getAllByRole('option').map((o) => o.textContent)).toContain('W2 board by region'));
+    await u.click(screen.getByTestId('views-select'));
+    await waitFor(() => expect(screen.getAllByRole('option').map((o) => o.textContent)).toContain('W2 board by region'));
+    await u.keyboard('{Escape}');
     await pickView(u, 'register', 'list'); // back to the list
     await screen.findByTestId('register-list-card');
     expect(where()).not.toContain('layout=');
-    const opt = within(screen.getByTestId('views-select')).getAllByRole('option').find((o) => o.textContent === 'W2 board by region') as HTMLOptionElement;
-    await u.selectOptions(screen.getByTestId('views-select'), opt.value);
+    await u.click(screen.getByTestId('views-select'));
+    await u.click(screen.getByRole('option', { name: 'W2 board by region' }));
     await screen.findByTestId('register-board');
     expect(where()).toContain('layout=board');
     expect(where()).toContain('board_by=state');
@@ -251,7 +259,9 @@ describe('W2 Meetings (global rows, no site coordinates): no Map, the board fall
     const board = await screen.findByTestId('register-board');
     expect(board).toHaveAttribute('data-by', 'state');
     await userEvent.click(screen.getByTestId('register-view')); // the board options live in the Layout panel (V1)
-    expect(within(await screen.findByTestId('register-board-by')).getAllByRole('option').map((o) => (o as HTMLOptionElement).value)).toEqual(['state']);
+    await userEvent.click(await screen.findByTestId('register-board-by'));
+    expect((await screen.findAllByTestId(/^register-board-by-opt-/)).map((o) => o.getAttribute('data-testid')!.replace('register-board-by-opt-', ''))).toEqual(['state']);
+    await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.getByTestId('board-col-count-entry').textContent).toBe('1'));
     expect(screen.getByTestId(`board-record-${recId(15)}`)).toBeTruthy();
     // no record type on Meetings: the swimlanes are none and region

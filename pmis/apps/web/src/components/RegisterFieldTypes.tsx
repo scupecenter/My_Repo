@@ -7,7 +7,7 @@ import { api } from '@/api/client';
 import { usePicker } from '@/api/sites';
 import type { Page, RecordRefs, RegisterField, RegisterFieldColumn, SiteListItem } from '@/api/types';
 import { DateInput } from '@/components/DateInput';
-import { Select } from '@/components/Select';
+import { ChooserSelect } from '@/components/ui';
 
 /**
  * Contract 0.12.5 (work package P5): the inputs of the new register field types. Values are ids, as the API stores them; `refs` (RegisterRecord.refs)
@@ -97,11 +97,8 @@ export function FileFieldInput({ id, value, onChange, ctx, disabled }: { id: str
   const cur = typeof value === 'string' ? value : '';
   if (!files.length && !cur) return <p className="text-sm text-mute" data-testid={`${id}-none`}>{t('fieldTypes.file_none')}</p>;
   return (
-    <Select id={id} data-testid={id} className="input" disabled={disabled} value={cur} onChange={(e) => onChange(e.target.value)}>
-      <option value="">{t('registers.choose')}</option>
-      {cur && !files.some((f) => f.id === cur) && <option value={cur}>{ctx?.refs?.files?.[cur] ?? t('fieldTypes.file_missing')}</option>}
-      {files.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-    </Select>
+    <ChooserSelect testid={id} label={t('registers.choose')} value={cur} onChange={(v) => onChange(v)} placeholder={t('registers.choose')} noneLabel={t('registers.choose')} width="w-full" disabled={disabled}
+      options={[...(cur && !files.some((f) => f.id === cur) ? [{ id: cur, label: ctx?.refs?.files?.[cur] ?? t('fieldTypes.file_missing') }] : []), ...files.map((f) => ({ id: f.id, label: f.name }))]} />
   );
 }
 
@@ -136,10 +133,8 @@ function Cell({ col, value, onChange, id, ctx, lang }: { col: RegisterFieldColum
     case 'yes_no': return <input type="checkbox" aria-label={aria} data-testid={id} checked={value === true} onChange={(e) => onChange(e.target.checked)} />;
     case 'user': return <CellUser id={id} value={value} onChange={onChange} ctx={ctx} />;
     case 'list': return (
-      <Select aria-label={aria} data-testid={id} className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)}>
-        <option value="">{t('registers.choose')}</option>
-        {(col.options ?? []).map((o) => <option key={o.value} value={o.value}>{label(lang, o)}</option>)}
-      </Select>
+      <ChooserSelect testid={id} label={aria} value={(value as string) ?? ''} onChange={(v) => onChange(v)} placeholder={t('registers.choose')} noneLabel={t('registers.choose')} width="w-full"
+        options={(col.options ?? []).map((o) => ({ id: o.value, label: label(lang, o) }))} />
     );
     case 'task': return typeof value === 'string' && ctx?.refs?.tasks?.[value]
       ? <span className="mono" data-testid={id}>{ctx.refs.tasks[value]}</span>
