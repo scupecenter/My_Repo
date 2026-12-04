@@ -189,6 +189,7 @@ export class ListCataloguesService {
           parent_code: v.parent_code,
           deactivate_reason: v.deactivate_reason,
           deactivated_at: v.deactivated_at,
+          kind: v.kind,
         })),
       dependent_lists: deps
         .filter((d) => d.parent === c.code)
