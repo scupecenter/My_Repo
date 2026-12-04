@@ -24,6 +24,10 @@ BEGIN
   def := pg_get_functiondef('public.ui_features_seed()'::regprocedure);
   IF position('route_link_url' IN def) = 0 THEN
     n := (length(def) - length(replace(def, seed_marker, ''))) / length(seed_marker);
+    IF n = 0 THEN
+      seed_marker := '"weather_note_ar": ""}'; seed_add := '"weather_note_ar": "", "route_link_url": ""}';
+      n := (length(def) - length(replace(def, seed_marker, ''))) / length(seed_marker);
+    END IF;
     IF n <> 1 THEN RAISE EXCEPTION 'ui_features_seed(): the map seed anchor was found % times', n; END IF;
     EXECUTE replace(def, seed_marker, seed_add);
   END IF;
@@ -31,6 +35,10 @@ BEGIN
   def := pg_get_functiondef('public.ui_features_validate(jsonb)'::regprocedure);
   IF position('route_link_url' IN def) = 0 THEN
     n := (length(def) - length(replace(def, key_marker, ''))) / length(key_marker);
+    IF n = 0 THEN
+      key_marker := '''weather_note_ar'') THEN'; key_add := '''weather_note_ar'', ''route_link_url'') THEN';
+      n := (length(def) - length(replace(def, key_marker, ''))) / length(key_marker);
+    END IF;
     IF n <> 1 THEN RAISE EXCEPTION 'ui_features_validate(): the map key list was found % times', n; END IF;
     n := (length(def) - length(replace(def, block_marker, ''))) / length(block_marker);
     IF n <> 1 THEN RAISE EXCEPTION 'ui_features_validate(): the default_zoom check was found % times', n; END IF;

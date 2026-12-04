@@ -6,7 +6,7 @@
 -- Mirror: db/sql/852_select_all_matching.sql (kept identical to prisma/migrations/0852_select_all_matching/migration.sql).
 
 DO $$
-DECLARE def text; a1 text := '"groupbar": true}'; b1 text := '"groupbar": true, "select_all_max": 2000}';
+DECLARE def text; a1 text := '"rangeedit": true}'; b1 text := '"rangeedit": true, "select_all_max": 2000}';
 BEGIN
   def := pg_get_functiondef('public.table_display_seed()'::regprocedure);
   IF position('select_all_max' IN def) = 0 THEN
@@ -18,13 +18,13 @@ END $$;
 
 DO $$
 DECLARE def text;
-  a1 text := '''zebra'', ''groupbar'') THEN';
+  a1 text := '''zebra'', ''groupbar'', ''rangeedit'') THEN';
   a2 text := 'IF d ? ''groupbar'' AND jsonb_typeof(d -> ''groupbar'') IS DISTINCT FROM ''boolean'' THEN errs := errs || public.reg_err_item(''/defaults/groupbar'', ''invalid'', ''true or false.''); END IF;';
 BEGIN
   def := pg_get_functiondef('public.admin_set_table_display(jsonb,text,integer)'::regprocedure);
   IF position('select_all_max' IN def) = 0 THEN
     IF position(a1 IN def) = 0 OR position(a2 IN def) = 0 THEN RAISE EXCEPTION 'admin_set_table_display: the groupbar anchors (0652) were not found'; END IF;
-    def := replace(def, a1, '''zebra'', ''groupbar'', ''select_all_max'') THEN');
+    def := replace(def, a1, '''zebra'', ''groupbar'', ''rangeedit'', ''select_all_max'') THEN');
     def := replace(def, a2, a2 || ' IF d ? ''select_all_max'' AND (jsonb_typeof(d -> ''select_all_max'') IS DISTINCT FROM ''number'' OR (d ->> ''select_all_max'') !~ ''^[0-9]+$'' OR (d ->> ''select_all_max'')::numeric < 100 OR (d ->> ''select_all_max'')::numeric > 5000) THEN errs := errs || public.reg_err_item(''/defaults/select_all_max'', ''invalid'', ''A whole number from 100 to 5000.''); END IF;');
     EXECUTE def;
   END IF;
