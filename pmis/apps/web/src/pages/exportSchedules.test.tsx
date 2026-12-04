@@ -49,6 +49,19 @@ describe('Settings, Scheduled export', () => {
     expect(row).toHaveTextContent('mail');
   });
 
+  it('offers the executive weekly pack with a format, hides the parts, and lists it by name', async () => {
+    await signIn('pm');
+    page();
+    fireEvent.click(await screen.findByTestId('es-new'));
+    fireEvent.change(screen.getByTestId('es-name'), { target: { value: 'Monday pack' } });
+    fireEvent.click(screen.getByTestId('es-pack'));
+    expect(screen.getByTestId('es-pack').closest('[title]')).toHaveAttribute('title', expect.stringContaining('stock summary'));
+    fireEvent.change(screen.getByTestId('es-pack-format'), { target: { value: 'pdf' } });
+    expect(screen.queryByTestId('es-part-tasks')).toBeNull();
+    fireEvent.click(screen.getByTestId('es-save'));
+    expect(await screen.findByText('Weekly pack (PDF)')).toBeInTheDocument();
+  });
+
   it('is in Arabic too', async () => {
     await signIn('pm');
     page({ locale: 'ar' });
