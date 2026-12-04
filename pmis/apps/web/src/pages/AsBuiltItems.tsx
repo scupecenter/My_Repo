@@ -10,6 +10,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { isAdmin } from '@/lib/perm';
 import { registerErrorMessage } from '@/lib/registerErrors';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 type Dlg = { mode: 'new' } | { mode: 'edit' | 'off'; item: AsBuiltItem } | null;
 type Form = { code: string; section: 'cw' | 'te'; name_en: string; name_ar: string; unit: string; warehouse_item_code: string };
@@ -58,7 +59,7 @@ export function AsBuiltItems() {
   };
   const Fld = ({ k, label, dir, disabled, list: dl }: { k: Exclude<keyof Form, 'section'>; label: string; dir?: string; disabled?: boolean; list?: string }) => (
     <label className="block text-sm font-semibold">{label}
-      <input className="input mt-1 font-normal" dir={dir} list={dl} data-testid={`asb-f-${k}`} disabled={disabled} value={f[k]} onChange={(e) => set(k)(e.target.value)} />
+      <PlainInput type="text" code="field" value={f[k]} onChange={(nv) => set(k)(nv)} disabled={disabled} extra={{ className: "input mt-1 font-normal", dir: dir, list: dl, testid: `asb-f-${k}` }} />
       {fe[k] && <span role="alert" data-testid={`asb-error-${k}`} className="mt-1 block font-normal text-lateInk">{fe[k]}</span>}
     </label>
   );
@@ -70,7 +71,7 @@ export function AsBuiltItems() {
         <select className="input w-auto" aria-label={t('asb.section')} data-testid="asb-filter-section" value={section} onChange={(e) => setSection(e.target.value)}>
           <option value="">{t('asb.all_sections')}</option><option value="cw">{t('asb.cw')}</option><option value="te">{t('asb.te')}</option>
         </select>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="asb-show-inactive" checked={inactive} onChange={(e) => setInactive(e.target.checked)} />{t('wh.show_inactive')}</label>
+        <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="asb-show-inactive" value={(inactive) ? 'true' : ''} onChange={(nv) => setInactive((nv === 'true'))} extra={{ testid: "asb-show-inactive" }} />{t('wh.show_inactive')}</label>
         <Link className="btn ms-auto" to="/registers/as_built">{t('asb.back')}</Link>
         {admin && <button className="btn btn-primary" data-testid="asb-new" onClick={() => open({ mode: 'new' })}><Plus size={16} />{t('wh.new_item')}</button>}
       </div>

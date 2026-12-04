@@ -1,13 +1,10 @@
 # R3-1 rollout: where the shared field library is not yet used (decRC-1)
 
-Derived list, counted on the head of `feat/r3-1-messages-forms` (2026-12-03): every `.tsx` file outside tests, mocks and the library itself that still draws a raw `<input>`, `<select>` or `<textarea>`. The families already converted (E1 register field types and EntityForm, family 5 messages / daily plan / notification preferences / profile, family 6 column dialog and saved views) are not in the list unless they keep controls on purpose.
+Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 5, Pages). Remaining: 255 files, 1087 raw controls.
 
-Totals: 262 files, 1190 raw controls.
+Kept on purpose (not a gap): auth fields (password, email, phone, two-factor, step-up, temporary-password), hidden camera/annotation/multi file pickers and callback-ref pickers, combobox and mention internals (Combobox, CommandPalette, Comments, UnifiedFilter), the DateInput library component itself, tri-state checkboxes (TableKit indeterminate), the uncontrolled multi-value editor (FilterBuilder defaultValue), the TableStandard search hook (data-table-search), and selects (owned by DS-4, Package B / Unified Layout). Each conversion PR lists what it left.
 
-## Kept on purpose (not a gap)
-Auth fields (password, email, phone, two-factor), hidden file pickers, and controls whose per-option test ids or custom value mapping the library cannot carry. Each conversion PR lists its own exclusions.
-
-## Remaining families (files, raw controls)
+## Remaining files (raw controls)
 
 ### Settings screens (120 files, 677 controls)
 
@@ -132,49 +129,42 @@ Auth fields (password, email, phone, two-factor), hidden file pickers, and contr
 - `pages/settings/studio/Studio.tsx`: 1
 - `pages/settings/studio/StudioClosing.tsx`: 1
 
-### Pages (47 files, 191 controls)
+### Pages (40 files, 88 controls)
 
-- `pages/Warehouse.tsx`: 19
-- `pages/Profiles.tsx`: 12
-- `pages/TemplateMapping.tsx`: 12
-- `pages/Reconciliation.tsx`: 11
-- `pages/Roles.tsx`: 11
 - `pages/Register.tsx`: 10
-- `pages/Profile.tsx`: 8
-- `pages/WarehouseLogistics.tsx`: 8
-- `pages/StatusUpdates.tsx`: 7
-- `pages/Users.tsx`: 6
-- `pages/Delegation.tsx`: 5
-- `pages/Matrix.tsx`: 5
-- `pages/AsBuiltItems.tsx`: 4
-- `pages/CompaniesOnboarding.tsx`: 4
+- `pages/Warehouse.tsx`: 9
+- `pages/Profile.tsx`: 6
 - `pages/Dashboard.tsx`: 4
-- `pages/IntakeReview.tsx`: 4
-- `pages/Sites.tsx`: 4
-- `pages/Approvals.tsx`: 3
-- `pages/Assignments.tsx`: 3
-- `pages/Departments.tsx`: 3
-- `pages/Field.tsx`: 3
-- `pages/RegisterBatch.tsx`: 3
-- `pages/SecurityLog.tsx`: 3
+- `pages/StatusUpdates.tsx`: 4
+- `pages/Reconciliation.tsx`: 3
 - `pages/Templates.tsx`: 3
-- `pages/UserDetail.tsx`: 3
-- `pages/dashboardWidgets.tsx`: 3
+- `pages/WarehouseLogistics.tsx`: 3
 - `pages/library/Forms.tsx`: 3
 - `pages/logs/SystemLog.tsx`: 3
+- `pages/AsBuiltItems.tsx`: 2
+- `pages/CompaniesOnboarding.tsx`: 2
+- `pages/Field.tsx`: 2
 - `pages/InviteAccept.tsx`: 2
-- `pages/Login.tsx`: 2
-- `pages/NewSite.tsx`: 2
-- `pages/OnlineNow.tsx`: 2
+- `pages/SecurityLog.tsx`: 2
+- `pages/Sites.tsx`: 2
+- `pages/TemplateMapping.tsx`: 2
+- `pages/UserDetail.tsx`: 2
+- `pages/Users.tsx`: 2
 - `pages/library/Media.tsx`: 2
 - `pages/AnnouncementResults.tsx`: 1
+- `pages/Approvals.tsx`: 1
+- `pages/Assignments.tsx`: 1
 - `pages/Capacity.tsx`: 1
 - `pages/ChangePassword.tsx`: 1
-- `pages/EmployeeId.tsx`: 1
-- `pages/ForgotPassword.tsx`: 1
-- `pages/Groups.tsx`: 1
+- `pages/Delegation.tsx`: 1
 - `pages/Inbox.tsx`: 1
+- `pages/IntakeReview.tsx`: 1
+- `pages/Matrix.tsx`: 1
 - `pages/MyLabels.tsx`: 1
+- `pages/NewSite.tsx`: 1
+- `pages/OnlineNow.tsx`: 1
+- `pages/Profiles.tsx`: 1
+- `pages/Roles.tsx`: 1
 - `pages/Workload.tsx`: 1
 - `pages/dashboardPeriod.tsx`: 1
 - `pages/dashboardQuickFilters.tsx`: 1
@@ -279,6 +269,3 @@ Auth fields (password, email, phone, two-factor), hidden file pickers, and contr
 - `components/TripDots.tsx`: 1
 - `components/WorkflowLocks.tsx`: 1
 - `lib/unsavedGuard.tsx`: 1
-
-## How to read it
-Each later R3-1 family PR takes a group of these files, converts them to the library with payload, validation, limits and test ids unchanged, and removes them from this list in the same PR. The list is the rollout checklist: the rollout is complete when it is empty apart from the kept-on-purpose controls.

@@ -42,6 +42,7 @@ import { SITE_MASTER_MASTER, SITE_MASTER_NAV } from '@/lib/siteMasterMenus';
 import { fmtDate } from '@/lib/time';
 import { DEFAULT_STREAMS, DEFAULT_VIEWS, DISMANTLE_CODE, isRealStream, statusOf, streamName, viewName } from '@/lib/streams';
 import { useFixedListCodes } from '@/api/lists';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const ROWS = { comfortable: 52, normal: 45, compact: 38 } as const;
 const DEFS_ALL: ColDef[] = [ROWNO_COL, { id: 'code', w: 100, min: 70, pinned: true }, { id: 'name', w: 220, min: 100, max: 340, pinned: true }, { id: 'region', w: 120, min: 80, max: 240 }, { id: 'scenario', w: 120, min: 80 }, { id: 'status', w: 130, min: 90 }, { id: 'pipeline', w: 170, min: 120 }, { id: 'late', w: 80, min: 60 }, { id: 'locks', w: 100, min: 70 }, { id: 'gaps', w: 100, min: 70 }];
@@ -364,7 +365,7 @@ export function Sites() {
           <PastedChip search={pasted} />
           {real && (
             <label className="flex items-center gap-2 text-sm" title={t('sites.na_hint')}>
-              <input type="checkbox" data-testid="sites-show-na" checked={showNa} onChange={(e) => setShowNa(e.target.checked)} />
+              <PlainInput type="yes_no" code="sites-show-na" value={(showNa) ? 'true' : ''} onChange={(nv) => setShowNa((nv === 'true'))} extra={{ testid: "sites-show-na" }} />
               <span data-testid="sites-show-na-label">{t('sites.show_na', { count: naItems.length })}</span>
             </label>
           )}
@@ -417,7 +418,7 @@ export function Sites() {
       ) : menu && layout === 'grid' ? (
         <div className="space-y-2">
           <div className="flex flex-wrap items-start gap-2">
-            <textarea rows={2} className="input min-w-[240px] font-mono text-xs" value={siteIdsDraft} onChange={(e) => setSiteIdsDraft(e.target.value)} placeholder={t('siteMaster.site_ids_placeholder')} aria-label={t('siteMaster.site_ids')} data-testid="site-master-site-ids" />
+            <PlainInput type="longtext" code="site-master-site-ids" value={siteIdsDraft} onChange={(nv) => setSiteIdsDraft(nv)} extra={{ rows: 2, className: "input min-w-[240px] font-mono text-xs", placeholder: t('siteMaster.site_ids_placeholder'), 'aria-label': t('siteMaster.site_ids'), testid: "site-master-site-ids" }} />
             <button type="button" className="btn" data-testid="site-master-site-ids-apply" onClick={applySiteIds}>{t('siteMaster.site_ids_apply')}</button>
           </div>
           {saveCell.isError && <p role="alert" className="text-sm text-red-600" data-testid="site-master-cell-error">{errText(saveCell.error, t)}</p>}

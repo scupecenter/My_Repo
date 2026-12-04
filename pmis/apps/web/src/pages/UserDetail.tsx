@@ -21,6 +21,7 @@ import { isAdmin } from '@/lib/perm';
 import { fmtDateTime } from '@/lib/time';
 import { MfaBadge, STATUS_TONE } from './Users';
 import { DateInput } from '@/components/DateInput';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 function EditDialog({ userId, rows, onClose }: { userId: string; rows: Assignment[]; onClose: () => void }) {
   const { t, i18n } = useTranslation();
@@ -199,7 +200,7 @@ export function UserDetailPage() {
           <tbody data-testid="assignment-list">
             {rows.map((a) => (
               <tr key={a.id} className="border-t border-line" data-testid={`assignment-${a.role.code}`}>
-                <td className="p-2"><input type="checkbox" aria-label={a.role.name_en} data-testid={`assignment-select-${a.role.code}`} checked={sel.has(a.id)} onChange={() => toggle(a.id)} /></td>
+                <td className="p-2"><PlainInput type="yes_no" code="field" value={(sel.has(a.id)) ? 'true' : ''} onChange={() => toggle(a.id)} extra={{ 'aria-label': a.role.name_en, testid: `assignment-select-${a.role.code}` }} /></td>
                 <td className="p-2 font-semibold">{(ar && a.role.name_ar) || a.role.name_en}</td>
                 <td className="p-2"><span className="chip bg-openBg text-openInk" data-testid={`assignment-level-${a.role.code}`}>{t(`level_name.${a.permission_level}`)}</span></td>
                 <td className="p-2">{t(`team.${a.team ?? 'none'}`)}</td>

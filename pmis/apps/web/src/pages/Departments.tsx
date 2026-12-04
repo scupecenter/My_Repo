@@ -7,6 +7,7 @@ import type { Department } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { isAdmin } from '@/lib/perm';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 type Act = { kind: 'create' } | { kind: 'edit'; dept: Department } | { kind: 'toggle'; dept: Department };
 const CODE = /^[A-Za-z0-9_]{2,20}$/;
@@ -35,9 +36,9 @@ function DeptDialog({ act, onClose }: { act: Act; onClose: () => void }) {
       }}>
       {toggle ? <p className="rounded-md bg-card2 p-2 text-sm text-mute" data-testid="dept-toggle-note">{t(d!.is_active ? 'dept.deactivate_note' : 'dept.activate_note')}</p> : (
         <>
-          <label className="block text-sm font-semibold">{t('dept.code')}<input className="input mono mt-1 font-normal" dir="ltr" data-testid="dept-code" maxLength={20} value={code} onChange={(e) => setCode(e.target.value)} aria-invalid={!!code && !CODE.test(code)} /><span className="text-xs font-normal text-mute">{t('dept.code_hint')}</span></label>
-          <label className="block text-sm font-semibold">{t('dept.name_en')}<input className="input mt-1 font-normal" dir="ltr" data-testid="dept-name-en" maxLength={120} value={en} onChange={(e) => setEn(e.target.value)} /></label>
-          <label className="block text-sm font-semibold">{t('dept.name_ar')}<input className="input mt-1 font-normal" dir="rtl" data-testid="dept-name-ar" maxLength={120} value={ar} onChange={(e) => setAr(e.target.value)} /></label>
+          <label className="block text-sm font-semibold">{t('dept.code')}<PlainInput type="text" code="dept-code" value={code} onChange={(nv) => setCode(nv)} extra={{ className: "input mono mt-1 font-normal", dir: "ltr", testid: "dept-code", maxLength: 20, 'aria-invalid': !!code && !CODE.test(code) }} /><span className="text-xs font-normal text-mute">{t('dept.code_hint')}</span></label>
+          <label className="block text-sm font-semibold">{t('dept.name_en')}<PlainInput type="text" code="dept-name-en" value={en} onChange={(nv) => setEn(nv)} extra={{ className: "input mt-1 font-normal", dir: "ltr", testid: "dept-name-en", maxLength: 120 }} /></label>
+          <label className="block text-sm font-semibold">{t('dept.name_ar')}<PlainInput type="text" code="dept-name-ar" value={ar} onChange={(nv) => setAr(nv)} extra={{ className: "input mt-1 font-normal", dir: "rtl", testid: "dept-name-ar", maxLength: 120 }} /></label>
         </>
       )}
     </FormDialog>
