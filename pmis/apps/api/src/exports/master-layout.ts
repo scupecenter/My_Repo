@@ -12,7 +12,6 @@ export const PART_KEYS = [
   'procurement', 'gecol', 'hlc', 'permits_hse', 'warehouse', 'quality', 'issues', 'risks', 'change_control', 'readiness_handover', 'as_built', 'meetings', 'contractors',
   'rf_design', 'acquisition', 'dismantle', 'car_dispatcher', 'financial_advances',
   'incidents', 'lessons_learned', 'invoices', 'deliverables', 'site_contacts', 'tools_equipment', 'stakeholder_directory', 'site_leases', 'contract_boq', 'warranty_dlp',
-  'incidents', 'lessons_learned', 'invoices', 'deliverables', 'site_contacts', 'tools_equipment', 'contract_boq', 'warranty_dlp', 'stakeholder_directory',
 ] as const;
 export type PartKey = (typeof PART_KEYS)[number];
 
