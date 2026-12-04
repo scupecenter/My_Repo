@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
+import { putUiFeatures } from './ui-features-write';
 
 /**
  * Migration 0400, contract 0.15.311: the Data hub. The setting section data_hub of ui.features is closed and complete; GET /data-hub/summary answers every
@@ -30,16 +31,14 @@ const HUB = { widgets: { quick_bar: true, batches: true, template_changes: false
 
 describe('Data hub', () => {
   it('validates the data_hub section: closed, complete, known views only', async () => {
-    const cur = await admin.api.call('get', '/settings/ui-features');
-    const tag = { 'If-Match': String(cur.headers.etag) };
-    const bad = await admin.api.call('put', '/settings/ui-features', { sections: { data_hub: { widgets: { quick_bar: 'yes' }, badge: true, default_view: { templates: 'grid' } } }, reason: 'Bad hub' }, tag);
+    const bad = await putUiFeatures(admin, { sections: { data_hub: { widgets: { quick_bar: 'yes' }, badge: true, default_view: { templates: 'grid' } } }, reason: 'Bad hub' });
     expect(bad.status).toBe(422);
     expect(codes(bad).every((c) => c.startsWith('/sections/data_hub'))).toBe(true);
     expect(codes(bad).length).toBeGreaterThan(0);
-    const ok = await admin.api.call('put', '/settings/ui-features', { sections: { data_hub: HUB }, reason: 'Hide template changes' }, tag);
+    const ok = await putUiFeatures(admin, { sections: { data_hub: HUB }, reason: 'Hide template changes' });
     expect(ok.status).toBe(200);
     expect(ok.body.sections.data_hub).toEqual({ ...HUB, change_days: 45 });
-    expect((await plain.api.call('put', '/settings/ui-features', { sections: { data_hub: HUB }, reason: 'No' }, { 'If-Match': String(ok.headers.etag) })).status).toBe(403);
+    expect((await putUiFeatures(plain, { sections: { data_hub: HUB }, reason: 'No' })).status).toBe(403);
   });
 
   it('summary: empty for a person with nothing waiting; last downloads are the caller own', async () => {
