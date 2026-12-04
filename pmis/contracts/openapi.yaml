@@ -33,7 +33,7 @@ info:
 
     ## Versions
     - 0.15.1662 (2026-12-02): AI audit retention (migration 1662, mirror `db/sql/1662_ai_retention.sql`). `AiConfig` gains `retention_days` (7..3650, default 365 while unconfigured); the daily scheduler sweep `ai_retention` (job_registry, switched off in Settings like every tick) deletes `ai_calls` rows older than that. Additive, no new table, no permission change.
-    - 0.15.1661 (2026-12-02): AI integration foundation (migration 1661, mirror `db/sql/1661_ai_foundation.sql`). Access mode off/read/read_write, off by default (no read, no write), admin-only, every mode change audited. Provider abstraction: a local model server on the internal network (Ollama or any OpenAI-compatible endpoint) or an external provider, each with its own endpoint, model list, default model and timeout; a failed call may fall back to the other provider; nothing leaves the network while `external_allowed` is off. Provider keys are write-only and stored encrypted; per-feature switches, daily limits and a per-use audit. Additive: `GET`/`PUT /settings/ai`, `PUT /settings/ai/key`, `GET /settings/ai/calls`.
+    - 0.15.5060 (2026-12-02): AI integration foundation (migration 1661, mirror `db/sql/1661_ai_foundation.sql`). Access mode off/read/read_write, off by default (no read, no write), admin-only, every mode change audited. Provider abstraction: a local model server on the internal network (Ollama or any OpenAI-compatible endpoint) or an external provider, each with its own endpoint, model list, default model and timeout; a failed call may fall back to the other provider; nothing leaves the network while `external_allowed` is off. Provider keys are write-only and stored encrypted; per-feature switches, daily limits and a per-use audit. Additive: `GET`/`PUT /settings/ai`, `PUT /settings/ai/key`, `GET /settings/ai/calls`.
     - 0.15.1065 (2026-11-29): GR-7, finance controls over the existing registers (migration 1065, mirror `db/sql/1065_finance_controls.sql`). Additive: `GET /finance-hub/controls` (3-way match per order beyond a tolerance, duplicate invoices by supplier and invoice number, custody per person) and in the finance_hub section of ui.features the widget `controls` and `match_tolerance_pct`. Derived and read only; no table, no permission change; approval limits by amount are not included. Payment block: `finance_hub.block_payment` (default false, Settings > Screens > Finance hub). When on, `POST`/`PATCH /registers/invoices/...` that leave `invoice_state` = Paid are refused (422, code `payment_blocked` on `/data/invoice_state`) while the 3-way match flags the order the invoice bills; the check runs in the API after the save and the request rolls back. No trigger, no stored flag, no permission change; bulk import is not covered.
     - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
     - 0.15.1477 (2026-12-01): consistency alert for register links (migration 1477, mirror `db/sql/1477_link_conflict_alert.sql`). Additive, notifications only. New alert rule kind `link_conflict` {register_key?, field_code?, min_rows 1..100000}: once a week, for every declared register link with at least `min_rows` approved current rows whose linked record in the target register is still open (neither approved nor voided), a notification to the audience of the rule; `AlertRuleInput.kind` and `AlertRule.kind` gain `link_conflict`, `GET /settings/alert-rules` lists the kind and a template. No record is changed. No grant, role or permission change.
@@ -10384,8 +10384,8 @@ paths:
     get:
       tags: [reports]
       operationId: getBiDatasets
-      summary: The datasets of the BI feed (0.15.1705)
-      description: 0.15.1705. The Report Center datasets the caller may read as paged JSON, with the row cap and the caller's daily budget standing (migration 1821). Needs the BI feed switched on and the caller named as an owner (migration 1701); otherwise 409 or 403. A personal API token with the scope reports:bi_read reaches only /bi. One audit row per call.
+      summary: The datasets of the BI feed (0.15.5070)
+      description: 0.15.5070. The Report Center datasets the caller may read as paged JSON, with the row cap and the caller's daily budget standing (migration 1821). Needs the BI feed switched on and the caller named as an owner (migration 1701); otherwise 409 or 403. A personal API token with the scope reports:bi_read reaches only /bi. One audit row per call.
       responses:
         '200':
           description: The datasets.
@@ -10414,9 +10414,9 @@ paths:
     get:
       tags: [reports]
       operationId: getBiDictionary
-      summary: The metric dictionary of the BI feed (0.15.1707)
+      summary: The metric dictionary of the BI feed (0.15.5072)
       description: >-
-        0.15.1707. One entry per dataset the caller may read: its curated metrics
+        0.15.5072. One entry per dataset the caller may read: its curated metrics
         (code, EN/AR description, unit; [] until the dictionary grows one) and whether
         it has a __deletes companion (docs/spec/bi-feed-sync.md). Same gate, token
         scope and per-read audit as the feed. Docs: docs/spec/bi-metric-dictionary.md
@@ -10456,8 +10456,8 @@ paths:
     get:
       tags: [reports]
       operationId: getBiDatasetRows
-      summary: One page of a BI dataset (0.15.1702)
-      description: 0.15.1702. Runs the report as the caller (rights and region RLS apply) and returns one page, at most the row cap. Unknown key is 404. One audit row per call.
+      summary: One page of a BI dataset (0.15.5066)
+      description: 0.15.5066. Runs the report as the caller (rights and region RLS apply) and returns one page, at most the row cap. Unknown key is 404. One audit row per call.
       parameters:
       - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
       - {name: page, in: query, required: false, schema: {type: integer, minimum: 1, default: 1}}
@@ -10465,7 +10465,7 @@ paths:
       - {name: region_id, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 99}}
       - {name: from, in: query, required: false, schema: {type: string, format: date}}
       - {name: to, in: query, required: false, schema: {type: string, format: date}}
-      - {name: since, in: query, required: false, schema: {type: string, format: date-time}, description: '0.15.1704. Incremental watermark: an ISO 8601 datetime with a zone (e.g. 2026-01-31T00:00:00Z); the read returns rows changed since it. Pass back the watermark of the previous read. Docs: docs/spec/bi-feed-sync.md'}
+      - {name: since, in: query, required: false, schema: {type: string, format: date-time}, description: '0.15.5069. Incremental watermark: an ISO 8601 datetime with a zone (e.g. 2026-01-31T00:00:00Z); the read returns rows changed since it. Pass back the watermark of the previous read. Docs: docs/spec/bi-feed-sync.md'}
       responses:
         '200':
           description: The page.
@@ -10503,8 +10503,8 @@ paths:
     get:
       tags: [reports]
       operationId: getBiODataServiceDocument
-      summary: The OData v4 service document of the BI feed (0.15.1703)
-      description: 0.15.1703. The datasets as OData v4 entity sets (JSON, odata.metadata=minimal, header OData-Version 4.0). Same gate, token scope (reports:bi_read) and per-read audit as the JSON feed. Query errors answer 400 in the OData error shape. Read-only; nothing here writes.
+      summary: The OData v4 service document of the BI feed (0.15.5068)
+      description: 0.15.5068. The datasets as OData v4 entity sets (JSON, odata.metadata=minimal, header OData-Version 4.0). Same gate, token scope (reports:bi_read) and per-read audit as the JSON feed. Query errors answer 400 in the OData error shape. Read-only; nothing here writes.
       responses:
         '200':
           description: The service document.
@@ -10531,8 +10531,8 @@ paths:
     get:
       tags: [reports]
       operationId: getBiODataMetadata
-      summary: The OData v4 CSDL metadata of the BI feed (0.15.1703)
-      description: 0.15.1703. One entity type per dataset (namespace Gsdn.Bi) with a synthetic Int32 key row_id (the 1-based position in one run, stable only inside it) and the dataset columns (number as Edm.Double, date as Edm.Date, text as Edm.String). Dataset keys and column codes are sanitised to OData identifiers (letters, digits, underscores; collisions get a suffix), and the same names come back in the service document, the queries and the rows.
+      summary: The OData v4 CSDL metadata of the BI feed (0.15.5068)
+      description: 0.15.5068. One entity type per dataset (namespace Gsdn.Bi) with a synthetic Int32 key row_id (the 1-based position in one run, stable only inside it) and the dataset columns (number as Edm.Double, date as Edm.Date, text as Edm.String). Dataset keys and column codes are sanitised to OData identifiers (letters, digits, underscores; collisions get a suffix), and the same names come back in the service document, the queries and the rows.
       responses:
         '200':
           description: The CSDL document.
@@ -10545,8 +10545,8 @@ paths:
     get:
       tags: [reports]
       operationId: getBiODataEntitySet
-      summary: One page of a BI OData entity set (0.15.1703)
-      description: 0.15.1703. Runs the dataset as the caller (rights and region RLS apply) and answers one page. Query options $top, $skip, $filter (eq ne gt ge lt le, and or not, parentheses, string/number/date yyyy-mm-dd/true/false/null literals, contains/startswith/endswith), $select, $orderby and $count=true; $format accepts only json; any other option or parameter is refused 400, never silently ignored. The page size is at most the row cap; a next page comes as @odata.nextLink with $skip advanced and a client $top reduced by what was already sent. Unknown set is 404. One audit row per call.
+      summary: One page of a BI OData entity set (0.15.5068)
+      description: 0.15.5068. Runs the dataset as the caller (rights and region RLS apply) and answers one page. Query options $top, $skip, $filter (eq ne gt ge lt le, and or not, parentheses, string/number/date yyyy-mm-dd/true/false/null literals, contains/startswith/endswith), $select, $orderby and $count=true; $format accepts only json; any other option or parameter is refused 400, never silently ignored. The page size is at most the row cap; a next page comes as @odata.nextLink with $skip advanced and a client $top reduced by what was already sent. Unknown set is 404. One audit row per call.
       parameters:
       - {name: set, in: path, required: true, schema: {type: string, maxLength: 60}}
       - {name: $top, in: query, required: false, schema: {type: integer, minimum: 0}}
@@ -10559,7 +10559,7 @@ paths:
       - {name: region_id, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 99}}
       - {name: from, in: query, required: false, schema: {type: string, format: date}}
       - {name: to, in: query, required: false, schema: {type: string, format: date}}
-      - {name: since, in: query, required: false, schema: {type: string, format: date-time}, description: '0.15.1704. Custom parameter (not a $-system option): incremental watermark, ISO 8601 datetime with a zone; the entity set answers the annotation @gsdn.watermark and keeps since across @odata.nextLink. Docs: docs/spec/bi-feed-sync.md'}
+      - {name: since, in: query, required: false, schema: {type: string, format: date-time}, description: '0.15.5069. Custom parameter (not a $-system option): incremental watermark, ISO 8601 datetime with a zone; the entity set answers the annotation @gsdn.watermark and keeps since across @odata.nextLink. Docs: docs/spec/bi-feed-sync.md'}
       responses:
         '200':
           description: The page.
@@ -10584,15 +10584,15 @@ paths:
     get:
       tags: [reports]
       operationId: getBiODataCount
-      summary: The count of a BI OData entity set after $filter (0.15.1703)
-      description: 0.15.1704. Plain text. Only $filter and the feed's own parameters (region_id, from, to, since) apply; any other query option is refused 400. One audit row per call.
+      summary: The count of a BI OData entity set after $filter (0.15.5068)
+      description: 0.15.5069. Plain text. Only $filter and the feed's own parameters (region_id, from, to, since) apply; any other query option is refused 400. One audit row per call.
       parameters:
       - {name: set, in: path, required: true, schema: {type: string, maxLength: 60}}
       - {name: $filter, in: query, required: false, schema: {type: string}}
       - {name: region_id, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 99}}
       - {name: from, in: query, required: false, schema: {type: string, format: date}}
       - {name: to, in: query, required: false, schema: {type: string, format: date}}
-      - {name: since, in: query, required: false, schema: {type: string, format: date-time}, description: '0.15.1704. Custom parameter (not a $-system option): incremental watermark, ISO 8601 datetime with a zone; the entity set answers the annotation @gsdn.watermark and keeps since across @odata.nextLink. Docs: docs/spec/bi-feed-sync.md'}
+      - {name: since, in: query, required: false, schema: {type: string, format: date-time}, description: '0.15.5069. Custom parameter (not a $-system option): incremental watermark, ISO 8601 datetime with a zone; the entity set answers the annotation @gsdn.watermark and keeps since across @odata.nextLink. Docs: docs/spec/bi-feed-sync.md'}
       responses:
         '200':
           description: The count.
@@ -10607,8 +10607,8 @@ paths:
     get:
       tags: [settings]
       operationId: getBiFeedSetting
-      summary: The BI feed setting (0.15.1702)
-      description: 0.15.1705. System Admin only. Off by default. Returns the switch, the row cap, the daily call budget (0 = no budget), the owner accounts and the version (ETag).
+      summary: The BI feed setting (0.15.5066)
+      description: 0.15.5070. System Admin only. Off by default. Returns the switch, the row cap, the daily call budget (0 = no budget), the owner accounts and the version (ETag).
       responses:
         '200':
           description: The setting.
@@ -10620,8 +10620,8 @@ paths:
     put:
       tags: [settings]
       operationId: putBiFeedSetting
-      summary: Change the BI feed setting (0.15.1702)
-      description: 0.15.1702. System Admin only; a reason, If-Match and a fresh step-up are required; one audit row. An owner is an active account that is not a System Admin. Switching on needs at least one owner.
+      summary: Change the BI feed setting (0.15.5066)
+      description: 0.15.5066. System Admin only; a reason, If-Match and a fresh step-up are required; one audit row. An owner is an active account that is not a System Admin. Switching on needs at least one owner.
       parameters:
       - {name: If-Match, in: header, required: true, schema: {type: string}}
       requestBody:
@@ -10635,7 +10635,7 @@ paths:
               properties:
                 enabled: {type: boolean}
                 row_cap: {type: integer, minimum: 100, maximum: 5000}
-                daily_calls: {type: integer, minimum: 0, maximum: 100000, description: '0.15.1705. Daily call budget per owner over the UTC day; 0 = no budget.'}
+                daily_calls: {type: integer, minimum: 0, maximum: 100000, description: '0.15.5070. Daily call budget per owner over the UTC day; 0 = no budget.'}
                 owner_ids: {type: array, maxItems: 20, items: {type: string, format: uuid}}
                 reason: {type: string, minLength: 3, maxLength: 900}
       responses:
@@ -13032,14 +13032,14 @@ paths:
         '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/ai:
     get:
-      summary: The AI configuration (0.15.1661)
+      summary: The AI configuration (0.15.5060)
       description: Access off by default (no read, no write). Every signed-in user reads the public part (the mode and the feature switches); the full configuration, the key state and the usage numbers only for an admin of `ai`. ETag on the full read.
       tags: [Settings]
       responses:
         '200': { description: The state., content: { application/json: { schema: { $ref: '#/components/schemas/AiState' } } }, headers: { ETag: { schema: { type: string } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
     put:
-      summary: Set the AI configuration (reason, step-up, If-Match, audited) (0.15.1661)
+      summary: Set the AI configuration (reason, step-up, If-Match, audited) (0.15.5060)
       description: A System Admin or an all-regions delegate of `ai` edit. The mode `access` is off / read / read_write (write needs read; off is the instant kill switch) and every change is audited. The active provider is local or external; each provider carries its endpoint, model list with a default and a timeout. An external endpoint needs https on a public address; a local endpoint must resolve to loopback or private addresses. Nothing leaves the network while `external_allowed` is off.
       tags: [Settings]
       requestBody: { required: true, content: { application/json: { schema: { allOf: [{ $ref: '#/components/schemas/AiConfig' }, { type: object, required: [reason], properties: { reason: { type: string, minLength: 3, maxLength: 1000 } } }] } } } }
@@ -13053,7 +13053,7 @@ paths:
         '428': { $ref: '#/components/responses/PreconditionRequired' }
   /settings/ai/key:
     put:
-      summary: Set or replace one provider key (write-only, encrypted at rest) (0.15.1661)
+      summary: Set or replace one provider key (write-only, encrypted at rest) (0.15.5060)
       description: One key per provider (local or external). The key is encrypted before it is stored and is never returned by any endpoint. Reason and step-up, audited without the value.
       tags: [Settings]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [provider, key, reason], properties: { provider: { type: string, enum: [local, external] }, key: { type: string, minLength: 8, maxLength: 500 }, reason: { type: string, minLength: 3, maxLength: 1000 } } } } } }
@@ -13064,7 +13064,7 @@ paths:
         '422': { $ref: '#/components/responses/Unprocessable' }
   /settings/ai/calls:
     get:
-      summary: The per-use audit of AI calls of one day (admin) (0.15.1661)
+      summary: The per-use audit of AI calls of one day (admin) (0.15.5060)
       description: Who, the feature, the provider and model actually used (the fallback may switch them), the byte counts and the status, newest first, at most 200. Prompt and answer text only while the keep_text switch is on.
       tags: [Settings]
       parameters:
@@ -13174,7 +13174,7 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
   /ai/draft-text:
     post:
-      summary: Draft text for one site (0.15.1661+, citations spec)
+      summary: Draft text for one site (0.15.5060+, citations spec)
       description: The door checks the mode, the feature switch, the caller's `ai` view right, the provider lock and the daily caps and audits the call. The prompt is built from the fields of one site the caller may already see (RLS); the answer cites that site. The model never changes or approves anything.
       tags: [AI]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [site_id], properties: { site_id: { type: string, format: uuid }, instruction: { type: string, maxLength: 500 } } } } } }
@@ -13186,7 +13186,7 @@ paths:
         '422': { $ref: '#/components/responses/Unprocessable' }
   /ai/summarize:
     post:
-      summary: Summarize the task status of one site (0.15.1661+, citations spec)
+      summary: Summarize the task status of one site (0.15.5060+, citations spec)
       description: Same door as /ai/draft-text. The prompt is built from the site's task counts, overdue count and recently approved tasks, all read as the caller (RLS); the answer cites the site and the tasks it used.
       tags: [AI]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [site_id], properties: { site_id: { type: string, format: uuid } } } } } }
@@ -13198,7 +13198,7 @@ paths:
         '422': { $ref: '#/components/responses/Unprocessable' }
   /ai/search:
     post:
-      summary: Natural-language site search (0.15.1661+, citations spec)
+      summary: Natural-language site search (0.15.5060+, citations spec)
       description: Same door as /ai/draft-text. The model maps the question onto a closed filter (strict JSON, validated; anything else falls back to a plain text search) and never sees any row; the API applies the filter as the caller (RLS), returns the filter, the match count and a cited sample of sites.
       tags: [AI]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [question], properties: { question: { type: string, minLength: 1, maxLength: 500 } } } } } }
@@ -13209,7 +13209,7 @@ paths:
         '422': { $ref: '#/components/responses/Unprocessable' }
   /ai/data-quality:
     post:
-      summary: Data-quality suggestions for the visible sites (0.15.1661+, citations spec)
+      summary: Data-quality suggestions for the visible sites (0.15.5060+, citations spec)
       description: Same door as /ai/draft-text. The server finds candidate issues with deterministic queries (duplicate names, missing coordinates, missing sub-region) as the caller; the model only writes the suggestions; the flagged sites are the sources.
       tags: [AI]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [scope], properties: { scope: { type: string, enum: [sites] } } } } } }
@@ -13220,7 +13220,7 @@ paths:
         '422': { $ref: '#/components/responses/Unprocessable' }
   /ai/doc-reading:
     post:
-      summary: Read one photo of a document with the vision model (0.15.1661+, citations spec)
+      summary: Read one photo of a document with the vision model (0.15.5060+, citations spec)
       description: Same door as /ai/draft-text. One JPEG/PNG/WebP image up to 10 MB (base64 JSON; this path alone has a larger body parser). The image is sent to the provider as a data-URL part and is never stored; the upload is the source of the answer.
       tags: [AI]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [filename, mime, content_base64], properties: { filename: { type: string, minLength: 1, maxLength: 200 }, mime: { type: string, enum: [image/jpeg, image/png, image/webp] }, content_base64: { type: string, minLength: 8, maxLength: 14000000 }, instruction: { type: string, maxLength: 500 } } } } } }
@@ -27717,7 +27717,7 @@ components:
             can_edit: { type: boolean }
             has_key: { type: object, properties: { local: { type: boolean }, external: { type: boolean } } }
             usage: { type: object, properties: { today: { type: integer }, mine_today: { type: integer } } }
-      description: '0.15.1661. Setting `ai.config` (migration 1661).'
+      description: '0.15.5060. Setting `ai.config` (migration 1661).'
     AiCallRow:
       type: object
       properties:
@@ -35502,7 +35502,7 @@ components:
         locked: {type: boolean}
         version: {type: integer, minimum: 0}
         updated_at: {type: [string, 'null'], format: date-time}
-        event_kinds: {type: array, items: {type: string}, description: 'The 0.15.860 kinds record_created, record_status_changed, record_approved and record_deleted are register record events; the 0.15.1706 kind bi_dataset_changed is a BI feed event (migration 1841, payload {event, dataset, at, link}).'}
+        event_kinds: {type: array, items: {type: string}, description: 'The 0.15.860 kinds record_created, record_status_changed, record_approved and record_deleted are register record events; the 0.15.5071 kind bi_dataset_changed is a BI feed event (migration 1841, payload {event, dataset, at, link}).'}
         register_keys: {type: array, items: {type: string}, description: '0.15.860. Active register keys a destination may be limited to.'}
         destinations: {type: array, items: {$ref: '#/components/schemas/OutboundDestination'}}
     OutboundDestination:
