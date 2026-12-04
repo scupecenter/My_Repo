@@ -16,24 +16,20 @@ type Draft = { enabled: boolean; notify_parent_author: boolean };
  * one field of the record. Off refuses new replies and field comments; existing comments read as before. A System Admin changes it with a reason and a step-up (audited).
  */
 export function CommentThreadsSettings() {
-  const q = useCommentThreadSettings();
-  if (!q.data) return <QueryFallback queries={[q]} testid="threads-loading" />;
-  return <CommentThreadsForm cur={q.data} />;
-}
-
-function CommentThreadsForm({ cur }: { cur: NonNullable<ReturnType<typeof useCommentThreadSettings>['data']> }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
-  const set = useSetCommentThreadSettings();
+  const q = useCommentThreadSettings(), set = useSetCommentThreadSettings();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [open, setOpen] = useState(false);
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own Save button
+  const inShell = useSettingsPageBar({ enabled: q.data?.can_edit ?? false, dirty: (!!draft && !!q.data && JSON.stringify(draft) !== JSON.stringify({ enabled: q.data.enabled, notify_parent_author: q.data.notify_parent_author })), saving: set.isPending, saveTestId: 'threads-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
+  if (!q.data) return <QueryFallback queries={[q]} testid="threads-loading" />;
+  const cur = q.data;
   const base: Draft = { enabled: cur.enabled, notify_parent_author: cur.notify_parent_author };
   const v = draft ?? base;
   const dirty = JSON.stringify(v) !== JSON.stringify(base);
   const ro = !cur.can_edit;
   const patch = (p: Partial<Draft>) => setDraft({ ...v, ...p });
-  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own Save button
-  const inShell = useSettingsPageBar({ enabled: !ro, dirty, saving: set.isPending, saveTestId: 'threads-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
   return (
     <section className="card space-y-4 p-4" data-testid="page-comment-threads">
       <div>
