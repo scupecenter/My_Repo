@@ -14981,6 +14981,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboard/waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Where sites wait (migration 7209)
+         * @description Per next milestone (the first open milestone of a site): the sites waiting for readiness (gate not open), in work, blocked, older than 30 days since the previous milestone was achieved, behind baseline, and with an open issue (null without issues.view), and the gate name as the hint. Read-only, the same dashboard region, tab and filter path as GET /dashboard.
+         */
+        get: operations["getDashboardWaiting"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/dashboard/flow": {
         parameters: {
             query?: never;
@@ -58253,6 +58273,60 @@ export interface operations {
                                 partial: boolean;
                                 n: number;
                             }[];
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDashboardWaiting: {
+        parameters: {
+            query?: {
+                /** @description 0.15.45: a `FilterTree` as one JSON string (at most 8000 characters), compiled against the screen `dashboard` of `GET /saved-views/filter-fields` (the `sites` fields) and evaluated on the sites the caller may see; it only narrows (the caller's `dashboard.view` regions and every other filter still apply). Needs `sites.view` (403 `module_forbidden`). 422 `validation_failed` with `unknown_field` (also for a field hidden from the caller), `invalid_operator`, `invalid_value`, `too_deep` or `too_many`. */
+                filter?: components["parameters"]["DashboardFilterTree"];
+                /** @description 0.15.368: keep only the sites of these project phases (values of `sites.project_phase`, from `filters.phases` of `GET /dashboard`), comma-separated, 1 to 24 distinct values of 1 to 60 characters (422 `validation_failed` otherwise). It only narrows, like the filter tree: the caller's regions, row security and every other filter still apply, and a section row that belongs to no site counts only when no phase filter is given. */
+                project_phase?: components["parameters"]["DashboardProjectPhase"];
+                ref_date?: string;
+                region_id?: number;
+                cluster_code?: string;
+                scenario?: string;
+                stream?: string;
+                view?: string;
+                exclude_overrides?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One row per next milestone, in pipeline order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date */
+                        ref_date: string;
+                        age_days: number;
+                        items: {
+                            milestone: string;
+                            milestone_name?: string | null;
+                            milestone_name_ar?: string | null;
+                            sites: number;
+                            waiting: number;
+                            in_work: number;
+                            blocked: number;
+                            older_30: number;
+                            behind_baseline: number;
+                            /** @description Null when the caller has no issues.view. */
+                            open_issues?: number | null;
+                            gate_name?: string | null;
+                            gate_name_ar?: string | null;
                         }[];
                     };
                 };
