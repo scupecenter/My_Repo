@@ -5217,6 +5217,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/register-links/required-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How many open drafts the mandatory-link rule would block
+         * @description 0.15.5121 (migration 5121). System Admin or an all-regions delegate of `settings` edit. Read only: counts the open drafts (state entry) of the register whose link field is empty or dangling.
+         */
+        get: operations["previewRegisterLinkRequired"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/task-source-rules": {
         parameters: {
             query?: never;
@@ -18047,6 +18067,8 @@ export interface components {
             enforce?: boolean;
             /** @description Declared and active (register_links.is_active). */
             enabled?: boolean;
+            /** @description A record cannot be submitted until this link points to an existing record (0.15.5121; off by default). */
+            required_before_submit?: boolean;
         };
         RegisterLinkCatalogue: {
             links: components["schemas"]["RegisterLinkEntry"][];
@@ -29089,6 +29111,8 @@ export interface components {
             /** @description Mandatory on reject. */
             note?: string;
             via?: components["schemas"]["WorkflowVia"];
+            /** @description Submit only (0.15.5121): a System Admin submits with a required link empty by giving a reason; audited. Ignored by the database for anyone else. */
+            link_override_reason?: string;
         };
         /**
          * @description 0.15.31 (F3): an AND/OR filter of a list, two levels at most: the root group holds conditions and groups of conditions. At most 20 items per group,
@@ -40234,6 +40258,36 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    previewRegisterLinkRequired: {
+        parameters: {
+            query: {
+                from_register: string;
+                field: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The count. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        from_register: string;
+                        field: string;
+                        would_block: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listRegisterLinkCatalogue: {

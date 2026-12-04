@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Put, Res } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { etagHeader } from '../common/etag';
 import { RegisterLinksService } from './register-links.service';
@@ -15,6 +15,12 @@ export class RegisterLinksController {
     const r = await this.links.list();
     if (typeof r.version === 'number') res.setHeader('ETag', etagHeader(r.version));
     return r;
+  }
+
+  /** Contract 0.15.9xx: how many open drafts switching `required_before_submit` on for this link would block (dry run, admin settings right). */
+  @Get('required-preview')
+  requiredPreview(@Query('from_register') from: unknown, @Query('field') field: unknown): Promise<Json> {
+    return this.links.requiredPreview(from, field);
   }
 
   @Put()

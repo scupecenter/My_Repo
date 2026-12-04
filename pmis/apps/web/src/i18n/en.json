@@ -5832,6 +5832,10 @@
     "add": "Add a link",
     "add_title": "Add a link between registers",
     "choose": "Choose",
+    "required_before_submit": "Required before submit",
+    "required_on_note": "Records of this register cannot be submitted until this link points to an existing record. Drafts that would be blocked now: {{count}}. Submitted and approved records are not changed.",
+    "required_on_wait": "Counting the drafts this would block...",
+    "required_off_note": "Records can be submitted again with this link empty.",
     "toggle_title": "Change a link"
   },
   "regstate": {
