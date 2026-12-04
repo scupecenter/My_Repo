@@ -24,7 +24,7 @@ afterAll(async () => {
 
 describe('Warehouse stock summary: Need and Shortfall', () => {
   it('central rows carry need and a shortfall that is never negative and never above the need; the setting is seeded with 90 days', async () => {
-    const code = `SF-${Date.now().toString(36)}`;
+    const code = `SF-${Date.now().toString(36)}`.toUpperCase();
     const made = await admin.api.call('post', '/warehouse/items', { code, name_en: `Shortfall ${code}`, uom: 'pcs', reason: 'summary shortfall test item' });
     expect(made.status).toBe(201);
     const res = await admin.api.call('get', `/warehouse/stock?item_id=${made.body.id}`);
