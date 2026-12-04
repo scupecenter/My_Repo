@@ -1,6 +1,6 @@
 # STATUS
 
-Generated from the master list on 2026-12-04 (16:56 EET export). One row per item: current status and the pull requests carrying it. 3590 items.
+Generated from the master list on 2026-12-04 (17:45 EET export). One row per item: current status and the pull requests carrying it. 3590 items.
 
 | Item | Status | PR |
 |---|---|---|
@@ -2437,7 +2437,6 @@ Generated from the master list on 2026-12-04 (16:56 EET export). One row per ite
 | PR-2881 | In progress | #2881 open (draft) |
 | PR-2882 | In progress | #2882 open (draft) |
 | PR-2883 | In progress | #2883 open (draft) |
-| PR-2885 | In progress | #2885 open (draft) |
 | PR-2886 | In progress |  |
 | PR-2887 | In progress |  |
 | PR-2888 | In progress |  |
@@ -3348,6 +3347,7 @@ Generated from the master list on 2026-12-04 (16:56 EET export). One row per ite
 | PR-2846 | Done | #2846 open (draft) |
 | PR-2847 | Done | #2847 open (draft) |
 | PR-2884 | Done | #2884 open (draft) |
+| PR-2885 | Done | #2885 open (draft) |
 | R3-17 | Done | #1026 merged |
 | R3-21 | Done | #1151 merged |
 | R3-23 | Done | #1032 merged |
