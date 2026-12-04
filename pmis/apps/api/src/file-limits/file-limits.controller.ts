@@ -11,7 +11,7 @@ export class FileLimitsController {
   constructor(private readonly svc: FileLimitsService) {}
 
   @Get('settings/file-limits')
-  async get(@Res({ passthrough: true }) res: Response) {
+  async get(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
     const r = await this.svc.get();
     res.setHeader('ETag', etagHeader(r.version));
     return r;

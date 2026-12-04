@@ -44,8 +44,8 @@ describe('file limits', () => {
     expect(fileLimitsPutSchema.safeParse({ ...ok, company_file_max_mb: 201 }).success).toBe(false);
     expect(fileLimitsPutSchema.safeParse({ ...ok, presence_minutes: 0 }).success).toBe(false);
     expect(fileLimitsPutSchema.safeParse({ ...ok, extra: 1 }).success).toBe(false);
-    const noReason = { ...ok };
-    delete (noReason as Partial<typeof ok>).reason;
+    const noReason: Record<string, unknown> = { ...ok };
+    delete noReason.reason;
     expect(fileLimitsPutSchema.safeParse(noReason).success).toBe(false);
   });
 });
