@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useBulkAssign, useProfiles, useRoles } from '@/api/admin';
 import { useListCatalogue } from '@/api/lists';
 import { useRegions } from '@/api/sites';
-import { regionChoice, useRegions } from '@/api/sites';
+import { regionChoice } from '@/api/sites';
 import type { BulkAssignRequest, BulkResult, UserPickerItem } from '@/api/types';
 import { errText, FormDialog } from './FormDialog';
 import { PeoplePicker } from './PeoplePicker';

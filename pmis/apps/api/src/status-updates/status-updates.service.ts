@@ -16,8 +16,6 @@ const health = z.enum(['on_track', 'at_risk', 'off_track']);
 const postSchema = z
   .object({
     scope: z.enum(['region', 'team']),
-    region_id: z.number().int().min(1).max(7).optional(),
-    // audit B7 (migration 1501): the team is a code of the StatusUpdateTeam list (Settings > Registers > Lists), validated by x_status_post
     region_id: z.number().int().min(1).max(99).optional(),
     // audit B7 (migration 1501): the team is a code of the StatusUpdateTeam list (Settings > Registers > Lists), validated by x_status_post; the list seeds cw and te, so existing codes stay valid
     team: z.string().min(1).max(50).optional(),
