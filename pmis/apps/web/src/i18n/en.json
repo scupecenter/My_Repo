@@ -3448,7 +3448,22 @@
     "mv_reverse_title": "Reverse document {{doc}}",
     "mv_reverse_note": "Creates a {{type}} document with the same lines. It waits for the normal approval; the posted document is not changed. Stock changes only when the new document is posted.",
     "mv_reverse_remark": "Reversal of {{doc}}",
-    "mv_reverse_done": "Reversal {{doc}} created, waiting for approval"
+    "mv_reverse_done": "Reversal {{doc}} created, waiting for approval",
+    "mv_new": "New document",
+    "mv_new_title": "New delivery or return note",
+    "mv_new_note": "Creates a pending document through the normal path. It needs the usual approval, and stock changes only when it is posted.",
+    "mv_type_te_dn": "TE delivery note (DN)",
+    "mv_type_cw_dn": "CW delivery note (DN)",
+    "mv_type_te_rn": "TE return note (RN)",
+    "mv_type_cw_rn": "CW return note (RN)",
+    "mv_new_lines": "Items",
+    "mv_new_item": "Item",
+    "mv_new_pick_item": "Choose an item",
+    "mv_new_add_line": "Add item",
+    "mv_new_remove": "Remove item",
+    "mv_new_submit": "Create the document",
+    "mv_new_done": "Document {{doc}} created, waiting for approval",
+    "mv_new_err_stock": "Not enough stock for one of the items."
   },
   "asb": {
     "title": "As-Built items",
