@@ -38,6 +38,17 @@ export interface FieldAction {
   lat?: number | null;
   lon?: number | null;
   inAppCamera?: boolean;
+  // field form (0.15.1496): the site, the kind, the answers and the signature drawn on the device (a PNG data URL)
+  siteId?: string;
+  formCode?: string;
+  answers?: Record<string, unknown>;
+  signature?: string | null;
+  signerName?: string | null;
+  // register entry (0.15.1502): a new record (no recordId) or a change of one (recordId and the version it was read at) of an allowed register
+  registerKey?: string;
+  recordId?: string;
+  baseVersion?: number;
+  recordData?: Record<string, unknown>;
 }
 
 /** The group an action is ordered and blocked by. */
