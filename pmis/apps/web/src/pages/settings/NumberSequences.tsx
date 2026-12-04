@@ -8,7 +8,7 @@ import { useToast } from '@/components/Toast';
 import { useMe } from '@/api/hooks';
 import { isAdmin } from '@/lib/perm';
 import { registerErrorMessage } from '@/lib/registerErrors';
-import { Switch } from '@/components/ui';
+import { Button, Switch } from '@/components/ui';
 
 type Form = { pattern: string; reset: 'never' | 'yearly'; next_value: string; region_code: string; is_active: boolean };
 const formOf = (s: NumberSequence): Form => ({ pattern: s.pattern, reset: s.reset, next_value: String(s.next_value), region_code: s.region_code ?? '', is_active: s.is_active !== false });
@@ -57,7 +57,7 @@ export function NumberSequences() {
                 <td className="px-3 py-2" dir="ltr">{s.next_value}</td>
                 <td className="mono px-3 py-2" dir="ltr">{s.next_preview ?? '—'}</td>
                 <td className="px-3 py-2">{t(s.is_active === false ? 'wh.no' : 'wh.yes')}</td>
-                <td className="px-3 py-2 text-end">{admin && <button className="btn" data-testid={`seq-edit-${s.key}`} onClick={() => open(s)}>{t('common.edit')}</button>}</td>
+                <td className="px-3 py-2 text-end">{admin && <Button data-testid={`seq-edit-${s.key}`} onClick={() => open(s)}>{t('common.edit')}</Button>}</td>
               </tr>
             ))}
           </tbody>
