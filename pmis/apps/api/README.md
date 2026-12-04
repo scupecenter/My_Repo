@@ -53,5 +53,4 @@ npm test
 | `tsconfig.json`, `tsconfig.build.json` | TypeScript settings for type-check and for the build. |
 | `eslint.config.mjs` | Lint rules. |
 | `vitest.config.mts` | The test run configuration used by `npm test`. |
-| `vitest.fast.local.mts`, `vitest.calc.local.mts`, `vitest.nobuild.local.mts`, `vitest.local.mts`, `pmbuild.local.mjs` | Variants of the test run and build for a developer machine without the full setup (for example `vitest.local.mts` runs only the pure rules test). CI does not use them. |
 
