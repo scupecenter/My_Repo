@@ -16,7 +16,7 @@ const health = z.enum(['on_track', 'at_risk', 'off_track']);
 const postSchema = z
   .object({
     scope: z.enum(['region', 'team']),
-    region_id: z.number().int().min(1).max(7).optional(),
+    region_id: z.number().int().min(1).max(99).optional(),
     team: z.enum(['cw', 'te']).optional(),
     health,
     summary: z.string().trim().min(1).max(4000),
@@ -102,7 +102,7 @@ export class StatusUpdatesService {
     }
     const region = oneParam(q, 'region_id');
     if (region) {
-      if (!/^[1-7]$/.test(region)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'region_id is 1 to 7.' }]);
+      if (!/^([1-9]|[1-9][0-9])$/.test(region)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'region_id is 1 to 99.' }]);
       conds.push(Prisma.sql`u.region_id = ${Number(region)}`);
     }
     const team = oneParam(q, 'team');
@@ -125,7 +125,7 @@ export class StatusUpdatesService {
   /** GET /status-updates/region-health (contract 0.15.241): the current-week region updates of the Weekly status, one row per visible region. */
   async regionHealth(): Promise<{ week_start: string; items: RegionHealthDto[] }> {
     const regions = await this.access.requireRegions('sites', 'view');
-    const all = [1, 2, 3, 4, 5, 6, 7];
+    const all = (await this.db.tx.region.findMany({ where: { is_active: true }, orderBy: [{ sort_order: 'asc' }, { id: 'asc' }], select: { id: true } })).map((r) => r.id);   // N-109: the active regions of the Lists
     const visible = regions === null ? all : all.filter((r) => regions.includes(r));
     // The week opens on Sunday (the weekend is Friday and Saturday, migration 0031).
     const ws = await this.db.tx.$queryRaw<{ ws: string }[]>`SELECT ((public.cal_today() - extract(dow FROM public.cal_today())::int)::date)::text AS ws`;
