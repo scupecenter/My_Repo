@@ -380,6 +380,11 @@ describe('Job runs and deployments', () => {
     expect(screen.getAllByTestId(/^job-job-/).length).toBeLessThan(before);
     expect(localStorage.getItem('tbl-group:log-job-runs')).toBe('"outcome"');
     await u.selectOptions(screen.getByTestId('jobs-group'), '');
+    expect(screen.getByTestId('jobs-agg-rows')).toHaveValue('sum');
+    const sum = screen.getByTestId('jobs-agg-value-rows').textContent;
+    await u.selectOptions(screen.getByTestId('jobs-agg-rows'), 'count');
+    expect(screen.getByTestId('jobs-agg-value-rows').textContent).not.toBe(sum);
+    expect(localStorage.getItem('tbl-agg:log-job-runs')).toContain('count');
     expect(screen.queryAllByTestId(/^jobs-group-toggle-/)).toHaveLength(0);
   });
 });
