@@ -53,6 +53,7 @@ describe('dashboard thresholds', () => {
     expect(dashThresholdsPutSchema.safeParse({ ...ok, stale_days: 366 }).success).toBe(false);
     expect(dashThresholdsPutSchema.safeParse({ ...ok, due_soon_days: 0 }).success).toBe(false);
     expect(dashThresholdsPutSchema.safeParse({ ...ok, extra: 1 }).success).toBe(false);
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { reason: _r, ...noReason } = ok;
     expect(dashThresholdsPutSchema.safeParse(noReason).success).toBe(false);
   });

@@ -60,6 +60,7 @@ export class DashboardThresholdsService implements OnModuleInit, OnModuleDestroy
   }
 
   /** GET /settings/dashboard-thresholds */
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   async get(_auth: AuthContext) {
     await this.access.requireAdmin('admin.settings', 'view');
     const r = await this.db.tx.$queryRaw<{ j: ThresholdsJson }[]>`SELECT dashboard_thresholds_json() AS j`;
