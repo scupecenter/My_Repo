@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: REN-1 items 3 and 4: Expiry list, personal saved views, CSV of the view
 - Base branch: `main`
-- Size: 10 files changed, 450 insertions(+), 2 deletions(-)
+- Size: 12 files changed, 532 insertions(+), 2 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, db
 - Migration: 4730_ren_expiry_radar_warehouse.sql
 - Contract (`contracts/openapi.yaml`): unchanged
