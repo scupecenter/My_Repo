@@ -9,7 +9,7 @@ import { actor, plainAdmin } from './wf-helpers';
 import type { Actor } from './wf-helpers';
 
 /**
- * Performance (CLAUDE.md: pages under 2 s with 1000 sites): the dashboard, Project Status and the weekly snapshot on 1000 synthetic sites (dash-seed.sql),
+ * Performance (owner-answers-2026-11-04.md: pages under 2 s with 1000 sites): the dashboard, Project Status and the weekly snapshot on 1000 synthetic sites (dash-seed.sql),
  * in a database of their own (TEST_DATABASE_URL_DASHPERF). The time is the whole HTTP call, the median of five, the best of up to three rounds when a round is over the budget (a slow runner moment); it must stay under 2 s.
  */
 let app: NestExpressApplication;
