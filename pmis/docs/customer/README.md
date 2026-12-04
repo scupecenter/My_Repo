@@ -43,7 +43,6 @@
 | [comment-threads.md](comment-threads.md) | Reply under a comment and comment about one field |
 | [range-edit.md](range-edit.md) | Copy, paste and fill down a range of cells on the Site Master grid |
 | [plan-baselines.md](plan-baselines.md) | Freeze the plan and the variance of what was done against it |
->>>>>>> origmain
 | [system-health.md](system-health.md) | See the health of the system at a glance |
 | [training-mode.md](training-mode.md) | Show a Training mode banner on every screen |
 | [config-changes.md](config-changes.md) | See what changed in the settings, by whom and why |
@@ -55,3 +54,4 @@
 | [dash_keyboard.md](dash_keyboard.md) | Keyboard and still dashboard |
 | [dash_print.md](dash_print.md) | Print and export of the dashboard |
 | [dash_screen.md](dash_screen.md) | Dashboard screen settings, preview and reset |
+| [phone-layout.md](phone-layout.md) | Bottom tab bar, pull to refresh and one-hand shortcuts on a phone |
