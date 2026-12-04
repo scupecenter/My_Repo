@@ -261,6 +261,19 @@ describe('save warnings (migration 1626, L7)', () => {
   });
 });
 
+describe('site chain links (migration 1081)', () => {
+  it('declares the five links, same site, no check yet, and runs again without error', async () => {
+    const sql = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '1081_site_chain_links.sql'), 'utf8');
+    await db.query('BEGIN');
+    await db.query(sql);
+    await db.query(sql);
+    const r = await db.query(`SELECT register_key || '.' || field_code AS k, target_register, same_site, enforce FROM register_links WHERE sort_order BETWEEN 1210 AND 1250 ORDER BY sort_order`);
+    expect(r.rows.map((x: { k: string }) => x.k)).toEqual(['acquisition.permit_id', 'acquisition.rf_design_id', 'rf_design.acquisition_id', 'readiness_handover.as_built_id', 'readiness_handover.snag_record_id']);
+    expect(r.rows.every((x: { same_site: boolean; enforce: boolean }) => x.same_site && !x.enforce)).toBe(true);
+    await db.query('ROLLBACK');
+  });
+});
+
 describe('merged links resolve at read time (migration 1001)', () => {
   const voided = (key: string, siteId: string, dupOf: string | null, data: Record<string, unknown>, entity?: string) => db.query(
     `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data, triage_duplicate_of)
