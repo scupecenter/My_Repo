@@ -93,8 +93,10 @@ describe('Q114: the Dismantle contractor comes from the Procurement order', () =
     const u = userEvent.setup();
     await u.selectOptions(await screen.findByTestId('reg-field-execution_mode', {}, { timeout: 15000 }), 'Outsourced');
     const sel = await screen.findByTestId('reg-field-procurement_order_id');
-    await waitFor(() => expect(within(sel).getByText(/WO-2026-061 · Desert Lift Services/)).toBeInTheDocument());
-    await u.selectOptions(sel, recId(16));
+    await waitFor(() => expect(sel).toBeEnabled());
+    await u.click(sel);
+    await waitFor(() => expect(screen.getByText(/WO-2026-061 · Desert Lift Services/)).toBeInTheDocument());
+    await u.click(await screen.findByTestId(`reg-field-procurement_order_id-opt-${recId(16)}`));
     expect(screen.getByTestId('reg-dismantle-contractor')).toHaveTextContent('Desert Lift Services');
     await u.click(screen.getByTestId('reg-save'));
     await waitFor(async () => {
