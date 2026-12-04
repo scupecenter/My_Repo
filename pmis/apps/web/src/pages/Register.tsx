@@ -1317,6 +1317,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
               className="relative max-h-[calc(100vh-18rem)] min-h-40 overflow-auto"
               data-testid="register-scroll"
             >
+              <div className="reg-head">
               <HeaderRow
                 api={tbl}
                 label={label}
@@ -1332,9 +1333,21 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                   testid: "register-select-all",
                 }}
               />
+              </div>
+              <div className="reg-selectall items-center gap-2 border-b border-line px-3 py-2 text-sm">
+                <SelectBox
+                  checked={allPicked}
+                  indeterminate={picked.size > 0 && !allPicked}
+                  onChange={() => setPicked(allPicked ? new Set() : new Set(real.map((r) => r.id)))}
+                  label={t("table.select_all")}
+                  testid="register-select-all-narrow"
+                />
+                <span>{t("table.select_all")}</span>
+              </div>
               <div
                 data-testid="register-list"
                 role="list"
+                className="reg-cards"
                 style={{ minWidth: W }}
               >
                 {items.map((r, i) => {
@@ -1372,7 +1385,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                       data-fmt-row={rowFmt(r)?.tone}
                       title={rowFmt(r) ? t("fmt.rule_hint", { rule: ruleText(rowFmt(r)!, formatCols, t) }) : undefined}
                       style={{ gridTemplateColumns: tracks(tbl.cols, true), ...(rowFmt(r) ? TONE_STYLE[rowFmt(r)!.tone] : {}) }}
-                      className={`grid w-full cursor-pointer items-center border-b border-line text-start text-sm ${rowPad(tbl.density)} ${g.className}`}
+                      className={`reg-card grid w-full cursor-pointer items-center border-b border-line text-start text-sm ${rowPad(tbl.density)} ${g.className}`}
                     >
                       <div className="sticky start-0 z-10 flex items-center justify-center gap-1 bg-inherit">
                         {!tmp && (
@@ -1392,6 +1405,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                           <div
                             key={c.id}
                             data-col={c.id}
+                            data-label={c.id === "rowno" ? undefined : label(c.id)}
                             className={`min-w-0 px-2 ${p.className}`}
                             data-fmt={c.id.startsWith("f:") ? cellFmt(c.id, r)?.tone : undefined}
                             title={c.id.startsWith("f:") && cellFmt(c.id, r) ? t("fmt.rule_hint", { rule: ruleText(cellFmt(c.id, r)!, formatCols, t) }) : undefined}
