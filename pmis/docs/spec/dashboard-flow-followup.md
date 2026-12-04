@@ -1,5 +1,7 @@
 # DB-M: Flow follow-up
 
+Status (checked against main 2026-12-04): built, code found: `apps/api/src/dashboard/dashboard-flow.controller.ts`, `apps/api/src/dashboard/dashboard-flow.service.ts`.
+
 ## Scope
 The existing Pipeline card gains the animated Flow style and a Flow metrics tab. Rings remains the system default and List remains the phone default. Existing previews and node links remain. No new card, permission, grant, RLS rule or export route.
 
