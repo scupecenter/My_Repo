@@ -17,6 +17,11 @@ describe('lessons loop links', () => {
     const f = await db.query(`SELECT 1 FROM register_fields WHERE register_key = 'lessons_learned' AND code = 'risk_entity_id'`);
     expect(f.rows).toHaveLength(1);
   });
+  it('the NCR link has its field, or neither exists while the NCR register is not installed', async () => {
+    const f = await db.query(`SELECT 1 FROM register_fields WHERE register_key = 'lessons_learned' AND code = 'ncr_record_id'`);
+    const l = await db.query(`SELECT 1 FROM register_links WHERE register_key = 'lessons_learned' AND field_code = 'ncr_record_id'`);
+    expect(l.rows.length).toBeLessThanOrEqual(f.rows.length);
+  });
   it('applied to the template and the checklist are choices of the LessonAppliedTo list, which stays open', async () => {
     const v = await db.query(`SELECT code FROM list_values WHERE catalogue_code = 'LessonAppliedTo' AND code IN ('Template', 'Checklist')`);
     expect(v.rows.map((x: { code: string }) => x.code).sort()).toEqual(['Checklist', 'Template']);
