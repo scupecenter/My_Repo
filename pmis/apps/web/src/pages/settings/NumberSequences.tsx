@@ -8,6 +8,7 @@ import { useToast } from '@/components/Toast';
 import { useMe } from '@/api/hooks';
 import { isAdmin } from '@/lib/perm';
 import { registerErrorMessage } from '@/lib/registerErrors';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 type Form = { pattern: string; reset: 'never' | 'yearly'; next_value: string; region_code: string; is_active: boolean };
 const formOf = (s: NumberSequence): Form => ({ pattern: s.pattern, reset: s.reset, next_value: String(s.next_value), region_code: s.region_code ?? '', is_active: s.is_active !== false });
@@ -69,7 +70,7 @@ export function NumberSequences() {
           onSubmit={(reason) => save.mutate({ key: row.key, version: row.version, patch, reason }, { onSuccess: () => { toast(t('settings.audited')); close(); } })}>
           <div className="grid gap-3 md:grid-cols-2">
             <label className="text-sm font-semibold">{t('seq.col_pattern')}
-              <input className="input mono mt-1" dir="ltr" data-testid="seq-pattern" value={f.pattern} onChange={(e) => setF({ ...f, pattern: e.target.value })} />
+              <PlainInput type="text" code="seq-pattern" value={f.pattern} onChange={(nv) => setF({ ...f, pattern: nv })} extra={{ className: "input mono mt-1", dir: "ltr", testid: "seq-pattern" }} />
               <span className="mt-1 block text-xs font-normal text-mute">{t('seq.pattern_help')}</span>
             </label>
             <label className="text-sm font-semibold">{t('seq.col_reset')}
@@ -78,13 +79,13 @@ export function NumberSequences() {
               </select>
             </label>
             <label className="text-sm font-semibold">{t('seq.col_next')}
-              <input className="input mt-1" dir="ltr" inputMode="numeric" data-testid="seq-next" aria-invalid={badNext} value={f.next_value} onChange={(e) => setF({ ...f, next_value: e.target.value })} />
+              <PlainInput type="text" code="seq-next" value={f.next_value} onChange={(nv) => setF({ ...f, next_value: nv })} extra={{ className: "input mt-1", dir: "ltr", inputMode: "numeric", testid: "seq-next", 'aria-invalid': badNext }} />
               <span className="mt-1 block text-xs font-normal text-mute">{t('seq.next_help')}</span>
             </label>
             <label className="text-sm font-semibold">{t('seq.region_code')}
-              <input className="input mono mt-1" dir="ltr" data-testid="seq-region" value={f.region_code} onChange={(e) => setF({ ...f, region_code: e.target.value })} />
+              <PlainInput type="text" code="seq-region" value={f.region_code} onChange={(nv) => setF({ ...f, region_code: nv })} extra={{ className: "input mono mt-1", dir: "ltr", testid: "seq-region" }} />
             </label>
-            <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" data-testid="seq-active" checked={f.is_active} onChange={(e) => setF({ ...f, is_active: e.target.checked })} />{t('seq.col_active')}</label>
+            <label className="flex items-center gap-2 text-sm font-semibold"><PlainInput type="yes_no" code="seq-active" value={(f.is_active) ? 'true' : ''} onChange={(nv) => setF({ ...f, is_active: (nv === 'true') })} extra={{ testid: "seq-active" }} />{t('seq.col_active')}</label>
           </div>
         </InlinePanel>
       )}

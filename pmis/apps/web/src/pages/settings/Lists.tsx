@@ -17,6 +17,7 @@ import type { ListCatalogue, ListCatalogueInput, ListValue, RegisterColumnPatch 
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
+import { PlainInput, PlainFile, type FieldExtra } from '@/components/fieldTypeLibrary';
 
 const split = (s: string) =>
   s
@@ -106,14 +107,7 @@ export function Lists() {
         <h2 className="font-bold">{t("lists.title")}</h2>
         <p className="text-sm text-mute">{t("lists.note")}</p>
         <div className="flex flex-wrap items-center gap-2">
-          <input
-            className="input max-w-64"
-            data-testid="lists-filter"
-            aria-label={t("lists.filter")}
-            placeholder={t("lists.filter")}
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-          />
+          <PlainInput type="text" code="lists-filter" value={filter} onChange={(nv) => setFilter(nv)} extra={{ className: "input max-w-64", testid: "lists-filter", 'aria-label': t("lists.filter"), placeholder: t("lists.filter") }} />
           <button
             type="button"
             className="btn btn-accent ms-auto"
@@ -324,10 +318,10 @@ export function Lists() {
                   {rowEd?.id === v.id ? (
                     <>
                       <td className="p-2">
-                        <input className="input w-full" data-testid={`lists-row-en-${v.code}`} aria-label={t("lists.label_en")} value={rowEd.label_en} onChange={(e) => setRowEd({ ...rowEd, label_en: e.target.value })} />
+                        <PlainInput type="text" code="field" value={rowEd.label_en} onChange={(nv) => setRowEd({ ...rowEd, label_en: nv })} extra={{ className: "input w-full", testid: `lists-row-en-${v.code}`, 'aria-label': t("lists.label_en") }} />
                       </td>
                       <td className="p-2" dir="rtl">
-                        <input className="input w-full" data-testid={`lists-row-ar-${v.code}`} aria-label={t("lists.label_ar")} value={rowEd.label_ar} onChange={(e) => setRowEd({ ...rowEd, label_ar: e.target.value })} />
+                        <PlainInput type="text" code="field" value={rowEd.label_ar} onChange={(nv) => setRowEd({ ...rowEd, label_ar: nv })} extra={{ className: "input w-full", testid: `lists-row-ar-${v.code}`, 'aria-label': t("lists.label_ar") }} />
                       </td>
                     </>
                   ) : (
@@ -364,8 +358,8 @@ export function Lists() {
                   <td className="p-2 text-end whitespace-nowrap">
                     {!mirrored(cur) && rowEd?.id === v.id && (
                       <span className="inline-flex flex-wrap items-center gap-1">
-                        <label className="text-xs"><input type="checkbox" data-testid={`lists-row-active-${v.code}`} checked={rowEd.is_active} onChange={(e) => setRowEd({ ...rowEd, is_active: e.target.checked })} /> {t("lists.active")}</label>
-                        <input className="input w-40" data-testid={`lists-row-reason-${v.code}`} aria-label={t("common.reason")} placeholder={t("common.reason")} value={rowEd.reason} onChange={(e) => setRowEd({ ...rowEd, reason: e.target.value })} />
+                        <label className="text-xs"><PlainInput type="yes_no" code="field" value={(rowEd.is_active) ? 'true' : ''} onChange={(nv) => setRowEd({ ...rowEd, is_active: (nv === 'true') })} extra={{ testid: `lists-row-active-${v.code}` }} /> {t("lists.active")}</label>
+                        <PlainInput type="text" code="field" value={rowEd.reason} onChange={(nv) => setRowEd({ ...rowEd, reason: nv })} extra={{ className: "input w-40", testid: `lists-row-reason-${v.code}`, 'aria-label': t("common.reason"), placeholder: t("common.reason") }} />
                         <button type="button" className="btn btn-primary p-1" data-testid={`lists-row-save-${v.code}`} disabled={!rowEd.label_en.trim() || rowEd.reason.trim().length < 3} onClick={() => void saveRow(v)}>{t("common.save")}</button>
                         <button type="button" className="btn btn-ghost p-1" data-testid={`lists-row-cancel-${v.code}`} onClick={() => setRowEd(null)}>{t("common.cancel")}</button>
                       </span>
@@ -488,8 +482,8 @@ function ImportValues({ list }: { list: ListCatalogue }) {
           <Download size={14} />
           {t("lists.template_current")}
         </button>
-        <input type="file" accept=".xlsx" data-testid="lists-import-file" aria-label={t("lists.import_file")} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-        <input className="input max-w-64" data-testid="lists-import-reason" aria-label={t("lists.reason_short")} placeholder={t("lists.reason_short")} value={reason} onChange={(e) => setReason(e.target.value)} />
+        <PlainFile onFile={(f) => setFile(f)} extra={{ accept: ".xlsx", testid: "lists-import-file", 'aria-label': t("lists.import_file") }} />
+        <PlainInput type="text" code="lists-import-reason" value={reason} onChange={(nv) => setReason(nv)} extra={{ className: "input max-w-64", testid: "lists-import-reason", 'aria-label': t("lists.reason_short"), placeholder: t("lists.reason_short") }} />
         <button type="button" className="btn btn-accent" data-testid="lists-import-submit" disabled={!file || reason.trim().length < 3 || imp.isPending} onClick={submit}>
           {t("lists.import_submit")}
         </button>
@@ -539,7 +533,7 @@ function BindColumn({ list }: { list: ListCatalogue }) {
             <option key={c.code} value={c.code}>{c.label_en}</option>
           ))}
         </select>
-        <input className="input max-w-64" data-testid="lists-bind-reason" aria-label={t("lists.reason_short")} placeholder={t("lists.reason_short")} value={reason} onChange={(e) => setReason(e.target.value)} />
+        <PlainInput type="text" code="lists-bind-reason" value={reason} onChange={(nv) => setReason(nv)} extra={{ className: "input max-w-64", testid: "lists-bind-reason", 'aria-label': t("lists.reason_short"), placeholder: t("lists.reason_short") }} />
         <button type="button" className="btn btn-accent" data-testid="lists-bind-submit" disabled={!field || reason.trim().length < 3 || bind.isPending} onClick={submit}>
           {t("lists.bind_submit")}
         </button>
@@ -714,27 +708,22 @@ function ListDialog({
   const input = (
     k: keyof typeof f,
     label: string,
-    extra: Record<string, unknown> = {},
+    { type, ...extra }: FieldExtra & { type?: string } = {},
   ) => (
     <label className="block text-sm font-semibold">
       {label}
-      <input
-        className="input mt-1 font-normal"
-        data-testid={`lists-in-${k}`}
+      <PlainInput
+        type={type === 'number' ? 'number' : 'text'}
+        code={`lists-in-${k}`}
         value={String(f[k])}
-        onChange={(e) => set(k)(e.target.value)}
-        {...extra}
+        onChange={set(k)}
+        extra={{ className: 'input mt-1 font-normal', testid: `lists-in-${k}`, ...extra }}
       />
     </label>
   );
   const check = (k: keyof typeof f, label: string) => (
     <label className="flex items-center gap-2 text-sm">
-      <input
-        type="checkbox"
-        data-testid={`lists-in-${k}`}
-        checked={f[k] === true}
-        onChange={(e) => set(k)(e.target.checked)}
-      />
+      <PlainInput type="yes_no" code="field" value={(f[k] === true) ? 'true' : ''} onChange={(nv) => set(k)((nv === 'true'))} extra={{ testid: `lists-in-${k}` }} />
       {label}
     </label>
   );

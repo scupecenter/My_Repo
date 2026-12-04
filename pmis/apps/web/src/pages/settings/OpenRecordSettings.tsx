@@ -4,6 +4,7 @@ import { availabilityOn, setAvailability } from '@/lib/availability';
 import { roleMeaningOn, setRoleMeaning } from '@/lib/roleMeaning';
 import { profilePreviewOn, setProfilePreview } from '@/lib/profilePreview';
 import { useOpenRecordMode } from '@/lib/openRecordPref';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * Administration > Settings > Screens > Records (decision V5): where a register record opens when its row is clicked — in the
@@ -30,15 +31,15 @@ export function OpenRecordSettings() {
         ))}
       </div>
       <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-1" checked={avail} data-testid="availability-switch" onChange={(e) => { setAvailability(e.target.checked); setAvail(e.target.checked); }} />
+        <PlainInput type="yes_no" code="availability-switch" value={(avail) ? 'true' : ''} onChange={(nv) => { setAvailability((nv === 'true')); setAvail((nv === 'true')); }} extra={{ className: "mt-1", testid: "availability-switch" }} />
         <span><b>{t('availability.label')}</b><span className="block text-mute">{t('availability.note')}</span></span>
       </label>
       <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-1" checked={meaning} data-testid="role-meaning-switch" onChange={(e) => { setRoleMeaning(e.target.checked); setMeaning(e.target.checked); }} />
+        <PlainInput type="yes_no" code="role-meaning-switch" value={(meaning) ? 'true' : ''} onChange={(nv) => { setRoleMeaning((nv === 'true')); setMeaning((nv === 'true')); }} extra={{ className: "mt-1", testid: "role-meaning-switch" }} />
         <span><b>{t('roles.meaning_label')}</b><span className="block text-mute">{t('roles.meaning_note')}</span></span>
       </label>
       <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-1" checked={pprev} data-testid="profile-preview-switch" onChange={(e) => { setProfilePreview(e.target.checked); setPprev(e.target.checked); }} />
+        <PlainInput type="yes_no" code="profile-preview-switch" value={(pprev) ? 'true' : ''} onChange={(nv) => { setProfilePreview((nv === 'true')); setPprev((nv === 'true')); }} extra={{ className: "mt-1", testid: "profile-preview-switch" }} />
         <span><b>{t('profiles.preview_label')}</b><span className="block text-mute">{t('profiles.preview_note')}</span></span>
       </label>
     </section>

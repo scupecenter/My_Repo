@@ -9,6 +9,7 @@ import { useGoals, useSetGoals, type Goal } from "@/api/goals";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const PERIODS = ["month", "quarter", "year"] as const;
 
@@ -100,10 +101,10 @@ export function GoalsSettings() {
             {rows.map((g, i) => (
               <tr key={g.id} className="border-t border-line" data-testid={`goal-row-${g.id}`}>
                 <td className="py-1">
-                  <input className="input w-full" aria-label={t("goals.name_en")} data-testid={`goal-name-en-${g.id}`} value={g.name_en} maxLength={120} onChange={(e) => change(i, { name_en: e.target.value })} />
+                  <PlainInput type="text" code="field" value={g.name_en} onChange={(nv) => change(i, { name_en: nv })} extra={{ className: "input w-full", 'aria-label': t("goals.name_en"), testid: `goal-name-en-${g.id}`, maxLength: 120 }} />
                 </td>
                 <td className="px-2">
-                  <input className="input w-full" dir="rtl" aria-label={t("goals.name_ar")} data-testid={`goal-name-ar-${g.id}`} value={g.name_ar ?? ""} maxLength={120} onChange={(e) => change(i, { name_ar: e.target.value || null })} />
+                  <PlainInput type="text" code="field" value={g.name_ar ?? ""} onChange={(nv) => change(i, { name_ar: nv || null })} extra={{ className: "input w-full", dir: "rtl", 'aria-label': t("goals.name_ar"), testid: `goal-name-ar-${g.id}`, maxLength: 120 }} />
                   <MissingArabicHint en={g.name_en} ar={g.name_ar} testid={`goal-name-ar-warn-${g.id}`} />
                 </td>
                 <td className="px-2">
@@ -129,10 +130,10 @@ export function GoalsSettings() {
                   </select>
                 </td>
                 <td className="px-2 text-end">
-                  <input type="number" min={1} max={100000} className="input w-24" aria-label={t("goals.target")} data-testid={`goal-target-${g.id}`} value={Number.isFinite(g.target) ? g.target : ""} onChange={(e) => change(i, { target: e.target.value === "" ? NaN : Number(e.target.value) })} />
+                  <PlainInput type="number" code="field" value={String((Number.isFinite(g.target) ? g.target : "") ?? '')} onChange={(nv) => change(i, { target: nv === "" ? NaN : Number(nv) })} extra={{ min: 1, max: 100000, className: "input w-24", 'aria-label': t("goals.target"), testid: `goal-target-${g.id}` }} />
                 </td>
                 <td className="px-2 text-center">
-                  <input type="checkbox" aria-label={t("goals.active")} data-testid={`goal-active-${g.id}`} checked={g.active ?? true} onChange={(e) => change(i, { active: e.target.checked })} />
+                  <PlainInput type="yes_no" code="field" value={(g.active ?? true) ? 'true' : ''} onChange={(nv) => change(i, { active: (nv === 'true') })} extra={{ 'aria-label': t("goals.active"), testid: `goal-active-${g.id}` }} />
                 </td>
                 <td className="px-2 text-end">
                   <button className="btn" aria-label={t("goals.remove")} data-testid={`goal-remove-${g.id}`} onClick={() => setDraft(rows.filter((_, j) => j !== i))}>
