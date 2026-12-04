@@ -34,7 +34,7 @@ describe('capacity plan crew regions against the database (4182)', () => {
     const r = await setPlan(plan(88));
     expect(r.rows[0].j).toBeTruthy();
     const cfg = await db.query(`SELECT value FROM settings WHERE key = 'capacity.plan'`);
-    expect((cfg.rows[0].value as { crews: { region_id: number }[] }).crews[0].region_id).toBe(88);
+    expect((cfg.rows[0]!.value as { crews: { region_id: number }[] }).crews[0]!.region_id).toBe(88);
     const audit = await db.query(`SELECT action FROM audit_log WHERE action = 'capacity_plan_update' ORDER BY id DESC LIMIT 1`);
     expect(audit.rows[0]?.action).toBe('capacity_plan_update');
     await db.query('ROLLBACK');

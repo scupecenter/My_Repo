@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // Gap 32: a region id is checked against the regions table, not against the literal 1 to 7.
-const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
+const read = (p: string) => readFileSync(join(__dirname, p), 'utf8');
 
 describe('region ids are not hard-coded', () => {
   it('the dashboard curve and the capacity plan read the regions table', () => {
