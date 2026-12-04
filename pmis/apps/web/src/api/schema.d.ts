@@ -20929,6 +20929,8 @@ export interface components {
              * @default false
              */
             create_sites: boolean;
+            /** @description 2773: under the upload policy ask_authorized_uploader, the applier confirms that the locked sites of the file are opened (unlock right checked by the database door). */
+            accept_locked_sites?: boolean;
         };
         MasterImportDiffResolve: {
             /** @enum {string} */
@@ -23822,10 +23824,10 @@ export interface components {
         /** @description 0.15.322. The setting `imports.upload_policy`: what the Master import apply does with incomplete data. 0.15.1410 adds `valid_rows_only`. */
         ImportsUploadPolicy: {
             /** @enum {string} */
-            policy: "enforce" | "accept_incomplete" | "valid_rows_only";
+            policy: "enforce" | "accept_incomplete" | "valid_rows_only" | "ask_authorized_uploader";
             /** @enum {string} */
             default_policy: "enforce";
-            policies: ("enforce" | "accept_incomplete" | "valid_rows_only")[];
+            policies: ("enforce" | "accept_incomplete" | "valid_rows_only" | "ask_authorized_uploader")[];
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;

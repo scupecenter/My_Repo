@@ -37,7 +37,7 @@ describe('Settings, Imports: the upload policy setting', () => {
     const plain: Actor = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
     const rp = await plain.api.call('get', '/settings/imports/upload-policy');
     expect(rp.status).toBe(200);
-    expect(rp.body).toMatchObject({ policy: 'enforce', default_policy: 'enforce', policies: ['enforce', 'accept_incomplete', 'valid_rows_only'], can_edit: false });
+    expect(rp.body).toMatchObject({ policy: 'enforce', default_policy: 'enforce', policies: ['enforce', 'accept_incomplete', 'valid_rows_only', 'ask_authorized_uploader'], can_edit: false });
     expect((await new Api(app).raw('get', '/settings/imports/upload-policy')).status).toBe(401);
     const cur = await admin.api.call('get', '/settings/imports/upload-policy');
     expect(cur.body).toMatchObject({ policy: 'enforce', can_edit: true });
@@ -152,5 +152,42 @@ describe('The Master import apply reads the upload policy', () => {
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(ex.body as unknown as ExcelJS.Buffer);
     expect(wb.getWorksheet('Skipped rows')).toBeTruthy();
+  });
+});
+
+describe('Upload policy ask_authorized_uploader (2773)', () => {
+  it('can be set (audited); the apply asks before it opens locked sites, then opens them with an audit row; a file without locked sites needs no confirmation', async () => {
+    const admin = await plainAdmin(app, db);
+    const cur = await admin.api.call('get', '/settings/imports/upload-policy');
+    const set = await admin.api.call('put', '/settings/imports/upload-policy', { policy: 'ask_authorized_uploader', reason: 'Ask before opening locked sites' }, { 'If-Match': etag(cur) });
+    expect(set.status, JSON.stringify(set.body)).toBe(200);
+    expect(await policy()).toBe('ask_authorized_uploader');
+    const a = await q<{ after: any }>(db, `SELECT after FROM audit_log WHERE action = 'imports_upload_policy_update' ORDER BY id DESC LIMIT 1`);
+    expect(a[0]!.after).toMatchObject({ policy: 'ask_authorized_uploader' });
+
+    const site = await makeSite(db, R, { prefix: 'UAQ', status: 'not_started' });
+    await makeTask(db, site, 'MS1', 'approved', { actualDate: '2026-01-05' });
+    expect(await locks(site.id)).toBe(true);
+    const up = await uploadMaster(admin.api, await masterFile([{ A: 1, B: site.code, AO: day('2026-02-10') }]));
+    expect(up.status, JSON.stringify(up.body)).toBe(201);
+    const url = `/master-import/runs/${up.body.id}/apply`;
+    const hdr = { 'If-Match': `"${up.body.version}"` };
+    const ask = await admin.api.call('post', url, { mode: 'draft', reason: 'Apply, ask first' }, hdr);
+    expect(ask.status, JSON.stringify(ask.body)).toBe(409);
+    expect(ask.body).toMatchObject({ needs: 'accept_locked_sites', count: 1, locked_sites: [site.code] });
+    expect(await locks(site.id)).toBe(true);
+    const ok = await admin.api.call('post', url, { mode: 'draft', reason: 'Apply, accepted', accept_locked_sites: true }, hdr);
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect(await locks(site.id)).toBe(false);
+    const au = await q<{ reason: string; actor_id: string }>(db, `SELECT reason, actor_id::text AS actor_id FROM audit_log WHERE action = 'site_workflow_locks_set' AND entity_id = $1 ORDER BY id DESC LIMIT 1`, [site.id]);
+    expect(au[0]!.actor_id).toBe(admin.user.id);
+    expect(au[0]!.reason).toContain('Upload policy ask authorized uploader');
+
+    const open = await makeSite(db, R, { prefix: 'UAO', status: 'not_started' });
+    await db.query('UPDATE sites SET workflow_locks = false WHERE id = $1', [open.id]);
+    const up2 = await uploadMaster(admin.api, await masterFile([{ A: 1, B: open.code, AO: day('2026-02-10') }]));
+    expect(up2.status, JSON.stringify(up2.body)).toBe(201);
+    const free = await admin.api.call('post', `/master-import/runs/${up2.body.id}/apply`, { mode: 'draft', reason: 'No locked site' }, { 'If-Match': `"${up2.body.version}"` });
+    expect(free.status, JSON.stringify(free.body)).toBe(200);
   });
 });

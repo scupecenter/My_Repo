@@ -75,9 +75,9 @@ export function useUploadLegacyMaster() {
 export function useApplyRun() {
   const qc = useQueryClient();
   // 0.15.73 (owner request 2026-11-25): create_sites creates the sites of the file that are not in GSDN Workspace first
-  return useMutation<MasterImportRun & { outcome?: MasterImportOutcome }, ApiError, { run: MasterImportRun; mode: 'submit' | 'draft'; reason: string; historical_load?: { reason: string; approve_directly?: boolean; registers?: boolean; reapply?: boolean }; create_sites?: boolean }>({
-    mutationFn: ({ run, mode, reason, historical_load, create_sites }) => api.post(`/master-import/runs/${run.id}/apply`,
-      { version: run.version, body: { mode, reason, ...(historical_load ? { historical_load } : {}), ...(create_sites ? { create_sites: true } : {}) } }),
+  return useMutation<MasterImportRun & { outcome?: MasterImportOutcome }, ApiError, { run: MasterImportRun; mode: 'submit' | 'draft'; reason: string; historical_load?: { reason: string; approve_directly?: boolean; registers?: boolean; reapply?: boolean }; create_sites?: boolean; accept_locked_sites?: boolean }>({
+    mutationFn: ({ run, mode, reason, historical_load, create_sites, accept_locked_sites }) => api.post(`/master-import/runs/${run.id}/apply`,
+      { version: run.version, body: { mode, reason, ...(historical_load ? { historical_load } : {}), ...(create_sites ? { create_sites: true } : {}), ...(accept_locked_sites ? { accept_locked_sites: true } : {}) } }),
     onSuccess: (r) => { qc.setQueryData(['master-run', r.id], r); void qc.invalidateQueries({ queryKey: ['master-runs'] }); void qc.invalidateQueries({ queryKey: ['import-batches'] }); },
   });
 }

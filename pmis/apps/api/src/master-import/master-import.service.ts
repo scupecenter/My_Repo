@@ -50,6 +50,8 @@ const applyBody = z.object({
   // 0155 (owner request 2026-11-25, Q350): create the sites of the file that are not in GSDN Workspace first (a System Admin, or the holder of both L1 and L2 of
   // the Matrix row site_creation), then enter their task dates and register rows
   create_sites: z.boolean().optional(),
+  // 2773 (upload policy ask_authorized_uploader): the applier confirms that the locked sites of the file are opened; without it the apply answers 409 and lists them
+  accept_locked_sites: z.boolean().optional(),
 }).strict().superRefine((b, ctx) => {
   if (b.historical_load?.approve_directly && b.mode !== 'submit') {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['mode'], message: 'Approving directly is for the submit mode of the historical load.' });
@@ -92,11 +94,11 @@ export class MasterImportService {
     private readonly locks: SiteLocksService,
   ) {}
 
-  /** The upload policy in force (imports.upload_policy, migrations 0492 and 1410): enforce, accept_incomplete or valid_rows_only; anything else reads as enforce. */
-  private async uploadPolicy(): Promise<'enforce' | 'accept_incomplete' | 'valid_rows_only'> {
+  /** The upload policy in force (imports.upload_policy, migrations 0492 and 1410): enforce, accept_incomplete, valid_rows_only or ask_authorized_uploader (2773); anything else reads as enforce. */
+  private async uploadPolicy(): Promise<'enforce' | 'accept_incomplete' | 'valid_rows_only' | 'ask_authorized_uploader'> {
     const r = await this.db.tx.$queryRaw<{ p: string }[]>(Prisma.sql`SELECT imports_upload_policy_json() ->> 'policy' AS p`);
     const p = r[0]?.p;
-    return p === 'accept_incomplete' || p === 'valid_rows_only' ? p : 'enforce';
+    return p === 'accept_incomplete' || p === 'valid_rows_only' || p === 'ask_authorized_uploader' ? p : 'enforce';
   }
 
   private async canUse(): Promise<boolean> {
@@ -396,6 +398,30 @@ export class MasterImportService {
     // a lock is flagged. The historical load opens its sites itself. The sites a create_sites apply creates are not in the file yet and keep their locks.
     if (!body.historical_load && (await this.uploadPolicy()) === 'accept_incomplete') {
       await this.locks.openRunSites(auth, id, `Upload policy accept incomplete, Master import run ${id}: ${body.reason}`.slice(0, 2000));
+    }
+    // 2773: the upload policy ask_authorized_uploader. The apply does not open locked sites by itself and does not refuse the file: it asks. Without
+    // accept_locked_sites it answers 409 (extra.needs = accept_locked_sites) with the locked sites of the file; with it, the sites are opened through the same
+    // door as accept_incomplete (the unlock right of each region, the reason, the step-up, an audit row per site). A caller without the unlock right gets 403 from
+    // that door and is told to ask an authorized uploader. No new right, role or key.
+    if (!body.historical_load && (await this.uploadPolicy()) === 'ask_authorized_uploader') {
+      const locked = await this.db.tx.$queryRaw<{ site_code: string }[]>(Prisma.sql`
+        SELECT DISTINCT s.site_code FROM master_reconciliation_rows r JOIN sites s ON s.id = r.site_id WHERE r.run_id = ${id}::uuid AND s.workflow_locks ORDER BY s.site_code LIMIT 200`);
+      if (locked.length > 0) {
+        if (!body.accept_locked_sites) {
+          throw new ProblemException(409, 'invalid_transition', {
+            detail: 'This file has sites whose sequencing locks are on. An authorized uploader (the holder of the unlock right) can accept the upload, which opens them. Confirm to continue.',
+            extra: { run_id: id, needs: 'accept_locked_sites', locked_sites: locked.map((l) => l.site_code), count: locked.length },
+          });
+        }
+        try {
+          await this.locks.openRunSites(auth, id, `Upload policy ask authorized uploader, accepted by the applier, Master import run ${id}: ${body.reason}`.slice(0, 2000));
+        } catch (e) {
+          if (e instanceof ProblemException && e.getStatus() === 403) {
+            throw problems.forbidden('action_forbidden', 'Only an authorized uploader (the unlock right of the site regions) can accept this upload. Ask one to apply this file.');
+          }
+          throw e;
+        }
+      }
     }
     const stepOk = Boolean(await this.stepUp.validUntil(auth));
     const hl = body.historical_load;

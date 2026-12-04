@@ -22,7 +22,8 @@ describe('Settings, Imports: the upload policy', () => {
     expect(await screen.findByTestId('page-upload-policy')).toHaveTextContent('Upload policy');
     expect(screen.getByTestId('upload-policy-enforce')).toBeChecked();
     expect(screen.getByTestId('upload-policy-accept_incomplete')).not.toBeChecked();
-    expect(screen.getAllByRole('radio')).toHaveLength(3);
+    expect(screen.getAllByRole('radio')).toHaveLength(4);
+    expect(screen.getByTestId('upload-policy-ask_authorized_uploader')).not.toBeChecked();
     expect(screen.getByTestId('upload-policy-valid_rows_only')).not.toBeChecked();
     expect(screen.getByTestId('upload-policy-current')).toHaveTextContent('Enforce the sequence');
     expect(screen.getByTestId('upload-policy-save')).toBeDisabled();
@@ -35,6 +36,18 @@ describe('Settings, Imports: the upload policy', () => {
     await u.click(screen.getByTestId('upload-policy-dialog-submit'));
     await waitFor(() => expect(screen.getByTestId('upload-policy-current')).toHaveTextContent('Accept incomplete data'));
     expect(screen.getByTestId('upload-policy-accept_incomplete')).toBeChecked();
+  }, 30_000);
+
+  it('a System Admin can choose Ask an authorized uploader and save it with a reason', async () => {
+    await signIn('pm');
+    open();
+    const u = userEvent.setup();
+    await screen.findByTestId('page-upload-policy');
+    await u.click(screen.getByTestId('upload-policy-ask_authorized_uploader'));
+    await u.click(screen.getByTestId('upload-policy-save'));
+    await u.type(screen.getByTestId('upload-policy-dialog-reason'), 'Ask before opening locked sites');
+    await u.click(screen.getByTestId('upload-policy-dialog-submit'));
+    await waitFor(() => expect(screen.getByTestId('upload-policy-current')).toHaveTextContent('Ask an authorized uploader'));
   }, 30_000);
 
   it('another user sees the policy read-only; in Arabic the labels are translated', async () => {
