@@ -10,7 +10,7 @@ export interface GridColumn { id: string; label: string }
  * sticky header and first column. It reads the same records as the Vertical list, so it adds no store and no request; a click or Enter opens
  * the record drawer like the list does. A cell that canEdit takes an inline editor on click (the save goes through the record update).
  */
-export function RegisterGrid({ columns, rows, cell, onOpen, canEdit, editing, onStartEdit, renderEditor, testid = 'register-grid' }: {
+export function RegisterGrid({ columns, rows, cell, onOpen, canEdit, editing, onStartEdit, renderEditor, footer, testid = 'register-grid' }: {
   columns: GridColumn[];
   rows: RegisterRecord[];
   cell: (columnId: string, r: RegisterRecord) => ReactNode;
@@ -20,6 +20,8 @@ export function RegisterGrid({ columns, rows, cell, onOpen, canEdit, editing, on
   editing?: { id: string; col: string } | null;
   onStartEdit?: (id: string, col: string) => void;
   renderEditor?: (columnId: string, r: RegisterRecord) => ReactNode;
+  /** Optional rows at the foot of the table (the add row). */
+  footer?: ReactNode;
   testid?: string;
 }) {
   const { t } = useTranslation();
@@ -55,6 +57,7 @@ export function RegisterGrid({ columns, rows, cell, onOpen, canEdit, editing, on
             </tr>
           ))}
         </tbody>
+        {footer && <tfoot className="sticky bottom-0 bg-card">{footer}</tfoot>}
       </table>
     </div>
   );

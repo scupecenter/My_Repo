@@ -32,6 +32,7 @@ export const UI_FEATURES_SEED: UiFeatures = {
   field_hints: { enabled: true, items: {} },
   board_add: { enabled: true },
   similar_warning: { enabled: true, min_chars: 4 },
+  grid_add_row: { enabled: true },
   unsaved_guard: { enabled: true, settings: true, dialogs: true, drawers: true, inline: true, composers: true, navigation: true },
   my_day: { enabled: true, change_days: 3 },
   field_first: { tab_bar: false, pull_refresh: false, one_hand: false },
