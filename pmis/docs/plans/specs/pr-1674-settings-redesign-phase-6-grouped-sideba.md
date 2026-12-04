@@ -1,0 +1,356 @@
+# Settings redesign phase 6: grouped sidebar, start page, save bar (rebuild of #1394)
+
+Spec note for PR #1674, extracted from the diff against its base branch (`sr/phase5-undo`). It states what the PR contains and adds no scope.
+
+## Covering spec
+No separate spec document covers this slice; this note is its spec.
+
+## Summary
+- Title: Settings redesign phase 6: grouped sidebar, start page, save bar (rebuild of #1394)
+- Base branch: `sr/phase5-undo`
+- Size: 550 files changed, 21825 insertions(+), 32939 deletions(-)
+- Class: Behavior-changing: touches apps/api, apps/web, contracts, db
+- Migration: 1074_dash_compare_all.sql, 1075_dash_keyboard.sql, 1076_dash_print.sql, 1077_request_gate.sql, 1093_scope_flags.sql, 1097_notify_pipeline.sql, 1098_import_batch_undo.sql, 1130_contract_boq_register.sql, 1180_company_score_custom.sql, 1181_company_score_history.sql, 1219_dash_tab_activities.sql, 1234_dash_hub_cards.sql, 1350_warehouse_serials_item_idx.sql, 1360_dash_overview_perf.sql, 1365_dash_default_widths.sql, 1366_warranty_default_months.sql, 1367_warehouse_item_expiry.sql, 1368_alert_auto_snag.sql, 1369_fold_register_triggers.sql, 1446_label_task_document.sql, 1477_link_conflict_alert.sql, 1478_rule_dry_run.sql, 672_budget_cost.sql, 771_register_link_fills.sql, 775_prefill_from_last.sql, 816_finance_hub_outstanding.sql, 861_weekly_pack.sql, 890_api_tokens.sql, 893_security_settings_role_access.sql, 899_access_transparency.sql, 956_register_scan_column.sql, 958_dash_pipeline_merge.sql, app_grants.sql
+- Contract (`contracts/openapi.yaml`): changed
+- Strings: en and ar changed
+
+## API routes added or changed
+- POST /reports/company-score/freeze (`apps/api/src/contractors/company-score.controller.ts`)
+- GET /reports/company-score/history (`apps/api/src/contractors/company-score.controller.ts`)
+- GET /companies/:party_id/score/history (`apps/api/src/contractors/company-score.controller.ts`)
+- GET /settings/company-score/custom-factors (`apps/api/src/contractors/company-score.controller.ts`)
+- PUT /settings/company-score/custom-factors (`apps/api/src/contractors/company-score.controller.ts`)
+- GET / (`apps/api/src/dashboard/dashboard-tab-activities.controller.ts`)
+- PUT / (`apps/api/src/dashboard/dashboard-tab-activities.controller.ts`)
+- GET /settings/warranty-default-months (`apps/api/src/dashboard/warranty-default-months.controller.ts`)
+- PUT /settings/warranty-default-months (`apps/api/src/dashboard/warranty-default-months.controller.ts`)
+- GET /warranty-dlp/default-months (`apps/api/src/dashboard/warranty-default-months.controller.ts`)
+- GET /finance-hub/budget (`apps/api/src/finance-hub/finance-budget.controller.ts`)
+- GET /settings/finance-budgets (`apps/api/src/finance-hub/finance-budget.controller.ts`)
+- PUT /settings/finance-budgets (`apps/api/src/finance-hub/finance-budget.controller.ts`)
+- GET /outstanding (`apps/api/src/finance-hub/finance-hub.controller.ts`)
+- GET /job-registry (`apps/api/src/jobs/job-registry.controller.ts`)
+- PUT /job-registry (`apps/api/src/jobs/job-registry.controller.ts`)
+- GET /registry (`apps/api/src/jobs/job-registry.controller.ts`)
+- GET /settings/link-fills (`apps/api/src/registers/link-fills.controller.ts`)
+- PUT /settings/link-fills (`apps/api/src/registers/link-fills.controller.ts`)
+- PUT /:key/fields/:code/prefill-from-last (`apps/api/src/registers/register-columns.controller.ts`)
+- GET /scope-flags (`apps/api/src/scenario/scenario.controller.ts`)
+- PUT /scope-flags (`apps/api/src/scenario/scenario.controller.ts`)
+- GET /settings/access-explanation (`apps/api/src/security/access-transparency.controller.ts`)
+- GET /settings/access-review (`apps/api/src/security/access-transparency.controller.ts`)
+- GET /settings/view-log-settings (`apps/api/src/security/access-transparency.controller.ts`)
+- PUT /settings/view-log-settings (`apps/api/src/security/access-transparency.controller.ts`)
+- GET /settings/view-log (`apps/api/src/security/access-transparency.controller.ts`)
+- GET /settings/api-tokens (`apps/api/src/security/api-tokens.controller.ts`)
+- PUT /settings/api-tokens (`apps/api/src/security/api-tokens.controller.ts`)
+- GET /me/api-tokens (`apps/api/src/security/api-tokens.controller.ts`)
+- POST /me/api-tokens (`apps/api/src/security/api-tokens.controller.ts`)
+- POST /me/api-tokens/:id/revoke (`apps/api/src/security/api-tokens.controller.ts`)
+- GET /security-pages-access (`apps/api/src/security/security-pages.controller.ts`)
+- GET /security-role-access (`apps/api/src/security/security-pages.controller.ts`)
+- PUT /security-role-access (`apps/api/src/security/security-pages.controller.ts`)
+- GET /:id/dry-run (`apps/api/src/settings/alert-rules.controller.ts`)
+- GET /:id/log (`apps/api/src/settings/alert-rules.controller.ts`)
+- GET /:siteId/weekly-status-draft (`apps/api/src/status-updates/weekly-draft.controller.ts`)
+- POST /:id/undo (`apps/api/src/templates/templates.controller.ts`)
+
+## Contract paths added
+- /finance-hub/budget
+- /finance-hub/outstanding
+- /settings/link-fills
+- /settings/alert-rules/{id}/dry-run
+- /settings/alert-rules/{id}/log
+- /settings/scope-flags
+- /reports/company-score/freeze
+- /reports/company-score/history
+- /companies/{party_id}/score/history
+- /settings/finance-budgets
+- /settings/company-score/custom-factors
+- /settings/access-explanation
+- /settings/access-review
+- /settings/view-log-settings
+- /settings/view-log
+- /settings/security-pages-access
+- /settings/security-role-access
+- /settings/dashboard/tab-activities
+- /settings/warranty-default-months
+- /warranty-dlp/default-months
+- /registers/{register_key}/fields/{code}/prefill-from-last
+- /settings/job-registry
+- /settings/registry
+- /sites/{site_id}/weekly-status-draft
+- /settings/api-tokens
+- /me/api-tokens
+- /me/api-tokens/{token_id}/revoke
+
+## Schema models added
+- none
+
+## Settings keys referenced
+- app.region_ids
+- security.settings_roles
+- ui.guard_settings
+- common.edit
+- common.save
+- settings.audited
+- issues.risk_entity_id
+- invoices.advance_id
+- accex.title
+- accex.note
+- accex.user
+- accex.pick_user
+- accex.module
+- accex.pick_module
+- accex.action
+- accex.run
+- accex.allowed
+- accex.denied
+- accex.no_sources
+- accex.src_admin
+- accex.src_assignment
+- accex.src_regions
+- accex.all_regions
+- accex.src_delegation
+- accrev.title
+- accrev.note
+- accrev.module
+- accrev.pick_module
+- accrev.empty
+- accrev.col_user
+- and 139 more
+
+## Strings added (key names)
+- en (299): widget_outstanding, procurement, access, title, note, empty, planned, add_site, add_party, budget_title, budget_hint, budget_for, budget_planned, budget_actual, budget_paid, budget_variance, budget_used, budget_scope_site, budget_scope_party, budget_note, out_title, out_empty, out_no_custodian, out_count, contract_boq
+- ar (299): widget_outstanding, procurement, access, title, note, empty, planned, add_site, add_party, budget_title, budget_hint, budget_for, budget_planned, budget_actual, budget_paid, budget_variance, budget_used, budget_scope_site, budget_scope_party, budget_note, out_title, out_empty, out_no_custodian, out_count, contract_boq
+
+## Tests added
+- validates link_conflict params like link_orphans and counts conflicts per declared link (`apps/api/test/alert-rules-api.test.ts`)
+- result_failed auto_snag (1368, FINAL-T4 part 2) (`apps/api/test/alert-rules.test.ts`)
+- checks the auto_snag param, and raises one snag per record only when it is switched on, as the System actor, audited with the reason (`apps/api/test/alert-rules.test.ts`)
+- the route list (`apps/api/test/api-tokens.test.ts`)
+- lets a token read the routes of its scopes and nothing else (`apps/api/test/api-tokens.test.ts`)
+- the setting (`apps/api/test/api-tokens.test.ts`)
+- is off by default; only a System Admin reads or changes it (`apps/api/test/api-tokens.test.ts`)
+- needs a reason, a version and valid limits, and records before and after (`apps/api/test/api-tokens.test.ts`)
+- making and using a token (`apps/api/test/api-tokens.test.ts`)
+- shows the secret once, stores only its hash, and reads as its owner on its scopes (`apps/api/test/api-tokens.test.ts`)
+- needs a reason, a step-up, valid scopes and an end date within max_days, and counts the tokens of one person (`apps/api/test/api-tokens.test.ts`)
+- ending a token (`apps/api/test/api-tokens.test.ts`)
+- lets the owner or a System Admin revoke at once; nobody else; the token stops working (`apps/api/test/api-tokens.test.ts`)
+- stops working at the end date, when the switch is turned off, and when the owner is suspended (`apps/api/test/api-tokens.test.ts`)
+- keeps the table closed to direct writes (`apps/api/test/api-tokens.test.ts`)
+- dry run: shows what a rule would send and leaves nothing behind (no journal row, no notification) (`apps/api/test/automation-centre.test.ts`)
+- dry run and log are for System Admins only (`apps/api/test/automation-centre.test.ts`)
+- engine, custom factors (`apps/api/test/company-score-custom.test.ts`)
+- good scores 100, bad scores 0, linear between, in either direction (`apps/api/test/company-score-custom.test.ts`)
+- a measure below the least sample has no value, and the factor is left out (`apps/api/test/company-score-custom.test.ts`)
+- custom weights are taken from the built-in factors in proportion, and the used weights still add up to 100 (`apps/api/test/company-score-custom.test.ts`)
+- a factor that is off, or for another company type, does not apply (`apps/api/test/company-score-custom.test.ts`)
+- custom factors API (`apps/api/test/company-score-custom.test.ts`)
+- a caller without the contractors view is refused (`apps/api/test/company-score-custom.test.ts`)
+- validates the list, needs a reason and If-Match, is audited, and shows in the score (`apps/api/test/company-score-custom.test.ts`)
+- history helpers (`apps/api/test/company-score-history.test.ts`)
+- the trend is the change against the month before, newest first (`apps/api/test/company-score-history.test.ts`)
+- flat, and none when a month has no total (`apps/api/test/company-score-history.test.ts`)
+- monthStart accepts only YYYY-MM (`apps/api/test/company-score-history.test.ts`)
+- company score history API (`apps/api/test/company-score-history.test.ts`)
+- a caller without the contractors view is refused (`apps/api/test/company-score-history.test.ts`)
+- freeze needs a reason and a valid month, writes once per company and month, and the rows cannot change (`apps/api/test/company-score-history.test.ts`)
+- contract_boq register (`apps/api/test/contract-boq.test.ts`)
+- is listed with two levels, its fields and the template (`apps/api/test/contract-boq.test.ts`)
+- seeds no matrix holder and is a part of the data reset (`apps/api/test/contract-boq.test.ts`)
+- DB-R default widths and headings (contract 0.15.1365) (`apps/api/test/dash-default-widths.test.ts`)
+- stores and returns half and sections, refuses unknown cards, repeats and bad headings, and a tab without them reads as before (`apps/api/test/dash-default-widths.test.ts`)
+- dashboard catalogue: hub tiles (1235) (`apps/api/test/dashboard-hub-cards.test.ts`)
+- lists the card once, before regions, and keeps the others (`apps/api/test/dashboard-hub-cards.test.ts`)
+- tab project status (`apps/api/test/dashboard-tab-activities.rules.test.ts`)
+- and 209 more
+
+## Files
+Code:
+- `HANDOVER.md`
+- `apps/api/package-lock.json`
+- `apps/api/prisma/migrations/0673_budget_cost/migration.sql`
+- `apps/api/prisma/migrations/0772_register_link_fills/migration.sql`
+- `apps/api/prisma/migrations/0776_prefill_from_last/migration.sql`
+- `apps/api/prisma/migrations/0816_finance_hub_outstanding/migration.sql`
+- `apps/api/prisma/migrations/0861_weekly_pack/migration.sql`
+- `apps/api/prisma/migrations/0890_api_tokens/migration.sql`
+- `apps/api/prisma/migrations/0893_security_settings_role_access/migration.sql`
+- `apps/api/prisma/migrations/0899_access_transparency/migration.sql`
+- `apps/api/prisma/migrations/0957_register_scan_column/migration.sql`
+- `apps/api/prisma/migrations/0959_dash_pipeline_merge/migration.sql`
+- `apps/api/prisma/migrations/1074_dash_compare_all/migration.sql`
+- `apps/api/prisma/migrations/1075_dash_keyboard/migration.sql`
+- `apps/api/prisma/migrations/1076_dash_print/migration.sql`
+- `apps/api/prisma/migrations/1077_request_gate/migration.sql`
+- `apps/api/prisma/migrations/1093_scope_flags_settings/migration.sql`
+- `apps/api/prisma/migrations/1097_notify_pipeline/migration.sql`
+- `apps/api/prisma/migrations/1098_import_batch_undo/migration.sql`
+- `apps/api/prisma/migrations/1130_contract_boq_register/migration.sql`
+- `apps/api/prisma/migrations/1180_company_score_custom/migration.sql`
+- `apps/api/prisma/migrations/1181_company_score_history/migration.sql`
+- `apps/api/prisma/migrations/1220_dash_tab_activities/migration.sql`
+- `apps/api/prisma/migrations/1235_dash_hub_cards/migration.sql`
+- `apps/api/prisma/migrations/1350_warehouse_serials_item_idx/migration.sql`
+- `apps/api/prisma/migrations/1360_dash_overview_perf/migration.sql`
+- `apps/api/prisma/migrations/1365_dash_default_widths/migration.sql`
+- `apps/api/prisma/migrations/1366_warranty_default_months/migration.sql`
+- `apps/api/prisma/migrations/1367_warehouse_item_expiry/migration.sql`
+- `apps/api/prisma/migrations/1368_alert_auto_snag/migration.sql`
+- `apps/api/prisma/migrations/1369_fold_register_triggers/migration.sql`
+- `apps/api/prisma/migrations/1446_label_task_document/migration.sql`
+- `apps/api/prisma/migrations/1477_link_conflict_alert/migration.sql`
+- `apps/api/prisma/migrations/1478_rule_dry_run/migration.sql`
+- `apps/api/prisma/schema.prisma`
+- `apps/api/src/access/access.service.ts`
+- `apps/api/src/app.module.ts`
+- `apps/api/src/auth/api-token-auth.service.ts`
+- `apps/api/src/auth/auth.types.ts`
+- `apps/api/src/auth/session.guard.ts`
+- `apps/api/src/auth/session.service.ts`
+- `apps/api/src/auth/token-routes.ts`
+- `apps/api/src/contractors/company-score.controller.ts`
+- `apps/api/src/contractors/company-score.engine.ts`
+- `apps/api/src/contractors/company-score.history.ts`
+- `apps/api/src/contractors/company-score.service.ts`
+- `apps/api/src/dashboard/dashboard-settings.schema.ts`
+- `apps/api/src/dashboard/dashboard-settings.service.ts`
+- `apps/api/src/dashboard/dashboard-tab-activities.controller.ts`
+- `apps/api/src/dashboard/dashboard-tab-activities.rules.ts`
+- `apps/api/src/dashboard/dashboard-tab-activities.schema.ts`
+- `apps/api/src/dashboard/dashboard-tab-activities.service.ts`
+- `apps/api/src/dashboard/dashboard.service.ts`
+- `apps/api/src/dashboard/warranty-default-months.controller.ts`
+- `apps/api/src/dashboard/warranty-default-months.schema.ts`
+- `apps/api/src/dashboard/warranty-default-months.service.ts`
+- `apps/api/src/documents/documents.controller.ts`
+- `apps/api/src/documents/documents.service.ts`
+- `apps/api/src/documents/zip.service.ts`
+- `apps/api/src/exports/export-schedules.service.ts`
+- and 258 more
+Tests:
+- `apps/api/test/alert-rules-api.test.ts`
+- `apps/api/test/alert-rules.test.ts`
+- `apps/api/test/api-tokens.test.ts`
+- `apps/api/test/automation-centre.test.ts`
+- `apps/api/test/company-score-custom.test.ts`
+- `apps/api/test/company-score-history.test.ts`
+- `apps/api/test/contract-boq.test.ts`
+- `apps/api/test/dash-default-widths.test.ts`
+- `apps/api/test/dashboard-hub-cards.test.ts`
+- `apps/api/test/dashboard-perf.test.ts`
+- `apps/api/test/dashboard-tab-activities.rules.test.ts`
+- `apps/api/test/dashboard-treemap-funnel.test.ts`
+- `apps/api/test/dashboard.test.ts`
+- `apps/api/test/document-library.test.ts`
+- `apps/api/test/documents-zip.test.ts`
+- `apps/api/test/export-schedules.test.ts`
+- `apps/api/test/f20-dashboard-settings.test.ts`
+- `apps/api/test/field-trips.test.ts`
+- `apps/api/test/finance-budget.test.ts`
+- `apps/api/test/finance-hub.test.ts`
+- `apps/api/test/fr8-notify-pipeline.test.ts`
+- `apps/api/test/fr9-import-undo.test.ts`
+- `apps/api/test/installer-migration-glob.test.ts`
+- `apps/api/test/issue-task-map.test.ts`
+- `apps/api/test/labels.test.ts`
+- `apps/api/test/link-fills-apply.test.ts`
+- `apps/api/test/link-fills.test.ts`
+- `apps/api/test/logs-core.test.ts`
+- `apps/api/test/matrix.test.ts`
+- `apps/api/test/nav-layout.test.ts`
+- `apps/api/test/ops-limits.test.ts`
+- `apps/api/test/p4c-procurement-hlc.test.ts`
+- `apps/api/test/perf-rounds.test.ts`
+- `apps/api/test/perf-rounds.ts`
+- `apps/api/test/reg-helpers.ts`
+- `apps/api/test/register-columns.test.ts`
+- `apps/api/test/registers.test.ts`
+- `apps/api/test/report-month.test.ts`
+- `apps/api/test/report-month.ts`
+- `apps/api/test/rls-guard-tool.test.ts`
+- `apps/api/test/scope-flags.test.ts`
+- `apps/api/test/settings-screens-api.test.ts`
+- `apps/api/test/system-user.test.ts`
+- `apps/api/test/trigger-budget.test.ts`
+- `apps/api/test/trigger-fold.test.ts`
+- `apps/api/test/ui-features.test.ts`
+- `apps/api/test/upload-policy.test.ts`
+- `apps/api/test/warehouse-item-expiry.test.ts`
+- `apps/api/test/warranty-default-months.test.ts`
+- `apps/api/test/weekly-draft.test.ts`
+- `apps/web/e2e/dash-compare-all.spec.ts`
+- `apps/web/e2e/dash-keyboard.spec.ts`
+- `apps/web/e2e/dash-print.spec.ts`
+- `apps/web/e2e/visual-gate.spec.ts`
+- `apps/web/src/api/uiFeaturesSeed.test.ts`
+- `apps/web/src/components/RegisterFieldsScan.test.tsx`
+- `apps/web/src/components/cardToolsPrint.test.tsx`
+- `apps/web/src/components/docslotsCapture.test.tsx`
+- `apps/web/src/components/docslotsGenerated.test.tsx`
+- `apps/web/src/components/docslotsOpenReplace.test.tsx`
+- and 45 more
+Docs:
+- `docs/README.md`
+- `docs/adr/0008-file-storage.md`
+- `docs/archive/db-gaps.md`
+- `docs/archive/document-drafts-stages-4-10.xlsx`
+- `docs/changelog-fragments/2026-11-29-contract_boq_register.md`
+- `docs/changelog-fragments/2026-11-29-installer-hardening.md`
+- `docs/changelog-fragments/2026-11-29-rls-guard.md`
+- `docs/changelog-fragments/2026-11-29-scan-column.md`
+- `docs/changelog-fragments/2026-11-30-close-fills-links.md`
+- `docs/changelog-fragments/2026-11-30-dash-hub-cards.md`
+- `docs/changelog-fragments/2026-11-30-dash-skeleton.md`
+- `docs/changelog-fragments/2026-11-30-dash_compare_all.md`
+- `docs/changelog-fragments/2026-11-30-dash_keyboard.md`
+- `docs/changelog-fragments/2026-11-30-dash_print.md`
+- `docs/changelog-fragments/2026-11-30-dashboard-pipeline-merge.md`
+- `docs/changelog-fragments/2026-11-30-dashboard-tab-activities.md`
+- `docs/changelog-fragments/2026-11-30-export-owner-checks.md`
+- `docs/changelog-fragments/2026-11-30-mirror-rule.md`
+- `docs/changelog-fragments/2026-11-30-request-gate.md`
+- `docs/changelog-fragments/2026-11-30-settings-ui-layout.md`
+- `docs/changelog-fragments/2026-11-30-settings-ui-savebar.md`
+- `docs/changelog-fragments/2026-11-30-ux3-design-quality.md`
+- `docs/changelog-fragments/2026-11-30-warehouse-serials-index.md`
+- `docs/changelog-fragments/2026-12-01-alerts-strip-project-status.md`
+- `docs/changelog-fragments/2026-12-01-auto-snag-system-actor.md`
+- `docs/changelog-fragments/2026-12-01-checks-folder.md`
+- `docs/changelog-fragments/2026-12-01-dash-compare-places-spec.md`
+- `docs/changelog-fragments/2026-12-01-dash-default-widths.md`
+- `docs/changelog-fragments/2026-12-01-dash-overview-partial-credit-once.md`
+- `docs/changelog-fragments/2026-12-01-dashboard-flow-style.md`
+- `docs/changelog-fragments/2026-12-01-docs-archive.md`
+- `docs/changelog-fragments/2026-12-01-field-outbox-general.md`
+- `docs/changelog-fragments/2026-12-01-labels-tasks-documents.md`
+- `docs/changelog-fragments/2026-12-01-register-trigger-fold.md`
+- `docs/changelog-fragments/2026-12-01-sla-scroll-focus.md`
+- `docs/changelog-fragments/2026-12-01-warehouse-item-expiry.md`
+- `docs/changelog-fragments/2026-12-01-warranty-default-months.md`
+- `docs/customer/README.md`
+- `docs/customer/automation-centre.md`
+- `docs/customer/dash_compare_all.md`
+- `docs/customer/dash_keyboard.md`
+- `docs/customer/dash_print.md`
+- `docs/ops/contract-boq.md`
+- `docs/ops/data-reset.md`
+- `docs/ops/host-hardening.md`
+- `docs/ops/licenses.md`
+- `docs/ops/trigger-budget.json`
+- `docs/ops/trigger-load.md`
+- `docs/reference/GSDN_Workspace_Blueprint_v1.1.html`
+- `docs/reference/relations-map.md`
+- `docs/reference/settings-ui-coverage.md`
+- `docs/spec/access-transparency.md`
+- `docs/spec/alerts-strip-project-status.md`
+- `docs/spec/client-readonly-portal.md`
+- `docs/spec/dashboard-activity-calendar.md`
+- `docs/spec/dashboard-compare-all-places.md`
+- `docs/spec/dashboard-default-widths.md`
+- `docs/spec/dashboard-flow-followup.md`
+- `docs/spec/dashboard-hub-cards.md`
+- `docs/spec/dashboard-overview-perf.md`
+- and 32 more
