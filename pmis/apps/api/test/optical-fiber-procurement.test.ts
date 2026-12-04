@@ -209,7 +209,7 @@ describe('C3 closes from the approved Optical fiber request on the Optical fiber
     expect(c3).toMatchObject({ state: 'approved', actual_date: '2026-01-12', sla_start_date: '2026-01-05', sla_end_date: '2026-01-12' });
     const wd = await q<{ n: number }>(db, `SELECT cal_workdays_between(DATE '2026-01-05', DATE '2026-01-12', r.calendar_id) AS n FROM sla_rules r WHERE r.id = $1`, [c3.sla_rule_id]);
     expect(c3.sla_elapsed_wd).toBe(wd[0]!.n);
-    expect((await q<{ s: string }>(db, `SELECT start_ref AS s FROM sla_rules WHERE id = $1`, [c3.sla_rule_id]))[0]!.s).toBe('PR:Optical fiber');
+    expect((await q<{ s: string }>(db, `SELECT start_ref AS s FROM sla_rules WHERE id = $1`, [c3.sla_rule_id]))[0]!.s).toBe('PR:OPTICAL_FIBER');
     // C4 opened with C3 (its predecessor)
     expect((await taskRow(db, optical_fiber.site, 'C4')).state).toBe('open');
   });
