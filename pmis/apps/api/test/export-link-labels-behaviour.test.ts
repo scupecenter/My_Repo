@@ -35,7 +35,7 @@ describe('export link labels against the database (4331)', () => {
     const w = await db.query(`SELECT export_link_defs('warehouse') AS j`);
     expect(w.rows[0].j).toEqual([{ field: 'procurement_order_id', target_register: 'procurement' }]);
     const f = await db.query(`SELECT export_link_defs('financial_advances') AS j`);
-    expect((f.rows[0].j as { field: string }[]).map((x) => x.field)).toEqual(['procurement_record_id', 'advance_id']);
+    expect((f.rows[0].j as { field: string }[]).map((x) => x.field)).toEqual(['procurement_record_id', 'advance_id', 'parent_advance_id']);
     expect((await db.query(`SELECT export_link_defs('no_such_register') AS j`)).rows[0].j).toEqual([]);
     await db.query('ROLLBACK');
   });
@@ -59,7 +59,8 @@ describe('export link labels against the database (4331)', () => {
     const one = await insert('procurement', site.id, 'approved', { pr_no: `${PREFIX}-PR2` });
     const blank = await insert('procurement', site.id, 'approved', { order_status: 'Active' });
     const m = (await map([both.rows[0].entity_id, one.rows[0].entity_id, blank.rows[0].entity_id])).rows[0].m as Record<string, string>;
-    expect(m[both.rows[0].entity_id]).toBe(`${PREFIX}-PO1 · ${PREFIX}-PR1`);
+    // the catalogue (0410) declares the label as the first filled of po_wo_no|pr_no, then the external party
+    expect(m[both.rows[0].entity_id]).toBe(`${PREFIX}-PO1`);
     expect(m[one.rows[0].entity_id]).toBe(`${PREFIX}-PR2`);
     // no label field filled: the short id, as the pickers fall back
     expect(m[blank.rows[0].entity_id]).toBe((blank.rows[0].entity_id as string).slice(0, 8));
@@ -78,7 +79,7 @@ describe('export link labels against the database (4331)', () => {
       [entityId, no, site.id, REGION, current, adminId, JSON.stringify({ po_wo_no: po })]);
     const v1 = await v(1, false, `${PREFIX}-OLD`);
     const v2 = await v(2, true, `${PREFIX}-NEW`);
-    const m = (await map([v1.rows[0].id])).rows[0].m as Record<string, string>;
+    const m = (await map([v1.rows[0].id, v2.rows[0].id])).rows[0].m as Record<string, string>;
     expect(m[v1.rows[0].id]).toBe(`${PREFIX}-NEW`);
     expect(m[v2.rows[0].id]).toBe(`${PREFIX}-NEW`);
     await db.query('ROLLBACK');

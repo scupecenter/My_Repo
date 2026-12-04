@@ -31,7 +31,11 @@ BEGIN
   RETURN (SELECT coalesce(jsonb_object_agg(z.id, z.label), '{}'::jsonb) FROM (
     SELECT i.id::text AS id, coalesce(public.register_link_label(x, lf), left(i.id::text, 8)) AS label
       FROM unnest(p_ids) i(id)
-      JOIN LATERAL (SELECT * FROM public.register_records r WHERE r.register_key = d.target_register AND (r.entity_id = i.id OR r.id = i.id)
+      JOIN LATERAL (SELECT r.* FROM public.register_records r
+                    WHERE r.register_key = d.target_register
+                      AND r.entity_id = (SELECT e.entity_id FROM public.register_records e
+                                         WHERE e.register_key = d.target_register AND (e.entity_id = i.id OR e.id = i.id)
+                                         ORDER BY e.is_current DESC, e.version_no DESC LIMIT 1)
                     ORDER BY r.is_current DESC, r.version_no DESC LIMIT 1) x ON true
      WHERE x.state <> 'voided' AND public.app_region_read(x.is_global, x.region_id)
        AND (tregs IS NULL OR x.is_global OR x.region_id = ANY (tregs))) z);
