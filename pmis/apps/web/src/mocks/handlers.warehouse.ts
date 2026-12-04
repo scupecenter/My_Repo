@@ -215,7 +215,7 @@ export const warehouseHandlers = [
     // 1497 + 0.15.2783: the demo valuation — ANT-900 costed in USD, CBL-FEED in the base currency; RRU-3 has no costed receipt. Currencies are never mixed.
     const COSTS: Record<string, { avg: number; cur: string }> = { 'ANT-900': { avg: 250, cur: 'USD' }, 'CBL-FEED': { avg: 1.5, cur: 'LYD' } };
     const items = rows.map((s) => {
-      const c = COSTS[s.item_code];
+      const c = COSTS[s.item_code ?? ''];
       return { ...s, avg_unit_cost: c?.avg ?? null, stock_value: c ? s.on_hand * c.avg : null, value_currency: c?.cur ?? 'LYD' };
     });
     const byCur = new Map<string, number>();

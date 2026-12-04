@@ -24080,6 +24080,8 @@ export interface components {
             label_ar?: string | null;
             /** @enum {string} */
             type: "text" | "number" | "date" | "list" | "multi_list" | "yes_no" | "user" | "external_party" | "file" | "multi_user" | "multi_site" | "child_list" | "warehouse_item";
+            /** @description 0.15.956. A number column with the format `currency`: its currency code, a label for screens and exports (nothing is converted). Absent for other columns. */
+            currency?: string;
             /** @description A `scan` column (0.15.957): the form shows the scan button next to the text input. */
             scan?: boolean;
             /** @description Locked for every record of the register (0.15.22): read-only except for a System Admin. Set by the column lock routes. */
