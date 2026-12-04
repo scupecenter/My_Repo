@@ -4,6 +4,7 @@ import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
 import { AgingRow } from "./dashboardOps";
 import { NoAccess } from "./dashboardNoAccess";
+import { StatusChip } from '@/components/ui';
 
 type Ops = DashboardOps | undefined;
 type Changes = NonNullable<Ops>["changes_meetings"];
@@ -50,13 +51,13 @@ export function OpsChangesCard({ ops }: { ops: Ops }) {
           ) : (
             <div>
               <div className="mb-3 flex flex-wrap gap-2 text-sm">
-                <span className="chip border border-line" data-testid="dash-changes-pending">
+                <StatusChip tone="plain" data-testid="dash-changes-pending">
                   {t("dash.ops.changes_pending")}{" "}
                   <b className={`ms-1 tnum ${(c.changes.pending ?? 0) > 0 ? "text-waitInk" : ""}`}>{c.changes.pending ?? 0}</b>
-                </span>
-                <span className="chip border border-line" data-testid="dash-changes-approved">
+                </StatusChip>
+                <StatusChip tone="plain" data-testid="dash-changes-approved">
                   {t("dash.ops.changes_approved")} <b className="ms-1 tnum">{c.changes.approved_not_applied ?? 0}</b>
-                </span>
+                </StatusChip>
               </div>
               {c.changes.pending_aging && (
                 <div className="mb-3">
@@ -80,17 +81,17 @@ export function OpsChangesCard({ ops }: { ops: Ops }) {
           ) : (
             <div>
               <div className="mb-3 flex flex-wrap gap-2 text-sm">
-                <span className="chip border border-line" data-testid="dash-actions-open">
+                <StatusChip tone="plain" data-testid="dash-actions-open">
                   {t("dash.ops.actions_open")} <b className="ms-1 tnum">{c.actions.open ?? 0}</b>
-                </span>
-                <span className="chip border border-line" data-testid="dash-actions-overdue">
+                </StatusChip>
+                <StatusChip tone="plain" data-testid="dash-actions-overdue">
                   {t("dash.ops.actions_overdue")}{" "}
                   <b className={`ms-1 tnum ${(c.actions.overdue ?? 0) > 0 ? "text-waitInk" : ""}`}>{c.actions.overdue ?? 0}</b>
-                </span>
+                </StatusChip>
                 {(c.actions.no_due_date ?? 0) > 0 && (
-                  <span className="chip border border-line" data-testid="dash-actions-nodue">
+                  <StatusChip tone="plain" data-testid="dash-actions-nodue">
                     {t("dash.ops.actions_no_due")} <b className="ms-1 tnum">{c.actions.no_due_date}</b>
-                  </span>
+                  </StatusChip>
                 )}
               </div>
               {c.actions.overdue_aging && (

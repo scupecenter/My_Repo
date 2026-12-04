@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
 import { NoAccess } from "./dashboardNoAccess";
+import { StatusChip } from '@/components/ui';
 
 type Ops = DashboardOps | undefined;
 type Scorecard = NonNullable<NonNullable<Ops>["contractor_scorecard"]>;
@@ -50,9 +51,9 @@ export function OpsScorecardCard({ ops }: { ops: Ops }) {
       ) : (
         <div data-testid="dash-scorecard">
           <div className="mb-3 flex flex-wrap gap-2 text-sm">
-            <span className="chip border border-line" data-testid="dash-scorecard-parties">
+            <StatusChip tone="plain" data-testid="dash-scorecard-parties">
               {t("dash.ops.scorecard_parties")} <b className="ms-1 tnum">{s.parties ?? 0}</b>
-            </span>
+            </StatusChip>
             {(["ok", "amber", "red", "insufficient"] as Level[]).map((lv) => (
               <span
                 key={lv}
@@ -64,17 +65,17 @@ export function OpsScorecardCard({ ops }: { ops: Ops }) {
                 <b className="ms-1 tnum">{s.by_level?.[lv] ?? 0}</b>
               </span>
             ))}
-            <span className="chip border border-line" data-testid="dash-scorecard-on-time">
+            <StatusChip tone="plain" data-testid="dash-scorecard-on-time">
               {t("dash.ops.scorecard_on_time")}{" "}
               <b className="ms-1 tnum">{pctText(s.on_time_pct)}</b>
-            </span>
-            <span className="chip border border-line" data-testid="dash-scorecard-avg-delay">
+            </StatusChip>
+            <StatusChip tone="plain" data-testid="dash-scorecard-avg-delay">
               {t("dash.ops.scorecard_avg_delay")}{" "}
               <b className="ms-1 tnum">
                 {s.avg_delay_days ?? "—"} {s.avg_delay_days !== null ? t("dash.ops.days") : ""}
               </b>
-            </span>
-            <span className="chip border border-line" data-testid="dash-scorecard-quality">
+            </StatusChip>
+            <StatusChip tone="plain" data-testid="dash-scorecard-quality">
               {t("dash.ops.scorecard_rejection")}{" "}
               <b
                 className={`ms-1 tnum ${
@@ -86,8 +87,8 @@ export function OpsScorecardCard({ ops }: { ops: Ops }) {
               <span className="ms-1 text-xs text-mute">
                 {s.quality?.failed ?? 0} / {s.quality?.total ?? 0}
               </span>
-            </span>
-            <span className="chip border border-line" data-testid="dash-scorecard-snags">
+            </StatusChip>
+            <StatusChip tone="plain" data-testid="dash-scorecard-snags">
               {t("dash.ops.scorecard_snags")}{" "}
               <b
                 className={`ms-1 tnum ${
@@ -103,7 +104,7 @@ export function OpsScorecardCard({ ops }: { ops: Ops }) {
                   returned: s.snags?.returned ?? 0,
                 })}
               </span>
-            </span>
+            </StatusChip>
           </div>
           {s.worst && s.worst.length > 0 && (
             <div className="overflow-x-auto" tabIndex={0} role="group" aria-label={t("dash.ops.scorecard_title")}>
