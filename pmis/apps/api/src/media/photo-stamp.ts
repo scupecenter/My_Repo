@@ -68,3 +68,9 @@ export async function burnStamp(input: Buffer, mime: string, s: Stamp): Promise<
     return null;
   }
 }
+
+/** MB-04: the camera signature of a proof photo is the in-app camera flag together with a valid photo stamp (MB-02). A person can still fake it from a script: it keeps the web form out, not a determined insider. */
+export function hasCameraSignature(inApp: unknown, stamp: Stamp | null): boolean {
+  return (inApp === true || inApp === 'true') && stamp !== null;
+}
+export const CAMERA_SIGNATURE_DETAIL = 'Proof photos must be taken with the in-app camera. Open the mobile app and take the photo there.';

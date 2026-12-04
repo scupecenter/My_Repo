@@ -26,6 +26,7 @@ Source: CLAUDE.md, "Mobile app". These stories set API and data requirements for
   **Then** it is refused.
   **And** before the mobile app is live, the web upload is allowed. The switch is an admin setting.
   - ASSUMPTION: this admin setting and the web upload until go-live.
+- **Built (migration 7222):** the admin setting `qc.web_upload_allowed` (`web_upload_allowed` in `/settings/documents-qc`, default true = web upload allowed until go-live; Settings > Documents > Media > Photo proof; a change needs a reason and is audited). When it is false, a snag fix photo and a file of a camera-only photo slot (`photo_rules.camera_only`) are refused with 422 `file_rejected`, reason `camera_signature_required`, unless the upload carries the camera signature: the `in_app_camera` flag together with a valid `stamp` (MB-02). Limit: the signature is made by the client, so it keeps the web form out and does not stop someone who scripts the request.
 
 ## MB-05 Offline capture
 - **Given** a photo captured offline

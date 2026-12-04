@@ -1,4 +1,4 @@
-import { burnStamp, parseStamp } from '../media/photo-stamp';
+import { CAMERA_SIGNATURE_DETAIL, burnStamp, hasCameraSignature, parseStamp } from '../media/photo-stamp';
 import { GeoService } from '../media/geo.service';
 import { Injectable, StreamableFile } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -743,6 +743,11 @@ export class DocumentsService {
     // MB-02: the stamp of the in-app camera (photo slots) is stored with the file and drawn on the image; the capture date above came from the original bytes
     const parsedStamp = parseStamp(body?.stamp);
     if (parsedStamp.errors.length) throw problems.validation(parsedStamp.errors);
+    // MB-04: a camera-only photo slot refuses a file without the camera signature once the admin has switched the web upload off
+    if (slot.kind === 'photo' && slot.camera_only && !hasCameraSignature(body?.in_app_camera, parsedStamp.stamp)
+        && !(await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`SELECT qc_web_upload_allowed() AS ok`))[0]!.ok) {
+      throw new ProblemException(422, 'file_rejected', { detail: CAMERA_SIGNATURE_DETAIL, extra: { reason: 'camera_signature_required' }, errors: [{ path: '/file', code: 'camera_signature_required', message: CAMERA_SIGNATURE_DETAIL }] });
+    }
     let bytes = file.buffer;
     let stampMeta: Record<string, unknown> | null = null;
     if (parsedStamp.stamp && slot.kind === 'photo') {

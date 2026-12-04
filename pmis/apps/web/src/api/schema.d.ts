@@ -28008,6 +28008,8 @@ export interface components {
             new_version_inherit: boolean;
             /** @description Q232: tolerance of the EXIF date of a fix photo (default 24). */
             exif_tolerance_hours: number;
+            /** @description MB-04: true (default) lets proof photos be uploaded from the web; false (after go-live) refuses a snag fix photo or a camera-only photo slot file without the camera signature (in_app_camera and stamp), 422 file_rejected with reason camera_signature_required. */
+            web_upload_allowed?: boolean;
             /** @description MB-03: a snag photo taken farther than this from the registered site point is flagged outside the geofence (default 300 m). Accepted either way. */
             geofence_radius_m?: number;
             /** @description The time zone the EXIF wall clock is read in. */
@@ -36728,6 +36730,8 @@ export interface operations {
                     replaces_file_group_id?: string;
                     /** @description MB-02: JSON of the photo stamp, for photo slots (see the snag photo upload). */
                     stamp?: string;
+                    /** @description MB-04: set by the in-app camera; with the stamp it is the camera signature. */
+                    in_app_camera?: boolean;
                 };
             };
         };
