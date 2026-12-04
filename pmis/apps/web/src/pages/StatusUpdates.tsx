@@ -92,12 +92,9 @@ function UpdateDialog({ edit, onClose }: { edit: StatusUpdate | null; onClose: (
           </label>
           {scope === 'team' && (
             <label className="block text-sm font-semibold">{t('weekly.team')}
-              <Select className="input mt-1 font-normal" data-testid="status-team" value={team} onChange={(e) => setTeam(e.target.value as 'cw' | 'te')}>
-                {(['cw', 'te'] as const).map((x) => <option key={x} value={x}>{t(`weekly.team_${x}`)}</option>)}
-              </Select>
-              <select className="input mt-1 font-normal" data-testid="status-team" value={team} onChange={(e) => setTeam(e.target.value)}>
+              <Select className="input mt-1 font-normal" data-testid="status-team" value={team} onChange={(e) => setTeam(e.target.value)}>
                 {teams.map((x) => <option key={x.code} value={x.code}>{x.label}</option>)}
-              </select>
+              </Select>
             </label>
           )}
         </>
