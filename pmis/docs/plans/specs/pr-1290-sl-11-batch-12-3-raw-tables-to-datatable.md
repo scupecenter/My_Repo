@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: SL-11 batch 12: 3 raw tables to DataTable (63 to 60)
 - Base branch: `feat/sl11-tables-11`
-- Size: 40 files changed, 803 insertions(+), 681 deletions(-)
+- Size: 41 files changed, 905 insertions(+), 681 deletions(-)
 - Class: Behavior-changing: touches apps/web
 - Migration: none
 - Contract (`contracts/openapi.yaml`): unchanged
