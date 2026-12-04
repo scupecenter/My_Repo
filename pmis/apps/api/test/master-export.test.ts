@@ -104,6 +104,7 @@ describe('GET /exports/parts', () => {
     expect(sites.columns.find((c: { code: string }) => c.code === 'site_code').master_column).toBe('B');
     const grid_power = res.body.items.find((p: { key: string }) => p.key === 'grid_power').columns.map((c: { code: string }) => c.code);
     expect(grid_power).toEqual(expect.arrayContaining(['site_code', 'state', 'pr_no', 'contractor']));
+    expect(grid_power).toContain('power_source'); // 7501: the source label is an export column; the register export also takes the has_procurement_request filter through the list
   });
 });
 
