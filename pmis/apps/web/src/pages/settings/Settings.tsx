@@ -104,6 +104,7 @@ import { DashEmptyStateSettings } from './DashEmptyStateSettings';
 import { DashDefaultFilterSettings } from './DashDefaultFilterSettings';
 import { DashCompareAllSettings } from './DashCompareAllSettings';
 import { DashKeyboardSettings } from './DashKeyboardSettings';
+import { TreeSettings } from './TreeSettings';
 import { DashPrintSettings } from './DashPrintSettings';
 import { DashboardScreenSettings } from './DashboardScreenSettings';
 import { OpenRecordSettings } from './OpenRecordSettings';
@@ -315,6 +316,7 @@ export function SettingsRoutes() {
           <Route path="pm-schedules" element={<PmSchedulesSettings />} />
           <Route path="motion" element={<MotionSettings />} />
           <Route path="login" element={<LoginPageSettings />} />
+          <Route path="interface" element={<><InterfaceSettings /><TreeSettings /></>} />
           <Route path="capacity" element={<CapacitySettings />} />
           <Route path="interface" element={<InterfaceSettings />} />
           <Route path="data-hub" element={<DataHubSettings />} />
