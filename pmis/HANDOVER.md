@@ -304,3 +304,5 @@ There is no fixed list here any more. Open work is in the open pull requests and
 
 - 2026-12-03 (ci: API and Web job timeout 60 minutes (s13n)): CI config only: timeout-minutes raised from 45 to 60 on the API and Web jobs in .github/workflows/ci.yml (the s13n row).
 - 2026-12-03 (R3-9R, #1800): repeatable task types inside one site. `task_definitions.repeatable` (default OFF, draft versions) and `task_instances.instance_no`; `task_add_instance` and `admin_wf_task_repeatable` (EXECUTE to pmis_app, grant decision is main's), unique key now (site, task type, instance_no); migration 1779, mirror byte-identical. Hybrid-mode route list gains `PUT /workflow/versions/:version/tasks/:task/repeatable` and `POST /workflow/task-instances`.
+
+- 2026-12-04 (PR #2337, R3-9R: copy task entries to another site per task type and instance number (on 1779); no migration; no contract change; en and ar strings): tests TaskCopyToSite.test.tsx taskCopy.test.ts ; docs docs/specs/r3-9f-task-copy-instances.md ; row added in the verification pass because the PR carried no HANDOVER line of its own.
