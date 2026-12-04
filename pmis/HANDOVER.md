@@ -297,3 +297,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 
 
 - 2026-12-04 (PR #1110, feat(web): PageHeader batch 4 (unification decision 4); no migration; no contract change; no new strings): tests PageHeader.test.tsx ; docs docs/specs/pageheader-batch-4.md ; row added in the verification pass because the PR carried no HANDOVER line of its own.
+- 2026-12-04 (PR #1098, feat(web): PageHeader batch 3 (unification decision 4); no migration; no contract change; no new strings): tests pageHeader.batch3.test.tsx ; row added in the verification pass because the PR carried no HANDOVER line of its own.
