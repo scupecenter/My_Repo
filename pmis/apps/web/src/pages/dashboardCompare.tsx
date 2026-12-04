@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import type { Dashboard, DashboardOps } from "@/api/dashboard";
+import { StatusChip } from "@/components/ui";
 import { Card } from "./dashboardBits";
 
 type Ops = DashboardOps | undefined;
@@ -49,10 +50,10 @@ export function OpsCompareCard({ ops, regions }: { ops: Ops; regions: Region[] }
                     <td className="py-1.5">
                       {ar && r.region_name_ar ? r.region_name_ar : r.region_name}
                       {r.region_id === best && (
-                        <span className="chip ms-2 border border-line" data-testid="dash-compare-best">{t("dash.ops.compare_best")}</span>
+                        <StatusChip className="ms-2" data-testid="dash-compare-best">{t("dash.ops.compare_best")}</StatusChip>
                       )}
                       {r.region_id === worst && (
-                        <span className={`chip ms-2 ${TONE.amber}`} data-testid="dash-compare-worst">{t("dash.ops.compare_worst")}</span>
+                        <StatusChip tone="late" className="ms-2" data-testid="dash-compare-worst">{t("dash.ops.compare_worst")}</StatusChip>
                       )}
                     </td>
                     <td className="py-1.5 tnum">{r.sites_total}</td>
