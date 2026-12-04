@@ -6234,6 +6234,7 @@
     "sites_count_other": "{{count}} مواقع"
   },
   "lists": {
+    "rename": "إعادة تسمية",
     "colour": "اللون",
     "colour_hint": "اللون (#RRGGBB، اختياري)",
     "default": "افتراضي",
