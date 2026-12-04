@@ -7,7 +7,7 @@
 --   * Table mail_account_secrets: the OAuth tokens / passwords of a mailbox as API-side AES-256-GCM ciphertext (envelope v1:, the account id is the
 --     authenticated data; the plaintext never reaches the database). Definer-only policy; pmis_app gets NO grant: the doors alone touch it.
 --   * Table mail_messages: the synced mail cache of a mailbox (sanitized bodies, one row per provider message). Row security: the owner alone.
---   * Table mail_attachments: one row per kept attachment; the bytes live in the document store and pass the same scan pipeline (scan_status).
+--   * Table mail_message_attachments: one row per kept attachment; the bytes live in the document store and pass the same scan pipeline (scan_status).
 --   * Table mail_sync_log: sync and send events of a mailbox (the audit of sends and sync errors; sends also land in audit_log as mail_send).
 --   * Tables mail_shared_inboxes / mail_shared_members / mail_shared_items: the shared-inbox queue sub-module. Members read; claim and done go
 --     through doors so one item is claimed once.
@@ -115,7 +115,7 @@ CREATE TABLE IF NOT EXISTS mail_messages (
 CREATE INDEX IF NOT EXISTS mail_messages_owner_idx ON mail_messages (user_id, folder, received_at DESC);
 COMMENT ON TABLE mail_messages IS 'M5 (2200): the synced mail cache, one row per provider message; bodies sanitized API-side before the door. The owner alone (RLS).';
 
-CREATE TABLE IF NOT EXISTS mail_attachments (
+CREATE TABLE IF NOT EXISTS mail_message_attachments (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   message_id  uuid NOT NULL REFERENCES mail_messages(id) ON DELETE CASCADE,
@@ -126,7 +126,7 @@ CREATE TABLE IF NOT EXISTS mail_attachments (
   created_at  timestamptz(6) NOT NULL DEFAULT now(),
   UNIQUE (message_id, storage_key)
 );
-COMMENT ON TABLE mail_attachments IS 'M5 (2200): one row per kept attachment; the bytes are in the document store and pass its scan pipeline. The owner alone (RLS).';
+COMMENT ON TABLE mail_message_attachments IS 'M5 (2200): one row per kept attachment; the bytes are in the document store and pass its scan pipeline. The owner alone (RLS).';
 
 CREATE TABLE IF NOT EXISTS mail_sync_log (
   id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -178,8 +178,8 @@ ALTER TABLE mail_account_secrets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE mail_account_secrets FORCE ROW LEVEL SECURITY;
 ALTER TABLE mail_messages ENABLE ROW LEVEL SECURITY;
 ALTER TABLE mail_messages FORCE ROW LEVEL SECURITY;
-ALTER TABLE mail_attachments ENABLE ROW LEVEL SECURITY;
-ALTER TABLE mail_attachments FORCE ROW LEVEL SECURITY;
+ALTER TABLE mail_message_attachments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE mail_message_attachments FORCE ROW LEVEL SECURITY;
 ALTER TABLE mail_sync_log ENABLE ROW LEVEL SECURITY;
 ALTER TABLE mail_sync_log FORCE ROW LEVEL SECURITY;
 ALTER TABLE mail_shared_inboxes ENABLE ROW LEVEL SECURITY;
@@ -202,9 +202,9 @@ CREATE POLICY rls_owner_write ON mail_messages FOR UPDATE USING (user_id = publi
 CREATE POLICY rls_door ON mail_messages FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
 CREATE POLICY rls_seed_write ON mail_messages FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 
-CREATE POLICY rls_owner ON mail_attachments FOR SELECT USING (app_is_seeding() OR user_id = public.app_actor());
-CREATE POLICY rls_door ON mail_attachments FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
-CREATE POLICY rls_seed_write ON mail_attachments FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+CREATE POLICY rls_owner ON mail_message_attachments FOR SELECT USING (app_is_seeding() OR user_id = public.app_actor());
+CREATE POLICY rls_door ON mail_message_attachments FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
+CREATE POLICY rls_seed_write ON mail_message_attachments FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 
 CREATE POLICY rls_owner ON mail_sync_log FOR SELECT USING (app_is_seeding() OR user_id = public.app_actor());
 CREATE POLICY rls_door ON mail_sync_log FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
@@ -329,7 +329,7 @@ BEGIN
   RETURN (SELECT jsonb_build_object('id', m.id, 'folder', m.folder, 'subject', m.subject, 'from_address', m.from_address, 'to_addresses', m.to_addresses,
     'cc_addresses', m.cc_addresses, 'body_text', m.body_text, 'body_html', m.body_html, 'received_at', m.received_at, 'is_read', m.is_read,
     'attachments', coalesce((SELECT jsonb_agg(jsonb_build_object('id', t.id, 'filename', t.filename, 'mime_type', t.mime_type, 'size_bytes', t.size_bytes))
-      FROM public.mail_attachments t WHERE t.message_id = m.id), '[]'::jsonb))
+      FROM public.mail_message_attachments t WHERE t.message_id = m.id), '[]'::jsonb))
   FROM public.mail_messages m WHERE m.id = p_id AND m.user_id = public.app_actor());
 END $$;
 
@@ -395,7 +395,7 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.mail_messages WHERE id = p_message_id AND user_id = public.app_actor()) THEN
     RAISE EXCEPTION 'mail attachment: not your mail' USING ERRCODE = 'insufficient_privilege';
   END IF;
-  INSERT INTO public.mail_attachments (user_id, message_id, filename, mime_type, size_bytes, storage_key)
+  INSERT INTO public.mail_message_attachments (user_id, message_id, filename, mime_type, size_bytes, storage_key)
   VALUES (public.app_actor(), p_message_id, left(p_filename, 300), left(coalesce(p_mime, 'application/octet-stream'), 120), p_size, p_storage_key)
   ON CONFLICT (message_id, storage_key) DO UPDATE SET filename = EXCLUDED.filename RETURNING id INTO mid;
   UPDATE public.mail_messages SET has_attachments = true WHERE id = p_message_id;
@@ -497,7 +497,7 @@ BEGIN
 END $$;
 
 -- 4. grants: the door convention, nothing wider
-GRANT SELECT ON mail_accounts, mail_messages, mail_attachments, mail_sync_log, mail_shared_inboxes, mail_shared_members, mail_shared_items TO pmis_app;
+GRANT SELECT ON mail_accounts, mail_messages, mail_message_attachments, mail_sync_log, mail_shared_inboxes, mail_shared_members, mail_shared_items TO pmis_app;
 DO $$
 DECLARE f text;
 BEGIN
@@ -529,11 +529,11 @@ BEGIN
   IF position('''mail_accounts''' IN def) = 0 THEN
     hits := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
     IF hits <> 1 THEN RAISE EXCEPTION 'data_reset_plan: expected one ui_assets row to patch, found %', hits; END IF;
-    def := replace(def, anchor, anchor || ', ''mail_accounts'', ''mail_account_secrets'', ''mail_messages'', ''mail_attachments'', ''mail_sync_log'', ''mail_shared_inboxes'', ''mail_shared_members'', ''mail_shared_items''');
+    def := replace(def, anchor, anchor || ', ''mail_accounts'', ''mail_account_secrets'', ''mail_messages'', ''mail_message_attachments'', ''mail_sync_log'', ''mail_shared_inboxes'', ''mail_shared_members'', ''mail_shared_items''');
     EXECUTE def;
   END IF;
 END $$;
-GRANT SELECT, UPDATE ON public.mail_accounts, public.mail_account_secrets, public.mail_messages, public.mail_attachments, public.mail_sync_log,
+GRANT SELECT, UPDATE ON public.mail_accounts, public.mail_account_secrets, public.mail_messages, public.mail_message_attachments, public.mail_sync_log,
   public.mail_shared_inboxes, public.mail_shared_members, public.mail_shared_items TO pmis_reset_owner;
 
 -- The side-menu catalogue gains the mail screen (default heading work, after the inbox), so a saved layout that holds it is valid. Idempotent.
