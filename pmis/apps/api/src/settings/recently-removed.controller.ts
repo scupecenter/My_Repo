@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Headers, Put, Res } from '@nestjs/common';
 import type { Response } from 'express';
-import { Auth } from '../auth/auth.decorator';
+import { Auth } from '../auth/decorators';
 import type { AuthContext } from '../auth/auth.types';
 import { etagHeader } from '../common/etag';
 import { RecentlyRemovedService } from './recently-removed.service';

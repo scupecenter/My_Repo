@@ -89,6 +89,7 @@ export class PmSchedulesService implements OnApplicationBootstrap, OnModuleDestr
 
   /** PUT /settings/pm-schedules/auto: the database checks the System Admin right, the reason and the version, and audits the change. */
   async autoPut(ifMatch: string | undefined, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
     const version = ifMatch === undefined ? null : parseIfMatch(ifMatch);
     const b = parse(pmAutoPutSchema, raw);
     const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> & { version: number } }[]>`
@@ -98,6 +99,7 @@ export class PmSchedulesService implements OnApplicationBootstrap, OnModuleDestr
 
   /** PUT /settings/pm-schedules/auto-notify: the notices switch (migration 1472). The version is the one of pm.auto_notify (`notify_version`). */
   async autoNotifyPut(ifMatch: string | undefined, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
     const version = ifMatch === undefined ? null : parseIfMatch(ifMatch);
     const b = parse(pmAutoNotifyPutSchema, raw);
     const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> & { version: number; notify_version: number } }[]>`
