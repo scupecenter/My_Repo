@@ -9,6 +9,7 @@ import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { Switch } from '@/components/ui';
 
 /**
  * Administration > Settings > Screens > Finance hub: every Finance hub setting in one place. Which cards show on the page, after how many days a
@@ -36,10 +37,7 @@ export function FinanceHubSettings() {
       <section className="card space-y-3 p-4">
         <div><h2 className="font-bold">{t('fhs.widgets_title')}</h2><p className="text-sm text-mute">{t('fhs.widgets_note')}</p></div>
         {FINANCE_WIDGETS.map((k: FinanceWidget) => (
-          <label key={k} className="flex items-center gap-2 text-sm">
-            <input type="checkbox" disabled={!can} data-testid={`fh-widget-${k}`} checked={v.widgets[k]} onChange={(e) => setF({ ...v, widgets: { ...v.widgets, [k]: e.target.checked } })} />
-            {t(`fhs.widget_${k}`)}
-          </label>
+          <Switch label={<>{t(`fhs.widget_${k}`)}</>} disabled={!can} data-testid={`fh-widget-${k}`} checked={v.widgets[k]} onChange={(e) => setF({ ...v, widgets: { ...v.widgets, [k]: e.target.checked } })} />
         ))}
       </section>
       <section className="card space-y-3 p-4">
@@ -60,10 +58,7 @@ export function FinanceHubSettings() {
           <input type="number" min={0} max={100} step="any" disabled={!can} data-testid="fh-tolerance" className="input w-24" value={v.match_tolerance_pct ?? 5} onChange={(e) => setF({ ...v, match_tolerance_pct: Number(e.target.value) })} />
         </label>
         <FieldErr errs={errs} path="/sections/finance_hub/match_tolerance_pct" />
-        <label className="flex items-center gap-2 text-sm" title={t('fhs.block_payment_hint')}>
-          <input type="checkbox" disabled={!can} data-testid="fh-block-payment" checked={v.block_payment === true} onChange={(e) => setF({ ...v, block_payment: e.target.checked })} />
-          {t('fhs.block_payment')}
-        </label>
+        <div className="flex items-center gap-2 text-sm" title={t('fhs.block_payment_hint')}><Switch disabled={!can} data-testid="fh-block-payment" checked={v.block_payment === true} onChange={(e) => setF({ ...v, block_payment: e.target.checked })} label={t('fhs.block_payment')} /></div>
         <p className="text-xs text-mute">{t('fhs.block_payment_hint')}</p>
         <FieldErr errs={errs} path="/sections/finance_hub/block_payment" />
       </section>
