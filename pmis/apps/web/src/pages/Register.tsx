@@ -107,7 +107,7 @@ import { useBatchEdit } from "@/lib/useBatchEdit";
 import { MoreMenu, PageHeader } from "@/components/PageHeader";
 import { EntityQrButton, entityLink, type QrLabel } from "@/components/EntityQr";
 import { Tip } from "@/components/Tip";
-import { EntityQrButton, recordLabel } from "@/components/EntityQr";
+import { recordLabel } from "@/components/EntityQr";
 import { displayAttrs, PastedChip, ROWNO_COL, RowNo, SearchBox, ShownFooter, TableCount, TableToolbar } from "@/components/TableStandard";
 import type { CountedPage } from "@/api/types";
 import {
