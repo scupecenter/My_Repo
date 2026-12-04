@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Res } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
@@ -18,6 +18,22 @@ export class CompanyScoreController {
   @Get('companies/:party_id/score')
   one(@Auth() auth: AuthContext, @Param('party_id') party: string) {
     return this.svc.one(auth, party);
+  }
+
+  @Post('reports/company-score/freeze')
+  @HttpCode(200)
+  freeze(@Body() body: unknown) {
+    return this.svc.freeze(body);
+  }
+
+  @Get('reports/company-score/history')
+  historyOfMonth(@Auth() auth: AuthContext, @Query('period') period: string) {
+    return this.svc.historyOfMonth(auth, period);
+  }
+
+  @Get('companies/:party_id/score/history')
+  history(@Auth() auth: AuthContext, @Param('party_id') party: string, @Query('months') months?: string) {
+    return this.svc.history(auth, party, months);
   }
 
   @Get('settings/company-score')
