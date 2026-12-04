@@ -24,11 +24,16 @@ DO $$ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------------------------------------------------------------------
--- 2. One placeholder region. The regions of a deployment are created and renamed in Settings > Lists (N-109); every site and every
--- role assignment needs at least one region to exist.
+-- 2. Regions 1..7 (codes as used by the API tests; Arabic names tentative).
 -- ---------------------------------------------------------------------------------------------------------------------------
 INSERT INTO regions (id, code, name_en, name_ar) VALUES
-  (1, 'REGION-1', 'Region 1', 'المنطقة 1')
+  (1, 'TRIPOLI', 'Tripoli', 'طرابلس'),
+  (2, 'MIDDLE', 'Middle', 'الوسطى'),
+  (3, 'WM', 'WM', 'الجبل الغربي'),
+  (4, 'ZAWIA', 'Zawia', 'الزاوية'),
+  (5, 'BENGHAZI', 'Benghazi', 'بنغازي'),
+  (6, 'GM', 'GM', 'الجبل الأخضر'),
+  (7, 'SEBHA', 'Sebha', 'سبها')
 ON CONFLICT (id) DO NOTHING;
 
 -- ---------------------------------------------------------------------------------------------------------------------------
