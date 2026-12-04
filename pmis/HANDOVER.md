@@ -1,17 +1,18 @@
 # Workspace: Handover to the implementation developer
 
-> **ملخص بالعربي (الحالة في 2026-11-28):** النظام مبني على `main` حتى الهجرة 0780 (308 مجلد هجرة) والعقد 0.15.155 على السطر 4 من `contracts/openapi.yaml` (أعلى رقم في قائمة الإصدارات 0.15.780)؛ كل ما بُني مسجل في `CHANGELOG.md` (الأحدث في الأعلى) وهو المصدر الأول للحالة. قاعدة الموافقات مستويان فقط: L1 إدخال البيانات وL2 المراجع والمعتمد (قرار المالك 2026-11-01؛ الهجرات 0032 و0035 و0050 و0054؛ العقد 0.6.1). لا يُنشر شيء على الإنتاج إلا بإذن المالك.
+> **ملخص بالعربي (الحالة في 2026-12-04):** النظام مبني على `main` حتى الهجرة 2772 (462 مجلد هجرة) والعقد 0.15.156 على السطر 4 من `contracts/openapi.yaml` (أعلى رقم في قائمة الإصدارات 0.15.2772)؛ كل ما بُني مسجل في `CHANGELOG.md` (الأحدث في الأعلى) وهو المصدر الأول للحالة. قاعدة الموافقات مستويان فقط: L1 إدخال البيانات وL2 المراجع والمعتمد (قرار المالك 2026-11-01؛ الهجرات 0032 و0035 و0050 و0054؛ العقد 0.6.1). لا يُنشر شيء على الإنتاج إلا بإذن المالك.
 
-Status on 2026-11-28: **the system is built far beyond the first phases. Read `CHANGELOG.md` first (newest entry on top): it is the record of what exists.** On `main` there are 300 migration folders (the highest is `0713_register_link_catalogue`) and the API contract is 0.15.155 on line 4 of `contracts/openapi.yaml` (the Versions list inside it goes up to 0.15.586; contract pull requests add a history line and leave line 4 alone). The system map and the current counts are in the root `ARCHITECTURE.md` (section 8); the document index is `docs/README.md`. Count again before you add a migration or a contract version: open pull requests claim numbers too. Sections below were written in P0 and P1; where they disagree with `CHANGELOG.md` or the code, the code and the CHANGELOG win.
+Status on 2026-12-04: **the system is built far beyond the first phases. Read `CHANGELOG.md` first (newest entry on top): it is the record of what exists.** On `main` there are 462 migration folders (the highest is `2772_job_hours`) and the API contract is 0.15.156 on line 4 of `contracts/openapi.yaml` (contract pull requests add a history line to the Versions list inside it). The system map and the current counts are in the root `ARCHITECTURE.md` (section 8); the document index is `docs/README.md`. Count again before you add a migration or a contract version: open pull requests claim numbers too. Sections below were written in P0 and P1; where they disagree with `CHANGELOG.md` or the code, the code and the CHANGELOG win.
+Status on 2026-12-04: **the system is built far beyond the first phases. Read `CHANGELOG.md` first (newest entry on top): it is the record of what exists.** On `main` there are 462 migration folders (the highest is `2772_job_hours`) and the API contract is 0.15.156 on line 4 of `contracts/openapi.yaml` (the Versions list inside it goes up to 0.15.2772; contract pull requests add a history line and leave line 4 alone). The system map and the current counts are in the root `ARCHITECTURE.md` (section 8); the document index is `docs/README.md`. Count again before you add a migration or a contract version: open pull requests claim numbers too. Sections below were written in P0 and P1; where they disagree with `CHANGELOG.md` or the code, the code and the CHANGELOG win.
 The approval model is **two levels**: L1 Data Entry and L2 Data Reviewer & Approver (owner decision 2026-11-01, migrations 0032, 0035, 0050, 0054, contract 0.6.1). Any older text that says Entry, Review, Approve, or three levels, is out of date.
 The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream-views-documents.md`; they have been built since (see `CHANGELOG.md`).
 > **Settings review item 3 (2026-12-02):** the hour of the four nightly jobs (daily, storage purge, malware rescan, log integrity check) is the setting `jobs.hours` (Settings > Data > Schedules, migration 2772, contract 0.15.2772, spec `docs/specs/s3-schedules.md`), with a run-now button per job. Defaults are the former hours. Intervals stay in code, on/off stays in `job_registry`. No table.
 > **Settings review item 5 (2026-12-02):** four limits that sat in the code (company file size, media export items, online presence minutes, finance control rows) are one setting `files.limits` (Settings > Data > Files and exports limits, migration 2771, contract 0.15.2771, spec `docs/specs/s5-file-limits.md`). Defaults are the former values. No table. Security limits stay in Settings > Security > Limits.
 
 ## 1. Read in this order
-1. `CLAUDE.md`: the binding rules and every owner decision. If code and this file disagree, this file wins until an ADR changes it.
+1. `owner-answers-2026-11-04.md`: the binding rules and every owner decision. If code and this file disagree, this file wins until an ADR changes it.
 2. `CHANGELOG.md`: why and when each rule changed, newest first. Add an entry with every PR.
-3. `docs/adr/0001`–`0010`: the architecture decisions (stack, auth, authorization and RLS, workflow engine, templates, logs, configuration versioning, files, metadata, versioned workflows).
+3. `docs/adr/0001`–`0018`: the architecture decisions (stack, auth, authorization and RLS, workflow engine, templates, logs, configuration versioning, files, metadata, versioned workflows, and the later records up to the delivery process).
 4. `docs/adr/P0-gate-report.md`: inconsistencies found, the security limits, and the **P1 breakdown** (§7, with order of work).
 5. `docs/spec/`: the task catalogue (`task-catalogue.csv`, 69 tasks), the business rules (`rules.md`), the user stories with acceptance criteria (`stories-*.md`), the staff registry spec, and `open-questions.md`.
 6. `docs/plans/`: agreed plans, newest decisions first. Start with `2026-10-31-dismantle-stream-views-documents.md`.
@@ -58,7 +59,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Sparklines | `apps/api/src/dashboard/dashboard-sparklines.service.ts`, `apps/web/src/pages/dashboardSpark.tsx`, `docs/spec/dashboard-sparklines.md` | `GET /dashboard/sparklines`: last 12 weekly progress points, project and per region, drawn next to the progress numbers. No migration. |
 | Activity heat calendar | `apps/api/src/dashboard/dashboard-activity.service.ts`, `db/sql/802_dash_activity_calendar.sql`, `docs/spec/dashboard-activity-calendar.md` | `GET /dashboard/activity-calendar`: deliveries, approvals and issues per day, 12 months, region and permission scoped. Built with migration 0803. |
 | CW forms | `design/forms/` | DN, RN, PAC, FAC as HTML templates rendered to A4 PDF |
-| Agents | `ORCHESTRATION.md` | 9 agents with their folders (the agent definition files were removed from the repository) |
+| Delivery phases | `docs/reference/delivery-phases.md` | The phases P0 to P3 and the gate of each |
 | Personal coloured labels | `docs/specs/personal-labels.md` | Coloured labels on records and sites, personal, with filter and group (migration 0740, contract 0.15.620) |
 | Context menu | `docs/specs/standard-context-menu.md` | Right-click or Shift+F10 menu on rows, cards, Gantt rows and document rows; actions come from the row's own enabled controls |
 | Card swipe | `docs/specs/card-swipe.md` | Swipe gestures on board cards on phones, with a switch in Motion settings (`pmis.swipe`, per browser) |
@@ -134,7 +135,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
   - Level 1 (Data Entry) then level 2 (Reviewer & Approver), with auto-skip, self-approval (B5), and rejection back to level 1, or back to the person who actually acted (B6).
   - Level path snapshotted at first submission (B7). No-holder tasks go to admins (B10).
   - Reassignment by the lead never resets or pauses the SLA (B12b).
-- **Everything configurable is versioned and audited:** SLA, weights, workflow versions, fields, documents, templates, holidays. The structural freeze during the pilot and parallel run (B9).
+- **Everything configurable is versioned and audited:** SLA, weights, workflow versions, fields, documents, templates, holidays. The structural freeze (B9): optional, off unless an admin sets a window.
 - **Audit log:** append-only, enforced in the database. Read access per B4.
 - **Deactivated or deleted users (B14):** open tasks stay on the person with a "deactivated" badge; the Team Lead is alerted at once and uses keep, reassign or act on behalf (B12b). A level with no eligible active holder goes to the System Admins' inbox as "no holder" (B10). The SLA never pauses or resets. A deleted account can be restored unless its employee ID or email now belongs to another account.
 - **Notification policy:** a matrix of notification type × role/group × channel, with thresholds in allowed ranges. Mandatory types (audit integrity failure, retention reduced) cannot be turned off; security and system types go to System Admins only.
@@ -163,15 +164,15 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Entra app registration: redirect URIs `/api/v1/auth/callback` and `/api/v1/auth/step-up/callback`, scopes `openid profile email`; deliver tenant ID, client ID, client secret | M365 admin (IT) | Real sign-in. Develop against a mock IdP until then. |
 | Internal server, domain, TLS, backups (RPO 15 min, RTO 4 h) | IT | Deployment |
 | How access works and why not | `docs/specs/access-guide.md` | A closed panel on Assignments with a four-step diagram and a read-only explainer that names the first thing stopping a person from seeing a module |
-| Confirm the religious holiday dates and the number of Eid days | Owner or System Admin | Exact SLA before the pilot |
-| Real staff registry and real Master data | Owner | Pilot (Tripoli) |
+| Confirm the religious holiday dates and the number of Eid days | Owner or System Admin | Exact SLA |
+| Real staff registry and real Master data | Owner | Go-live |
 | Gate approvals and user acceptance testing | Owner | Each phase gate |
 
 ## 6. Working agreement
 - **Task source rules (0770):** Settings > Registers lists and edits which register record gives a task its date (the Q43 rows of `register_task_sources`), with an optional field condition such as Order Status is Delivered. Only an open task is linked or completed, an approved task is never reopened or re-dated, and nothing new fires until the owner adds a rule. Spec: `docs/plans/specs/auto-4-task-source-rules.md`.
 - Small PRs with tests and a short note. Update `CHANGELOG.md` in every PR.
 - **Duplicate record on registers (web only):** opens the new-record form filled from an existing record (row menu, bulk bar, drawer). Nothing is saved until the person saves; server-owned fields, files and child rows are not copied.
-- Each agent writes only in its own folders (`ORCHESTRATION.md`).
+- Each agent writes only in its own folders.
 - **Company onboarding and templates (0746):** the checklist items and the company types they apply to (empty until set) are in Settings > Contractors; each company has one status per item (not started, in progress, approved with approver and date). The Onboarding tab of the Companies page (`/companies?tab=onboarding`) changes one item for many companies at once. Three company templates (contacts, documents, checklist) use the shared template mechanism: blank, filled for all or for the picked companies, uploaded on the Companies page.
 - Unknown business rule → add it to `docs/spec/open-questions.md` and use a configurable default. Never invent one.
 
@@ -185,7 +186,30 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 - 2026-11-29 (data intake DI-1, migration 0930, contract 0.15.930): one normaliser (`alias_norm`, built on `search_norm`) and one alias table (`entity_aliases`) for the names that mean a site, a contractor or a person, on the existing `/import-aliases` endpoint and the Template mapping screen (three more tabs). Same right as the region and role aliases (templates edit for all regions, a reason, audited); an alias is never a grant and is switched off, never deleted. `entity_alias_resolve(kind, text)` is what the next matching steps (DI-2 on) call. Test: `entity-aliases.test.ts`.
 - 2026-11-29 (N-077, no migration, contract 0.15.812): the Risks register has a Matrix view (probability by impact grid); dragging a risk to another cell re-rates it through the normal record edit, with undo. Source: `RegisterRiskMatrix.tsx`.
 | Global search coverage | `apps/api/src/search/search.service.ts`, spec `docs/plans/specs/gap-2-search-coverage.md` | Ctrl+K groups for risks, issues, invoices and linked records (through Register links); hits open the record |
+Open work is in the open pull requests and in the `open` (مفتوح) lines of the newest `CHANGELOG.md` entries.
+
+The pending list (fixed):
+
+| # | Item | When |
+|---|---|---|
+| 1 | CPE / end-user installation module | later phase |
+| 2 | Mobile app | later phase. Design note: a site engineer sees only the tasks assigned to them; the in-app camera stamps every photo, visibly and in metadata, with site ID, name, address, registered coordinates, device GPS, date/time, engineer, and task; a geofence check flags a photo taken too far from the site (configurable, the same check the snag photos already use); capture works offline and syncs later with the original timestamp. |
+| 3 | Multi-project support | parked, to discuss later |
+| 4 | Prisma 6 to 7 upgrade (PR #392) | held |
+| 5 | Final security review (ASVS level 3) | end of the build |
+| 6 | Final test round (full suites and the dynamic security scan) | end of the build |
+| 7 | Repository cleanup and standardization | end of the build |
+| 8 | Repository documents refresh | end of the build |
+| 9 | Load test on the real server | end of the build |
+| 10 | Penetration test | end of the build |
+| 11 | Move the finished code to the new private repository, single commit | last |
+| 12 | Documents of stages 4 to 10: seeded, to review in the Document Library | open |
+| 13 | Real names per role | after go-live |
+| 14 | The final Company brand | open |
+
+The full per-item state of the build is in [docs/STATUS.md](docs/STATUS.md), generated from the master list.
 There is no fixed list here any more. Open work is in the open pull requests and in the `open` (مفتوح) lines of the newest `CHANGELOG.md` entries. Still planned for a later phase: the CPE / end-user installation module and the mobile app.
+Planned for the end of the build, after the open work above is merged: multi-project support (parked); a final security review against ASVS level 3; the final test round (full test suites and the dynamic security scan); repository cleanup and standardization; a refresh of the repository documents; a load test on the real server; a penetration test; then the move of the finished code to the new private repository as a single commit.
 
 - 2026-11-29 (N-067, no migration, contract 0.15.813): Settings > Documents > Form templates has a "Build a checklist" panel that turns a list of items into the HTML file of a form template (placeholders site_code and site_name). Per-task tick state is not built: it needs a new table with row-level security.
 - 2026-11-29 (N-029, migration 0848, contract 0.15.848): the permit type field of the Permits & HSE register is titled "Permit type" so it no longer repeats the title "Type" of the record type column (an admin-edited title is kept).
@@ -194,6 +218,7 @@ There is no fixed list here any more. Open work is in the open pull requests and
 - 2026-11-29 (N-069): skip-to-content link and route announcer in the shell. Spec `docs/spec/a11y-skip-link.md`.
 - 2026-11-29 (N-071): row key set (Enter, X, E, N, Space) and hover/Space peek card on every grid row. Spec `docs/spec/row-keys-peek.md`.
 - Access requests (N-045 option B, migration 0873, contract 0.15.873): the locked-area state writes a request (`POST /access-requests`, one open per person and page, in-app notice to the System Admins). Profiles shows the open ones; Approve adds View to a chosen profile through the existing profile PUT (step-up, reason, audit) and then records the decision (`POST /access-requests/{id}/decision`); Decline only records it. Notice texts: setting `access_request.texts` (title, body, granted, declined), defaults built in; no Settings screen for it yet. No permission evaluation change.
+- One-click grant (N-045G, web only, no migration, no contract change): the access requests panel has Grant View (only on a request that names a module): it adds View on that module to the one active profile the requester already holds, through the same profile PUT as Approve (step-up, reason, audit), then records the decision with that profile. A requester with no profile or several is told to use Approve. The unopenable-modules note has the same one click on its suggested profile. A profile is shared: everyone who holds it gets the View, and both dialogs say so. No permission evaluation change.
 - Changelog fragments (N-027): a PR may add one file in `docs/changelog-fragments` instead of editing `CHANGELOG.md`; `node tools/assemble-changelog.mjs` prints them for the owner to join. Nothing is written by the script.
 - Notification channels (N-063, first part, no migration): Settings > Alerts > Outbound lists WhatsApp, SMS and Telegram as routes through a webhook destination to the owner's own gateway; no provider key in the app. Direct delivery waits for the owner's provider choice and a migration. Quiet hours and snooze already exist (migration 0583).
 - 2026-11-29 (N-083): multi-column sort, arrow-key row move and pinned rows on the Site Master grid. Spec `docs/spec/table-multisort-pin.md`.
@@ -297,6 +322,7 @@ There is no fixed list here any more. Open work is in the open pull requests and
 - 2026-12-01 (S-4 / B5, migration 1406, contract 0.15.1406 header only): `idempotency_keys` has row security and is reached only through `idem_begin`, `idem_get`, `idem_finish`, `idem_release`, `idem_sweep` (EXECUTE to pmis_app on these five only); new limit `idempotency.retention_hours` (24, 1 to 168) in Settings > Security > Limits; data reset KEEP; `Idempotency-Key` accepted on task comments, register record comments, task checklist add, snag create and warehouse quarantine exits. Warehouse movements stay with the ENG-5/ENG-6 branches. Spec `docs/spec/idempotency-store.md`.
 | 2026-11-30 | UX-3 design-quality system | QueryFallback on 10 screens, optimisticPatch + Undo on home pins, design/RTL guard tests | docs/plans/2026-11-30-ux3-design-quality.md |
 | 2026-12-01 | S-2 CSP enforce default (re-landed from #860) | Fresh server enforces the Content-Security-Policy; installer default CSP_MODE is enforce, an upgrade keeps the saved mode, report-only and off stay available. No migration | docs/ops/https-headers.md |
+| Field trips dots test uses dates from today | `apps/api/test/field-trips.test.ts` | The fixed trip dates made the test fail once they passed; no product change. |
 - 2026-12-01 (spec only, no code): Who is working (presence on registers) planned in `docs/plans/specs/who-is-working.md` - Excel-Online-style advisory co-authoring visibility: an avatar stack on every register list of the people who have a record of that register open for editing, a hover card (record, since, Away from the session activity signal) and Go to location (opens that record's drawer); the record drawer's existing editing notice (0.15.246) gains Away. Built on the 0345 heartbeat (no new table); the roster read applies the register read right and region scope server-side. Settings > Screens > Interface per-surface switch (`ui.features.presence`, default on). Field-level "Editing <field>" is a later phase. Advisory only: no lock, no permission change. Batches: b1 API, b2 avatars, b3 settings.
 - 2026-12-01 (FINAL-T5 (a), migration 1007, contract 0.15.1009): a personal digest choice. `notification_user_prefs.digest_frequency` (default, daily, weekly, off; default keeps today's behaviour). `daily_digest_notify` and `weekly_digest_notify` skip a person who chose otherwise (`notif_digest_wanted`); the approval digest is unchanged. Saved by the person with the existing `PUT /me/notification-prefs` (own row, the same admin switch-off); the My Notifications screen has a Digest select. Test in `apps/api/test/notification-personal.test.ts`, spec `docs/plans/specs/final-t5-digest-quiet-hours-escalation.md`. No new endpoint, grant or permission.
 
@@ -304,3 +330,6 @@ There is no fixed list here any more. Open work is in the open pull requests and
 - 2026-12-01 (compare sites, migration 1494, contract 0.15.1494): Site page tab "Compare" puts a second site next to the page's site: status, current milestone, task counts (applicable, approved, open, overdue, worst delay in calendar days against the planned date) and the days of both sites in each stage with the difference (second minus first). Read only, no table: `site_compare(p_a, p_b)` reuses the time-in-stage function (0623) so the views agree; view on sites with the caller's regions (a site outside them answers 404 for the pair, the same site twice 422); route `GET /reports/site-compare`, not under `/sites`. Tests `apps/api/test/site-compare.test.ts` and `SiteCompare.test.tsx`, spec `docs/plans/2026-11-28-spec-compare-sites.md`, customer doc `docs/customer/compare-sites.md`. No new grant or permission.
 
 - 2026-12-03 (ci: API and Web job timeout 60 minutes (s13n)): CI config only: timeout-minutes raised from 45 to 60 on the API and Web jobs in .github/workflows/ci.yml (the s13n row).
+- 2026-12-04 (test-only fix, no migration): `field-trips.test.ts` plan-row dots test used a fixed trip window 2026-12-01..03; once the clock passed it, the waiting dots read red instead of yellow and every API job went red (seen on #1805, #2170, #2171 at ~00:23 EET). The shared helper now books 2027-12-01..03; the intentional past-window red test keeps its own 2026-11 dates. No behaviour change.
+| Docs refresh (design, scripts) | `design/README.md`, `scripts/README.md`, `design/forms/README.md` | Two missing READMEs added, stale template count fixed. Markdown only. |
+| Docs refresh (web comments, plans) | `apps/web/src` comments, `docs/plans/2026-11-04-owner-answers-gap.md` | Country names in comments and one plan made generic; no behavior change. Product identifiers left on purpose, see `docs/plans/specs/docs-refresh-web-plans.md`. |
