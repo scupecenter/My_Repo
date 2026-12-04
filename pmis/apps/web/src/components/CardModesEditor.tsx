@@ -1,9 +1,30 @@
 import { useTranslation } from 'react-i18next';
 
-/** The screens that draw phone cards (DS-3) and the column ids their cards use by default (Register screens are `register-<key>`, added by the admin by key). */
+/**
+ * The screens that draw phone cards (DS-3) and the column ids their cards use by default (Register screens are `register-<key>`, added by the admin by key).
+ * Every StandardTable screen is listed here (an empty `lines` means the table's own `card` roles); the test in cardScreens.test.ts fails when a table is added without its key.
+ */
 export const CARD_SCREENS: { key: string; lines: string[] }[] = [
   { key: 'sites', lines: [] }, { key: 'sites-stream', lines: [] }, { key: 'sites-menu', lines: [] },
   { key: 'my-work', lines: ['site', 'ball'] }, { key: 'daily-plan', lines: ['planned_work', 'actual_work'] },
+  { key: 'announcement-results', lines: [] }, { key: 'announcements', lines: [] }, { key: 'approvals', lines: [] },
+  { key: 'assignments', lines: [] }, { key: 'audit-log', lines: [] }, { key: 'batch', lines: [] },
+  { key: 'contractor-performance', lines: [] }, { key: 'dashboard', lines: [] }, { key: 'delegations', lines: [] },
+  { key: 'export-log', lines: [] }, { key: 'export-schedules', lines: [] }, { key: 'field-changes', lines: [] },
+  { key: 'health-jobs', lines: [] }, { key: 'inbox', lines: [] }, { key: 'library-archive', lines: [] }, { key: 'library-forms', lines: [] },
+  { key: 'library-media', lines: [] }, { key: 'lists-catalogues', lines: [] }, { key: 'log-activity-report', lines: [] },
+  { key: 'log-deployments', lines: [] }, { key: 'log-job-runs', lines: [] }, { key: 'log-online-sessions', lines: [] },
+  { key: 'mail-outbox', lines: [] }, { key: 'master-diffs', lines: [] }, { key: 'master-runs', lines: [] },
+  { key: 'matrix-coverage', lines: [] }, { key: 'messages', lines: [] }, { key: 'number-sequences', lines: [] },
+  { key: 'online-now', lines: [] }, { key: 'outbound-log', lines: [] }, { key: 'recycle-bin', lines: [] }, { key: 'security-log', lines: [] },
+  { key: 'site', lines: [] }, { key: 'site-activity', lines: [] }, { key: 'site-dismantle', lines: [] }, { key: 'site-dispatch', lines: [] },
+  { key: 'site-master-sources', lines: [] }, { key: 'site-scope-tasks', lines: [] }, { key: 'site-tasks', lines: [] },
+  { key: 'sla-tasks', lines: [] }, { key: 'state-durations', lines: [] }, { key: 'system-log', lines: [] }, { key: 'tasks-board', lines: [] },
+  { key: 'templates-batches', lines: [] }, { key: 'templates-catalogue', lines: [] }, { key: 'time-report', lines: [] },
+  { key: 'tmap-aliases-region', lines: [] }, { key: 'tmap-aliases-role', lines: [] }, { key: 'tmap-fields', lines: [] },
+  { key: 'users', lines: [] }, { key: 'warehouse', lines: [] }, { key: 'warehouse-dispatch', lines: [] },
+  { key: 'warehouse-items', lines: [] }, { key: 'warehouse-movements', lines: [] }, { key: 'warehouse-stock', lines: [] },
+  { key: 'wh-reorder', lines: [] }, { key: 'wh-rma', lines: [] }, { key: 'workload', lines: [] },
 ];
 
 type Cards = { off?: string[]; lines?: Record<string, string[]> };
