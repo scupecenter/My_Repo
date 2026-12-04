@@ -20633,6 +20633,12 @@ export interface components {
             has_expiry: boolean;
             is_active: boolean;
         };
+        CompanyDocumentTypes: {
+            types: components["schemas"]["CompanyDocumentType"][];
+            party_types: string[];
+            version: number;
+            can_edit: boolean;
+        };
         PartyTypeMap: {
             map: {
                 /** @description The normalized Company Type value */
@@ -20651,12 +20657,6 @@ export interface components {
                 source: string;
                 party_type: string;
             }[];
-        };
-        CompanyDocumentTypes: {
-            types: components["schemas"]["CompanyDocumentType"][];
-            party_types: string[];
-            version: number;
-            can_edit: boolean;
         };
         CompanyDocumentTypesInput: {
             reason: string;
@@ -21254,8 +21254,6 @@ export interface components {
             center_lat: number;
             center_lon: number;
             default_zoom: number;
-            /** @description 0.15.863. The map link of the route planner: empty (the built-in default) or an https address with {points}. Optional in a stored section. */
-            route_link_url?: string;
         };
         /** @description 0.15.996 (migration 0996). The phone card mode: `off` lists the screens that keep the full table on a phone, `lines` maps a screen key to up to 2 column ids shown as the key lines of its cards. */
         UiCards: {
@@ -21263,6 +21261,8 @@ export interface components {
             lines?: {
                 [key: string]: string[];
             };
+            /** @description 0.15.863. The map link of the route planner: empty (the built-in default) or an https address with {points}. Optional in a stored section. */
+            route_link_url?: string;
         };
         /** @description 0.15.262. The unsaved-changes guard: the master switch and one switch per area. */
         UiUnsavedGuard: {
@@ -40382,7 +40382,10 @@ export interface operations {
         responses: {
             /** @description The map. */
             200: {
-                headers: { [name: string]: unknown };
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
                 content: {
                     "application/json": components["schemas"]["PartyTypeMap"];
                 };
@@ -40394,7 +40397,10 @@ export interface operations {
     setPartyTypeMap: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -40406,7 +40412,10 @@ export interface operations {
         responses: {
             /** @description Saved. */
             200: {
-                headers: { [name: string]: unknown };
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
                 content: {
                     "application/json": components["schemas"]["PartyTypeMap"];
                 };
