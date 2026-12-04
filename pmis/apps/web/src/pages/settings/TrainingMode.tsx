@@ -7,7 +7,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
-import { Switch } from '@/components/ui';
+import { Switch, Field } from '@/components/ui';
 
 type Draft = { on: boolean; text_en: string; text_ar: string };
 
@@ -37,10 +37,10 @@ export function TrainingModeSettings() {
       </div>
       <Switch label={t('training.on')} description={t('training.on_note')} data-testid="training-on" disabled={ro} checked={v.on} onChange={(e) => patch({ on: e.target.checked })} />
       <div className="grid gap-3 sm:grid-cols-2">
-        <div><label className="block text-sm font-semibold" htmlFor="tm-en">{t('training.text_en')}</label>
-          <input id="tm-en" dir="ltr" maxLength={200} className="input mt-1 w-full" data-testid="training-text-en" disabled={ro} value={v.text_en} onChange={(e) => patch({ text_en: e.target.value })} /></div>
-        <div><label className="block text-sm font-semibold" htmlFor="tm-ar">{t('training.text_ar')}</label>
-          <input id="tm-ar" dir="rtl" maxLength={200} className="input mt-1 w-full" data-testid="training-text-ar" disabled={ro} value={v.text_ar} onChange={(e) => patch({ text_ar: e.target.value })} /></div>
+        <Field label={t('training.text_en')}>
+          <input id="tm-en" dir="ltr" maxLength={200} className="input" data-testid="training-text-en" disabled={ro} value={v.text_en} onChange={(e) => patch({ text_en: e.target.value })} /></Field>
+        <Field label={t('training.text_ar')}>
+          <input id="tm-ar" dir="rtl" maxLength={200} className="input" data-testid="training-text-ar" disabled={ro} value={v.text_ar} onChange={(e) => patch({ text_ar: e.target.value })} /></Field>
       </div>
       <p className="text-xs text-mute">{t('training.text_note')}</p>
       <p className="text-xs text-mute" data-testid="training-updated">

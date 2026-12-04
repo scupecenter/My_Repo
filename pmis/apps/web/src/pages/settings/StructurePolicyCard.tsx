@@ -5,7 +5,7 @@ import { useSetStructurePolicy, useStructurePolicy, type StructurePolicy } from 
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
-import { Switch } from '@/components/ui';
+import { Switch, Field } from '@/components/ui';
 
 type Draft = Partial<Pick<StructurePolicy, 'who_proposes' | 'who_approves' | 'two_person' | 'max_items' | 'notify_approvers' | 'notify_proposer'>>;
 
@@ -36,13 +36,13 @@ export function StructurePolicyCard() {
       <h3 className="font-bold">{t('structp.policy_title')}</h3>
       <p className="text-xs text-mute"><Info size={12} aria-hidden className="inline" /> {t('structp.policy_note')}</p>
       <div className="grid gap-2 sm:grid-cols-2">
-        <label className="flex items-center justify-between gap-2 text-sm" htmlFor="structp-who_proposes">{t('structp.who_proposes')}{sel('who_proposes', ['fields_editors', 'admins'])}</label>
-        <label className="flex items-center justify-between gap-2 text-sm" htmlFor="structp-who_approves">{t('structp.who_approves')}{sel('who_approves', ['admins', 'fields_editors'])}</label>
-        <label className="flex items-center justify-between gap-2 text-sm" htmlFor="structp-two_person">{t('structp.two_person')}{sel('two_person', ['risky_only', 'always'])}</label>
-        <label className="flex items-center justify-between gap-2 text-sm" htmlFor="structp-max">{t('structp.max_items')}
+        <Field label={t('structp.who_proposes')} className="w-auto">{sel('who_proposes', ['fields_editors', 'admins'])}</Field>
+        <Field label={t('structp.who_approves')} className="w-auto">{sel('who_approves', ['admins', 'fields_editors'])}</Field>
+        <Field label={t('structp.two_person')} className="w-auto">{sel('two_person', ['risky_only', 'always'])}</Field>
+        <Field label={t('structp.max_items')} className="w-auto">
           <input id="structp-max" className="input w-24" type="number" min={1} max={500} dir="ltr" data-testid="structp-max" value={String(v.max_items)} disabled={!cur.can_edit} aria-invalid={invalid}
             onChange={(e) => setD({ ...d, max_items: Number(e.target.value) })} />
-        </label>
+        </Field>
         <Switch label={t('structp.notify_approvers')} data-testid="structp-notify_approvers" checked={v.notify_approvers} disabled={!cur.can_edit} onChange={(e) => setD({ ...d, notify_approvers: e.target.checked })} />
         <Switch label={t('structp.notify_proposer')} data-testid="structp-notify_proposer" checked={v.notify_proposer} disabled={!cur.can_edit} onChange={(e) => setD({ ...d, notify_proposer: e.target.checked })} />
       </div>

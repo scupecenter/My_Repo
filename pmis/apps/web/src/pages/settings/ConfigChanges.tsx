@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSettingChanges } from '@/api/logs';
 import { QueryFallback } from '@/components/States';
+import { Field } from '@/components/ui';
 import { diffConfig } from '@/lib/configDiff';
 import { fmtDateTime } from '@/lib/time';
 
@@ -24,10 +25,9 @@ export function ConfigChanges() {
         <h2 className="flex items-center gap-2 font-bold"><GitCompare size={16} aria-hidden />{t('configChanges.title')}</h2>
         <p className="text-sm text-mute">{t('configChanges.note')}</p>
       </div>
-      <div>
-        <label className="block text-sm font-semibold" htmlFor="cc-key">{t('configChanges.filter')}</label>
-        <input id="cc-key" dir="ltr" className="input mt-1 w-full max-w-sm" data-testid="cc-key" placeholder="ops.limits" value={key} onChange={(e) => setKey(e.target.value)} />
-      </div>
+      <Field label={t('configChanges.filter')} className="w-full max-w-sm">
+        <input id="cc-key" dir="ltr" className="input" data-testid="cc-key" placeholder="ops.limits" value={key} onChange={(e) => setKey(e.target.value)} />
+      </Field>
       {q.isLoading || q.isError ? <QueryFallback queries={[q]} testid="configchanges-loading" /> : q.items.length === 0 ? <p className="text-sm text-mute" data-testid="cc-empty">{t('configChanges.empty')}</p> : (
         <ul className="space-y-3" data-testid="cc-list">
           {q.items.map((r) => {
