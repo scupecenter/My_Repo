@@ -1,6 +1,5 @@
 import { Plus, X } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
-import { useSettingsPageBar } from './SettingsShell';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSetTeamScopeMatch, useTeamScopeMatch } from '@/api/settings';
@@ -9,6 +8,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { QueryFallback } from '@/components/States';
+import { useSettingsPageBar } from './SettingsShell';
 
 type Row = { scope: string; exempt: boolean; allowed: string[]; allowed_groups: SpecializationGroup[] };
 type Spec = TeamSpecialization & { is_new?: boolean };
@@ -22,25 +22,22 @@ const norm = (s: string) => s.trim().toLowerCase().replace(/[\s\p{P}]+/gu, '');
  * see the table read-only (`can_edit` false). A save that changes eligibility asks for a step-up (the client's step-up dialog answers the 401).
  */
 export function TeamScopeMatch({ readOnly = false }: { readOnly?: boolean }) {
-  const q = useTeamScopeMatch();
-  if (!q.data) return <section className="card p-4" data-testid="page-team-scope"><QueryFallback queries={[q]} testid="tsm-loading" /></section>;
-  return <TeamScopeMatchForm data={q.data} readOnly={readOnly} />;
-}
-
-function TeamScopeMatchForm({ data, readOnly }: { data: NonNullable<ReturnType<typeof useTeamScopeMatch>['data']>; readOnly: boolean }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
-  const set = useSetTeamScopeMatch();
+  const q = useTeamScopeMatch(), set = useSetTeamScopeMatch();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [newSpec, setNewSpec] = useState('');
   const [newScope, setNewScope] = useState('');
   const [open, setOpen] = useState(false);
-  const cur: Draft = draft ?? {
-    specializations: data.specializations, catalogue: data.catalogue ?? [],
-    scopes: data.scopes.map((s) => ({ scope: s.scope, exempt: s.exempt ?? false, allowed: s.allowed, allowed_groups: s.allowed_groups ?? [] })),
-  };
+  const cur: Draft | null = draft ?? (q.data ? {
+    specializations: q.data.specializations, catalogue: q.data.catalogue ?? [],
+    scopes: q.data.scopes.map((s) => ({ scope: s.scope, exempt: s.exempt ?? false, allowed: s.allowed, allowed_groups: s.allowed_groups ?? [] })),
+  } : null);
   const errs = fieldErrors(set.error);
-  const editable = !readOnly && !!data.can_edit;
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own Save button
+  const inShell = useSettingsPageBar({ enabled: !readOnly && !!q.data?.can_edit, dirty: !!draft, saving: set.isPending, saveTestId: 'tsm-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
+  if (!cur) return <section className="card p-4" data-testid="page-team-scope"><QueryFallback queries={[q]} testid="tsm-loading" /></section>;
+  const editable = !readOnly && !!q.data?.can_edit;
   const spec = (code: string) => cur.catalogue.find((c) => c.code === code);
   // 0.13.0 (Q292): a specialization may belong to both groups (Dismantle is CW and TE); `group` is only the first one
   const groupsOf = (code: string): SpecializationGroup[] => { const c = spec(code); return c?.groups ?? (c?.group ? [c.group] : []); };
@@ -68,14 +65,13 @@ function TeamScopeMatchForm({ data, readOnly }: { data: NonNullable<ReturnType<t
     setDraft({ ...cur, scopes: [...cur.scopes, { scope: v, exempt: false, allowed: [], allowed_groups: [] }] }); setNewScope('');
   };
   const body: TeamScopeMatchInput = { specializations: cur.specializations, scopes: cur.scopes };
-  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own Save button
-  const inShell = useSettingsPageBar({ enabled: editable, dirty: !!draft, saving: set.isPending, saveLabel: t('scopeMatch.save'), saveTestId: 'tsm-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
+
   return (
     <section className="card space-y-3 p-4" data-testid="page-team-scope">
       <h2 className="font-bold">{t('scopeMatch.title')}</h2>
       <p className="text-sm text-mute">{t('scopeMatch.note')}</p>
       {!editable && <p className="chip bg-card2 text-xs" data-testid="tsm-readonly">{t('scopeMatch.read_only')}</p>}
-      <p className="mono text-xs text-mute" data-testid="tsm-version">{t('scopeMatch.version', { version: data.version })}{draft && <span className="chip ms-2">{t('scopeMatch.unsaved')}</span>}</p>
+      <p className="mono text-xs text-mute" data-testid="tsm-version">{t('scopeMatch.version', { version: q.data?.version })}{draft && <span className="chip ms-2">{t('scopeMatch.unsaved')}</span>}</p>
       <div className="overflow-x-auto">
         <table className="w-full text-sm" data-testid="tsm-grid">
           <thead className="text-mute">
@@ -142,13 +138,13 @@ function TeamScopeMatchForm({ data, readOnly }: { data: NonNullable<ReturnType<t
             <button type="button" className="btn" data-testid="tsm-add-scope" onClick={addScope}><Plus size={14} />{t('scopeMatch.add_scope')}</button>
           </div>
           <p className="text-xs text-mute">{t('scopeMatch.step_up_note')}</p>
-          {inShell ? null : <button className="btn btn-accent" data-testid="tsm-save" disabled={!draft} onClick={() => setOpen(true)}>{t('scopeMatch.save')}</button>}
+          {inShell ? null : <button className="btn btn-accent" data-testid="tsm-save" disabled={!draft || !q.data} onClick={() => setOpen(true)}>{t('scopeMatch.save')}</button>}
         </>
       )}
-      <UnsavedGuard scope="settings" dirty={!!draft} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: data.version, body: { ...body, reason } }, { onSuccess: () => res(true), onError: () => res(false) }))} />
-      {open && (
+      <UnsavedGuard scope="settings" dirty={!!draft} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: q.data?.version ?? 0, body: { ...body, reason } }, { onSuccess: () => res(true), onError: () => res(false) }))} />
+      {open && q.data && (
         <FormDialog open onClose={() => setOpen(false)} testid="tsm-dialog" title={t('scopeMatch.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
-          onSubmit={(reason) => set.mutate({ version: data.version, body: { ...body, reason } }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })} />
+          onSubmit={(reason) => set.mutate({ version: q.data.version, body: { ...body, reason } }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })} />
       )}
     </section>
   );

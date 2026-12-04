@@ -27,23 +27,19 @@ const SAMPLE = ['Demo Person A', 'سالم المصراتي', 'Demo Person B', '
  */
 export function InterfaceSettings() {
   const { t } = useTranslation();
-  const q = useUiFeaturesSetting();
-  if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="ui-settings-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <QueryFallback queries={[q]} />;
-  return <InterfaceSettingsForm data={q.data} />;
-}
-
-function InterfaceSettingsForm({ data }: { data: NonNullable<ReturnType<typeof useUiFeaturesSetting>['data']> }) {
-  const { t } = useTranslation();
   const toast = useToast();
   const me = useMe(true).data;
-  const save = useSaveUiFeatures();
+  const q = useUiFeaturesSetting(), save = useSaveUiFeatures();
   const [gadgets, setGadgets] = useNavGadgets();
   const [f, setF] = useState<UiFeatures | null>(null);
   const [open, setOpen] = useState(false);
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
-  const v: UiFeatures = f ?? { ...UI_FEATURES_SEED, ...data.sections };
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own Save button
+  const inShell = useSettingsPageBar({ enabled: can, dirty: !!f, saving: save.isPending, saveTestId: 'ui-save', onSave: () => setOpen(true), onDiscard: () => setF(null) });
+  if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="ui-settings-error">{errText(q.error, t)}</p>;
+  if (!q.data) return <QueryFallback queries={[q]} />;
+  const v: UiFeatures = f ?? { ...UI_FEATURES_SEED, ...q.data.sections };
   const set = <K extends keyof UiFeatures>(k: K, patch: Partial<UiFeatures[K]>) => setF({ ...v, [k]: { ...v[k], ...patch } });
   const radio = <T extends string>(name: string, values: readonly T[], cur: T, on: (x: T) => void) => (
     <fieldset className="space-y-1" disabled={!can}>
@@ -54,8 +50,6 @@ function InterfaceSettingsForm({ data }: { data: NonNullable<ReturnType<typeof u
       <FieldErr errs={errs} path={`/sections/avatars/${name}`} />
     </fieldset>
   );
-  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own buttons
-  const inShell = useSettingsPageBar({ enabled: can, dirty: !!f, saving: save.isPending, saveTestId: 'ui-save', onSave: () => setOpen(true), onDiscard: () => setF(null) });
   return (
     <div className="space-y-4" data-testid="page-ui-settings">
       <section className="card space-y-4 p-4">
@@ -238,17 +232,17 @@ function InterfaceSettingsForm({ data }: { data: NonNullable<ReturnType<typeof u
       </section>
       <HomeScreenCard />
       <DisplayExtrasCard />
-      <UnsavedGuard scope="settings" dirty={!!f && can} needsReason label={t('ui.settings_title')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ sections: v, reason, version: data.version }, { onSuccess: () => res(true), onError: () => res(false) }))} />
-      {data.updated_by && <p className="text-xs text-mute" data-testid="ui-updated">{t('tstd.settings_updated', { name: data.updated_by.display_name, at: data.updated_at ?? '' })}</p>}
-      {can ? (
-        inShell ? null : <div className="flex gap-2">
+      <UnsavedGuard scope="settings" dirty={!!f && can} needsReason label={t('ui.settings_title')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ sections: v, reason, version: q.data.version }, { onSuccess: () => res(true), onError: () => res(false) }))} />
+      {q.data.updated_by && <p className="text-xs text-mute" data-testid="ui-updated">{t('tstd.settings_updated', { name: q.data.updated_by.display_name, at: q.data.updated_at ?? '' })}</p>}
+      {can ? (inShell ? null : (
+        <div className="flex gap-2">
           <button type="button" className="btn btn-accent" data-testid="ui-save" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</button>
           <button type="button" className="btn" data-testid="ui-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</button>
         </div>
-      ) : <p className="text-sm text-mute" data-testid="ui-read-only">{t('tstd.settings_read_only')}</p>}
+      )) : <p className="text-sm text-mute" data-testid="ui-read-only">{t('tstd.settings_read_only')}</p>}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="ui-dialog" title={t('ui.settings_title')} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}
-          onSubmit={(reason) => save.mutate({ sections: v, reason, version: data.version }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); } })} />
+          onSubmit={(reason) => save.mutate({ sections: v, reason, version: q.data.version }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); } })} />
       )}
     </div>
   );
