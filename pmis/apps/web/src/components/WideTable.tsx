@@ -50,7 +50,7 @@ const FROZEN = [{ id: 'num', px: NUM_W, pinned: true }, { id: 'site', px: ID_W, 
  */
 export function WideTable<R extends WideTableRow>({
   testid, tableTestid, scrollTestid, label, dataMenu, idHeader, idCell, columns, rows, cell, onSave, errorText, depth, display, busy, height, sel,
-  picked, onPick, onPickAll, hasMore, loadingMore, onMore, moreTestid, loaded, filtered, onClear, emptyTestid, emptyTitle,
+  picked, onPick, onPickAll, hasMore, loadingMore, onMore, moreTestid, loaded, filtered, onClear, emptyTestid, emptyTitle, frozenKeys,
 }: {
   testid: string; tableTestid: string; scrollTestid: string; label: string; dataMenu?: string;
   /** the header of the frozen second column (Site ID) */
@@ -64,6 +64,8 @@ export function WideTable<R extends WideTableRow>({
   /** header rows: 3 = section, group and name; 2 = section and name; 1 = name only. Default: what the columns carry. */
   depth?: 1 | 2 | 3;
   display?: Display; busy?: boolean; height: number; sel?: string;
+  /** keys of extra frozen columns (AGR-FROZEN-COLS-SITEHUB): they must be the first of `columns`, in order; they stick after the Site ID column, each at its own width */
+  frozenKeys?: string[];
   /** the selected rows (by key) for the bulk bar: a checkbox in the frozen # cell of each row and a select-all in its header */
   picked: Set<string>; onPick: (code: string) => void; onPickAll: () => void;
   hasMore: boolean; loadingMore: boolean; onMore: () => void; moreTestid: string;
@@ -105,10 +107,18 @@ export function WideTable<R extends WideTableRow>({
     }
   };
   const stick = (id: 'num' | 'site', z: number) => ({ position: 'sticky' as const, insetInlineStart: pin(FROZEN.find((c) => c.id === id)!, false, FROZEN).style?.insetInlineStart, zIndex: z });
+  // the extra frozen columns sit after # and Site ID: each one's start offset is the sum of the widths before it
+  const fz = frozenKeys ?? [];
+  const fzStart = (key: string): number | null => {
+    const i = fz.indexOf(key);
+    if (i < 0) return null;
+    return NUM_W + ID_W + fz.slice(0, i).reduce((a, k) => a + minW(cols.find((c) => c.key === k) ?? { key: k, header: '' }), 0);
+  };
+  const fzStyle = (c: WideColumn, z: number) => { const at = fzStart(c.key); return at === null ? {} : { position: 'sticky' as const, insetInlineStart: at, zIndex: z, width: minW(c), maxWidth: minW(c) }; };
   const th = 'border-b border-e border-line bg-card2 px-2 text-xs font-semibold whitespace-nowrap';
   const minW = (c: WideColumn) => c.minWidth ?? 150;
   const name = (c: WideColumn, top: number, extra = '') => (
-    <th key={c.key} scope="col" title={c.title} className={`${th} text-start ${extra}`} style={{ position: 'sticky', top, zIndex: 30, height: HEAD, minWidth: minW(c) }} data-testid={`wide-col-${c.key}`}>{c.header}</th>
+    <th key={c.key} scope="col" title={c.title} className={`${th} text-start ${extra}`} style={{ position: 'sticky', top, zIndex: 30, height: HEAD, minWidth: minW(c), ...fzStyle(c, 40) }} data-testid={`wide-col-${c.key}`} data-frozen={fzStart(c.key) !== null ? 'true' : undefined}>{c.header}</th>
   );
   return (
     <div className="card overflow-hidden" data-testid={testid} {...(display ? displayAttrs(display) : {})}>
@@ -130,7 +140,7 @@ export function WideTable<R extends WideTableRow>({
                   {mids.map((g) => {
                     const col = cols.find((c) => c.key === g.key)!;
                     return g.mid === null
-                      ? <th key={g.key} rowSpan={2} scope="col" title={col.title} className={`${th} text-start`} style={{ position: 'sticky', top: HEAD, zIndex: 30, height: HEAD * 2, minWidth: minW(col) }} data-testid={`wide-col-${col.key}`} data-span-rows="2">{col.header}</th>
+                      ? <th key={g.key} rowSpan={2} scope="col" title={col.title} className={`${th} text-start`} style={{ position: 'sticky', top: HEAD, zIndex: 30, height: HEAD * 2, minWidth: minW(col), ...fzStyle(col, 40) }} data-testid={`wide-col-${col.key}`} data-frozen={fzStart(col.key) !== null ? 'true' : undefined} data-span-rows="2">{col.header}</th>
                       : <th key={g.key} colSpan={g.n} scope="colgroup" className={`${th} text-start`} style={{ position: 'sticky', top: HEAD, zIndex: 30, height: HEAD }} data-testid="wide-subgroup" data-span={g.n}>{g.mid}</th>;
                   })}
                 </tr>
@@ -153,7 +163,7 @@ export function WideTable<R extends WideTableRow>({
                     const shown = x.node && x.text ? x.node : <span className={x.text ? '' : 'text-mute'}>{x.text || t('sites.wide_not_entered')}</span>;
                     const isEditing = !!x.edit && editing?.row === r.id && editing.col === c.key;
                     return (
-                      <td key={c.key} data-col={c.key} data-editable={x.edit ? 'true' : undefined} title={x.reason} className={`border-b border-e border-line px-2 ${rowPad(display?.density ?? 'comfortable')} ${display?.wrap ? 'max-w-72 whitespace-normal' : 'whitespace-nowrap'}`} data-testid={x.target ? `wide-cell-${k}-${c.key}` : undefined}>
+                      <td key={c.key} data-col={c.key} data-editable={x.edit ? 'true' : undefined} title={x.reason} className={`border-b border-e border-line px-2 ${rowPad(display?.density ?? 'comfortable')} ${display?.wrap ? 'max-w-72 whitespace-normal' : 'whitespace-nowrap'} ${fzStart(c.key) !== null ? `overflow-hidden ${bg}` : ''}`} style={fzStyle(c, 20)} data-frozen={fzStart(c.key) !== null ? 'true' : undefined} data-testid={x.target ? `wide-cell-${k}-${c.key}` : undefined}>
                         {isEditing && x.edit && editing ? (
                           <span className="flex flex-col gap-0.5">
                           <span className="flex items-center gap-1">
