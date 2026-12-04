@@ -215,9 +215,10 @@ function AppearanceSection({ p }: { p: MyProfile }) {
   // the theme attribute only is painted for the preview; the saved choice (localStorage included) changes on Apply, like the top-bar button
   const paintTheme = (v: 'light' | 'dark') => { if (v === 'dark') document.documentElement.setAttribute('data-theme', 'dark'); else document.documentElement.removeAttribute('data-theme'); };
   useEffect(() => {
+    const startedWith = startLang.current;
     paint(shown);
     paintTheme(theme);
-    return () => { paint(p.appearance); paintTheme(currentTheme()); if (currentLocale() !== startLang.current) paintLocale(startLang.current); };
+    return () => { paint(p.appearance); paintTheme(currentTheme()); if (currentLocale() !== startedWith) paintLocale(startedWith); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(shown), theme]);
   const patch: { ui_prefs?: Appearance; theme?: 'light' | 'dark' } = {

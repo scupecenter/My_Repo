@@ -169,7 +169,6 @@ function ShellFrame() {
     if (lang === currentLocale()) return;
     if (localStorage.getItem('pmis.locale') === null && (dimLang === 'ar' || dimLang === 'en')) paintLocale(lang);
     else applyLocale(lang);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lang, dimLang]);
 
   const allowed = new Set(me.data?.effective.nav ?? []);
