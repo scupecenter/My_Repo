@@ -1,3 +1,4 @@
+import { ChooserSelect } from '@/components/ui';
 import { StageTimesRanking } from '@/components/StageTimes';
 import { UserRoundCog } from 'lucide-react';
 import { useState } from 'react';
@@ -17,7 +18,6 @@ import { ApiError } from '@/api/client';
 import { heatLevel } from '@/lib/heat';
 import { canReassign, fmtDuration } from '@/lib/x';
 import { CoverDialog } from './Absence';
-import { Select } from '@/components/Select';
 
 const TEAM_TONE: Record<string, string> = { cw: 'bg-openBg text-openInk', te: 'bg-waitBg text-waitInk', both: 'bg-card2 text-ink', none: 'bg-lockBg text-lockInk' };
 
@@ -25,10 +25,8 @@ function RegionSelect({ value, onChange }: { value: string; onChange: (v: string
   const { t, i18n } = useTranslation();
   const regions = useRegions();
   return (
-    <Select className="input w-auto" aria-label={t('sites.all_regions')} data-testid="workload-region" value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">{t('sites.all_regions')}</option>
-      {(regions.data ?? []).map((r) => <option key={r.id} value={r.id}>{(i18n.language === 'ar' && r.name_ar) || r.name_en}</option>)}
-    </Select>
+    <ChooserSelect testid="workload-region" label={t('sites.all_regions')} value={value} onChange={(v) => onChange(v)} placeholder={t('sites.all_regions')} noneLabel={t('sites.all_regions')} width="w-auto"
+      options={(regions.data ?? []).map((r) => ({ id: String(r.id), label: (i18n.language === 'ar' && r.name_ar) || r.name_en }))} />
   );
 }
 

@@ -1,3 +1,4 @@
+import { ChooserSelect } from '@/components/ui';
 import { Check, Eraser, Mail, RotateCcw, ShieldOff, Trash2, UserPlus, UserRoundPlus, UserX, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -228,10 +229,8 @@ export function Users() {
           {['active', 'pending_assignment', 'suspended', 'disabled'].map((s) => <option key={s} value={s}>{t(`userStatus.${s}`)}</option>)}
           <option value="deleted">{t('users.tab_deleted')}</option>
         </Select>
-        <Select className="input w-auto" data-testid="users-filter-role" aria-label={t('users.role')} value={f.role_id} onChange={(e) => setF({ ...f, role_id: e.target.value })}>
-          <option value="">{t('users.all_roles')}</option>
-          {(roles.data ?? []).map((r) => <option key={r.id} value={r.id}>{r.name_en}</option>)}
-        </Select>
+        <ChooserSelect testid="users-filter-role" label={t('users.role')} value={f.role_id} onChange={(v) => setF({ ...f, role_id: v })} placeholder={t('users.role')} noneLabel={t('users.all_roles')} width="w-auto"
+          options={(roles.data ?? []).map((r) => ({ id: String(r.id), label: r.name_en }))} />
         <UnifiedFilter screen="users" value={decodeFilter(adv)} onChange={(tree) => setAdv(encodeFilter(tree))} onClearAll={() => setAdv('')} />
         <span className="flex-1" />
         {!deleted && <span className="text-sm text-mute" data-testid="users-count">{t('users.count', { count: items.length })}</span>}

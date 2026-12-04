@@ -1,3 +1,4 @@
+import { ChooserSelect } from '@/components/ui';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -39,10 +40,8 @@ export function CompaniesOnboarding() {
       <div className="card flex flex-wrap items-end gap-2 p-3" data-testid="companies-bulk" role="group" aria-label={t('companyOnb.bulk_title')}>
         <span className="text-sm font-semibold" data-testid="companies-picked">{t('companyOnb.picked', { count: picked.length })}</span>
         <label className="text-xs text-mute">{t('companyOnb.item')}
-          <Select className="input mt-1 block w-48" data-testid="companies-bulk-item" value={item} onChange={(e) => setItem(e.target.value)}>
-            <option value="">{t('companyOnb.pick_item')}</option>
-            {active.map((x) => <option key={x.code} value={x.code}>{label(x)}</option>)}
-          </Select>
+          <span className="mt-1 block w-48"><ChooserSelect testid="companies-bulk-item" label={t('companyOnb.item')} value={item} onChange={(v) => setItem(v)} placeholder={t('companyOnb.pick_item')} noneLabel={t('companyOnb.pick_item')} width="w-48"
+            options={active.map((x) => ({ id: x.code, label: label(x) }))} /></span>
         </label>
         <label className="text-xs text-mute">{t('companyOnb.status')}
           <Select className="input mt-1 block w-40" data-testid="companies-bulk-status" value={status} onChange={(e) => setStatus(e.target.value as OnboardingState)}>

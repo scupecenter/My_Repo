@@ -1,3 +1,4 @@
+import { ChooserSelect } from '@/components/ui';
 import { AccessRequestsPanel } from '@/components/AccessRequestsPanel';
 import { AccessRequestTexts } from '@/components/AccessRequestTexts';
 import { UnopenableModulesNote } from '@/components/UnopenableModulesNote';
@@ -12,7 +13,6 @@ import { useToast } from '@/components/Toast';
 import { Tip } from '@/components/Tip';
 import { profilePreviewOn } from '@/lib/profilePreview';
 import { columnFull, describeGrants, filterRows, grantDiff, grantKey, rowFull, setColumn, setRow, startFrom } from '@/lib/profileGrid';
-import { Select } from '@/components/Select';
 
 const gk = grantKey;
 
@@ -70,9 +70,8 @@ function ProfileForm({ profile, from, onClose }: { profile?: PermissionProfile; 
       <div className="flex flex-wrap items-end gap-2" data-testid="profile-grid-tools">
         <label className="text-sm font-semibold">{t('profiles.grid_search')}<input className="input mt-1 font-normal" data-testid="profile-grid-search" value={search} onChange={(e) => setSearch(e.target.value)} /></label>
         <label className="text-sm font-semibold">{t('profiles.start_from')}
-          <Select className="input mt-1 font-normal" data-testid="profile-start-from" value={base} onChange={(e) => setBase(e.target.value)}>
-            <option value="">{t('profiles.start_none')}</option>{(profiles.data ?? []).filter((p) => p.id !== profile?.id).map((p) => <option key={p.id} value={p.id}>{(i18n.language === 'ar' && p.name_ar) || p.name_en}</option>)}
-          </Select></label>
+          <span className="mt-1 block font-normal"><ChooserSelect testid="profile-start-from" label={t('profiles.start_from')} value={base} onChange={(v) => setBase(v)} placeholder={t('profiles.start_from')} noneLabel={t('profiles.start_none')} width="w-full"
+            options={(profiles.data ?? []).filter((p) => p.id !== profile?.id).map((p) => ({ id: String(p.id), label: (i18n.language === 'ar' && p.name_ar) || p.name_en }))} /></span></label>
         <button type="button" className="btn" data-testid="profile-start-apply" disabled={!base} onClick={() => { const p = (profiles.data ?? []).find((x) => x.id === base); if (p) setOn(startFrom(p.grants ?? [], gridRows)); }}>{t('profiles.start_apply')}</button>
       </div>
       <p className="text-xs text-mute" data-testid="profile-diff" role="status">{diff.added.length || diff.removed.length ? t('profiles.diff', { added: diff.added.length, removed: diff.removed.length }) : t('profiles.diff_none')}</p>

@@ -1,3 +1,4 @@
+import { ChooserSelect } from '@/components/ui';
 import { CalendarDays, Columns2, Download, Expand, ExternalLink, FileImage, FileText, Grid3x3, List, Map as MapIcon, MapPin, PackageOpen, Plane, RotateCw, Settings2, TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -202,11 +203,14 @@ export function LibraryMedia() {
           <h3 className="mb-2 text-sm font-semibold"><span className={mode === 'site' ? 'mono' : ''}>{mode === 'date' && g.key ? new Date(g.key).toLocaleDateString(ar ? 'ar-LY' : 'en-GB') : g.label}</span> <span className="text-mute">({g.items.length})</span></h3>
           <ul className={gridCls}>{g.items.map((it) => <Card key={`${it.kind}-${it.id}`} it={it} ar={ar} pick={pick} onOpen={setViewing} />)}</ul>
         </section>))}</div>;
-  const sel = (k: keyof MediaFilter, label: string, opts: { v: string; l: string }[]) => (
+  const sel = (k: keyof MediaFilter, label: string, opts: { v: string; l: string }[], data = false) => (
     <label className="text-xs font-semibold text-mute">{label}
-      <Select className="input ms-1" data-testid={`media-f-${k}`} value={f[k]} onChange={(e) => set({ [k]: e.target.value })}>
-        <option value="">{t('media.all')}</option>{opts.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
-      </Select>
+      {data
+        ? <span className="ms-1 inline-block"><ChooserSelect testid={`media-f-${k}`} label={label} value={f[k]} onChange={(v) => set({ [k]: v })} placeholder={label} noneLabel={t('media.all')} width="w-auto"
+            options={opts.map((o) => ({ id: o.v, label: o.l }))} /></span>
+        : <Select className="input ms-1" data-testid={`media-f-${k}`} value={f[k]} onChange={(e) => set({ [k]: e.target.value })}>
+            <option value="">{t('media.all')}</option>{opts.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
+          </Select>}
     </label>);
   return (
     <div data-testid="page-library-media">
@@ -217,8 +221,8 @@ export function LibraryMedia() {
         search={<SearchBox testid="media-search" value={f.q} onChange={(v) => set({ q: v })} placeholder={t('media.search')} />}
         filter={<span className="flex flex-wrap items-center gap-2">
           {sel('source', t('media.f_source'), [{ v: 'documents', l: t('media.src_documents') }, { v: 'snags', l: t('media.src_snags') }])}
-          {sel('doc_code', t('media.f_type'), (facets.data?.document_types ?? []).map((d) => ({ v: d.code, l: `${(ar && d.name_ar) || d.name_en} (${d.count})` })))}
-          {sel('snag_type', t('media.f_snag_type'), (facets.data?.snag_types ?? []).map((d) => ({ v: d.code, l: (ar && d.name_ar) || d.name_en })))}
+          {sel('doc_code', t('media.f_type'), (facets.data?.document_types ?? []).map((d) => ({ v: d.code, l: `${(ar && d.name_ar) || d.name_en} (${d.count})` })), true)}
+          {sel('snag_type', t('media.f_snag_type'), (facets.data?.snag_types ?? []).map((d) => ({ v: d.code, l: (ar && d.name_ar) || d.name_en })), true)}
           {sel('geo', t('media.f_geo'), [{ v: 'far', l: t('media.geo_far') }, { v: 'near', l: t('media.geo_near') }, { v: 'has', l: t('media.geo_has') }, { v: 'missing', l: t('media.geo_missing') }, { v: 'unscanned', l: t('media.geo_unscanned') }])}
           {sel('media_kind', t('media.f_kind'), [{ v: 'photo', l: t('media.kind_photo') }, { v: 'panorama', l: t('media.kind_panorama') }, { v: 'drone', l: t('media.kind_drone') }])}
           {sel('status', t('media.f_status'), [{ v: 'pending_evidence', l: t('media.state_pending_evidence') }, { v: 'withdrawn', l: t('media.state_withdrawn') }])}

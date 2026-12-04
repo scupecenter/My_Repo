@@ -11,12 +11,10 @@ describe('N-047 how access works', () => {
     renderApp(<Assignments />);
     await u.click(await screen.findByTestId('access-guide-toggle'));
     expect(screen.getByTestId('access-guide-steps').querySelectorAll('li')).toHaveLength(4);
-    const who = screen.getByTestId('access-why-person') as HTMLSelectElement;
-    await waitFor(() => expect(who.querySelectorAll('option').length).toBeGreaterThan(1));
-    const mod = screen.getByTestId('access-why-module') as HTMLSelectElement;
-    await waitFor(() => expect(mod.querySelectorAll('option').length).toBeGreaterThan(1));
-    await u.selectOptions(who, (who.querySelectorAll('option')[1] as HTMLOptionElement).value);
-    await u.selectOptions(mod, (mod.querySelectorAll('option')[1] as HTMLOptionElement).value);
+    await u.click(screen.getByTestId('access-why-person'));
+    await u.click((await screen.findAllByTestId(/^access-why-person-opt-.+/))[0]);
+    await u.click(screen.getByTestId('access-why-module'));
+    await u.click((await screen.findAllByTestId(/^access-why-module-opt-.+/))[0]);
     expect((await screen.findByTestId('access-why-result')).textContent?.length).toBeGreaterThan(10);
   });
 });
