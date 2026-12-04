@@ -184,7 +184,7 @@ export class RegistersController {
   @Post(':key/records/:id/comments')
   @HttpCode(201)
   addComment(@Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string, @Body() body: unknown, @Headers('idempotency-key') idemKey: string | undefined) {
-    // 0.15.1595 (Field mode comments outbox): a queued comment replayed after a lost answer returns the first answer, not a second comment.
-    return this.idem.run(auth.user.id, `recordComment:${key}:${id}`, idemKey, body ?? null, () => this.registers.addComment(auth, key, id, body));
+    // 1406 (idempotency audit): a queued note replayed after a lost answer is stored once.
+    return this.idem.run(auth.user.id, `addRecordComment:${key}:${id}`, idemKey, body ?? null, () => this.registers.addComment(auth, key, id, body));
   }
 }
