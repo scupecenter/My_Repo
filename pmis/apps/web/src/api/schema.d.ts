@@ -28106,7 +28106,7 @@ export interface components {
             expiry_date?: string | null;
             qty: number;
         };
-        /** @description 0.15.3822. The warehouse lots option (setting `warehouse.lots`, migration 3822). Off by default. */
+        /** @description 0.15.3822. The warehouse lots option (setting `warehouse.lots`, migration 1510). Off by default. */
         WarehouseLots: {
             /** @description false (default): no lots anywhere. true: a receipt line and a delivery note line may carry lots, the stock is read per lot and the expiry radar notices lots. */
             enabled: boolean;

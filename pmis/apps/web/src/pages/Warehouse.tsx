@@ -372,12 +372,12 @@ function ExitDialog({ row, onClose }: { row: StockLevel; onClose: () => void }) 
   );
 }
 
-/** One receipt line (3822): item, quantity and, while the lots option is on, the lots of the line (lot number, optional expiry date, quantity). The lots add up to at most the line quantity; the rest stays unlotted. */
+/** One receipt line (1510): item, quantity and, while the lots option is on, the lots of the line (lot number, optional expiry date, quantity). The lots add up to at most the line quantity; the rest stays unlotted. */
 type RLot = { lot_no: string; expiry_date: string; qty: string };
 type RLine = { item_id: string; qty: string; lots: RLot[] };
 const NEW_LINE: RLine = { item_id: '', qty: '', lots: [] };
 
-/** Receive stock (3822): a packing list (PL) or opening balance (OPEN) through the existing POST /warehouse/movements; while the lots option is on, a line can name its lots with their expiry dates. */
+/** Receive stock (1510): a packing list (PL) or opening balance (OPEN) through the existing POST /warehouse/movements; while the lots option is on, a line can name its lots with their expiry dates. */
 function ReceiveDialog({ items, lotsOn, onClose }: { items: StockLevel[]; lotsOn: boolean; onClose: () => void }) {
   const { t } = useTranslation();
   const toast = useToast();
@@ -469,7 +469,7 @@ function Stock() {
   );
 }
 
-/** 3822: the stock per lot, oldest expiry first. Shown only while the lots option is on and a lot exists; otherwise nothing about lots appears. */
+/** 1510: the stock per lot, oldest expiry first. Shown only while the lots option is on and a lot exists; otherwise nothing about lots appears. */
 function StockLots() {
   const [cutoffs] = useState(() => {
     const now = Date.now();
