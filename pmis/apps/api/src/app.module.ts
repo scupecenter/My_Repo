@@ -350,6 +350,12 @@ TrainingModeController, CapacityController, DashboardController, DashboardShares
 OpsLimitsController, StartChecklistController,
       JobRegistryController, LinkFillsController,
       WeeklyDraftController, LinkTriggersController, GuestAccessController,
+OpsLimitsController,
+StartChecklistController,
+      JobRegistryController, LinkFillsController,
+      WeeklyDraftController,
+LinkTriggersController,
+GuestAccessController,
       ReportsController,
       PartialCreditController, // 0.15.269 progress standards
       DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
