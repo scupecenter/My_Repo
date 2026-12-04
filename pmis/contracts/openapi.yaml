@@ -36137,6 +36137,7 @@ components:
         max: {type: integer}
         min_items: {type: integer}
         max_items: {type: integer}
+        pattern: {type: string}
         default: {}
         value: {}
         is_set: {type: boolean}
