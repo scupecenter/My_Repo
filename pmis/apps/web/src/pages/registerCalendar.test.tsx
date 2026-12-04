@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
@@ -108,13 +108,11 @@ describe('V2 register calendar', () => {
     await toMonth(u, /September 2026/);
     const cellOf = (d: string) => within(screen.getByRole('grid')).getAllByRole('gridcell').find((c) => c.getAttribute('data-date') === d)!;
     const chipEl = await waitFor(() => {
-      const c = within(cellOf('2026-09-20')).getAllByTestId('register-calendar-item').find((x) => x.getAttribute('draggable') === 'true');
+      const c = within(cellOf('2026-09-20')).getAllByTestId('register-calendar-item').find((x) => x.getAttribute('aria-roledescription') === 'draggable');
       expect(c).toBeTruthy();
       return c!;
     }, { timeout: 10_000 });
-    const dt = { data: {} as Record<string, string>, setData(k: string, v: string) { this.data[k] = v; }, getData(k: string) { return this.data[k] ?? ''; } };
-    fireEvent.dragStart(chipEl, { dataTransfer: dt });
-    fireEvent.drop(cellOf('2026-09-25'), { dataTransfer: dt });
+    await dragTo(chipEl, cellOf('2026-09-25'));
     await waitFor(async () => {
       const saved = await api.get<RegisterRecord>(`/registers/procurement/records/${made.id}`);
       expect(saved.data.pr_date).toBe('2026-09-25');
