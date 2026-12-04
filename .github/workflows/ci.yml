@@ -36,6 +36,7 @@ jobs:
         run: |
           bash -n infra/docker/setup.sh infra/docker/migrate.sh infra/docker/web-entrypoint.sh infra/docker/test-docker.sh infra/docker/test-compose-config.sh tools/install/lib-migrate.sh tools/install/lib-csp.sh
           bash infra/docker/test-compose-config.sh
+          bash infra/docker/test-setup-guards.sh
           SERVER_NAME=127.0.0.1 HTTPS_PORT=8443 HTTP_PORT=8080 bash infra/docker/setup.sh
           docker compose -f infra/docker/docker-compose.yml config --quiet
           rm -f infra/docker/.env
