@@ -64,7 +64,7 @@ The security review found that the application could write the user, role, group
   - refuse re-delegation;
   - always keep at least one active admin (ADR 0003 §7).
 - **Remaining limit.** The database still learns *who* is acting from a setting the application sends (`app.user_id`). This protects against application bugs, but not against an attacker who can run SQL through the application.
-- **Plan.** In P1, before the Tripoli pilot, we replace that setting with a signed, verified session context (ADR 0003 §6). It costs about 3 agent-days and adds well under 1 ms per request.
+- **Plan.** In P1 we replace that setting with a signed, verified session context (ADR 0003 §6). It costs about 3 agent-days and adds well under 1 ms per request.
 - **Until then.** Only synthetic data is used.
 
 ## 4. Open questions that block P1, ranked
@@ -72,17 +72,17 @@ The security review found that the application could write the user, role, group
 | Rank | Question | Why it blocks | Proposed default |
 |---|---|---|---|
 | B1 | **Entra ID app registration** (tenant id, redirect URIs, MFA via Conditional Access). Does the tenant send `auth_time` on re-sign-in, and will IT define an authentication context for step-up? | Nobody can sign in without it. It needs the M365 admin. | Use a mock sign-in provider in development. Step-up is checked with `auth_time`, falling back to a forced re-login. |
-| B2 | **Default approver per stage**: the stage's main role (MX-01) or the Project Manager everywhere (seed plan)? | The engine tests and the pilot need a matrix. | MX-01: the stage main role approves; the Project Manager approves Final Closure. |
+| B2 | **Default approver per stage**: the stage's main role (MX-01) or the Project Manager everywhere (seed plan)? | The engine tests need a matrix. | MX-01: the stage main role approves; the Project Manager approves Final Closure. |
 | B3 | **Visibility across roles**: a person's rights are the union of their roles, each limited to its own regions and modules (ADR 0003 §1, §3). And team (CW/TE) is stored per assignment. | Users & Roles, the visibility filter and its E2E test. | As written in ADR 0003. |
 | B4 | **Who can read the Audit Log**: System Admins and the Project Manager only? | Audit Log screen and permissions seed. | Yes, configurable as a permission. |
 | B5 | **Self-skip all the way to final approval.** If one person holds Entry, Review and Approve, their submit becomes the final approval (with step-up), and it is flagged "self-approval" in KPIs. Allowed? | Core engine rule. | Allowed, flagged, and shown in advance on the matrix. |
 | B6 | **Rejection when the previous level was skipped**: return to the person who actually acted (ADR 0004 §6b)? | Core engine rule. | Yes. |
 | B7 | **Approval-level changes** apply to tasks not yet submitted (I-07)? | Core engine rule. | Yes. |
 | B8 | **Admin-added task "counts toward milestone"**: the milestone waits for it, and its date can become later than the Master's (ADR 0009 §3c). | Milestone calculation. It affects the parallel-run match. | Yes, with a warning during the parallel run. |
-| B9 | **Freeze structural workflow changes during the pilot and the parallel-run month?** | Acceptance requires 100% milestone match, which cannot hold for sites on a changed workflow. | Freeze them. Light changes stay allowed, with the warning. |
+| B9 | **Freeze structural workflow changes in a set window?** | Acceptance requires 100% milestone match, which cannot hold for sites on a changed workflow. | Freeze them while the window is set (off by default). Light changes stay allowed, with the warning. |
 | B10 | **Tasks with no eligible holder** go to System Admins with an alert (MX-03). Under "all members must approve", one rejection rejects (WF-05). | Engine edge cases. | Yes to both. |
 | B11 | **Matrix rows for registers and Dismantle** (I-05): should register records follow their own Entry/Review/Approve rows? | The matrix screen layout in P1; register approvals in P2. | Yes, one row per register and one for Dismantle. |
-| B12 | Q4 **holidays 2026–2027**. The table is empty, so SLAs ignore holidays. | Needed before the pilot, not for development. | A banner shows "holiday table empty" until it is filled. |
+| B12 | Q4 **holidays 2026–2027**. The table is empty, so SLAs ignore holidays. | Needed for exact SLA, not for development. | A banner shows "holiday table empty" until it is filled. |
 | B13 | Is there an **HR list of employee IDs** we can check against at first sign-in? | Login error wording (I-12). | No list: format and uniqueness only. |
 
 Not blocking P1, but needed before P2: Q1 (legacy Master import path, ADR 0005 §6), Q8 (role-name mapping), Q6 (IP-Router-Only warehouse need), Q3 and Q15 (Swap scenario rules), Q11 (which issue goes to the Master export), Q12 (Meetings fields), Q16 (health index and Final Closure KPI formulas).
@@ -91,7 +91,7 @@ Not blocking P1, but needed before P2: Q1 (legacy Master import path, ADR 0005 �
 
 | # | Risk | Mitigation |
 |---|---|---|
-| R-01 | **Parallel run and acceptance.** A site on a changed workflow cannot match the live Master 100%, and acceptance requires that. | Freeze structural changes until the Master is retired (B9). The Master export marks "expected difference (workflow vN)". Explicit typed confirmation during the parallel month. |
+| R-01 | **Workflow change and acceptance.** A site on a changed workflow cannot match the live Master 100%, and acceptance requires that. | Freeze structural changes while the window is set (B9). The Master export marks "expected difference (workflow vN)". Explicit typed confirmation while the window is set. |
 | R-02 | **Removing or reordering a seeded milestone** breaks rules built on it: Site RFI (MS4) starts the TE Access SLA; KPI Acceptance is per cluster; Project Status ends at HOTO; Final Closure has its own KPI. | Publishing is refused while any SLA start event, weight item, gate condition or KPI still refers to a removed code. The seeded ten keep their Master formulas. |
 | R-03 | **KPIs mix versions.** Totals, trends and comparisons can shift when sites migrate, because a node that is missing in a version leaves the denominator. | Group by stable codes only. "Versions in scope" is shown on every tile. Weekly snapshots store the version. Migrations are listed on trend charts. |
 | R-04 | **Migrating work in progress.** Tasks that change stage change their matrix holders and their SLA chain mid-flight. | Sites with tasks in review or approval that would move are skipped and listed. The preview shows every date change. A migration can be reverted until the next approval. |

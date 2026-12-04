@@ -24,7 +24,7 @@ Where the table says "verified", the behaviour was checked in the migration or s
 | Q1 | B (L) | Two paths: an admin-only legacy Master import, and Workspace-issued templates with `_tpl`. Check the structure, preview the diff, and record the source, hash and result. Never write `_tpl` into the original without a saved copy. | The legacy import is **not built**: `tools/master-import/` holds only `mapping.csv`. Build the admin import path (P3). |
 | Q2 | B (M) | D-1 starts at MS4 when RFI applies and at MS1 when RFI is N/A. D-1 is not measured for Hot or Cold Swap. A missing date is a data gap, never today. | `sla_resolve_start`/`sla_task_date` (0017/0018/0042) send an N/A MS4 back to its predecessors, not to MS1, and nothing depends on the scenario (no `hot_swap` logic in any migration, verified). Add the MS1 fallback and the Swap exclusion (P1). |
 | Q3 | B (M) | Hot and Cold Swap make RFI N/A by scenario. A conflict with the AA:AD flags blocks scope approval until it is reviewed. The Master formula is shown only in the comparison. | `calc_refresh_site` sets `rfi := cw OR gecol OR hlc` (flags only, verified). Add the scenario rule, a conflict check and a comparison-only Master value (P1). |
-| Q4 | C | Enter the official Libyan calendar before the pilot. Do not invent dates. Unannounced holidays stay pending. Until the calendar is complete, a banner says only weekends are excluded. | Built: 2026–2027 is seeded with religious dates marked tentative, and there is a banner while next year is empty. **Needs the approved calendar.** Follow-up D4b: should tentative dates count in SLA? Today they do (`cal_holiday_count` ignores `tentative`). |
+| Q4 | C | Enter the official Libyan calendar before go-live. Do not invent dates. Unannounced holidays stay pending. Until the calendar is complete, a banner says only weekends are excluded. | Built: 2026–2027 is seeded with religious dates marked tentative, and there is a banner while next year is empty. **Needs the approved calendar.** Follow-up D4b: should tentative dates count in SLA? Today they do (`cal_holiday_count` ignores `tentative`). |
 | Q5 | A | The STA/ST report sits on B5, MOS proof on B8 and B9, and one upload may cover both. | Built in 0038 (`B4` doc on task B5, `B9` doc on B8 and B9). B4 has no survey document seeded; the owner names none. |
 | Q6 | D | Router-only sites need Router 1 and 0 of everything else. "Dispatch complete" compares against the approved need. | This conflicts with the owner's Q65 ("TE Dispatch Complete = date of the latest TE DN"). See D6. |
 | Q7 | B (S) | Days that no period covers are "unattributed delay". The R party is shown only as a suggestion and is kept out of the scorecard and penalties. | `dash_sec_delay` (0046) gives those days to the task's external party (`kind = external`) or `default_type`. Move them to `unattributed`, with `suggested_party` (P2). |
@@ -55,7 +55,7 @@ Where the table says "verified", the behaviour was checked in the migration or s
 | Q116 | C | Variant A only as a provisional choice. Show working previews of A and B (RTL, narrow screens, dark mode) before deciding. | Only variant A is built (`Pipeline.tsx`). **Owner picks after the previews.** Building the B preview is in P2. |
 | Q117 | B (M) | System Admin, Team Leads and PM share views through `views.share` (delegable). Shares stay within the creator's scope and never reveal hidden columns. Ownership moves when the creator leaves. | Saved views exist only in the browser (`SavedViews.tsx`, localStorage). Add server-side views and the grant (P10). |
 | Q135 | C | Keep 0/1 as an inherited value marked "Pending SLA Confirmation", excluded from scoring until PM and the HLC owner approve values. | **Needs the C-3 target and limit.** Add a `pending_confirmation` flag on the rule (P1, S). |
-| Q136 | B (S) | Keep the installation date for the parallel run. Afterwards C-4 ends at `hlc.in_service_date` under a new rule-set version. | `sla_rules_end_ref_chk` allows only two end refs. Add `hlc.in_service_date` to the check and to `sla_task_close` (P1). The switch date is in C. |
+| Q136 | B (S) | Keep the installation date for now. Afterwards C-4 ends at `hlc.in_service_date` under a new rule-set version. | `sla_rules_end_ref_chk` allows only two end refs. Add `hlc.in_service_date` to the check and to `sla_task_close` (P1). The switch date is in C. |
 | Q137 | A | Started clocks keep their start. A correction is possible with permission, a reason and an audit. | As built (admin override edits dates). |
 | Q138 | A | Save a draft before C1/C3 opens. Submit is refused with its reasons. Early works go through an approved exemption. Do not force a CW PR where CW is N/A. | As built (409 at submit, draft kept). An N/A predecessor counts as done. |
 | Q139 | B (S) | Do a one-time assisted migration of the legacy HLC requests into Procurement drafts, linked, previewed and de-duplicated, without inventing an approver or a date. | Today they are read-only legacy fields. Add the migration function (P4c). |
@@ -149,7 +149,7 @@ Where the table says "verified", the behaviour was checked in the migration or s
 | 6 | P4c Procurement, HLC, GECOL and Dismantle | 0057 | Q114, Q139, Q148, Q150, Q151 |
 | 7 | P4a Change Control and register feeds into calculation | 0058 | Q103 (except Quality), Q108, Q113, Q225 |
 | 8 | P2 Dashboard, Project Status and delay attribution | 0059 | Q7, Q175, Q176, Q177, Q178, Q180 (delay side), Q181, Q182, Q184, Q186 (B part), Q187, and the Q116 preview |
-| 9 | P3 Master import, stream templates and parallel run | 0060 | Q1, Q8, Q10, Q11, Q205, Q206, Q207, Q208, Q209, Q211 |
+| 9 | P3 Master import and stream templates | 0060 | Q1, Q8, Q10, Q11, Q205, Q206, Q207, Q208, Q209, Q211 |
 | 10 | P7 Warehouse | 0061 | Q105, Q106, Q107 |
 | 11 | P8 Identity and profile | 0062 | Q18, Q158, Q161 |
 | 12 | P11 Approval levels conversion and permits per stream | 0063 | Q215, Q216, Q217, Q220, Q221, Q222 |
@@ -187,7 +187,7 @@ Where the table says "verified", the behaviour was checked in the migration or s
 - **Tests:** extend `dashboard-owner-answers.test.ts` (hand-computed figures) and `dashboard-perf.test.ts`; `tests/db-security/cases/101_dashboard_gap.sql`; `dashboardOwnerAnswers.test.tsx`.
 - **Depends on:** P1 (`cc_suspension_windows`, `pending_confirmation`). Q186's weekday waits for D186.
 
-### P3: Master import, stream templates and parallel run (migration 0060)
+### P3: Master import and stream templates (migration 0060)
 - **Q:** Q1, Q8, Q10, Q11, Q205, Q206, Q207, Q208, Q209, Q211.
 - **Files and functions:**
   - New module `apps/api/src/master-import/` (or `tools/master-import/` CLI plus API) for the admin-only legacy path. It recognises the file by sheet names and headers, stores the source file with its hash, shows a structure check and a diff preview, writes nothing before the admin confirms, logs every use in the System Log, and calls `wf_apply_applicability` (P1) on site creation (Q1, Q211).
@@ -339,7 +339,7 @@ Where the table says "verified", the behaviour was checked in the migration or s
 4. **Q107 Warehouse.** Confirmed need quantity per need unit for every TE item other than LPU Kit / Router / Cabinet / Battery (Cambium and Intracom sectors, MW half-link items, accessories). The manufacturer codes for the 10 TE items that have none (`SFP-SM-10G-10KM`, `ERKA-2X2-5`, `ERKA-4X0-75`, `FIBER-OUTDOOR`, `TELECOM-BRACKET`, `FIBER-CLAMP-4L8R`, and so on). Confirmation that CW-01…CW-28 may stay as internal codes.
 5. **Q116 Pipeline.** The choice between variant A (rings) and variant B (flat segmented track), after the working previews from P2.
 6. **Q135 C-3 SLA.** The target (min) and limit (max) in working days for PR issue → HLC approval, approved by the PM and the HLC owner, and the effective date.
-7. **Q136 C-4 switch.** The date C-4 changes to end at the in-service date (normally the end of the parallel run), and the C-4 SLA min/max for the new definition.
+7. **Q136 C-4 switch.** The date C-4 changes to end at the in-service date, and the C-4 SLA min/max for the new definition.
 8. **Q151 GECOL order.** Confirmation by the GECOL team of the step order to warn on, and the contract event that triggers billing.
 9. **Q177 Plans for manual items.** For each central Project Status item (1.3, 1.5, 3.2–3.9, 6.1, 6.6, 7.7, 8.1): a target date, or a planned percentage per month.
 10. **Q196 Database backup.** The names of the IT database/operations owner and an alternate; the backup destination (separate server or path, off-site location); confirmation of retention (14/8/12) and RTO; the date of the first full restore test.

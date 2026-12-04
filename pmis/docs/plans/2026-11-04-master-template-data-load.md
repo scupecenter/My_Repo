@@ -331,7 +331,7 @@ Why registers come before the Master:
 
 **Rehearsal.** Run steps 1 to 9 once on a non-production copy with the same controls (internal server, real accounts), then discard it. Read the rejected-rows reports and the comparison report before the real load. **ASSUMPTION:** whether a rehearsal on real data outside production is allowed is the owner's decision (Q463).
 
-### 3.3 Parallel-run comparison
+### 3.3 Master comparison
 
 - P3 compares only the Master sheet's typed task columns (`mi_columns` typed). Identity, scope, calc, Dismantle and Issue columns are reported as `owned_elsewhere`, `calculated` or `issue_projection`, or not compared.
 - The acceptance criterion "the real Master import matches 100% of milestone dates" (docs/test-plans/p1-test-plan.md) **cannot be checked against this file**: its milestone columns (V, AW, BP, BZ and the others) are empty, because the formulas were removed. The parallel run needs the live formula Master, uploaded as it is, to P3 (Q463).

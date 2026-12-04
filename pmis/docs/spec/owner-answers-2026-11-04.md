@@ -41,7 +41,7 @@
 
 **RFI for Swap sites.** BP §03 and the SLA sheet say RFI is N/A for Hot / Cold Swap. Site Calc F and Master BQ decide RFI from the flags AA:AD only.
 
-**Proposed default / question:** Follow the Master formula (flags), so the parallel run matches. Add an alert when a Hot / Cold Swap site has any of AA:AD = Yes.
+**Proposed default / question:** Follow the Master formula (flags), so the Master comparison matches. Add an alert when a Hot / Cold Swap site has any of AA:AD = Yes.
 
 **Answer:** المقترح: لا نجعل خطأ محتملًا في Master قاعدة تشغيل دائمة. يكون RFI غير منطبق للـ Hot/Cold Swap وفق السيناريو؛ تعارض ذلك مع أعلام النطاق يوقف اعتماد النطاق حتى مراجعته. يمكن إظهار نتيجة معادلة Master القديمة في مقارنة مستقلة مع تفسير الفرق، دون استخدامها لاعتماد البوابات. إذا ثبت وجود أعمال تتطلب RFI، يُعتمد استثناء نطاق موثّق عبر Change Control.
 
@@ -50,7 +50,7 @@
 
 **The holidays table is empty.** Setting "Public Holidays" (F:G) has no rows, so every SLA currently ignores holidays.
 
-**Proposed default / question:** The admin enters the Libyan public holidays for 2026–2027 before the pilot. Until then SLA counts Fri / Sat only, and a banner warns "holiday table empty".
+**Proposed default / question:** The admin enters the Libyan public holidays for 2026–2027 before go-live. Until then SLA counts Fri / Sat only, and a banner warns "holiday table empty".
 
 **Answer:** المقترح: إدخال تقويم العطلات الليبية من مصدر معتمد ومراجعته قبل التجربة، مع الجمعة والسبت عطلة أسبوعية. لا نختلق تواريخ 2026–2027؛ العطلات التي لم تُعلن تبقى معلّقة للمراجعة. إلى حين الاكتمال، يظهر تنبيه بأن النتائج تستبعد العطلات الأسبوعية فقط؛ تغيير التقويم له إصدار وتاريخ سريان ولا يعيد كتابة النتائج التاريخية بصمت.
 
@@ -111,7 +111,7 @@
 
 ### Q11
 
-**Several issues per site vs the Master.** The Master holds one issue per site (GA:GE). Workspace allows several. For the parallel-run export, which issue goes into GA:GE?
+**Several issues per site vs the Master.** The Master holds one issue per site (GA:GE). Workspace allows several. For the Master-format export, which issue goes into GA:GE?
 
 **Proposed default / question:** Export the oldest open issue, or the latest closed one when none is open, and append "+N more" in Remark.
 
@@ -131,7 +131,7 @@
 
 **B-6 is always 0 for analysis sites.** The Master has a single submission date (AR) for both the analysis report and the layout. B-6 therefore runs AR → AR when an analysis exists (D47).
 
-**Proposed default / question:** Keep the Master behaviour for the parallel run. Propose a separate Layout Submitted Date after the Master is retired.
+**Proposed default / question:** Keep the Master behaviour for the comparison. Propose a separate Layout Submitted Date after the Master is retired.
 
 **Answer:** المقترح: حفظ سلوك AR → AR في مقياس توافق Master فقط مع وسم «قيمة موروثة لا تقيس دورة فعلية». يبدأ Workspace بحقل مستقل لـ Layout Submitted Date عند تفعيل القاعدة الجديدة، دون ملئه تخمينيًا من التاريخ الآخر. تعرض المقارنة الفرق، وتبقى مؤشرات الماضي بإصدار القاعدة الذي احتُسبت به؛ لا ينتظر إصلاح النموذج تقاعد Master بالكامل.
 
@@ -333,7 +333,7 @@
 
 **C-4 SLA end event.** C4 now closes on the in-service date of the HLC record. The SLA end event of C-4 stays the installation date (`hlc.installation_date`), because Q54 keeps the Master's end events during the parallel run.
 
-**Proposed default / question:** Kept the installation date. Should C-4 end at the in-service date after the parallel run (a new end event `hlc.in_service_date`)?
+**Proposed default / question:** Kept the installation date. Should C-4 end at the in-service date later (a new end event `hlc.in_service_date`)?
 
 **Answer:** المقترح: الاحتفاظ بتاريخ installation لمقياس مقارنة Master خلال التشغيل المتوازي، وإظهار in-service كحدث مستقل. بعد الانتقال تعتمد C-4 النهاية `hlc.in_service_date` لأنها تمثل جاهزية الخدمة، مع SLA وإصدار وتاريخ سريان متوافقين مع التعريف الجديد. يظل تاريخ التركيب محفوظًا؛ لا نبدل معنى نفس المقياس تاريخيًا دون تمييز الإصدار.
 
@@ -841,7 +841,7 @@
 
 ### Q211
 
-**TPL-MASTER and the parallel run.** A file is a Workspace-issued template (hidden `_tpl`); the real Master has none (Q1). Every row keeps its source (`Sheet!row`, file name and hash) and its diff against what Workspace holds; the comparison report is the list of those diffs per part.
+**TPL-MASTER and the Master comparison.** A file is a Workspace-issued template (hidden `_tpl`); the real Master has none (Q1). Every row keeps its source (`Sheet!row`, file name and hash) and its diff against what Workspace holds; the comparison report is the list of those diffs per part.
 
 **Proposed default / question:** Confirm that the real Master reaches Workspace through the one-time import (`tools/master-import`), and that TPL-MASTER is the path for files Workspace issued. Say whether the comparison report needs its own screen or export.
 
