@@ -2871,6 +2871,8 @@ export const settingsHandlers = [
 import { SEC_LOG } from './settingsData';
 const SEC_LOG_LEN = () => SEC_LOG.length;
 const LINK_TRIGGERS: { id: string; register_key: string; field_code: string; source_field: string | null; target_field: string | null; enabled: boolean; rev: number; action_kind?: 'propose_change' | 'open_draft'; event_kind?: 'approved' | 'target_state_changed'; params?: Record<string, unknown> }[] = [];
+/** Tests start from an empty rule list: the list lives outside the mock db, so resetDb does not clear it. */
+export const resetLinkTriggers = (): void => { LINK_TRIGGERS.length = 0; };
 const LINK_PROPOSALS: { id: string; status: 'open' | 'applied' | 'dismissed'; target_register: string; target_record: string; target_version: number; target_code: string | null; target_field: string; before: string | null; after: string; created_at: string; closed_at: string | null; new_record: string | null }[] = [
   { id: '00000000-0000-4000-8000-00000000b001', status: 'open', target_register: 'procurement', target_record: '00000000-0000-4000-8000-00000000a001', target_version: 1, target_code: 'PO-001', target_field: 'delivery_date', before: '2031-01-01', after: '2031-02-01', created_at: '2031-01-15T08:00:00Z', closed_at: null, new_record: null },
   { id: '00000000-0000-4000-8000-00000000b002', status: 'open', target_register: 'procurement', target_record: '00000000-0000-4000-8000-00000000a002', target_version: 1, target_code: 'PO-002', target_field: 'delivery_date', before: null, after: '2031-03-01', created_at: '2031-01-15T08:00:00Z', closed_at: null, new_record: null },
