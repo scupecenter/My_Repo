@@ -2873,7 +2873,7 @@ export const settingsHandlers = [
 
 import { SEC_LOG } from './settingsData';
 const SEC_LOG_LEN = () => SEC_LOG.length;
-const LINK_TRIGGERS: { id: string; register_key: string; field_code: string; source_field: string | null; target_field: string | null; enabled: boolean; rev: number; action_kind?: 'propose_change' | 'open_draft'; event_kind?: 'approved' | 'target_state_changed'; params?: Record<string, unknown> }[] = [];
+const LINK_TRIGGERS: { id: string; register_key: string; field_code: string; source_field: string | null; target_field: string | null; enabled: boolean; rev: number; action_kind?: 'propose_change' | 'open_draft' | 'notice' | 'require_upload'; event_kind?: 'approved' | 'target_state_changed'; params?: Record<string, unknown> }[] = [];
 /** Empties the link rules between tests (they live in module state, and the API allows one draft or upload rule per link). */
 export function resetLinkTriggers() { LINK_TRIGGERS.length = 0; }
 const LINK_PROPOSALS: { id: string; status: 'open' | 'applied' | 'dismissed'; target_register: string; target_record: string; target_version: number; target_code: string | null; target_field: string; before: string | null; after: string; created_at: string; closed_at: string | null; new_record: string | null }[] = [
