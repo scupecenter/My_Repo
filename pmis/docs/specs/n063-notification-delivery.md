@@ -47,8 +47,18 @@ Per channel `max_attempts` and `backoff_minutes`. A delivery ends `sent` (with t
 - `POST /settings/integrations/deliveries/{id}/requeue`.
 - Web: a "Channels" card in Settings > Alerts > Outbound, destination form with the new kinds, deliveries list with status and last error.
 
+## Send to the recipient (migration 3814, was 1006; contract 0.15.1008)
+Decision of 4 Dec 2026 (Ahmed's safest-and-most-complete rule, relayed by main): keep it as built. Off after deploy.
+- The number is `users.phone`, the phone already on the user profile. No new phone field, no new contact data.
+- Channels `whatsapp` and `sms` only. The admin switch is `outbound_channels.to_recipient` (default false, set by `admin_set_outbound_to_recipient`, `admin.settings`, reason, audited). A database check refuses it on any other channel.
+- Each person can opt out for themselves: `notification_user_prefs.channel_optout` (subset of `whatsapp`, `sms`), set only on the caller's own row by `notif_my_channel_optout_set`, from My Notifications.
+- A delivery goes out when the master switch is on, the channel is on with `to_recipient` on, the person is active with a valid international number (`outbound_user_number`), and has not opted out. One delivery per notice and channel; it has no destination row (the person is the destination), so `outbound_deliveries.destination_id` can be empty for these, guarded by a check and a unique index.
+- Separate trigger `outbound_on_notification_recipient`; the destination path (0613, 3813) is untouched. Quiet time, retry and status follow the channel rules above.
+- The number is read inside the claim door at send time and is never written to a payload, an audit row, a delivery list or an API answer. No permission, role or grant is widened.
+- Web: a switch on the channel card in Settings > Alerts > Outbound and the opt-out in My Notifications, EN and AR.
+
 ## Not in this work
-- A phone number or messenger id per person, and per-person opt-in. That adds personal contact data and who-may-see logic and goes back to the owner as its own decision. Destinations are organisation level (a number or group the owner chooses).
+- A new phone number or messenger id field per person. The channels send to organisation-level destinations (a number or group the owner chooses). The one per-person path is "Send to the recipient" below, which reads the phone already on the user profile and adds no field.
 - Delivery receipts from the provider (they need an inbound endpoint).
 - Two-way messaging, media, interactive buttons, WhatsApp template-approval management (the owner's provider account holds that).
 - Live provider tests; a provider choice stays a Settings value.
