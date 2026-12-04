@@ -112,8 +112,6 @@ export function SupplierReturns() {
           <option value="">{t('wh.rma_all')}</option>
           {['sent', 'replaced', 'credited', 'rejected', 'closed'].map((s) => <option key={s} value={s}>{t(`wh.rma_${s}`)}</option>)}
         </Select>
-        {can && <button className="btn btn-primary ms-auto" data-testid="wh-rma-new" onClick={() => { setF({ item_id: '', qty: '', supplier: '' }); setErr(null); setAdd(true); }}>{t('wh.rma_new')}</button>}
-        </select>
         {can && <button className="btn btn-primary ms-auto" data-testid="wh-rma-new" onClick={() => { setF({ item_id: '', qty: '', supplier: '', party: '', movement: '' }); setErr(null); setAdd(true); }}>{t('wh.rma_new')}</button>}
       </div>
       <div className="card overflow-x-auto">
@@ -136,10 +134,7 @@ export function SupplierReturns() {
         <FormDialog open onClose={() => setAdd(false)} testid="wh-rma-dialog" title={t('wh.rma_new')} busy={create.isPending} error={err} disabled={!ok}
           onSubmit={(reason) => create.mutate({ item_id: f.item_id, qty: Number(f.qty), supplier: f.supplier.trim(), reason, ...(f.party ? { supplier_party_id: f.party } : {}), ...(f.movement ? { movement_id: f.movement } : {}) }, { onSuccess: () => { toast(t('wh.rma_saved'), 'ok'); setAdd(false); }, onError: (e) => setErr(errText(e, t)) })}>
           <label className="block text-sm font-semibold">{t('wh.code')}
-            <ChooserSelect testid="wh-rma-item" label={t('wh.code')} value={f.item_id} onChange={(v) => setF({ ...f, item_id: v })} placeholder="—" noneLabel="—" options={items.map((s) => ({ id: s.item_id, label: `${s.item_code} (${s.quarantine})` }))} /></label>
-            <select className="input mt-1 font-normal" data-testid="wh-rma-item" value={f.item_id} onChange={(e) => pickItem(e.target.value)}>
-              <option value="" />{items.map((s) => <option key={s.item_id} value={s.item_id}>{s.item_code} ({s.quarantine})</option>)}
-            </select></label>
+            <ChooserSelect testid="wh-rma-item" label={t('wh.code')} value={f.item_id} onChange={(v) => pickItem(v)} placeholder="—" noneLabel="—" options={items.map((s) => ({ id: s.item_id, label: `${s.item_code} (${s.quarantine})` }))} /></label>
           <label className="block text-sm font-semibold">{t('wh.rma_qty')}
             <input type="number" min={0} step="any" className="input mt-1 font-normal" data-testid="wh-rma-qty" value={f.qty} onChange={(e) => setF({ ...f, qty: e.target.value })} /></label>
           {suppliers.length > 0 && (
