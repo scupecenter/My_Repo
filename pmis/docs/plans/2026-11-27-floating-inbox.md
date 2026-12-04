@@ -1,5 +1,7 @@
 # Floating Inbox panel
 
+Status (checked against main 2026-12-04): not determined. It names too few identifiers or paths to check in code (only 1 or 2, found); read the code for the current behavior.
+
 Reuses the notification panel behind the bell (item 8, ui.features `panel`). Per-user choice in the appearance profile (two new dimensions, migration 0526, mirror db/sql/525):
 
 - `inbox_panel`: `overlay` (today), `floating` (no backdrop, the page stays usable), `docked` (pinned at the inline-end edge, the page gives it room).

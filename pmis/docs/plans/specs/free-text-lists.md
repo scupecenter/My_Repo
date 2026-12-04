@@ -1,5 +1,7 @@
 # Free text to Settings lists (FINAL-S3)
 
+Status (checked against main 2026-12-04): not determined. It names too few identifiers or paths to check in code (only 1 or 2, found); read the code for the current behavior.
+
 Migration 1503 (mirror `db/sql/1503_free_text_to_lists.sql`). Additive: three list catalogues with seeded values, three fields switched from text to the existing list picker (0056, Settings > Lists). No table, route, grant or permission change.
 
 | Field | List | Rule |

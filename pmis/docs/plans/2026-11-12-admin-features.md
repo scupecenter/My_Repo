@@ -1,5 +1,7 @@
 # خطة: خصائص الإدارة الخمس (2026-11-12)
 
+Status (checked against main 2026-12-04): not determined. It names too few identifiers or paths to check in code (only 1 or 2, found); read the code for the current behavior.
+
 ملف المتابعة الحي لهذه الجولة: ما نُفّذ، وما يجري، وما بقي. يُحدَّث مع كل تقدم.
 آخر تحديث: 2026-11-13 13:15 UTC (قرارا المرونة القصوى ورفع التجميد).
 

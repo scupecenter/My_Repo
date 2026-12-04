@@ -1,5 +1,7 @@
 # Docs refresh: apps/web and docs/plans, docs/specs
 
+Status (checked against main 2026-12-04): not determined. It names too few identifiers or paths to check in code (only 1 or 2, found); read the code for the current behavior.
+
 Comments and docs only. No code path, string shown to a user, header, key, migration, grant or test changes.
 
 ## Scope

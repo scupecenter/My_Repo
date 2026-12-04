@@ -1,5 +1,7 @@
 # خطة بناء المزايا بعد البحث المتقدم (2026-11-14)
 
+Status (checked against main 2026-12-04): not determined. This file names no identifier or path that can be checked in code; read it as a record of the decision or analysis.
+
 المراجع: تقرير البحث المتقدم (في المحادثة، 2026-11-14)، و`2026-11-14-features-review.md`، و`2026-11-14-dashboard-review.md`.
 القاعدة: لا يُحذف أي شيء موجود أو متفق عليه؛ إضافات وتطوير فقط. كل ما يلي للقراءة أو يفتح الإجراء القائم، ولا يغيّر حالة أو مسؤولاً أو تاريخاً، ولا يدخل تصدير Master.
 

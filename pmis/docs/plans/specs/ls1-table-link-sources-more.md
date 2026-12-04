@@ -1,5 +1,7 @@
 # Table link sources: tasks and gates (LS-1 items 8, 9)
 
+Status (checked against main 2026-12-04): not determined. It names too few identifiers or paths to check in code (only 1 or 2, found); read the code for the current behavior.
+
 Migration 1089 (mirror `db/sql/1089_table_link_sources_more.sql`). Additive: two sources in the table link picker (1088), three `register_table_links` rows and one optional field. No table, no grant to a role, no permission change.
 
 Sources: task_definition (value is the task code) and phase_gate (value is the gate code). Links: deliverables.task_code, deliverables.gate_code, meetings.minutes_doc_id (site document, new optional field).

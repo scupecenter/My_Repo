@@ -1,5 +1,7 @@
 # Media notices
 
+Status (checked against main 2026-12-04): not determined. It names too few identifiers or paths to check in code (only 1 or 2, found); read the code for the current behavior.
+
 Built in this PR. Design and rules: `docs/spec/media-gallery.md`, section "Notices".
 
 Assumptions (to confirm):

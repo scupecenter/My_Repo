@@ -1,5 +1,7 @@
 # Standard context menu
 
+Status (checked against main 2026-12-04): not determined. It names too few identifiers or paths to check in code (only 1 or 2, found); read the code for the current behavior.
+
 One menu for every list, opened by right-click, Shift + F10 or the Menu key. Shift + right-click and any text field keep the native browser menu.
 
 ## What it reuses

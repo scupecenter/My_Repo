@@ -1,5 +1,7 @@
 # Audit entity modules (links program, LH-17 follow-up)
 
+Status (checked against main 2026-12-04): not determined. It names too few identifiers or paths to check in code (only 1 or 2, found); read the code for the current behavior.
+
 Migration 1085 (mirror `db/sql/1085_audit_entity_modules.sql`). Additive: one setting value is extended. No table, grant, policy or reader change.
 
 Problem: an audit row gets its module key from `logs.audit.entity_modules`. A type with no entry has no module, so scoped History and Audit Log readers did not see its rows, only full readers did (for example the link events of a company or a document).

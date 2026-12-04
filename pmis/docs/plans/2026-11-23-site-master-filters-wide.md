@@ -1,5 +1,7 @@
 # Site Master: unified filter, wide view, direct editing (progress)
 
+Status (checked against main 2026-12-04): not determined. It names too few identifiers or paths to check in code (only 1 or 2, found); read the code for the current behavior.
+
 Owner request (2026-11-22/23): Site Master and its sub-menus show everything required, with direct editing and full filtering. PRs merge in this order.
 
 | # | PR | Content | Status |

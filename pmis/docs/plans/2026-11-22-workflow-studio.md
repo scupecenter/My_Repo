@@ -1,5 +1,7 @@
 # Workflow Studio: plan and progress (owner request 2026-11-22)
 
+Status (checked against main 2026-12-04): not determined. This file names no identifier or path that can be checked in code; read it as a record of the decision or analysis.
+
 Owner request: one screen in Settings to see the whole workflow and edit it directly, simply and professionally: every milestone, gate, task, Site Master column and dropdown, plus adding new ones with their place, values, inputs and relations. Approved design: https://claude.ai/artifact/GXE6ETLkupZPqKozeFNQwm (4 artboards: task selected, gate selected, review and publish, add new).
 
 ## Owner decisions (2026-11-22)

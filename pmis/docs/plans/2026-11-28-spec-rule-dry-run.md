@@ -1,5 +1,7 @@
 # Rule log and dry run
 
+Status (checked against main 2026-12-04): not determined. It names too few identifiers or paths to check in code (only 1 or 2, found); read the code for the current behavior.
+
 Migration 1478 (mirror `db/sql/1478_rule_dry_run.sql`), API 0.15.1478. Additive, read only for the data.
 
 - `alert_rule_dry_run_json(rule)`: evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (the rule is switched on inside it, so an off rule can be previewed). Returns would_fire, notifications and up to 50 targets. Nothing is sent and no journal or audit row stays.

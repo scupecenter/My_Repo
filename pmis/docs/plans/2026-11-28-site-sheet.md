@@ -1,5 +1,7 @@
 # One-page printable site sheet EN/AR (data-entry item 13)
 
+Status (checked against main 2026-12-04): not determined. This file names no identifier or path that can be checked in code; read it as a record of the decision or analysis.
+
 Label: 0.15.733. Web only: no migration, no contract change. Additive.
 
 ## What

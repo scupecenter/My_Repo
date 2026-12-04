@@ -1,5 +1,7 @@
 # DLP ending and failed result alerts (decision 4)
 
+Status (checked against main 2026-12-04): appears built, 6 of 6 identifiers and paths it names exist in the code.
+
 Two alert kinds in the existing alert rules (migration 1086, contract 0.15.930). Notifications only.
 
 - `dlp_ending {days_before}`: active sites with an open final-acceptance task (B15 civil, D18 telecom) whose DLP end date (`sla_start_date`) is within `days_before` days (default 30). This is the expiry notice for warranty / DLP, the only warranty date the system holds.

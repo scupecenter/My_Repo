@@ -1,5 +1,7 @@
 # Spec: what-if on the Gantt (web only, stacked on the critical path PR)
 
+Status (checked against main 2026-12-04): not determined. This file names no identifier or path that can be checked in code; read it as a record of the decision or analysis.
+
 Choices
 - `whatIf(model, code, delta)` in `lib/gantt.ts`: the chosen open stage and the open dated stages after it move by `delta` calendar days (durations kept); a stage with an actual date stays and ends the push. Because the Gantt is a finish-to-start chain this is the same move a real delay would cause.
 - The result: new finish, finish shift, variance against the last baseline, and the stages that would be dated before the one they wait for.

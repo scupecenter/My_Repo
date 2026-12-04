@@ -1,5 +1,7 @@
 # Owner answers of 2026-11-04: gap against what is built
 
+Status (checked against main 2026-12-04): appears built, 114 of 120 identifiers and paths it names exist in the code.
+
 Input: `docs/spec/owner-answers-2026-11-04.md` (108 questions, Arabic answers; not in git yet).
 Compared with: `CLAUDE.md`, `docs/spec/open-questions.md`, `docs/spec/owner-answers-2026-10-29.md`, `CHANGELOG.md` entries 60–79, and the migrations and services on `origin/main` at `646ce03` (migrations up to `0051_templates_streams_master`).
 

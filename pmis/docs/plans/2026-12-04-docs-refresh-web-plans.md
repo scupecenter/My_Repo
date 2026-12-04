@@ -1,5 +1,7 @@
 # Plan: docs refresh for apps/web, docs/plans and docs/specs
 
+Status (checked against main 2026-12-04): not determined. This file names no identifier or path that can be checked in code; read it as a record of the decision or analysis.
+
 Spec: `docs/plans/specs/docs-refresh-web-plans.md`.
 
 1. Replace country names in web comments and one plan with generic wording.
