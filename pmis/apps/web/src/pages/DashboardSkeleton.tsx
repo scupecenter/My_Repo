@@ -18,3 +18,14 @@ export function DashboardSkeleton() {
     </div>
   );
 }
+
+/** DB-P6: one card whose data has not come yet. It stands where the card will be, so the page does not jump and no zero is shown in its place. */
+export function CardSkeleton({ testid }: { testid: string }) {
+  const { t } = useTranslation();
+  return (
+    <div className="card h-56 motion-safe:animate-pulse" data-testid={testid} role="status" aria-busy="true" aria-label={t("common.loading")}>
+      <div className="m-4 h-4 w-40 rounded bg-card2" aria-hidden />
+      <div className="mx-4 h-24 rounded bg-card2" aria-hidden />
+    </div>
+  );
+}
