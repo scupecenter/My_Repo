@@ -2,8 +2,11 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useMatrixCoverage } from '@/api/sites';
+import type { components } from '@/api/schema';
+type MatrixCoverage = components['schemas']['MatrixCoverage'];
 import { NoGrantsBadge } from '@/components/NoGrantsBadge';
 import { QueryFallback } from '@/components/States';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 
 const TONE: Record<string, string> = { ok: 'text-ok', empty: 'text-bad font-semibold', no_active_holder: 'text-warn font-semibold' };
 
@@ -11,6 +14,8 @@ const TONE: Record<string, string> = { ok: 'text-ok', empty: 'text-bad font-semi
  * Settings > Workflow > Matrix coverage (contract 0.15.94). Read only: the cells of the Responsibility Matrix that nobody can act on,
  * per row, region and level. Filters: gaps only, region, module. The screen has no button that changes data; the link opens the Matrix.
  */
+type CovRow = { id: string; r: MatrixCoverage['rows'][number]; c: MatrixCoverage['rows'][number]['cells'][number] };
+
 export function MatrixCoverageScreen() {
   const { t, i18n } = useTranslation();
   const q = useMatrixCoverage();
@@ -25,6 +30,17 @@ export function MatrixCoverageScreen() {
   const rows = d.rows.filter((r) => !mod || r.module === mod).map((r) => ({
     ...r, cells: r.cells.filter((c) => (!region || String(c.region_id) === region) && (!gapsOnly || c.status !== 'ok')),
   })).filter((r) => r.cells.length > 0);
+  const flat: CovRow[] = rows.flatMap((r) => r.cells.map((c) => ({ id: `${r.kind}:${r.code}:${c.region_id}:${c.level_code}`, r, c })));
+  const rowName = (x: CovRow) => `${x.r.code} · ${ar && x.r.name_ar ? x.r.name_ar : x.r.name_en}`;
+  const cols: StdCol<CovRow>[] = [
+    { id: 'row', label: t('matrixCoverage.row'), w: 260, pinned: true, card: 'title', text: rowName, cell: rowName },
+    { id: 'region', label: t('matrixCoverage.region'), w: 150, card: 'line', text: (x) => regionName(x.c.region_id), cell: (x) => regionName(x.c.region_id) },
+    { id: 'level', label: 'L', w: 60, card: 'line', text: (x) => x.c.level_code, cell: (x) => x.c.level_code },
+    { id: 'source', label: t('matrixCoverage.source_col'), w: 130, text: (x) => t(`matrixCoverage.source_${x.c.source}`), cell: (x) => <span className="text-mute">{t(`matrixCoverage.source_${x.c.source}`)}</span> },
+    { id: 'assignees', label: t('matrixCoverage.assignees'), w: 100, text: (x) => String(x.c.assignees), cell: (x) => <span className="tabular-nums">{x.c.assignees}</span> },
+    { id: 'holders', label: t('matrixCoverage.holders'), w: 100, text: (x) => String(x.c.holders), cell: (x) => <span className="tabular-nums">{x.c.holders}</span> },
+    { id: 'status', label: t('matrixCoverage.status_col'), w: 140, card: 'status', text: (x) => t(`matrixCoverage.${x.c.status}`), cell: (x) => <span className={TONE[x.c.status]}>{t(`matrixCoverage.${x.c.status}`)}</span> },
+  ];
   return (
     <section className="card space-y-3 p-4" data-testid="page-matrix-coverage">
       <h2 className="font-bold">{t('matrixCoverage.title')}</h2>
@@ -43,19 +59,7 @@ export function MatrixCoverageScreen() {
         <Link className="link ms-auto" to="/admin/matrix" data-testid="mc-open-matrix">{t('matrixCoverage.open_matrix')}</Link>
       </div>
       {rows.length === 0 ? <p className="text-sm text-mute" data-testid="mc-none">{t('matrixCoverage.none')}</p> : (
-        <table className="w-full text-sm" data-testid="mc-table">
-          <thead><tr className="text-mute"><th className="text-start">{t('matrixCoverage.row')}</th><th className="text-start">{t('matrixCoverage.region')}</th><th className="text-start">L</th><th /><th className="text-end">{t('matrixCoverage.assignees')}</th><th className="text-end">{t('matrixCoverage.holders')}</th><th className="text-start" /></tr></thead>
-          <tbody>
-            {rows.flatMap((r) => r.cells.map((c) => (
-              <tr key={`${r.kind}:${r.code}:${c.region_id}:${c.level_code}`} data-testid={`mc-row-${r.code}-${c.region_id}-${c.level_code}`}>
-                <td>{r.code} · {ar && r.name_ar ? r.name_ar : r.name_en}</td><td>{regionName(c.region_id)}</td><td>{c.level_code}</td>
-                <td className="text-mute">{t(`matrixCoverage.source_${c.source}`)}</td>
-                <td className="text-end tabular-nums">{c.assignees}</td><td className="text-end tabular-nums">{c.holders}</td>
-                <td className={TONE[c.status]}>{t(`matrixCoverage.${c.status}`)}</td>
-              </tr>
-            )))}
-          </tbody>
-        </table>
+        <StandardTable<CovRow> screen="matrix-coverage" testid="mc-table" cols={cols} rows={flat} rowId={(x) => x.id} rowTestId={(x) => `mc-row-${x.r.code}-${x.c.region_id}-${x.c.level_code}`} noun="items" exportName="matrix-coverage" />
       )}
     </section>
   );

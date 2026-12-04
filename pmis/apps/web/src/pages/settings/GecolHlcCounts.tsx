@@ -1,8 +1,11 @@
 import { useTranslation } from 'react-i18next';
 import { useGecolHlcCounts } from '@/api/settings';
 import { QueryFallback } from '@/components/States';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 
 type StateRow = { state: string; count: number };
+
+type ProcRow = { scope: string | null; state: string; count: number };
 
 function States({ rows, empty }: { rows: StateRow[]; empty: string }) {
   if (rows.length === 0) return <p className="text-sm text-mute">{empty}</p>;
@@ -26,6 +29,11 @@ export function GecolHlcCounts() {
   const q = useGecolHlcCounts();
   const d = q.data;
   if (!d) return <section className="card p-4" data-testid="page-gecol-hlc-counts"><QueryFallback queries={[q]} testid="ghc-loading" /></section>;
+  const procCols: StdCol<ProcRow>[] = [
+    { id: 'scope', label: t('gecolHlcCounts.scope'), w: 160, pinned: true, card: 'title', text: (r) => r.scope ?? t('gecolHlcCounts.no_scope'), cell: (r) => r.scope ?? t('gecolHlcCounts.no_scope') },
+    { id: 'state', label: t('gecolHlcCounts.state'), w: 160, card: 'status', text: (r) => r.state, cell: (r) => r.state },
+    { id: 'count', label: t('gecolHlcCounts.count'), w: 100, card: 'line', num: (r) => r.count, text: (r) => String(r.count), cell: (r) => <span className="tabular-nums">{r.count}</span> },
+  ];
   const empty = t('gecolHlcCounts.empty');
   return (
     <section className="card space-y-4 p-4" data-testid="page-gecol-hlc-counts">
@@ -58,12 +66,7 @@ export function GecolHlcCounts() {
       <div>
         <h3 className="mb-1 font-semibold">{t('gecolHlcCounts.procurement')} ({d.procurement.total})</h3>
         {d.procurement.by_scope_state.length === 0 ? <p className="text-sm text-mute">{empty}</p> : (
-          <table className="w-full max-w-md text-sm" data-testid="ghc-procurement">
-            <thead><tr className="text-start text-mute"><th className="text-start">{t('gecolHlcCounts.scope')}</th><th className="text-start">{t('gecolHlcCounts.state')}</th><th className="text-end">{t('gecolHlcCounts.count')}</th></tr></thead>
-            <tbody>
-              {d.procurement.by_scope_state.map((r) => <tr key={`${r.scope ?? ''}|${r.state}`}><td>{r.scope ?? t('gecolHlcCounts.no_scope')}</td><td>{r.state}</td><td className="text-end tabular-nums">{r.count}</td></tr>)}
-            </tbody>
-          </table>
+          <StandardTable<ProcRow> screen="gecol-hlc-procurement" testid="ghc-procurement" cols={procCols} rows={d.procurement.by_scope_state} rowId={(r) => `${r.scope ?? ''}|${r.state}`} noun="items" exportName="gecol-hlc-procurement" />
         )}
       </div>
     </section>
