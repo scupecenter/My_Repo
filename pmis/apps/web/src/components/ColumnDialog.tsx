@@ -194,12 +194,10 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
           <select className="input" aria-label={t('regcols.formula_op')} data-testid="col-formula-op" value={op} onChange={(e) => { setOp(e.target.value as typeof op); setFa(''); setFb(''); }}>
             {FORMULA_OPS.map((o) => <option key={o} value={o}>{t(`regcols.op_${o}`)}</option>)}
           </select>
-          <select className="input" aria-label={t('regcols.formula_a')} data-testid="col-formula-a" value={fa} onChange={(e) => setFa(e.target.value)}>
-            <option value="">{t('regcols.formula_a')}</option>{pickA.map((c) => <option key={c.code} value={c.code}>{c.label_en}</option>)}
-          </select>
-          <select className="input" aria-label={t('regcols.formula_b')} data-testid="col-formula-b" value={fb} onChange={(e) => setFb(e.target.value)}>
-            <option value="">{t('regcols.formula_b')}</option>{pickA.map((c) => <option key={c.code} value={c.code}>{c.label_en}</option>)}
-          </select>
+          <Combobox testid="col-formula-a" label={t('regcols.formula_a')} placeholder={t('regcols.formula_a')} emptyText={t('picker.none')} value={fa}
+              options={[{ id: '', label: t('regcols.formula_a') }, ...pickA.map((c) => ({ id: c.code, label: c.label_en }))]} onChange={(id) => setFa(id)} />
+          <Combobox testid="col-formula-b" label={t('regcols.formula_b')} placeholder={t('regcols.formula_b')} emptyText={t('picker.none')} value={fb}
+              options={[{ id: '', label: t('regcols.formula_b') }, ...pickA.map((c) => ({ id: c.code, label: c.label_en }))]} onChange={(id) => setFb(id)} />
           </>}
           <p className="text-xs text-mute sm:col-span-3">{t('regcols.computed_note')}</p>
         </fieldset>

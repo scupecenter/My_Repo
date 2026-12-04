@@ -87,7 +87,8 @@ for (const [locale, theme] of [['en', 'light'], ['ar', 'dark']] as const) {
       await expect(page.getByTestId('page-status-updates')).toBeVisible();
       await page.getByTestId('status-new').click();
       await expect(page.getByTestId('status-dialog-submit')).toBeDisabled();
-      await page.getByTestId('status-region').selectOption('3');
+      await page.getByTestId('status-region').click();
+      await page.getByTestId('status-region-opt-3').click();
       await page.getByTestId('status-summary').fill('Zawia sites are on plan.');
       await page.getByTestId('status-health-at_risk').check();
       await page.getByTestId('status-dialog-submit').click();
