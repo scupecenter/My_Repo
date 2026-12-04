@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: SUP-51: idempotency coverage doc (rollout list)
 - Base branch: `feat/idempotency-in-database`
-- Size: 1 file changed, 27 insertions(+)
+- Size: 3 files changed, 84 insertions(+)
 - Class: No runtime change beyond strings and docs.
 - Migration: none
 - Contract (`contracts/openapi.yaml`): unchanged
