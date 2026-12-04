@@ -11,8 +11,8 @@ export class LinkDeriveController {
   constructor(private readonly svc: LinkDeriveService) {}
 
   @Get()
-  async get(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
-    const r = await this.svc.get(auth);
+  async get(@Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.get();
     res.setHeader('ETag', etagHeader(r.version));
     return r;
   }
