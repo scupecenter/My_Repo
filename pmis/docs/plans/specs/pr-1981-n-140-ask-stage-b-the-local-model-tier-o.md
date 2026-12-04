@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: N-140 "Ask" stage B: the local model tier over the governed semantic layer (migration 3220)
 - Base branch: `n140-ask-stage-a`
-- Size: 14 files changed, 294 insertions(+), 12 deletions(-)
+- Size: 16 files changed, 369 insertions(+), 12 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts
 - Migration: none
 - Contract (`contracts/openapi.yaml`): changed
