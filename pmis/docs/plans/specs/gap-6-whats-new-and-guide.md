@@ -1,5 +1,7 @@
 # Gap 6: What's new page and short guide (Telecom Site Delivery Workspace)
 
+Status (checked against main 2026-12-04): built, code found: `apps/web/src/content/whatsNew.ts`, route `/whats-new`, `/guide`.
+
 Two read-only screens in the user menu, no migration and no API:
 
 - `/whats-new`: release notes from `apps/web/src/content/whatsNew.ts`, newest first, each with a link to its screen. A dot on the menu item shows while the newest note is newer than the one this browser opened last (local view preference `pmis.whatsnew.seen`, no data, no setting).
