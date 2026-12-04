@@ -41,8 +41,6 @@ function EditDialog({ userId, rows, onClose }: { userId: string; rows: Assignmen
         <Select className="input mt-1 font-normal" data-testid="edit-level" value={level} onChange={(e) => setLevel(e.target.value)}>
           {rows.length > 1 && <option value="">—</option>}{LEVELS.map((l) => <option key={l} value={l}>{t(`level_name.${l}`)}</option>)}
         </Select></label>
-      <ScopePicker id="edit-regions" label={t('assign.regions')} options={(regions.data ?? []).map((r): [number, string] => [r.id, (ar && r.name_ar) || r.name_en])} value={reg} onChange={setReg} />
-        </select></label>
       <ScopePicker id="edit-regions" label={t('assign.regions')} options={(regions.data ?? []).map((r) => regionChoice(r, ar, t))} value={reg} onChange={setReg} />
       <ScopePicker id="edit-modules" label={t('assign.modules')} options={MODULES.map((m): [string, string] => [m, t(`module.${m}`)])} value={mods} onChange={setMods} />
       <label className="block text-sm font-semibold">{t('assign.valid_to')}<DateInput className="input mt-1 font-normal" data-testid="edit-valid-to" value={to} onChange={(e) => setTo(e.target.value)} /></label>
