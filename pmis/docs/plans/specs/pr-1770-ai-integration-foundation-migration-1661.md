@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: AI integration foundation (migration 1661): off by default, admin-only, audited
 - Base branch: `main`
-- Size: 30 files changed, 1989 insertions(+), 6 deletions(-)
+- Size: 32 files changed, 2121 insertions(+), 6 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
 - Migration: 1661_ai_foundation.sql
 - Contract (`contracts/openapi.yaml`): changed
