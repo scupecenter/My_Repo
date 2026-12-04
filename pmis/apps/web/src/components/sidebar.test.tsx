@@ -18,6 +18,19 @@ const app = (route = '/my-work', locale: 'en' | 'ar' = 'en') =>
 describe('Sidebar tree (N1-N12)', () => {
   beforeEach(async () => { await signIn('pm'); });
 
+  it('collapse all and expand all close and open every heading at once, and remember it (N-113)', async () => {
+    const u = userEvent.setup();
+    app();
+    await screen.findByTestId('nav-warehouse');
+    await u.click(screen.getByTestId('nav-collapse-all'));
+    expect(screen.queryByTestId('nav-warehouse')).not.toBeInTheDocument();
+    expect(screen.getByTestId('nav-group-toggle-registers')).toHaveAttribute('aria-expanded', 'false');
+    expect(JSON.parse(localStorage.getItem('pmis.nav.collapsed') ?? '[]')).toContain('registers');
+    await u.click(screen.getByTestId('nav-expand-all'));
+    expect(await screen.findByTestId('nav-warehouse')).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem('pmis.nav.collapsed') ?? '[]')).toEqual([]);
+  });
+
   it('collapses a group and remembers it after a reload', async () => {
     const u = userEvent.setup();
     app();
@@ -57,6 +70,19 @@ describe('Sidebar tree (N1-N12)', () => {
     await u.hover(screen.getByTestId('sidebar'));
     fireEvent.click(await screen.findByTestId('sidebar-pin'));
     await waitFor(() => expect(screen.getByTestId('sidebar')).toHaveAttribute('data-auto', 'false'));
+  });
+
+  it('auto-hide opens and closes with Ctrl+B and Escape (no hover needed), and not while typing in a field', async () => {
+    const u = userEvent.setup();
+    localStorage.setItem('pmis.nav.auto', 'true');
+    app();
+    await screen.findByTestId('nav-my_work');
+    const side = screen.getByTestId('sidebar');
+    expect(side).toHaveStyle({ width: '56px' });
+    await u.keyboard('{Control>}b{/Control}');
+    await waitFor(() => expect(side).not.toHaveStyle({ width: '56px' }));
+    await u.keyboard('{Escape}');
+    await waitFor(() => expect(side).toHaveStyle({ width: '56px' }));
   });
 
   it('opens the Site Master sub-menus on hover when the arrow has them closed, and in the icon rail', async () => {
@@ -219,7 +245,7 @@ describe('Sidebar tree (N1-N12)', () => {
     expect([...sub.querySelectorAll('a')].map((a) => a.getAttribute('data-testid'))).toEqual(SUBMENU_TESTIDS);
     expect(screen.getByTestId('nav-group-site_register')).not.toContainElement(screen.getByTestId('nav-dismantle'));
     const regs = [...screen.getByTestId('nav-group-registers').querySelectorAll('a')].filter((a) => !a.getAttribute('data-testid')?.startsWith('nav-group-open-')).map((a) => a.getAttribute('data-testid'));
-    expect(regs).toEqual(['dismantle', 'procurement', 'gecol', 'hlc', 'permits_hse', 'incidents', 'lessons_learned', 'invoices', 'deliverables', 'warehouse', 'quality', 'issues', 'risks', 'change_control', 'readiness', 'as_built', 'meetings', 'rf_design', 'acquisition', 'contractors', 'car_dispatcher', 'finance_hub', 'financial_advances', 'contractor_reports'].map((k) => `nav-${k}`));
+    expect(regs).toEqual(['dismantle', 'procurement', 'gecol', 'hlc', 'permits_hse', 'incidents', 'lessons_learned', 'invoices', 'deliverables', 'tools_equipment', 'contract_boq', 'warranty_dlp', 'warehouse', 'quality', 'issues', 'risks', 'change_control', 'readiness', 'as_built', 'meetings', 'rf_design', 'acquisition', 'contractors', 'car_dispatcher', 'finance_hub', 'financial_advances'].map((k) => `nav-${k}`));
     expect(screen.getByTestId('nav-change_control')).toHaveTextContent('Change Control Log');
   });
 
@@ -296,8 +322,7 @@ describe('Sidebar tree (N1-N12)', () => {
     await screen.findByTestId('nav-sites');
     expect(screen.getByTestId('nav-dismantle')).toBeInTheDocument();
     expect(screen.getByTestId('nav-procurement')).toBeInTheDocument();
-    expect(screen.getByTestId('nav-contractor_reports')).toBeInTheDocument(); // ANY_OF procurement or contractors
-    expect(screen.queryByTestId('nav-contractors')).not.toBeInTheDocument();
+    expect(screen.getByTestId('nav-contractors')).toBeInTheDocument(); // ANY_OF procurement or contractors
     expect(screen.queryByTestId('nav-quality')).not.toBeInTheDocument();
   });
 

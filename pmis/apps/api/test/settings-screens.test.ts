@@ -365,7 +365,7 @@ describe('Q441: the mail notification kinds', () => {
     const missing = [...found].filter((k) => !cat.includes(k) && !reserved(k) && k !== 'system');
     expect(missing).toEqual([]);
     // and everything offered is written by something (a kind nobody writes would be a dead checkbox)
-    const offeredButNotFound = cat.filter((k) => !found.has(k) && k !== 'site_region_moved' && !['expiry_radar', 'approval_digest', 'weekly_digest', 'structure_proposal', 'structure_decision'].includes(k)); // the digest jobs write these with their own INSERT (0166, 0360, 0362)
+    const offeredButNotFound = cat.filter((k) => !found.has(k) && k !== 'site_region_moved' && !['expiry_radar', 'approval_digest', 'weekly_digest', 'daily_digest', 'structure_proposal', 'structure_decision', 'export_ready'].includes(k)); // the digest jobs write these with their own INSERT (0166, 0360, 0362, 0714); export_ready is written by the API (MasterExportService notifyOwner, 0659)
     expect(offeredButNotFound).toEqual([]);
   });
 });
@@ -443,7 +443,7 @@ describe('Q477: an approved region move tells the Team Leads of the new region',
     for (const nt of notes) {
       expect(nt).toMatchObject({ kind: 'site_region_moved', link: `/sites/${site.id}`, region_id: TO, module_key: 'sites', read_at: null });
       expect(nt.title).toContain(site.code);
-      expect(nt.body).toContain(`${site.code} moved from GM to Benghazi`);
+      expect(nt.body).toContain(`${site.code} moved from Region 6 to Region 5`);
       expect(nt.body).toMatch(/2 open task\(s\) keep their holders and their SLA; nothing was reassigned/);
       expect(nt.body).toMatch(/- A1 .*\[open\], with .*\(/);                             // the holder is named with the employee ID
       expect(nt.body).toContain(leadFrom.user.name);
