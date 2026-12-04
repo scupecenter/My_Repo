@@ -88,7 +88,7 @@ function UpdateDialog({ edit, onClose }: { edit: StatusUpdate | null; onClose: (
           <label className="block text-sm font-semibold">{t(scope === 'region' ? 'weekly.region' : 'weekly.region_optional')}
             <span className="mt-1 block font-normal"><ChooserSelect testid="status-region" label={t(scope === 'region' ? 'weekly.region' : 'weekly.region_optional')} value={region} onChange={(v) => setRegion(v)} width="w-full"
               placeholder={scope === 'region' ? t('weekly.choose') : t('sites.all_regions')} noneLabel={scope === 'region' ? t('weekly.choose') : t('sites.all_regions')}
-              options={(regions.data ?? []).map((r) => ({ id: r.id, label: (i18n.language === 'ar' && r.name_ar) || r.name_en }))} /></span>
+              options={(regions.data ?? []).map((r) => ({ id: String(r.id), label: (i18n.language === 'ar' && r.name_ar) || r.name_en }))} /></span>
           </label>
           {scope === 'team' && (
             <label className="block text-sm font-semibold">{t('weekly.team')}
@@ -135,7 +135,7 @@ export function StatusUpdates() {
             <option value="">{t('weekly.all_scopes')}</option><option value="region">{t('weekly.scope_region')}</option><option value="team">{t('weekly.scope_team')}</option>
           </Select>
           <ChooserSelect testid="status-filter-region" label={t('sites.all_regions')} value={f.region_id} onChange={(v) => setF({ ...f, region_id: v })} placeholder={t('sites.all_regions')} noneLabel={t('sites.all_regions')} width="w-auto"
-            options={(regions.data ?? []).map((r) => ({ id: r.id, label: (i18n.language === 'ar' && r.name_ar) || r.name_en }))} />
+            options={(regions.data ?? []).map((r) => ({ id: String(r.id), label: (i18n.language === 'ar' && r.name_ar) || r.name_en }))} />
         </>}
         primary={lead ? <button className="btn btn-primary" data-testid="status-new" onClick={() => setDialog({ edit: null })}><Plus size={16} aria-hidden />{t('weekly.new')}</button> : undefined}
       />

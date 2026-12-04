@@ -7,6 +7,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { useErr } from './wf/useErr';
 import { Switch } from '@/components/ui';
+import { ChooserSelect } from '@/components/ui/ChooserSelect';
 
 /**
  * Settings > Registers > Issue category by task (contract 0.15.87). Where a site is stopped decides the category and the reason of its derived issue row:
