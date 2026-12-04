@@ -1,4 +1,3 @@
-import { EntityLockButton } from '@/components/EntityLocks';
 import { MapPinOff } from 'lucide-react';
 import { validCoords } from '@/lib/libya';
 import { LabelPicker } from '@/components/LabelPicker';
@@ -9,6 +8,7 @@ import { SiteCompare } from '@/components/SiteCompare';
 import { SiteStageTimes } from '@/components/StageTimes';
 import { LayoutPanel } from '@/components/LayoutPanel';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
+import { EntityLockButton } from '@/components/EntityLocks';
 import { SiteGantt } from '@/components/SiteGantt';
 import { SiteSummaryStrip } from '@/components/SiteSummaryStrip';
 import type { TasksExportColumnCode } from '@/api/types';
