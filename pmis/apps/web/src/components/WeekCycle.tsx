@@ -67,7 +67,7 @@ export function WeekCycle({ date, regions, onDate }: { date: string; regions: nu
   const today = results.find((r) => r.data)?.data?.today ?? date;
   const rows = buildWeek(dates, days, regions, today);
   const [carry, setCarry] = useState<DailyPlanDay | null>(null);
-  const fmt = (d: string) => fmtMomentDate(`${d}T00:00:00Z`, i18n.language.startsWith('ar') ? 'ar-LY-u-nu-latn' : 'en-GB', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'UTC' });
+  const fmt = (d: string) => fmtMomentDate(new Date(`${d}T00:00:00Z`), i18n.language.startsWith('ar') ? 'ar-LY-u-nu-latn' : 'en-GB', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'UTC' });
   const loading = results.some((r) => r.isLoading);
   return (
     <section className="card space-y-3 p-3" data-testid="week-cycle" aria-label={t('week.title')}>

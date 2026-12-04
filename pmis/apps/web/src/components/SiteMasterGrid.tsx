@@ -3,6 +3,7 @@ import { Fragment, useEffect, useRef, useState, type ClipboardEvent } from "reac
 import { useTranslation } from "react-i18next";
 import type { SiteMasterMenuItem } from "@/api/siteMaster";
 import { DateInput } from "@/components/DateInput";
+import { fmtNum } from "@/lib/format";
 import { parseTsv, toTsv } from "@/lib/rangeClip";
 import { useExtra } from "@/lib/uiExtras";
 import { applySort, compareRows, removeSort, sortRank, type SortKey } from "@/lib/multiSort";
