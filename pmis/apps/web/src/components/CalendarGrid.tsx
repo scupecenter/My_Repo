@@ -62,7 +62,7 @@ export function CalendarGrid({ testid, items, onOpen, head, onMove, onResize }: 
     };
     return (
       <div key={`${i.id}-${day}`} className="mt-0.5 flex w-full items-stretch gap-px" onKeyDown={keyResize} data-span={last !== i.date ? (cont ? 'cont' : 'start') : undefined}>
-        <DragItem as="button" id={cont ? `${i.id}~${day}` : i.id} label={i.label} disabled={!onMove || !draggable} type="button" onClick={() => onOpen(i.id)} title={i.label}
+        <DragItem as="button" id={cont ? `${i.id}~${day}` : i.id} label={i.label} disabled={!onMove || !draggable || i.movable === false} type="button" onClick={() => onOpen(i.id)} title={i.label}
           className={`block min-w-0 flex-1 rounded px-1 text-start ${full ? '' : 'truncate'} ${tone} ${cont ? 'rounded-s-none opacity-80' : ''} ${handle ? 'rounded-e-none' : ''}`} data-testid={`${testid}-item`}>{cont ? '‹ ' : ''}{i.label}</DragItem>
         {handle && (
           <DragItem as="button" id={`${i.id}#end`} label={t('calview.resize', { item: i.label })} type="button" data-resize-handle data-testid={`${testid}-resize`}
@@ -72,10 +72,6 @@ export function CalendarGrid({ testid, items, onOpen, head, onMove, onResize }: 
       </div>
     );
   };
-  const chip = (i: DayItem, full = false, draggable = false) => (
-    <DragItem as="button" key={i.id} id={i.id} label={i.label} disabled={!onMove || !draggable || i.movable === false} type="button" onClick={() => onOpen(i.id)} title={i.label}
-      className={`mt-0.5 block w-full rounded px-1 text-start ${full ? '' : 'truncate'} ${i.late ? 'bg-lateBg text-lateInk' : 'bg-openBg text-openInk'}`} data-testid={`${testid}-item`}>{i.label}</DragItem>
-  );
   const cell = (date: string, dim: boolean, max: number | null) => {
     const its = byDay(date);
     return (
@@ -95,12 +91,11 @@ export function CalendarGrid({ testid, items, onOpen, head, onMove, onResize }: 
     }
     const [id = '', from] = rawId.split('~');
     const it = dated.find((x) => x.id === id);
-    if (!it || !onMove) return;
+    if (!it || !onMove || it.movable === false) return;
     // a bar grabbed on a later day moves by the distance dropped from that day, so its start follows the grip
     const start = from ? addDays(it.date, dayNo(date) - dayNo(from)) : date;
     if (start !== it.date) onMove(id, start);
   };
-  const onDrop = (id: string, date: string) => { const it = dated.find((x) => x.id === id); if (it && it.movable !== false && it.date !== date && onMove) onMove(id, date); };
   const body = (
     <div data-testid={testid}>
       <div className="mb-2 flex flex-wrap items-center gap-2">
