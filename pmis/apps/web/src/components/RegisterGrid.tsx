@@ -5,6 +5,7 @@ import { computeTotal, fmtTotal, TOTAL_FNS, type TotalFn } from '@/lib/columnTot
 import { loadPref, savePref } from '@/lib/localPref';
 import { useExtra } from '@/lib/uiExtras';
 import { EvidenceDot } from './EvidenceDot';
+import { useVirtualRows } from './useVirtual';
 
 export interface GridColumn { id: string; label: string }
 /** Totals row (item 1): which columns are numeric, and the number a record has in one. `storeKey` keeps each person's choice of sum, average, count, min or max per column. */
@@ -47,8 +48,9 @@ export function RegisterGrid({ columns, rows, cell, onOpen, canEdit, editing, on
   const { t } = useTranslation();
   const showTotals = useExtra('totals_row');
   const numeric = showTotals && totals ? columns.filter((c) => totals.numeric(c.id)) : [];
+  const vr = useVirtualRows(rows.length);   // N-022: a long register renders only the rows near the viewport
   return (
-    <div className="card relative max-h-[calc(100vh-18rem)] min-h-40 overflow-auto" data-testid={testid}>
+    <div className="card relative max-h-[calc(100vh-18rem)] min-h-40 overflow-auto" data-testid={testid} onScroll={vr.onScroll}>
       <table className="w-full border-collapse text-sm">
         <caption className="sr-only">{t('viewMode.grid')}</caption>
         <thead className="sticky top-0 z-10 bg-card">
@@ -60,8 +62,9 @@ export function RegisterGrid({ columns, rows, cell, onOpen, canEdit, editing, on
           </tr>
         </thead>
         <tbody>
-          {rows.map((r, idx) => (
-            <tr key={r.id} data-testid={`reg-grid-row-${r.id}`} data-state={r.state} tabIndex={0} className="cursor-pointer border-b border-line hover:bg-hover focus-visible:bg-hover"
+          {vr.padTop > 0 && <tr aria-hidden="true" data-testid={`${testid}-pad-top`} style={{ height: vr.padTop }}><td colSpan={columns.length + 1} className="p-0" /></tr>}
+          {rows.slice(vr.start, vr.end).map((r, i) => { const idx = vr.start + i; return (
+            <tr key={r.id} style={vr.on ? { height: vr.rowH } : undefined} data-testid={`reg-grid-row-${r.id}`} data-state={r.state} tabIndex={0} className="cursor-pointer border-b border-line hover:bg-hover focus-visible:bg-hover"
               onClick={() => onOpen(r.id)}
               onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); onOpen(r.id); } }}>
               <td data-testid="reg-grid-no" className="px-2 py-2 text-end tabular-nums text-mute">{idx + 1}<EvidenceDot docs={r.docs} testid={`${testid}-dot-${r.id}`} /></td>
@@ -77,7 +80,8 @@ export function RegisterGrid({ columns, rows, cell, onOpen, canEdit, editing, on
                 );
               })}
             </tr>
-          ))}
+          ); })}
+          {vr.padBottom > 0 && <tr aria-hidden="true" data-testid={`${testid}-pad-bottom`} style={{ height: vr.padBottom }}><td colSpan={columns.length + 1} className="p-0" /></tr>}
         </tbody>
         {numeric.length > 0 && totals && (
           <tfoot className="sticky bottom-0 z-10 bg-card" data-testid={`${testid}-totals`}>
