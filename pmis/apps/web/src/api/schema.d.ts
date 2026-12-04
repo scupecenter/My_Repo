@@ -17921,6 +17921,16 @@ export interface components {
             enforce?: boolean;
             /** @description Declared and active (register_links.is_active). */
             enabled?: boolean;
+            /** @description 4102: the picker labels (0410 syntax: a field code, a|b first not empty, field>key of the record the field points to, @party). Null: the register title. On write: missing keeps, null clears. */
+            label_fields?: string[] | null;
+            /** @description 4102: pick only records of the target whose field is one of the values (up to 20 active fields of the target, 1-50 values each). On write: missing keeps, null clears. */
+            data_in?: {
+                [key: string]: string[];
+            } | null;
+            /** @description 4102: leave out records whose field matches a pattern (ILIKE). On write: missing keeps, null clears. */
+            data_not_like?: {
+                [key: string]: string[];
+            } | null;
         };
         RegisterLinkCatalogue: {
             links: components["schemas"]["RegisterLinkEntry"][];
@@ -29107,6 +29117,10 @@ export interface components {
              * @enum {string|null}
              */
             to_state?: "entry" | "in_review" | "in_approval" | "voided" | null;
+            /** @description true: the event sends a notice to the entry holders and opens no draft. Default false. */
+            notice_only?: boolean | null;
+            /** @description The code of a mandatory document type; the opened draft carries it as a mandatory slot. Omit or null: no required attachment. */
+            require_upload?: string | null;
             /** @description A record type of register_key. */
             record_type?: string | null;
             map?: {
@@ -29158,7 +29172,7 @@ export interface components {
                 action_kind: "propose_change" | "open_draft";
                 /** @enum {string} */
                 event_kind?: "approved" | "target_state_changed";
-                /** @description open_draft: record_type, map, daily_cap. */
+                /** @description open_draft: record_type, map, daily_cap, to_state, notice_only, require_upload. */
                 params?: {
                     [key: string]: unknown;
                 };
