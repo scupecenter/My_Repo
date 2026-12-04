@@ -76,4 +76,14 @@ describe('Warehouse lists read page by page', () => {
     expect(await screen.findByTestId('wh-demand-truncated')).toBeInTheDocument();
     expect(screen.getByTestId('wh-demand-sites')).toHaveTextContent('500');
   });
+
+  it('the demand table scrolls sideways on a phone instead of widening the page', async () => {
+    await signIn('pm');
+    server.use(http.get(`${API_BASE}/warehouse/demand`, () => HttpResponse.json({ days: 90, planned_sites: 1, items: [] })));
+    show('/warehouse');
+    const u = userEvent.setup();
+    await u.click(await screen.findByTestId('wh-tab-demand'));
+    const tbl = await screen.findByTestId('wh-demand-table');
+    expect(tbl.parentElement).toHaveClass('overflow-x-auto');
+  });
 });
