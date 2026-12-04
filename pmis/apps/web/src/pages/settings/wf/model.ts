@@ -80,7 +80,7 @@ export function resolveDrop(activeId: string, overId: string | null, milestones:
 }
 
 export type Diff = { milestones: { added: string[]; removed: string[]; renamed: string[]; reordered: boolean }; gates: { added: string[]; removed: string[]; changed: string[] };
-  tasks: { added: string[]; deactivated: string[]; moved: string[]; renamed: string[]; relinked: string[]; closing: string[] } };
+  tasks: { added: string[]; deactivated: string[]; moved: string[]; renamed: string[]; relinked: string[]; closing: string[]; repeatable: string[] } };
 
 /** What a draft changes against its parent version (the preview of the impact before publishing). */
 export function diffVersions(parent: { milestones: M[]; gates: G[]; placements: P[] }, draft: { milestones: M[]; gates: G[]; placements: P[] }): Diff {
@@ -107,6 +107,7 @@ export function diffVersions(parent: { milestones: M[]; gates: G[]; placements: 
       renamed: common(pt, dt).filter((c) => pt.get(c)!.name_en !== dt.get(c)!.name_en || (pt.get(c)!.name_ar ?? null) !== (dt.get(c)!.name_ar ?? null)),
       relinked: common(pt, dt).filter((c) => !same([...(pt.get(c)!.predecessors ?? [])].sort(), [...(dt.get(c)!.predecessors ?? [])].sort())),
       closing: common(pt, dt).filter((c) => !!pt.get(c)!.is_milestone_task !== !!dt.get(c)!.is_milestone_task),
+      repeatable: common(pt, dt).filter((c) => !!pt.get(c)!.repeatable !== !!dt.get(c)!.repeatable),
     },
   };
 }
