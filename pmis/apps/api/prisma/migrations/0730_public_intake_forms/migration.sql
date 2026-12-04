@@ -1,6 +1,6 @@
 -- 0730_public_intake_forms (contract 0.15.600): a shareable public intake form that outsiders fill without an account. It creates a record of a
 -- triage-enabled register (Issue Log, Change Control Log) that lands in the existing triage queue (0340); nothing else about the register changes.
--- Mirror: db/sql/729_public_intake_forms.sql (kept byte-identical).
+-- Mirror: db/sql/730_public_intake_forms.sql (kept byte-identical).
 --
 -- Additive: two tables, eight functions. No existing table, column or function is changed.
 --   * A form belongs to one register, one site and one owner (an entry holder of that register's Matrix row). The record is created AS THE OWNER, through
