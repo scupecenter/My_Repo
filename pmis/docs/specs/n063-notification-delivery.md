@@ -55,11 +55,11 @@ Per channel `max_attempts` and `backoff_minutes`. A delivery ends `sent` (with t
 - No change to permissions, roles, grants, the master switch default or the webhook behaviour.
 
 ## Data and rollout
-- One additive migration (1005): `outbound_channels` (config, kept by a data reset), new columns on `outbound_deliveries`, widened kind check on `outbound_destinations`, new door functions, patched `outbound_on_notification`, `outbound_claim`, `outbound_mark` (in place). `data_reset_plan()` patched, `pmis_reset_owner` granted, row in `docs/ops/data-reset.md`. Byte-identical mirror in `db/sql`.
+- Additive migrations (written as 1005 and 1006, renumbered to 3813 channels and 3814 send to the recipient; the quiet-time summary is 3815): the first one adds `outbound_channels` (config, kept by a data reset), new columns on `outbound_deliveries`, widened kind check on `outbound_destinations`, new door functions, patched `outbound_on_notification`, `outbound_claim`, `outbound_mark` (in place). `data_reset_plan()` patched, `pmis_reset_owner` granted, row in `docs/ops/data-reset.md`. Byte-identical mirror in `db/sql`.
 - Everything is off after deploy. Activation order for the owner: master switch, channel key and settings, a destination, test message, channel on.
 
 ## Batches (draft PRs, each with tests)
 1. This spec.
-2. Migration 1005, the API adapters, registry, worker changes, Settings doors, API tests (mock path, quiet hold, retry, dead, secret never returned, off by default).
+2. Migration 3813 (was 1005), the API adapters, registry, worker changes, Settings doors, API tests (mock path, quiet hold, retry, dead, secret never returned, off by default).
 3. Web Channels card, destination kinds, deliveries view, mocks, i18n en and ar, tests.
 4. Docs: HANDOVER, ops page, Arabic changelog fragments.
