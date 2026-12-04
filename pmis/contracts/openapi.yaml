@@ -26361,7 +26361,6 @@ components:
         date: { type: string, format: date }
         is_workday: { type: boolean }
         holiday: { type: [string, 'null'] }
-        holiday: { type: string, nullable: true }
         holiday_ar: { type: string, nullable: true }
         holiday_kind: { type: string, nullable: true }
         weekend: { type: boolean }
