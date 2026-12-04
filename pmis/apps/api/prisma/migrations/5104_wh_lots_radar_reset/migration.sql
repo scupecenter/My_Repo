@@ -1,7 +1,7 @@
 -- 5104_wh_lots_radar_reset: two lines of work that the lots migration (1510) and its twin (3822) differ in, carried into one small migration.
 --   1. expiry_radar_notify(): the version with the 1450 source options (enabled, recipients, repeat_days, overdue_days, `<key>#<field>` entries)
 --      AND the lots part. The 1510 body was written before 1450 and puts the older radar back when it runs after 1450. This is the body of 3822, unchanged.
---   2. data_reset_plan(): wh_movement_lots empties with the warehouse part (skipped, not failed, when the anchor row is not found exactly once).
+--   2. data_reset_plan(): wh_movement_lots empties with the warehouse part (refuses with an error when the anchor row is not found exactly once, as the 3822 original did).
 -- Additive. No role, policy, permission key or table access changes beyond the reset role reading the table, as for every other table.
 -- Mirror: db/sql/5104_wh_lots_radar_reset.sql (same number, byte-identical).
 
@@ -129,10 +129,9 @@ BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''wh_movement_lots''' IN def) = 0 THEN
     hits := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
-    IF hits = 1 THEN
-      def := replace(def, anchor, anchor || ' (''wh_movement_lots'', ''delete'', ''warehouse'', ''ARRAY[''warehouse'']''),');
-      EXECUTE def;
-    END IF;
+    IF hits <> 1 THEN RAISE EXCEPTION 'data_reset_plan: expected one wh_movement_lines row to patch, found %', hits; END IF;
+    def := replace(def, anchor, anchor || ' (''wh_movement_lots'', ''delete'', ''warehouse'', ''ARRAY[''warehouse'']''),');
+    EXECUTE def;
   END IF;
 END $$;
 
