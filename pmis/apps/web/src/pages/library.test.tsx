@@ -54,6 +54,8 @@ describe('Library > Forms', () => {
     await u.click(screen.getByTestId('lib-generate'));
     expect(await screen.findByTestId('lib-generated-number')).toHaveTextContent('SSR-2026-0001');
     expect(await screen.findByTestId('lib-generated-status')).toHaveTextContent('Generated');
+    // N-038: the allowed types and the size limit are shown next to the signed-copy upload
+    expect(await screen.findByTestId('lib-upload-hint')).toHaveTextContent(/Allowed: .*PDF.*up to \d+ MB/);
     await u.upload(screen.getByTestId('lib-upload-input'), new File(['%PDF-1.4 signed'], 'signed.pdf', { type: 'application/pdf' }));
     await waitFor(() => expect(screen.getByTestId('lib-generated-status')).toHaveTextContent('Signed and uploaded'));
   });
