@@ -3,7 +3,6 @@ import { NoAccess } from "@/components/NoAccess";
 import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
 import { Bar, Card } from "./dashboardBits";
-import { NoAccess } from "./dashboardNoAccess";
 
 type Ops = DashboardOps | undefined;
 type Permits = NonNullable<NonNullable<Ops>["permits_hse"]>;

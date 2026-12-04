@@ -6,7 +6,6 @@ import { ApiError } from "@/api/client";
 import { useCompanyScoreRanking } from "@/api/companyScore";
 import { avgTotal, bestFirst, scoreTone } from "@/lib/companyScoreGroups";
 import { Card } from "./dashboardBits";
-import { NoAccess } from "./dashboardNoAccess";
 
 type Ops = DashboardOps | undefined;
 type Scorecard = NonNullable<NonNullable<Ops>["contractor_scorecard"]>;

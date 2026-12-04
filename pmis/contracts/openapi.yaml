@@ -33758,6 +33758,7 @@ components:
     FieldTripStatus:
       type: object
       properties:
+        blockers: {$ref: '#/components/schemas/FieldTripBlockers'}
         vehicle: {anyOf: [{$ref: '#/components/schemas/FieldTripKindStatus'}, {type: 'null'}]}
         advance: {anyOf: [{$ref: '#/components/schemas/FieldTripKindStatus'}, {type: 'null'}]}
         letter: {anyOf: [{$ref: '#/components/schemas/FieldTripKindStatus'}, {type: 'null'}]}
