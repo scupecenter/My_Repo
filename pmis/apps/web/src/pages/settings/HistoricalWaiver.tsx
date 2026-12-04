@@ -7,6 +7,7 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { QueryFallback } from '@/components/States';
 import { DateInput } from '@/components/DateInput';
+import { Field } from '@/components/ui';
 
 /**
  * Settings, historical load (contract 0.14.3, decision on owner question Q462). The one-time waiver that lets a System Admin accept the historical tasks of the
@@ -61,9 +62,7 @@ export function HistoricalWaiver() {
           error={set.isError ? (errs['/cutoff_date'] ? t(`fieldError.${errs['/cutoff_date']}`) : errText(set.error, t)) : null}
           onSubmit={(reason) => set.mutate({ open: true, cutoff_date: cutoff, reason }, done(t('hw.opened_toast')))}>
           <p className="text-sm text-mute">{t('hw.open_hint')}</p>
-          <label className="block text-sm font-semibold">{t('hw.cutoff_label')}
-            <DateInput className="input mt-1 font-normal" dir="ltr" data-testid="hw-cutoff-input" max={today} value={cutoff} onChange={(e) => setCutoff(e.target.value)} />
-          </label>
+          <Field label={t('hw.cutoff_label')}><DateInput className="input mt-1 font-normal" dir="ltr" data-testid="hw-cutoff-input" max={today} value={cutoff} onChange={(e) => setCutoff(e.target.value)} /></Field>
         </FormDialog>
       )}
       {dialog === 'close' && (

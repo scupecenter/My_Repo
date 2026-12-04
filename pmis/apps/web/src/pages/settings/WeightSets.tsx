@@ -187,16 +187,13 @@ function Publish({
         )
       }
     >
-      <label className="block text-sm font-semibold">
-        {t("slaSet.effective_date")}
-        <DateInput
+      <Field label={t("slaSet.effective_date")}><DateInput
           min={tripoliToday()}
           className="input mt-1 font-normal"
           data-testid="weights-publish-date"
           value={date}
           onChange={(e) => setDate(e.target.value)}
-        />
-      </label>
+        /></Field>
       <span className="text-xs text-mute">{t("slaSet.tz_note")}</span>
       <FieldErr errs={errs} path="/effective_date" />
       <p className="text-xs text-mute">{t("wtSet.snapshots")}</p>

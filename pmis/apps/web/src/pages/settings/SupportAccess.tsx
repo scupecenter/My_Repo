@@ -8,6 +8,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
+import { Field } from '@/components/ui';
 
 const RIGHTS = [['templates.edit', 'templates'], ['fields.edit', 'fields'], ['documents.edit', 'documents'], ['warehouse.items.edit', 'warehouse']] as const;
 type Pending = { kind: 'set' } | { kind: 'grant' } | { kind: 'revoke'; id: string } | { kind: 'revoke_all' };
@@ -55,8 +56,8 @@ export function SupportAccess() {
           <span><span className="font-semibold">{t('supportaccess.enable')}</span><span className="block text-xs text-mute">{t('supportaccess.enable_note')}</span></span>
         </label>
         <div className="flex flex-wrap gap-3 text-sm">
-          <label>{t('supportaccess.max_hours')}<input type="number" min={1} max={168} className="input ms-2 w-24" data-testid="support-max" value={v.max} onChange={(e) => setDraft({ ...v, max: Number(e.target.value) })} /></label>
-          <label>{t('supportaccess.default_hours')}<input type="number" min={1} max={168} className="input ms-2 w-24" data-testid="support-default" value={v.def} onChange={(e) => setDraft({ ...v, def: Number(e.target.value) })} /></label>
+          <Field label={t('supportaccess.max_hours')}><input type="number" min={1} max={168} className="input ms-2 w-24" data-testid="support-max" value={v.max} onChange={(e) => setDraft({ ...v, max: Number(e.target.value) })} /></Field>
+          <Field label={t('supportaccess.default_hours')}><input type="number" min={1} max={168} className="input ms-2 w-24" data-testid="support-default" value={v.def} onChange={(e) => setDraft({ ...v, def: Number(e.target.value) })} /></Field>
         </div>
         <button className="btn btn-accent" data-testid="support-save" disabled={!dirty || !validCfg} onClick={() => setPending({ kind: 'set' })}>{t('supportaccess.save')}</button>
       </div>
@@ -81,7 +82,7 @@ export function SupportAccess() {
                 onChange={(e) => setRights(e.target.checked ? [...rights, r] : rights.filter((x) => x !== r))} />{t(`supportaccess.right_${k}`)}</label>
             ))}
           </fieldset>
-          <label>{t('supportaccess.hours')}<input type="number" min={1} max={cur.max_hours} className="input ms-2 w-24" data-testid="support-hours" disabled={!cur.enabled} value={h} onChange={(e) => setHours(Number(e.target.value))} /></label>
+          <Field label={t('supportaccess.hours')}><input type="number" min={1} max={cur.max_hours} className="input ms-2 w-24" data-testid="support-hours" disabled={!cur.enabled} value={h} onChange={(e) => setHours(Number(e.target.value))} /></Field>
         </div>
         <button className="btn btn-accent" data-testid="support-grant" disabled={!canGrant} onClick={() => setPending({ kind: 'grant' })}>{t('supportaccess.grant_btn')}</button>
       </div>

@@ -5,6 +5,7 @@ import { useRecycleBin, useRestoreRecord, useSetRecycleRetention, type RecycleBi
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { Field } from '@/components/ui';
 
 /**
  * Settings > Registers > Recycle bin (contract 0.15.98, System Admin only). The register records that were voided and can still be restored inside the
@@ -32,9 +33,7 @@ export function RecycleBinScreen() {
       <h2 className="font-bold">{t('recycleBin.title')}</h2>
       <p className="text-sm text-mute">{t('recycleBin.note', { days: d.retention_days })}</p>
       <div className="flex flex-wrap items-center gap-3 text-sm">
-        <label className="flex items-center gap-1">{t('recycleBin.register')}
-          <select className="input" value={reg} onChange={(e) => setReg(e.target.value)} data-testid="rb-register"><option value="">{t('recycleBin.all')}</option>{regs.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
-        </label>
+        <Field label={t('recycleBin.register')}><select className="input" value={reg} onChange={(e) => setReg(e.target.value)} data-testid="rb-register"><option value="">{t('recycleBin.all')}</option>{regs.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></Field>
         <input className="input" placeholder={t('recycleBin.search')} value={text} onChange={(e) => setText(e.target.value)} data-testid="rb-search" />
         <button type="button" className="btn ms-auto" onClick={() => setEditDays(String(d.retention_days))} data-testid="rb-edit-retention">{t('recycleBin.edit_retention')}</button>
       </div>
@@ -66,9 +65,7 @@ export function RecycleBinScreen() {
       <FormDialog open={editDays !== null} onClose={() => setEditDays(null)} title={t('recycleBin.edit_retention')} testid="rb-retention-dialog"
         busy={setRet.isPending} error={setRet.error ? errText(setRet.error, t) : null}
         onSubmit={(reason) => setRet.mutate({ version: d.version, retention_days: Number(editDays), reason }, { onSuccess: () => { toast(t('settings.audited')); setEditDays(null); } })}>
-        <label className="flex items-center gap-2 text-sm">{t('recycleBin.days')}
-          <input className="input w-24" type="number" min={30} max={730} value={editDays ?? ''} onChange={(e) => setEditDays(e.target.value)} data-testid="rb-days" />
-        </label>
+        <Field label={t('recycleBin.days')}><input className="input w-24" type="number" min={30} max={730} value={editDays ?? ''} onChange={(e) => setEditDays(e.target.value)} data-testid="rb-days" /></Field>
       </FormDialog>
     </section>
   );

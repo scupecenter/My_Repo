@@ -28,7 +28,7 @@ import { SlaBulkAdmin } from "./SlaRuleAdmin";
 import { QueryFallback } from "@/components/States";
 import { DateInput } from '@/components/DateInput';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
-import { Switch } from '@/components/ui';
+import { Field, Switch } from '@/components/ui';
 
 const SCENARIOS: DeliveryScenario[] = [
   "new_build",
@@ -69,16 +69,13 @@ function PreviewDialog({ id, onClose }: { id: string; onClose: () => void }) {
       submitLabel={t("common.close")}
       onSubmit={onClose}
     >
-      <label className="block text-sm font-semibold">
-        {t("slaSet.effective_date")}
-        <DateInput
+      <Field label={t("slaSet.effective_date")}><DateInput
           min={tripoliToday()}
           className="input mt-1 font-normal"
           data-testid="sla-preview-date"
           value={date}
           onChange={(e) => setDate(e.target.value)}
-        />
-      </label>
+        /></Field>
       <FieldErr errs={errs} path="/effective_date" />
       {prev.isPending && (
         <p className="text-sm text-mute">{t("common.loading")}</p>
@@ -166,16 +163,13 @@ function PublishDialog({
         )
       }
     >
-      <label className="block text-sm font-semibold">
-        {t("slaSet.effective_date")}
-        <DateInput
+      <Field label={t("slaSet.effective_date")}><DateInput
           min={tripoliToday()}
           className="input mt-1 font-normal"
           data-testid="sla-publish-date"
           value={date}
           onChange={(e) => setDate(e.target.value)}
-        />
-      </label>
+        /></Field>
       <span className="text-xs text-mute">{t("slaSet.tz_note")}</span>
       <FieldErr errs={errs} path="/effective_date" />
       <Switch label={t("slaSet.apply")} data-testid="sla-publish-apply" checked={apply} onChange={(e) => setApply(e.target.checked)} />

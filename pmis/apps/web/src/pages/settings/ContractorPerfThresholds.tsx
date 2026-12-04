@@ -45,8 +45,7 @@ export function ContractorPerfThresholds() {
     <section className="card space-y-3 p-4" data-testid="page-contractor-perf">
       <h2 className="font-bold">{t('contractorPerf.thresholds_title')}</h2>
       <p className="text-sm text-mute">{t('contractorPerf.thresholds_note')}</p>
-      <label className="block max-w-56 text-sm font-semibold">{t('contractorPerf.min_sample')}
-        <input type="number" min={1} max={100} disabled={ro} className="input mt-1 font-normal" data-testid="cperf-min_sample" value={v.min_sample} onChange={(e) => setF({ ...v, min_sample: e.target.value })} /></label>
+      <Field label={t('contractorPerf.min_sample')} className="max-w-56"><input type="number" min={1} max={100} disabled={ro} className="input mt-1 font-normal" data-testid="cperf-min_sample" value={v.min_sample} onChange={(e) => setF({ ...v, min_sample: e.target.value })} /></Field>
       {PAIRS.map((k) => (
         <fieldset key={k} className="flex flex-wrap items-end gap-3">
           <legend className="text-sm font-semibold">{t(`contractorPerf.${k}`)}</legend>

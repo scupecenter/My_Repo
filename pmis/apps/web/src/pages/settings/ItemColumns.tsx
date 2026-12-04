@@ -4,6 +4,7 @@ import { ApiError } from '@/api/client';
 import { InlineCell } from '@/components/InlineCell';
 import { type ItemColumn, useItemColumns, useSaveItemColumn } from '@/api/warehouseColumns';
 import { useAsk } from './studio/studioCtx';
+import { Field } from '@/components/ui';
 
 const TYPES = ['text', 'number', 'date', 'bool'] as const;
 const EMPTY = { code: '', label_en: '', label_ar: '', data_type: 'text' as (typeof TYPES)[number] };
@@ -36,7 +37,7 @@ export function ItemColumns() {
       {q.data && (
         <div className="overflow-x-auto">
           <div className="mb-2 flex flex-wrap items-end gap-2 text-sm" data-testid="item-col-inline-bar">
-            <label className="flex-1">{t('itemcols.inline_reason')}<input className="input w-full" data-testid="item-col-inline-reason" value={inReason} onChange={(e) => setInReason(e.target.value)} /></label>
+            <Field label={t('itemcols.inline_reason')} className="flex-1"><input className="input w-full" data-testid="item-col-inline-reason" value={inReason} onChange={(e) => setInReason(e.target.value)} /></Field>
             <p className="text-xs text-mute">{t('itemcols.inline_hint')}</p>
           </div>
           <table className="w-full text-sm" data-testid="item-columns-table" aria-label={t('itemcols.title')}>
