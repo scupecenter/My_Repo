@@ -36,12 +36,14 @@ let cfg: DailyPlanSettings = {
   columns: { progress: [...OWNER_COLUMNS.progress], tomorrow: [...OWNER_COLUMNS.tomorrow] }, default_region_scope: 'mine', auto_lock_time: null, reminder_hour: null, version: 0,
   known_columns: ['no', 'site_code', 'site_name', 'tower_owner', 'owner_id', 'latitude', 'longitude', 'region', 'site_type', 'sow', 'contractor', 'aat_se', 'access_valid', 'planned_work', 'actual_work', 'reason', 'remark'],
   default_columns: { progress: [...OWNER_COLUMNS.progress], tomorrow: [...OWNER_COLUMNS.tomorrow] },
+  discipline_view: { enabled: true },
+  request_gate: { procurement: true, access: true },
 };
 /** Test hook: back to the seed. */
 export function resetDailyPlanMock(): void {
   plans.clear();
   triages.clear();
-  cfg = { ...cfg, columns: { progress: [...OWNER_COLUMNS.progress], tomorrow: [...OWNER_COLUMNS.tomorrow] }, default_region_scope: 'mine', auto_lock_time: null, reminder_hour: null, version: 0 };
+  cfg = { ...cfg, columns: { progress: [...OWNER_COLUMNS.progress], tomorrow: [...OWNER_COLUMNS.tomorrow] }, default_region_scope: 'mine', auto_lock_time: null, reminder_hour: null, version: 0, request_gate: { procurement: true, access: true }, discipline_view: { enabled: true } };
 }
 
 const key = (date: string, region: number) => `${date}|${region}`;
@@ -66,7 +68,7 @@ function row(date: string, s: SiteSeed, st: Stored | undefined): DailyPlanRow {
   const ac = 'actual_work' in ov ? lines(ov.actual_work) : s.actual.length;
   const below = date <= today() && ac < pc;
   return {
-    region_id: s.region, site_id: s.id, site_code: s.code, site_name: s.name, origin: st?.origin ?? 'auto', values, auto,
+    row_id: st ? `00000000-0000-4000-9000-${String(s.id).replace(/\D/g, '').padStart(12, '0').slice(-12)}` : null, region_id: s.region, site_id: s.id, site_code: s.code, site_name: s.name, origin: st?.origin ?? 'auto', values, auto,
     overridden: OVERRIDE_KEYS.filter((k) => k in ov), reason: st?.reason ?? null, remark: st?.remark ?? null,
     planned_items: s.planned.map((l) => ({ kind: 'task' as const, code: l.split(' ')[0]!, label: l })), actual_items: s.actual.map((l) => ({ kind: 'task' as const, code: l.split(' ')[0]!, label: l })),
     planned_count: pc, actual_count: ac, below_target: below, reason_missing: below && !(st?.reason ?? '').trim(), frozen: false,
@@ -84,7 +86,7 @@ function rowsOf(date: string, region: number): DailyPlanRow[] {
 function head(date: string, region: number, rows: DailyPlanRow[]): DailyPlanRegion {
   const p = planAt(date, region);
   return {
-    region_id: region, region_code: REGIONS[region]!.code, region_name_en: REGIONS[region]!.en, region_name_ar: REGIONS[region]!.ar, plan_date: date, version: p.version,
+    plan_id: `00000000-0000-4000-a000-${date.replace(/\D/g, '')}${String(region).padStart(4, '0')}`, entity_locked: false, region_id: region, region_code: REGIONS[region]!.code, region_name_en: REGIONS[region]!.en, region_name_ar: REGIONS[region]!.ar, plan_date: date, version: p.version,
     locked: p.locked, lock_kind: p.lock_kind, locked_at: p.locked ? `${date}T15:00:00Z` : null, locked_by: p.locked && p.lock_kind === 'manual' ? { id: 'mock', display_name: viewer()?.name ?? 'Lead', employee_id: null } : null,
     unlocked_at: null, unlocked_by: null, updated_at: null, updated_by: null, row_count: rows.length, reason_missing_count: rows.filter((r) => r.reason_missing).length,
     can_edit: !p.locked && canEdit(), can_lock: !p.locked && canEdit(), can_unlock: p.locked && isAdmin(),
@@ -252,7 +254,7 @@ export const dailyPlanHandlers = [
     if (b.reminder_hour !== null && !(Number.isInteger(b.reminder_hour) && b.reminder_hour! >= 0 && b.reminder_hour! <= 23)) errs.push({ path: '/reminder_hour', code: 'out_of_range' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    cfg = { ...cfg, columns: b.columns!, default_region_scope: b.default_region_scope === 'all' ? 'all' : 'mine', auto_lock_time: b.auto_lock_time ?? null, reminder_hour: b.reminder_hour ?? null, version: cfg.version + 1 };
+    cfg = { ...cfg, columns: b.columns!, default_region_scope: b.default_region_scope === 'all' ? 'all' : 'mine', auto_lock_time: b.auto_lock_time ?? null, reminder_hour: b.reminder_hour ?? null, request_gate: { procurement: b.request_gate?.procurement ?? cfg.request_gate?.procurement ?? true, access: b.request_gate?.access ?? cfg.request_gate?.access ?? true }, version: cfg.version + 1 };
     return HttpResponse.json(cfg, { headers: { ETag: `"${cfg.version}"` } });
   }),
 ];

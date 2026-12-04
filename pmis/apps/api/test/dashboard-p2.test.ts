@@ -41,6 +41,9 @@ const day = async (sql: string): Promise<string> => (await q<{ d: string }>(db, 
 beforeAll(async () => {
   app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_DASHP2 as string });
   db = await superDbDashP2();
+  // this suite's hand-computed project figures predate 0593 site-complexity weighting; pin it off
+  await db.query(`INSERT INTO settings (key, value, updated_at) VALUES ('dashboard.site_complexity_weighting', 'false'::jsonb, now())
+    ON CONFLICT (key) DO UPDATE SET value = 'false'::jsonb, updated_at = now()`);
   const x = await makeUser(db, { assigned: true });
   const y = await makeUser(db, { assigned: true });
   fx = await buildFixture(db, x.id, y.id);
@@ -486,5 +489,32 @@ describe('Q187: the Excel workbook', () => {
     const csv = await download(exporter, '?format=csv');
     expect(csv.headers['content-type']).toMatch(/text\/csv/);
     expect((csv.body as Buffer).toString('utf8')).toContain('delay attribution (draft),cw_contractor,"unattributed late working days (suggested party, not attributed)",');
+  });
+});
+
+describe('curve source (contract 0.15.1190): typed values are not part of the progress curve', () => {
+  it('leaves the typed central values out: the curve from task data does not move when a manual value changes', async () => {
+    const CS = '/settings/dashboard/curve-source';
+    const cur = await admin.api.call('get', CS);
+    expect(cur.status).toBe(200);
+    expect(cur.body.source).toBe('snapshots');
+    try {
+      const saved = await admin.api.call('put', CS, { source: 'tasks', reason: 'Curve reads task data' }, { 'If-Match': cur.headers.etag as string });
+      expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+      const first = await admin.api.call('get', '/dashboard/progress-curve?weeks=2');
+      expect(first.status, JSON.stringify(first.body)).toBe(200);
+      expect(first.body.source).toBe('tasks');
+      const last1 = first.body.points[first.body.points.length - 1];
+      expect(last1.date).toBe(fx.today);
+      expect(typeof last1.progress_pct).toBe('number');
+      const moved = await pm.api.call('post', `${MANUAL}/8.1/values`).send({ value_pct: 90, effective_date: fx.today, reason: 'curve check', source: 'vendor training log' });
+      expect(moved.status, JSON.stringify(moved.body)).toBe(201);
+      const second = await admin.api.call('get', '/dashboard/progress-curve?weeks=2');
+      expect(second.status).toBe(200);
+      expect(second.body.points).toEqual(first.body.points);
+    } finally {
+      const now = await admin.api.call('get', CS);
+      await admin.api.call('put', CS, { source: 'snapshots', reason: 'test reset to the default' }, { 'If-Match': now.headers.etag as string });
+    }
   });
 });

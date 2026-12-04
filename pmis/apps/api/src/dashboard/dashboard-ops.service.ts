@@ -13,8 +13,15 @@ import {
   ActionDueRow,
   AdvanceRow,
   financeSummary,
+  type InvoiceRow,
   actionsSummary,
   ApprovalWaitRow,
+  OpenInvoiceRow,
+  invoicesSummary,
+  StaleRow,
+  staleSummary,
+  WarehousePendingRow,
+  warehousePending,
   ChangeWaitRow,
   changesSummary,
   approvalsByRole,
@@ -25,6 +32,7 @@ import {
   ptwCheckGaps,
   receivePct,
   scorecardSummary,
+  compareContractors,
   phaseScope,
   PhaseScopeRow,
 } from "./dashboard-ops.rules";
@@ -106,6 +114,12 @@ export class DashboardOpsService {
     const approvalsRegions = await this.access.regions("approvals", "view");
     const sitesRegions = await this.access.regions("sites", "view");
     const dashOk = dash === null || dash.length > 0;
+    const invoiceRegions = await this.access.regions("invoices", "view");
+    const riskRegions = await this.access.regions("risks", "view");
+    const issueRegions = await this.access.regions("issues", "view");
+    const invoicesOk = invoiceRegions === null || invoiceRegions.length > 0;
+    const risksOk = riskRegions === null || riskRegions.length > 0;
+    const issuesOk = issueRegions === null || issueRegions.length > 0;
     const changeRegions = await this.access.regions("change_control", "view");
     const meetingRegions = await this.access.regions("meetings", "view");
     const finRegions = await this.access.regions("financial_advances", "view");
@@ -139,37 +153,43 @@ export class DashboardOpsService {
       (approvalsRegions === null || approvalsRegions.length > 0) &&
       (sitesRegions === null || sitesRegions.length > 0);
 
-    const orders = procOk ? await this.ordersSection(procScope, p.region_id ?? null) : null;
+    // 0.15.368: the phase quick filter narrows the site-based sections like the region filter (materials narrow through the filter tree, `adv`)
+    const phaseFilter = p.project_phase ?? null;
+    const orders = procOk ? await this.ordersSection(procScope, p.region_id ?? null, phaseFilter) : null;
     const adv = whOk ? await this.filters.fromQuery("dashboard", q) : null;
     const materials = whOk
       ? await this.materialsSection(whScope, p.region_id ?? null, adv)
       : null;
     const permits = permitsOk
-      ? await this.permitsSection(permitScope, p.region_id ?? null)
+      ? await this.permitsSection(permitScope, p.region_id ?? null, phaseFilter)
       : null;
     const gecol = gecolOk
-      ? await this.gecolSection(gecolScope, p.region_id ?? null)
+      ? await this.gecolSection(gecolScope, p.region_id ?? null, phaseFilter)
       : null;
     const hlc = hlcOk
-      ? await this.hlcSection(hlcScope, p.region_id ?? null)
+      ? await this.hlcSection(hlcScope, p.region_id ?? null, phaseFilter)
       : null;
-    const score = contractorsOk
-      ? scorecardSummary((await this.perf.reportData()).items)
-      : null;
+    const perfItems = contractorsOk ? (await this.perf.reportData(phaseFilter)).items : null;
+    const score = perfItems ? scorecardSummary(perfItems) : null;
     const quality = qualityOk
-      ? await this.qualitySection(qualityScope, p.region_id ?? null)
+      ? await this.qualitySection(qualityScope, p.region_id ?? null, phaseFilter)
       : null;
     const approvals = approvalsOk
-      ? await this.approvalsSection(approvalsScope, p.region_id ?? null)
+      ? await this.approvalsSection(approvalsScope, p.region_id ?? null, phaseFilter)
+      : null;
+    const invoices = invoicesOk ? await this.invoicesSection(intersect(dash, invoiceRegions), p.region_id ?? null) : null;
+    const warehouseWait = whOk ? await this.warehousePendingSection(whScope, p.region_id ?? null) : null;
+    const stale = risksOk || issuesOk
+      ? await this.staleSection(risksOk ? intersect(dash, riskRegions) : [], issuesOk ? intersect(dash, issueRegions) : [], p.region_id ?? null, risksOk, issuesOk)
       : null;
     const changes = changesOk
-      ? await this.changesSection(changeScope, p.region_id ?? null)
+      ? await this.changesSection(changeScope, p.region_id ?? null, phaseFilter)
       : null;
     const finance = financeOk
       ? await this.financeSection(finScope, p.region_id ?? null)
       : null;
     const actions = meetingsOk
-      ? await this.actionsSection(meetingScope, p.region_id ?? null)
+      ? await this.actionsSection(meetingScope, p.region_id ?? null, phaseFilter)
       : null;
 
     const phase = dashOk
@@ -242,6 +262,33 @@ export class DashboardOpsService {
         by_role: approvals?.by_role ?? null,
         unassigned: approvals?.unassigned ?? null,
       },
+      invoices_due: {
+        available: invoicesOk,
+        open: invoices?.open ?? null,
+        overdue: invoices?.overdue ?? null,
+        due_soon: invoices?.due_soon ?? null,
+        no_due_date: invoices?.no_due_date ?? null,
+        overdue_aging: invoices?.overdue_aging ?? null,
+        age_aging: invoices?.age_aging ?? null,
+      },
+      warehouse_pending: {
+        available: whOk,
+        pending: warehouseWait?.pending ?? null,
+        by_state: warehouseWait?.by_state ?? null,
+        aging: warehouseWait?.aging ?? null,
+      },
+      stale_open: {
+        available: risksOk || issuesOk,
+        stale_days: stale?.stale_days ?? null,
+        risks: risksOk && stale ? stale.risks : null,
+        issues: issuesOk && stale ? stale.issues : null,
+        idle_aging: stale?.idle_aging ?? null,
+      },
+      // 0.15.207 (item 10): the contractors side by side (the regions are compared by the page from the dashboard regions)
+      compare: {
+        available: contractorsOk,
+        contractors: perfItems ? compareContractors(perfItems) : null,
+      },
       finance: {
         available: financeOk,
         advances: finance?.advances ?? null,
@@ -295,6 +342,7 @@ export class DashboardOpsService {
   private async gecolSection(
     scope: number[] | null,
     region: number | null,
+    phase: string[] | null = null,
   ): Promise<{
     in_scope: number;
     powered: number;
@@ -304,7 +352,8 @@ export class DashboardOpsService {
   }> {
     const where = Prisma.sql`
       ${scope === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${scope}::int[])`}
-      ${region ? Prisma.sql`AND s.region_id = ${region}` : Prisma.empty}`;
+      ${region ? Prisma.sql`AND s.region_id = ${region}` : Prisma.empty}
+      ${phaseSql(phase)}`;
     const counts = await this.db.tx.$queryRaw<
       { in_scope: number; powered: number; no_record: number; civil_ready_no_power: number }[]
     >(Prisma.sql`
@@ -345,6 +394,7 @@ export class DashboardOpsService {
   private async hlcSection(
     scope: number[] | null,
     region: number | null,
+    phase: string[] | null = null,
   ): Promise<{
     in_scope: number;
     in_service: number;
@@ -354,7 +404,8 @@ export class DashboardOpsService {
   }> {
     const where = Prisma.sql`
       ${scope === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${scope}::int[])`}
-      ${region ? Prisma.sql`AND s.region_id = ${region}` : Prisma.empty}`;
+      ${region ? Prisma.sql`AND s.region_id = ${region}` : Prisma.empty}
+      ${phaseSql(phase)}`;
     const counts = await this.db.tx.$queryRaw<
       { in_scope: number; in_service: number; no_record: number; installed_not_in_service: number }[]
     >(Prisma.sql`
@@ -392,6 +443,7 @@ export class DashboardOpsService {
   private async permitsSection(
     scope: number[] | null,
     region: number | null,
+    phase: string[] | null = null,
   ): Promise<{
     total: number;
     by_status: { status: string; count: number }[];
@@ -404,7 +456,8 @@ export class DashboardOpsService {
   }> {
     const where = Prisma.sql`
       ${scope === null ? Prisma.empty : Prisma.sql`AND p.region_id = ANY(${scope}::int[])`}
-      ${region ? Prisma.sql`AND p.region_id = ${region}` : Prisma.empty}`;
+      ${region ? Prisma.sql`AND p.region_id = ${region}` : Prisma.empty}
+      ${phaseSql(phase)}`;
     const agg = await this.db.tx.$queryRaw<
       {
         total: number;
@@ -426,10 +479,12 @@ export class DashboardOpsService {
     const statuses = await this.db.tx.$queryRaw<
       { status: string; count: number }[]
     >(Prisma.sql`
-      SELECT coalesce(nullif(btrim(p.status), ''), '(none)') AS status, count(*)::int AS count
-      FROM permit_records p JOIN sites s ON s.id = p.site_id AND s.region_id = p.region_id
-      WHERE s.is_active AND s.overall_status <> 'cancelled' ${where}
-      GROUP BY 1 ORDER BY count DESC, status COLLATE "C"`);
+      SELECT t.status, t.count FROM (
+        SELECT coalesce(nullif(btrim(p.status), ''), '(none)') AS status, count(*)::int AS count
+        FROM permit_records p JOIN sites s ON s.id = p.site_id AND s.region_id = p.region_id
+        WHERE s.is_active AND s.overall_status <> 'cancelled' ${where}
+        GROUP BY 1) t
+      ORDER BY t.count DESC, t.status COLLATE "C"`);
     const ptwRows = await this.db.tx.$queryRaw<PtwChecksRow[]>(Prisma.sql`
       SELECT p.hse_checks
       FROM permit_records p JOIN sites s ON s.id = p.site_id AND s.region_id = p.region_id
@@ -452,7 +507,8 @@ export class DashboardOpsService {
       WHERE s.is_active AND s.overall_status <> 'cancelled'
         AND NOT EXISTS (SELECT 1 FROM permit_records p WHERE p.site_id = s.id AND p.region_id = s.region_id)
         ${scope === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${scope}::int[])`}
-        ${region ? Prisma.sql`AND s.region_id = ${region}` : Prisma.empty}`);
+        ${region ? Prisma.sql`AND s.region_id = ${region}` : Prisma.empty}
+        ${phaseSql(phase)}`);
     const a = agg[0] ?? {
       total: 0,
       waiting: 0,
@@ -491,6 +547,7 @@ export class DashboardOpsService {
   private async qualitySection(
     scope: number[] | null,
     region: number | null,
+    phase: string[] | null = null,
   ): Promise<{
     snags: { open: number; closed: number; avg_close_days: number | null; returned_open: number };
     ncrs: { open: number; closed: number; avg_close_days: number | null };
@@ -498,7 +555,8 @@ export class DashboardOpsService {
   }> {
     const where = (alias: string) => Prisma.sql`
       ${scope === null ? Prisma.empty : Prisma.sql`AND ${Prisma.raw(alias)}.region_id = ANY(${scope}::int[])`}
-      ${region ? Prisma.sql`AND ${Prisma.raw(alias)}.region_id = ${region}` : Prisma.empty}`;
+      ${region ? Prisma.sql`AND ${Prisma.raw(alias)}.region_id = ${region}` : Prisma.empty}
+      ${phaseSql(phase)}`;
     const snagCounts = await this.db.tx.$queryRaw<
       { open: number; closed: number; returned_open: number }[]
     >(Prisma.sql`
@@ -560,6 +618,7 @@ export class DashboardOpsService {
   private async approvalsSection(
     scope: number[] | null,
     region: number | null,
+    phase: string[] | null = null,
   ) {
     const rows = await this.db.tx.$queryRaw<ApprovalWaitRow[]>(Prisma.sql`
       SELECT t.ball_in_court_role_id::text AS role_id, r.name_en, r.name_ar,
@@ -570,8 +629,46 @@ export class DashboardOpsService {
       LEFT JOIN roles r ON r.id = t.ball_in_court_role_id
       WHERE t.state::text IN ('in_review', 'in_approval') AND s.is_active AND s.overall_status <> 'cancelled'
       ${scope === null ? Prisma.empty : Prisma.sql`AND t.region_id = ANY(${scope}::int[])`}
-      ${region ? Prisma.sql`AND t.region_id = ${region}` : Prisma.empty}`);
+      ${region ? Prisma.sql`AND t.region_id = ${region}` : Prisma.empty}
+      ${phaseSql(phase)}`);
     return approvalsByRole(rows);
+  }
+
+  /** L4 (0.15.563): the open invoices (approved, current, not Paid or Cancelled) of the regions in scope; due dates and invoice dates are read only when they are real dates. */
+  private async invoicesSection(scope: number[] | null, region: number | null) {
+    const rows = await this.db.tx.$queryRaw<OpenInvoiceRow[]>(Prisma.sql`
+      SELECT CASE WHEN r.data ->> 'due_date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN ((r.data ->> 'due_date')::date - CURRENT_DATE)::int END AS days_to_due,
+             CASE WHEN r.data ->> 'invoice_date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN (CURRENT_DATE - (r.data ->> 'invoice_date')::date)::int END AS age_days
+      FROM register_records r
+      WHERE r.register_key = 'invoices' AND r.is_current AND r.state = 'approved' AND coalesce(r.data ->> 'invoice_state', '') NOT IN ('Paid', 'Cancelled')
+      ${scope === null ? Prisma.empty : Prisma.sql`AND r.region_id = ANY(${scope}::int[])`}
+      ${region ? Prisma.sql`AND r.region_id = ${region}` : Prisma.empty}`);
+    return invoicesSummary(rows);
+  }
+
+  /** L4: the warehouse movements still in entry, review or approval, aged from the level opening (the last update when it has none). */
+  private async warehousePendingSection(scope: number[] | null, region: number | null) {
+    const rows = await this.db.tx.$queryRaw<WarehousePendingRow[]>(Prisma.sql`
+      SELECT r.state::text AS state, (CURRENT_DATE - coalesce(r.level_opened_at, r.updated_at)::date)::int AS days
+      FROM register_records r
+      WHERE r.register_key = 'warehouse' AND r.state IN ('entry', 'in_review', 'in_approval')
+      ${scope === null ? Prisma.empty : Prisma.sql`AND r.region_id = ANY(${scope}::int[])`}
+      ${region ? Prisma.sql`AND r.region_id = ${region}` : Prisma.empty}`);
+    return warehousePending(rows);
+  }
+
+  /** L4: the open risks (Open, Monitoring) and issues (Open, In Progress) that have not changed for STALE_DAYS days. Each register answers only with its own view right. */
+  private async staleSection(riskScope: number[] | null, issueScope: number[] | null, region: number | null, risksOk: boolean, issuesOk: boolean) {
+    const rows = await this.db.tx.$queryRaw<StaleRow[]>(Prisma.sql`
+      SELECT r.register_key, (CURRENT_DATE - r.updated_at::date)::int AS days_idle
+      FROM register_records r
+      WHERE r.is_current AND r.state = 'approved' AND (
+        (${risksOk} AND r.register_key = 'risks' AND coalesce(r.data ->> 'status', '') IN ('Open', 'Monitoring')
+          ${riskScope === null ? Prisma.empty : Prisma.sql`AND r.region_id = ANY(${riskScope}::int[])`})
+        OR (${issuesOk} AND r.register_key = 'issues' AND coalesce(r.data ->> 'issue_status', '') IN ('Open', 'In Progress')
+          ${issueScope === null ? Prisma.empty : Prisma.sql`AND r.region_id = ANY(${issueScope}::int[])`}))
+      ${region ? Prisma.sql`AND r.region_id = ${region}` : Prisma.empty}`);
+    return staleSummary(rows);
   }
 
   /** Does the caller see the restricted financial summary (the setting dashboard.finance_readers, role based). */
@@ -608,37 +705,51 @@ export class DashboardOpsService {
              proc.id AS assignment_id, coalesce(proc.done, false) AS assignment_done,
              coalesce(adv.data ->> 'amounts_hidden', 'false') = 'true' AS amounts_hidden
       FROM adv CROSS JOIN num LEFT JOIN proc ON proc.id = adv.data ->> 'procurement_record_id'`);
-    return financeSummary(rows);
+    // 0.15.540: the invoices register (latest approved version of each invoice), in the same regions
+    const inv = await this.db.tx.$queryRaw<InvoiceRow[]>(Prisma.sql`
+      SELECT i.data ->> 'invoice_state' AS state,
+             CASE WHEN i.data ->> 'invoice_date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN (CURRENT_DATE - (i.data ->> 'invoice_date')::date)::int END AS days_since_invoice,
+             CASE WHEN i.data ->> 'due_date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN (CURRENT_DATE - (i.data ->> 'due_date')::date)::int END AS days_past_due
+      FROM (SELECT DISTINCT ON (r.entity_id) r.* FROM register_records r
+            WHERE r.register_key = 'invoices' AND r.state = 'approved'
+            ORDER BY r.entity_id, r.version_no DESC) i
+      WHERE true
+      ${scope === null ? Prisma.empty : Prisma.sql`AND i.region_id = ANY(${scope}::int[])`}
+      ${region ? Prisma.sql`AND i.region_id = ${region}` : Prisma.empty}`);
+    return financeSummary(rows, inv);
   }
 
   /**
    * The change requests (0.15.205, item 8): rows of change_requests in the regions in scope (a global row, with no
    * region, is outside a regional scope like every other card), aged from request_date.
    */
-  private async changesSection(scope: number[] | null, region: number | null) {
+  private async changesSection(scope: number[] | null, region: number | null, phase: string[] | null = null) {
     const rows = await this.db.tx.$queryRaw<ChangeWaitRow[]>(Prisma.sql`
       SELECT c.kind::text AS kind, c.status::text AS status, (CURRENT_DATE - c.request_date)::int AS days
       FROM change_requests c
       WHERE c.status::text IN ('requested', 'approved')
       ${scope === null ? Prisma.empty : Prisma.sql`AND c.region_id = ANY(${scope}::int[])`}
-      ${region ? Prisma.sql`AND c.region_id = ${region}` : Prisma.empty}`);
+      ${region ? Prisma.sql`AND c.region_id = ${region}` : Prisma.empty}
+      ${phaseSiteSql(phase, 'c.site_id')}`);
     return changesSummary(rows);
   }
 
   /** The meeting actions not closed (0.15.205, item 8), by the region of their meeting; days overdue against the due date. */
-  private async actionsSection(scope: number[] | null, region: number | null) {
+  private async actionsSection(scope: number[] | null, region: number | null, phase: string[] | null = null) {
     const rows = await this.db.tx.$queryRaw<ActionDueRow[]>(Prisma.sql`
       SELECT a.status::text AS status, (CURRENT_DATE - a.due_date)::int AS days_overdue
       FROM meeting_actions a JOIN meetings m ON m.id = a.meeting_id
       WHERE a.status::text IN ('open', 'in_progress')
       ${scope === null ? Prisma.empty : Prisma.sql`AND m.region_id = ANY(${scope}::int[])`}
-      ${region ? Prisma.sql`AND m.region_id = ${region}` : Prisma.empty}`);
+      ${region ? Prisma.sql`AND m.region_id = ${region}` : Prisma.empty}
+      ${phaseSiteSql(phase, 'a.site_id')}`);
     return actionsSummary(rows);
   }
 
   private async ordersSection(
     scope: number[] | null,
     region: number | null,
+    phase: string[] | null = null,
   ): Promise<{ open_total: number; pr_wait: AgeBuckets; po_wait: AgeBuckets }> {
     const rows = await this.db.tx.$queryRaw<OrderAges[]>(Prisma.sql`
       WITH cfg AS (SELECT closed_order_statuses AS cl FROM contractor_rules LIMIT 1)
@@ -648,7 +759,8 @@ export class DashboardOpsService {
       FROM procurement_records pr
       WHERE NOT EXISTS (SELECT 1 FROM cfg, unnest(cfg.cl) x WHERE public.p4b_norm(x) = public.p4b_norm(pr.order_status))
         ${scope === null ? Prisma.empty : Prisma.sql`AND pr.region_id = ANY(${scope}::int[])`}
-        ${region ? Prisma.sql`AND pr.region_id = ${region}` : Prisma.empty}`);
+        ${region ? Prisma.sql`AND pr.region_id = ${region}` : Prisma.empty}
+        ${phaseSiteSql(phase, 'pr.site_id')}`);
     // a waiting PR has no PO/WO yet; a waiting PO is an open order with a PO/WO date
     const prWait = rows
       .filter((r) => !r.has_po && r.pr_days !== null)
@@ -811,6 +923,18 @@ export class DashboardOpsService {
       by_contractor,
     };
   }
+}
+
+/** 0.15.368: the phase quick filter narrows a query that joins `sites s` to the sites of the chosen phases (like the region filter). */
+function phaseSql(phase: string[] | null): Prisma.Sql {
+  return phase && phase.length ? Prisma.sql`AND s.project_phase = ANY(${phase}::text[])` : Prisma.empty;
+}
+
+/** 0.15.368: the same narrowing for a section that holds only a site id (no sites join): the record counts when its site is in a chosen phase. */
+function phaseSiteSql(phase: string[] | null, siteIdCol: string): Prisma.Sql {
+  return phase && phase.length
+    ? Prisma.sql`AND EXISTS (SELECT 1 FROM sites psx WHERE psx.id = ${Prisma.raw(siteIdCol)} AND psx.project_phase = ANY(${phase}::text[]))`
+    : Prisma.empty;
 }
 
 /** The intersection of two region scopes (null = every region), as in dashboard-extras.service.ts. */
