@@ -38,7 +38,7 @@ import { useDashPrefs } from "@/lib/dashPrefs";
 import { useDashboardSettings, useProgressRag } from "@/api/dashboardSettings";
 import { ragTone } from "@/lib/progressRag";
 import { decodeFilter, encodeFilter } from "@/api/views";
-import { readRemembered, resolveTab, allowedTabs, clampTab, tabView, teamTabs, writeRemembered, type DashTab } from "./dashboardTabs";
+import { DASH_TABS, readRemembered, resolveTab, allowedTabs, clampTab, tabView, teamTabs, writeRemembered, type DashTab } from "./dashboardTabs";
 import { DashMilestone, STATUSES, FONT, DashStream, DelayItem, delayName } from "./dashboardShared";
 
 /** Decision 36 item 5: the collapsed blocks of one user, remembered in this browser per user (view preference only). */
