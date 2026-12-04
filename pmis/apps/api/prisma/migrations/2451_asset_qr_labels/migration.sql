@@ -1,8 +1,8 @@
--- 2451_asset_qr_labels (N-128): the Asset QR labels module switch. Mirror: db/sql/2450_asset_qr_labels.sql (kept identical to
+-- 2451_asset_qr_labels (N-128): the Asset QR labels module switch. Mirror: db/sql/2451_asset_qr_labels.sql (kept identical to
 -- prisma/migrations/2451_asset_qr_labels/migration.sql).
 --
 -- WHAT. One guarded setting, `asset_labels.module` = {"enabled": false}: the printable QR labels, scan-to-open and count-by-scanning
--- for warehouse items, serials and equipment records (spec docs/spec/2450-asset-qr-labels.md). OFF by default; while OFF every screen
+-- for warehouse items, serials and equipment records (spec docs/spec/2451-asset-qr-labels.md). OFF by default; while OFF every screen
 -- and endpoint behaves exactly as before. The labels themselves are drawn in the browser (like the site QR sheet); nothing here stores codes.
 -- SETTING DOORS. Read by every signed-in user through asset_labels_module_json(); changed only through admin_set_asset_labels_module
 -- (System Admin or a delegate of `settings` edit for all regions, reason, If-Match, audited), the rule of templates.change_notice (0366).
