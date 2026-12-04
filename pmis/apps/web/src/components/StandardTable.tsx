@@ -4,6 +4,7 @@ import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import type { ColDef } from '@/lib/tablePrefs';
 import { LayoutPanel } from '@/components/LayoutPanel';
 import { ColumnMenu, HeaderRow, pin, rowPad, totalWidth, tracks, useTablePrefs } from './TableKit';
+import { useVirtualRows } from '@/components/useVirtual';
 import { displayAttrs, ExportCsvButton, SearchBox, TableCount, TableToolbar, type TableNoun } from './TableStandard';
 
 /**
@@ -81,6 +82,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
   const byId = useMemo(() => new Map(cols.map((c) => [c.id, c])), [cols]);
   const needle = server ? '' : q.trim().toLowerCase();
   const shown = useMemo(() => (needle ? rows.filter((r) => cols.some((c) => !c.action && c.text(r).toLowerCase().includes(needle))) : rows), [rows, cols, needle]);
+  const vr = useVirtualRows(shown.length);   // N-022: a long table renders only the rows near the viewport
   const label = (id: string) => byId.get(id)?.label ?? id;
   const exportCols = tbl.cols.map((c) => byId.get(c.id)).filter((c): c is StdCol<T> => !!c && !c.action);
   const bar = (
@@ -104,8 +106,9 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
       {children}
       <div className="card overflow-x-auto" role="table" aria-label={testid} {...displayAttrs(tbl.display)}>
         <HeaderRow api={tbl} label={label} testid={`${testid}-head`} colTestId={headTestId} />
-        <div role="rowgroup" data-testid={`${testid}-body`}>
-          {shown.map((r) => {
+        <div role="rowgroup" data-testid={`${testid}-body`} className={vr.on ? 'max-h-[70vh] overflow-y-auto' : undefined} onScroll={vr.onScroll}>
+          {vr.padTop > 0 && <div aria-hidden="true" data-testid="std-table-pad-top" style={{ height: vr.padTop }} />}
+          {shown.slice(vr.start, vr.end).map((r) => {
             const id = rowId(r), on = id === activeId;
             return (
               <Fragment key={id}>
@@ -122,6 +125,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
               </Fragment>
             );
           })}
+          {vr.padBottom > 0 && <div aria-hidden="true" data-testid="std-table-pad-bottom" style={{ height: vr.padBottom }} />}
         </div>
       </div>
       {!shown.length && <EmptyState title={empty ?? t('tstd.empty')} testid={`${testid}-empty`} />}
