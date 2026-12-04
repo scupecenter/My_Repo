@@ -104,7 +104,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
       {children}
       <div className="card overflow-x-auto" role="table" aria-label={testid} {...displayAttrs(tbl.display)}>
         <HeaderRow api={tbl} label={label} testid={`${testid}-head`} colTestId={headTestId} />
-        <div role="rowgroup" data-testid={`${testid}-body`} className={shown.length <= 60 && !groups ? 'motion-stagger' : undefined}>
+        <div role="rowgroup" data-testid={`${testid}-body`} className={shown.length <= 60 ? 'motion-stagger' : undefined}>
           {shown.map((r) => {
             const id = rowId(r), on = id === activeId;
             return (
