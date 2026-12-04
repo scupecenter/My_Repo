@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import type { ReactNode } from 'react';
-import { FINANCE_HUB_SEED, useFinanceBudget, useFinanceControls, useFinanceHubOutstanding, useFinanceHubSettings, useFinanceHubSummary, type FinanceHubSummary } from '@/api/financeHub';
+import { useFinanceBudget, useFinanceControls, useFinanceHubOutstanding, useFinanceHubSettings, useFinanceHubSummary, type FinanceHubSummary } from '@/api/financeHub';
 import { PageHeader } from '@/components/PageHeader';
 import { errText } from '@/components/FormDialog';
 import { EmptyState, LoadingSkeleton } from '@/components/States';
@@ -35,6 +35,10 @@ function BudgetCard() {
     amt('paid', t('fhub.budget_paid'), (l) => l.paid),
     amt('variance', t('fhub.budget_variance'), (l) => l.variance, true, (l) => `fh-budget-var-${l.scope}-${l.ref}`),
     { id: 'used', label: t('fhub.budget_used'), w: 100, cell: (l) => <span className={`block text-end tnum ${l.over ? 'font-bold text-lateInk' : ''}`}>{l.used_pct == null ? '—' : `${l.used_pct}%`}</span>, text: (l) => (l.used_pct == null ? '' : `${l.used_pct}%`) },
+    { id: 'progress', label: t('fhub.ev_progress'), w: 100, head: <span title={t('fhub.ev_hint')}>{t('fhub.ev_progress')}</span>, cell: (l) => <span className="block text-end tnum">{l.progress_pct == null ? '—' : `${l.progress_pct}%`}</span>, text: (l) => (l.progress_pct == null ? '' : `${l.progress_pct}%`) },
+    { id: 'ev', label: t('fhub.ev_ev'), w: 120, head: <span title={t('fhub.ev_hint')}>{t('fhub.ev_ev')}</span>, cell: (l) => <span className="block text-end tnum">{l.ev == null ? '—' : fmtAmount(l.ev, i18n.language)}</span>, text: (l) => (l.ev == null ? '' : fmtAmount(l.ev, i18n.language)) },
+    { id: 'cpi', label: t('fhub.ev_cpi'), w: 90, head: <span title={t('fhub.cpi_hint')}>{t('fhub.ev_cpi')}</span>, cell: (l) => <span className={`block text-end tnum ${l.cpi != null && l.cpi < 1 ? 'font-bold text-lateInk' : ''}`} data-testid={`fh-budget-cpi-${l.scope}-${l.ref}`}>{l.cpi == null ? '—' : l.cpi.toFixed(2)}</span>, text: (l) => (l.cpi == null ? '' : l.cpi.toFixed(2)) },
+    { id: 'eac', label: t('fhub.ev_eac'), w: 120, head: <span title={t('fhub.eac_hint')}>{t('fhub.ev_eac')}</span>, cell: (l) => <span className={`block text-end tnum ${l.eac != null && l.eac > l.planned ? 'font-bold text-lateInk' : ''}`} data-testid={`fh-budget-eac-${l.scope}-${l.ref}`}>{l.eac == null ? '—' : fmtAmount(l.eac, i18n.language)}</span>, text: (l) => (l.eac == null ? '' : fmtAmount(l.eac, i18n.language)) },
   ];
   return (
     <section className="card flex flex-col gap-2 p-4 md:col-span-2" data-testid="fh-card-budget" aria-labelledby="fh-c-budget">
@@ -60,7 +64,6 @@ export function FinanceHubPage() {
   const s: FinanceHubSummary | undefined = summary.data;
   const adv = s?.advances ?? null;
   const inv = s?.invoices ?? null;
-  const [b0, b1] = cfg.aging_days ?? FINANCE_HUB_SEED.aging_days;
   const ctl = useFinanceControls(!!w.controls).data;
   const anyCard = w.advances || w.invoices || w.controls || w.quick_links || w.templates || w.outstanding;
   const noAccess = s && s.advances == null && s.invoices == null && outstanding.data?.rows == null;
@@ -84,9 +87,11 @@ export function FinanceHubPage() {
                   <Stat key={st} label={t(`fhub.inv_state_${st}`)} value={inv!.by_state?.[st] ?? 0} testid={`fh-inv-state-${st}`} />
                 ))}
                 <p className="mb-1 mt-2 text-xs font-semibold text-mute">{t('fhub.inv_aging')}</p>
-                <Stat label={t('fhub.inv_age_first', { days: b0 })} value={inv!.aging.first} testid="fh-inv-age-first" />
-                <Stat label={t('fhub.inv_age_second', { from: b0 + 1, to: b1 })} value={inv!.aging.second} testid="fh-inv-age-second" />
-                <Stat label={t('fhub.inv_age_third', { days: b1 })} value={inv!.aging.third} testid="fh-inv-age-third" />
+                {inv!.aging.map((bk, i, all) => {
+                  const prev = i === 0 ? 0 : (all[i - 1]!.upto ?? 0);
+                  const label = i === 0 ? t('fhub.inv_age_first', { days: bk.upto }) : bk.upto == null ? t('fhub.inv_age_third', { days: prev }) : t('fhub.inv_age_second', { from: prev + 1, to: bk.upto });
+                  return <Stat key={i} label={label} value={bk.count} testid={`fh-inv-age-${i}`} />;
+                })}
               </div>
             </HubWidget>
     ) },
