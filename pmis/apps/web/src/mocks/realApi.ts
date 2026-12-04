@@ -556,6 +556,9 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/ops-limits'],
   ['get', '/settings/file-limits'],
   ['put', '/settings/file-limits'],
+  // Contract 0.15.3824 (migration 3824; apps/api: approval-limits): the approval limits switch.
+  ['get', '/settings/approval-limits'],
+  ['put', '/settings/approval-limits'],
   ['get', '/settings/schedules'],
   ['put', '/settings/schedules'],
   ['post', '/settings/schedules/run-now'],
