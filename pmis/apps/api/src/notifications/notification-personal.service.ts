@@ -13,6 +13,8 @@ const typeChoice = z.object({ in_app: z.boolean().optional(), email: z.boolean()
 const prefsSchema = z
   .object({
     types: z.record(z.string().min(1).max(80), typeChoice).optional(),
+    /** the personal digest choice (FINAL-T5): default, daily, weekly, off */
+    digest_frequency: z.enum(['default', 'daily', 'weekly', 'off']).optional(),
     dnd: z
       .object({
         enabled: z.boolean().optional(),
@@ -61,11 +63,12 @@ export class NotificationPersonalService {
     return this.run<Json>(Prisma.sql`SELECT notif_my_prefs() AS r`);
   }
 
-  save(_auth: AuthContext, version: number | null, raw: unknown): Promise<Json> {
+  async save(_auth: AuthContext, version: number | null, raw: unknown): Promise<Json> {
     void _auth; // the request context already carries the caller; kept for a uniform service signature
     const b = parse(prefsSchema, raw);
     const types = b.types === undefined ? null : JSON.stringify(b.types);
     const dnd = b.dnd === undefined ? null : JSON.stringify(b.dnd);
+    if (b.digest_frequency !== undefined) await this.run<unknown>(Prisma.sql`SELECT notif_my_digest_set(${b.digest_frequency}::text) AS r`);
     return this.run<Json>(Prisma.sql`SELECT notif_my_prefs_set(${types}::jsonb, ${dnd}::jsonb, ${version}::integer) AS r`);
   }
 

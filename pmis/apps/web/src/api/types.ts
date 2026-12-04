@@ -108,8 +108,15 @@ export type ImportsSettings = S['ImportsSettings'];
 export type TemplateChangeNotice = S['TemplateChangeNotice'];
 export type NavLayoutSetting = S['NavLayoutSetting'];
 export type SecurityLocks = S['SecurityLocks'];
+export type SecurityPagesAccess = S['SecurityPagesAccess'];
+export type SecurityRoleAccess = S['SecurityRoleAccess'];
+export type SecurityRoleAccessRole = S['SecurityRoleAccessRole'];
 export type OpsLimits = S['OpsLimits'];
 export type TrainingMode = S['TrainingMode'];
+export type AccessExplanation = S['AccessExplanation'];
+export type AccessReview = S['AccessReview'];
+export type ViewLogSettings = S['ViewLogSettings'];
+export type ViewLog = S['ViewLog'];
 export type OpsLimitItem = S['OpsLimitItem'];
 export type DownloadLocks = S['DownloadLocks'];
 export type SupportAccessSetting = S['SupportAccessSetting'];
@@ -293,6 +300,8 @@ export type AlertRuleRun = { id: number; rule_id: string; rule_code: string; kin
 export type AlertRuleTemplate = AlertRulesResponse['catalogue']['templates'][number];
 
 export type DashboardTargetPolicy = S['DashboardTargetPolicy'];
+export type ApiTokenSetting = S['ApiTokenSetting'];
+export type ApiToken = S['ApiToken'];
 
 export type SiteStageTimes = S['SiteStageTimes'];
 export type StageTimesReport = S['StageTimesReport'];
