@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { useRequestPasswordReset } from '@/api/auth';
 import { ApiError } from '@/api/client';
 import { AuthShell } from '@/components/AuthShell';
+import { Button } from '@/components/ui';
 
 /** "Forgot password": one box. The answer is always the same sentence, whether or not the account exists. */
 export function ForgotPassword() {
@@ -42,7 +43,7 @@ export function ForgotPassword() {
               <input id="forgot-identifier" data-testid="forgot-identifier" className="input mt-1 w-full" dir="ltr" autoComplete="username" autoFocus placeholder={t('login.placeholder')} value={id} onChange={(e) => setId(e.target.value)} />
             </div>
             {err && <p role="alert" data-testid="forgot-error" className="text-lateInk">{err === 'rate' ? t('login.rate') : t('login.error')}</p>}
-            <button className="btn btn-accent w-full" data-testid="forgot-submit" type="submit" disabled={req.isPending || !id.trim()}>{req.isPending ? t('login.busy') : t('forgot.button')}</button>
+            <Button className="btn-accent w-full" data-testid="forgot-submit" type="submit" disabled={req.isPending || !id.trim()}>{req.isPending ? t('login.busy') : t('forgot.button')}</Button>
             <p className="text-xs text-faint">{t('forgot.admin_note')}</p>
           </form>
         )}
