@@ -37,6 +37,7 @@ export class InvitationExpiryService {
 
   /** GET /settings/invitation-expiry */
   async get(_auth: AuthContext) {
+    void _auth; // the request context already carries the caller; kept for a uniform service signature
     await this.access.requireAdmin("admin.settings", "view");
     const r = await this.db.tx.$queryRaw<{ j: ExpiryJson }[]>`SELECT invitation_expiry_json() AS j`;
     return this.dto(r[0]!.j);
