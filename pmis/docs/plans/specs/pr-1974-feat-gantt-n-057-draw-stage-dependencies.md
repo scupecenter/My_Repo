@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: feat(gantt): N-057 draw stage dependencies via Change Control (2740, draft)
 - Base branch: `gantt/n057-stage-editing`
-- Size: 22 files changed, 794 insertions(+), 12 deletions(-)
+- Size: 24 files changed, 876 insertions(+), 12 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
 - Migration: 2740_gantt_stage_links.sql, app_grants.sql
 - Contract (`contracts/openapi.yaml`): changed
