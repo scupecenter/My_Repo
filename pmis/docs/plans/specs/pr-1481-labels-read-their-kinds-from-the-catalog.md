@@ -31,7 +31,7 @@ No separate spec document covers this slice; this note is its spec.
 - ar (0): none
 
 ## Tests added
-- labels follow the catalogue of kinds (migration 1682) (`apps/api/test/labels.test.ts`)
+- labels follow the catalogue of kinds (migration 1980) (`apps/api/test/labels.test.ts`)
 - a kind that gets a labels row in entity_features gets labels with no code change; hiding the row stops new labels but not reading (`apps/api/test/labels.test.ts`)
 
 ## Files

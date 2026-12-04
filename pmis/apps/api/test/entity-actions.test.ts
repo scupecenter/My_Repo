@@ -3,7 +3,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
-import { actor, makeSite, makeTask } from './wf-helpers';
+import { actor, makeSite, makeTask, plainAdmin } from './wf-helpers';
 
 /**
  * FR-6b..d (0.15.927, no migration): follow, labels and activity by kind and id. Each must give what the owning reader gives, to the same people only, and
@@ -60,5 +60,49 @@ describe('follow, labels and activity by kind', () => {
     expect((await stranger.api.call('get', `/tasks/${tid}/history`)).status).toBe(404);
     expect((await stranger.api.call('get', `/entities/task/${tid}/activity`)).status).toBe(404);
     expect((await a.api.call('get', `/entities/company/${tid}/activity`)).status).toBe(404);
+  });
+
+  it('merges history and comments into one feed with include=comments, oldest first, and pages it', async () => {
+    const s = await makeSite(db, REGION);
+    const tid = await makeTask(db, s, 'B1', 'open');
+    const a = await actor(app, db, { level: 'entry', grants: G('sites', 'view', 'edit'), regions: [REGION], modules: null });
+    const stranger = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [REGION + 1], modules: null });
+    expect((await a.api.call('post', `/tasks/${tid}/comments`, { body: 'first' })).status).toBeLessThan(300);
+    expect((await a.api.call('post', `/tasks/${tid}/comments`, { body: 'second' })).status).toBeLessThan(300);
+    const plain = await a.api.call('get', `/entities/task/${tid}/activity`);
+    expect(plain.body.items.every((x: any) => x.kind === undefined)).toBe(true);
+    const all = await a.api.call('get', `/entities/task/${tid}/activity?include=comments`);
+    expect(all.status).toBe(200);
+    expect(all.body.items.filter((x: any) => x.kind === 'comment').map((x: any) => x.body)).toEqual(['first', 'second']);
+    const at = all.body.items.map((x: any) => x.at);
+    expect([...at].sort()).toEqual(at);
+    const p1 = await a.api.call('get', `/entities/task/${tid}/activity?include=comments&limit=1`);
+    expect(p1.body.items).toHaveLength(1);
+    expect(p1.body.page.next_cursor).toBeTruthy();
+    expect((await stranger.api.call('get', `/entities/task/${tid}/activity?include=comments`)).status).toBe(404);
+    expect((await a.api.call('get', `/entities/task/${tid}/activity?include=comments,links`)).status).toBe(200);
+    expect((await a.api.call('get', `/entities/task/${tid}/activity?include=nope`)).status).toBe(422);
+  });
+});
+
+describe('record locks (FR-6 step 3, migration 1116)', () => {
+  it('is off by default, locks and unlocks with a reason, and lists the events in the feed', async () => {
+    const s = await makeSite(db, REGION);
+    const tid = await makeTask(db, s, 'B1', 'open');
+    const admin = await plainAdmin(app, db);
+    const editor = await actor(app, db, { level: 'entry', grants: G('sites', 'view', 'edit'), regions: [REGION], modules: null });
+    const cur = await admin.api.call('get', '/settings/record-locks');
+    expect(cur.body.enabled).toBe(false);
+    expect((await admin.api.call('put', `/entities/task/${tid}/lock`, { locked: true, reason: 'Freeze it' })).status).toBe(409);
+    const on = await admin.api.call('put', '/settings/record-locks', { reason: 'Draft check', enabled: true, excluded_kinds: [] }, { 'If-Match': cur.headers.etag });
+    expect(on.status).toBe(200);
+    expect((await editor.api.call('put', `/entities/task/${tid}/lock`, { locked: true, reason: 'Not mine to do' })).status).toBe(403);
+    expect((await admin.api.call('put', `/entities/task/${tid}/lock`, { locked: true, reason: 'Freeze it' })).status).toBe(200);
+    expect((await admin.api.call('get', `/entities/task/${tid}/lock`)).body.locked).toBe(true);
+    const feed = await admin.api.call('get', `/entities/task/${tid}/activity?include=locks`);
+    expect(feed.body.items.filter((x: any) => x.kind === 'lock').map((x: any) => x.action)).toEqual(['locked']);
+    expect((await admin.api.call('put', `/entities/task/${tid}/lock`, { locked: false, reason: 'Done with it' })).status).toBe(200);
+    const off = await admin.api.call('put', '/settings/record-locks', { reason: 'Back to off', enabled: false, excluded_kinds: [] }, { 'If-Match': on.headers.etag });
+    expect(off.status).toBe(200);
   });
 });

@@ -1,4 +1,4 @@
--- 1681 (FR-5, F5 entity feature layer, step 1: the catalogue). Additive only: no existing table, column, policy, grant or permission rule changes, no data moves,
+-- 0924 (FR-5, F5 entity feature layer, step 1: the catalogue). Additive only: no existing table, column, policy, grant or permission rule changes, no data moves,
 -- and locks are NOT part of this step (they need their own sign-off).
 -- Comments, follows (watches) and personal labels each already work for more than one kind of record, but each keeps its own hard-coded list of kinds and no
 -- screen can ask "which features does this kind of record have". entity_features is that one list: one row per feature of one kind (kind from entity_kinds,
@@ -22,7 +22,7 @@ CREATE TABLE entity_features (
   updated_by   uuid,
   UNIQUE (kind, feature)
 );
-COMMENT ON TABLE entity_features IS '1681 (FR-5): which features (comments, follows, labels) each kind of record has and where they are stored. Seeded by migration; labels, active flag and order are edited in Settings > Registers > Entity features through admin_save_entity_feature.';
+COMMENT ON TABLE entity_features IS '0924 (FR-5): which features (comments, follows, labels) each kind of record has and where they are stored. Seeded by migration; labels, active flag and order are edited in Settings > Registers > Entity features through admin_save_entity_feature.';
 
 INSERT INTO entity_features (code, kind, feature, name_en, name_ar, store_table, module_key, sort_order) VALUES
   ('task_comments',            'task',            'comments', 'Task comments',            'تعليقات المهمة',      'comments',         'sites',  10),
