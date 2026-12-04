@@ -14,7 +14,7 @@ const applyLater = new Map<string, { reads: number; run: Partial<MasterImportRun
 
 const B = API_BASE;
 
-interface State { runs: MasterImportRun[]; diffs: Record<string, MasterImportDiff[]>; fields: TemplateTaskField[]; aliases: { region: ImportAlias[]; role: ImportAlias[] } }
+interface State { runs: MasterImportRun[]; diffs: Record<string, MasterImportDiff[]>; fields: TemplateTaskField[]; aliases: Record<'region' | 'role' | 'site' | 'contractor' | 'user', ImportAlias[]> }
 const states = new WeakMap<object, State>();
 const now = () => new Date().toISOString();
 
@@ -25,7 +25,7 @@ const seedFields = (): TemplateTaskField[] => [
   { id: 'f-b10-as', task_code: 'B10', field_key: 'actual_start', label: 'Actual Start', field_type: 'date', master_col: 'BL', master_header: 'CW Installation Status / Actual Start Date', read_only: false, is_active: true, scenarios: null, projection: 'earliest' },
   { id: 'f-b7-sub', task_code: 'B7', field_key: 'submitted_date', label: 'CW DN Submitted', field_type: 'date', master_col: 'AT', master_header: 'CW DN / Submitted Date', read_only: true, is_active: true, scenarios: null, projection: null },
 ];
-const alias = (kind: 'region' | 'role', label: string, target: string | null, target_name: string | null, status: 'mapped' | 'ambiguous' | 'unmapped', note: string | null = null): ImportAlias =>
+const alias = (kind: 'region' | 'role' | 'site' | 'contractor' | 'user', label: string, target: string | null, target_name: string | null, status: 'mapped' | 'ambiguous' | 'unmapped', note: string | null = null): ImportAlias =>
   ({ kind, alias: label.toLowerCase(), label, target, target_name, status, is_active: true, note, updated_at: '2026-11-04T08:00:00Z' });
 
 /** 0.14.6: one chunk of the background sends of an applied run (25 rows). */
@@ -64,6 +64,9 @@ function st(): State {
       aliases: {
         region: [alias('region', 'Tripoli Area', '1', 'Tripoli', 'mapped'), alias('region', 'Benghazi Area', '5', 'Benghazi', 'mapped')],
         role: [alias('role', 'Team Lead (CW)', null, null, 'unmapped', 'proposal: CW Team Lead (awaiting owner approval, Q8)'), alias('role', 'Site Engineer', null, null, 'ambiguous', 'CW or TE is not known (Q8)')],
+        site: [alias('site', 'tripoli central', 'TRP-001', 'Tripoli Central', 'mapped')],
+        contractor: [],
+        user: [],
       },
     };
     states.set(key, s);
@@ -267,13 +270,14 @@ export const masterImportHandlers = [
 
   http.get(`${B}/import-aliases`, ({ request }) => {
     const g = guard(); if (g) return g;
-    const kind = new URL(request.url).searchParams.get('kind') === 'role' ? 'role' : 'region';
+    const k = new URL(request.url).searchParams.get('kind') ?? 'region';
+    const kind = (['role', 'site', 'contractor', 'user'].includes(k) ? k : 'region') as keyof State['aliases'];
     return HttpResponse.json({ items: st().aliases[kind], can_edit: isAdmin() });
   }),
   http.put(`${B}/import-aliases`, async ({ request }) => {
     const g = guard(); if (g) return g;
     if (!isAdmin()) return problem(403, 'action_forbidden', 'Action not allowed');
-    const b = await request.json() as { kind: 'region' | 'role'; alias: string; label?: string; target?: string | null; status?: 'ambiguous' | 'unmapped'; reason: string };
+    const b = await request.json() as { kind: keyof State['aliases']; alias: string; label?: string; target?: string | null; status?: 'ambiguous' | 'unmapped'; reason: string };
     if (!b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required', message: 'A reason is required.' }] });
     const list = st().aliases[b.kind];
     const key = b.alias.trim().toLowerCase();

@@ -25,6 +25,30 @@ afterAll(async () => {
 const viewer = () => actor(app, db, { level: "entry", grants: G("dashboard", "view"), regions: [7], modules: null });
 
 describe("per-user dashboard widgets (contract 0.15.585)", () => {
+  it("stores the cards shown at half width (DB-R, 1290), checks the codes, keeps them personal, and Reset clears them", async () => {
+    const a = await viewer();
+    const b = await viewer();
+    const put = (v: number, body: Record<string, unknown>) => a.api.call("put", "/me/dashboard-layout/cw", { order: ["sla"], hidden: [], version: v, ...body });
+    const first = await put(0, { half: ["sla", "headline"] });
+    expect(first.status).toBe(200);
+    expect(first.body).toMatchObject({ tab: "cw", half: ["sla", "headline"], version: 1 });
+    expect((await a.api.call("get", "/me/dashboard-layout")).body.tabs.cw.half).toEqual(["sla", "headline"]);
+    // a body without half is every card at full width again
+    expect((await put(1, {})).body.half).toEqual([]);
+    const withSec = await put(2, { half: ["sla"], sections: { sla: "Plan" } });
+    expect(withSec.body).toMatchObject({ half: ["sla"], sections: { sla: "Plan" }, version: 3 });
+    expect((await a.api.call("get", "/me/dashboard-layout")).body.tabs.cw.sections).toEqual({ sla: "Plan" });
+    expect((await put(3, { sections: { nope: "x" } })).status).toBe(422);
+    expect((await put(3, { sections: { sla: "x".repeat(61) } })).status).toBe(422);
+    expect((await put(3, {})).body.sections).toEqual({});
+    expect((await put(4, { half: ["nope"] })).status).toBe(422);
+    expect((await put(4, { half: ["sla", "sla"] })).status).toBe(422);
+    expect((await b.api.call("get", "/me/dashboard-layout")).body).toEqual({ tabs: {} });
+    expect((await put(4, { half: ["sla"] })).status).toBe(200);
+    expect((await a.api.call("delete", "/me/dashboard-layout/cw")).body).toEqual({ tab: "cw", reset: true });
+    expect((await a.api.call("get", "/me/dashboard-layout")).body).toEqual({ tabs: {} });
+  });
+
   it("stores the caller's own layout per tab with a version, validates it and keeps it personal", async () => {
     const a = await viewer();
     const b = await viewer();
@@ -37,7 +61,7 @@ describe("per-user dashboard widgets (contract 0.15.585)", () => {
       a.api.call("put", "/me/dashboard-layout/pmo", { order: ["sla", "headline"], hidden: ["regions"], version: v, ...over });
     const first = await save(0);
     expect(first.status).toBe(200);
-    expect(first.body).toEqual({ tab: "pmo", order: ["sla", "headline"], hidden: ["regions"], version: 1 });
+    expect(first.body).toEqual({ tab: "pmo", order: ["sla", "headline"], hidden: ["regions"], half: [], sections: {}, version: 1 });
     // a stale version (or 0 once the tab exists) is refused; the stored layout stays
     expect((await save(0)).status).toBe(412);
     const second = await save(1, { order: ["headline"], hidden: [] });
@@ -55,7 +79,7 @@ describe("per-user dashboard widgets (contract 0.15.585)", () => {
     // personal: another caller sees none of it, and the global settings are untouched
     expect((await b.api.call("get", "/me/dashboard-layout")).body).toEqual({ tabs: {} });
     const mine = (await a.api.call("get", "/me/dashboard-layout")).body.tabs;
-    expect(mine.pmo).toEqual({ order: ["headline"], hidden: [], version: 2 });
+    expect(mine.pmo).toEqual({ order: ["headline"], hidden: [], half: [], sections: {}, version: 2 });
     expect((await a.api.call("get", "/settings/dashboard")).body.tabs.pmo).toEqual({ order: [], hidden: [] });
 
     // no audit row for a personal display preference
@@ -96,9 +120,9 @@ describe("per-user dashboard widgets (contract 0.15.585)", () => {
     await a.api.call("put", "/me/dashboard-layout/cw", { order: ["headline"], hidden: [], version: 0 });
     const ap = await a.api.call("post", `/me/dashboard-templates/${made.body.id}/apply`);
     expect(ap.status).toBe(200);
-    expect(ap.body.tabs.pmo).toEqual({ order: ["sla"], hidden: ["regions"], version: 1 });
-    expect(ap.body.tabs.te).toEqual({ order: [], hidden: ["counters"], version: 1 });
-    expect(ap.body.tabs.cw).toEqual({ order: ["headline"], hidden: [], version: 1 });
+    expect(ap.body.tabs.pmo).toEqual({ order: ["sla"], half: [], sections: {}, hidden: ["regions"], version: 1 });
+    expect(ap.body.tabs.te).toEqual({ order: [], half: [], sections: {}, hidden: ["counters"], version: 1 });
+    expect(ap.body.tabs.cw).toEqual({ order: ["headline"], half: [], sections: {}, hidden: [], version: 1 });
     expect((await a.api.call("post", `/me/dashboard-templates/${made.body.id}/apply`)).body.tabs.pmo.version).toBe(2);
 
     // a card the catalogue no longer has is dropped when an old template is applied
