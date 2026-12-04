@@ -6,6 +6,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { fieldErrors } from '@/lib/fields';
+import { useSettingsPageBar } from './SettingsShell';
 
 /**
  * Settings > Registers > Contractors > Onboarding (Companies K4): the checklist items a company goes through (documents received, safety induction, insurance, reference
@@ -18,6 +19,8 @@ export function CompanyOnboardingItems() {
   const [rows, setRows] = useState<CompanyOnboardingItem[] | null>(null);
   const [open, setOpen] = useState(false);
   const [n, setN] = useState({ code: '', label_en: '', label_ar: '' });
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own buttons
+  const inShell = useSettingsPageBar({ id: 'coi', dirty: !!rows, saveDisabled: false, enabled: !!q.data?.can_edit, saveTestId: 'coi-save', onSave: () => setOpen(true), onDiscard: () => setRows(null) });
   if (!q.data) return <section className="card p-4" data-testid="page-company-onb-items"><QueryFallback queries={[q]} testid="coi-loading" /></section>;
   const list = rows ?? q.data.items;
   const can = q.data.can_edit;
@@ -62,7 +65,7 @@ export function CompanyOnboardingItems() {
       )}
       {Object.entries(errs).map(([p, c]) => <p key={p} role="alert" className="text-xs text-lateInk">{p}: {t(`fieldError.${c}`, { defaultValue: c })}</p>)}
       <p className="mono text-xs text-mute" data-testid="coi-version">{t('scopeMatch.version', { version: q.data.version })}</p>
-      <button className="btn btn-accent" data-testid="coi-save" disabled={!can || !rows} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      {inShell ? null : <button className="btn btn-accent" data-testid="coi-save" disabled={!can || !rows} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       <UnsavedGuard scope="settings" dirty={!!rows} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate(body(reason), { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="coi-dialog" title={t('companyOnb.items_title')} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}

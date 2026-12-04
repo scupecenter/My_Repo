@@ -59,6 +59,18 @@ describe('Settings page shell (SL-2)', () => {
     expect(screen.getByTestId('b-save')).toBeDisabled();
   });
 
+  it('the catch-up pages put their Save in the bar (SL-2): the page keeps no Save button of its own', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    open('/admin/settings/data/schedules');
+    const sel = (await screen.findByTestId('schedules-daily', {}, { timeout: 15_000 })) as HTMLSelectElement;
+    expect(screen.getAllByTestId('schedules-save')).toHaveLength(1);
+    expect(screen.getByTestId('schedules-save')).toBeDisabled();
+    await u.selectOptions(sel, sel.value === '5' ? '6' : '5');
+    expect(screen.getByTestId('schedules-save')).toBeEnabled();
+    expect(screen.queryByTestId('schedules-discard')).toBeNull();
+  }, 30_000);
+
   it('SL-2 rollout: single-card pages use the bar (own Save hidden, test id kept on the bar), Discard resets', async () => {
     const u = userEvent.setup();
     await signIn('pm');
