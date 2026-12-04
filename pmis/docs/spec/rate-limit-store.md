@@ -6,7 +6,7 @@ The in-memory sliding windows of `RateLimiter` (`apps/api/src/auth/rate-limiter.
 - Behaviour is the same: sliding window per key, refused attempts not recorded, progressive sign-in wait (free failures, doubling wait, cap), parallel sign-in attempts counted as failures until they end.
 - What changes: counters survive an API restart and are shared by several API processes; each check is atomic per key (advisory lock); `hit`, `progressiveWait`, `progressiveFail` and `reset` are async.
 - Failures are recorded outside the request transaction. If the database cannot be read, the route answers a server error (it does not run unlimited).
-- Cleanup: expired rows of a key on its next check; everything older than 24 hours once a minute.
+- Cleanup: on the next check of a key, `rl_hit` deletes that key's expired `hit` rows and `rl_fail_add` deletes its expired `fail` rows (and keeps only the newest 999 failures); `rl_fail_state` only reads and ignores expired failures. Every row of every key older than 24 hours is dropped once a minute by `rl_sweep`.
 - Out of scope: the Idempotency-Key store, and every other security setting and permission.
 
 ## Access (hardening)
