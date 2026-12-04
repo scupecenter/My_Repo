@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /** MO-3: every underline tab strip uses TabList (arrow keys, roving focus). The filled-pill strips below are the only ones that keep their own markup. */
-const PILL_STRIPS = ['components/AutoHints.tsx', /* selector only, not a strip */ 'components/NotificationPanel.tsx', 'components/SavedViews.tsx', 'pages/settings/studio/StudioAdd.tsx'];
+const PILL_STRIPS = ['components/AutoHints.tsx', /* selector only, not a strip */ 'components/NotificationPanel.tsx', 'components/SavedViews.tsx', 'pages/settings/studio/StudioAdd.tsx', 'pages/IntakeReview.tsx'];
 const root = join(__dirname, '..');
 const files = (d: string, out: string[] = []): string[] => {
   for (const n of readdirSync(d)) {
