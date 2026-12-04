@@ -1,6 +1,6 @@
 # STATUS
 
-Generated from the master list on 2026-12-04 (17:45 EET export). One row per item: current status and the pull requests carrying it. 3590 items.
+Generated from the master list on 2026-12-04 (17:56 EET export). One row per item: current status and the pull requests carrying it. 3590 items.
 
 | Item | Status | PR |
 |---|---|---|
@@ -2321,7 +2321,6 @@ Generated from the master list on 2026-12-04 (17:45 EET export). One row per ite
 | PR-2732 | In progress |  |
 | PR-2733 | In progress |  |
 | PR-2734 | In progress |  |
-| PR-2735 | In progress |  |
 | PR-2736 | In progress |  |
 | PR-2737 | In progress |  |
 | PR-2738 | In progress | #2738 open (draft) |
@@ -2549,7 +2548,6 @@ Generated from the master list on 2026-12-04 (17:45 EET export). One row per ite
 | PRROW-2732 | In progress | #2732 open |
 | PRROW-2733 | In progress | #2733 open |
 | PRROW-2734 | In progress | #2734 open |
-| PRROW-2735 | In progress | #2735 open |
 | PRROW-2736 | In progress | #2736 open |
 | PRROW-2737 | In progress | #2737 open |
 | PRROW-2739 | In progress | #2739 open |
@@ -3336,6 +3334,7 @@ Generated from the master list on 2026-12-04 (17:45 EET export). One row per ite
 | P-910 | Done | #910 merged |
 | PIN-2 | Done | #1535 merged |
 | PR-2019 | Done | #2019 merged |
+| PR-2735 | Done |  |
 | PR-2838 | Done | #2838 open (draft) |
 | PR-2839 | Done | #2839 open (draft) |
 | PR-2840 | Done | #2840 open (draft) |
@@ -3348,6 +3347,7 @@ Generated from the master list on 2026-12-04 (17:45 EET export). One row per ite
 | PR-2847 | Done | #2847 open (draft) |
 | PR-2884 | Done | #2884 open (draft) |
 | PR-2885 | Done | #2885 open (draft) |
+| PRROW-2735 | Done | #2735 open |
 | R3-17 | Done | #1026 merged |
 | R3-21 | Done | #1151 merged |
 | R3-23 | Done | #1032 merged |
