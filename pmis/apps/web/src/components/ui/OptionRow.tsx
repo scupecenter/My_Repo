@@ -33,6 +33,26 @@ export function OptionChip({ control, label, className = '', testid }: {
   );
 }
 
+/** The card variant: a rich visual option (preview, name, badge, description) that behaves like one radio. Same group semantics as
+ *  OptionRow; the selected ring and data-selected come from the control's checked state unless `selected` overrides. */
+export function OptionCard({ control, label, hint, preview, badge, selected, className = '', testid }: {
+  control: ReactElement<{ checked?: boolean; disabled?: boolean }>; label: ReactNode; hint?: ReactNode; preview?: ReactNode; badge?: ReactNode; selected?: boolean; className?: string; testid?: string;
+}) {
+  const on = selected ?? Boolean(control.props.checked);
+  return (
+    <label data-testid={testid} data-selected={on || undefined}
+      className={`card flex flex-col gap-2 p-3 ${control.props.disabled ? 'cursor-default' : 'cursor-pointer'} ${on ? 'ring-2 ring-accent' : ''} ${className}`.trim()}>
+      {preview}
+      <span className="flex items-center gap-2">
+        {control}
+        <span className="font-semibold">{label}</span>
+        {badge}
+      </span>
+      {hint && <span className="text-xs text-mute">{hint}</span>}
+    </label>
+  );
+}
+
 export function OptionGroup({ legend, hint, children, className = '', testid }: {
   legend: ReactNode; hint?: ReactNode; children: ReactNode; className?: string; testid?: string;
 }) {
