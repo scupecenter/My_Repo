@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: LH-4: non-blocking warning for links that fail the catalogue
 - Base branch: `main`
-- Size: 11 files changed, 226 insertions(+)
+- Size: 13 files changed, 292 insertions(+)
 - Class: Behavior-changing: touches apps/api, contracts, db
 - Migration: 1003_link_warnings.sql
 - Contract (`contracts/openapi.yaml`): changed
