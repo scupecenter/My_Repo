@@ -28,7 +28,7 @@ export function StateKindPanel({ list }: { list: ListCatalogue }) {
     <div className="rounded-md border border-line bg-card2 p-3 text-sm" data-testid="state-kind-panel">
       <p className="font-semibold">{t('stateKindPanel.title', { n: rows.length })}</p>
       <p className="text-mute">{t('stateKindPanel.note')}</p>
-      <input className="input mt-2 w-full font-normal" data-testid="state-kind-reason" placeholder={t('stateKindPanel.reason')} value={reason} onChange={(e) => setReason(e.target.value)} />
+      <input className="input mt-2 w-full font-normal" data-testid="state-kind-reason" aria-label={t('stateKindPanel.reason')} placeholder={t('stateKindPanel.reason')} value={reason} onChange={(e) => setReason(e.target.value)} />
       <ul className="mt-2 space-y-1">
         {rows.map((v) => {
           const sug = suggestKind(v.label_en);
