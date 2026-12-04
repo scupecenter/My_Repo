@@ -73,14 +73,15 @@ async function setup(opts: { permit?: boolean; procurement?: 'none' | 'entry' | 
   return { admin, engineer, carEntry, carReview, finEntry, siteReqEntry, site };
 }
 
-// relative dates: a fixed window goes red (late) once it lies in the past
-const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+/** Dates counted from today, so the plan-row dots do not turn red as the calendar moves past a fixed date. */
+const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+
 const trip = (c: Ctx, over: Record<string, unknown> = {}) =>
   c.admin.api.call('post', '/field-trips', {
     site_id: c.site.id,
     engineer_user_ids: [c.engineer.user.id],
-    from_date: isoDay(new Date()),
-    to_date: isoDay(new Date(Date.now() + 2 * 86400000)),
+    from_date: inDays(3),
+    to_date: inDays(5),
     vehicle: true,
     advance: true,
     letter: true,
