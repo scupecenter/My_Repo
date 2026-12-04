@@ -135,7 +135,7 @@ export function AutomationCentre() {
           { id: 'code', label: t('alertRules.col_code'), w: 200, cell: (r) => <span className="font-mono text-xs">{r.rule_code}</span>, text: (r) => r.rule_code },
           { id: 'fired', label: t('automation.col_fired'), w: 80, cell: (r) => <>{r.fired}</>, text: (r) => String(r.fired) },
           { id: 'actor', label: t('automation.col_actor'), w: 120, cell: () => <>{t('automation.system')}</>, text: () => t('automation.system') },
-        ] as StdCol<NonNullable<ReturnType<typeof useAlertRuleRuns>['data']>['runs'][number]>[])} rows={runs.data?.runs ?? []} rowId={(r) => r.id} loading={runs.isPending} rowTestId={(r) => `au-run-${r.id}`}
+        ] as StdCol<NonNullable<ReturnType<typeof useAlertRuleRuns>['data']>['runs'][number]>[])} rows={runs.data?.runs ?? []} rowId={(r) => String(r.id)} loading={runs.isPending} rowTestId={(r) => `au-run-${r.id}`}
           empty={t('automation.no_runs')} exportName="automation-runs" noun="records" />
         <Link className="text-xs underline" to="/admin/logs/audit" data-testid="au-audit-link">{t('automation.audit_link')}</Link>
       </div>
