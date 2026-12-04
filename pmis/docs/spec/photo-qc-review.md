@@ -11,7 +11,9 @@ A reviewer accepts or rejects each photo inside a task photo slot. Off by defaul
 - Slot review state is derived from its current photos: any rejected = rejected, all accepted = accepted, else pending.
 - The slot status keeps using the existing statuses (`uploaded`, `in_review`, `approved`, `rejected`). A rejection goes through the existing `wf_reject` with this slot named, so the task returns to entry and only that slot reopens.
 - Guard (`doc_files_guard`): an accepted photo cannot be superseded or withdrawn; a decision is final; content columns still never change.
-- Rejected photos are never deleted. They stay as versions with reason, reviewer and time.
+- Rejected photos are never deleted. A rejected photo leaves the current set (`is_current` false, `withdrawn_at` null) and stays as a version with reason, reviewer and time, so the slot's count and max-files room are right for the replacement.
+- DB door: trigger `task_instances_photo_gate` refuses a forward move (next level or final approval) while `doc_photo_qc_open(task) > 0`; the API check gives the friendly message. Switch off = 0 = no effect.
+- Queue: `doc_photo_queue()` (definer) returns only slots in the caller's regions at a level the caller holds (System Admin sees all in region scope).
 
 ## Rules
 - Decisions: `POST /tasks/{id}/slots/{slot}/photo-review` with `decisions[{file_id, decision, reason}]`. A reject needs a reason. The reviewer needs the rights of the current level (checked in the database with `wf_require_actor`).
