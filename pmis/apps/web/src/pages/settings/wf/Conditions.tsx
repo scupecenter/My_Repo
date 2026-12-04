@@ -4,7 +4,7 @@ import type { GateCondition } from '@/api/workflowEditor';
 import { dateRefString, parseDateRef, SITE_DATES, TASK_DATES, type M, type P } from './model';
 
 const TYPES = ['task', 'milestone', 'permit', 'date_field', 'stop_work_blocks'] as const;
-/** GR-9 (migration 1140): the regulatory permit types are always offered as references of a permit condition. A gate has none until an admin adds one (OFF by default). */
+/** GR-9 (migration 5062): the regulatory permit types are always offered as references of a permit condition. A gate has none until an admin adds one (OFF by default). */
 export const REGULATORY_PERMITS = ['Frequency License', 'Aviation Height Clearance', 'Environmental Permit'] as const;
 
 /** The reference of a date condition, built from choices so that a wrong string cannot be typed: a task date, a date of the site, or a date custom field of the site. */

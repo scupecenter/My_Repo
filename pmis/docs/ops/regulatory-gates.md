@@ -1,4 +1,4 @@
-# Regulatory approvals as gates (GR-9, migration 1140)
+# Regulatory approvals as gates (GR-9, migration 5062)
 
 Adds the permit types Frequency License, Aviation Height Clearance and Environmental Permit and links RF & Design to the permit records. The permit register already tracks status and expiry.
 

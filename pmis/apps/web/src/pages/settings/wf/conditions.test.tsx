@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import '@/i18n';
 import { ConditionsEditor, REGULATORY_PERMITS } from './Conditions';
 
-/** GR-9 (migration 1140): the permit-condition picker always offers the three regulatory permit types. */
+/** GR-9 (migration 5062): the permit-condition picker always offers the three regulatory permit types. */
 describe('GR-9 permit condition picker', () => {
   it('the datalist of a permit condition offers the three regulatory permit types, besides the permits already in use', () => {
     render(<ConditionsEditor value={[{ type: 'permit', ref: '' }]} onChange={() => undefined} prefix="t" tasks={[]} milestones={[]} permits={['Existing Permit']} />);

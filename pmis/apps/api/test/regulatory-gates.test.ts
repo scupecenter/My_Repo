@@ -2,7 +2,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { superDb } from './helpers';
 
-/** Migration 1140: GR-9, Regulatory approvals as gates. */
+/** Migration 5062: GR-9, Regulatory approvals as gates. */
 let db: PgClient;
 beforeAll(async () => {
   db = await superDb();

@@ -1,6 +1,6 @@
-# Regulatory approvals as gates (GR-9, migration 1140)
+# Regulatory approvals as gates (GR-9, migration 5062)
 
-Status: built (migration 1140, mirror `db/sql/1139_regulatory_permit_types.sql`; ops `docs/ops/regulatory-gates.md`).
+Status: built (migration 5062, mirror `db/sql/5062_regulatory_permit_types.sql`; ops `docs/ops/regulatory-gates.md`).
 
 ## Requirement
 Three regulatory approvals (frequency license, aviation height clearance, environmental permit) tracked in Permits & HSE, linked from RF & Design, and usable as a condition of a phase gate.
