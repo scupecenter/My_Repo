@@ -13833,6 +13833,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/warehouse/valuation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The warehouse valuation switch
+         * @description 1497. Whether unit costs and the stock value are on. Any user of the Warehouse module. `ETag` carries the version.
+         */
+        get: operations["getWarehouseValuation"];
+        /**
+         * Switch the warehouse valuation on or off
+         * @description 1497. System Admin only, with a reason and `If-Match`; step-up required; audited.
+         */
+        put: operations["setWarehouseValuation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/serials/{serial}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Look up one serial number
+         * @description 1497. Where the serial is, its movements and the Tools and Equipment record that carries it. Visible only within the caller's warehouse regions.
+         */
+        get: operations["lookupWarehouseSerial"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/warehouse/gate-log": {
         parameters: {
             query?: never;
@@ -26816,6 +26860,8 @@ export interface components {
             on_hand: number;
             reserved: number;
             available: number;
+            /** @description 1497: present only while the valuation is on; null when no item has a costed receipt. */
+            stock_value_by_currency?: components["schemas"]["CurrencyTotal"][] | null;
         };
         DashboardWarehouseStock: {
             /** Format: date */
@@ -27604,6 +27650,10 @@ export interface components {
             category?: string | null;
             serial_tracked?: boolean;
             manufacturer?: string | null;
+            /** @description 1497 / 2782: optional price of one unit of the item. Written only while the valuation is on. */
+            unit_cost?: number | null;
+            /** @description 2782: the currency of unit_cost; null = the base currency. */
+            cost_currency?: string | null;
             contract_qty?: number | null;
             /** Format: date */
             planned_delivery_date?: string | null;
@@ -27677,6 +27727,78 @@ export interface components {
             code: string;
         };
         WarehouseItemPatch: components["schemas"]["WarehouseItemFields"] & components["schemas"]["WithReason"] & Record<string, never>;
+        CurrencyTotal: {
+            currency: string;
+            total_value: number;
+        };
+        /** @description 1497: the warehouse valuation switch (setting warehouse.valuation, off by default). */
+        WarehouseValuation: {
+            enabled: boolean;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: null | {
+                /** Format: uuid */
+                id: string;
+                display_name: string;
+                employee_id: string | null;
+            };
+            /** @description Sent as If-Match on PUT. */
+            version: number;
+            /** @description True for a System Admin. */
+            can_edit: boolean;
+        };
+        WarehouseValuationInput: components["schemas"]["WithReason"] & {
+            reason?: components["schemas"]["Reason"];
+            enabled: boolean;
+        };
+        /** @description 1497: one serial number, where it is and what happened to it. */
+        SerialLookup: {
+            serial_no: string;
+            /** @enum {string} */
+            state: "in_stock" | "issued" | "faulty" | "scrapped" | "returned_to_supplier" | "other";
+            status: string | null;
+            item: {
+                /** Format: uuid */
+                id: string;
+                code: string;
+                name: string;
+            };
+            site_code: string | null;
+            pl_invoice_no: string | null;
+            dn_no: string | null;
+            rn_no: string | null;
+            return_condition: string | null;
+            /** Format: date */
+            dispatch_date: string | null;
+            history: {
+                /** Format: uuid */
+                movement_id: string;
+                record_type: string;
+                kind: string;
+                status: string;
+                site_code: string | null;
+                condition: string | null;
+                doc_no: string | null;
+                /** Format: date-time */
+                at: string;
+            }[];
+            equipment: null | {
+                /** Format: uuid */
+                record_id: string;
+                equipment_no: string | null;
+                /** Format: uuid */
+                site_id: string | null;
+                site_code: string | null;
+                /** Format: date */
+                next_due_date: string | null;
+                custodian: null | {
+                    /** Format: uuid */
+                    id?: string;
+                    display_name?: string;
+                    employee_id?: string | null;
+                };
+            };
+        };
         StockLevel: {
             /** Format: uuid */
             item_id: string;
@@ -27695,6 +27817,12 @@ export interface components {
             pending_return: number;
             /** @description on_hand minus reserved. */
             available: number;
+            /** @description 1497: with the valuation on, the weighted average unit cost of the posted costed receipts of the item (central stock only); null when none. */
+            avg_unit_cost?: number | null;
+            /** @description 1497: on_hand times avg_unit_cost; null when the item has no costed receipt (never counted as zero). */
+            stock_value?: number | null;
+            /** @description 2782: the currency of avg_unit_cost and stock_value (the item cost currency, else the base currency). */
+            value_currency?: string;
             /** @description Q105: returned Faulty or Damaged, held outside on_hand and available. 0.13.1 (Q270): what is still in quarantine, after the posted quarantine exits. Always 0 for a site. */
             quarantine?: number;
             /** @description 0.13.1 (Q270): the quantity held by pending quarantine exits; it can no longer be taken by another exit. Always 0 for a site. */
@@ -27849,6 +27977,8 @@ export interface components {
             condition?: "Good" | "Faulty" | "Damaged" | null;
             /** @description One serial per unit for a serial-tracked item on PL, DN and RN lines. */
             serials?: string[];
+            /** @description 1497: the price of one unit, on receipt lines (PL, OPEN) only and only while the valuation is on; refused otherwise. */
+            unit_cost?: number | null;
         };
         StockMovement: {
             /** Format: uuid */
@@ -56115,12 +56245,94 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PageEnvelope"] & {
                         items?: components["schemas"]["StockLevel"][];
+                        /** @description 1497: the valuation switch and, when on for the central stock, the stock value per currency (never mixed). */
+                        valuation?: {
+                            enabled: boolean;
+                            by_currency: components["schemas"]["CurrencyTotal"][] | null;
+                        };
                     };
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getWarehouseValuation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switch. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseValuation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setWarehouseValuation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WarehouseValuationInput"];
+            };
+        };
+        responses: {
+            /** @description The switch after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseValuation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    lookupWarehouseSerial: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serial: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The serial. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SerialLookup"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listGateLog: {

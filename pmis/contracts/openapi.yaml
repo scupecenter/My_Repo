@@ -8,6 +8,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.1497 (2026-12-04): contract entry for the warehouse valuation (migration 1497, mirror `db/sql/1497_warehouse_valuation.sql`; the item cost currency of migration 2782). Additive, written from the server code already in this branch: `GET` and `PUT /warehouse/valuation` (`WarehouseValuation`, the switch, System Admin, reason, If-Match), `GET /warehouse/serials/{serial}` (`SerialLookup`), `WarehouseItem.unit_cost` and `cost_currency`, `StockMovementLine.unit_cost` (receipt lines, only while the valuation is on), `StockLevel.avg_unit_cost`, `stock_value` and `value_currency`, the `valuation` object of `GET /warehouse/stock`, and `stock_value_by_currency` on the dashboard stock card. No new table, no permission change.
     - 0.15.2775 (2026-12-03): settings review item 19, stage 1, the currencies and the base currency (migration 2775, mirror `db/sql/2775_currencies.sql`). Additive. The setting `org.currencies` (list of code, symbol, decimals, active, symbol_after, and the base) with `GET` and `PUT /settings/currencies`. Functions `currencies_json` and `admin_save_currencies`. Display only, nothing is converted. No table, permission key or role.
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
@@ -21478,9 +21479,69 @@ paths:
                     items:
                       type: array
                       items: {$ref: '#/components/schemas/StockLevel'}
+                    valuation:
+                      type: object
+                      required: [enabled, by_currency]
+                      description: '1497: the valuation switch and, when on for the central stock, the stock value per currency (never mixed).'
+                      properties:
+                        enabled: { type: boolean }
+                        by_currency: { type: [array, 'null'], items: { $ref: '#/components/schemas/CurrencyTotal' } }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /warehouse/valuation:
+    get:
+      tags: [warehouse]
+      operationId: getWarehouseValuation
+      summary: The warehouse valuation switch
+      description: '1497. Whether unit costs and the stock value are on. Any user of the Warehouse module. `ETag` carries the version.'
+      responses:
+        '200':
+          description: The switch.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WarehouseValuation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [warehouse]
+      operationId: setWarehouseValuation
+      summary: Switch the warehouse valuation on or off
+      description: '1497. System Admin only, with a reason and `If-Match`; step-up required; audited.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WarehouseValuationInput'}
+      responses:
+        '200':
+          description: The switch after the change.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WarehouseValuation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warehouse/serials/{serial}:
+    get:
+      tags: [warehouse]
+      operationId: lookupWarehouseSerial
+      summary: Look up one serial number
+      description: '1497. Where the serial is, its movements and the Tools and Equipment record that carries it. Visible only within the caller''s warehouse regions.'
+      parameters:
+      - {name: serial, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 80}}
+      responses:
+        '200':
+          description: The serial.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SerialLookup'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /warehouse/gate-log:
     get:
       tags: [warehouse]
@@ -35955,6 +36016,7 @@ components:
         on_hand: { type: number }
         reserved: { type: number }
         available: { type: number }
+        stock_value_by_currency: { type: [array, 'null'], items: { $ref: '#/components/schemas/CurrencyTotal' }, description: '1497: present only while the valuation is on; null when no item has a costed receipt.' }
     DashboardWarehouseStock:
       type: object
       required: [from, to, totals, groups]
@@ -36800,6 +36862,8 @@ components:
         category: { type: [string, 'null'] }
         serial_tracked: { type: boolean }
         manufacturer: { type: [string, 'null'] }
+        unit_cost: { type: [number, 'null'], minimum: 0, description: '1497 / 2782: optional price of one unit of the item. Written only while the valuation is on.' }
+        cost_currency: { type: [string, 'null'], pattern: '^[A-Z]{3}$', description: '2782: the currency of unit_cost; null = the base currency.' }
         contract_qty: { type: [number, 'null'], minimum: 0 }
         planned_delivery_date: { type: [string, 'null'], format: date }
         expiry_date: { type: [string, 'null'], format: date, description: 'Optional expiry date of the item (1367). The expiry radar notices the Warehouse Matrix holders 30, 14 and 7 days before it.' }
@@ -36875,6 +36939,93 @@ components:
         - $ref: '#/components/schemas/WithReason'
         - type: object
           minProperties: 2
+    CurrencyTotal:
+      type: object
+      required: [currency, total_value]
+      properties:
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        total_value: { type: number }
+    WarehouseValuation:
+      type: object
+      required: [enabled, updated_at, updated_by, version, can_edit]
+      description: '1497: the warehouse valuation switch (setting warehouse.valuation, off by default).'
+      properties:
+        enabled: { type: boolean }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by:
+          oneOf:
+          - type: 'null'
+          - type: object
+            required: [id, display_name, employee_id]
+            properties:
+              id: { type: string, format: uuid }
+              display_name: { type: string }
+              employee_id: { type: [string, 'null'] }
+        version: { type: integer, description: 'Sent as If-Match on PUT.' }
+        can_edit: { type: boolean, description: 'True for a System Admin.' }
+    WarehouseValuationInput:
+      allOf:
+      - $ref: '#/components/schemas/WithReason'
+      - type: object
+        required: [enabled]
+        additionalProperties: false
+        properties:
+          reason: { $ref: '#/components/schemas/Reason' }
+          enabled: { type: boolean }
+    SerialLookup:
+      type: object
+      required: [serial_no, state, status, item, site_code, pl_invoice_no, dn_no, rn_no, return_condition, dispatch_date, history, equipment]
+      description: '1497: one serial number, where it is and what happened to it.'
+      properties:
+        serial_no: { type: string }
+        state: { type: string, enum: [in_stock, issued, faulty, scrapped, returned_to_supplier, other] }
+        status: { type: [string, 'null'] }
+        item:
+          type: object
+          required: [id, code, name]
+          properties:
+            id: { type: string, format: uuid }
+            code: { type: string }
+            name: { type: string }
+        site_code: { type: [string, 'null'] }
+        pl_invoice_no: { type: [string, 'null'] }
+        dn_no: { type: [string, 'null'] }
+        rn_no: { type: [string, 'null'] }
+        return_condition: { type: [string, 'null'] }
+        dispatch_date: { type: [string, 'null'], format: date }
+        history:
+          type: array
+          items:
+            type: object
+            required: [movement_id, record_type, kind, status, site_code, condition, doc_no, at]
+            properties:
+              movement_id: { type: string, format: uuid }
+              record_type: { type: string }
+              kind: { type: string }
+              status: { type: string }
+              site_code: { type: [string, 'null'] }
+              condition: { type: [string, 'null'] }
+              doc_no: { type: [string, 'null'] }
+              at: { type: string, format: date-time }
+        equipment:
+          oneOf:
+          - type: 'null'
+          - type: object
+            required: [record_id, equipment_no, site_id, site_code, next_due_date, custodian]
+            properties:
+              record_id: { type: string, format: uuid }
+              equipment_no: { type: [string, 'null'] }
+              site_id: { type: [string, 'null'], format: uuid }
+              site_code: { type: [string, 'null'] }
+              next_due_date: { type: [string, 'null'], format: date }
+              custodian:
+                oneOf:
+                - type: 'null'
+                - type: object
+                  properties:
+                    id: { type: string, format: uuid }
+                    display_name: { type: string }
+                    employee_id: { type: [string, 'null'] }
     StockLevel:
       type: object
       required: [item_id, on_hand, reserved, pending_issue, pending_return, available]
@@ -36889,6 +37040,9 @@ components:
         pending_issue: { type: number }
         pending_return: { type: number }
         available: { type: number, description: 'on_hand minus reserved.' }
+        avg_unit_cost: { type: [number, 'null'], description: '1497: with the valuation on, the weighted average unit cost of the posted costed receipts of the item (central stock only); null when none.' }
+        stock_value: { type: [number, 'null'], description: '1497: on_hand times avg_unit_cost; null when the item has no costed receipt (never counted as zero).' }
+        value_currency: { type: string, description: '2782: the currency of avg_unit_cost and stock_value (the item cost currency, else the base currency).' }
         quarantine: { type: number, description: 'Q105: returned Faulty or Damaged, held outside on_hand and available. 0.13.1 (Q270): what is still in quarantine, after the posted quarantine exits. Always 0 for a site.' }
         quarantine_pending: { type: number, description: '0.13.1 (Q270): the quantity held by pending quarantine exits; it can no longer be taken by another exit. Always 0 for a site.' }
     DispatchNeedStatus:
@@ -37021,6 +37175,7 @@ components:
         qty_approved: { type: [number, 'null'], exclusiveMinimum: 0, description: 'DN form: Qty Approved, not below the dispatched quantity.' }
         condition: { type: [string, 'null'], enum: [Good, Faulty, Damaged, null], description: 'RN form: the condition of the returned item.' }
         serials: { type: array, items: { type: string }, description: 'One serial per unit for a serial-tracked item on PL, DN and RN lines.' }
+        unit_cost: { type: [number, 'null'], minimum: 0, description: '1497: the price of one unit, on receipt lines (PL, OPEN) only and only while the valuation is on; refused otherwise.' }
     StockMovement:
       type: object
       required: [id, kind, status, site_id, lines, version]
