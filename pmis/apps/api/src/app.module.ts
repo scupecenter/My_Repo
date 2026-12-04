@@ -356,17 +356,20 @@ import { CustomWidgetsService } from './dashboard/custom-widgets.service';
 export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
+      EntityFeaturesController,
+      FileSourcesController,
       CustomWidgetsController, // 0.15.594 (own line)
       CustomRegistersController,
       FileLimitsController, // 0.15.2771 (own line)
+      P4cController,
       InvitationsController, PublicInvitationsController, // 0091: before UsersController, so /users/invitations is not read as /users/{user_id}
       AuthController, MeController, EmailChangeRequestsController, PhoneChangeRequestsController, UsersController, GroupsController, DepartmentsController, MessagesController,
       AnnouncementsController, MeAnnouncementsController, RegionsController, RolesController, PermissionsController, AssignmentsController,
       DocumentTextController, PushController, DelegationsController, SitesController, SiteDraftsController, TasksController, WorkflowEditorController, TaskDefinitionsController, CalendarController, SlaController, IssueStoppedController, RegistersController, RecycleBinController, RegisterColumnsController, StructureProposalsController, StructurePolicyController, MatrixController, EntityLocksController, WarehouseController, AsBuiltItemsController, NumberSequencesController, RegisterStateController, RegisterRulesController, TaskSourceRulesController, RegisterLinksController,
       NotificationsController, NotificationPersonalController, FollowController, StatusUpdatesController, InsightsController, TemplatesController, ImportBatchesController, DocumentsController, DocumentsGridController, LibraryController, SnagsController,
-TrainingModeController, CapacityController, DashboardController, DashboardSharesController, DashboardSettingsController, DashboardUserWidgetsController, GoalsController, PmSchedulesController, DashboardOpsController, DashboardTargetPolicyController, SupportAccessController, DownloadLocksController, UiPublicController, UiAssetsController, SecurityLocksController, DelayPeriodsController, WeightsController, TeamScopeMatchController, GecolOrderWarningsController, DeriveRulesController, MailKindsController, MailPolicyController, ImportsSettingsController, KanbanController, NavLayoutController, HistoricalWaiverController, SiteMasterController, SiteMasterColumnsController, CustomFieldsController, StructuralFreezeController, UiIdentityController, LoginPageController, SettingsScreensController, AlertRulesController, EntityRelatedController, P4cController, EntityKindsController, LinkTypesController, // 0.15.922: entity kinds and link types
-      FileSourcesController, // 0.15.923 (own line)
-      EntityFeaturesController, // 0.15.924 (own line)
+TrainingModeController, CapacityController, DashboardController, DashboardSharesController, DashboardSettingsController, DashboardUserWidgetsController, GoalsController, PmSchedulesController, DashboardOpsController, DashboardTargetPolicyController, SupportAccessController, DownloadLocksController, UiPublicController, UiAssetsController, SecurityLocksController, DelayPeriodsController, WeightsController, TeamScopeMatchController, GecolOrderWarningsController, DeriveRulesController, MailKindsController, MailPolicyController, ImportsSettingsController, KanbanController, NavLayoutController, HistoricalWaiverController, SiteMasterController, SiteMasterColumnsController, CustomFieldsController, StructuralFreezeController, UiIdentityController, LoginPageController, SettingsScreensController, AlertRulesController, EntityRelatedController, EntityKindsController, LinkTypesController, // 0.15.922: entity kinds and link types
+      // 0.15.923 (own line)
+      // 0.15.924 (own line)
       EntityCommentsController, // 0.15.925 (own line)
       EntityActionsController, // 0.15.927 (own line)
       FleetController, AuditLogController, SecurityLogController, LogsAdminController, NewDeviceController, StartChecklistController, OpsLimitsController, GuestAccessController, ApiTokensController, AccessTransparencyController, JobRegistryController, LinkFillsController, WeeklyDraftController, LinkTriggersController,
@@ -420,6 +423,8 @@ TrainingModeController, CapacityController, DashboardController, DashboardShares
       FinanceBudgetController, // 0.15.673 (0673): budget and cost tracking
     ],
     providers: [
+      EntityFeaturesService,
+      FileSourcesService,
       CustomWidgetsService, // 0.15.594 (own line)
       CustomRegistersService,
       { provide: APP_CONFIG, useValue: config },
@@ -438,6 +443,7 @@ TrainingModeService, CapacityService, DashboardService, DashboardSharesService, 
       PartialCreditService, // 0.15.269 progress standards
       TaskChecklistService, // 0.15.887 (own line)
       MediaExportService, // media export (own line)
+      // 0.15.924 (own line)
       DashboardFinanceService, // 0.15.206 (own line)
       MediaService, // 0.15.292
       GeoService, // 0.15.539 (own line)

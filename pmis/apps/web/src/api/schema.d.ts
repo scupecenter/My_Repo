@@ -4779,7 +4779,7 @@ export interface paths {
         };
         /**
          * Health for an external monitor (no session; words only)
-         * @description For a monitor outside GSDN Workspace (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.
+         * @description For a monitor outside GSDN Workspace (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours, the document store not writable, or the database behind the code's migration level); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.
          */
         get: operations["getHealth"];
         put?: never;
@@ -9916,8 +9916,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The kinds of record that other records point at (0.15.921)
-         * @description 0.15.921 (FR-1). One catalogue for the polymorphic references: per kind the names, the permission module that governs reading it, where it opens (`href_template`, `{id}` and `{site_id}`), whether the related-records panel supports it, the active flag and the order. Holds no records. Anyone signed in reads it.
+         * The kinds of record that other records point at (0.15.4939)
+         * @description 0.15.4939 (FR-1). One catalogue for the polymorphic references: per kind the names, the permission module that governs reading it, where it opens (`href_template`, `{id}` and `{site_id}`), whether the related-records panel supports it, the active flag and the order. Holds no records. Anyone signed in reads it.
          */
         get: operations["listEntityKinds"];
         put?: never;
@@ -9943,7 +9943,7 @@ export interface paths {
         head?: never;
         /**
          * Edit the name, active flag or order of an entity kind (reason, If-Match, audited)
-         * @description 0.15.921 (FR-1). System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Only `name_en`, `name_ar`, `is_active` and `sort_order` change; the table, expressions and module are code. A kind is hidden with `is_active` false, never deleted. 404 for an unknown kind. Field errors (422 `validation_failed`): `invalid`, `unknown_field`. One audit row with before and after.
+         * @description 0.15.4939 (FR-1). System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Only `name_en`, `name_ar`, `is_active` and `sort_order` change; the table, expressions and module are code. A kind is hidden with `is_active` false, never deleted. 404 for an unknown kind. Field errors (422 `validation_failed`): `invalid`, `unknown_field`. One audit row with before and after.
          */
         patch: operations["patchEntityKind"];
         trace?: never;
@@ -10116,8 +10116,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The comment thread of any record whose kind has the comments feature (0.15.925)
-         * @description 0.15.925 (FR-6). One reader for the comments of every kind in `entity_features` with the `comments` feature active (today `task` and `register_record`). It hands the read to the reader that already owns that kind, so visibility, region and module checks, paging and the Comment shape are those of `GET /tasks/{task_id}/comments` and `GET /registers/{register_key}/records/{record_id}/comments`. For `register_record` the id is the stable record (entity) id. 404 when the record is not visible, or the kind has no active comments feature; 422 for a malformed kind or id.
+         * The comment thread of any record whose kind has the comments feature (0.15.4943)
+         * @description 0.15.4943 (FR-6). One reader for the comments of every kind in `entity_features` with the `comments` feature active (today `task` and `register_record`). It hands the read to the reader that already owns that kind, so visibility, region and module checks, paging and the Comment shape are those of `GET /tasks/{task_id}/comments` and `GET /registers/{register_key}/records/{record_id}/comments`. For `register_record` the id is the stable record (entity) id. 404 when the record is not visible, or the kind has no active comments feature; 422 for a malformed kind or id.
          */
         get: operations["listEntityComments"];
         put?: never;
@@ -12891,6 +12891,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/import-header-aliases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The column names a register import also accepts (DI-15) */
+        get: operations["listImportHeaderAliases"];
+        /**
+         * Create or change one written column name (reason, audited)
+         * @description Same right as the other import aliases (System Admin or a delegate of `edit` on `templates` for all regions). The name is added after the file's own names for that register column; it never changes what a file already read and never grants a right. Switched off, never deleted.
+         */
+        put: operations["saveImportHeaderAlias"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/import-intake": {
         parameters: {
             query?: never;
@@ -12965,27 +12986,6 @@ export interface paths {
          * @description System Admin or a delegate of `edit` on `templates` for all regions. A role alias with a target is `mapped`; without one it is `ambiguous` or `unmapped` and stays an import exception. A mapping never grants a right.
          */
         put: operations["saveImportAlias"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/import-header-aliases": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The column names a register import also accepts (DI-15) */
-        get: operations["listImportHeaderAliases"];
-        /**
-         * Create or change one written column name (reason, audited)
-         * @description Same right as the other import aliases (System Admin or a delegate of `edit` on `templates` for all regions). The name is added after the file's own names for that register column; it never changes what a file already read and never grants a right. Switched off, never deleted.
-         */
-        put: operations["saveImportHeaderAlias"];
         post?: never;
         delete?: never;
         options?: never;
@@ -29186,6 +29186,21 @@ export interface components {
             checks: {
                 /** @enum {string} */
                 database: "ok" | "down";
+                /**
+                 * @description The migration level the installer recorded in the database against the newest migration shipped with the code. `unmanaged`: no level recorded (a development database).
+                 * @enum {string}
+                 */
+                migrations: "ok" | "behind" | "unmanaged" | "unknown";
+                /**
+                 * @description The document store is writable (local disk) or the bucket answers (S3).
+                 * @enum {string}
+                 */
+                storage: "ok" | "failing" | "unknown";
+                /**
+                 * @description A Chromium binary for the PDF engine was found. `missing` is not a fault: the engine is optional.
+                 * @enum {string}
+                 */
+                pdf: "ok" | "missing" | "unknown";
                 /** @enum {string} */
                 mail: "ok" | "disabled" | "unverified" | "failing" | "unknown";
                 /** @enum {string} */
@@ -54467,6 +54482,60 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    listImportHeaderAliases: {
+        parameters: {
+            query?: {
+                register?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Written column names. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ImportHeaderAlias"][];
+                        can_edit: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveImportHeaderAlias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportHeaderAliasInput"];
+            };
+        };
+        responses: {
+            /** @description The written column name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportHeaderAlias"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getImportIntake: {
         parameters: {
             query?: {
@@ -54596,60 +54665,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportAlias"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    listImportHeaderAliases: {
-        parameters: {
-            query?: {
-                register?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Written column names. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: components["schemas"]["ImportHeaderAlias"][];
-                        can_edit: boolean;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    saveImportHeaderAlias: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ImportHeaderAliasInput"];
-            };
-        };
-        responses: {
-            /** @description The written column name. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ImportHeaderAlias"];
                 };
             };
             401: components["responses"]["Unauthorized"];
