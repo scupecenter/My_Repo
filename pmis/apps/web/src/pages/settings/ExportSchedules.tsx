@@ -107,14 +107,10 @@ export function ExportSchedulesScreen() {
                   onChange={(e) => { const next = new Set(chosen); if (e.target.checked) next.add(p.key); else next.delete(p.key); setF({ ...f, spec: { ...f.spec, parts: [...next] } }); }} />{ar && p.label_ar ? p.label_ar : p.label_en}</label>
               ))}
             </div>
-          </fieldset>
+          </fieldset>}
           <Switch label={t('exportSchedules.enabled')} checked={f.enabled !== false} onChange={(e) => setF({ ...f, enabled: e.target.checked })} data-testid="es-enabled" />
           <Switch label={t('exportSchedules.mail')} checked={f.mail === true} onChange={(e) => setF({ ...f, mail: e.target.checked })} data-testid="es-mail" />
           <Switch label={t('exportSchedules.unattended')} checked={f.unattended === true} onChange={(e) => setF({ ...f, unattended: e.target.checked })} data-testid="es-unattended" />
-          </fieldset>}
-          <label className="flex items-center gap-2"><input type="checkbox" checked={f.enabled !== false} onChange={(e) => setF({ ...f, enabled: e.target.checked })} data-testid="es-enabled" />{t('exportSchedules.enabled')}</label>
-          <label className="flex items-center gap-2"><input type="checkbox" checked={f.mail === true} onChange={(e) => setF({ ...f, mail: e.target.checked })} data-testid="es-mail" />{t('exportSchedules.mail')}</label>
-          <label className="flex items-center gap-2"><input type="checkbox" checked={f.unattended === true} onChange={(e) => setF({ ...f, unattended: e.target.checked })} data-testid="es-unattended" />{t('exportSchedules.unattended')}</label>
           {f.unattended && !sw.data?.enabled && <p className="text-warn" data-testid="es-unattended-off">{t('exportSchedules.unattended_off')}</p>}
           {save.error && <p className="text-bad" data-testid="es-save-error">{errText(save.error, t)}</p>}
           <div className="flex gap-2">
