@@ -7,7 +7,7 @@ import { G, PROC, approveFlex, createRec, team } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
 /**
- * Migration 1630 (RULE-59, contract 0.15.1630): the lines of a Procurement order (quantity and unit cost per item), the source of the receive prefill.
+ * Migration 1630 (RULE-59, contract 0.15.4985): the lines of a Procurement order (quantity and unit cost per item), the source of the receive prefill.
  * GET / PUT /registers/procurement/{entity_id}/lines. Region 8, register-cell lock 770103.
  */
 let app: NestExpressApplication;

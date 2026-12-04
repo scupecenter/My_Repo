@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
 import type { AsBuiltItem, LotLevel, Page, SerialLookup, WarehouseValuation, SiteDispatch, StockLevel, StockMovement, WarehouseConfigGaps, WarehouseItem } from './types';
-import type { AsBuiltItem, Page, SerialLookup, WarehouseValuation, SiteDispatch, StockLevel, StockMovement, WarehouseConfigGaps, WarehouseItem } from './types';
 
 type Row = { id: string; version: number };
 type List<T> = { items: T[] };
@@ -106,8 +105,6 @@ export function useSetValuation() {
 /** A receipt (PL or OPEN) through the existing POST /warehouse/movements; it waits for the normal approval and posts on the final one. Each line may carry a unit cost while the valuation is on. */
 export type ReceiptLine = { item_id: string; qty: number; unit_cost?: number | null; serials?: string[]; lots?: { lot_no: string; expiry_date?: string | null; qty: number }[] };
 export type ReceiptBody = { record_type: 'pl' | 'open'; doc_no?: string; doc_date?: string; remark?: string; lines: ReceiptLine[] };
-export type ReceiptLine = { item_id: string; qty: number; unit_cost?: number | null; serials?: string[] };
-export type ReceiptBody = { record_type: 'pl' | 'open'; doc_no?: string; doc_date?: string; remark?: string; procurement_order_id?: string; lines: ReceiptLine[] };
 export function useReceive() {
   const qc = useQueryClient();
   return useMutation<StockMovement, ApiError, ReceiptBody>({
