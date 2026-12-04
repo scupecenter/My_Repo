@@ -11,7 +11,6 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { DENSITIES, DISPLAY_SEED, type Display } from '@/lib/tablePrefs';
 import { FieldErr } from './Calendar';
-import { useSettingsPageBar } from './SettingsShell';
 
 /**
  * Administration > Settings > Display (W8 item 4, migration 0148): the defaults of the Display menu of every site-data table (text size, alignment of
@@ -38,9 +37,7 @@ export function DisplaySettings() {
     </fieldset>
   );
   // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the card keeps its own Save button
-  const inShell = useSettingsPageBar({ id: 'display', dirty: f !== null, saveDisabled: false, enabled: can, saveTestId: 'display-save', onSave: () => setOpen(true), onDiscard: () => setF(null) });
-  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own Save button
-  const inShell = useSettingsPageBar({ enabled: canEditDisplayDefaults(me), dirty: !!f, saving: save.isPending, saveTestId: 'display-save', onSave: () => setOpen(true), onDiscard: () => setF(null) });
+  const inShell = useSettingsPageBar({ id: 'display', dirty: f !== null, saving: save.isPending, saveDisabled: false, enabled: can, saveTestId: 'display-save', onSave: () => setOpen(true), onDiscard: () => setF(null) });
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="display-settings-error">{errText(q.error, t)}</p>;
   if (!q.data) return <QueryFallback queries={[q]} />;
   return (
