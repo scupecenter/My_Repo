@@ -655,6 +655,8 @@ describe('hybrid mode list', () => {
       'POST /settings/holidays/import', 'GET /daily-plans',
       'GET /daily-plans/needs-action', 'GET /daily-plans/export',
       'POST /daily-plans/import', 'GET /daily-plans/:date/regions/:regionId/history',
+      'GET /settings/rag-thresholds',
+      'PUT /settings/rag-thresholds',
       'GET /daily-plans/:date/regions/:regionId/triage', 'POST /daily-plans/:date/regions/:regionId/claim',
       'DELETE /daily-plans/:date/regions/:regionId/claim', 'POST /daily-plans/:date/regions/:regionId/triage',
       'GET /warehouse/items/:id/history', 'POST /daily-plans/:date/regions/:regionId/sites',

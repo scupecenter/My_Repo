@@ -7,6 +7,7 @@ import { Auth } from "../auth/decorators";
 import { mapDbError } from "../common/db-errors";
 import { parse } from "../common/zod";
 import { DbService } from "../db/db.service";
+import { contextThresholdOf, ragColour } from "../common/rag";
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const querySchema = z.object({ from: day.optional(), to: day.optional() }).strict();
@@ -31,7 +32,16 @@ export class WarehouseStockCardController {
       const r = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
         Prisma.sql`SELECT wh_stock_summary(${q.from ?? null}::date, ${q.to ?? null}::date, ${regs}::int[]) AS r`,
       );
-      return r[0]!.r;
+      const out = r[0]!.r;
+      // ENG-19 (0.15.2860): the totals carry the colour of the two warehouse contexts while they are enabled (null while off).
+      const contexts = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT rag_contexts_resolved() AS j`);
+      const totals = (out.totals ?? {}) as Record<string, unknown>;
+      const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+      const rrTh = contextThresholdOf(contexts[0]?.j, "warehouse_receive_rate");
+      const ssTh = contextThresholdOf(contexts[0]?.j, "warehouse_stock_shortage_pct");
+      totals.receive_rate_rag = rrTh ? ragColour(num(totals.receive_rate), rrTh.green, rrTh.amber, rrTh.direction) : null;
+      totals.shortage_pct_rag = ssTh ? ragColour(num(totals.shortage_pct), ssTh.green, ssTh.amber, ssTh.direction) : null;
+      return { ...out, totals };
     } catch (e) {
       const p = mapDbError(e);
       if (p) throw p;

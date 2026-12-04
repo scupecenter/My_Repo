@@ -22844,7 +22844,7 @@ export interface components {
             /** Format: date-time */
             at: string;
         };
-        /** @description 0.15.361. The Finance hub: which widgets of the page show, after how many days a disbursed, unsettled advance warns, and the two aging bounds of the open-invoice buckets. */
+        /** @description 0.15.361. The Finance hub: which widgets of the page show, after how many days a disbursed, unsettled advance warns, and the day bounds (2 to 6, ascending) of the open-invoice aging bands. */
         UiFinanceHub: {
             widgets: {
                 advances: boolean;
@@ -22905,7 +22905,6 @@ export interface components {
                 }[];
             };
             settle_warn_days?: number;
-            aging_days?: number[];
         };
         FinanceHubOutstandingRow: {
             /**
@@ -22949,14 +22948,11 @@ export interface components {
                 by_state: {
                     [key: string]: number;
                 };
+                /** @description One entry per band of finance_hub.aging_days, oldest last: upto is the band bound in days (null for the last, open band). */
                 aging: {
-                    /** @description Received up to aging_days[0] days ago. */
-                    first: number;
-                    /** @description Received aging_days[0]+1 to aging_days[1] days ago. */
-                    second: number;
-                    /** @description Received more than aging_days[1] days ago. */
-                    third: number;
-                };
+                    upto: number | null;
+                    count: number;
+                }[];
                 /** @description Due date past, not Paid or Cancelled. */
                 overdue_count: number;
             } | null;
@@ -26868,6 +26864,28 @@ export interface components {
             on_hand: number;
             reserved: number;
             available: number;
+            /** @description 0.15.2860. Posted receipt movements of the period (totals only). */
+            receipts?: number;
+            /** @description 0.15.2860. Of them the ones whose document names a Procurement order (totals only). */
+            ordered_receipts?: number;
+            /** @description 0.15.2860. 100 x ordered_receipts / receipts (totals only; null when the period has no receipt). */
+            receive_rate?: number | null;
+            /**
+             * @description 0.15.2860. The colour of the warehouse_receive_rate context (totals only; null while off).
+             * @enum {string|null}
+             */
+            receive_rate_rag?: "green" | "amber" | "red" | "null" | null;
+            /** @description 0.15.2860. Items with a reorder limit. */
+            monitored?: number;
+            /** @description 0.15.2860. Of them the ones at or under their limit. */
+            under_reorder?: number;
+            /** @description 0.15.2860. 100 x under_reorder / monitored (null when no item has a limit). */
+            shortage_pct?: number | null;
+            /**
+             * @description 0.15.2860. The colour of the warehouse_stock_shortage_pct context (totals only; null while off).
+             * @enum {string|null}
+             */
+            shortage_pct_rag?: "green" | "amber" | "red" | "null" | null;
         };
         DashboardWarehouseStock: {
             /** Format: date */
@@ -29406,9 +29424,11 @@ export interface components {
                 /** @description A column id of the screen (`f:<code>` for a register field). */
                 col: string;
                 /** @enum {string} */
-                op: "gt" | "gte" | "lt" | "lte" | "eq" | "ne" | "contains" | "empty" | "notempty" | "days_past" | "days_ahead";
+                op: "gt" | "gte" | "lt" | "lte" | "eq" | "ne" | "contains" | "empty" | "notempty" | "days_past" | "days_ahead" | "rag";
                 /** @description Absent for `empty` and `notempty`; the number of days for `days_past` and `days_ahead`. */
                 value?: string | number;
+                /** @description 0.15.2860. For `rag` only: the RAG threshold context whose green/amber edges colour the cell (the engine decides the tone while the context is on). */
+                ctx?: string;
                 /** @enum {string} */
                 tone: "red" | "amber" | "green" | "blue" | "grey";
                 /** @enum {string} */
@@ -30166,6 +30186,15 @@ export interface components {
             not_applicable?: number;
             completed_pct?: number;
             avg_working_days?: number | null;
+            /** @description ENG-19 (0.15.2860): the mean calendar days the open sites of the milestone run past their planned date (null when none does). */
+            avg_overdue_days_open?: number | null;
+            /** @description ENG-19 (0.15.2860): the value the milestone_late_days context colours with — the worse of avg_overdue_days_open and the mean working-days delay of the sites done late, one decimal. */
+            late_days?: number;
+            /**
+             * @description ENG-19 (0.15.2860): the colour of late_days under the milestone_late_days context of Settings > RAG thresholds; null while the context is off, so nothing changes on deploy.
+             * @enum {string|null}
+             */
+            rag?: "green" | "amber" | "red" | null;
         };
         MilestonePipeline: {
             meta: components["schemas"]["KpiMeta"];
@@ -30182,6 +30211,11 @@ export interface components {
             no_holder?: number;
             progress_pct: number;
             health_score?: number | null;
+            /**
+             * @description 0.15.2860. The worst site health of the region (the same health the sites board shows; null while every site-health context is off).
+             * @enum {string|null}
+             */
+            site_health?: "green" | "amber" | "red" | "null" | null;
             /** @description Sites that reached each milestone, by code. */
             by_milestone?: {
                 [key: string]: number;
@@ -31065,6 +31099,11 @@ export interface components {
              * @description 0.15.269 (migration 0545): the forecast completion date of the region from its remaining work and recent rate; null when it cannot be forecast.
              */
             forecast_date?: string | null;
+            /**
+             * @description 0.15.2860. The worst site health of the region (the same health the sites board shows; null while every site-health context is off).
+             * @enum {string|null}
+             */
+            site_health?: "green" | "amber" | "red" | "null" | null;
             health_score?: number | null;
             /** @description Sites that reached each milestone, by code. */
             by_milestone?: {
