@@ -164,6 +164,16 @@ export function InterfaceSettings() {
         <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-settings-help-where-used" checked={v.settings_help?.where_used !== false} onChange={(e) => set('settings_help', { ...v.settings_help, where_used: e.target.checked })} />{t('ui.settings_help_where_used')}</label>
         <FieldErr errs={errs} path="/sections/settings_help" />
       </section>
+      <section className="card space-y-3 p-4" data-testid="ui-field-first">
+        <div>
+          <h2 className="font-bold">{t('ui.ff_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.ff_note')}</p>
+        </div>
+        {(['tab_bar', 'pull_refresh', 'one_hand'] as const).map((k) => (
+          <label key={k} className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can || (k === 'one_hand' && !v.field_first?.tab_bar)} data-testid={`ui-ff-${k}`} checked={v.field_first?.[k] === true} onChange={(e) => set('field_first', { ...v.field_first, [k]: e.target.checked })} />{t(`ui.ff_${k}`)}</label>
+        ))}
+        <FieldErr errs={errs} path="/sections/field_first" />
+      </section>
       <section className="card space-y-3 p-4" data-testid="ui-gadgets">
         <div>
           <h2 className="font-bold">{t('ui.gadgets_title')}</h2>
