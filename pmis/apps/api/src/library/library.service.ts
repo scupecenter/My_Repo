@@ -20,7 +20,7 @@ export const ARCHIVE_SCREEN = 'library-archive';
 const STATUSES = ['due', 'generated', 'signed_uploaded', 'in_review', 'approved', 'rejected', 'superseded'] as const;
 const MAX_LIMIT = 200;
 
-// exactly one of site_id (a task document) or record_id (a document from an approved register record, 0711)
+// exactly one of site_id (a task document) or record_id (a document from an approved register record, 6007)
 const siteBody = z.object({ site_id: uuidSchema.optional(), record_id: uuidSchema.optional() }).strict()
   .refine((b) => (b.site_id === undefined) !== (b.record_id === undefined), { message: 'site_id or record_id, exactly one' });
 const generateBody = z.object({ site_id: uuidSchema.optional(), record_id: uuidSchema.optional(), remarks: z.string().max(1000).nullable().optional() }).strict()

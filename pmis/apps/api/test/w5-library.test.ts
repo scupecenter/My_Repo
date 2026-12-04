@@ -287,7 +287,7 @@ describe('W5: the Archive (cards, list, lifecycle, zip)', () => {
   });
 });
 
-describe('0711: generate from a register record (body and refusals)', () => {
+describe('6007: generate from a register record (body and refusals)', () => {
   it('exactly one of site_id and record_id; an unknown record is 404; nothing is written', async () => {
     const before = (await db.query('SELECT count(*)::int AS n FROM library_generated_docs')).rows[0].n;
     const both = await flow.e.api.call('post', `/library/forms/${TPL}/preview`, { site_id: flow.site.id, record_id: '00000000-0000-4000-8000-000000000001' });

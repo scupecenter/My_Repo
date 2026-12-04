@@ -1,4 +1,4 @@
--- 0711 (spec: docs/plans/spec-generate-from-record.md): a document generated from an approved register record.
+-- 6007 (spec: docs/plans/spec-generate-from-record.md): a document generated from an approved register record.
 -- Additive only: one nullable column, one relaxed NOT NULL with a CHECK, four new functions. No existing function, grant, role or default changes.
 --   * library_generated_docs.register_entity_id (nullable, no FK: register_records.entity_id is not unique) and task_id nullable with a CHECK that one is set.
 --   * lib_record_context / lib_check_generate_record / lib_preview_record / lib_generate_record.
@@ -9,7 +9,7 @@ ALTER TABLE library_generated_docs ADD COLUMN IF NOT EXISTS register_entity_id u
 ALTER TABLE library_generated_docs ALTER COLUMN task_id DROP NOT NULL;
 ALTER TABLE library_generated_docs ADD CONSTRAINT library_generated_docs_owner_check CHECK (task_id IS NOT NULL OR register_entity_id IS NOT NULL);
 CREATE INDEX IF NOT EXISTS library_generated_docs_record_idx ON library_generated_docs (register_entity_id, doc_type_id, generated_at DESC) WHERE register_entity_id IS NOT NULL;
-COMMENT ON COLUMN library_generated_docs.register_entity_id IS '0711: the logical register record this document was generated from (NULL for a task document).';
+COMMENT ON COLUMN library_generated_docs.register_entity_id IS '6007: the logical register record this document was generated from (NULL for a task document).';
 
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
