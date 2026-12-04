@@ -22972,9 +22972,15 @@ export interface components {
                 };
             };
         };
-        /** @description 0.15.1105 (migration 1105). Add a card in the column of a register board. */
+        /** @description 0.15.1105 (migration 1105). Add a card in the column of a register board: one switch per key. */
         UiBoardAdd: {
             enabled: boolean;
+        };
+        /** @description 0.15.1106 (migration 1106). Similar-record warning while typing in a new register record: one switch per key. */
+        UiSimilarWarning: {
+            enabled: boolean;
+            /** @description Characters typed before the search starts. */
+            min_chars: number;
         };
         /** @description 0.15.262. The unsaved-changes guard: the master switch and one switch per area. */
         UiUnsavedGuard: {
@@ -23005,6 +23011,7 @@ export interface components {
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
             unsaved_guard: components["schemas"]["UiUnsavedGuard"];
+            similar_warning: components["schemas"]["UiSimilarWarning"];
             board_add: components["schemas"]["UiBoardAdd"];
             field_hints: components["schemas"]["UiFieldHints"];
             bulk_entry: components["schemas"]["UiBulkEntry"];
@@ -23032,6 +23039,8 @@ export interface components {
             finance_hub?: components["schemas"]["UiFinanceHub"];
             panel?: components["schemas"]["UiPanel"];
             unsaved_guard?: components["schemas"]["UiUnsavedGuard"];
+            similar_warning?: components["schemas"]["UiSimilarWarning"];
+            board_add?: components["schemas"]["UiBoardAdd"];
             field_hints?: components["schemas"]["UiFieldHints"];
             bulk_entry?: components["schemas"]["UiBulkEntry"];
             polling?: components["schemas"]["UiPolling"];
