@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: R2-11: needs-reply list and comment emoji settings
 - Base branch: `main`
-- Size: 24 files changed, 910 insertions(+), 86 deletions(-)
+- Size: 25 files changed, 959 insertions(+), 86 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
 - Migration: 1162_comment_needs_reply.sql
 - Contract (`contracts/openapi.yaml`): changed
