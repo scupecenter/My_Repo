@@ -1,4 +1,6 @@
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSecurityPagesAccess } from '@/api/settings';
 import { NavLink, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { Calendar } from './Calendar';
 import { DocumentLibrary } from './DocumentLibrary';
@@ -65,6 +67,7 @@ import { GoalsSettings } from './GoalsSettings';
 import { Identity } from './Identity';
 import { SecurityLocks } from './SecurityLocks';
 import { SecurityPages } from './SecurityPages';
+import { ApiTokens } from './ApiTokens';
 import { FileLimitsSettings } from './FileLimitsSettings';
 import { OpsLimits } from './OpsLimits';
 import { SchedulesSettings } from './SchedulesSettings';
@@ -127,10 +130,6 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
   // DLP months is a data-protection rule, so it moved here from SLA
   // N-050: the whole tab is hidden from view-only roles (useSecurityVisible); 'pages' is where a System Admin allows a role
   { key: 'security', advanced: true, sections: [{ key: 'staff' }, { key: 'retention' }, { key: 'dlp' }, { key: 'locks' }, { key: 'limits' }, { key: 'alerts' }, { key: 'support' }, { key: 'guests' }, { key: 'newdevice' }, { key: 'passkeys' }, { key: 'pages' }, { key: 'tokens' }, { key: 'explain' }, { key: 'review', adminOnly: true }, { key: 'viewlog', adminOnly: true }] },
-  { key: 'security', advanced: true, sections: [{ key: 'staff' }, { key: 'retention' }, { key: 'dlp' }, { key: 'locks' }, { key: 'limits' }, { key: 'alerts' }, { key: 'support' }, { key: 'guests' }, { key: 'newdevice' }, { key: 'passkeys' }, { key: 'tokens' }] },
-  { key: 'security', advanced: true, sections: [{ key: 'staff' }, { key: 'retention' }, { key: 'dlp' }, { key: 'locks' }, { key: 'limits' }, { key: 'alerts' }, { key: 'support' }, { key: 'guests' }, { key: 'newdevice' }, { key: 'passkeys' }, { key: 'pages' }, { key: 'tokens' }] },
-  { key: 'security', advanced: true, sections: [{ key: 'staff' }, { key: 'retention' }, { key: 'dlp' }, { key: 'locks' }, { key: 'limits' }, { key: 'alerts' }, { key: 'support' }, { key: 'guests' }, { key: 'newdevice' }, { key: 'passkeys' }, { key: 'tokens' }] },
-  { key: 'security', advanced: true, sections: [{ key: 'staff' }, { key: 'retention' }, { key: 'dlp' }, { key: 'locks' }, { key: 'limits' }, { key: 'alerts' }, { key: 'support' }, { key: 'guests' }, { key: 'newdevice' }, { key: 'passkeys' }] },
   // Screens: what users see by default (Dashboard, Display menu of the tables, My Work Daily Plan). Records (V5) is personal: each user sets their own
   { key: 'screens', sections: [{ key: 'dashboard' }, { key: 'tables' }, { key: 'records' }, { key: 'daily-plan' }, { key: 'goals' }, { key: 'pm-schedules' }, { key: 'motion' }, { key: 'login' }, { key: 'capacity' }, { key: 'interface' }, { key: 'data-hub' }, { key: 'finance-hub' }, { key: 'field-mode' }, { key: 'map' }] },
   // People and access: Users, Assignments, Roles, Permission profiles, Groups, Delegation and the Responsibility Matrix stay their own screens; Settings lists them so there is one place to start
@@ -186,10 +185,25 @@ export function useSettingsMode() {
   return { mode, set, busy: save.isPending };
 }
 
+/** N-050: may the signed-in user open the security settings pages? Undefined (still loading) reads as visible, so the nav does not jump for admins; the API blocks either way. */
+export function useSecurityVisible(): boolean {
+  const acc = useSecurityPagesAccess();
+  return acc.data?.may_view !== false;
+}
+
+/** N-050: a security settings page for a role that may not see it. The API answers 403 the same way; this is the UI half of the same rule. */
+export function RequireSecurity({ children }: { children: ReactNode }) {
+  const { t } = useTranslation();
+  const visible = useSecurityVisible();
+  if (!visible) return <p className="card p-4 text-mute" data-testid="security-blocked">{t('settings.security_blocked')}</p>;
+  return <>{children}</>;
+}
+
 function Layout() {
   const { t } = useTranslation();
+  const secVisible = useSecurityVisible();
   const { mode, set, busy } = useSettingsMode();
-  const tabs = mode === 'basic' ? SETTINGS_TABS.filter((x) => !x.advanced) : SETTINGS_TABS;
+  const tabs = (mode === 'basic' ? SETTINGS_TABS.filter((x) => !x.advanced) : SETTINGS_TABS).filter((tab) => tab.key !== 'security' || secVisible);
   return (
     <div data-testid="page-settings">
       <h1 className="text-2xl font-bold">{t('nav.admin.settings')}</h1>
@@ -235,10 +249,11 @@ function LegacyRedirect({ to }: { to: string }) {
 function SettingsIndex() {
   const { t } = useTranslation();
   const me = useMe(true);
+  const secVisible = useSecurityVisible();
   const { mode } = useSettingsMode();
   return (
     <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="settings-index">
-      {(mode === 'basic' ? SETTINGS_TABS.filter((x) => !x.advanced) : SETTINGS_TABS).map((tab) => {
+      {(mode === 'basic' ? SETTINGS_TABS.filter((x) => !x.advanced) : SETTINGS_TABS).filter((tab) => tab.key !== 'security' || secVisible).map((tab) => {
         const sections = tab.sections.filter((s) => !s.adminOnly || me.data?.is_system_admin);
         return (
           <div key={tab.key} className="card space-y-2 p-4" data-testid={`settings-index-${tab.key}`}>
@@ -311,7 +326,6 @@ export function SettingsRoutes() {
           <Route path="overview" element={<AlertsOverview sections={(SETTINGS_TABS.find((x) => x.key === 'alerts')?.sections ?? []).map((x) => x.key)} />} />
           <Route path="policy" element={<Notifications />} />
           <Route path="threads" element={<CommentThreadsSettings />} />
-          <Route path="mail" element={<><MailPolicy /><MailKinds /></>} />
           <Route path="expiry" element={<ExpiryRadar />} />
           <Route path="mail" element={<><MailPolicy /><MailKinds /><ReportContactsSettings /></>} />
           <Route path="automation" element={<AutomationCentre />} />
@@ -381,6 +395,16 @@ export function SettingsRoutes() {
         </Route>
         <Route path="security" element={<TabFrame tab="security" />}>
           <Route index element={<Navigate to="staff" replace />} />
+          <Route path="staff" element={<RequireSecurity><StaffVisibility /></RequireSecurity>} />
+          <Route path="retention" element={<RequireSecurity><Retention /></RequireSecurity>} />
+          <Route path="dlp" element={<RequireSecurity><Dlp /></RequireSecurity>} />
+          <Route path="locks" element={<RequireSecurity><SecurityLocks /></RequireSecurity>} />
+          <Route path="limits" element={<RequireSecurity><OpsLimits /></RequireSecurity>} />
+          <Route path="alerts" element={<RequireSecurity><AlertSettingsPanel /></RequireSecurity>} />
+          <Route path="support" element={<RequireSecurity><SupportAccess /></RequireSecurity>} />
+          <Route path="newdevice" element={<RequireSecurity><NewDeviceCode /></RequireSecurity>} />
+          <Route path="passkeys" element={<RequireSecurity><Passkeys /></RequireSecurity>} />
+          <Route path="pages" element={<RequireSecurity><SecurityPages /></RequireSecurity>} />
           <Route path="staff" element={<StaffVisibility />} />
           <Route path="retention" element={<Retention />} />
           <Route path="dlp" element={<Dlp />} />
