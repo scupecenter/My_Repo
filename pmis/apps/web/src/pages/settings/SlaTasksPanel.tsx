@@ -63,7 +63,6 @@ export function SlaTasksPanel() {
         {d.counts.undecided > 0 ? t('slaTasks.banner_undecided', { n: d.counts.undecided }) : t('slaTasks.banner_ok')}
       </p>
       <div data-testid="sla-tasks-rows">
-      <div data-testid="sla-tasks-rows" tabIndex={0} aria-label={t('slaTasks.title')}>
         <StandardTable<SlaTaskItem> screen="sla-tasks" testid="sla-tasks-table" cols={cols} rows={rows} rowId={(r) => `${r.workflow_version}-${r.task_code}`}
           rowTestId={(r) => `sla-task-${r.task_code}`} rowAttrs={(r) => ({ 'data-mode': r.mode, 'data-draft': String(r.in_draft) })}
           empty={t('slaTasks.empty')} exportName="sla-tasks" noun="items" />
