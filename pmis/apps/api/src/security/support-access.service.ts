@@ -8,6 +8,7 @@ import { DelegationDto, DelegationsService } from '../delegations/delegations.se
 import { parseIfMatch } from '../common/etag';
 import { problems, ProblemException } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
+import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
 import { grantsFromRights } from '../permissions/catalogue';
 
@@ -42,11 +43,14 @@ export class SupportAccessService {
   constructor(
     private readonly db: DbService,
     private readonly stepUp: StepUpService,
+    private readonly access: AccessService,
     private readonly delegations: DelegationsService,
     private readonly limiter: RateLimiter,
   ) {}
 
+  /** GET /settings/support-access (a security settings page: admins and allowed roles only, N-050) */
   async getSetting(): Promise<SupportAccessSettingDto> {
+    await this.access.requireSecuritySettingsView();
     const rows = await this.db.tx.$queryRaw<{ r: SupportAccessSettingDto }[]>(Prisma.sql`SELECT support_access_state() AS r`);
     return rows[0]!.r;
   }
