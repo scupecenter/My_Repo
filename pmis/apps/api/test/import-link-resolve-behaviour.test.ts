@@ -42,9 +42,9 @@ afterAll(async () => {
 });
 
 describe("import link resolve by number (4330)", () => {
-  it("the number fields of a label are the plain data keys only", async () => {
+  it("the number fields of a label are the plain data keys, the a|b alternates count, field>key and @party are skipped", async () => {
     const r = await db.query(`SELECT imp_link_number_fields(ARRAY['plate_no', 'a|b', 'vehicle_id>plate', '@party']) AS f`);
-    expect(r.rows[0].f).toEqual(["plate_no"]);
+    expect(r.rows[0].f).toEqual(["a", "b", "plate_no"]);
   });
 
   it("a number that matches exactly one approved record becomes its id; case and spaces do not matter", async (ctx) => {
