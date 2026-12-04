@@ -89,9 +89,7 @@ export class UiPublicController {
   @Get('manifest')
   async manifest(@Req() req: Request, @Res() res: Response): Promise<void> {
     const r = await this.svc.publicProductName(req.ip ?? null);
-    res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
-    res.setHeader('Cache-Control', 'public, max-age=30');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
+    downloadHeaders(res, { contentType: 'application/manifest+json; charset=utf-8', cacheControl: 'public, max-age=30' });
     res.end(JSON.stringify(manifestOf(r.name)));
   }
 
