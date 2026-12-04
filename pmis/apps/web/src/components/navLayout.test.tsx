@@ -40,8 +40,8 @@ describe('the layout model (lib/navLayout)', () => {
       .flatMap((x) => [...x[1]!.matchAll(/\('([^']+)',\s*'([^']+)'/g)].map((y) => ({ key: y[1]!, group: y[2]! }))));
     expect(added).toEqual([{ key: 'logs.system', group: 'logs' }, { key: 'daily_plan', group: 'work' }, { key: 'library.forms', group: 'library' }, { key: 'library.archive', group: 'library' }, { key: 'incidents', group: 'registers' }, { key: 'lessons_learned', group: 'registers' }, { key: 'invoices', group: 'registers' }, { key: 'deliverables', group: 'registers' }, { key: 'tools_equipment', group: 'registers' }, { key: 'site_leases', group: 'registers' }, { key: 'stakeholder_directory', group: 'registers' }, { key: 'site_contacts', group: 'registers' }, { key: 'data_hub', group: 'data' }, { key: 'master_import', group: 'data' }, { key: 'column_mapping', group: 'data' }, { key: 'data_reset', group: 'data' }, { key: 'recycle_bin', group: 'data' }, { key: 'finance_hub', group: 'registers' }, { key: 'field', group: 'work' }, { key: 'registers.custom', group: 'registers' }, { key: 'contract_boq', group: 'registers' }, { key: 'warranty_dlp', group: 'registers' }, { key: 'capacity', group: 'work' }]);
     // contractor_reports stays in the catalogue (hidden, never deleted): its screen is a tab of the Companies page
-    expect([...list, ...added.map((a) => a.key)].filter((k) => k !== 'contractor_reports' && k !== 'stakeholder_directory').sort()).toEqual(NAV_SIDE.map((n) => n.key).sort());
-    for (const a of added.filter((x) => x.key !== 'stakeholder_directory')) expect(NAV_SIDE.find((n) => n.key === a.key)?.group).toBe(a.group);
+    expect([...list, ...added.map((a) => a.key)].filter((k) => k !== 'contractor_reports').sort()).toEqual(NAV_SIDE.map((n) => n.key).sort());
+    for (const a of added) expect(NAV_SIDE.find((n) => n.key === a.key)?.group).toBe(a.group);
     expect(cleanNavLayout(defaultLayout()).errors).toEqual([]);
   });
 
