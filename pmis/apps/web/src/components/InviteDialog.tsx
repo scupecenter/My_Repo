@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useGroups, useProfiles, useRoles } from '@/api/admin';
 import { type UserInvitationAssignment, useCreateInvitation } from '@/api/invitations';
 import { useDepartments } from '@/api/msg';
-import { useRegions } from '@/api/sites';
+import { regionChoice, useRegions } from '@/api/sites';
 import type { UserPickerItem } from '@/api/types';
 import { LEVELS, TEAMS } from '@/components/AssignDialog';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -90,7 +90,7 @@ export function InviteDialog({ onClose }: { onClose: () => void }) {
             <label className="block text-sm font-semibold">{t('assign.profile')}
               <span className="mt-1 block font-normal"><ChooserSelect testid={`invite-profile-${i}`} label={t('assign.role_default')} value={r.profile} onChange={(v) => upd(i, { profile: v })} placeholder={t('assign.role_default')} noneLabel={t('assign.role_default')} width="w-full"
                 options={(profiles.data ?? []).map((p) => ({ id: String(p.id), label: p.name_en }))} /></span></label>
-            <ScopePicker id={`invite-regions-${i}`} label={t('assign.regions')} options={(regions.data ?? []).map((x): [number, string] => [x.id, (ar && x.name_ar) || x.name_en])} value={r.reg} onChange={(v) => upd(i, { reg: v })} />
+            <ScopePicker id={`invite-regions-${i}`} label={t('assign.regions')} options={(regions.data ?? []).map((x) => regionChoice(x, ar, t))} value={r.reg} onChange={(v) => upd(i, { reg: v })} />
             <ScopePicker id={`invite-modules-${i}`} label={t('assign.modules')} options={modules} value={r.mods} onChange={(v) => upd(i, { mods: v })} />
             <div className="text-end"><button type="button" className="btn" data-testid={`invite-remove-role-${i}`} onClick={() => setRows(rows.filter((_, j) => j !== i))}><Trash2 size={14} />{t('invite.remove_role')}</button></div>
           </div>
