@@ -480,7 +480,7 @@ CompanyOnboardingController, PresenceController, SavedViewsController, LabelsCon
 // 0.15.593 (own line)
 
 // 0.15.1190 (own line)
-      DashboardFlowSettingsController,,
+      DashboardFlowSettingsController,
     ],
     providers: [
       CustomWidgetsService,
@@ -622,7 +622,7 @@ FilterCatalogService, LabelsService,
 // 0.15.190 (0290): after TxInterceptor, so the lock is read inside the request transaction
       { provide: APP_FILTER, useClass: ProblemFilter },
 // 0.15.1190 (own line)
-      DashboardFlowService,,
+      DashboardFlowService,
     ],
   })
   class AppModule {}
