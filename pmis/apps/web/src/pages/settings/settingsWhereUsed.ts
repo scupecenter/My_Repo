@@ -8,6 +8,7 @@ export interface WhereUsed { en: string; ar: string; to?: string }
 export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'sla/rules': { en: 'Task due dates and late flags on My Work, the site task list, the dashboard SLA card and the SLA reports.', ar: 'مواعيد استحقاق المهام وعلامات التأخر في عملي وقائمة مهام الموقع وبطاقة SLA في لوحة المعلومات وتقارير SLA.', to: '/dashboard' },
   'sla/calendar': { en: 'Working days and holidays used when SLA clocks count time, and the delay periods on the dashboard.', ar: 'أيام العمل والعطل التي تحسبها ساعات SLA وفترات التأخير في لوحة المعلومات.' },
+  'sla/holidays': { en: 'The working days of each month of the year, from the weekend days and holidays that SLA clocks and the dashboard delay periods count.', ar: 'أيام العمل في كل شهر من السنة، من أيام العطلة الأسبوعية والعطل التي تحسبها ساعات SLA وفترات التأخير في لوحة المعلومات.' },
   'sla/weights': { en: 'Progress percentages of sites and the dashboard progress, S-curve and Project Status figures.', ar: 'نسب تقدم المواقع وأرقام التقدم ومنحنى S وحالة المشروع في لوحة المعلومات.', to: '/dashboard' },
   'sla/scope-flags': { en: 'The scope flags a scenario rule reads on a site, the site Scope columns and the scenario resolver.', ar: 'أعلام النطاق التي تقرأها قاعدة السيناريو على الموقع وأعمدة النطاق في الموقع ومحلل السيناريو.' },
   'workflow/editor': { en: 'The stages and tasks every site follows, the site task list, the task board and the approval steps.', ar: 'مراحل ومهام كل موقع وقائمة مهام الموقع ولوحة المهام وخطوات الاعتماد.' },
