@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: S-5: pin the last three tag-pinned actions in ci.yml by commit
 - Base branch: `main`
-- Size: 4 files changed, 34 insertions(+)
+- Size: 4 files changed, 61 insertions(+)
 - Class: No runtime change beyond strings and docs.
 - Migration: none
 - Contract (`contracts/openapi.yaml`): unchanged
