@@ -39,7 +39,7 @@ export function SendReportToContact({ partyId, report }: { partyId: string; repo
       </Tip>
       {open && step === 'pick' && (
         <FormDialog open onClose={reset} testid="report-contact-dialog" title={t('reportContacts.send')} withReason={false} disabled={picked.length === 0 || (!o.text_enabled && !pdfOk && !upOk) || (fmt === 'upload' && !upload)} busy={preview.isPending} error={err} submitLabel={t('reportContacts.preview')}
-          onSubmit={() => preview.mutate(req, { onSuccess: () => { setStep('confirm'); if (fmt === 'pdf' || fmt === 'xlsx') previewReportFile(req).then((b) => setFileUrl(URL.createObjectURL(b))).catch((e) => setFileErr(errText(e, t))); } })}>
+          onSubmit={() => preview.mutate(req, { onSuccess: () => { setStep('confirm'); if (fmt === 'pdf') previewReportFile(req).then((b) => setFileUrl(URL.createObjectURL(b))).catch((e) => setFileErr(errText(e, t))); } })}>
           <p className="text-sm text-mute">{t('reportContacts.pick_note')}</p>
           {(o.text_enabled || pdfOk || upOk) && (
             <fieldset className="flex flex-wrap gap-3 text-sm" data-testid="report-contact-format">
