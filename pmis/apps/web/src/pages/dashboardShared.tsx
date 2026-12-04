@@ -1,6 +1,7 @@
 /* N-025/N-055: split out of Dashboard.tsx as a pure move; behaviour unchanged. */
 import { useTranslation } from "react-i18next";
 import { useState } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { PipelineFunnelBody, SitesTreemapBody } from "./dashboardCharts";
 import { Pipeline } from "@/components/Pipeline";
 import { type PipeStyle, PipelineList, PipelineFlow } from "./dashboardPipelineStyles";
