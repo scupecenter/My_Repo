@@ -1,4 +1,5 @@
 import { Plus, Undo2 } from 'lucide-react';
+import { Switch } from '@/components/ui/Switch';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -59,7 +60,7 @@ function GrantDialog({ onClose }: { onClose: () => void }) {
       )}
       <ScopePicker id="deleg-regions" label={t('assign.regions')} options={(regions.data ?? []).map((r) => regionChoice(r, ar, t))} value={reg} onChange={setReg} />
       <p className="text-xs text-mute" data-testid="deleg-modules-note">{t('deleg.modules_unsupported')}</p>
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="deleg-redelegate" checked={redeleg} onChange={(e) => setRedeleg(e.target.checked)} />{t('deleg.allow_redelegate')}</label>
+      <div className="flex items-center gap-2 text-sm"><Switch data-testid="deleg-redelegate" checked={redeleg} onChange={(e) => setRedeleg(e.target.checked)} label={t('deleg.allow_redelegate')} /></div>
       <div className="grid grid-cols-2 gap-3">
         <label className="text-sm font-semibold">{t('deleg.from')}<DateInput className="input mt-1 font-normal" data-testid="deleg-from" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
         <label className="text-sm font-semibold">{t('deleg.until')}<DateInput className="input mt-1 font-normal" data-testid="deleg-until" value={until} onChange={(e) => setUntil(e.target.value)} /><span className="text-xs font-normal text-mute">{t('deleg.until_hint')}</span></label>
