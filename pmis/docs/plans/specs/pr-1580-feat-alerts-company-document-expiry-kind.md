@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: feat(alerts): company document expiry kind for the alert rules (1511)
 - Base branch: `main`
-- Size: 14 files changed, 225 insertions(+), 11 deletions(-)
+- Size: 16 files changed, 299 insertions(+), 11 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
 - Migration: 1511_company_doc_expiry_kind.sql
 - Contract (`contracts/openapi.yaml`): changed
