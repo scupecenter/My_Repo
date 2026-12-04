@@ -5,6 +5,7 @@ import type { DashboardOps } from "@/api/dashboard";
 import { KpiDisciplinesCard, kpiTiles, streamSites } from "./dashboardKpis";
 
 vi.mock("react-i18next", () => ({
+  initReactI18next: { type: "3rdParty", init: () => undefined },
   useTranslation: () => ({ t: (k: string, o?: Record<string, unknown>) => (o ? `${k} ${JSON.stringify(o)}` : k) }),
 }));
 
