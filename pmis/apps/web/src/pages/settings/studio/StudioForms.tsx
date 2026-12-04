@@ -67,7 +67,7 @@ const Header = ({ crumbs, children }: { crumbs: ReactNode; children?: ReactNode 
   </header>
 );
 const Act = ({ id, icon, label, onClick, disabled, why }: { id: string; icon: ReactNode; label: string; onClick: () => void; disabled?: boolean; why?: string | null }) => (
-  <button type="button" className="btn min-h-11" data-testid={id} disabled={disabled} title={disabled && why ? why : label} onClick={onClick}>{icon}{label}</button>
+  <Button className="min-h-11" data-testid={id} disabled={disabled} title={disabled && why ? why : label} onClick={onClick}>{icon}{label}</Button>
 );
 
 /** The task form: general, order and dependencies, SLA and weight, documents, Site Master columns. */
@@ -144,8 +144,8 @@ export function TaskForm({ c, code }: { c: Ctx; code: string }) {
             <span data-testid="studio-parallel" className="text-sm">{beside.length ? beside.map((x) => <Chip key={x} code={x} testid={`studio-parallel-${x}`} onClick={() => c.select({ kind: 'task', code: x })} />) : <span className="text-mute">{t('wfe.none')}</span>}</span>
             <select className="input min-h-11 w-auto" aria-label={t('wfe.parallel_pick')} data-testid="studio-parallel-pick" disabled={dis} value={other} onChange={(e) => setOther(e.target.value)}>
               <option value="">{t('wfe.parallel_pick')}</option>{rows.filter((r) => r.task_code !== code && r.is_active !== false).map((r) => <option key={r.task_code} value={r.task_code}>{r.task_code}</option>)}</select>
-            <button type="button" className="btn min-h-11" data-testid="studio-parallel-go" disabled={dis || !target || !!loop}
-              onClick={() => target && c.askReason({ title: t('wfe.parallel_title', { code, other: target.task_code }), hint: t('wfe.parallel_hint'), run: (reason, cb) => c.W.setPreds.mutate({ code, predecessors: target.predecessors ?? [], reason }, cb) })}>{t('wfe.parallel_go')}</button>
+            <Button className="min-h-11" data-testid="studio-parallel-go" disabled={dis || !target || !!loop}
+              onClick={() => target && c.askReason({ title: t('wfe.parallel_title', { code, other: target.task_code }), hint: t('wfe.parallel_hint'), run: (reason, cb) => c.W.setPreds.mutate({ code, predecessors: target.predecessors ?? [], reason }, cb) })}>{t('wfe.parallel_go')}</Button>
           </div>
           {loop && <p role="alert" className="text-xs text-lateInk">{t('wfe.cycle_found', { path: loop.join(arrow) })}</p>}
         </div>
@@ -229,7 +229,7 @@ export function GateForm({ c, code }: { c: Ctx; code: string }) {
         <div className="grid gap-3 sm:grid-cols-2" data-testid="studio-gate-move">
           <label className={lbl}>{t('studio.gate_after')}<select className={field} data-testid="studio-gate-from" disabled={!c.can.struct} value={mvFrom} onChange={(e) => setMvFrom(e.target.value)}>{active.filter((m) => freeFrom(m.code)).map((m) => <option key={m.code} value={m.code}>{m.code} {c.nm(m)}</option>)}</select></label>
           <label className={lbl}>{t('studio.gate_to')}<select className={field} data-testid="studio-gate-to" disabled={!c.can.struct} value={mvTo} onChange={(e) => setMvTo(e.target.value)}>{active.filter((m) => m.code !== mvFrom).map((m) => <option key={m.code} value={m.code}>{m.code} {c.nm(m)}</option>)}</select></label>
-          <button type="button" className="btn min-h-11 sm:col-span-2" data-testid="studio-gate-move-save" disabled={!c.can.struct || !moved} title={!c.can.struct ? c.can.why ?? undefined : undefined} onClick={move}>{t('studio.gate_move')}</button>
+          <Button className="min-h-11 sm:col-span-2" data-testid="studio-gate-move-save" disabled={!c.can.struct || !moved} title={!c.can.struct ? c.can.why ?? undefined : undefined} onClick={move}>{t('studio.gate_move')}</Button>
         </div>
         <p className="text-sm text-mute">{from && next ? t('studio.gate_between', { from: c.nm(from), to: c.nm(next) }) : ''}</p>
         <div className="flex flex-wrap gap-2" data-testid="studio-gate-opens">

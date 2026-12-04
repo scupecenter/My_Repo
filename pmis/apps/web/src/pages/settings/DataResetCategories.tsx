@@ -125,8 +125,8 @@ export function ConfirmDialog({ rows, catalogue, everything, onClose, onConfirm,
           <p className="text-sm text-mute" data-testid="dr-confirm-kept">{t('dr.confirm_kept')}</p>
           {error && <p role="alert" className="text-sm text-lateInk" data-testid="dr-confirm-error">{error}</p>}
           <div className="flex justify-end gap-2">
-            <button className="btn" data-testid="dr-confirm-back" disabled={busy} onClick={onClose}>{t('common.cancel')}</button>
-            <button className="btn btn-danger" data-testid="dr-confirm-go" disabled={busy} onClick={onConfirm}>{t('dr.confirm_go')}</button>
+            <Button data-testid="dr-confirm-back" disabled={busy} onClick={onClose}>{t('common.cancel')}</Button>
+            <Button priority="danger" data-testid="dr-confirm-go" disabled={busy} onClick={onConfirm}>{t('dr.confirm_go')}</Button>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

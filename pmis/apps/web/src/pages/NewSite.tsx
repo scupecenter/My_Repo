@@ -11,6 +11,7 @@ import { RejectDialog } from '@/components/RejectDialog';
 import { useToast } from '@/components/Toast';
 import { DateInput } from '@/components/DateInput';
 import { RequiredMark } from '@/components/RequiredMark';
+import { Button } from '@/components/ui';
 
 const SCENARIOS = ['new_build', 'expansion', 'hot_swap', 'cold_swap', 'relocation'];
 const SITE_SCENARIOS = ['Indoor', 'Outdoor'];
@@ -153,8 +154,8 @@ export function NewSite() {
         </fieldset>
         <p className="text-sm text-mute" data-testid="ns-privacy-note">{t('newSite.privacy')}</p>
         <div className="flex flex-wrap gap-2">
-          <button type="submit" className="btn btn-primary" data-testid="ns-save" disabled={busy}><FilePlus2 size={16} />{editing ? t('newSite.save') : t('newSite.create')}</button>
-          {editing && <button type="button" className="btn" data-testid="ns-cancel-edit" onClick={reset}>{t('common.cancel')}</button>}
+          <Button type="submit" priority="primary" data-testid="ns-save" disabled={busy}><FilePlus2 size={16} />{editing ? t('newSite.save') : t('newSite.create')}</Button>
+          {editing && <Button data-testid="ns-cancel-edit" onClick={reset}>{t('common.cancel')}</Button>}
         </div>
       </form>
 

@@ -8,6 +8,7 @@ import { displayAttrs } from '@/components/TableStandard';
 import { pin, rowPad } from '@/components/TableKit';
 import type { Display } from '@/lib/tablePrefs';
 import { DateInput } from '@/components/DateInput';
+import { Button } from '@/components/ui';
 
 /** The editor of one cell of the wide table. */
 export type WideInput = 'date' | 'number' | 'list' | 'text' | 'boolean';
@@ -181,8 +182,8 @@ export function WideTable<R extends WideTableRow>({
                                 ? <DateInput {...common} picker={false} className="input h-7 w-36 px-1 py-0 text-xs" value={editing.draft} onChange={(e) => setEditing({ ...editing, draft: e.target.value, error: null })} onKeyDown={keys} />
                                 : <input {...common} type={kind} step={kind === 'number' ? 'any' : undefined} className="input h-7 w-36 px-1 py-0 text-xs" value={editing.draft} onChange={(e) => setEditing({ ...editing, draft: e.target.value, error: null })} onKeyDown={keys} />;
                             })()}
-                            <button type="button" disabled={editing.pending} className="btn px-2 py-0.5 text-xs" data-testid={`wide-save-${k}-${c.key}`} onClick={() => void save(r, c, x)}>{t('common.save')}</button>
-                            <button type="button" disabled={editing.pending} className="btn px-2 py-0.5 text-xs" data-testid={`wide-cancel-${k}-${c.key}`} onClick={() => setEditing(null)}>{t('common.cancel')}</button>
+                            <Button disabled={editing.pending} className="px-2 py-0.5 text-xs" data-testid={`wide-save-${k}-${c.key}`} onClick={() => void save(r, c, x)}>{t('common.save')}</Button>
+                            <Button disabled={editing.pending} className="px-2 py-0.5 text-xs" data-testid={`wide-cancel-${k}-${c.key}`} onClick={() => setEditing(null)}>{t('common.cancel')}</Button>
                           </span>
                           {editing.error && <span role="alert" className="max-w-72 whitespace-normal text-xs text-red-600" data-testid={`wide-error-${k}-${c.key}`}>{editing.error}</span>}
                           </span>
@@ -202,7 +203,7 @@ export function WideTable<R extends WideTableRow>({
         </table>
         {loaded && !rows.length && (filtered ? <NoResults testid={emptyTestid} onClear={onClear} /> : <EmptyState testid={emptyTestid} title={emptyTitle} />)}
       </div>
-      {hasMore && <button type="button" className="btn m-2" data-testid={moreTestid} disabled={loadingMore} onClick={onMore}>{t('siteMaster.more')}</button>}
+      {hasMore && <Button className="m-2" data-testid={moreTestid} disabled={loadingMore} onClick={onMore}>{t('siteMaster.more')}</Button>}
     </div>
   );
 }

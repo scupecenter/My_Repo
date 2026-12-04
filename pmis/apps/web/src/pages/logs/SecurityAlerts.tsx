@@ -9,6 +9,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { QuickFilter } from '@/components/TableKit';
 import { useToast } from '@/components/Toast';
+import { Button } from '@/components/ui';
 
 const SEV = { info: 'bg-card2 text-mute', low: 'bg-card2', medium: 'bg-waitBg text-waitInk', high: 'bg-lateBg text-lateInk', critical: 'bg-lateBg text-lateInk font-bold' } as const;
 
@@ -40,12 +41,12 @@ export function SecurityAlerts() {
               {a.detail && <p className="text-mute" dir="auto">{a.detail}</p>}
               {a.status === 'acknowledged'
                 ? <p className="text-xs text-mute">{t('logs.a_ack_by', { name: a.ack_by ?? '—', at: stamp(a.ack_at) })}</p>
-                : <button className="btn" data-testid={`alert-ack-${a.id}`} onClick={() => setTarget(a)}><Check size={14} />{t('logs.a_ack')}</button>}
+                : <Button data-testid={`alert-ack-${a.id}`} onClick={() => setTarget(a)}><Check size={14} />{t('logs.a_ack')}</Button>}
             </li>))}
         </ul>
       )}
       {q.isSuccess && !q.items.length && <EmptyState title={t('logs.a_none')} testid="alerts-empty" />}
-      {q.hasNextPage && <div className="text-center"><button className="btn" data-testid="alerts-more" onClick={() => void q.fetchNextPage()}>{t('logs.load_more')}</button></div>}
+      {q.hasNextPage && <div className="text-center"><Button data-testid="alerts-more" onClick={() => void q.fetchNextPage()}>{t('logs.load_more')}</Button></div>}
       {target && (
         <FormDialog open onClose={() => setTarget(null)} testid="ack-dialog" title={t('logs.a_ack')} busy={ack.isPending} error={ack.isError ? errText(ack.error, t) : null}
           submitLabel={t('logs.a_ack')} onSubmit={(note) => ack.mutate({ alert: target, note, by: me.data?.user.display_name ?? '' }, { onSuccess: () => { toast(t('logs.a_acked')); setTarget(null); } })}>

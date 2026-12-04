@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { RegisterDefinition, RegisterRecord } from '@/api/types';
 import { fieldLabel, showValue } from './RegisterFields';
 import { STATE_TONE } from './RegisterDrawer';
+import { Button } from '@/components/ui';
 
 /**
  * Space on a focused row or card: a read-only summary of the record from the data the list already holds (no request), with a button to open the
@@ -35,8 +36,8 @@ export function RegisterQuickPreview({ def, record, onClose, onOpen }: { def: Re
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs text-mute">{t('regviews.preview_hint')}</span>
             <div className="flex gap-2">
-              <button type="button" className="btn" onClick={onClose}>{t('common.close')}</button>
-              <button type="button" className="btn btn-primary" data-testid="register-quick-preview-open" onClick={() => { if (record) { const id = record.id; onClose(); onOpen(id); } }}><PanelRightOpen size={16} />{t('regviews.preview_open')}</button>
+              <Button onClick={onClose}>{t('common.close')}</Button>
+              <Button priority="primary" data-testid="register-quick-preview-open" onClick={() => { if (record) { const id = record.id; onClose(); onOpen(id); } }}><PanelRightOpen size={16} />{t('regviews.preview_open')}</Button>
             </div>
           </div>
         </Dialog.Content>

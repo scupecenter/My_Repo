@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { HistoryEntry } from '@/api/history';
 import { FormDialog } from '@/components/FormDialog';
+import { Button } from '@/components/ui';
 
 const show = (v: unknown) => (v === null || v === undefined || v === '' ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v));
 
@@ -21,7 +22,7 @@ export function HistoryDialog({ title, testid, entries, loading, onClose, onRest
               <b>{e.action}</b>
               <span className="text-mute">{new Date(e.at).toLocaleString()}</span>
               {e.actor?.display_name && <span>{e.actor.display_name}</span>}
-              {onRestore && e.changes.length > 0 && <button type="button" className="btn ms-auto px-2 py-1 text-xs" data-testid={`${testid}-restore`} onClick={() => onRestore(e)}>{t('history.restore')}</button>}
+              {onRestore && e.changes.length > 0 && <Button className="ms-auto px-2 py-1 text-xs" data-testid={`${testid}-restore`} onClick={() => onRestore(e)}>{t('history.restore')}</Button>}
             </div>
             {e.reason && <p className="text-mute">{e.reason}</p>}
             {e.changes.length > 0 && (

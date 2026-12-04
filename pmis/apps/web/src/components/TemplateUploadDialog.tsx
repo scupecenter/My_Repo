@@ -13,6 +13,7 @@ import { UploadResult } from './UploadResult';
 import { TemplateVersionNotice } from './TemplateChanges';
 import { Tip } from './Tip';
 import { pct } from './BatchProgress';
+import { Button } from '@/components/ui';
 
 /** P4: the four stages of an upload, shown above the dialog body (file, check, review, in the flow). */
 function UploadSteps({ step }: { step: 1 | 2 | 3 }) {
@@ -126,13 +127,13 @@ export function TemplateUploadDialog({ open, onClose, templateId, templateName, 
                     ? <Link className="mt-1 inline-block font-semibold underline" data-testid="template-upload-open-running" to={`/templates/batches/${error.uploadId}`} onClick={close}>{t('tpl.open_running')}</Link>
                     : <p className="mt-1 text-xs">{t('tpl.rejection_logged')}</p>}
                   {error.reason === 'outdated_version' && (
-                    <button type="button" className="btn mt-2 px-2 py-1 text-xs" data-testid="template-upload-download-current" onClick={() => void downloadTemplate(templateId)}>{t('tpl.download_current')}</button>
+                    <Button className="mt-2 px-2 py-1 text-xs" data-testid="template-upload-download-current" onClick={() => void downloadTemplate(templateId)}>{t('tpl.download_current')}</Button>
                   )}
                 </div>
               )}
               <div className="flex justify-end gap-2">
-                <button className="btn" onClick={close}>{t('common.cancel')}</button>
-                <button className="btn btn-primary" data-testid="template-upload-submit" disabled={!file || upload.isPending || (!!offer && !historicalReady(hist))} onClick={send}><FileUp size={16} />{t('tpl.upload')}</button>
+                <Button onClick={close}>{t('common.cancel')}</Button>
+                <Button priority="primary" data-testid="template-upload-submit" disabled={!file || upload.isPending || (!!offer && !historicalReady(hist))} onClick={send}><FileUp size={16} />{t('tpl.upload')}</Button>
               </div>
             </>
           )}
@@ -141,7 +142,7 @@ export function TemplateUploadDialog({ open, onClose, templateId, templateName, 
               {(result.counts.error ?? 0) > 0 && <CheckSummary batch={result} busy={reportBusy} onReport={() => { setReportBusy(true); downloadErrorReport(result.id).catch(() => undefined).finally(() => setReportBusy(false)); }} />}
               <UploadResult result={result} onOpen={() => { reset(); onClose(); }} />
               <div className="flex justify-end gap-2">
-                <button className="btn btn-primary" data-testid="template-upload-open" onClick={() => { const b = result; reset(); onDone(b); }}>{t('tpl.open_first')}</button>
+                <Button priority="primary" data-testid="template-upload-open" onClick={() => { const b = result; reset(); onDone(b); }}>{t('tpl.open_first')}</Button>
               </div>
             </div>
           )}
@@ -165,7 +166,7 @@ function CheckSummary({ batch: b, busy, onReport }: { batch: UploadedBatch; busy
       </div>
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs">{segs.map((x) => <li key={x.key} className="flex items-center gap-1"><i aria-hidden className={`inline-block h-2.5 w-2.5 rounded-sm ${x.tone}`} />{x.label} {x.n} ({pct(x.n, total)}%)</li>)}</ul>
       <p className="text-xs text-mute">{t('tpl.up_report_note')}</p>
-      <Tip text={t('batchReview.report_hint')}><button type="button" className="btn" data-testid="template-upload-error-report" disabled={busy} aria-label={t('batchReview.report')} onClick={onReport}><Download size={16} aria-hidden />{t('batchReview.report')}</button></Tip>
+      <Tip text={t('batchReview.report_hint')}><Button data-testid="template-upload-error-report" disabled={busy} aria-label={t('batchReview.report')} onClick={onReport}><Download size={16} aria-hidden />{t('batchReview.report')}</Button></Tip>
     </div>
   );
 }

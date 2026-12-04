@@ -8,6 +8,7 @@ import type { Comment, UserPickerItem } from '@/api/types';
 import { slashOptions, splitLinks, splitQuote } from '@/lib/commentRich';
 import { insertMention, mentionQuery, mentionTokens, splitMentions } from '@/lib/x';
 import { DictateButton } from './DictateButton';
+import { Button } from '@/components/ui';
 
 /** The text of a comment with each `@1234` token shown as a chip. */
 export function CommentBody({ text }: { text: string }) {
@@ -52,7 +53,7 @@ export function MentionBox({ onSend, pending, label, suffix = '' }: { onSend: (b
           onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape' && options.length) { e.stopPropagation(); setText((x) => x.replace(/@[^\s@()]*$/, '')); } }} />
         {/* Item 14 widened: voice capture on the comment box of every record screen (tasks and register records share this box). Renders nothing without speech recognition. */}
         <DictateButton testid="comment-dictate" onText={(said) => setText((cur) => (cur.trim() ? `${cur.trim()} ${said}` : said))} />
-        <button className="btn" data-testid={`comment-send${suffix}`} disabled={!text.trim() || pending} onClick={send}>{t('drawer.send')}</button>
+        <Button data-testid={`comment-send${suffix}`} disabled={!text.trim() || pending} onClick={send}>{t('drawer.send')}</Button>
       </div>
       {slash.length > 0 && (
         <ul role="listbox" aria-label={t('slash.title')} data-testid="slash-list" className="card absolute inset-x-0 z-10 mt-1 p-1">

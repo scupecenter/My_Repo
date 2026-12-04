@@ -285,23 +285,19 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
         </h2>
         {draft && (
           <>
-            <button
-              className="btn"
-              data-testid="sla-save"
+            <Button data-testid="sla-save"
               disabled={!dirty || localBad || save.isPending}
               onClick={() => setDlg("save")}
-            >
+           >
               {t("common.save")}
-            </button>
-            <button
-              className="btn"
-              data-testid="sla-preview"
+            </Button>
+            <Button data-testid="sla-preview"
               disabled={dirty}
               title={dirty ? t("slaSet.save_first") : undefined}
               onClick={() => setDlg("preview")}
-            >
+           >
               {t("slaSet.preview")}
-            </button>
+            </Button>
             <Button
               priority="accent"
               data-testid="sla-publish"
@@ -551,9 +547,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                                 }
                               />
                               {draft && (
-                                <button
-                                  className="btn"
-                                  aria-label={t("common.remove")}
+                                <Button aria-label={t("common.remove")}
                                   data-testid={`sla-ovr-remove-${r.task_code}-${j}`}
                                   onClick={() =>
                                     upd(r, {
@@ -562,9 +556,9 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                                       ),
                                     })
                                   }
-                                >
+                               >
                                   <Trash2 size={14} />
-                                </button>
+                                </Button>
                               )}
                               {oBad && (
                                 <span
@@ -590,8 +584,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                         })}
                       </ul>
                       {draft && (
-                        <button
-                          className="btn mt-1"
+                        <Button className="mt-1"
                           data-testid={`sla-ovr-add-${r.task_code}`}
                           onClick={() =>
                             upd(r, {
@@ -605,10 +598,10 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                               ],
                             })
                           }
-                        >
+                       >
                           <Plus size={14} />
                           {t("slaSet.add_override")}
-                        </button>
+                        </Button>
                       )}
                     </td>
                   </tr>
@@ -678,13 +671,11 @@ export function SlaRules() {
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="me-auto font-bold">{t("slaSet.title")}</h2>
           {draft ? (
-            <button
-              className="btn"
-              data-testid="sla-open-draft"
+            <Button data-testid="sla-open-draft"
               onClick={() => setSel(draft.id)}
-            >
+           >
               {t("slaSet.open_draft")}
-            </button>
+            </Button>
           ) : (
             <Button
               priority="accent"
@@ -750,13 +741,11 @@ export function SlaRules() {
                       : t("slaSet.not_applied")}
                 </td>
                 <td className="p-2 text-end">
-                  <button
-                    className="btn"
-                    data-testid={`sla-view-${s.version}`}
+                  <Button data-testid={`sla-view-${s.version}`}
                     onClick={() => setSel(s.id)}
-                  >
+                 >
                     {t("slaSet.view")}
-                  </button>
+                  </Button>
                 </td>
               </tr>
             ))}

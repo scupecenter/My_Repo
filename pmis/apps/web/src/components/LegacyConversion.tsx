@@ -7,6 +7,7 @@ import { FormDialog } from './FormDialog';
 import { CellUser } from './RegisterFieldTypes';
 import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
+import { Button } from '@/components/ui';
 
 /**
  * Q111 (contract 0.12.5): a meeting saved with the old free text shows it read-only with a "Convert" action. The proposal (people and sites matched, one
@@ -33,7 +34,7 @@ export function LegacyConversion({ record, canEdit }: { record: RegisterRecord; 
     <section className="rounded-md border border-line p-3 text-sm" data-testid="reg-legacy" aria-label={t('legacy.title')}>
       <div className="font-semibold">{t('legacy.title')}</div>
       <p className="text-mute">{converted ? t('legacy.converted', { date: d.legacy_converted_at as string }) : t('legacy.note')}</p>
-      {!converted && canEdit && <button type="button" className="btn mt-2" data-testid="reg-legacy-open" onClick={() => setOpen(true)}>{t('legacy.convert')}</button>}
+      {!converted && canEdit && <Button className="mt-2" data-testid="reg-legacy-open" onClick={() => setOpen(true)}>{t('legacy.convert')}</Button>}
       {open && (
         <FormDialog open wide testid="reg-legacy-dialog" title={t('legacy.title')} busy={apply.isPending} disabled={!p || (p.action_items.length > 0 && (!owner || !due))}
           error={apply.isError ? registerErrorMessage(t, apply.error) : null} onClose={() => setOpen(false)}

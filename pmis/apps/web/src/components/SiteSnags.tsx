@@ -14,6 +14,7 @@ import { RejectDialog } from './RejectDialog';
 import { useTablePrefs } from './TableKit';
 import { displayAttrs, ExportCsvButton, SearchBox, TableCount, TableToolbar } from './TableStandard';
 import { useToast } from './Toast';
+import { Button } from '@/components/ui';
 
 const STATE_TONE: Record<string, string> = { open: 'bg-lateBg text-lateInk', fix_submitted: 'bg-openBg text-openInk', in_review: 'bg-waitBg text-waitInk', closed: 'bg-doneBg text-doneInk', cancelled: 'bg-lockBg text-lockInk' };
 const MB = 1024 * 1024;
@@ -100,13 +101,13 @@ function SnagCard({ snag, siteId }: { snag: Snag; siteId: string }) {
             {p.status === 'pending_evidence' && <span className="chip bg-waitBg text-waitInk" data-testid={`snag-photo-pending-${p.id}`}>{t('snags.pending_evidence')}</span>}
             {p.status === 'pending_evidence' && can('decide_evidence') && (
               <>
-                <button type="button" className="btn px-1 py-0.5 text-xs" data-testid={`snag-evidence-accept-${p.id}`} disabled={busy} onClick={() => setDeciding({ photoId: p.id, decision: 'accept' })}>{t('snags.evidence_accept')}</button>
-                <button type="button" className="btn btn-danger px-1 py-0.5 text-xs" data-testid={`snag-evidence-reject-${p.id}`} disabled={busy} onClick={() => setDeciding({ photoId: p.id, decision: 'reject' })}>{t('snags.evidence_reject')}</button>
+                <Button className="px-1 py-0.5 text-xs" data-testid={`snag-evidence-accept-${p.id}`} disabled={busy} onClick={() => setDeciding({ photoId: p.id, decision: 'accept' })}>{t('snags.evidence_accept')}</Button>
+                <Button className="px-1 py-0.5 text-xs" priority="danger" data-testid={`snag-evidence-reject-${p.id}`} disabled={busy} onClick={() => setDeciding({ photoId: p.id, decision: 'reject' })}>{t('snags.evidence_reject')}</Button>
               </>
             )}
             {can('upload') && p.status !== 'rejected' && (
-              <button type="button" className="btn ms-auto px-1 py-0.5 text-xs" aria-label={t('docs.withdraw')} data-testid={`snag-photo-withdraw-${p.id}`} disabled={busy}
-                onClick={() => del.mutate({ snag, photoId: p.id }, { onError: (e) => toast(snagError(t, e), 'err') })}><Trash2 size={12} /></button>
+              <Button className="ms-auto px-1 py-0.5 text-xs" aria-label={t('docs.withdraw')} data-testid={`snag-photo-withdraw-${p.id}`} disabled={busy}
+                onClick={() => del.mutate({ snag, photoId: p.id }, { onError: (e) => toast(snagError(t, e), 'err') })}><Trash2 size={12} /></Button>
             )}
           </li>
         ))}
@@ -123,10 +124,10 @@ function SnagCard({ snag, siteId }: { snag: Snag; siteId: string }) {
             <FileUp size={14} />{t('snags.add_photo')}
             <input type="file" className="sr-only" accept={accept} data-testid={`snag-input-${snag.id}`} onChange={(e) => { const f = e.target.files?.[0]; if (f) send(f); e.target.value = ''; }} />
           </label>
-          <button type="button" className="btn text-sm" onClick={() => camRef.current?.click()}><Camera size={14} />{t('docs.camera')}</button>
+          <Button className="text-sm" onClick={() => camRef.current?.click()}><Camera size={14} />{t('docs.camera')}</Button>
           <input ref={camRef} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-hidden="true"
             onChange={(e) => { const f = e.target.files?.[0]; if (f) send(f); e.target.value = ''; }} />
-          <button type="button" className="btn text-sm" data-testid={`snag-annotate-open-${snag.id}`} title={t('capture.annotate_title')} onClick={() => annRef.current?.click()}><Pencil size={14} />{t('capture.annotate')}</button>
+          <Button className="text-sm" data-testid={`snag-annotate-open-${snag.id}`} title={t('capture.annotate_title')} onClick={() => annRef.current?.click()}><Pencil size={14} />{t('capture.annotate')}</Button>
           <input ref={annRef} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-hidden="true" data-testid={`snag-annotate-input-${snag.id}`}
             onChange={(e) => { const f = e.target.files?.[0]; if (f && f.type.startsWith('image/')) setAnnotate(f); e.target.value = ''; }} />
           <RecordVideo formats={rules.formats ?? []} testid={`snag-video-${snag.id}`} onFile={send} />
@@ -202,8 +203,8 @@ function RaiseForm({ siteId, onDone }: { siteId: string; onDone: () => void }) {
         <textarea className="input mt-1 min-h-14" data-testid="snag-raise-description" value={description} maxLength={2000} onChange={(e) => setDescription(e.target.value)} />
       </label>
       <div className="flex justify-end gap-2">
-        <button type="button" className="btn" onClick={onDone}>{t('common.cancel')}</button>
-        <button type="submit" className="btn btn-primary" data-testid="snag-raise-send" disabled={raise.isPending || title.trim().length < 3 || !tid || !severity}>{t('snags.raise')}</button>
+        <Button onClick={onDone}>{t('common.cancel')}</Button>
+        <Button type="submit" priority="primary" data-testid="snag-raise-send" disabled={raise.isPending || title.trim().length < 3 || !tid || !severity}>{t('snags.raise')}</Button>
       </div>
     </form>
   );

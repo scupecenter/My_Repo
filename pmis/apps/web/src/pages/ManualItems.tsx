@@ -9,6 +9,7 @@ import { ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { tripoliToday } from '@/lib/today';
 import { DateInput } from '@/components/DateInput';
+import { Button } from '@/components/ui';
 
 /**
  * The form of one new value (Q118): a percentage, an effective date (today or earlier), a reason and its source (Q176). A date before the current
@@ -45,8 +46,8 @@ function AddValue({ item, onDone, openFrom, canCorrect }: { item: ManualItem; on
         <input className="input" data-testid="manual-source" value={source} minLength={2} maxLength={500} placeholder={t('manual.source_hint')} onChange={(e) => setSource(e.target.value)} required />
       </label>
       <div className="flex items-end gap-2">
-        <button type="submit" className="btn btn-primary" data-testid="manual-save" disabled={!ok || add.isPending}>{t('manual.save')}</button>
-        <button type="button" className="btn" onClick={onDone}>{t('manual.cancel')}</button>
+        <Button type="submit" priority="primary" data-testid="manual-save" disabled={!ok || add.isPending}>{t('manual.save')}</Button>
+        <Button onClick={onDone}>{t('manual.cancel')}</Button>
       </div>
       {openFrom && <p className="text-xs text-mute sm:col-span-5" data-testid="manual-closed-month">{t('manual.closed_month', { date: openFrom })}</p>}
       {add.isError && <p role="alert" className="text-sm text-lateInk sm:col-span-5" data-testid="manual-error">{errText(add.error, t)}</p>}
@@ -92,10 +93,10 @@ function SetPlan({ item, onDone }: { item: ManualItem; onDone: () => void }) {
             <li key={i} className="flex flex-wrap items-end gap-2">
               <label className="text-sm">{t('manual.point_date')}<DateInput className="input mono" data-testid={`plan-point-date-${i}`} value={x.date} onChange={(e) => setPoints((ps) => ps.map((y, j) => (j === i ? { ...y, date: e.target.value } : y)))} /></label>
               <label className="text-sm">{t('manual.point_pct')}<input type="number" min={0} max={100} step="0.001" className="input mono w-28" data-testid={`plan-point-pct-${i}`} value={x.pct} onChange={(e) => setPoints((ps) => ps.map((y, j) => (j === i ? { ...y, pct: e.target.value } : y)))} /></label>
-              {points.length > 1 && <button type="button" className="btn px-2" aria-label={t('manual.remove_point')} onClick={() => setPoints((ps) => ps.filter((_, j) => j !== i))}>×</button>}
+              {points.length > 1 && <Button className="px-2" aria-label={t('manual.remove_point')} onClick={() => setPoints((ps) => ps.filter((_, j) => j !== i))}>×</Button>}
             </li>
           ))}
-          <li><button type="button" className="btn px-2 text-xs" data-testid="plan-add-point" disabled={points.length >= 120} onClick={() => setPoints((ps) => [...ps, { date: '', pct: '' }])}><Plus size={14} />{t('manual.add_point')}</button></li>
+          <li><Button className="px-2 text-xs" data-testid="plan-add-point" disabled={points.length>= 120} onClick={() => setPoints((ps) => [...ps, { date: '', pct: '' }])}><Plus size={14} />{t('manual.add_point')}</Button></li>
         </ol>
       )}
       <p className="text-xs text-mute">{t('manual.plan_hint')}</p>
@@ -104,8 +105,8 @@ function SetPlan({ item, onDone }: { item: ManualItem; onDone: () => void }) {
         <label className="text-sm">{t('manual.source')}<input className="input" data-testid="plan-source" value={source} minLength={2} maxLength={500} onChange={(e) => setSource(e.target.value)} required /></label>
       </div>
       <div className="flex gap-2">
-        <button type="submit" className="btn btn-primary" data-testid="plan-save" disabled={!ok || save.isPending}>{t('manual.plan_save')}</button>
-        <button type="button" className="btn" onClick={onDone}>{t('manual.cancel')}</button>
+        <Button type="submit" priority="primary" data-testid="plan-save" disabled={!ok || save.isPending}>{t('manual.plan_save')}</Button>
+        <Button onClick={onDone}>{t('manual.cancel')}</Button>
       </div>
       {save.isError && <p role="alert" className="text-sm text-lateInk" data-testid="plan-error">{errText(save.error, t)}</p>}
     </form>

@@ -4,6 +4,7 @@ import { relatedPage, useRelatedRecords } from '@/api/p4c';
 import { useRegisterLinkCatalogue } from '@/api/registerLinks';
 import { useState } from 'react';
 import type { components } from '@/api/schema';
+import { Button } from '@/components/ui';
 
 type Group = components['schemas']['RelatedRecordGroup'];
 type Item = Group['items'][number];
@@ -50,7 +51,7 @@ export function RelatedRecords({ registerKey, entityId, siteId, siteCode }: { re
                 </li>
               ))}
             </ul>
-            {left > 0 && <button type="button" className="btn ms-3 mt-1 min-h-8 text-xs" disabled={busy === gk} data-testid={`reg-related-more-${g.direction}-${g.register_key}`} onClick={() => void load(g, gk)}>{t('related.show_more', { count: left })}</button>}
+            {left > 0 && <Button className="ms-3 mt-1 min-h-8 text-xs" disabled={busy === gk} data-testid={`reg-related-more-${g.direction}-${g.register_key}`} onClick={() => void load(g, gk)}>{t('related.show_more', { count: left })}</Button>}
           </li>
           );
         })}

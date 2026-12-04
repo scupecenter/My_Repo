@@ -4,6 +4,7 @@ import { ApiError } from '@/api/client';
 import { useCompanyScoreHistory, useCompanyScoreMonth, useFreezeCompanyScore } from '@/api/companyScore';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { Button } from '@/components/ui';
 
 const ARROW = { up: '▲', down: '▼', flat: '■', none: '' } as const;
 
@@ -64,7 +65,7 @@ export function FreezeMonth() {
   const ok = /^20\d\d-(0[1-9]|1[0-2])$/.test(period);
   return (
     <div className="space-y-2" data-testid="score-freeze">
-      <button className="btn" data-testid="score-freeze-open" onClick={() => setOpen(true)}>{t('companyScore.freeze')}</button>
+      <Button data-testid="score-freeze-open" onClick={() => setOpen(true)}>{t('companyScore.freeze')}</Button>
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="score-freeze-dialog" title={t('companyScore.freeze')} busy={set.isPending} disabled={!ok}
           error={set.isError ? errText(set.error instanceof ApiError ? set.error : null, t) : null}

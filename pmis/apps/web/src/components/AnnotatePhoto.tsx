@@ -1,6 +1,7 @@
 import { Circle, MoveUpRight, Trash2, Undo2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Button } from '@/components/ui';
 
 /**
  * Draw arrows and circles on a photo before it uploads (item 14 of the 2026-11-27 batch). The marks burn into a PNG copy; the original
@@ -98,15 +99,15 @@ export function AnnotatePhoto({ file, onUse, onCancel, testid }: { file: File; o
         <b className="me-auto">{t('capture.annotate_title')}</b>
         <button type="button" className={`btn text-sm ${tool === 'arrow' ? 'btn-accent' : ''}`} data-testid={`${testid}-arrow`} onClick={() => setTool('arrow')}><MoveUpRight size={14} />{t('capture.arrow')}</button>
         <button type="button" className={`btn text-sm ${tool === 'circle' ? 'btn-accent' : ''}`} data-testid={`${testid}-circle`} onClick={() => setTool('circle')}><Circle size={14} />{t('capture.circle')}</button>
-        <button type="button" className="btn text-sm" data-testid={`${testid}-undo`} disabled={!shapes.length} onClick={() => setShapes((ss) => ss.slice(0, -1))}><Undo2 size={14} />{t('capture.undo')}</button>
-        <button type="button" className="btn text-sm" data-testid={`${testid}-clear`} disabled={!shapes.length} onClick={() => setShapes([])}><Trash2 size={14} />{t('capture.clear')}</button>
+        <Button className="text-sm" data-testid={`${testid}-undo`} disabled={!shapes.length} onClick={() => setShapes((ss) => ss.slice(0, -1))}><Undo2 size={14} />{t('capture.undo')}</Button>
+        <Button className="text-sm" data-testid={`${testid}-clear`} disabled={!shapes.length} onClick={() => setShapes([])}><Trash2 size={14} />{t('capture.clear')}</Button>
       </div>
       <canvas ref={canvasRef} className="mx-auto block max-w-full cursor-crosshair rounded border border-line" data-testid={`${testid}-canvas`}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { start.current = null; setDraft(null); }} />
       <div className="flex justify-end gap-2">
-        <button type="button" className="btn" data-testid={`${testid}-cancel`} onClick={onCancel}>{t('common.cancel')}</button>
-        <button type="button" className="btn" data-testid={`${testid}-asis`} onClick={() => onUse(file)}>{t('capture.use_asis')}</button>
-        <button type="button" className="btn btn-primary" data-testid={`${testid}-use`} disabled={!ready} onClick={use_}>{t('capture.use_annotated')}</button>
+        <Button data-testid={`${testid}-cancel`} onClick={onCancel}>{t('common.cancel')}</Button>
+        <Button data-testid={`${testid}-asis`} onClick={() => onUse(file)}>{t('capture.use_asis')}</Button>
+        <Button priority="primary" data-testid={`${testid}-use`} disabled={!ready} onClick={use_}>{t('capture.use_annotated')}</Button>
       </div>
     </div>
   );

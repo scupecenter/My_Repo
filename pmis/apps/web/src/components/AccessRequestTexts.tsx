@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useAccessRequestTexts, useSaveAccessRequestTexts } from '@/api/admin';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { Button } from '@/components/ui';
 
 const KEYS = ['title', 'body', 'granted', 'declined'] as const;
 
@@ -21,7 +22,7 @@ export function AccessRequestTexts() {
     <section className="card space-y-2 p-4" data-testid="access-texts">
       <h2 className="font-bold">{t('accessReq.texts_title')}</h2>
       <p className="text-sm text-mute">{t('accessReq.texts_note')}</p>
-      <button type="button" className="btn" data-testid="access-texts-edit" onClick={start}>{t('accessReq.texts_edit')}</button>
+      <Button data-testid="access-texts-edit" onClick={start}>{t('accessReq.texts_edit')}</Button>
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="access-texts-dialog" title={t('accessReq.texts_title')} busy={save.isPending}
           error={save.isError ? errText(save.error, t) : null}

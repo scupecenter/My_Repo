@@ -7,6 +7,7 @@ import { AuthBackgroundImages } from './AuthBackgroundImages';
 import { FrozenGate } from './FrozenNotice';
 import { LoginLogo } from './PublicLogo';
 import { applyLocale, applyTheme, currentLocale, currentTheme } from '@/i18n';
+import { Button } from '@/components/ui';
 
 /** The language and theme switches of the signed-out pages (same keys and functions as the signed-in shell). */
 export function AuthToolbar() {
@@ -18,14 +19,14 @@ export function AuthToolbar() {
   const showLang = cfg?.show_language_switch ?? true, showTheme = cfg?.show_theme_switch ?? true;
   return (
     <div className="flex items-center gap-2">
-      {showLang && <button type="button" className="btn gap-1" data-testid="auth-lang" onClick={() => applyLocale(lang === 'ar' ? 'en' : 'ar')} aria-label={`${t('auth.switch_lang')}: ${lang === 'ar' ? 'English' : 'العربية'}`}>
+      {showLang && <Button className="gap-1" data-testid="auth-lang" onClick={() => applyLocale(lang === 'ar' ? 'en' : 'ar')} aria-label={`${t('auth.switch_lang')}: ${lang === 'ar' ? 'English' : 'العربية'}`}>
         <Languages size={16} aria-hidden /> {lang === 'ar' ? 'English' : 'العربية'}
-      </button>}
-      {showTheme && <button type="button" className="btn gap-1" data-testid="auth-theme" aria-pressed={theme === 'dark'} aria-label={`${t('auth.switch_theme')}: ${theme === 'dark' ? t('auth.light') : t('auth.dark')}`}
+      </Button>}
+      {showTheme && <Button className="gap-1" data-testid="auth-theme" aria-pressed={theme === 'dark'} aria-label={`${t('auth.switch_theme')}: ${theme === 'dark' ? t('auth.light') : t('auth.dark')}`}
         onClick={() => { const n = theme === 'dark' ? 'light' : 'dark'; applyTheme(n); setTheme(n); }}>
         {theme === 'dark' ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />}
         <span className="hidden sm:inline">{theme === 'dark' ? t('auth.light') : t('auth.dark')}</span>
-      </button>}
+      </Button>}
     </div>
   );
 }

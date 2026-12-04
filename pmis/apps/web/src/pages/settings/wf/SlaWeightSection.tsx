@@ -3,6 +3,7 @@ import { Switch } from '@/components/ui/Switch';
 import { useTranslation } from 'react-i18next';
 import { useRemoveSlaRule, useSaveSlaRule, useSetEstimate, useSetWeight, type SlaRuleInput, type WeightTotal } from '../../../api/workflowEditor';
 import { groupWarnings, type WeightState } from './slaWeightModel';
+import { Button } from '@/components/ui';
 
 type Props = {
   version: number; etag: number; code: string; canEdit: boolean; why?: string | null;
@@ -51,9 +52,9 @@ export function SlaWeightSection(p: Props) {
         <div className="flex items-center gap-2"><Switch data-testid="wfe-sla-pause" disabled={disabled} checked={sla.pause_on_client_wait} onChange={(e) => setSla({ ...sla, pause_on_client_wait: e.target.checked })} label={t('wfe.sla_section.pause')} /></div>
       </div>
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="btn" data-testid="wfe-sla-save" disabled={disabled || !valid || sla.min_working_days > sla.max_working_days}
-          onClick={() => saveSla.mutate({ code: p.code, ...sla, breach_owner_role: clean(sla.breach_owner_role), escalation_role: clean(sla.escalation_role), reason: reason.trim() })}>{t('wfe.sla_section.save_sla')}</button>
-        {p.sla?.rule_id && <button type="button" className="btn" data-testid="wfe-sla-remove" disabled={disabled || !valid} onClick={() => removeSla.mutate({ code: p.code, rule: p.sla!.rule_id!, reason: reason.trim() })}>{t('wfe.sla_section.remove_sla')}</button>}
+        <Button data-testid="wfe-sla-save" disabled={disabled || !valid || sla.min_working_days> sla.max_working_days}
+          onClick={() => saveSla.mutate({ code: p.code, ...sla, breach_owner_role: clean(sla.breach_owner_role), escalation_role: clean(sla.escalation_role), reason: reason.trim() })}>{t('wfe.sla_section.save_sla')}</Button>
+        {p.sla?.rule_id && <Button data-testid="wfe-sla-remove" disabled={disabled || !valid} onClick={() => removeSla.mutate({ code: p.code, rule: p.sla!.rule_id!, reason: reason.trim() })}>{t('wfe.sla_section.remove_sla')}</Button>}
       </div>
       <p className="text-sm font-semibold pt-2">{t('wfe.sla_section.weight_title')}</p>
       <div className="grid grid-cols-2 gap-2 text-sm">
@@ -65,8 +66,8 @@ export function SlaWeightSection(p: Props) {
       {p.estimate?.suggested != null && <p className="text-xs text-muted" data-testid="wfe-weight-suggested">{t('wfe.sla_section.suggested_weight', { value: p.estimate.suggested })}</p>}
       <div className="flex flex-wrap items-end gap-2">
         <label className="flex-1 text-sm">{t('wfe.sla_section.reason')}<input className="input w-full" data-testid="wfe-sla-reason" disabled={disabled} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
-        <button type="button" className="btn" data-testid="wfe-weight-save" disabled={disabled || !valid || (w.counts && (!w.group || w.value < 0 || w.value > 100))}
-          onClick={() => setWeight.mutate({ code: p.code, counts_in_weight: w.counts, weight_value: w.counts ? w.value : 0, weight_group: w.counts ? clean(w.group) : null, reason: reason.trim() })}>{t('wfe.sla_section.save_weight')}</button>
+        <Button data-testid="wfe-weight-save" disabled={disabled || !valid || (w.counts && (!w.group || w.value < 0 || w.value> 100))}
+          onClick={() => setWeight.mutate({ code: p.code, counts_in_weight: w.counts, weight_value: w.counts ? w.value : 0, weight_group: w.counts ? clean(w.group) : null, reason: reason.trim() })}>{t('wfe.sla_section.save_weight')}</Button>
       </div>
       <p className="text-sm font-semibold pt-2">{t('wfe.sla_section.estimate_title')}</p>
       <div className="grid grid-cols-2 gap-2 text-sm">
@@ -74,8 +75,8 @@ export function SlaWeightSection(p: Props) {
         <label>{t('wfe.sla_section.planned_duration')}<input className="input" dir="ltr" type="number" min={1} data-testid="wfe-est-duration" disabled={disabled} value={est.duration ?? ''} onChange={(e) => setEst({ ...est, duration: e.target.value === '' ? null : Number(e.target.value) })} /></label>
       </div>
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="btn" data-testid="wfe-estimate-save" disabled={disabled || !valid || (est.duration != null && est.duration < 1) || (est.man_days != null && est.man_days < 0)}
-          onClick={() => setEstimate.mutate({ code: p.code, est_man_days: est.man_days, planned_duration_days: est.duration, reason: reason.trim() })}>{t('wfe.sla_section.save_estimate')}</button>
+        <Button data-testid="wfe-estimate-save" disabled={disabled || !valid || (est.duration != null && est.duration < 1) || (est.man_days != null && est.man_days < 0)}
+          onClick={() => setEstimate.mutate({ code: p.code, est_man_days: est.man_days, planned_duration_days: est.duration, reason: reason.trim() })}>{t('wfe.sla_section.save_estimate')}</Button>
       </div>
     </div>
   );

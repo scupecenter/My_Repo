@@ -22,6 +22,7 @@ import {
 import { Check, ChoiceList } from "./ChoiceList";
 import { FormDialog } from "./FormDialog";
 import { DateInput } from '@/components/DateInput';
+import { Button } from '@/components/ui';
 
 /**
  * The unified filter (owner request 2026-11-22): ONE "+ Filter" button opens one dropdown (Radix Popover) with a search box and the fields grouped
@@ -111,26 +112,22 @@ function ApplyBar({
   return (
     <div className="flex items-center justify-between gap-2 pt-2">
       {onRemove ? (
-        <button
-          type="button"
-          className="btn min-h-11"
+        <Button className="min-h-11"
           data-testid="filter-value-remove"
           onClick={onRemove}
-        >
+       >
           {t("filters.remove")}
-        </button>
+        </Button>
       ) : (
         <span />
       )}
-      <button
-        type="button"
-        className="btn btn-primary min-h-11"
+      <Button className="min-h-11" priority="primary"
         data-testid="filter-apply"
         disabled={disabled}
         onClick={onApply}
-      >
+     >
         {t("filters.apply")}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -282,17 +279,15 @@ function FieldEditor({
         />
         {cond && (
           <div className="pt-2">
-            <button
-              type="button"
-              className="btn min-h-11"
+            <Button className="min-h-11"
               data-testid="filter-value-remove"
               onClick={() => {
                 apply(null);
                 done();
               }}
-            >
+           >
               {t("filters.remove")}
-            </button>
+            </Button>
           </div>
         )}
       </div>
@@ -321,17 +316,15 @@ function FieldEditor({
         ))}
         {cond && (
           <div className="pt-2">
-            <button
-              type="button"
-              className="btn min-h-11"
+            <Button className="min-h-11"
               data-testid="filter-value-remove"
               onClick={() => {
                 apply(null);
                 done();
               }}
-            >
+           >
               {t("filters.remove")}
-            </button>
+            </Button>
           </div>
         )}
       </div>
@@ -843,13 +836,11 @@ export function UnifiedFilter({
       <Popover.Root open={open} onOpenChange={(o) => (o ? setOpen(true) : close())}>
           <span className="inline-flex">
             <Popover.Trigger asChild>
-              <button
-                type="button"
-                className="btn min-h-11"
+              <Button className="min-h-11"
                 data-testid="filter-add"
                 aria-haspopup="dialog"
                 aria-label={t("filters.add_aria")}
-              >
+             >
                 <Plus size={14} aria-hidden /> {t("filters.add")}
                 {nCond ? (
                   <span
@@ -859,7 +850,7 @@ export function UnifiedFilter({
                     {nCond}
                   </span>
                 ) : null}
-              </button>
+              </Button>
             </Popover.Trigger>
           </span>
         <Popover.Portal>
@@ -969,15 +960,13 @@ export function UnifiedFilter({
                   )}
                 </div>
                 <div className="border-t border-line pt-2">
-                  <button
-                    type="button"
-                    className="btn min-h-11 w-full justify-start border-transparent"
+                  <Button className="min-h-11 w-full justify-start border-transparent"
                     data-testid="filter-advanced"
                     onClick={openAdvanced}
-                  >
+                 >
                     <SlidersHorizontal size={14} aria-hidden />{" "}
                     {t("filters.advanced")}
-                  </button>
+                  </Button>
                 </div>
               </>
             ) : (
@@ -986,19 +975,17 @@ export function UnifiedFilter({
                 data-testid="filter-editor"
               >
                 <div className="mb-2 flex items-center gap-2">
-                  <button
-                    type="button"
-                    className="btn min-h-11 px-3"
+                  <Button className="min-h-11 px-3"
                     aria-label={t("filters.back")}
                     data-testid="filter-back"
                     onClick={() => setStep(null)}
-                  >
+                 >
                     <ArrowLeft
                       size={14}
                       aria-hidden
                       className="rtl:rotate-180"
                     />
-                  </button>
+                  </Button>
                   <h3
                     className="min-w-0 flex-1 truncate font-semibold"
                     data-testid="filter-editor-title"
@@ -1065,14 +1052,12 @@ export function UnifiedFilter({
             </li>
           ))}
           <li>
-            <button
-              type="button"
-              className="btn min-h-11 px-2 text-xs"
+            <Button className="min-h-11 px-2 text-xs"
               data-testid="filter-clear-all"
               onClick={clearAll}
-            >
+           >
               {t("filters.clear_all")}
-            </button>
+            </Button>
           </li>
         </ul>
       )}
@@ -1095,14 +1080,12 @@ export function UnifiedFilter({
           <FilterTreeEditor tree={adv} fields={fields} screen={screen} onChange={setAdv} />
         )}
         {!!adv?.items.length && (
-          <button
-            type="button"
-            className="btn text-xs"
+          <Button className="text-xs"
             data-testid="filter-clear"
             onClick={() => setAdv({ op: "and", items: [] })}
-          >
+         >
             {t("filterBuilder.clear")}
-          </button>
+          </Button>
         )}
       </FormDialog>
     </div>

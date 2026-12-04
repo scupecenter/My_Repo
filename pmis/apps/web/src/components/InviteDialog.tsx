@@ -14,6 +14,7 @@ import { ScopePicker, useModuleOptions } from '@/components/ScopePicker';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/api/auth';
 import { DateInput } from '@/components/DateInput';
+import { Button } from '@/components/ui';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const E164 = /^\+[1-9][0-9]{7,14}$/;
@@ -71,7 +72,7 @@ export function InviteDialog({ onClose }: { onClose: () => void }) {
 
       <div className="space-y-2">
         <div className="flex items-center justify-between"><b className="text-sm">{t('invite.roles')}</b>
-          <button type="button" className="btn" data-testid="invite-add-role" onClick={() => setRows([...rows, blank()])}><Plus size={14} />{t('invite.add_role')}</button></div>
+          <Button data-testid="invite-add-role" onClick={() => setRows([...rows, blank()])}><Plus size={14} />{t('invite.add_role')}</Button></div>
         {!rows.length && <p className="text-sm text-mute" data-testid="invite-no-roles">{t('invite.no_roles')}</p>}
         {rows.map((r, i) => (
           <div key={i} className="card space-y-2 p-3" data-testid={`invite-row-${i}`}>
@@ -89,7 +90,7 @@ export function InviteDialog({ onClose }: { onClose: () => void }) {
               <select className="input mt-1 font-normal" data-testid={`invite-profile-${i}`} value={r.profile} onChange={(e) => upd(i, { profile: e.target.value })}><option value="">{t('assign.role_default')}</option>{(profiles.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.name_en}</option>)}</select></label>
             <ScopePicker id={`invite-regions-${i}`} label={t('assign.regions')} options={(regions.data ?? []).map((r) => regionChoice(r, ar, t))} value={r.reg} onChange={(v) => upd(i, { reg: v })} />
             <ScopePicker id={`invite-modules-${i}`} label={t('assign.modules')} options={modules} value={r.mods} onChange={(v) => upd(i, { mods: v })} />
-            <div className="text-end"><button type="button" className="btn" data-testid={`invite-remove-role-${i}`} onClick={() => setRows(rows.filter((_, j) => j !== i))}><Trash2 size={14} />{t('invite.remove_role')}</button></div>
+            <div className="text-end"><Button data-testid={`invite-remove-role-${i}`} onClick={() => setRows(rows.filter((_, j) => j !== i))}><Trash2 size={14} />{t('invite.remove_role')}</Button></div>
           </div>
         ))}
       </div>

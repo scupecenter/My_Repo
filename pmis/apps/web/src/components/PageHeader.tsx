@@ -8,6 +8,7 @@ import type { ScreenKey } from '@/lib/screenSettings';
 import { ICONS } from '@/lib/icons';
 import { ScreenSettingsLink, useScreenSettings } from './ScreenSettingsLink';
 import { Tip } from './Tip';
+import { Button } from '@/components/ui';
 
 /**
  * "What is this page" bubble (N-116): a small ? beside the page title opens three short lines made from the title: what the page is, how to find
@@ -79,7 +80,7 @@ export function MoreMenu({ items, settings }: { items: MoreItem[]; settings?: Sc
     {settings && <ScreenSettingsLink screen={settings} narrowHidden />}
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Tip text={t('table.more')}>
-        <Popover.Trigger asChild><button type="button" className="btn" data-testid="more-menu" aria-label={t('table.more')}><Ellipsis size={16} /></button></Popover.Trigger>
+        <Popover.Trigger asChild><Button data-testid="more-menu" aria-label={t('table.more')}><Ellipsis size={16} /></Button></Popover.Trigger>
       </Tip>
       <Popover.Portal>
         <Popover.Content align="end" sideOffset={6} role="menu" className={`card z-50 p-1 shadow-lg ${grid ? 'w-[min(22rem,92vw)]' : 'min-w-48'}`} data-testid="more-panel" data-mode={grid ? 'grid' : 'list'}>

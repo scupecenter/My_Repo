@@ -10,6 +10,7 @@ import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
 import { useCreateRecord } from '@/api/registers';
 import { localToday } from '@/lib/dailyPlan';
+import { Button } from '@/components/ui';
 
 export type Member = { user_id: string; member_role: 'supervisor' | 'executor'; is_lead?: boolean };
 
@@ -29,7 +30,7 @@ export function MembersEditor({ value, onChange, disabled, names }: { value: unk
             <option value="supervisor">{t('procAssign.supervisor')}</option><option value="executor">{t('procAssign.executor')}</option>
           </select>
           <div className="flex items-center gap-1 text-sm"><Switch disabled={disabled} checked={!!r.is_lead} onChange={(e) => patch(i, { is_lead: e.target.checked })} label={t('procAssign.lead')} /></div>
-          {!disabled && <button type="button" className="btn px-2 py-0.5 text-xs" onClick={() => onChange(rows.filter((_, j) => j !== i))}>{t('common.remove')}</button>}
+          {!disabled && <Button className="px-2 py-0.5 text-xs" onClick={() => onChange(rows.filter((_, j) => j !== i))}>{t('common.remove')}</Button>}
         </div>
       ))}
       {!rows.length && <p className="text-sm text-mute">{t('procAssign.none')}</p>}
@@ -86,7 +87,7 @@ function ChildAction({ label, testid, children, onGo, busy, error }: { label: st
   return (
     <div className="flex flex-wrap items-end gap-2 rounded-md bg-card2 p-3" data-testid={`${testid}-box`}>
       {children}
-      <button type="button" className="btn" data-testid={testid} disabled={busy} onClick={onGo}>{label}</button>
+      <Button data-testid={testid} disabled={busy} onClick={onGo}>{label}</Button>
       {error && <p role="alert" data-testid={`${testid}-error`} className="w-full text-sm text-lateInk">{error}</p>}
     </div>
   );
@@ -135,8 +136,8 @@ export function AdvanceChildren({ record, onDone }: { record: RegisterRecord; on
   return (
     <div className="space-y-1 rounded-md bg-card2 p-3" data-testid="reg-advance-children">
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="btn" data-testid="reg-advance-new-expense" disabled={create.isPending} onClick={() => go('expense')}>{t('fleet.new_expense')}</button>
-        <button type="button" className="btn" data-testid="reg-advance-new-settlement" disabled={create.isPending} onClick={() => go('settlement')}>{t('fleet.new_settlement')}</button>
+        <Button data-testid="reg-advance-new-expense" disabled={create.isPending} onClick={() => go('expense')}>{t('fleet.new_expense')}</Button>
+        <Button data-testid="reg-advance-new-settlement" disabled={create.isPending} onClick={() => go('settlement')}>{t('fleet.new_settlement')}</Button>
       </div>
       <p className="text-sm text-mute">{t('fleet.child_hint')}</p>
       {create.isError && <p role="alert" data-testid="reg-advance-children-error" className="text-sm text-lateInk">{registerErrorMessage(t, create.error)}</p>}

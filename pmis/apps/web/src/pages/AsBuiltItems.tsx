@@ -11,6 +11,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { isAdmin } from '@/lib/perm';
 import { registerErrorMessage } from '@/lib/registerErrors';
+import { Button } from '@/components/ui';
 
 type Dlg = { mode: 'new' } | { mode: 'edit' | 'off'; item: AsBuiltItem } | null;
 type Form = { code: string; section: 'cw' | 'te'; name_en: string; name_ar: string; unit: string; warehouse_item_code: string };
@@ -73,7 +74,7 @@ export function AsBuiltItems() {
         </select>
         <div className="flex items-center gap-2 text-sm"><Switch data-testid="asb-show-inactive" checked={inactive} onChange={(e) => setInactive(e.target.checked)} label={t('wh.show_inactive')} /></div>
         <Link className="btn ms-auto" to="/registers/as_built">{t('asb.back')}</Link>
-        {admin && <button className="btn btn-primary" data-testid="asb-new" onClick={() => open({ mode: 'new' })}><Plus size={16} />{t('wh.new_item')}</button>}
+        {admin && <Button priority="primary" data-testid="asb-new" onClick={() => open({ mode: 'new' })}><Plus size={16} />{t('wh.new_item')}</Button>}
       </div>
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
@@ -85,8 +86,8 @@ export function AsBuiltItems() {
                 <td className="px-3 py-2">{(i18n.language === 'ar' && x.name_ar) || x.name_en}</td><td className="px-3 py-2">{x.unit}</td><td className="mono px-3 py-2">{x.warehouse_item_code ?? '—'}</td>
                 <td className="px-3 py-2"><span className={`chip ${x.is_active ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{t(x.is_active ? 'wh.active' : 'wh.inactive')}</span></td>
                 <td className="px-3 py-2 text-end">{admin && x.is_active && <>
-                  <button className="btn" data-testid={`asb-edit-${x.code}`} onClick={() => open({ mode: 'edit', item: x })}>{t('wh.edit')}</button>{' '}
-                  <button className="btn" data-testid={`asb-off-${x.code}`} onClick={() => open({ mode: 'off', item: x })}>{t('wh.deactivate')}</button></>}</td>
+                  <Button data-testid={`asb-edit-${x.code}`} onClick={() => open({ mode: 'edit', item: x })}>{t('wh.edit')}</Button>{' '}
+                  <Button data-testid={`asb-off-${x.code}`} onClick={() => open({ mode: 'off', item: x })}>{t('wh.deactivate')}</Button></>}</td>
               </tr>
             ))}
           </tbody>

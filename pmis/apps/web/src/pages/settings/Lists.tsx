@@ -227,15 +227,13 @@ export function Lists() {
                 {t("lists.blocking")}
               </span>
             )}
-            <button
-              type="button"
-              className="btn ms-auto"
+            <Button className="ms-auto"
               data-testid="lists-edit"
               onClick={() => setDlg({ kind: "edit-list", list: cur })}
-            >
+           >
               <Pencil size={14} />
               {t("lists.edit")}
-            </button>
+            </Button>
             {!mirrored(cur) && (
               <Button
                 priority="accent"
@@ -365,30 +363,26 @@ export function Lists() {
                       <span className="inline-flex flex-wrap items-center gap-1">
                         <Switch label={t("lists.active")} data-testid={`lists-row-active-${v.code}`} checked={rowEd.is_active} onChange={(e) => setRowEd({ ...rowEd, is_active: e.target.checked })} />
                         <input className="input w-40" data-testid={`lists-row-reason-${v.code}`} aria-label={t("common.reason")} placeholder={t("common.reason")} value={rowEd.reason} onChange={(e) => setRowEd({ ...rowEd, reason: e.target.value })} />
-                        <button type="button" className="btn btn-primary p-1" data-testid={`lists-row-save-${v.code}`} disabled={!rowEd.label_en.trim() || rowEd.reason.trim().length < 3} onClick={() => void saveRow(v)}>{t("common.save")}</button>
-                        <button type="button" className="btn btn-ghost p-1" data-testid={`lists-row-cancel-${v.code}`} onClick={() => setRowEd(null)}>{t("common.cancel")}</button>
+                        <Button className="p-1" priority="primary" data-testid={`lists-row-save-${v.code}`} disabled={!rowEd.label_en.trim() || rowEd.reason.trim().length < 3} onClick={() => void saveRow(v)}>{t("common.save")}</Button>
+                        <Button className="p-1" priority="ghost" data-testid={`lists-row-cancel-${v.code}`} onClick={() => setRowEd(null)}>{t("common.cancel")}</Button>
                       </span>
                     )}
                     {!mirrored(cur) && rowEd?.id !== v.id && (
                       <>
-                        <button type="button" className="btn btn-ghost p-1" data-testid={`lists-value-quick-${v.code}`} aria-label={t("lists.quick_edit", { code: v.code })} onClick={() => setRowEd({ id: v.id, label_en: v.label_en, label_ar: v.label_ar ?? "", is_active: v.is_active, reason: "" })}><Type size={14} /></button>
-                        <button type="button" className="btn btn-ghost p-1" data-testid={`lists-value-up-${v.code}`} aria-label={t("lists.move_up", { code: v.code })} disabled={cur.values[0]?.id === v.id} onClick={() => void placeValue(v.id, cur.values.findIndex((x) => x.id === v.id) - 1)}><ArrowUp size={14} /></button>
-                        <button type="button" className="btn btn-ghost p-1" data-testid={`lists-value-down-${v.code}`} aria-label={t("lists.move_down", { code: v.code })} disabled={cur.values[cur.values.length - 1]?.id === v.id} onClick={() => void placeValue(v.id, cur.values.findIndex((x) => x.id === v.id) + 1)}><ArrowDown size={14} /></button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost p-1"
+                        <Button className="p-1" priority="ghost" data-testid={`lists-value-quick-${v.code}`} aria-label={t("lists.quick_edit", { code: v.code })} onClick={() => setRowEd({ id: v.id, label_en: v.label_en, label_ar: v.label_ar ?? "", is_active: v.is_active, reason: "" })}><Type size={14} /></Button>
+                        <Button className="p-1" priority="ghost" data-testid={`lists-value-up-${v.code}`} aria-label={t("lists.move_up", { code: v.code })} disabled={cur.values[0]?.id === v.id} onClick={() => void placeValue(v.id, cur.values.findIndex((x) => x.id === v.id) - 1)}><ArrowUp size={14} /></Button>
+                        <Button className="p-1" priority="ghost" data-testid={`lists-value-down-${v.code}`} aria-label={t("lists.move_down", { code: v.code })} disabled={cur.values[cur.values.length - 1]?.id === v.id} onClick={() => void placeValue(v.id, cur.values.findIndex((x) => x.id === v.id) + 1)}><ArrowDown size={14} /></Button>
+                        <Button className="p-1" priority="ghost"
                           data-testid={`lists-value-edit-${v.code}`}
                           aria-label={t("lists.edit_value", { code: v.code })}
                           onClick={() =>
                             setDlg({ kind: "edit-value", list: cur, value: v })
                           }
-                        >
+                       >
                           <Pencil size={14} />
-                        </button>
+                        </Button>
                         {cur.code !== "Regions" && (
-                        <button
-                          type="button"
-                          className="btn btn-ghost p-1"
+                        <Button className="p-1" priority="ghost"
                           data-testid={`lists-value-delete-${v.code}`}
                           aria-label={t("lists.delete_value", { code: v.code })}
                           onClick={() =>
@@ -398,9 +392,9 @@ export function Lists() {
                               value: v,
                             })
                           }
-                        >
+                       >
                           <Trash2 size={14} />
-                        </button>
+                        </Button>
                         )}
                       </>
                     )}
@@ -479,14 +473,14 @@ function ImportValues({ list }: { list: ListCatalogue }) {
       <h4 className="font-semibold">{t("lists.import_title")}</h4>
       <p className="text-xs text-mute">{t("lists.import_hint")}</p>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className="btn" data-testid="lists-template" onClick={() => void template()}>
+        <Button data-testid="lists-template" onClick={() => void template()}>
           <Download size={14} />
           {t("lists.template_download")}
-        </button>
-        <button type="button" className="btn" data-testid="lists-template-current" onClick={() => void current()}>
+        </Button>
+        <Button data-testid="lists-template-current" onClick={() => void current()}>
           <Download size={14} />
           {t("lists.template_current")}
-        </button>
+        </Button>
         <input type="file" accept=".xlsx" data-testid="lists-import-file" aria-label={t("lists.import_file")} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
         <input className="input max-w-64" data-testid="lists-import-reason" aria-label={t("lists.reason_short")} placeholder={t("lists.reason_short")} value={reason} onChange={(e) => setReason(e.target.value)} />
         <Button priority="accent" data-testid="lists-import-submit" disabled={!file || reason.trim().length < 3 || imp.isPending} onClick={submit}>

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useEligible, usePicker } from '@/api/admin';
 import type { UserPickerItem } from '@/api/types';
 import { Chooser, type ChooserOption } from '@/components/ui/Chooser';
+import { Button } from '@/components/ui';
 
 /**
  * Searchable multi-select of registered people (name or ID, 2+ characters). `single` keeps one; `blockId` greys out a person (for example yourself).
@@ -35,7 +36,7 @@ export function PeoplePicker({ value, onChange, single, blockId, blockHint, id =
         optionTestId={(o) => `${id}-opt-${byId.get(o.id)?.employee_id ?? o.id}`}
         chipTestId={(o) => `${id}-chip-${byId.get(o.id)?.employee_id ?? o.id}`}
         chipLabel={(o) => <>{o.label} <span className="mono">{byId.get(o.id)?.employee_id}</span></>}
-        footer={!single && addable.length > 1 ? <button type="button" className="btn mt-1" data-testid={`${id}-add-all`} onClick={() => { onChange([...value, ...addable]); setQ(''); }}>{t('assign.add_all')}</button> : undefined}
+        footer={!single && addable.length > 1 ? <Button className="mt-1" data-testid={`${id}-add-all`} onClick={() => { onChange([...value, ...addable]); setQ(''); }}>{t('assign.add_all')}</Button> : undefined}
       />
       {blockHint && value.some((v) => v.id === blockId) && <p role="alert" className="text-sm text-lateInk" data-testid={`${id}-blocked`}>{blockHint}</p>}
     </div>

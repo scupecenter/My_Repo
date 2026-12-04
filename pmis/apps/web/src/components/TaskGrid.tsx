@@ -25,6 +25,7 @@ import { fmtDate } from '@/lib/time';
 import { useToast } from './Toast';
 import { useVirtual } from './useVirtual';
 import { BallSince, ExternalParty, SlaOverrun, StaleBadge, TIMING_SORTS, ballHolders, sortByTiming, type TimingSort } from './TaskTiming';
+import { Button } from '@/components/ui';
 
 const ROWS = { comfortable: 56, normal: 48, compact: 40 } as const;
 const DATE_FIELD = { plan: 'planned_date', actual: 'actual_date' } as const;
@@ -56,7 +57,7 @@ function WhyLocked({ task }: { task: TaskSummary }) {
   const { t } = useTranslation();
   return (
     <Popover.Root>
-      <Popover.Trigger asChild><button type="button" className="btn px-2 py-0.5 text-xs" data-testid={`why-locked-${task.id}`}><Lock size={12} />{t('grid.why_locked')}</button></Popover.Trigger>
+      <Popover.Trigger asChild><Button className="px-2 py-0.5 text-xs" data-testid={`why-locked-${task.id}`}><Lock size={12} />{t('grid.why_locked')}</Button></Popover.Trigger>
       <Popover.Portal>
         <Popover.Content sideOffset={6} className="card z-50 w-72 p-3 text-sm" data-testid="why-locked-card">
           <b>{t('grid.locked_title')}</b>
@@ -85,8 +86,8 @@ function TemplateButtons({ task }: { task: TaskSummary }) {
   };
   return (
     <span className="flex gap-1">
-      <button type="button" className="btn px-2" disabled={!task.template_id} aria-label={t('grid.template_download', { code: task.task_code })} data-testid={`task-template-download-${task.id}`} onClick={() => void down()}><Download size={14} /></button>
-      <button type="button" className="btn px-2" disabled={!task.template_id} aria-label={t('grid.template_upload', { code: task.task_code })} data-testid={`task-template-upload-${task.id}`} onClick={() => file.current?.click()}><Upload size={14} /></button>
+      <Button className="px-2" disabled={!task.template_id} aria-label={t('grid.template_download', { code: task.task_code })} data-testid={`task-template-download-${task.id}`} onClick={() => void down()}><Download size={14} /></Button>
+      <Button className="px-2" disabled={!task.template_id} aria-label={t('grid.template_upload', { code: task.task_code })} data-testid={`task-template-upload-${task.id}`} onClick={() => file.current?.click()}><Upload size={14} /></Button>
       <input ref={file} type="file" accept=".xlsx" hidden data-testid={`task-template-file-${task.id}`} onChange={(e) => { up(e.target.files?.[0]); e.target.value = ''; }} />
     </span>
   );
@@ -315,9 +316,9 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
         {!rows.length && (totalTasks ? <NoResults testid="grid-empty" onClear={clearAll} /> : <EmptyState testid="grid-empty" title={t('table.no_data')} />)}
       </div>
       <BulkBar testid="grid-bulk" count={picked.size} loaded={totalTasks} total={totalTasks} onClear={() => setPicked(new Set())}>
-        {picked.size === 1 && <button type="button" className="btn" data-testid="grid-bulk-open" onClick={() => onOpen(pickedTasks[0].id)}>{t('table.open_selected')}</button>}
-        <button type="button" className="btn" data-testid="grid-bulk-copy" onClick={copy}>{t('table.copy_codes')}</button>
-        <button type="button" className="btn" data-testid="grid-bulk-templates" disabled={!downloads.length} onClick={() => void downAll()}><Download size={14} />{t('table.download_templates')}</button>
+        {picked.size === 1 && <Button data-testid="grid-bulk-open" onClick={() => onOpen(pickedTasks[0].id)}>{t('table.open_selected')}</Button>}
+        <Button data-testid="grid-bulk-copy" onClick={copy}>{t('table.copy_codes')}</Button>
+        <Button data-testid="grid-bulk-templates" disabled={!downloads.length} onClick={() => void downAll()}><Download size={14} />{t('table.download_templates')}</Button>
       </BulkBar>
     </div>
   );

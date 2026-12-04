@@ -105,16 +105,16 @@ function StudioBody({ v, liveNo, versions }: { v: WorkflowVersion; liveNo: numbe
             ? <span className="chip bg-waitBg text-waitInk" data-testid="studio-chip-draft">{t('studio.draft', { version: v.version })}</span>
             : <Button className="min-h-11" priority="accent" data-testid="studio-create-draft" disabled={!canEdit} title={!canEdit ? t('wfe.readonly') : undefined} onClick={() => { create.reset(); setDlg('draft'); }}>{t('studio.create_draft', { version: v.version + 1 })}</Button>}
           <div className="ms-auto flex flex-wrap items-center gap-2">
-            {(canEdit || v.can_publish) && <button type="button" className="btn min-h-11" data-testid="studio-sitelocks-btn" onClick={() => setDlg('sitelocks')}><Lock size={14} aria-hidden />{t('wfe.sitelocks.title')}</button>}
-            {isDraft && canEdit && <button type="button" className="btn min-h-11" data-testid="studio-discard" onClick={() => { W.discard.reset(); setDlg('discard'); }}><Trash2 size={14} aria-hidden />{t('wfe.discard_draft')}</button>}
-            {!isDraft && v.can_publish && <button type="button" className="btn min-h-11" data-testid="studio-migrate" onClick={() => setDlg('migrate')}>{t('wfe.migrate_sites')}</button>}
+            {(canEdit || v.can_publish) && <Button className="min-h-11" data-testid="studio-sitelocks-btn" onClick={() => setDlg('sitelocks')}><Lock size={14} aria-hidden />{t('wfe.sitelocks.title')}</Button>}
+            {isDraft && canEdit && <Button className="min-h-11" data-testid="studio-discard" onClick={() => { W.discard.reset(); setDlg('discard'); }}><Trash2 size={14} aria-hidden />{t('wfe.discard_draft')}</Button>}
+            {!isDraft && v.can_publish && <Button className="min-h-11" data-testid="studio-migrate" onClick={() => setDlg('migrate')}>{t('wfe.migrate_sites')}</Button>}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <label className="min-w-48 flex-1 sm:max-w-sm"><span className="sr-only">{t('studio.search')}</span>
             <input type="search" className="input min-h-11" placeholder={t('studio.search')} data-testid="studio-search" value={query} onChange={(e) => setQuery(e.target.value)} /></label>
           <Popover.Root open={menu} onOpenChange={setMenu}>
-            <Popover.Trigger asChild><button type="button" className="btn min-h-11" data-testid="studio-add-menu" aria-haspopup="menu" disabled={!isDraft && !canEdit}><Plus size={14} aria-hidden />{t('studio.add_new')}</button></Popover.Trigger>
+            <Popover.Trigger asChild><Button className="min-h-11" data-testid="studio-add-menu" aria-haspopup="menu" disabled={!isDraft && !canEdit}><Plus size={14} aria-hidden />{t('studio.add_new')}</Button></Popover.Trigger>
             <Popover.Portal>
               <Popover.Content align="start" sideOffset={6} role="menu" aria-label={t('studio.add_new')} className="card z-[60] w-64 p-1 shadow-lg" data-testid="studio-add-menu-list">
                 <button type="button" role="menuitem" className={menuItem} data-testid="studio-menu-task" disabled={!struct} title={!struct ? why ?? undefined : undefined} onClick={() => startAdd('task')}>{t('studio.menu_task')}</button>
@@ -126,7 +126,7 @@ function StudioBody({ v, liveNo, versions }: { v: WorkflowVersion; liveNo: numbe
           </Popover.Root>
           {isDraft && <>
             <button type="button" className="chip min-h-11 bg-hover text-ink hover:bg-line" data-testid="studio-pending" aria-expanded={panel} aria-haspopup="dialog" title={t('studioPanel.open')} onClick={() => setPanel((o) => !o)}><ListChecks size={14} aria-hidden />{t('studio.pending', { count: changes.length })}</button>
-            <button type="button" className="btn min-h-11" data-testid="studio-preview" onClick={() => setDlg('preview')}><Eye size={14} aria-hidden />{t('studio.preview_impact')}</button>
+            <Button className="min-h-11" data-testid="studio-preview" onClick={() => setDlg('preview')}><Eye size={14} aria-hidden />{t('studio.preview_impact')}</Button>
             <Button className="min-h-11" priority="accent" data-testid="studio-review-btn" disabled={!v.can_publish || unsaved > 0} title={!v.can_publish ? t('wfe.readonly') : unsaved > 0 ? t('studioLists.save_first') : undefined} onClick={() => { setView('review'); setStep('detail'); }}><Upload size={14} aria-hidden />{t('studio.review_publish')}</Button>
           </>}
         </div>
@@ -141,11 +141,11 @@ function StudioBody({ v, liveNo, versions }: { v: WorkflowVersion; liveNo: numbe
           <StudioLists c={c} kind={listKind} onKind={setListKind} version={v.version} query={query} onPending={setUnsaved} onOpen={(k, code) => { select({ kind: k, code }); setAsList(false); }} />
         </div>
         <div className={asList && step === 'tree' ? 'hidden' : step === 'tree' ? '' : 'hidden md:block'}>
-          <button type="button" className="btn mb-2 min-h-11 w-full" data-testid="studio-show-lists" onClick={() => { setAsList(true); setStep('tree'); setView('form'); }}>{t('studioLists.back_to_lists')}</button>
+          <Button className="mb-2 min-h-11 w-full" data-testid="studio-show-lists" onClick={() => { setAsList(true); setStep('tree'); setView('form'); }}>{t('studioLists.back_to_lists')}</Button>
           <StudioTree s={struc} version={v.version} isDraft={isDraft} query={query} expanded={open} onToggle={toggle} sel={sel} edited={edited} nm={nm} onSelect={(x) => { select(x); setAsList(false); }} onAddTask={(m) => startAdd('task', m)} canAdd={struct} why={why} />
         </div>
         <main className={`${step === 'detail' ? '' : 'hidden'} min-w-0 space-y-3 md:block`} aria-label={t('studio.title')} data-testid="studio-centre">
-          <button type="button" className="btn min-h-11 md:hidden" data-testid="studio-back" onClick={() => setStep('tree')}><ArrowLeft size={14} aria-hidden className="rtl:rotate-180" />{t('wfe.back')}</button>
+          <Button className="min-h-11 md:hidden" data-testid="studio-back" onClick={() => setStep('tree')}><ArrowLeft size={14} aria-hidden className="rtl:rotate-180" />{t('wfe.back')}</Button>
           {view === 'add' && <StudioAdd c={c} tab={tab} {...(addMs ? { milestone: addMs } : {})} {...(addTask ? { task: addTask } : {})} onTab={setTab} onClose={() => setView('form')} onAdded={(s) => { select(s); }} />}
           {view === 'review' && <StudioReview c={c} parent={parent} parentSw={baseSw ?? []} draftSw={sw} frozen={frozen} onBack={() => setView('form')} onPublished={() => { setView('form'); setSel(null); setStep('tree'); }} />}
           {view === 'form' && (!sel

@@ -4,6 +4,7 @@ import { BatchEditBar } from '@/components/BatchEditBar';
 import { SitesWideTable, type WideEdit, type WideRow } from '@/components/SitesWideTable';
 import { useBatchEdit } from '@/lib/useBatchEdit';
 import type { SiteMasterMenuItem } from '@/api/siteMaster';
+import { Button } from '@/components/ui';
 
 type Cell = { task_id: string; version: number; field?: string; values?: unknown };
 export type SiteCellSave = (a: { task_id: string; version: number; field: never; values: never; value: string | number | boolean }) => Promise<unknown>;
@@ -36,7 +37,7 @@ export function SitesWideBatch({ menu, rows, onSave, errorText, columnLabel, ...
     <div className="space-y-2">
       <div className="space-y-2">
         {!batch.on ? (
-          <button type="button" className="btn" data-testid="batch-start" onClick={() => batch.setOn(true)}>{t('batchedit.start')}</button>
+          <Button data-testid="batch-start" onClick={() => batch.setOn(true)}>{t('batchedit.start')}</Button>
         ) : (
           <BatchEditBar
             draft={batch.draft} results={batch.results} busy={batch.busy}

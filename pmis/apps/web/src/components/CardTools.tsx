@@ -76,18 +76,18 @@ export function CardToolsHost({ userId, filterText, csv = false }: { userId: str
   return (
     <div ref={bar} className="fixed z-30 print:hidden" style={{ top: Math.max(rect.top - 20, 4), insetInlineEnd: Math.max(window.innerWidth - rect.right, 0) + 4 }} data-testid="card-tools" data-card={id}>
       <div className="flex gap-1">
-        <button type="button" className="btn min-h-8 min-w-8 bg-card px-1 shadow" data-testid="card-note-btn" aria-pressed={editing} title={t('dash.card_tools.note')} aria-label={t('dash.card_tools.note')}
+        <Button className="min-h-8 min-w-8 bg-card px-1 shadow" data-testid="card-note-btn" aria-pressed={editing} title={t('dash.card_tools.note')} aria-label={t('dash.card_tools.note')}
           onClick={() => { setText(note?.text ?? ''); setEditing((v) => !v); }}>
           <StickyNote size={14} className={note ? 'text-accentText' : undefined} />
-        </button>
-        <button type="button" className="btn min-h-8 min-w-8 bg-card px-1 shadow" data-testid="card-pdf-btn" title={t('dash.card_tools.pdf')} aria-label={t('dash.card_tools.pdf')} onClick={() => printCard(card, note?.text ?? null, filterText)}>
+        </Button>
+        <Button className="min-h-8 min-w-8 bg-card px-1 shadow" data-testid="card-pdf-btn" title={t('dash.card_tools.pdf')} aria-label={t('dash.card_tools.pdf')} onClick={() => printCard(card, note?.text ?? null, filterText)}>
           <FileDown size={14} />
-        </button>
+        </Button>
         {csv && card.querySelector('table') && (
-          <button type="button" className="btn min-h-8 min-w-8 bg-card px-1 shadow" data-testid="card-csv-btn" title={t('dash.card_tools.csv')} aria-label={t('dash.card_tools.csv')}
+          <Button className="min-h-8 min-w-8 bg-card px-1 shadow" data-testid="card-csv-btn" title={t('dash.card_tools.csv')} aria-label={t('dash.card_tools.csv')}
             onClick={() => { const text = cardToCsv(card); if (text) saveText(`${id}.csv`, text); }}>
             <FileSpreadsheet size={14} />
-          </button>
+          </Button>
         )}
       </div>
       {editing && (
@@ -98,7 +98,7 @@ export function CardToolsHost({ userId, filterText, csv = false }: { userId: str
           <p className="text-xs text-mute">{t('dash.card_tools.note_hint', { max: NOTE_MAX })}</p>
           <div className="flex gap-1">
             <Button className="px-2 py-1 text-xs" priority="accent" data-testid="card-note-save" onClick={save}>{t('common.save')}</Button>
-            <button type="button" className="btn px-2 py-1 text-xs" onClick={() => setEditing(false)}>{t('common.cancel')}</button>
+            <Button className="px-2 py-1 text-xs" onClick={() => setEditing(false)}>{t('common.cancel')}</Button>
           </div>
         </div>
       )}

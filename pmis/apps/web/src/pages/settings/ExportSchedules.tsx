@@ -5,7 +5,7 @@ import { useDeleteExportSchedule, useExportSchedules, useExportUnattended, useSa
 import { errText } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
-import { Switch } from '@/components/ui';
+import { Button, Switch } from '@/components/ui';
 
 const EMPTY: ExportScheduleInput = { name: '', cadence: 'weekly', weekday: 1, day_of_month: 1, spec: {}, enabled: true, mail: false, unattended: false };
 
@@ -48,10 +48,10 @@ export function ExportSchedulesScreen() {
         {sw.data?.can_edit && (
           <div className="flex flex-wrap items-center gap-2">
             <input className="input" maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('exportSchedules.switch_reason')} aria-label={t('exportSchedules.switch_reason')} data-testid="es-switch-reason" />
-            <button type="button" className="btn" disabled={reason.trim().length < 3 || setSw.isPending} title={sw.data.enabled ? t('exportSchedules.switch_turn_off') : t('exportSchedules.switch_turn_on')}
+            <Button disabled={reason.trim().length < 3 || setSw.isPending} title={sw.data.enabled ? t('exportSchedules.switch_turn_off') : t('exportSchedules.switch_turn_on')}
               onClick={() => setSw.mutate({ version: sw.data.version, enabled: !sw.data.enabled, reason: reason.trim() }, { onSuccess: () => { setReason(''); toast(t('exportSchedules.switch_saved')); } })} data-testid="es-switch-toggle">
               {sw.data.enabled ? t('exportSchedules.switch_turn_off') : t('exportSchedules.switch_turn_on')}
-            </button>
+            </Button>
             {setSw.error && <span className="text-bad" data-testid="es-switch-error">{errText(setSw.error, t)}</span>}
           </div>
         )}
@@ -68,15 +68,15 @@ export function ExportSchedulesScreen() {
                 <td>{s.due ? <span className="text-warn" data-testid={`es-due-${s.id}`}>{t('exportSchedules.due')}</span> : new Date(s.next_due_at).toLocaleDateString()}</td>
                 <td>{s.last_error ? <span className="text-bad" data-testid={`es-error-${s.id}`}>{s.last_error}</span> : s.last_started_at ? new Date(s.last_started_at).toLocaleDateString() : '-'}</td>
                 <td className="text-end">
-                  <button type="button" className="btn" onClick={() => setF({ ...EMPTY, ...s, spec: s.spec ?? {} })} data-testid={`es-edit-${s.id}`}>{t('common.edit')}</button>{' '}
-                  <button type="button" className="btn" onClick={() => del.mutate(s.id, { onSuccess: () => toast(t('exportSchedules.deleted')) })} data-testid={`es-delete-${s.id}`}>{t('common.remove')}</button>
+                  <Button onClick={() => setF({ ...EMPTY, ...s, spec: s.spec ?? {} })} data-testid={`es-edit-${s.id}`}>{t('common.edit')}</Button>{' '}
+                  <Button onClick={() => del.mutate(s.id, { onSuccess: () => toast(t('exportSchedules.deleted')) })} data-testid={`es-delete-${s.id}`}>{t('common.remove')}</Button>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
-      {!f && <button type="button" className="btn" onClick={() => setF({ ...EMPTY })} data-testid="es-new">{t('exportSchedules.add')}</button>}
+      {!f && <Button onClick={() => setF({ ...EMPTY })} data-testid="es-new">{t('exportSchedules.add')}</Button>}
       {f && (
         <div className="space-y-2 rounded border border-line p-3 text-sm" data-testid="es-form">
           <label className="flex items-center gap-2">{t('exportSchedules.name')}<input className="input" maxLength={80} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} data-testid="es-name" /></label>
@@ -111,8 +111,8 @@ export function ExportSchedulesScreen() {
           {f.unattended && !sw.data?.enabled && <p className="text-warn" data-testid="es-unattended-off">{t('exportSchedules.unattended_off')}</p>}
           {save.error && <p className="text-bad" data-testid="es-save-error">{errText(save.error, t)}</p>}
           <div className="flex gap-2">
-            <button type="button" className="btn btn-primary" disabled={f.name.trim().length < 1 || save.isPending} onClick={submit} data-testid="es-save">{t('common.save')}</button>
-            <button type="button" className="btn" onClick={() => setF(null)}>{t('common.cancel')}</button>
+            <Button priority="primary" disabled={f.name.trim().length < 1 || save.isPending} onClick={submit} data-testid="es-save">{t('common.save')}</Button>
+            <Button onClick={() => setF(null)}>{t('common.cancel')}</Button>
           </div>
         </div>
       )}
