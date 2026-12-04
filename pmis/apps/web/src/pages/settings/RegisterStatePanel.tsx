@@ -5,7 +5,6 @@ import { useRegisterStates, useSetRegisterState, type RegisterState } from '@/ap
 import { errText, FormDialog } from '@/components/FormDialog';
 import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { EmptyState, QueryFallback } from '@/components/States';
-import { StandardTable, type StdCol } from '@/components/StandardTable';
 
 import { useToast } from '@/components/Toast';
 
