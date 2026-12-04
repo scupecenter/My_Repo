@@ -3,7 +3,7 @@
 Each register is a separate module with its own menu (owner-answers-2026-11-04.md). Every create or change in a register goes through the stage's Matrix levels (WF-01). Its fields are those of the Master sheet named under it. One short section per register.
 Status (checked against main 2026-12-04): a requirements or decisions record (rules, stories, questions, answers). It has no single piece of code to check; the code and the tests are the current truth.
 
-Each register is a separate module with its own menu (CLAUDE.md). Every create or change in a register goes through the stage's Matrix levels (WF-01). Its fields are those of the Master sheet named under it. One short section per register.
+Each register is a separate module with its own menu (owner-answers-2026-11-04.md). Every create or change in a register goes through the stage's Matrix levels (WF-01). Its fields are those of the Master sheet named under it. One short section per register.
 
 ## RG-GEC GECOL power (D21, D50; Master AC, BW)
 - **Given** a site with AC GECOL Power = Yes
