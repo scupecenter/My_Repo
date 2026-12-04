@@ -80,6 +80,9 @@ BEGIN
   cur := public.status_site_link_state();
   IF p_version IS NOT NULL AND p_version <> (cur ->> 'version')::integer THEN PERFORM public.wf_err('precondition_failed'); END IF;
   before := public.status_site_link();
+  IF before = p_enabled THEN
+    PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'These are already the status-update settings in force.'));
+  END IF;
   UPDATE public.settings SET value = jsonb_build_object('enabled', p_enabled), updated_by = public.app_actor(), updated_at = clock_timestamp()
   WHERE key = 'status.site_link';
   PERFORM public.log_audit_write('status_site_link_update', 'setting', 'status.site_link', jsonb_build_object('enabled', before), jsonb_build_object('enabled', p_enabled), btrim(p_reason));
@@ -111,12 +114,19 @@ END $$;
 DROP FUNCTION public.x_status_post(text, integer, text, text, text);
 CREATE FUNCTION x_status_post(p_scope text, p_region int, p_team text, p_health text, p_summary text, p_site uuid DEFAULT NULL) RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE actor uuid := public.app_actor(); lead int[]; seen int[]; sid uuid; errs jsonb := '[]'::jsonb;
+DECLARE actor uuid := public.app_actor(); lead int[]; seen int[]; sid uuid; errs jsonb := '[]'::jsonb; v_team text;
 BEGIN
   IF actor IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_scope = 'region' AND p_region IS NULL THEN errs := errs || jsonb_build_array(jsonb_build_object('path', '/region_id', 'code', 'required', 'message', 'A region update needs region_id.')); END IF;
   IF p_scope = 'region' AND p_team IS NOT NULL THEN errs := errs || jsonb_build_array(jsonb_build_object('path', '/team', 'code', 'invalid', 'message', 'A region update has no team.')); END IF;
   IF p_scope = 'team' AND p_team IS NULL THEN errs := errs || jsonb_build_array(jsonb_build_object('path', '/team', 'code', 'required', 'message', 'A team update needs team.')); END IF;
+  -- 1501 (audit B7): the team is a code of the StatusUpdateTeam list (Settings > Registers > Lists), resolved like a register list field
+  IF p_scope = 'team' AND p_team IS NOT NULL THEN
+    v_team := public.reg_list_value('StatusUpdateTeam', p_team);
+    -- list_pick also resolves a deactivated value, so only an active team of the list may be written for
+    IF v_team IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.list_values lv WHERE lv.catalogue_code = 'StatusUpdateTeam' AND lv.code = v_team AND lv.is_active) THEN v_team := NULL; END IF;
+    IF v_team IS NULL THEN errs := errs || jsonb_build_array(jsonb_build_object('path', '/team', 'code', 'not_in_list', 'message', 'Not a team of the Status update teams list.')); END IF;
+  END IF;
   IF jsonb_array_length(errs) > 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
   lead := public.wf_actor_regions('overrides.reassign', 'administer');
   seen := public.wf_actor_regions('sites', 'view');
@@ -126,16 +136,16 @@ BEGIN
   END IF;
   PERFORM public.x_status_site_check(p_site, CASE WHEN p_scope = 'region' THEN p_region ELSE NULL END, seen);
   INSERT INTO public.status_updates (scope, region_id, team, week_start, health, summary, author_id, site_id)
-  VALUES (p_scope, p_region, p_team, public.cal_today() - extract(dow FROM public.cal_today())::int, p_health, btrim(p_summary), actor, p_site) RETURNING id INTO sid;
+  VALUES (p_scope, p_region, v_team, public.cal_today() - extract(dow FROM public.cal_today())::int, p_health, btrim(p_summary), actor, p_site) RETURNING id INTO sid;
   INSERT INTO public.audit_log (action, entity_type, entity_id, region_id, site_id, after, actor_id)
-  VALUES ('status_update_post', 'status_update', sid::text, p_region, p_site, jsonb_build_object('scope', p_scope, 'team', p_team, 'health', p_health, 'summary', btrim(p_summary), 'site_id', p_site), actor);
+  VALUES ('status_update_post', 'status_update', sid::text, p_region, p_site, jsonb_build_object('scope', p_scope, 'team', v_team, 'health', p_health, 'summary', btrim(p_summary), 'site_id', p_site), actor);
   RETURN sid;
 END $$;
 
 DROP FUNCTION public.x_status_edit(uuid, integer, text, text);
 CREATE FUNCTION x_status_edit(p_id uuid, p_version int, p_health text, p_summary text, p_site uuid DEFAULT NULL, p_site_set boolean DEFAULT false) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE actor uuid := public.app_actor(); u public.status_updates%ROWTYPE; seen int[]; b jsonb;
+DECLARE actor uuid := public.app_actor(); u public.status_updates%ROWTYPE; seen int[]; lead int[]; b jsonb;
 BEGIN
   IF actor IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO u FROM public.status_updates WHERE id = p_id FOR UPDATE;
@@ -144,6 +154,10 @@ BEGIN
     PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'The status update does not exist or is not visible to you.'));
   END IF;
   IF u.author_id <> actor THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only the author edits a status update.')); END IF;
+  lead := public.wf_actor_regions('overrides.reassign', 'administer');
+  IF lead IS NOT NULL AND (cardinality(lead) = 0 OR u.region_id IS NULL OR NOT (u.region_id = ANY (lead))) THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only a lead (the reassign grant) of this region, or a System Admin, edits its status update.'));
+  END IF;
   IF p_version IS NOT NULL AND p_version <> u.version THEN PERFORM public.wf_err('precondition_failed', jsonb_build_object('detail', 'The status update changed since you read it.')); END IF;
   IF public.cal_today() > u.week_start + 6 THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'The week of this update has ended; it can no longer be edited.')); END IF;
   IF p_site_set AND p_site IS NOT NULL THEN
