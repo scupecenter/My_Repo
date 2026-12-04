@@ -16785,9 +16785,9 @@ paths:
     get:
       tags: [settings]
       operationId: getSettingsDefaults
-      summary: Which saved settings differ from what the system shipped with (0.15.1391)
+      summary: Which saved settings differ from what the system shipped with (0.15.4971)
       description: |
-        0.15.1391 (migration 1391, mirror `db/sql/1391_settings_defaults.sql`). Read only. For every setting that has been saved at least once and whose first audit row carries a
+        0.15.4971 (migration 1391, mirror `db/sql/1391_settings_defaults.sql`). Read only. For every setting that has been saved at least once and whose first audit row carries a
         value before: `default` (that value, the one the system shipped with) and `changed` (the value now differs from it). A setting never saved is not listed (it is at its default).
         The audit rows the saves already write are read; nothing is written. Needs `admin.settings` view (403 `module_forbidden` otherwise), the same right as the screens.
       responses:
@@ -36234,7 +36234,7 @@ components:
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
     SettingsDefaults:
-      description: '0.15.1391. The shipped value of each saved setting and whether it was changed.'
+      description: '0.15.4971. The shipped value of each saved setting and whether it was changed.'
       type: object
       required: [items]
       properties:
