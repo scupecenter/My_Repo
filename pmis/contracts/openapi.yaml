@@ -14940,9 +14940,9 @@ paths:
     get:
       tags: [registers]
       operationId: getRegisterLinkHealth
-      summary: Health of the declared links, with example records to fix (0.15.855)
+      summary: Health of the declared links, with example records to fix (0.15.4934)
       description: |
-        0.15.855 (L3, migration 0855). For each active link of `register_links`: `rows`, `with_value`, `orphan_rows` (the id is no current record of the target), `empty_rows` and up to 20 example records (`orphans` with the dangling `value`, `empties`). Read only. System Admin only (the database refuses anyone else with 403).
+        0.15.4934 (L3, migration 0855). For each active link of `register_links`: `rows`, `with_value`, `orphan_rows` (the id is no current record of the target), `empty_rows` and up to 20 example records (`orphans` with the dangling `value`, `empties`). Read only. System Admin only (the database refuses anyone else with 403).
       responses:
         '200':
           description: One item per active link.
@@ -14973,8 +14973,8 @@ paths:
     get:
       tags: [settings]
       operationId: getLinkDerive
-      summary: The auto-fill rules of the register links (0.15.857)
-      description: 0.15.857 (L1, migration 0857). Any signed-in user reads the rules; the record form needs them.
+      summary: The auto-fill rules of the register links (0.15.4937)
+      description: 0.15.4937 (L1, migration 0857). Any signed-in user reads the rules; the record form needs them.
       responses:
         '200':
           description: The rules and the version (ETag).
@@ -14985,9 +14985,9 @@ paths:
     put:
       tags: [settings]
       operationId: setLinkDerive
-      summary: Save the auto-fill rules of the register links (0.15.857)
+      summary: Save the auto-fill rules of the register links (0.15.4937)
       description: |
-        0.15.857 (L1). `admin.settings` edit for all regions, a reason, `If-Match`, audited as `link_derive_update`. The whole list is saved; a rule is switched off with `enabled: false`, never removed. 422 `validation_failed` with `invalid_link`, `invalid` or `type_mismatch` per rule.
+        0.15.4937 (L1). `admin.settings` edit for all regions, a reason, `If-Match`, audited as `link_derive_update`. The whole list is saved; a rule is switched off with `enabled: false`, never removed. 422 `validation_failed` with `invalid_link`, `invalid` or `type_mismatch` per rule.
       parameters:
       - {name: If-Match, in: header, required: true, schema: {type: string}}
       requestBody:
@@ -15015,9 +15015,9 @@ paths:
     get:
       tags: [registers]
       operationId: getRegisterLinkDerive
-      summary: The values to copy from the picked record into empty fields (0.15.857)
+      summary: The values to copy from the picked record into empty fields (0.15.4937)
       description: |
-        0.15.857 (L1, migration 0857). For the enabled rules of the declared link `field` of register `key`: the value of `from_field` of the record `entity_id` of the target register, as `fills` of `{to_field, value}`. Needs the view of both registers; a record the caller cannot see gives no fills. Read only.
+        0.15.4937 (L1, migration 0857). For the enabled rules of the declared link `field` of register `key`: the value of `from_field` of the record `entity_id` of the target register, as `fills` of `{to_field, value}`. Needs the view of both registers; a record the caller cannot see gives no fills. Read only.
       parameters:
       - {name: key, in: path, required: true, schema: {type: string}}
       - {name: field, in: path, required: true, schema: {type: string}}
