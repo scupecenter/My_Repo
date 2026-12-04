@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { API_BASE } from '@/api/client';
 import { server } from '@/mocks/server';
 import { renderApp, signIn } from '@/test/utils';
-import { ExportSchedules } from './settings/ExportSchedules';
+import { ExportSchedulesScreen } from './settings/ExportSchedules';
 import { ContractorsReports } from './ContractorsReports';
 import { CompanyScoreRanking } from './CompanyScoreRanking';
 
@@ -13,7 +13,7 @@ describe('reports and exports screens: states', () => {
   it('the unattended-export switch shows an error state (not "off" with hidden controls) when its read fails', async () => {
     await signIn('pm');
     server.use(http.get(`${API_BASE}/exports/unattended`, () => HttpResponse.json({ code: 'boom', message: 'down' }, { status: 500 })));
-    renderApp(<ExportSchedules />);
+    renderApp(<ExportSchedulesScreen />);
     await screen.findByTestId('es-switch-state-error');
   });
 
