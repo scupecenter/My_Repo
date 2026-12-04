@@ -73,7 +73,7 @@ export function JobRuns() {
     <div data-testid="page-job-runs" className="space-y-3">
       <PageHeader title={t('nav.logs.job_runs')} subtitle={t('logs.jobs_subtitle')} />
       <JobRegistryPanel />
-      <StandardTable screen="log-job-runs" testid="jobs" cols={cols} rows={q.items} rowId={(j) => j.id} rowTestId={(j) => `job-${j.id}`}
+      <StandardTable screen="log-job-runs" testid="jobs" exportName="log-job-runs" cols={cols} rows={q.items} rowId={(j) => j.id} rowTestId={(j) => `job-${j.id}`}
         loading={q.isLoading} empty={t('logs.empty')} hasMore={q.hasNextPage} onMore={() => void q.fetchNextPage()} loadingMore={q.isFetchingNextPage} />
     </div>
   );
@@ -93,7 +93,7 @@ export function Deployments() {
   return (
     <div data-testid="page-deployments" className="space-y-3">
       <PageHeader title={t('nav.logs.deployments')} subtitle={t('logs.deps_subtitle')} />
-      <StandardTable screen="log-deployments" testid="deployments" cols={cols} rows={q.items} rowId={(d) => d.id} rowTestId={(d) => `deployment-${d.id}`}
+      <StandardTable screen="log-deployments" testid="deployments" exportName="log-deployments" cols={cols} rows={q.items} rowId={(d) => d.id} rowTestId={(d) => `deployment-${d.id}`}
         loading={q.isLoading} empty={t('logs.empty')} hasMore={q.hasNextPage} onMore={() => void q.fetchNextPage()} loadingMore={q.isFetchingNextPage} />
     </div>
   );

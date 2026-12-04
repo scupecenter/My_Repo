@@ -122,6 +122,7 @@ export function OpsScorecardCard({ ops }: { ops: Ops }) {
             <StandardTable
               screen="dashboard-scorecard"
               testid="dash-scorecard-worst"
+              exportName="dashboard-scorecard"
               cols={worstCols}
               rows={s.worst}
               rowId={(w) => w.party_id}

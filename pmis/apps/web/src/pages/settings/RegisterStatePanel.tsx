@@ -56,11 +56,8 @@ export function RegisterStatePanel() {
       <p className="text-sm text-mute">{t('regstate.note')}</p>
       {q.isLoading && <p className="text-mute">{t('common.loading')}</p>}
       {q.isError && <p className="text-danger">{t('errors.generic')}</p>}
-      <StandardTable screen="register-state" testid="regstate-table" cols={cols} rows={q.data?.items ?? []} rowId={(r) => r.register_key} rowTestId={(r) => `regstate-row-${r.register_key}`} />
+      <StandardTable screen="register-state" testid="regstate-table" cols={cols} rows={q.data?.items ?? []} rowId={(r) => r.register_key} rowTestId={(r) => `regstate-row-${r.register_key}`} exportName="register-state" />
       {!q.data && <QueryFallback queries={[q]} testid="regstate-loading" />}
-      {q.isLoading && <p className="text-mute">{t('common.loading')}</p>}
-      {q.isError && <p className="text-danger">{t('errors.generic')}</p>}
-      <StandardTable screen="register-state" testid="regstate-table" cols={cols} rows={q.data?.items ?? []} rowId={(r) => r.register_key} rowTestId={(r) => `regstate-row-${r.register_key}`} />      <StandardTable screen="register-state" testid="regstate-table" cols={cols} rows={q.data?.items ?? []} rowId={(r) => r.register_key} rowTestId={(r) => `regstate-row-${r.register_key}`} />
       {q.data && !q.data.items.length && <EmptyState testid="regstate-empty" title={t('regstate.empty')} hint={t('regstate.empty_hint')} />}
 
       <FormDialog inline open={!!chg} onClose={close} testid="register-state-dialog" title={title} error={err} busy={set.isPending} onSubmit={(reason) => void submit(reason)}>

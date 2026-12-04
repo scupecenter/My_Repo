@@ -80,7 +80,7 @@ export function ExportSchedulesScreen() {
         )}
       </div>
       {q.data.length === 0 ? <p className="text-sm text-mute" data-testid="es-none">{t('exportSchedules.none')}</p> : (
-        <StandardTable screen="export-schedules" testid="es-table" cols={esCols} rows={q.data} rowId={(s) => s.id} rowTestId={(s) => `es-row-${s.id}`} />
+        <StandardTable screen="export-schedules" testid="es-table" exportName="export-schedules" cols={esCols} rows={q.data} rowId={(s) => s.id} rowTestId={(s) => `es-row-${s.id}`} />
       )}
       {!f && <button type="button" className="btn" onClick={() => setF({ ...EMPTY })} data-testid="es-new">{t('exportSchedules.add')}</button>}
       {f && (

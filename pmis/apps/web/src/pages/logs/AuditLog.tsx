@@ -51,6 +51,7 @@ export function Diff({ before, after }: { before?: Record<string, unknown> | nul
     <StandardTable
       screen="audit-diff"
       testid="audit-diff"
+      exportName="audit-diff"
       cols={cols}
       rows={rows}
       rowId={(r) => r.k}

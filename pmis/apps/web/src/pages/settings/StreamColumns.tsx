@@ -36,7 +36,7 @@ export function StreamColumns({ menu }: { menu: StreamMenu }) {
     { id: 'col', label: t('studio.columns.col'), w: 80, pinned: true, card: 'title', text: (x) => x.letter, cell: (x) => <span className="mono" dir="ltr">{x.letter}</span> },
     { id: 'name', label: t('studio.columns.name'), w: 240, card: 'line', text: (x) => colName(x, ar), cell: (x) => <>{colName(x, ar)}{x.is_protected && <span className="chip ms-2" title={x.protected_reason ?? undefined}>{t('studio.columns.protected')}</span>}</> },
     { id: 'type', label: t('studio.columns.type'), w: 140, card: 'line', text: (x) => t(`studio.columns.type_${x.value_type}`), cell: (x) => <>{t(`studio.columns.type_${x.value_type}`)}</> },
-    { id: 'list', label: t('studio.columns.list'), w: 180, card: 'line', text: (x) => (x.value_type === 'list' ? listName(x.list_catalogue) : ''), cell: (x) => <>{x.value_type === 'list' ? listName(x.list_catalogue) : ''}</> },
+    { id: 'list', label: t('studio.columns.list'), w: 180, card: 'line', text: (x) => (x.value_type === 'list' ? (listName(x.list_catalogue) ?? '') : ''), cell: (x) => <>{x.value_type === 'list' ? listName(x.list_catalogue) : ''}</> },
     { id: 'state', label: t('studio.columns.state'), w: 110, card: 'status', text: (x) => t(x.is_active ? 'regcols.active' : 'regcols.inactive'), cell: (x) => <>{t(x.is_active ? 'regcols.active' : 'regcols.inactive')}</> },
     { id: 'actions', label: '', w: 200, action: true, card: 'line', text: () => '', cell: (x) => <RowActions c={c} col={x} del={details?.[x.ord]?.delete_mode === 'hard'} onDialog={(kind) => setDlg({ kind, col: x })} /> },
   ];

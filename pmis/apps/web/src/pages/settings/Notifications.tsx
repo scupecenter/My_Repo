@@ -60,7 +60,7 @@ export function Notifications() {
         return <input type="checkbox" aria-label={`${c.label_en} email`} data-testid={`np-ch-${c.code}-email`} disabled={lock && c.default_channels.email} checked={r.channels.email} onChange={(e) => patchRow(c.code, (x) => ({ ...x, channels: { ...x.channels, email: e.target.checked } }))} />;
       } },
     ...p.columns.map((col): StdCol<(typeof rows)[number]> => ({
-      id: `col:${col.id}`, label: col.name, w: 130, edit: true,
+      id: `col:${col.id}`, label: col.name ?? '', w: 130, edit: true,
       text: (c) => (c.system_admins_only && col.kind !== 'group' ? '' : (rowOf(c.code)?.cells.find((x) => x.id === col.id)?.on ? 'yes' : 'no')),
       cell: (c) => {
         const r = rowOf(c.code)!, lock = isLocked(c);
