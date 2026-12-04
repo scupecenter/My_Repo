@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useContractorCompanies } from '@/api/registers';
 import { CompanyComplianceChip, CompanyContactsDocuments } from '@/components/CompanyContactsDocuments';
 import { EntityRelated } from '@/components/EntityRelated';
+import { RecordFiles } from '@/components/RecordFiles';
 import { CompanyOnboarding } from '@/components/CompanyOnboarding';
 
 /** The contacts, the documents and the onboarding checklist of a company (Companies K3), shared by the company page tab and the stand-alone page. */
@@ -26,6 +27,7 @@ export function CompanyRecords() {
     <main className="space-y-4 p-4" data-testid="page-company-records">
       <h1 className="flex items-center gap-3 text-xl font-bold">{name}<CompanyComplianceChip party={id} /></h1>
       <CompanyRecordsBody id={id} />
+      <RecordFiles kind="company" id={id} />
     </main>
   );
 }

@@ -10477,6 +10477,20 @@
     "denied": "The camera is not available or was not allowed. Type the code instead.",
     "keyboard": "The camera image is read on this device and is not stored or sent."
   },
+  "recordfiles": {
+    "title": "Files",
+    "open": "Files",
+    "empty": "No files are stored on this record.",
+    "error": "The files could not be loaded.",
+    "hidden": "{{count}} more file(s) you may not open.",
+    "source_document_file": "Document file",
+    "source_snag_photo": "Snag photo",
+    "source_company_document": "Company document",
+    "scan_clean": "Scanned, clean",
+    "scan_pending_rescan": "Scan pending",
+    "scan_infected": "Infected",
+    "scan_legacy": "Not scanned (older file)"
+  },
   "related": {
     "new_linked": "New {{register}} linked to this record",
     "open": "Related",
