@@ -55,4 +55,4 @@ Minimum viable team is 5 agents: merge 2 into 1, 3 into 4, and 8 into 5. Teams l
 - Register the Entra ID app in the company tenant. This needs an M365 admin.
 - Provide or approve the production server, domain, and backups.
 - Supply the real data and the official document forms.
-- Settle the open decisions in `CLAUDE.md`.
+- Settle the open decisions in `owner-answers-2026-11-04.md`.

@@ -1,4 +1,4 @@
--- 0037_templates_import: approved-template entry (CLAUDE.md "Approved templates only", "Two entry ways everywhere", "Data entry works three ways", Q73).
+-- 0037_templates_import: approved-template entry (owner-answers-2026-11-04.md "Approved templates only", "Two entry ways everywhere", "Data entry works three ways", Q73).
 -- Mirror: db/sql/036_templates_import.sql (kept identical).
 --
 -- What it builds

@@ -163,3 +163,10 @@ Run of `tests/db-security/run.mjs` against a fresh `pmis_secsuite` on PostgreSQL
 | G-5 | Dashboard and aggregate visibility (VI-04) has no P1 task. | tech-lead (P1-BE-07b) |
 | G-6 | No web or E2E test for claim, bulk assignment UI, audit log viewer. | frontend-engineer with QA (P1-FE-03, P1-FE-10) |
 | G-7 | Gate E2E location and the workflow engine tests (P1-BE-09 to P1-BE-14) are not written. | qa-engineer, after the engine PRs |
+
+## Acceptance criteria
+
+- The critical-path end-to-end tests pass.
+- The real Master import matches 100% of milestone dates.
+- No open critical bugs.
+- The performance targets of `docs/ops/README.md` (non-functional requirements) are met.

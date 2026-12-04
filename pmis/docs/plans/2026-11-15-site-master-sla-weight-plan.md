@@ -36,7 +36,7 @@ Column ranges are the default mapping; admins can move a column between menus (c
 
 The grid matches the Master sheet look: phase band row, group row, field row, Phase Gate columns highlighted, frozen identity columns (# to Site Name by default, user can change), a totals row of visible rows (count, sum for numbers), conditional colours.
 
-This replaces the Site Master navigation of 2026-11-05 in `CLAUDE.md`; F15 updates that rule and adds a decision entry to `CHANGELOG.md`.
+This replaces the Site Master navigation of 2026-11-05 in `owner-answers-2026-11-04.md`; F15 updates that rule and adds a decision entry to `CHANGELOG.md`.
 
 CHANGELOG 146, contract 0.15.21, migration 0101 (section metadata).
 

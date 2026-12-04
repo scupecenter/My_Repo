@@ -1,7 +1,7 @@
 # ADR 0002: Authentication
 
 - Status: Accepted (tech-lead), 2026-10-24. Items 6 and 7 need confirmation from the M365 admin (spike P1-BE-01).
-- Related: CLAUDE.md "Two-factor authentication", "Users & Roles screen"; stories AU-01, AU-02, AU-07, AU-08, AU-09.
+- Related: owner-answers-2026-11-04.md "Two-factor authentication", "Users & Roles screen"; stories AU-01, AU-02, AU-07, AU-08, AU-09.
 
 ## Context
 - Only Company employees sign in, through Microsoft 365 (Entra ID). External parties never sign in.

@@ -1,6 +1,6 @@
 # Stories: authentication, users, groups and administration
 
-Every story in this file comes from CLAUDE.md, under "Decisions agreed" and "Roles, groups and administration", unless another source is cited.
+Every story in this file comes from owner-answers-2026-11-04.md, under "Decisions agreed" and "Roles, groups and administration", unless another source is cited.
 
 ## AU-01 First sign-in with Microsoft 365
 As an Company employee, I sign in with my company M365 account and link my 4-digit employee ID.
@@ -32,7 +32,7 @@ As an Company employee, I sign in with my company M365 account and link my 4-dig
   **Then** step-up re-authentication is required first (AU-07).
 
 ## AU-10 The assignment row
-Source: CLAUDE.md, "Role assignment is many-to-many".
+Source: owner-answers-2026-11-04.md, "Role assignment is many-to-many".
 - **Given** an assignment
   **When** it is stored
   **Then** it is one row with: user, role (a main role or a sub-role), permission level (view / entry / review / approve / admin), regions (one or more of the 7, or all), modules (one or more, or all), valid from, valid to (optional), and status.

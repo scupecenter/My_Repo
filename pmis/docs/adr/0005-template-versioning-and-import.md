@@ -1,7 +1,7 @@
 # ADR 0005: Template versioning and import
 
 - Status: Proposed. Item 6 (legacy Master path) depends on the owner's answer to open question Q1.
-- Related: CLAUDE.md "Approved templates only", data entry, "Custom fields" (templates regenerate); stories TI-01..TI-08; schema `template_definitions`, `template_versions`, `import_batches`, `import_batch_rows`; `tools/master-import/mapping.csv`.
+- Related: owner-answers-2026-11-04.md "Approved templates only", data entry, "Custom fields" (templates regenerate); stories TI-01..TI-08; schema `template_definitions`, `template_versions`, `import_batches`, `import_batch_rows`; `tools/master-import/mapping.csv`.
 
 ## Context
 Every upload must be a template the system issued, with its ID and version embedded in a hidden sheet `_tpl`. A file without a valid ID and version is rejected, and the rejection is written to the System Log. Uploads go through batch → review → approve, with a diff preview. The real Master has no `_tpl` sheet (Q1), but it must be importable for the migration and the one-month parallel run. Templates regenerate when custom fields change, and older versions are rejected with a clear message.
@@ -24,7 +24,7 @@ Every upload must be a template the system issued, with its ID and version embed
    1. size and row limits (settings);
    2. `_tpl` is present;
    3. `template_id` is known and active;
-   4. the version equals the current version (no grace period, per CLAUDE.md; this supersedes the TI-02 assumption). The message names both versions and links to the download;
+   4. the version equals the current version (no grace period, per owner-answers-2026-11-04.md; this supersedes the TI-02 assumption). The message names both versions and links to the download;
    5. the template is the one the user selected, or the one placed on the task;
    6. the checksum matches;
    7. the user has `import` on the target module.

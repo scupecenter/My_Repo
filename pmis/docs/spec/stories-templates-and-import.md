@@ -1,10 +1,10 @@
 # Stories: templates and import
 
 Sources:
-- CLAUDE.md, "Approved templates only" and data entry.
+- owner-answers-2026-11-04.md, "Approved templates only" and data entry.
 - BP §04: template, batch and duplicate check.
 - BP §17: Master import and column map.
-- CLAUDE.md "Rollout": the parallel-run comparison.
+- owner-answers-2026-11-04.md "Rollout": the parallel-run comparison.
 
 ## TI-01 Issue an approved template
 - **Given** a template defined on the Templates page (ID, name, version, scope)
@@ -63,7 +63,7 @@ Sources:
   **Then** registers are loaded first (RF & Design first, then the others), then the Master.
   **And** the values are tagged "migrated from Master".
   **And** violations go to a separate quality report (BP §17).
-- Acceptance: 100% of the milestone dates match the Master (CLAUDE.md "Rollout").
+- Acceptance: 100% of the milestone dates match the Master (owner-answers-2026-11-04.md "Rollout").
 
 ## TI-07b Create the sites of the Master that are not in Workspace (owner request 2026-11-25, Q350; migration 0155, contract 0.15.73)
 - **Given** a Master import run whose rows name Site IDs that Workspace does not hold (for example after a project data reset; the comparison lists them as "Not in Workspace", reason `site_not_in_pmis`)

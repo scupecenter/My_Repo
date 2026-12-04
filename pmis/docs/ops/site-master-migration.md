@@ -1,7 +1,7 @@
 # Site Master: production migration guide
 
 How the real Site Master (the owner's workbook) is loaded into Telecom Site Delivery Workspace for go-live. It ties together things that are built and
-described elsewhere; it adds the order, the checks and the stop points. Rule behind it (CLAUDE.md): real data is uploaded through the system once it
+described elsewhere; it adds the order, the checks and the stop points. Rule behind it (owner-answers-2026-11-04.md): real data is uploaded through the system once it
 is complete, never seeded by a script. Analysis of the owner's file: `docs/plans/2026-11-04-master-template-data-load.md`. Stories: TI-03, TI-07, TI-07b
 in `docs/spec/stories-templates-and-import.md`. Reset contract: `docs/ops/data-reset.md`.
 

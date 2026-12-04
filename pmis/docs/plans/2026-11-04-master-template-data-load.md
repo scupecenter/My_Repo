@@ -8,9 +8,9 @@
 
 **Input:** `GSDN_Site_Master_Template.xlsx`, uploaded by the product owner on 2026-11-04 with the request "study the file and determine how the data will be loaded into the system". The file was read read-only with openpyxl (`python3 -I`, scripts kept outside the upload folder); no macro or formula was run.
 
-**Compared with:** `GSDN_Site_Master.xlsx` (repository root, 23 sheets, 187 Master columns); `CLAUDE.md`; `docs/spec/registers-and-streams.md`, `stories-templates-and-import.md`, `task-catalogue.csv`, `technical-decisions-2026-11-04.md`; migrations 0019, 0025, 0027, 0037, 0049 to 0051, 0053, 0057, 0060; `apps/api/src/master-import/`, `apps/api/src/templates/`, `apps/api/src/registers/`; `tools/master-import/mapping.csv`.
+**Compared with:** `GSDN_Site_Master.xlsx` (repository root, 23 sheets, 187 Master columns); `owner-answers-2026-11-04.md`; `docs/spec/registers-and-streams.md`, `stories-templates-and-import.md`, `task-catalogue.csv`, `technical-decisions-2026-11-04.md`; migrations 0019, 0025, 0027, 0037, 0049 to 0051, 0053, 0057, 0060; `apps/api/src/master-import/`, `apps/api/src/templates/`, `apps/api/src/registers/`; `tools/master-import/mapping.csv`.
 
-**Rule kept throughout:** CLAUDE.md "Real data is uploaded through the system after it is complete". This plan describes the load for that moment and the work needed before it. Q351 also applies: historical dates go through the same checks as live data, and there is no "accept without workflow" for the one-time load.
+**Rule kept throughout:** owner-answers-2026-11-04.md "Real data is uploaded through the system after it is complete". This plan describes the load for that moment and the work needed before it. Q351 also applies: historical dates go through the same checks as live data, and there is no "accept without workflow" for the one-time load.
 
 ---
 
@@ -37,7 +37,7 @@
 | Size | 1.07 MB zipped, 100 package parts, 7.4 MB unzipped (inside the guard limits: 500 parts, 40 MB) |
 | Macros, ActiveX, embedded objects | None |
 | External links | **1** (`xl/externalLinks/externalLink1.xml`), pointing at an `.xlsb` copy of the Master on a user's PC. No formula and no defined name uses it (it is orphaned), but the guard refuses the whole file because the part exists. |
-| `_tpl` sheet | **Absent.** The file carries no `template_id` or `version`. It is not a Workspace-issued template, so the Templates upload rejects it (CLAUDE.md "Approved templates only"; R8). Only the admin legacy path (P3, Q1) can read it. |
+| `_tpl` sheet | **Absent.** The file carries no `template_id` or `version`. It is not a Workspace-issued template, so the Templates upload rejects it (owner-answers-2026-11-04.md "Approved templates only"; R8). Only the admin legacy path (P3, Q1) can read it. |
 | Hidden sheets | None. All 10 sheets are visible. |
 | Hidden columns | One filter-helper column each on RF & Design (BF), Acquisition (AE), Permission Log (Q), GECOL (W), HLC (O) and PR-PO (M). They hold `SUBTOTAL` formulas only. |
 | Sheet protection | None |
@@ -278,7 +278,7 @@ The template is matched by its own headers. The file's columns are one letter to
 | As-Built | none (AI maps to `cw_as_built_submitted`) |
 | Setting | `tblRegionVendor` (Warehouse D58 table `warehouse_region_vendors`; empty) |
 
-The fix needs no code. The System Admin adds custom fields to the register (CLAUDE.md "Custom fields") with "appears in templates" on; the templates are re-issued with a new version. Size S (configuration).
+The fix needs no code. The System Admin adds custom fields to the register (owner-answers-2026-11-04.md "Custom fields") with "appears in templates" on; the templates are re-issued with a new version. Size S (configuration).
 
 ---
 
@@ -320,7 +320,6 @@ The importing user needs these rights:
 | 8 | Risk Register (25) | TPL-RSK | one batch → L2 Risk |
 | 9 | **Master** (CW history, 380 sites) | P3: `POST /master-import/runs` (preview) → resolve the exceptions → `POST /master-import/runs/{id}/apply` with `mode = submit`, a reason and step-up | one group, one batch per stream (only CW has data). L1 is the caller; L2 of each stage decides row by row or all at once. Held rows (gate, predecessor) are sent again when unlocked. |
 | 10 | Documents of the historical tasks | the task slots (drag and drop), by the L1 holders | each submit includes its documents (the unit of approval is the whole task). See Q462. |
-| 11 | Parallel run (1 month) | P3 preview only (never apply), weekly, with the live Master | comparison report (`/runs/{id}/export`), each difference resolved: Workspace correct, Master correct, fixed, ignored |
 
 Why registers come before the Master:
 - TI-07 says so.
@@ -335,7 +334,7 @@ Why registers come before the Master:
 ### 3.3 Parallel-run comparison
 
 - P3 compares only the Master sheet's typed task columns (`mi_columns` typed). Identity, scope, calc, Dismantle and Issue columns are reported as `owned_elsewhere`, `calculated` or `issue_projection`, or not compared.
-- The acceptance criterion "the real Master import matches 100% of milestone dates" (CLAUDE.md Rollout) **cannot be checked against this file**: its milestone columns (V, AW, BP, BZ and the others) are empty, because the formulas were removed. The parallel run needs the live formula Master, uploaded as it is, to P3 (Q463).
+- The acceptance criterion "the real Master import matches 100% of milestone dates" (docs/test-plans/p1-test-plan.md) **cannot be checked against this file**: its milestone columns (V, AW, BP, BZ and the others) are empty, because the formulas were removed. The parallel run needs the live formula Master, uploaded as it is, to P3 (Q463).
 - A site created in Workspace but absent from the uploaded file is reported `site_not_in_master`. A Site ID in the file but not in Workspace is reported `site_not_in_pmis`.
 
 ### 3.4 Owner-data items of `technical-decisions-2026-11-04.md`
@@ -539,4 +538,4 @@ No effect on the load: P3 composes the Master headers from rows 1 to 3, and the 
 1. Send section 6 to the owner. Answers come back as rows in `docs/spec/open-questions.md` (Q460 to Q469) and, where binding, in a new owner-answers file.
 2. The tech lead adds G1 (site creation, L) and G2 (header alias, S) to the contract and plans them as a package. G8 (Scenario catalogue) and G6 (AR / AS mapping) follow the answers.
 3. Once Q463 is answered, the domain analyst writes the per-register mapping files (header pairs only) for the conversion helper.
-4. The load runs only after the system is complete (CLAUDE.md Rollout), first as a rehearsal if Q463 allows it, then for real. Then the parallel run starts with the live Master in P3 preview mode.
+4. The load runs only after the system is complete, first as a rehearsal if Q463 allows it, then for real. Then the parallel run starts with the live Master in P3 preview mode.

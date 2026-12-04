@@ -1,7 +1,7 @@
 # ADR 0004: Workflow engine: a state machine driven by the matrix
 
 - Status: Proposed. Items 5c, 6b and 3 (level freeze point) need confirmation from the product owner (gate report, questions B5–B7).
-- Related: CLAUDE.md "Workflow rules", "Groups", "Admin overrides"; rules.md §2.2 and §10; stories WF-01..WF-11, MX-01..MX-06; schema `task_instances`, `workflow_steps`, `matrix_cells`, `matrix_cell_assignees`.
+- Related: owner-answers-2026-11-04.md "Workflow rules", "Groups", "Admin overrides"; rules.md §2.2 and §10; stories WF-01..WF-11, MX-01..MX-06; schema `task_instances`, `workflow_steps`, `matrix_cells`, `matrix_cell_assignees`.
 
 ## Context
 Every task goes Entry → Review → Approve. The number of levels can be set per stage (default 3). The Responsibility Matrix decides who holds each level. When one person holds two consecutive levels, the second level is skipped and the skip is logged. Groups are claimed by the first member to act, unless a cell says "all must approve". A rejection goes back one level and carries a note. Batch rows can be approved row by row or all at once. An admin can override anything, with a reason and step-up.

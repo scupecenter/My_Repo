@@ -17,7 +17,7 @@
 | 1 | خريطة المواقع (pageOverview) | مكوّن SiteMap مع نقطة نهاية مستقلة GET /dashboard/site-map بإصدار العقد 0.14.5 | موجود | apps/web/src/pages/Dashboard.tsx سطر 287؛ apps/web/src/components/SiteMap.tsx؛ apps/api/src/dashboard/dashboard.controller.ts |
 | 2 | شريط مؤشرات التقدم مع المخطط ومؤشر SPI | بطاقة تقدم فيها القيمة الفعلية والمخططة وSPI | موجود | Dashboard.tsx، قسم KPI التقدم |
 | 3 | المنحنى S المزدوج RFI وOn-Air مع التوقع | لا يوجد منحنى S في Dashboard.tsx؛ جدول progress_snapshots يحفظ actual_pct وplanned_pct لكل منطقة وللمشروع | ناقص (البيانات متوفرة) | db/sql/058_p2_dashboard.sql؛ docs/spec/dashboard-kpis.md |
-| 4 | أشرطة النشاطات مع علامة المخطط | بطاقة Project Status تعرض الوزن والتقدم دون علامة المخطط | جزئي | Dashboard.tsx، قسم Project Status؛ CLAUDE.md (أوزان النشاطات الثمانية) |
+| 4 | أشرطة النشاطات مع علامة المخطط | بطاقة Project Status تعرض الوزن والتقدم دون علامة المخطط | جزئي | Dashboard.tsx، قسم Project Status؛ owner-answers-2026-11-04.md (أوزان النشاطات الثمانية) |
 | 5 | تكديس حالات المواقع | حلقة حالات المواقع (sites status ring) | جزئي | Dashboard.tsx |
 | 6 | مؤشر On-Air | موجود | موجود | Dashboard.tsx |
 | 7 | مؤشر Final Closure | موجود مع CW وTE وأقدم عمر؛ ويُفصل not_due في dash_sec_closure | موجود | Dashboard.tsx، dash-kpi-closure (سطر 332)؛ db/sql/045_dashboard_owner_answers.sql |
@@ -58,7 +58,7 @@
 ### التبويب أ: PMO والإدارة (للقراءة فقط)
 - المحتوى: مؤشرات الإنجاز الإجمالية، مؤشر الصحة ومكوّناته، مسار المراحل، منحنى S (من progress_snapshots)، جدول المناطق، البوابات، ملخص المسائل، Project Status، Final Closure.
 - النقاط المعاد استخدامها: GET /dashboard (بدون view)، GET /project-status، GET /project-status/snapshots.
-- الصلاحية: دور الإدارة للقراءة فقط بحسب CLAUDE.md، ولا يُعرض فيه أي زر تعديل.
+- الصلاحية: دور الإدارة للقراءة فقط بحسب owner-answers-2026-11-04.md، ولا يُعرض فيه أي زر تعديل.
 
 ### التبويب ب: متابعة المقاول CW
 - المحتوى: المواقع المرتبطة بالمقاول، Final Closure لـ CW مع أقدم عمر، المتأخرات، المسائل المعلقة، الموافقات المعلقة وأعمارها، من هو الكرة في ملعبه.
@@ -95,7 +95,7 @@
 | 6 | عمر الموافقات المعلقة | نعم، من تقرير time-in-state | S | API (إعادة استخدام) + Web | بناء سريع |
 | 7 | الكرة في ملعب من (Ball-in-court) | جزئي: يتطلب ربط الحالات بـ L1 (Data Entry) وL2 (Reviewer and Approver) | M | API + Web | يحتاج قاعدة تصنيف واضحة |
 | 8 | المتأخرات حسب المنطقة والمقاول | نعم، من جدول المناطق وlate tasks | S | Web | إضافة عرض لا بيانات جديدة |
-| 9 | إسناد التأخير (delay attribution) | جزئي: يوجد مسودة في Dashboard.tsx وقواعد CLAUDE.md | M | Web | يحتاج اتفاقاً على فئات الإسناد |
+| 9 | إسناد التأخير (delay attribution) | جزئي: يوجد مسودة في Dashboard.tsx وقواعد owner-answers-2026-11-04.md | M | Web | يحتاج اتفاقاً على فئات الإسناد |
 | 10 | توقع المعالم للقراءة فقط | جزئي: سرعة 6 أسابيع (DF-04) وتعارضها مع 8 أسابيع في القديمة | M | API + Web | يحتاج قراراً على نافذة السرعة أولاً |
 
 ### مقترحات إضافية من الفجوات

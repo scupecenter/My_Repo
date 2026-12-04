@@ -1,15 +1,15 @@
 # Owner answers of 2026-11-04: gap against what is built
 
 Input: `docs/spec/owner-answers-2026-11-04.md` (108 questions, Arabic answers; not in git yet).
-Compared with: `CLAUDE.md`, `docs/spec/open-questions.md`, `docs/spec/owner-answers-2026-10-29.md`, `CHANGELOG.md` entries 60–79, and the migrations and services on `origin/main` at `646ce03` (migrations up to `0051_templates_streams_master`).
+Compared with: `owner-answers-2026-11-04.md`, `docs/spec/open-questions.md`, `docs/spec/owner-answers-2026-10-29.md`, `CHANGELOG.md` entries 60–79, and the migrations and services on `origin/main` at `646ce03` (migrations up to `0051_templates_streams_master`).
 
-**Read this first.** The answers file says in its preface that the answers are *advisory proposals*, written without seeing CLAUDE.md, the blueprint, the Master or the code, and that they "are not a claim that the owner approved every new choice". This plan therefore treats every B item as a change that is **ready to build once the owner confirms the file is binding** (follow-up D0). Nothing below has been built.
+**Read this first.** The answers file says in its preface that the answers are *advisory proposals*, written without seeing owner-answers-2026-11-04.md, the blueprint, the Master or the code, and that they "are not a claim that the owner approved every new choice". This plan therefore treats every B item as a change that is **ready to build once the owner confirms the file is binding** (follow-up D0). Nothing below has been built.
 
 Classes:
 - **A**: the answer confirms what is built, or the default. No work.
 - **B**: the answer differs from what is built. The change is listed with a rough size (S, M or L).
 - **C**: the answer needs data the owner has not given yet.
-- **D**: the answer is unclear or conflicts with CLAUDE.md, an earlier owner decision or another answer.
+- **D**: the answer is unclear or conflicts with owner-answers-2026-11-04.md, an earlier owner decision or another answer.
 
 Counts: **A 21, B 78, C 4, D 5** (108 in total). 14 of the B items also need owner data (listed in section 3), and 5 B items have a follow-up question on part of the answer (section 4).
 
@@ -48,7 +48,7 @@ Where the table says "verified", the behaviour was checked in the migration or s
 | Q109 | A | Severity is required before submit and the Record ID is unique. Closure needs the QC flow. | Built in 0025 (`required`, `duplicate`). The "block" link is Q234. |
 | Q110 | B (M) | One External Party per company, with explicit type mapping (unknown → other plus an alert). Teams link by party id, by name only at import. Party status is separate from contract validity, and the contract for the scope and date decides eligibility. | 0025 derives `is_active` from company status and links teams by name. There is one contract per company record. Add a party-to-contract model (P4b). |
 | Q111 | B (M) | Free text is transitional only. The target is multi-links, an attached minutes file and structured actions, with an explicit conversion. | As in Q12 (P5; minutes file needs P6 Q228). |
-| Q112 | D | Bump the template version when a setting is published, define the accepted versions and convert old templates, and test issue, fill, import and export. | Version bump is built (0037 `tpl_sync_all`, 0051). "Accepted versions / convert old templates" conflicts with CLAUDE.md "old template versions are rejected". See D112. |
+| Q112 | D | Bump the template version when a setting is published, define the accepted versions and convert old templates, and test issue, fill, import and export. | Version bump is built (0037 `tpl_sync_all`, 0051). "Accepted versions / convert old templates" conflicts with owner-answers-2026-11-04.md "old template versions are rejected". See D112. |
 | Q113 | B (L) | Split As-Built into a CW part and a TE part with separate approvals. BU is the CW part submission and EF the TE part submission date (not the approval date). | 0027 has one record per site with one state, and BU/EF are typed by hand. This matches the owner's earlier Q68 default but was never built. Split it (P4a). |
 | Q114 | B (M) | For outsourced dismantle, FO/FT come from the approved, active Procurement order of scope CW or TE Dismantle, chosen explicitly when there are several. In-house work names the internal team. | Dismantle holds the contractor typed. Procurement is informational. Add an order picker and derivation (P4c). |
 | Q115 | B (S) | View preferences stay local; unsaved data stays in memory with a leave guard. Add server-side drafts with a "last saved" indicator and an optional restore. | Records and tasks already save as server drafts. Add the indicator, autosave and restore in the UI (P10). |
@@ -64,7 +64,7 @@ Where the table says "verified", the behaviour was checked in the migration or s
 | Q142 | B (S) | A team may be a draft with no specialization, but needs at least one before activation or assignment. Old teams go to a completeness report. | The Contractors register lets a team be approved with none. Add the check at submit (P4b). |
 | Q143 | B (M) | One code catalogue for team specializations and the match table, with the 8 agreed values. Teams can hold several. CW and TE are groups. Aliases are used, not text compare. | The match compares trimmed text against the CW/TE columns. Add codes, multiple values and groups (P4b, uses P5 lists). |
 | Q144 | B (S) | An unknown scope accepts no team. HLC is exempt only when no team is named; a named team needs Fiber, a contract and authority. | `team_scope_match_scopes.exempt` skips HLC even when a team is named. Change it (P4b). |
-| Q145 | B (S) | Approved orders stay as they are and drafts are rechecked at submit. Add a report of running orders whose teams no longer match. An expired safety certificate or a Stop Work affects eligibility. | Add the report (P4b). Certificates are "dropped" in CLAUDE.md: D145b. |
+| Q145 | B (S) | Approved orders stay as they are and drafts are rechecked at submit. Add a report of running orders whose teams no longer match. An expired safety certificate or a Stop Work affects eligibility. | Add the report (P4b). Certificates are "dropped" in owner-answers-2026-11-04.md: D145b. |
 | Q146 | B (S) | At approval check the GECOL party, its active contract and the scope. Check a team only when one is named. | GECOL has no check. Add it (P4b, needs the Q110 contracts). |
 | Q147 | B (M) | Procurement can read the match table. Eligibility edits need step-up. Build the CW Delivery Model rule: Outsourced needs party, contract and order; In-House needs a qualified internal team. | Add the read-only view, step-up and the rule (P4b). |
 | Q148 | B (S) | A draft or survey is allowed without a PR, with a warning. Starting execution or approving in-service needs an approved PR and C3. An emergency exception needs permission. | `no_approved_hlc_pr` is a warning only (0042). Make it blocking when installation or in-service dates are present (P4c). |
@@ -72,7 +72,7 @@ Where the table says "verified", the behaviour was checked in the migration or s
 | Q150 | B (M) | Several HLC PRs are allowed. The execution record links the PRs that cover it. C3 closes when every PR required for the approved scope is approved. Never pick the first or the latest blindly. | Built: the first submitted closes C3 (Q93), and the record links the latest approval. Change it (P4c). |
 | Q151 | B (S) | Configurable warning order for GECOL (request ≤ survey ≤ layout sub ≤ layout appr …; installation ≤ acceptance ≤ Power-On; billing per contract). C-2 negative stays blocking. | Add warnings to `reg_warnings` for GECOL (P4c). **The order needs GECOL team confirmation (C).** |
 | Q155 | A | Display name, phone, language and theme self-editable. Arabic name later with the registry. Position, team and region stay with the admin. | As built (0044). |
-| Q156 | D | A phone change needs a fresh step-up and, without number verification, goes through an admin path. | This conflicts with the owner decision of 2026-11-02 (CLAUDE.md: the user edits their own phone). See D156. |
+| Q156 | D | A phone change needs a fresh step-up and, without number verification, goes through an admin path. | This conflicts with the owner decision of 2026-11-02 (owner-answers-2026-11-04.md: the user edits their own phone). See D156. |
 | Q157 | A | Admin-only for M365 accounts for now. Later the tenant id plus object id is the stable link and email follows Entra. | As built (403). |
 | Q158 | B (M) | Tell the account holder in-app, email both the old and new address when mail exists, and verify the new address before activation. | No mail service and no verification of the new address. Build after the P9 mail service (P8). |
 | Q159 | A | A reset keeps the enforced mark. The enrolment state allows only enrolment. | As built. |
@@ -375,17 +375,17 @@ Where the table says "verified", the behaviour was checked in the migration or s
 - (b) Make it text, for values like "30/45".
 - (c) A number plus an optional note.
 
-**D112 (Q112 vs CLAUDE.md). Old template versions.** CLAUDE.md says "old template versions are rejected on upload with a clear message" (built). The answer asks to "define accepted versions and convert old templates".
+**D112 (Q112 vs owner-answers-2026-11-04.md). Old template versions.** owner-answers-2026-11-04.md says "old template versions are rejected on upload with a clear message" (built). The answer asks to "define accepted versions and convert old templates".
 - (a) Keep the rejection.
 - (b) Accept the previous version for a grace period (N days) and convert it.
 - (c) Accept a version when only its non-input columns changed, otherwise reject.
 
-**D145b (Q145 vs CLAUDE.md). Safety certificates.** CLAUDE.md says "Team capacity and certificates are dropped". The answer says an expired safety certificate affects work eligibility.
+**D145b (Q145 vs owner-answers-2026-11-04.md). Safety certificates.** owner-answers-2026-11-04.md says "Team capacity and certificates are dropped". The answer says an expired safety certificate affects work eligibility.
 - (a) Keep them dropped: only Stop Work affects eligibility.
 - (b) Add a certificate expiry field to teams, as information only.
 - (c) Add certificates, and make an expired one block new assignments.
 
-**D156 (Q156 vs CLAUDE.md My profile, owner decision 2026-11-02). Phone change.** CLAUDE.md says the user edits their own phone; it is built that way, audited, with no step-up. The answer says a sign-in phone change needs a fresh step-up and, while there is no number verification, goes through an admin path.
+**D156 (Q156 vs owner-answers-2026-11-04.md My profile, owner decision 2026-11-02). Phone change.** owner-answers-2026-11-04.md says the user edits their own phone; it is built that way, audited, with no step-up. The answer says a sign-in phone change needs a fresh step-up and, while there is no number verification, goes through an admin path.
 - (a) Keep self-edit and add a password step-up.
 - (b) Make the phone change a request approved by an admin (like the email).
 - (c) Self-edit for a contact phone, admin-only for the sign-in phone (two fields).
@@ -400,7 +400,7 @@ Where the table says "verified", the behaviour was checked in the migration or s
 - (b) Fixed defaults: Survey → RF/Design, QC/Maintenance → O&M.
 - (c) Split each into separate types (for example Access - Survey (RF) and Access - Survey (CW)).
 
-**D230b (Q230 vs CLAUDE.md B5). Self-approval of snags.** B5 allows self-approval with step-up and a flag for every task and record (built for snags in 0047). The answer says "prevent self-approval" for snags.
+**D230b (Q230 vs owner-answers-2026-11-04.md B5). Self-approval of snags.** B5 allows self-approval with step-up and a flag for every task and record (built for snags in 0047). The answer says "prevent self-approval" for snags.
 - (a) Keep B5 for snags.
 - (b) Forbid self-approval for snags only: the same person may not be both finder or fixer and approver.
 - (c) Allow it only for a System Admin, with step-up.

@@ -7,14 +7,13 @@ Every document folder of the project and what it holds. Start with the first thr
 | [`../../README.md`](../../README.md) | What the product is, features, how to run it. |
 | [`../../ARCHITECTURE.md`](../../ARCHITECTURE.md) | The system map: components, layers, data model, diagrams, counts. |
 | [`../HANDOVER.md`](../HANDOVER.md) | Current state and the reading order for implementers. |
-| [`../CLAUDE.md`](../CLAUDE.md) | The binding project rules and owner decisions. |
 | [`../CHANGELOG.md`](../CHANGELOG.md) | Every change, newest first (Arabic). The record of what exists. |
 
 ## Folders
 
 | Folder | Holds | Audience |
 |---|---|---|
-| [`adr/`](adr/) | Architecture decision records, 0001 to 0018. A rule in `CLAUDE.md` changes only through an ADR. | Developers, owner |
+| [`adr/`](adr/) | Architecture decision records, 0001 to 0018. A project rule changes only through an ADR. | Developers, owner |
 | [`spec/`](spec/) | Business rules, task catalogue, user stories, owner answers, technical decisions. | Developers, analysts |
 | [`specs/`](specs/) and [`plans/specs/`](plans/specs/) | Focused specs of single features. | Developers |
 | [`plans/`](plans/) | Plans and designs by date, with the owner decisions behind each. | Developers, owner |

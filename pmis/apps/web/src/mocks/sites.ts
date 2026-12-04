@@ -31,7 +31,7 @@ const DEFS: [number, string, string, string, [number, number] | null, string | n
   [9, 'B14', 'CW DLP', 'فترة ضمان الأعمال المدنية', null, null, 'TPL-SITE'], // appended last so the ids of the other tasks do not move
 ];
 
-/** Default streams (CLAUDE.md) and the stage -> stream mapping of the mock stage codes. The API has no DISMANTLE stream yet, so the mock has none either. */
+/** Default streams (owner-answers-2026-11-04.md) and the stage -> stream mapping of the mock stage codes. The API has no DISMANTLE stream yet, so the mock has none either. */
 export const STREAMS = [
   { code: 'DESIGN_ACQ', name_en: 'Design & Acquisition', name_ar: 'التصميم والاستحواذ', sort_order: 1 },
   { code: 'CW', name_en: 'Civil Works', name_ar: 'الأعمال المدنية', sort_order: 2 },

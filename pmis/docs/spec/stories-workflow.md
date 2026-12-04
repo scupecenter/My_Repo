@@ -1,6 +1,6 @@
 # Stories: task workflow
 
-Sources: CLAUDE.md "Workflow rules" and "Admin overrides"; BP §03 (step states, unlocking) and §04 (batch).
+Sources: owner-answers-2026-11-04.md "Workflow rules" and "Admin overrides"; BP §03 (step states, unlocking) and §04 (batch).
 Task codes and gates are defined in `task-catalogue.csv` and `rules.md`.
 
 ## WF-01 Three-level flow per task
