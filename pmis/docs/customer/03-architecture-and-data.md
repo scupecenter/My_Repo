@@ -149,6 +149,7 @@ sequenceDiagram
 ## 9. ما يجب أن توفره IT
 
 (HANDOVER.md، ADR 0001/0002/0008)
+(HANDOVER.md، ADR 0001/0002/0008، docs/reference/delivery-phases.md)
 1. **خادم داخلي** للتشغيل **وخادم احتياطي**، ونطاق داخلي (مثل `pmis.aljeel.internal` في العقد) وشهادة TLS من جهة الشهادات الداخلية.
 2. **تسجيل تطبيق Entra** وتسليم tenant/client ID والسر؛ وعند الجاهزية تحديد سياق مصادقة Conditional Access للتحقق الإضافي، وتأكيد هل يُصدر المستأجر `auth_time`، وتفعيل MFA حين يُقرَّر.
 3. **ترحيل البريد (SMTP)** من Exchange.
@@ -304,6 +305,7 @@ Backup and restore scripts and the operations runbook are **not written yet** (t
 ## 9. What IT must provide
 
 (HANDOVER.md, ADR 0001/0002/0008)
+(HANDOVER.md, ADR 0001/0002/0008, docs/reference/delivery-phases.md)
 1. **An internal production server and a standby server**, an internal domain (the contract uses `pmis.aljeel.internal`), and a TLS certificate from the internal CA.
 2. **The Entra app registration** with tenant/client ID and secret; when ready, a Conditional Access authentication context for step-up, confirmation of whether the tenant emits `auth_time`, and MFA enabled when decided.
 3. **A mail relay (SMTP)** from Exchange.

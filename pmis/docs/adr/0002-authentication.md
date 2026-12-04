@@ -68,4 +68,5 @@
 - Redis becomes part of the authentication path. If Redis is lost, everyone is signed out, but no data is lost. Redis persistence is AOF.
 - Step-up costs one full Entra round trip. A 5-minute window keeps bulk approval usable.
 - The Entra app registration (redirect URIs `/api/v1/auth/callback` and `/api/v1/auth/step-up/callback`, and the `openid profile email` scopes) must be done by the M365 admin.
+- The Entra app registration (redirect URIs `/api/v1/auth/callback` and `/api/v1/auth/step-up/callback`, and the `openid profile email` scopes) must be done by the M365 admin (`docs/reference/delivery-phases.md`, "What needs people").
 - Without an HR directory, a typo in an employee ID is caught only by the admin at assignment time.

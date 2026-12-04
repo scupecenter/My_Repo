@@ -59,6 +59,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Sparklines | `apps/api/src/dashboard/dashboard-sparklines.service.ts`, `apps/web/src/pages/dashboardSpark.tsx`, `docs/spec/dashboard-sparklines.md` | `GET /dashboard/sparklines`: last 12 weekly progress points, project and per region, drawn next to the progress numbers. No migration. |
 | Activity heat calendar | `apps/api/src/dashboard/dashboard-activity.service.ts`, `db/sql/802_dash_activity_calendar.sql`, `docs/spec/dashboard-activity-calendar.md` | `GET /dashboard/activity-calendar`: deliveries, approvals and issues per day, 12 months, region and permission scoped. Built with migration 0803. |
 | CW forms | `design/forms/` | DN, RN, PAC, FAC as HTML templates rendered to A4 PDF |
+| Delivery phases | `docs/reference/delivery-phases.md` | The phases P0 to P3 and the gate of each |
 | Personal coloured labels | `docs/specs/personal-labels.md` | Coloured labels on records and sites, personal, with filter and group (migration 0740, contract 0.15.620) |
 | Context menu | `docs/specs/standard-context-menu.md` | Right-click or Shift+F10 menu on rows, cards, Gantt rows and document rows; actions come from the row's own enabled controls |
 | Card swipe | `docs/specs/card-swipe.md` | Swipe gestures on board cards on phones, with a switch in Motion settings (`pmis.swipe`, per browser) |
@@ -170,6 +171,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 - **Task source rules (0770):** Settings > Registers lists and edits which register record gives a task its date (the Q43 rows of `register_task_sources`), with an optional field condition such as Order Status is Delivered. Only an open task is linked or completed, an approved task is never reopened or re-dated, and nothing new fires until the owner adds a rule. Spec: `docs/plans/specs/auto-4-task-source-rules.md`.
 - Small PRs with tests and a short note. Update `CHANGELOG.md` in every PR.
 - **Duplicate record on registers (web only):** opens the new-record form filled from an existing record (row menu, bulk bar, drawer). Nothing is saved until the person saves; server-owned fields, files and child rows are not copied.
+- Each agent writes only in its own folders.
 - **Company onboarding and templates (0746):** the checklist items and the company types they apply to (empty until set) are in Settings > Contractors; each company has one status per item (not started, in progress, approved with approver and date). The Onboarding tab of the Companies page (`/companies?tab=onboarding`) changes one item for many companies at once. Three company templates (contacts, documents, checklist) use the shared template mechanism: blank, filled for all or for the picked companies, uploaded on the Companies page.
 - Unknown business rule → add it to `docs/spec/open-questions.md` and use a configurable default. Never invent one.
 

@@ -4,6 +4,7 @@
 - Author: tech-lead
 - For: the product owner
 - Decision asked: approve the spec, the ERD and the key prototype screens (P0 gate), and answer the questions in section 4.
+- Decision asked: approve the spec, the ERD and the key prototype screens (`docs/reference/delivery-phases.md`, P0 gate), and answer the questions in section 4.
 
 ## 1. What P0 delivered
 
@@ -172,6 +173,7 @@ Workflow drafts, structural publish and site migration are already in the contra
 | P1-QA-02 | Database security suite run as `pmis_app`: RLS, forged settings, self-escalation, last admin | All negative cases fail as expected. The suite runs in CI. |
 | P1-QA-03 | Contract conformance: API responses validated against `openapi.yaml` | Any drift fails CI. |
 | P1-QA-04 | **Gate E2E:** submit → review → approve → next task opens; rejection back one level with a note; self-skip; group claim; visibility filter (region and module); step-up on final approval | All pass on Compose in EN and AR. This is the P1 gate criterion from the phase plan. |
+| P1-QA-04 | **Gate E2E:** submit → review → approve → next task opens; rejection back one level with a note; self-skip; group claim; visibility filter (region and module); step-up on final approval | All pass on Compose in EN and AR. This is the P1 gate criterion from `docs/reference/delivery-phases.md`. |
 | P1-QA-05 | Performance smoke test: 1000 sites, 100 virtual users, mixed workflow versions | Pages respond in under 2 s at p95 (report attached). |
 
 ### Order of work
