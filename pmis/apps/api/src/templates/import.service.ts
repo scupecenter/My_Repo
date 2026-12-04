@@ -72,7 +72,7 @@ interface BatchRow {
   historical_marked_by: string | null;
   historical_marked_at: Date | null;
   import_notes: { code: string; count: number }[] | null;
-  c_create: bigint; c_update: bigint; c_unchanged: bigint; c_error: bigint; c_pending: bigint; c_approved: bigint; c_rejected: bigint; c_held: bigint; c_saved: bigint; c_admin_approved: bigint; c_incomplete: bigint; c_duplicate: bigint; c_overridden: bigint;
+  c_create: bigint; c_update: bigint; c_unchanged: bigint; c_error: bigint; c_pending: bigint; c_approved: bigint; c_rejected: bigint; c_held: bigint; c_saved: bigint; c_admin_approved: bigint; c_incomplete: bigint; c_duplicate: bigint; c_overridden: bigint; c_skipped: bigint;
   progress: Record<string, unknown> | null;
   ts: string;
 }
@@ -147,9 +147,9 @@ interface ErrorReportRow {
   payload: { data?: Record<string, unknown>; custom?: Record<string, unknown> } | null; errors: { code?: string; column?: string; message?: string }[] | null;
 }
 
-@Injectable()
 const setRowActionSchema = z.object({ action: z.enum(['skip', 'update', 'create']), reason: z.string().trim().min(3).max(1000) }).strict();
 
+@Injectable()
 export class ImportService {
   /** 0640: the alternative names of the columns of a register, by column code (empty when none has any). */
   private async aliasesOf(registerKey: string): Promise<Map<string, string[]>> {
@@ -405,7 +405,7 @@ export class ImportService {
     return {
       id: u.upload_id, upload_id: u.upload_id, template_id: u.template_id, template_version: u.template_version, source: u.kind === 'master' ? 'master_template' : 'template',
       file_name: u.file_name, status: u.state === 'failed' ? 'failed' : 'parsing', current_level: 1, levels_required: 2,
-      counts: { create: 0, update: 0, unchanged: 0, error: 0, pending: 0, approved: 0, rejected: 0, held: 0, saved: 0 },
+      counts: { create: 0, update: 0, unchanged: 0, error: 0, pending: 0, approved: 0, rejected: 0, held: 0, saved: 0, skipped: 0 },
       mode: u.mode, file_template_version: u.file_template_version, historical_load: null, job_id: null, progress: u.progress,
       task_id: u.task_id, site_id: null, register_key: u.register_key, entity: u.entity, stream: u.stream, group_id: u.group_id, part_sheet: null, note: null, import_notes: [],
       uploaded_at: u.uploaded_at, version: 0, uploaded_by: refs.get(u.uploaded_by) ?? { id: u.uploaded_by },
@@ -711,7 +711,7 @@ export class ImportService {
         (k.cnt ->> 'c_create')::bigint AS c_create, (k.cnt ->> 'c_update')::bigint AS c_update, (k.cnt ->> 'c_unchanged')::bigint AS c_unchanged,
         (k.cnt ->> 'c_error')::bigint AS c_error, (k.cnt ->> 'c_pending')::bigint AS c_pending, (k.cnt ->> 'c_approved')::bigint AS c_approved,
         (k.cnt ->> 'c_rejected')::bigint AS c_rejected, (k.cnt ->> 'c_held')::bigint AS c_held, (k.cnt ->> 'c_saved')::bigint AS c_saved,
-        (k.cnt ->> 'c_admin_approved')::bigint AS c_admin_approved, coalesce((k.cnt ->> 'c_duplicate')::bigint, 0) AS c_duplicate, coalesce((k.cnt ->> 'c_overridden')::bigint, 0) AS c_overridden, (k.cnt ->> 'c_incomplete')::bigint AS c_incomplete,
+        (k.cnt ->> 'c_admin_approved')::bigint AS c_admin_approved, coalesce((k.cnt ->> 'c_duplicate')::bigint, 0) AS c_duplicate, coalesce((k.cnt ->> 'c_overridden')::bigint, 0) AS c_overridden, coalesce((k.cnt ->> 'c_skipped')::bigint, 0) AS c_skipped, (k.cnt ->> 'c_incomplete')::bigint AS c_incomplete,
         imp_batch_job_json(p.id::uuid) AS progress
       FROM (
         SELECT b.id::text AS id, d.template_id, v.version AS template_version, b.source, b.file_name, b.uploaded_by::text AS uploaded_by, b.created_at,
@@ -754,7 +754,7 @@ export class ImportService {
         counts: {
           create: Number(r.c_create), update: Number(r.c_update), unchanged: Number(r.c_unchanged), error: Number(r.c_error),
           pending: Number(r.c_pending), approved: Number(r.c_approved), rejected: Number(r.c_rejected), held: Number(r.c_held), saved: Number(r.c_saved),
-          admin_approved: Number(r.c_admin_approved), incomplete: Number(r.c_incomplete), duplicate: Number(r.c_duplicate), overridden: Number(r.c_overridden),
+          admin_approved: Number(r.c_admin_approved), incomplete: Number(r.c_incomplete), duplicate: Number(r.c_duplicate), overridden: Number(r.c_overridden), skipped: Number(r.c_skipped),
         },
         mode: r.mode,
         file_template_version: r.file_template_version,

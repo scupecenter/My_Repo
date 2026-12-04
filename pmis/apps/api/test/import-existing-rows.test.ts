@@ -78,7 +78,6 @@ describe('existing rows of an upload: skip / update / create', () => {
 
       // update (the default): the row updates the record, with the per-field diff
       const up = await uploadFile(t.entry.api, filled, 'upd.xlsx');
-      if (up.status !== 202) { console.log('UPD500', JSON.stringify(up.body).slice(0, 300)); console.log('SYSLOG', JSON.stringify(await q(`SELECT message FROM system_log ORDER BY id DESC LIMIT 2`)).slice(0, 1500)); }
       expect(up.status).toBe(202);
       const ru = (await rowsOf(t.entry.api, up.body.id))[0];
       expect(ru.action).toBe('update');
@@ -120,7 +119,6 @@ describe('existing rows of an upload: skip / update / create', () => {
     const dl = await downloadTemplate(t.entry.api, 'TPL-GECOL');
     const filled = await fillTemplate(dl.buffer, [{ [H.site]: site.code, [H.pr]: 'GP-D', [H.req]: '2026-01-08' }]);
     const up = await uploadFile(t.entry.api, filled, 'row.xlsx');
-    if (up.status !== 202) { console.log('ROW500', JSON.stringify(up.body).slice(0, 300)); console.log('SYSLOG', JSON.stringify(await q(`SELECT message FROM system_log ORDER BY id DESC LIMIT 2`)).slice(0, 1500)); }
     expect(up.status).toBe(202);
     const row = (await rowsOf(t.entry.api, up.body.id))[0];
     expect(row.action).toBe('update');
