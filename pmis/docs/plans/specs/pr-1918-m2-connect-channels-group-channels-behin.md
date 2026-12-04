@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: M2 Connect > Channels: group channels behind channels.features (2110, 0.15.2110)
 - Base branch: `m1-open-messaging`
-- Size: 26 files changed, 2502 insertions(+), 29 deletions(-)
+- Size: 28 files changed, 2632 insertions(+), 29 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
 - Migration: 2110_msg_channels.sql, app_grants.sql
 - Contract (`contracts/openapi.yaml`): changed
