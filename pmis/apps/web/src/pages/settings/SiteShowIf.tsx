@@ -28,9 +28,9 @@ export function SiteShowIf({ columns }: { columns: { ord: number; letter: string
   const [err, setErr] = useState<string | null>(null);
   const editable = columns.filter((c) => !c.sections.includes('status') && c.ord > 4);
   const masterCols = editable.map((c) => ({ code: String(c.ord), label_en: `${c.letter} ${c.header}`, label_ar: null }));
-  const customCols = custom.map((f) => ({ code: f.code, label_en: f.label_en, label_ar: f.label_ar ?? null }));
+  const customCols = custom.map((f) => ({ code: f.code, label_en: f.label_en ?? f.code, label_ar: f.label_ar ?? null }));
   const open = (tg: Target, cur: ShowIfRule | undefined) => { setErr(null); setRule(cur ?? {}); setTarget(tg); };
-  const label = (c: { label_en: string; label_ar?: string | null }) => (i18n.language === 'ar' && c.label_ar) || c.label_en;
+  const label = (c: { label_en?: string; label_ar?: string | null }) => (i18n.language === 'ar' && c.label_ar) || c.label_en || '';
   const done = { onSuccess: () => { toast(t('showIf.site_saved')); setTarget(null); }, onError: (e: unknown) => setErr(errText(e, t)) };
   const body = Object.keys(rule).length ? rule : null;
   return (
