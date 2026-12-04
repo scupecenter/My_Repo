@@ -171,6 +171,7 @@ export function InterfaceSettings() {
         </div>
         <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-import-undo-enabled" checked={v.import_undo?.enabled !== false} onChange={(e) => set('import_undo', { ...v.import_undo, enabled: e.target.checked })} />{t('ui.import_undo_enabled')}</label>
         <FieldErr errs={errs} path="/sections/import_undo" />
+      </section>
       <section className="card space-y-3 p-4" data-testid="ui-calendar-feed">
         <div>
           <h2 className="font-bold">{t('ui.cf_title')}</h2>
