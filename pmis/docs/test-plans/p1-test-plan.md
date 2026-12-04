@@ -1,6 +1,6 @@
 # P1 test plan (task P1-QA-01)
 
-Owner: qa-engineer. Scope: the five P1 story files, the P1 gate scenario from `ORCHESTRATION.md`, and what was added since P0
+Owner: qa-engineer. Scope: the five P1 story files, the P1 gate scenario, and what was added since P0
 (ADR 0012 local sign-in, ADR 0013 messages and announcements, migration 0012 soft delete). Only fictional data is used.
 
 Status of this plan: **mapping only**. The tests named below were located by file and case name. I did not execute the
@@ -129,7 +129,7 @@ The DB suite covers the identity and messaging rules above. The workflow rules (
 need the engine tables and functions from P1-DB-05, which are not in the migrations yet. They are planned under
 P1-DB-05 (negative tests per constraint) and P1-DB-02 (already in the migrations, covered by the identity cases).
 
-## 5. P1 gate scenario (ORCHESTRATION.md "P1 · Core" gate, and P1-QA-04)
+## 5. P1 gate scenario (the P1 Core gate, and P1-QA-04)
 
 | Gate item | Covered by today | Status | Task |
 |---|---|---|---|
