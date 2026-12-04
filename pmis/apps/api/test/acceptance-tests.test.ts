@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, loggedIn, makeAdmin, startApp, superDb } from './helpers';
 import { G, Team, approveAll, createRec, recPath, team } from './reg-helpers';
 import { newSite } from './calc-helpers';
-import { actor, plainAdmin } from './wf-helpers';
+import { actor, makeTask, plainAdmin } from './wf-helpers';
 
 /** Migration 1131: G-2, the Acceptance Tests & Commissioning register. */
 let app: NestExpressApplication;
@@ -62,6 +62,8 @@ describe('acceptance_tests register', () => {
   it('migration 1421: gate_eval holds a named gate until an approved Pass exists; off by default; released by an approved Pass', async () => {
     const admin = await plainAdmin(app, db);
     const bare = await newSite(db);
+    // gate_eval answers 'pending' before it reaches any condition while the milestone before the gate (MS2 for G3) has no approved date: give the site one
+    await makeTask(db, bare, 'MS2', 'approved', { actualDate: '2026-03-02' });
     const held = async (siteId: string): Promise<boolean> => {
       const r = (await db.query(`SELECT reasons FROM gate_eval($1, 'G3')`, [siteId])).rows[0].reasons as { kind: string; ref_code: string | null }[];
       return r.some((x) => x.kind === 'condition_not_met' && x.ref_code === 'acceptance_tests');
