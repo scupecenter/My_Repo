@@ -15,8 +15,8 @@ Merged: #456, #457 (`enforce`, `accept_incomplete`, migration 0492). Open: #1486
 ## Decisions
 1. Allowed list: `enforce | accept_incomplete | valid_rows_only | ask_authorized_uploader`; unknown reads as `enforce`; default `enforce`.
 2. Changing the value stays audited with before, after, who and a required reason.
-3. Migration 2773 (db/sql copy byte-identical) replaces the three policy functions with the four-value list and grants EXECUTE.
-4. Contract: enum values and `accept_locked_sites` added to `MasterImportApplyRequest`; the contract version is not bumped here.
+3. Migration 6050 (db/sql copy byte-identical) replaces the three policy functions with the four-value list and grants EXECUTE.
+4. Contract: enum values and `accept_locked_sites` added to `MasterImportApplyRequest`; contract version 0.15.6050.
 
 ## Held for the owner
 Whether "authorized uploader" should be a separate right. Built as the existing right until the owner says otherwise.

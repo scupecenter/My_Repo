@@ -4,7 +4,7 @@ import type { Client as PgClient } from 'pg';
 import type request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
-import { Api, startApp, superDb } from './helpers';
+import { Api, delegate, loggedIn, makeUser, startApp, superDb } from './helpers';
 import { day } from './tpl-helpers';
 import { Actor, actor, makeSite, makeTask, plainAdmin } from './wf-helpers';
 import { G } from './reg-helpers';
@@ -155,7 +155,7 @@ describe('The Master import apply reads the upload policy', () => {
   });
 });
 
-describe('Upload policy ask_authorized_uploader (2773)', () => {
+describe('Upload policy ask_authorized_uploader (6050)', () => {
   it('can be set (audited); the apply asks before it opens locked sites, then opens them with an audit row; a file without locked sites needs no confirmation', async () => {
     const admin = await plainAdmin(app, db);
     const cur = await admin.api.call('get', '/settings/imports/upload-policy');
@@ -189,5 +189,24 @@ describe('Upload policy ask_authorized_uploader (2773)', () => {
     expect(up2.status, JSON.stringify(up2.body)).toBe(201);
     const free = await admin.api.call('post', `/master-import/runs/${up2.body.id}/apply`, { mode: 'draft', reason: 'No locked site' }, { 'If-Match': `"${up2.body.version}"` });
     expect(free.status, JSON.stringify(free.body)).toBe(200);
+  });
+
+  it('a delegate of the Master import who holds no unlock right is told to ask an authorized uploader (403), and nothing is opened', async () => {
+    const admin = await plainAdmin(app, db);
+    const set = await admin.api.call('put', '/settings/imports/upload-policy', { policy: 'ask_authorized_uploader', reason: 'Ask before opening locked sites' }, { 'If-Match': etag(await admin.api.call("get", "/settings/imports/upload-policy")) });
+    expect(set.status, JSON.stringify(set.body)).toBe(200);
+    const dg = await makeUser(db, { assigned: true });
+    await delegate(db, dg.id, [['templates', 'view'], ['templates', 'administer'], ['templates', 'import']]);
+    const dgApi = await loggedIn(app, dg);
+    await dgApi.stepUp(dg.password);
+    const site = await makeSite(db, R, { prefix: 'UAD', status: 'not_started' });
+    await makeTask(db, site, 'MS1', 'approved', { actualDate: '2026-01-05' });
+    const up = await uploadMaster(dgApi, await masterFile([{ A: 1, B: site.code, AO: day('2026-02-10') }]));
+    expect(up.status, JSON.stringify(up.body)).toBe(201);
+    const r = await dgApi.call('post', `/master-import/runs/${up.body.id}/apply`, { mode: 'draft', reason: 'Try', accept_locked_sites: true }, { 'If-Match': `"${up.body.version}"` });
+    expect(r.status, JSON.stringify(r.body)).toBe(403);
+    expect(r.body.code).toBe('action_forbidden');
+    expect(String(r.body.detail)).toContain('Ask one to apply this file');
+    expect(await locks(site.id)).toBe(true);
   });
 });
