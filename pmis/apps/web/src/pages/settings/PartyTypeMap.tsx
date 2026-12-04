@@ -7,7 +7,6 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { fieldErrors } from '@/lib/fields';
-import { Select } from '@/components/Select';
 
 /**
  * Settings > Contractors > Party type map (LS-5, 0.15.1092): which Company Type of the register list becomes which type of the

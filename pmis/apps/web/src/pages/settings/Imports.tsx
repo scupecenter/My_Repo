@@ -8,7 +8,6 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { QueryFallback } from '@/components/States';
 import { Switch } from '@/components/ui';
-import { Select } from '@/components/Select';
 
 const MIN = 10;
 const MAX = 500;
