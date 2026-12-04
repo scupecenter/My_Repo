@@ -62,7 +62,7 @@ async function buildDatabaseOnce(adminUrl: string, dbName: string, appPassword: 
       }
     }
     await db.query(readFileSync(join(REPO_PMIS, 'db', 'sql', 'app_grants.sql'), 'utf8'));
-    // Migration 0013 seeds seven regions and 5060 trims a fresh install to one; the suites use regions 1 to 7, so this insert sets all seven (it renames region 1).
+    // The 7 regions are seed data (owner-answers-2026-11-04.md). Migration 0013 seeds seven regions and 5060 trims a fresh install to one; the suites use regions 1 to 7, so this insert sets all seven (it renames region 1).
     await db.query(`INSERT INTO regions (id, code, name_en, name_ar) VALUES (1,'TRIPOLI','Tripoli','طرابلس'),(2,'MIDDLE','Middle','الوسطى'),(3,'WM','WM','الجبل الغربي'),(4,'ZAWIA','Zawia','الزاوية'),
       (5,'BENGHAZI','Benghazi','بنغازي'),(6,'GM','GM','الجبل الأخضر'),(7,'SEBHA','Sebha','سبها') ON CONFLICT (id) DO UPDATE SET code = EXCLUDED.code, name_en = EXCLUDED.name_en, name_ar = EXCLUDED.name_ar`);
     // Migration 0060 derives the region aliases from the regions it finds (neutral seed: only the placeholder), so the suites seed the
