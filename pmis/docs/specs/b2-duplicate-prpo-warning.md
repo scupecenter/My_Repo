@@ -1,4 +1,4 @@
-# [DRAFT-SPEC] B2 Duplicate PR/PO number warning
+# B2 Duplicate PR/PO number warning
 
 Status: built in this PR (no migration, contract 0.15.783).
 
@@ -6,7 +6,7 @@ Status: built in this PR (no migration, contract 0.15.783).
 Warn when pr_no or po_wo_no already exists on another record. Warn only, never block.
 
 ## Decisions and source
-- Approved by Ahmed (proposal list approved 2026-11-26 23:16, build ordered 2026-11-28), relayed by the parent. Item B2 of the A/B review.
+- Source: item B2 of the A/B review.
 - Rules: reuse existing mechanisms, no AI features, no external BI, additive migrations only, no permission widening, Arabic and English everywhere, one PR per item.
 - Migration and contract label numbers are checked against main and open PRs right before the build; none reserved yet.
 - PR checklist when built: covered and excluded places with reasons, EN/AR keys, API and web tests, spec doc, HANDOVER, relations-map, openapi, Docs line and Arabic changelog entry in the PR body (no CHANGELOG.md edit).
