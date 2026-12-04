@@ -13,7 +13,7 @@ export function MatReconSettingsCard() {
   const q = useMatReconSettings(), set = useSetMatReconSettings();
   const [draft, setDraft] = useState<{ computed: boolean; per_site_boq: boolean } | null>(null);
   const [open, setOpen] = useState(false);
-  if (!q.data) return <QueryFallback queries={[q]} testid="mr-loading" />;
+  if (!q.data) return <QueryFallback queries={[q]} testid="matrecon-loading" />;
   const cur = q.data;
   const v = draft ?? { computed: cur.computed, per_site_boq: cur.per_site_boq };
   const dirty = v.computed !== cur.computed || v.per_site_boq !== cur.per_site_boq;
@@ -22,15 +22,15 @@ export function MatReconSettingsCard() {
   return (
     <section className="card mt-4 space-y-4 p-4" data-testid="page-mat-recon-settings">
       <div><h2 className="font-bold">{t('matRecon.settings_title')}</h2><p className="text-sm text-mute">{t('matRecon.settings_note')}</p></div>
-      <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" data-testid="mr-computed" checked={v.computed} disabled={ro} onChange={(e) => setDraft({ ...v, computed: e.target.checked })} />
+      <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" data-testid="matrecon-computed" checked={v.computed} disabled={ro} onChange={(e) => setDraft({ ...v, computed: e.target.checked })} />
         <span><span className="font-semibold">{t('matRecon.computed')}</span><span className="block text-xs text-mute">{t('matRecon.computed_note')}</span></span></label>
-      <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" data-testid="mr-per-site" checked={v.per_site_boq} disabled={ro} onChange={(e) => setDraft({ ...v, per_site_boq: e.target.checked })} />
+      <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" data-testid="matrecon-per-site" checked={v.per_site_boq} disabled={ro} onChange={(e) => setDraft({ ...v, per_site_boq: e.target.checked })} />
         <span><span className="font-semibold">{t('matRecon.per_site_boq')}</span><span className="block text-xs text-mute">{t('matRecon.per_site_boq_note')}</span></span></label>
       {!ro && <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save(reason, res))} />}
-      {ro ? <p className="text-sm text-mute" data-testid="mr-readonly">{t('matRecon.readonly')}</p>
-        : <button className="btn btn-accent" data-testid="mr-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+      {ro ? <p className="text-sm text-mute" data-testid="matrecon-readonly">{t('matRecon.readonly')}</p>
+        : <button className="btn btn-accent" data-testid="matrecon-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       {open && (
-        <FormDialog open onClose={() => setOpen(false)} testid="mr-dialog" title={t('matRecon.settings_title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
+        <FormDialog open onClose={() => setOpen(false)} testid="matrecon-dialog" title={t('matRecon.settings_title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) => set.mutate({ version: cur.version, ...v, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>
           <p className="text-sm text-mute">{t('matRecon.confirm')}</p>
         </FormDialog>

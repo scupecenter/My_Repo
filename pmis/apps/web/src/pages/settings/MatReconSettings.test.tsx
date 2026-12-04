@@ -21,12 +21,12 @@ describe('Settings material reconciliation', () => {
     );
     const u = userEvent.setup();
     renderApp(<MatReconSettingsCard />);
-    expect(await screen.findByTestId('mr-computed')).toBeChecked();
-    expect(screen.getByTestId('mr-per-site')).not.toBeChecked();
-    await u.click(screen.getByTestId('mr-per-site'));
-    await u.click(screen.getByTestId('mr-save'));
-    await u.type(await screen.findByTestId('mr-dialog-reason'), 'per site lines');
-    await u.click(screen.getByTestId('mr-dialog-submit'));
+    expect(await screen.findByTestId('matrecon-computed')).toBeChecked();
+    expect(screen.getByTestId('matrecon-per-site')).not.toBeChecked();
+    await u.click(screen.getByTestId('matrecon-per-site'));
+    await u.click(screen.getByTestId('matrecon-save'));
+    await u.type(await screen.findByTestId('matrecon-dialog-reason'), 'per site lines');
+    await u.click(screen.getByTestId('matrecon-dialog-submit'));
     await waitFor(() => expect(put).not.toBeNull());
     expect(put).toMatchObject({ version: '"2"', body: { computed: true, per_site_boq: true, reason: 'per site lines' } });
   });
@@ -34,7 +34,7 @@ describe('Settings material reconciliation', () => {
     await signIn('pm');
     server.use(http.get(`${API_BASE}/warehouse/reconciliation/settings`, () => HttpResponse.json(cfg({ can_edit: false }))));
     renderApp(<MatReconSettingsCard />);
-    expect(await screen.findByTestId('mr-readonly')).toBeInTheDocument();
-    expect(screen.getByTestId('mr-computed')).toBeDisabled();
+    expect(await screen.findByTestId('matrecon-readonly')).toBeInTheDocument();
+    expect(screen.getByTestId('matrecon-computed')).toBeDisabled();
   });
 });
