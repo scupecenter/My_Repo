@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next';
+import { NoAccess } from '@/components/NoAccess';
 import { Link } from 'react-router-dom';
 import type { ReactNode } from 'react';
-import { FINANCE_HUB_SEED, useFinanceBudget, useFinanceControls, useFinanceHubOutstanding, useFinanceHubSettings, useFinanceHubSummary, type FinanceHubSummary } from '@/api/financeHub';
+import { useFinanceBudget, useFinanceControls, useFinanceHubOutstanding, useFinanceHubSettings, useFinanceHubSummary, type FinanceHubSummary } from '@/api/financeHub';
 import { PageHeader } from '@/components/PageHeader';
 import { errText } from '@/components/FormDialog';
 import { EmptyState, LoadingSkeleton } from '@/components/States';
@@ -33,6 +34,8 @@ function BudgetCard() {
           <thead><tr className="text-start text-xs text-mute">
             <th className="p-1 text-start">{t('fhub.budget_for')}</th><th className="p-1 text-end">{t('fhub.budget_planned')}</th><th className="p-1 text-end">{t('fhub.budget_actual')}</th>
             <th className="p-1 text-end">{t('fhub.budget_paid')}</th><th className="p-1 text-end">{t('fhub.budget_variance')}</th><th className="p-1 text-end">{t('fhub.budget_used')}</th>
+            <th className="p-1 text-end" title={t('fhub.ev_hint')}>{t('fhub.ev_progress')}</th><th className="p-1 text-end" title={t('fhub.ev_hint')}>{t('fhub.ev_ev')}</th>
+            <th className="p-1 text-end" title={t('fhub.cpi_hint')}>{t('fhub.ev_cpi')}</th><th className="p-1 text-end" title={t('fhub.eac_hint')}>{t('fhub.ev_eac')}</th>
           </tr></thead>
           <tbody>
             {r.lines.map((l) => (
@@ -43,6 +46,10 @@ function BudgetCard() {
                 <td className="p-1 text-end tnum">{fmtAmount(l.paid, i18n.language)}</td>
                 <td className={`p-1 text-end tnum ${l.over ? 'font-bold text-lateInk' : ''}`} data-testid={`fh-budget-var-${l.scope}-${l.ref}`}>{fmtAmount(l.variance, i18n.language)}</td>
                 <td className={`p-1 text-end tnum ${l.over ? 'font-bold text-lateInk' : ''}`}>{l.used_pct == null ? '—' : `${l.used_pct}%`}</td>
+                <td className="p-1 text-end tnum">{l.progress_pct == null ? '—' : `${l.progress_pct}%`}</td>
+                <td className="p-1 text-end tnum">{l.ev == null ? '—' : fmtAmount(l.ev, i18n.language)}</td>
+                <td className={`p-1 text-end tnum ${l.cpi != null && l.cpi < 1 ? 'font-bold text-lateInk' : ''}`} data-testid={`fh-budget-cpi-${l.scope}-${l.ref}`}>{l.cpi == null ? '—' : l.cpi.toFixed(2)}</td>
+                <td className={`p-1 text-end tnum ${l.eac != null && l.eac > l.planned ? 'font-bold text-lateInk' : ''}`} data-testid={`fh-budget-eac-${l.scope}-${l.ref}`}>{l.eac == null ? '—' : fmtAmount(l.eac, i18n.language)}</td>
               </tr>
             ))}
           </tbody>
@@ -67,7 +74,6 @@ export function FinanceHubPage() {
   const s: FinanceHubSummary | undefined = summary.data;
   const adv = s?.advances ?? null;
   const inv = s?.invoices ?? null;
-  const [b0, b1] = cfg.aging_days ?? FINANCE_HUB_SEED.aging_days;
   const ctl = useFinanceControls(!!w.controls).data;
   const anyCard = w.advances || w.invoices || w.controls || w.quick_links || w.templates || w.outstanding;
   const noAccess = s && s.advances == null && s.invoices == null && outstanding.data?.rows == null;
@@ -91,9 +97,11 @@ export function FinanceHubPage() {
                   <Stat key={st} label={t(`fhub.inv_state_${st}`)} value={inv!.by_state?.[st] ?? 0} testid={`fh-inv-state-${st}`} />
                 ))}
                 <p className="mb-1 mt-2 text-xs font-semibold text-mute">{t('fhub.inv_aging')}</p>
-                <Stat label={t('fhub.inv_age_first', { days: b0 })} value={inv!.aging.first} testid="fh-inv-age-first" />
-                <Stat label={t('fhub.inv_age_second', { from: b0 + 1, to: b1 })} value={inv!.aging.second} testid="fh-inv-age-second" />
-                <Stat label={t('fhub.inv_age_third', { days: b1 })} value={inv!.aging.third} testid="fh-inv-age-third" />
+                {inv!.aging.map((bk, i, all) => {
+                  const prev = i === 0 ? 0 : (all[i - 1]!.upto ?? 0);
+                  const label = i === 0 ? t('fhub.inv_age_first', { days: bk.upto }) : bk.upto == null ? t('fhub.inv_age_third', { days: prev }) : t('fhub.inv_age_second', { from: prev + 1, to: bk.upto });
+                  return <Stat key={i} label={label} value={bk.count} testid={`fh-inv-age-${i}`} />;
+                })}
               </div>
             </HubWidget>
     ) },
