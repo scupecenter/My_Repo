@@ -1669,13 +1669,6 @@ export function Dashboard() {
                 </>
               ),
 
-              warehouse_stock: (
-                <>
-                  {/* 0.15.593: received, issued, returned, on hand and available per item group */}
-                  <WarehouseStockCard />
-                </>
-              ),
-
               ops_phase: (
                 <>
                   {/* 0.15.367: sites per project phase with progress; targets derived from the scope */}
