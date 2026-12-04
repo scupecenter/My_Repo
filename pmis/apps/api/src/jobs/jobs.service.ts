@@ -29,6 +29,8 @@ export interface DailyJobResult {
   digests?: number;
   /** 0714: daily digest notifications (in-app only) written by this run */
   dailyDigests?: number;
+  /** 4088: task trigger rules that fired in this run (notify or open_draft), 0 when none were due */
+  taskTriggerRules?: number;
   /** 0342: alert rule notifications (in-app only) written by this run */
   alertRules?: number;
   linkProposals?: number;

@@ -38374,7 +38374,7 @@ components:
       properties:
         task_defs:
           type: array
-          items: {type: object, required: [id, code, name_en], properties: {id: {type: string, format: uuid}, code: {type: string}, name_en: {type: string}, name_ar: {type: string, nullable: true}}}
+          items: {type: object, required: [id, code, name_en], properties: {id: {type: string, format: uuid}, code: {type: string}, name_en: {type: string}, name_ar: {type: [string, 'null']}}}
         registers:
           type: array
           items:
@@ -38383,7 +38383,7 @@ components:
             properties:
               register_key: {type: string}
               name_en: {type: string}
-              name_ar: {type: string, nullable: true}
+              name_ar: {type: [string, 'null']}
               fields:
                 type: array
                 items: {type: object, required: [code, field_type], properties: {code: {type: string}, field_type: {type: string}}}
@@ -38399,9 +38399,9 @@ components:
               id: {type: string, format: uuid}
               event_kind: {type: string, enum: [task_completed, task_overdue]}
               action_kind: {type: string, enum: [notify, open_draft]}
-              task_def_id: {type: string, format: uuid, nullable: true}
-              task_def: {type: string, nullable: true}
-              target_register: {type: string, nullable: true}
+              task_def_id: {type: [string, 'null'], format: uuid}
+              task_def: {type: [string, 'null']}
+              target_register: {type: [string, 'null']}
               record_type: {type: string}
               map:
                 type: array
@@ -38424,8 +38424,8 @@ components:
       properties:
         event_kind: {type: string, enum: [task_completed, task_overdue]}
         action_kind: {type: string, enum: [notify, open_draft]}
-        task_def_id: {type: string, format: uuid, nullable: true}
-        target_register: {type: string, nullable: true}
+        task_def_id: {type: [string, 'null'], format: uuid}
+        target_register: {type: [string, 'null']}
         record_type: {type: string}
         map:
           type: array
@@ -38447,10 +38447,10 @@ components:
             type: object
             properties:
               task_id: {type: string, format: uuid}
-              task_def: {type: string, nullable: true}
+              task_def: {type: [string, 'null']}
               site_id: {type: string, format: uuid}
-              due_date: {type: string, nullable: true}
-              approved_date: {type: string, nullable: true}
+              due_date: {type: [string, 'null']}
+              approved_date: {type: [string, 'null']}
               state: {type: string}
               already_fired: {type: boolean}
         note: {type: string}
