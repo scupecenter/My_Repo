@@ -3,7 +3,7 @@
 Source: owner-answers-2026-11-04.md, "Mobile app". These stories set API and data requirements for v1 so that the later mobile app needs no schema change.
 Status (checked against main 2026-12-04): a requirements or decisions record (rules, stories, questions, answers). It has no single piece of code to check; the code and the tests are the current truth.
 
-Source: CLAUDE.md, "Mobile app". These stories set API and data requirements for v1 so that the later mobile app needs no schema change.
+Source: owner-answers-2026-11-04.md, "Mobile app". These stories set API and data requirements for v1 so that the later mobile app needs no schema change.
 
 ## MB-01 My tasks only
 - **Given** a site engineer on the mobile client
