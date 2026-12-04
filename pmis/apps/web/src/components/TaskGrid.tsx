@@ -22,6 +22,7 @@ import { UnifiedFilter } from './UnifiedFilter';
 import { decodeFilter, encodeFilter, type FilterTree } from '@/api/views';
 import { fmtDate } from '@/lib/time';
 import { useToast } from './Toast';
+import { getExtra } from '@/lib/uiExtras';
 import { useVirtual } from './useVirtual';
 import { BallSince, ExternalParty, SlaOverrun, StaleBadge, TIMING_SORTS, ballHolders, sortByTiming, type TimingSort } from './TaskTiming';
 
@@ -161,7 +162,7 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
 
   useLayoutEffect(() => { // scroll position is restored when coming back to the site (plan F9)
     const el = box.current, y = Number(sessionStorage.getItem(`pmis.scroll.grid.${siteId}`) ?? 0);
-    if (el && y) el.scrollTop = y;
+    if (el && y && getExtra('remember_scroll')) el.scrollTop = y;
   }, [siteId]);
   useEffect(() => { // keep the active row inside the window when moving by keyboard
     const el = box.current;

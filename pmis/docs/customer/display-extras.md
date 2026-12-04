@@ -15,3 +15,11 @@ Dashboard card that ranks the regions by the sites they took On-Air this month, 
 
 ## لوحة وصول المناطق إلى On-Air (AR)
 بطاقة في لوحة المتابعة ترتّب المناطق بحسب المواقع التي أوصلتها إلى On-Air هذا الشهر، مع الإجمالي والسلسلة (الأشهر المتتالية التي وصل فيها موقع واحد على الأقل). يمكن إخفاؤها من الإعدادات > الشاشات > الحركة. ترى المناطق المتاحة لك فقط.
+
+- Remember my place in long lists: when you go back from a record or a site page to a long list, the list comes back where you left it. (Arabic: تذكّر موضعي في القوائم الطويلة.)
+
+## Default for everyone (EN)
+A System Admin sets the default of each switch in Settings > Screens > Interface > "Default for everyone". It applies to everyone who has not chosen for their own device. If you change a switch under "On this device", your choice stays. "Use the default" gives the choice back to the admin default.
+
+## الإعداد الافتراضي للجميع (AR)
+يحدد مدير النظام الإعداد الافتراضي لكل مفتاح من الإعدادات > الشاشات > الواجهة > «الإعداد الافتراضي للجميع». ينطبق على من لم يختر لجهازه. وإذا غيّرت مفتاحا من «على هذا الجهاز» يبقى اختيارك. وزر «استخدام الإعداد الافتراضي» يعيد الاختيار إلى إعداد المدير.
