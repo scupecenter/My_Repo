@@ -36120,7 +36120,7 @@ components:
           default_amber: { type: number, description: 'The suggested amber (not stored).' }
     WarrantyDefaultMonthsInput:
       type: object
-      required: [warn, block, required_types, rows]
+      required: [rows]
       additionalProperties: false
       properties:
         rows:
@@ -36134,24 +36134,6 @@ components:
               contractor: { type: [string, 'null'], format: uuid }
               scope: { type: [string, 'null'], minLength: 1, maxLength: 41 }
               months: { type: integer, minimum: 1, maximum: 240 }
-      description: '0.15.2001. The setting training.assignment (G-8).'
-      allOf:
-      - $ref: '#/components/schemas/TrainingAssignmentInput'
-      - type: object
-        required: [version, available_types]
-        properties:
-          version: { type: integer, minimum: 0 }
-          available_types:
-            type: array
-            items:
-              type: object
-              required: [code, label_en, label_ar]
-              properties: { code: { type: string }, label_en: { type: string }, label_ar: { type: string } }
-          updated_at: { type: [string, 'null'], format: date-time }
-          updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
-        warn: { type: boolean, description: 'Show a warning first when the person has no valid training for a required type.' }
-        block: { type: boolean, description: 'Refuse the hand-over instead. OFF by default.' }
-        required_types: { type: array, maxItems: 20, items: { type: string }, description: 'TrainingType list codes (default Induction).' }
     WarrantyDefaultMonths:
       description: '0.15.1366. The setting warranty.default_months (empty by default).'
       allOf:
