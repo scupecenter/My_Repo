@@ -32,7 +32,7 @@ export function useMyDashboardWidgetOps() {
   const layouts = () => void qc.invalidateQueries({ queryKey: LAYOUT_KEY });
   const templates = () => void qc.invalidateQueries({ queryKey: TPL_KEY });
   return {
-    save: useMutation<unknown, ApiError, { tab: WidgetTab; order: string[]; hidden: string[]; version: number }>({
+    save: useMutation<unknown, ApiError, { tab: WidgetTab; order: string[]; hidden: string[]; half?: string[]; sections?: Record<string, string>; version: number }>({
       mutationFn: ({ tab, ...body }) => api.put(`/me/dashboard-layout/${tab}`, { body }),
       onSettled: layouts,
     }),
