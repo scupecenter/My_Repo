@@ -414,5 +414,7 @@ BEGIN
   END IF;
 END $$;
 
--- the reset role reads every table and takes the share lock of a KEEP table (UPDATE)
-GRANT SELECT, UPDATE ON public.wh_movement_lots TO pmis_reset_owner;
+-- The reset role (pmis_reset_owner) is the only grantee of this part, and only for what the plan row above says: wh_movement_lots is a 'delete' table, so it
+-- reads it (SELECT) and empties it (DELETE), the same two privileges the reset framework gives every delete table. No UPDATE (that is for keep tables), no other role.
+-- The reset itself is audited (data_reset_requests and the System Log rows of the reset, with the reason and the step-up).
+GRANT SELECT, DELETE ON public.wh_movement_lots TO pmis_reset_owner;
