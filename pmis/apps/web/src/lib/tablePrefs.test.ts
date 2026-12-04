@@ -148,3 +148,12 @@ describe("unpinned preference", () => {
     expect("unpinned" in reconcile({ ...base, unpinned: false }, defs)).toBe(false);
   });
 });
+
+describe("gallery field count (DAY1-32)", () => {
+  it("keeps 1 to 6, drops anything else", async () => {
+    const { cleanDisplay } = await import("./tablePrefs");
+    expect(cleanDisplay({ gcount: 5 } as never)?.gcount).toBe(5);
+    expect(cleanDisplay({ gcount: 9 } as never)?.gcount).toBeUndefined();
+    expect(cleanDisplay({ gcount: 2.5 } as never)?.gcount).toBeUndefined();
+  });
+});
