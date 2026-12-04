@@ -173,7 +173,7 @@ export const dashboardHandlers = [
     const q = new URL(request.url).searchParams;
     return bad(q) ?? HttpResponse.json(buildDashboard(q, null, (code, on) => manualInForce(code, on), { variant: S().variant, plan: (code, on) => { const pl = planOf(code); return pl ? planPct(pl.points, on) : undefined; } }));
   }),
-  // 0.14.5 (OV-12): the site map, built from the synthetic mock sites with synthetic coordinates spread over Libya. The mock accounts see every region.
+  // 0.14.5 (OV-12): the site map, built from the synthetic mock sites with synthetic coordinates spread over the mapped country. The mock accounts see every region.
   // 0.15.16 (F13): the risk matrix, data quality, swap and relocation and decisions (synthetic figures)
   http.get(`${B}/dashboard/extras`, () => {
     const g = guard(); if (g) return g;
@@ -215,6 +215,19 @@ export const dashboardHandlers = [
         available: true,
         items: top.slice(0, 4).map((r) => ({ tag: r.band === 'high' ? 'act_now' : 'watch', risk_code: r.risk_code, statement: r.statement, score: r.score, band: r.band, risk_owner: r.risk_owner, region_id: r.region_id })),
       },
+    });
+  }),
+  // 0.15.896: the On-Air board of the regions, a fixed demo board for the current month
+  http.get(`${B}/dashboard/on-air-board`, () => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    const today = tripoliToday();
+    const row = (rank: number, id: number, code: string, en: string, ar: string, sites: number, total: number, tm: number, lm: number, st: number, best: number) => ({
+      rank, region_id: id, code, name_en: en, name_ar: ar, sites, on_air_total: total, on_air_pct: Math.round((total / sites) * 1000) / 10, this_month: tm, last_month: lm, streak_months: st, best_streak_months: best,
+    });
+    return HttpResponse.json({
+      available: true, as_of: today, month: today.slice(0, 7),
+      items: [row(1, 1, 'Tripoli', 'Tripoli', 'طرابلس', 40, 18, 4, 3, 5, 5), row(2, 4, 'Benghazi', 'Benghazi', 'بنغازي', 30, 11, 2, 2, 3, 4), row(2, 2, 'Middle', 'Middle', 'الوسط', 25, 7, 2, 2, 3, 3), row(4, 7, 'Sebha', 'Sebha', 'سبها', 12, 1, 0, 1, 0, 1)],
     });
   }),
   // 0.15.869: weekly issues opened against closed, a fixed demo series ending in the current ISO week
