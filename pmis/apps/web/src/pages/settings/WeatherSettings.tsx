@@ -6,6 +6,7 @@ import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { WeatherCredit } from "@/components/WeatherBadge";
 import { fieldErrors } from "@/lib/fields";
+import { UnsavedGuard } from "@/lib/unsavedGuard";
 import { FieldErr } from "./Calendar";
 
 const NUM: { key: "days" | "refresh_minutes" | "rain_mm" | "wind_kmh" | "heat_c"; min: number; max: number; step: number }[] = [
@@ -66,6 +67,8 @@ export function WeatherSettings() {
         {bad && <p role="alert" className="text-xs text-lateInk" data-testid="weather-invalid">{t("weatherSettings.invalid")}</p>}
       </section>
       {s.updated_by && <p className="text-xs text-mute">{t("tstd.settings_updated", { name: s.updated_by.display_name, at: s.updated_at ?? "" })}</p>}
+      <UnsavedGuard scope="settings" dirty={!!draft} needsReason label={t("ui.guard_settings")}
+        onSave={(reason) => new Promise<boolean>((res) => save.mutate({ version: s.version, body: { ...v, reason } }, { onSuccess: () => { toast(t("settings.audited")); setDraft(null); res(true); }, onError: () => res(false) }))} />
       <div className="flex gap-2">
         <button type="button" className="btn btn-accent" data-testid="weather-save" disabled={!draft || bad} onClick={() => setOpen(true)}>{t("common.save")}</button>
         <button type="button" className="btn" data-testid="weather-discard" disabled={!draft} onClick={() => setDraft(null)}>{t("common.cancel")}</button>
