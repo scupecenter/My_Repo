@@ -1070,7 +1070,6 @@
     "new_version_note": "Saving creates a new version"
   },
   "comment": {
-    "reply": "Reply",
     "reply_cancel": "Cancel reply",
     "reply": "Reply",
     "reply_tip": "Answer this comment (one level of replies)",
@@ -4097,11 +4096,7 @@
         "field_unavailable": "A date field of this widget is not available to you."
       }
     },
-    "na_short": "n/a",
-    "na_hint": "Not available: there is no data for this figure. This is not 0.",
-    "empty_filtered": "No sites match the filters of this view.",
     "no_access": "No access to this.",
-    "card_tools": {"note": "Card note", "pdf": "Print this card as PDF", "note_hint": "Kept in this browser, shown on this card's PDF. Up to {{max}} characters. Empty removes it.", "drill": "Click a part of the chart to open the matching sites"},
     "print_as_of": "As of",
     "print_region": "Region",
     "print_cluster": "Cluster",

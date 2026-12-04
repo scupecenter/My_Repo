@@ -3932,7 +3932,7 @@ export interface paths {
          *     Answers 409 `freeze_active` during the structural freeze (`GET /settings/structural-freeze`, B9).
          *     During the parallel run, a change that affects Master export columns needs `confirm_master_impact` equal to the
          *     phrase in `master_impact.confirmation_phrase` of the validation result.
-         *     Required typed confirmation (0.2.5, per CLAUDE.md), `confirm_text` must equal `v<version>` (for example `v4`), else 422 `confirmation_mismatch`.
+         *     Required typed confirmation (0.2.5, per owner-answers-2026-11-04.md), `confirm_text` must equal `v<version>` (for example `v4`), else 422 `confirmation_mismatch`.
          */
         post: operations["publishWorkflowVersion"];
         delete?: never;
@@ -7621,7 +7621,7 @@ export interface paths {
         put?: never;
         /**
          * Lift the freeze (System Admin only)
-         * @description Needs a written reason and step-up. The lift is audited. Required typed confirmation (0.2.5, per CLAUDE.md), `confirm_text` must equal `structural-freeze`, else 422 `confirmation_mismatch`.
+         * @description Needs a written reason and step-up. The lift is audited. Required typed confirmation (0.2.5, per owner-answers-2026-11-04.md), `confirm_text` must equal `structural-freeze`, else 422 `confirmation_mismatch`.
          */
         post: operations["liftStructuralFreeze"];
         delete?: never;
@@ -12035,7 +12035,7 @@ export interface paths {
         };
         /**
          * Document Library definitions
-         * @description Data, never code (CLAUDE.md "Document Library").
+         * @description Data, never code (owner-answers-2026-11-04.md "Document Library").
          */
         get: operations["listDocumentTypes"];
         put?: never;
@@ -15264,7 +15264,7 @@ export interface paths {
          *     has an approved baseline date before today; `late` is either of them.
          *     **Coordinates.** `has_coordinates` is true when latitude is between 18 and 34.5 and longitude between 8 and 26 (as OV-12); `counts.without_coordinates` counts the
          *     other active, not cancelled sites (`GET /sites?coordinates=missing` lists them).
-         *     The list is not paged: 1000 sites answer in well under 2 s (CLAUDE.md). The filters of the map (status, region, sub-region, site owner, scenario, stream, milestone,
+         *     The list is not paged: 1000 sites answer in well under 2 s (owner-answers-2026-11-04.md). The filters of the map (status, region, sub-region, site owner, scenario, stream, milestone,
          *     cluster, late only, search) are applied in the browser.
          */
         get: operations["getDashboardSiteMap"];
@@ -18893,7 +18893,7 @@ export interface components {
             revoked_by?: components["schemas"]["UserRef"];
         };
         /**
-         * @description Delegation goes to anyone (CLAUDE.md "Delegation covers anything, to anyone"). Every active member of a role or group holds the delegated rights while they are members; each action is logged "X on behalf of System Admin". Joining the target cannot be used to grant oneself the rights; adding oneself to a target group, or assigning oneself a target role, is refused with `self_beneficiary` unless done by a System Admin acting without delegation.
+         * @description Delegation goes to anyone (owner-answers-2026-11-04.md "Delegation covers anything, to anyone"). Every active member of a role or group holds the delegated rights while they are members; each action is logged "X on behalf of System Admin". Joining the target cannot be used to grant oneself the rights; adding oneself to a target group, or assigning oneself a target role, is refused with `self_beneficiary` unless done by a System Admin acting without delegation.
          * @enum {string}
          */
         DelegationTargetKind: "user" | "role" | "group";
@@ -19330,7 +19330,7 @@ export interface components {
             last_activity_at?: string | null;
             /** @description 0.15.30 (F2). The "stale" badge: `idle_working_days` is at least `stale_after_wd`. */
             stale?: boolean;
-            /** @description 0.15.30 (F2). The idle limit in force: the setting `stale_idle_days` of the dashboard settings (default 2, CLAUDE.md B12b). */
+            /** @description 0.15.30 (F2). The idle limit in force: the setting `stale_idle_days` of the dashboard settings (default 2, owner-answers-2026-11-04.md B12b). */
             stale_after_wd?: number;
             /** @description Why the task is locked (empty when it is not), so "Why locked?" needs no extra call. */
             lock_reasons?: components["schemas"]["LockReason"][];
