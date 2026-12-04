@@ -12,23 +12,24 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { Tip } from '@/components/Tip';
 import { fmtDateTime } from '@/lib/time';
-import { RESTORE_PATH, restoreBody, restoreChanges, sectionKeys } from '@/lib/settingHistory';
+import { RESTORE_PATH, RESTORE_READ_PATH, restoreBody, restoreChanges, sectionKeys } from '@/lib/settingHistory';
 
 const show = (v: unknown) => (v === undefined || v === null ? '-' : typeof v === 'object' ? JSON.stringify(v) : String(v));
 
 /** The confirm step of a restore: what it changes against the setting in force, then the reason. The save is the setting's own (reason, step-up, If-Match, audit). */
-function RestoreDialog({ item, path, onClose }: { item: SettingHistoryItem; path: string; onClose: () => void }) {
+function RestoreDialog({ item, path, settingKey, onClose }: { item: SettingHistoryItem; path: string; settingKey: string; onClose: () => void }) {
   const { t } = useTranslation();
   const toast = useToast();
-  const cur = useQuery({ queryKey: ['setting-history-current', path], queryFn: () => api.get<Record<string, unknown>>(path) });
+  const readPath = RESTORE_READ_PATH[settingKey] ?? path;
+  const cur = useQuery({ queryKey: ['setting-history-current', readPath], queryFn: () => api.get<Record<string, unknown>>(readPath) });
   const restore = useRestoreSetting();
-  const body = cur.data ? restoreBody(cur.data, item.before as Record<string, unknown> | null) : null;
-  const changes = cur.data && body ? restoreChanges(cur.data, body) : [];
+  const body = cur.data ? restoreBody(cur.data, item.before as Record<string, unknown> | null, settingKey) : null;
+  const changes = cur.data && body ? restoreChanges(cur.data, body, settingKey) : [];
   const ready = !!cur.data && !!body && changes.length > 0;
   return (
     <FormDialog open onClose={onClose} testid="sh-dialog" title={t('sh.restore_title')} busy={restore.isPending} disabled={!ready}
       error={restore.isError ? errText(restore.error, t) : null}
-      onSubmit={(reason) => restore.mutate({ path, body: (c) => restoreBody(c, item.before as Record<string, unknown> | null) ?? {}, reason: `${t('sh.restore_reason', { id: item.id })} ${reason}`.slice(0, 1000) }, { onSuccess: () => { toast(t('settings.audited')); onClose(); } })}>
+      onSubmit={(reason) => restore.mutate({ key: settingKey, path, body: (c) => restoreBody(c, item.before as Record<string, unknown> | null, settingKey) ?? {}, reason: `${t('sh.restore_reason', { id: item.id })} ${reason}`.slice(0, 900) }, { onSuccess: () => { toast(t('settings.audited')); onClose(); } })}>
       <p className="text-sm text-mute">{t('sh.restore_note')}</p>
       {!cur.data && <QueryFallback queries={[cur]} testid="sh-current-loading" />}
       {cur.data && !body && <p role="alert" className="text-sm text-lateInk" data-testid="sh-shape">{t('sh.restore_shape')}</p>}
@@ -44,7 +45,8 @@ function RestoreDialog({ item, path, onClose }: { item: SettingHistoryItem; path
 
 /**
  * History of the settings of one section (SL-4, migration 0940, contract 0.15.940): who changed each setting, when, why and from what to what, read from the audit rows the saves
- * already write. A System Admin can restore a row through the setting's own save (reason, step-up, If-Match, a new audit row). The Security tab shows its history and offers no restore.
+ * already write. A System Admin can restore a row through the setting's own save (reason, step-up, If-Match, a new audit row), on the Security tab too: the restore is the same
+ * save the tab's own screen uses, with the same step-up, reason and audit, so no right is widened.
  */
 export function SettingHistory({ tab, section }: { tab: string; section: string }) {
   const { t, i18n } = useTranslation();
@@ -57,7 +59,7 @@ export function SettingHistory({ tab, section }: { tab: string; section: string 
   const key = keys[Math.min(pick, keys.length - 1)];
   const q = useSettingHistory(key, open);
   if (keys.length === 0 || !cfg.data?.enabled) return null;
-  const canRestore = tab !== 'security' && cfg.data.restore && !!me.data?.is_system_admin && !!key && !!RESTORE_PATH[key];
+  const canRestore = cfg.data.restore && !!me.data?.is_system_admin && !!key && !!RESTORE_PATH[key];
   const label = t('sh.open');
   const lang = i18n.language === 'ar' ? 'ar' : 'en';
   return (
@@ -70,7 +72,7 @@ export function SettingHistory({ tab, section }: { tab: string; section: string 
       {open && (
         <fieldset className="mt-2 space-y-2 rounded-md border border-line p-3" data-testid="sh-body">
           <legend className="px-1 text-sm font-semibold">{t('sh.title')}</legend>
-          <p className="text-xs text-mute">{tab === 'security' ? t('sh.note_view_only') : t('sh.note')}</p>
+          <p className="text-xs text-mute">{t('sh.note')}</p>
           {keys.length > 1 && (
             <div className="flex flex-wrap gap-1" role="group" aria-label={t('sh.setting')}>
               {keys.map((k, i) => <button key={k} type="button" className={`btn ${i === pick ? 'btn-accent' : ''}`} data-testid={`sh-key-${k}`} aria-pressed={i === pick} onClick={() => setPick(i)}><span className="mono text-xs">{k}</span></button>)}
@@ -111,7 +113,7 @@ export function SettingHistory({ tab, section }: { tab: string; section: string 
           )}
         </fieldset>
       )}
-      {item && key && RESTORE_PATH[key] && <RestoreDialog item={item} path={RESTORE_PATH[key]} onClose={() => setItem(null)} />}
+      {item && key && RESTORE_PATH[key] && <RestoreDialog item={item} path={RESTORE_PATH[key]} settingKey={key} onClose={() => setItem(null)} />}
     </div>
   );
 }
