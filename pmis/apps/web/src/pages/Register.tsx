@@ -47,6 +47,7 @@ import {
 import { decodeFilter, encodeFilter, type FilterTree } from "@/api/views";
 import { PIVOT_NONE } from "@/lib/pivot";
 import { cellRule, rowRule, TONE_STYLE, type RuleKind } from "@/lib/condFormat";
+import { FormDialog } from "@/components/FormDialog";
 import { ruleText, type FormatCol } from "@/components/FormatRulesEditor";
 import { useRegions } from "@/api/sites";
 import type { ExtraField } from "@/components/UnifiedFilter";
@@ -583,6 +584,20 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       },
     );
   };
+  // N-061: a record dragged to another day of the register calendar: the chosen date field is saved through the normal edit path (If-Match: a stale copy gets the
+  // usual conflict message; locks, field rules and the audit row are the server's); undo for 8 seconds
+  const moveDate = (r: RegisterRecord, date: string) => {
+    if (!calField) return;
+    const code = calField.code;
+    const before = r.data[code];
+    save.mutate(
+      { record: r, patch: { data: { [code]: date } } },
+      {
+        onError: (e) => toast(registerErrorMessage(t, e), "err"),
+        onSuccess: (saved) => savedToast(t("regviews.rescheduled", { date }), saved, code, before),
+      },
+    );
+  };
   // a risk dragged to another cell of the matrix (N-077): probability and impact are saved together through the normal edit path; undo for 8 seconds
   const rateRisk = (r: RegisterRecord, probability: number, impact: number) => {
     const before = { probability: r.data.probability ?? null, impact: r.data.impact ?? null };
@@ -810,6 +825,13 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
+      <FormDialog open={pickOpen} onClose={() => setPickOpen(false)} title={t("registers.column_lock")} description={t("registers.column_lock_select")} testid="register-column-locks" withReason={false} danger
+        submitTestid="register-column-lock-continue" submitLabel={t("registers.column_lock")} disabled={!colPick} onSubmit={() => { setPickOpen(false); setColDlg({ code: colPick, locked: true }); }}>
+        <select className="input w-full" aria-label={t("registers.column_lock_select")} data-testid="register-column-lock-select" value={colPick} onChange={(e) => setColPick(e.target.value)}>
+          <option value="">{t("registers.column_lock_select")}</option>
+          {def.fields.filter((x) => !x.read_only && !x.locked).map((x) => <option key={x.code} value={x.code}>{fieldLabel(x, i18n.language)}</option>)}
+        </select>
+      </FormDialog>
       <RejectDialog
         open={colDlg !== null}
         title={
@@ -1301,7 +1323,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
               onDrill={(conds) => setParams({ adv: encodeFilter(pivotDrillTree(conds, advTree)), layout: "", view: "" })} />
           )}
           {layout === "calendar" && (
-            <RegisterCalendar def={def} records={real} field={calField} onOpen={setRecord} partial={partial} />
+            <RegisterCalendar def={def} records={real} field={calField} onOpen={setRecord} partial={partial} admin={admin} onMove={calField ? moveDate : undefined} />
           )}
           {layout === "timeline" && (
             <RegisterTimeline def={def} records={real} onOpen={setRecord} partial={partial} />
