@@ -37,8 +37,8 @@ async function asApp<T>(userId: string | null, sql: string, args: unknown[] = []
 describe("log_event (migration 4812)", () => {
   it("writes an audit row for the audit stream and a prefixed gate row for the gate stream, both in the audit chain", async () => {
     const p = await actor(app, db, { level: "entry", grants: G("sites", "view"), regions: [7], modules: null });
-    const [a] = await asApp<{ id: string }>(p.user.id, `SELECT log_event('audit','u24_probe','setting','x',NULL,'{"a":1}','probe') AS id`);
-    const [g] = await asApp<{ id: string }>(p.user.id, `SELECT log_event('gate','opened','site_gate','s1',NULL,NULL,'probe') AS id`);
+    const [a] = (await asApp<{ id: string }>(p.user.id, `SELECT log_event('audit','u24_probe','setting','x',NULL,'{"a":1}','probe') AS id`)) as [{ id: string }];
+    const [g] = (await asApp<{ id: string }>(p.user.id, `SELECT log_event('gate','opened','site_gate','s1',NULL,NULL,'probe') AS id`)) as [{ id: string }];
     const rows = (await db.query(`SELECT id, action, entity_type, actor_id FROM audit_log WHERE id = ANY($1::bigint[]) ORDER BY id`, [[a.id, g.id]])).rows;
     expect(rows.map((r) => r.action)).toEqual(["u24_probe", "gate.opened"]);
     expect(rows[1].entity_type).toBe("site_gate");
