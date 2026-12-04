@@ -1,6 +1,8 @@
 # ADR 0004: Workflow engine: a state machine driven by the matrix
 
 - Status: Proposed. Items 5c, 6b and 3 (level freeze point) need confirmation from the product owner (gate report, questions B5–B7).
+- Related: owner-answers-2026-11-04.md "Workflow rules", "Groups", "Admin overrides"; rules.md §2.2 and §10; stories WF-01..WF-11, MX-01..MX-06; schema `task_instances`, `workflow_steps`, `matrix_cells`, `matrix_cell_assignees`.
+- Update 2026-12-04 (checked against main): the engine is built: `task_instances`, `workflow_steps` and `matrix_cells` exist in the database and API code. The status above is the 2026-10 state; open items B5 to B7 were not re-checked.
 - Related: CLAUDE.md "Workflow rules", "Groups", "Admin overrides"; rules.md §2.2 and §10; stories WF-01..WF-11, MX-01..MX-06; schema `task_instances`, `workflow_steps`, `matrix_cells`, `matrix_cell_assignees`.
 
 ## Context
