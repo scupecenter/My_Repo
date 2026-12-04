@@ -44,7 +44,7 @@ describe('alert defaults (3800)', () => {
     await db.query(`SELECT alert_rules_run('2031-04-05'::date)`);
     const rows = (await db.query(`SELECT code, kind, enabled FROM alert_rules WHERE code = 'data-completeness-weekly'`)).rows as { kind: string; enabled: boolean }[];
     expect(rows).toHaveLength(1);
-    expect(rows[0].kind).toBe('data_gaps');
+    expect(rows[0]?.kind).toBe('data_gaps');
 
     await db.query(`UPDATE alert_rules SET enabled = false WHERE code = 'data-completeness-weekly'`);
     await db.query(`SELECT alert_rules_run('2031-04-12'::date)`);
