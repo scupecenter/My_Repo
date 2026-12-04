@@ -38,6 +38,7 @@ export function SiteLinkedRecords({ siteId }: { siteId: string }) {
                 {i.links.map((l) => (
                   <span key={`${l.field}-${l.entity_id}`} className="ms-2 text-mute" data-testid="site-linked-link">
                     → {nameOf(l.target_register)}: <Link className="text-accentText underline" to={`/registers/${l.target_register}?record=${l.entity_id}`}>{l.label}</Link>
+                    {l.state && <span className="chip ms-1 bg-bg text-mute" data-testid="site-linked-link-state">{t(`regState.${l.state}`, { defaultValue: l.state })}</span>}
                   </span>
                 ))}
               </li>
