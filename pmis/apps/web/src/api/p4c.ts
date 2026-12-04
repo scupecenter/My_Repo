@@ -4,25 +4,25 @@ import type { components } from './schema';
 import type { RegisterRecord } from './types';
 
 /**
- * Work package P4c (contract 0.12.11, migration 0063): the HLC purchase requests of an HLC record (Q150), the Dismantle order picker (Q114), the one-time
- * migration of the legacy HLC requests (Q139) and the GECOL order warnings (Q151).
+ * Work package P4c (contract 0.12.11, migration 0063): the Optical fiber purchase requests of an Optical fiber record (Q150), the Dismantle order picker (Q114), the one-time
+ * migration of the legacy Optical fiber requests (Q139) and the Grid power order warnings (Q151).
  */
 type S = components['schemas'];
-export type HlcPurchaseRequests = S['HlcPurchaseRequests'];
-export type HlcLegacyMigration = S['HlcLegacyMigration'];
+export type OpticalFiberPurchaseRequests = S['OpticalFiberPurchaseRequests'];
+export type OpticalFiberLegacyMigration = S['OpticalFiberLegacyMigration'];
 export type DismantleOrderOption = S['DismantleOrderOption'];
-export type GecolOrderWarnings = S['GecolOrderWarnings'];
-export type GecolOrderWarningsInput = S['GecolOrderWarningsInput'];
+export type GridPowerOrderWarnings = S['GridPowerOrderWarnings'];
+export type GridPowerOrderWarningsInput = S['GridPowerOrderWarningsInput'];
 export type DeriveRules = S['DeriveRules'];
 export type DeriveRule = S['DeriveRule'];
 
-/** PUT /registers/hlc/records/{id}/purchase-requests (If-Match = record version). */
-export function useSetHlcPurchaseRequests() {
+/** PUT /registers/optical_fiber/records/{id}/purchase-requests (If-Match = record version). */
+export function useSetOpticalFiberPurchaseRequests() {
   const qc = useQueryClient();
   return useMutation<RegisterRecord, ApiError, { record: RegisterRecord; ids: string[] }>({
-    mutationFn: ({ record, ids }) => api.put(`/registers/hlc/records/${record.id}/purchase-requests`, { version: record.version, body: { procurement_entity_ids: ids } }),
-    onSuccess: (r) => qc.setQueryData(['register-record', 'hlc', r.id], r),
-    onSettled: () => void qc.invalidateQueries({ queryKey: ['register-records', 'hlc'] }),
+    mutationFn: ({ record, ids }) => api.put(`/registers/optical_fiber/records/${record.id}/purchase-requests`, { version: record.version, body: { procurement_entity_ids: ids } }),
+    onSuccess: (r) => qc.setQueryData(['register-record', 'optical_fiber', r.id], r),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['register-records', 'optical_fiber'] }),
   });
 }
 
@@ -92,21 +92,21 @@ export const useRelatedRecords = (key: string | null | undefined, entityId: stri
 export const relatedPage = (key: string, entityId: string, group: string, offset: number) =>
   api.get<{ groups: S['RelatedRecordGroup'][] }>(`/registers/${key}/${entityId}/related`, { query: { group, offset, limit: 25 } }).then((r) => r.groups[0]?.items ?? []);
 
-/** POST /registers/hlc/legacy-migration: the preview (dry_run) or the run (reason; the server asks for a step-up). */
-export function useHlcLegacyMigration() {
+/** POST /registers/optical_fiber/legacy-migration: the preview (dry_run) or the run (reason; the server asks for a step-up). */
+export function useOpticalFiberLegacyMigration() {
   const qc = useQueryClient();
-  return useMutation<HlcLegacyMigration, ApiError, { dry_run: boolean; reason?: string }>({
-    mutationFn: (body) => api.post('/registers/hlc/legacy-migration', { body }),
+  return useMutation<OpticalFiberLegacyMigration, ApiError, { dry_run: boolean; reason?: string }>({
+    mutationFn: (body) => api.post('/registers/optical_fiber/legacy-migration', { body }),
     onSettled: (_d, _e, v) => { if (!v.dry_run) void qc.invalidateQueries({ queryKey: ['register-records', 'procurement'] }); },
   });
 }
 
-export const useGecolOrderWarnings = () => useQuery({ queryKey: ['gecolOrderWarnings'], queryFn: () => api.get<GecolOrderWarnings>('/settings/gecol-order-warnings') });
-export function useSetGecolOrderWarnings() {
+export const useGridPowerOrderWarnings = () => useQuery({ queryKey: ['gridPowerOrderWarnings'], queryFn: () => api.get<GridPowerOrderWarnings>('/settings/grid-power-order-warnings') });
+export function useSetGridPowerOrderWarnings() {
   const qc = useQueryClient();
-  return useMutation<GecolOrderWarnings, ApiError, { version: number; body: GecolOrderWarningsInput & { reason: string } }>({
-    mutationFn: ({ version, body }) => api.put('/settings/gecol-order-warnings', { version, body }),
-    onSettled: () => void qc.invalidateQueries({ queryKey: ['gecolOrderWarnings'] }),
+  return useMutation<GridPowerOrderWarnings, ApiError, { version: number; body: GridPowerOrderWarningsInput & { reason: string } }>({
+    mutationFn: ({ version, body }) => api.put('/settings/grid-power-order-warnings', { version, body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['gridPowerOrderWarnings'] }),
   });
 }
 

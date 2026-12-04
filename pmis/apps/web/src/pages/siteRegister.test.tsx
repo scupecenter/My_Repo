@@ -314,7 +314,7 @@ describe('Task register fields (contract 0.4.9)', () => {
     await waitFor(() => expect(screen.getByTestId('regfield-pr_no')).toHaveAttribute('data-edit-via', 'patch'));
     expect(screen.getByTestId('regfield-pr_no-value')).toHaveTextContent('PR-NEW-1');
   });
-  it('is read-only when edit_via is none (HLC record in review), with the Arabic label and source', async () => {
+  it('is read-only when edit_via is none (Optical fiber record in review), with the Arabic label and source', async () => {
     await signIn('pm');
     const sec = await open('ar', 1, 14);
     const row = within(sec).getByTestId('regfield-fiber_status');

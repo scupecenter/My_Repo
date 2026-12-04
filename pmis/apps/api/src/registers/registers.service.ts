@@ -191,7 +191,7 @@ const childColumns = (f: { field_type: string; options: unknown }): ChildColumn[
 const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 
 const FIELD_ENTITY: Record<string, string> = {
-  procurement: 'procurement', gecol: 'gecol', hlc: 'hlc', permits_hse: 'permit',
+  procurement: 'procurement', grid_power: 'grid_power', optical_fiber: 'optical_fiber', permits_hse: 'permit',
   quality: 'quality', issues: 'issue', risks: 'risk', change_control: 'change_request', readiness_handover: 'readiness',
   as_built: 'as_built', meetings: 'meeting', rf_design: 'rf_design', acquisition: 'acquisition', contractors: 'external_party',
 };
@@ -237,15 +237,15 @@ export class RegistersService {
   }
 
   /**
-   * 0.15.88: the companies a Procurement / GECOL / HLC record can name as its Contractor (record column external_party_id).
+   * 0.15.88: the companies a Procurement / Grid power / Optical fiber record can name as its Contractor (record column external_party_id).
    * Read only: active companies with the scopes of their active contracts (NULL scopes = every scope). Needs `view` on one of the three registers.
    */
   async contractorCompanies(auth: AuthContext): Promise<{ items: { id: string; name: string; type: string; scopes: string[] | null }[] }> {
     const mods = await this.db.tx.$queryRaw<{ module_key: string }[]>(Prisma.sql`
-      SELECT module_key FROM register_definitions WHERE register_key IN ('procurement', 'gecol', 'hlc') AND is_active AND enabled`);
+      SELECT module_key FROM register_definitions WHERE register_key IN ('procurement', 'grid_power', 'optical_fiber') AND is_active AND enabled`);
     let ok = false;
     for (const m of mods) if (await this.access.hasGrant(auth, m.module_key, 'view')) { ok = true; break; }
-    if (!ok) throw problems.forbidden('action_forbidden', 'You need view on Procurement, GECOL or HLC.');
+    if (!ok) throw problems.forbidden('action_forbidden', 'You need view on Procurement, Grid power or Optical fiber.');
     const rows = await this.db.tx.$queryRaw<{ id: string; name: string; type: string; scopes: string[] | null }[]>(Prisma.sql`
       SELECT p.id::text AS id, p.name, p.type::text AS type,
         CASE WHEN bool_or(c.scopes IS NULL) THEN NULL ELSE array_agg(DISTINCT s ORDER BY s) FILTER (WHERE s IS NOT NULL) END AS scopes
@@ -270,7 +270,7 @@ export class RegistersService {
       const fields = await this.fieldsOf(d.register_key);
       if (!regionsOf.has(d.module_key)) regionsOf.set(d.module_key, await this.access.regions(d.module_key, 'view'));
       const regs = regionsOf.get(d.module_key)!;
-      // 0042: a register whose scopes have their own Matrix rows (Procurement, scope HLC) tells the caller which scopes they may enter
+      // 0042: a register whose scopes have their own Matrix rows (Procurement, scope Optical fiber) tells the caller which scopes they may enter
       const scopes = await this.db.tx.$queryRaw<{ s: string[] | null }[]>(Prisma.sql`SELECT reg_entry_scopes(${d.register_key}::text) AS s`);
       const cnt = await this.db.tx.$queryRaw<{ n: bigint }[]>(Prisma.sql`
         SELECT count(*) AS n FROM register_records r WHERE r.register_key = ${d.register_key} AND r.state <> 'voided'
@@ -412,7 +412,7 @@ export class RegistersService {
         CASE WHEN r.state IN ('entry', 'in_review', 'in_approval') THEN coalesce(r.level_opened_at, r.submitted_at, r.updated_at) END AS ball_since,
         CASE WHEN r.state IN ('entry', 'in_review', 'in_approval') THEN cal_workdays_between(cal_local_date(coalesce(r.level_opened_at, r.submitted_at, r.updated_at)), cal_today()) END AS ball_held_wd,
         reg_warnings(r.id) AS warnings,
-        CASE WHEN r.register_key = 'hlc' THEN hlc_pr_view(r.id) END AS purchase_requests,
+        CASE WHEN r.register_key = 'optical_fiber' THEN optical_fiber_pr_view(r.id) END AS purchase_requests,
         EXISTS (SELECT 1 FROM register_records o WHERE o.entity_id = r.entity_id AND o.state IN ('entry', 'in_review', 'in_approval')) AS has_open,
         EXISTS (SELECT 1 FROM register_record_locks rl WHERE rl.record_id = r.id AND rl.unlocked_at IS NULL) AS locked,
         ${Prisma.raw(TS_TEXT('r.created_at'))} AS ts
@@ -590,7 +590,7 @@ export class RegistersService {
     const parties = partyIds.length
       ? await this.db.tx.$queryRaw<{ id: string; name: string; type: string }[]>(Prisma.sql`SELECT id::text AS id, name, type::text AS type FROM external_parties WHERE id = ANY(${partyIds}::uuid[])`)
       : [];
-    // 0363: cross-register derive. The values a register shows from ANOTHER register (the setting derive.rules; GECOL and HLC contractor from Procurement are the seeded rules),
+    // 0363: cross-register derive. The values a register shows from ANOTHER register (the setting derive.rules; Grid power and Optical fiber contractor from Procurement are the seeded rules),
     // read through derive_values(): only the configured value of the matching source record, never the record. Computed on read, not stored, audited by the function.
     const derivedBy = new Map<string, Record<string, unknown>>();
     if (rows.length) {
@@ -710,13 +710,13 @@ export class RegistersService {
         dto.qc_snag = qs ? { id: qs.id, state: QC_STATE[qs.status] ?? qs.status, scope: qs.scope, link: 'linked' }
           : { id: null, state: null, scope: null, link: r.state === 'approved' ? 'needs_review' : 'on_approval' };
       }
-      // 0063 (Q150): the HLC purchase requests the record covers, and whether all are approved by HLC (C3)
+      // 0063 (Q150): the Optical fiber purchase requests the record covers, and whether all are approved by Optical fiber (C3)
       if (r.purchase_requests) dto.purchase_requests = r.purchase_requests;
       if (party) dto.external_party = party;
       const derived = derivedBy.get(r.id);
       if (derived) {
         dto.derived = derived;
-        if (derived.procurement_contractor && (r.register_key === 'gecol' || r.register_key === 'hlc')) dto.procurement_contractor = derived.procurement_contractor;   // kept for the web screens of 0.15.90
+        if (derived.procurement_contractor && (r.register_key === 'grid_power' || r.register_key === 'optical_fiber')) dto.procurement_contractor = derived.procurement_contractor;   // kept for the web screens of 0.15.90
       }
       if (r.created_by && refs.get(r.created_by)) dto.created_by = refs.get(r.created_by);
       if (r.approved_by && refs.get(r.approved_by)) dto.approved_by = refs.get(r.approved_by);

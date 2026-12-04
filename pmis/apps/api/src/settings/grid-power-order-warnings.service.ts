@@ -26,11 +26,11 @@ interface CfgJson {
 }
 
 /**
- * Q151 (migration 0063): the order warnings of the GECOL register. Reads need the Settings screen (admin.settings view); the write goes through
- * admin_save_gecol_order_warnings (System Admin or a delegation of admin.settings edit for all regions, reason, If-Match, audited).
+ * Q151 (migration 0063): the order warnings of the Grid power register. Reads need the Settings screen (admin.settings view); the write goes through
+ * admin_save_grid_power_order_warnings (System Admin or a delegation of admin.settings edit for all regions, reason, If-Match, audited).
  */
 @Injectable()
-export class GecolOrderWarningsService {
+export class GridPowerOrderWarningsService {
   constructor(private readonly db: DbService, private readonly access: AccessService) {}
 
   private async dto(j: CfgJson) {
@@ -42,21 +42,21 @@ export class GecolOrderWarningsService {
     return { enabled: j.enabled, chains: j.chains, billing_after: j.billing_after ?? null, fields: j.fields, version: j.version, updated_at: j.updated_at, updated_by };
   }
 
-  /** GET /settings/gecol-order-warnings */
+  /** GET /settings/grid-power-order-warnings */
   async get(auth: AuthContext) {
     await this.access.requireModuleView(auth, 'admin.settings');
-    const r = await this.db.tx.$queryRaw<{ j: CfgJson }[]>`SELECT gecol_order_warnings_json() AS j`;
+    const r = await this.db.tx.$queryRaw<{ j: CfgJson }[]>`SELECT grid_power_order_warnings_json() AS j`;
     return this.dto(r[0]!.j);
   }
 
-  /** PUT /settings/gecol-order-warnings */
+  /** PUT /settings/grid-power-order-warnings */
   async put(_auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
     await this.access.requireAdmin('admin.settings', 'edit');
     const version = parseIfMatch(ifMatch);
     const b = parse(putSchema, raw);
     const config = { enabled: b.enabled, chains: b.chains, billing_after: b.billing_after };
     const r = await this.db.tx.$queryRaw<{ j: CfgJson }[]>(Prisma.sql`
-      SELECT admin_save_gecol_order_warnings(${JSON.stringify(config)}::jsonb, ${b.reason}::text, ${version}::int) AS j`);
+      SELECT admin_save_grid_power_order_warnings(${JSON.stringify(config)}::jsonb, ${b.reason}::text, ${version}::int) AS j`);
     return this.dto(r[0]!.j);
   }
 }

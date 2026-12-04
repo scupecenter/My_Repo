@@ -5,16 +5,16 @@ import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { P4cService } from './p4c.service';
 
-/** P4c (contract 0.12.11, migration 0063): HLC purchase requests of an HLC record (Q150), the Dismantle order picker (Q114), the legacy HLC migration (Q139). */
+/** P4c (contract 0.12.11, migration 0063): Optical fiber purchase requests of an Optical fiber record (Q150), the Dismantle order picker (Q114), the legacy Optical fiber migration (Q139). */
 @Controller('registers')
 export class P4cController {
   constructor(private readonly p4c: P4cService) {}
 
-  @Put('hlc/records/:id/purchase-requests')
+  @Put('optical_fiber/records/:id/purchase-requests')
   async setLinks(
     @Auth() auth: AuthContext, @Param('id') id: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response,
   ) {
-    const r = await this.p4c.setHlcPurchaseRequests(auth, id, ifMatch, body);
+    const r = await this.p4c.setOpticalFiberPurchaseRequests(auth, id, ifMatch, body);
     res.setHeader('ETag', etagHeader(r.version as number));
     return r;
   }
@@ -143,7 +143,7 @@ export class P4cController {
     return this.p4c.relatedRecords(auth, key, entityId, q);
   }
 
-  @Post('hlc/legacy-migration')
+  @Post('optical_fiber/legacy-migration')
   @HttpCode(200)
   legacy(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.p4c.legacyMigration(auth, body);

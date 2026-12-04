@@ -34,7 +34,7 @@ import { AcquisitionSiteLocation } from './AcquisitionSiteLocation';
 import { SiteTaskField } from './SiteTaskField';
 import { SiteGateField } from './SiteGateField';
 import { useRegisterLinks, useRegisterSaveWarnings } from '@/api/p4c';
-import { IssueRiskSelect, RiskIssues, DismantleOrderSelect, DismantleRnSelect, HlcPurchaseRequests, OrderReceipts, RecordLinkSelect, SupplierSelect } from './P4cPanels';
+import { IssueRiskSelect, RiskIssues, DismantleOrderSelect, DismantleRnSelect, OpticalFiberPurchaseRequests, OrderReceipts, RecordLinkSelect, SupplierSelect } from './P4cPanels';
 import { useRecordSlots } from '@/api/documents';
 import { Holders } from './HolderChip';
 import { AdvanceChildren, Balance, ExtendBooking, MembersEditor, ReadinessBadge, reservedMessage, TopUp, VehiclePicker } from './AssignmentPanels';
@@ -52,27 +52,27 @@ type Data = Record<string, unknown>;
 type SiteSel = { id: string; code: string; region_id?: number } | null;
 
 /**
- * Migration 0042: the HLC record is linked to the approved HLC purchase request of the site (a Procurement record of scope HLC, filled by the server), and a
+ * Migration 0042: the Optical fiber record is linked to the approved Optical fiber purchase request of the site (a Procurement record of scope Optical fiber, filled by the server), and a
  * record entered before the move keeps its old request fields as a read-only block.
  */
-function HlcPurchaseRequest({ record }: { record: RegisterRecord }) {
+function OpticalFiberPurchaseRequest({ record }: { record: RegisterRecord }) {
   const { t } = useTranslation();
   const d = record.data as Record<string, string | undefined>;
   return (
     <>
-      <section className="rounded-md bg-card2 p-3 text-sm" data-testid="reg-hlc-pr" aria-label={t('registers.hlc_pr_title')}>
-        <div className="mb-1 flex items-center gap-1 font-semibold"><Link2 size={14} />{t('registers.hlc_pr_title')}</div>
+      <section className="rounded-md bg-card2 p-3 text-sm" data-testid="reg-optical-fiber-pr" aria-label={t('registers.optical_fiber_pr_title')}>
+        <div className="mb-1 flex items-center gap-1 font-semibold"><Link2 size={14} />{t('registers.optical_fiber_pr_title')}</div>
         {d.procurement_record_id ? (
           <>
-            <Link className="font-semibold underline" data-testid="reg-hlc-pr-link" to={`/registers/procurement?record=${d.procurement_record_id}`}>{t('registers.hlc_pr_link', { pr: d.pr_no ?? '' })}</Link>
-            <p className="text-mute" data-testid="reg-hlc-pr-approval">{d.hlc_approval_date ? t('registers.hlc_pr_approved', { date: d.hlc_approval_date }) : t('registers.hlc_pr_not_approved')}</p>
+            <Link className="font-semibold underline" data-testid="reg-optical-fiber-pr-link" to={`/registers/procurement?record=${d.procurement_record_id}`}>{t('registers.optical_fiber_pr_link', { pr: d.pr_no ?? '' })}</Link>
+            <p className="text-mute" data-testid="reg-optical-fiber-pr-approval">{d.optical_fiber_approval_date ? t('registers.optical_fiber_pr_approved', { date: d.optical_fiber_approval_date }) : t('registers.optical_fiber_pr_not_approved')}</p>
           </>
-        ) : <p className="text-mute" data-testid="reg-hlc-pr-missing">{t('registers.hlc_pr_missing')}</p>}
+        ) : <p className="text-mute" data-testid="reg-optical-fiber-pr-missing">{t('registers.optical_fiber_pr_missing')}</p>}
       </section>
       {(d.request_no || d.request_date) && (
-        <section className="rounded-md border border-line p-3 text-sm" data-testid="reg-hlc-legacy" aria-label={t('registers.hlc_legacy_title')}>
-          <div className="font-semibold">{t('registers.hlc_legacy_title')}</div>
-          <p className="text-mute">{t('registers.hlc_legacy_body', { no: d.request_no ?? '—', date: d.request_date ?? '—' })}</p>
+        <section className="rounded-md border border-line p-3 text-sm" data-testid="reg-optical-fiber-legacy" aria-label={t('registers.optical_fiber_legacy_title')}>
+          <div className="font-semibold">{t('registers.optical_fiber_legacy_title')}</div>
+          <p className="text-mute">{t('registers.optical_fiber_legacy_body', { no: d.request_no ?? '—', date: d.request_date ?? '—' })}</p>
         </section>
       )}
     </>
@@ -90,7 +90,7 @@ function Warnings({ record, labelOf }: { record: RegisterRecord; labelOf: (code:
       <ul className="list-disc ps-5">
         {list.map((w, i) => {
           const field = w.path.replace(/^\/data\//, '');
-          // 0.12.11: `related_path` names the field a GECOL date is compared with (Q151)
+          // 0.12.11: `related_path` names the field a Grid power date is compared with (Q151)
           const other = w.related_path ? labelOf(w.related_path.replace(/^\/data\//, '')) : '';
           return <li key={`${w.code}-${i}`} data-testid={`reg-warning-${w.code}`}>{t(`regWarnings.${w.code}`, { field: labelOf(field), other, count: (w as { count?: number }).count, defaultValue: w.message ?? w.code })}</li>;
         })}
@@ -178,8 +178,8 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
     const withLink = linkTo && linkField ? { ...base, [linkField]: linkTo } : base;
     return fromShortage && remark ? { ...withLink, remark: remark.slice(0, 500) } : withLink;
   });
-  // 0.15.88: the Contractor company of a Procurement / GECOL / HLC record (record column external_party_id; Procurement picks it, GECOL and HLC show it read-only)
-  const hasContractor = ['procurement', 'gecol', 'hlc', 'issues', 'quality'].includes(rawDef.register_key);
+  // 0.15.88: the Contractor company of a Procurement / Grid power / Optical fiber record (record column external_party_id; Procurement picks it, Grid power and Optical fiber show it read-only)
+  const hasContractor = ['procurement', 'grid_power', 'optical_fiber', 'issues', 'quality'].includes(rawDef.register_key);
   const [party, setParty] = useState<string>((record ?? copyOf)?.external_party?.id ?? '');
   const companies = useContractorCompanies(rawDef.register_key === 'procurement');
   const [site, setSite] = useState<SiteSel>(linkSite ? { id: linkSite, code: shortageSp.get('link_site_code') ?? '' } : (fromShortage || (!record && !copyOf)) && shortageSp.get('site') ? { id: shortageSp.get('site') as string, code: shortageSp.get('site_code') ?? '' } : (record ?? copyOf)?.site_id ? { id: (record ?? copyOf)!.site_id as string, code: (record ?? copyOf)!.site_code ?? '', region_id: (record ?? copyOf)!.region_id as number | undefined } : null);
@@ -233,7 +233,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   const editable = !record || act('edit');
   // Q115: unsaved input is a server-side draft of this user only (never a save, a submission or an input of a calculation)
   const dr = useDraft(`record.${rawDef.register_key}.${record?.id ?? (copyOf ? `copy.${copyOf.id}` : 'new')}`, { data, record_type: rtype }, dirty, editable);
-  // 0042: the form offers only the scopes the caller may enter (the HLC Fiber Team: scope HLC); a read-only view shows the record as it is
+  // 0042: the form offers only the scopes the caller may enter (the Optical fiber Fiber Team: scope Optical fiber); a read-only view shows the record as it is
   // 0.12.2 (Q222, D220b): the permit form offers only the permit types the caller may enter, and the streams they may choose for a purpose-based type
   // audit 2026-11-17 (C X2 / X3): a register with record types asks for the type on every new record (site-scoped or not, so a company, team,
   // contract, vehicle or booking is never created untyped), and the form shows only the fields of the chosen type
@@ -386,8 +386,8 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
             <Link className="font-semibold underline" data-testid="reg-source-link" to={`/sites/${record.site_id}?task=${src.id}`}>{src.task_code}</Link>
           </p>
         )}
-        {record && key === 'hlc' && <HlcPurchaseRequest record={record} />}
-        {record && key === 'hlc' && <HlcPurchaseRequests record={record} />}
+        {record && key === 'optical_fiber' && <OpticalFiberPurchaseRequest record={record} />}
+        {record && key === 'optical_fiber' && <OpticalFiberPurchaseRequests record={record} />}
         {record && <Warnings record={record} labelOf={labelOf} />}
         {record && triageState && (
           <section className={`rounded-md p-3 text-sm ${triageWaiting ? 'bg-waitBg text-waitInk' : 'bg-card2'}`} data-testid="reg-triage" aria-label={t('registers.triage_title')}>
@@ -461,7 +461,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
             <section key={s.id} aria-labelledby={`rs-${s.id}`} data-testid={`reg-section-${s.id}`} className="space-y-2">
               <h3 id={`rs-${s.id}`} className="font-semibold">{t(`regSections.${s.id}`, { defaultValue: (lang === 'ar' && s.title_ar) || s.title })}</h3>
               <div className="grid grid-cols-2 gap-3">
-                {s.fields.filter((f) => !(rk === 'warehouse' && f.code === 'procurement_order_id' && (!rtype || rtype === 'adj')) && !(rk === 'gecol' && f.code === 'contractor') && !(rk === 'procurement' && f.code === 'members') && !(rk === 'financial_advances' && f.code === 'balance')).map((f) => {
+                {s.fields.filter((f) => !(rk === 'warehouse' && f.code === 'procurement_order_id' && (!rtype || rtype === 'adj')) && !(rk === 'grid_power' && f.code === 'contractor') && !(rk === 'procurement' && f.code === 'members') && !(rk === 'financial_advances' && f.code === 'balance')).map((f) => {
                   const iss = issues[f.code];
                   const show = iss && (tried || server[f.code] || dirty);
                   return (
@@ -486,7 +486,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
                         ? <SiteGateField id={`reg-field-${f.code}`} siteId={site?.id} value={data[f.code]} onChange={(v) => set(f.code, v)} disabled={!editable} invalid={!!show} />
                         : key === 'invoices' && f.code === 'supplier_party_id'
                         ? <SupplierSelect value={data[f.code]} onChange={(v) => set(f.code, v)} editable={editable} invalid={!!show} />
-                        : key !== 'hlc' && declaredLinks?.some((l) => l.field === f.code)
+                        : key !== 'optical_fiber' && declaredLinks?.some((l) => l.field === f.code)
                         ? <RecordLinkSelect registerKey={key} field={f.code} siteId={site?.id} value={data[f.code]} onChange={(v) => set(f.code, v)} editable={editable} invalid={!!show} targetLabel={declaredLinks.find((l) => l.field === f.code)?.target_register || declaredLinks.find((l) => l.field === f.code)?.target_source || undefined} hint={linkHint(data, f.code)} />
                         : editable && !(key === 'dismantle' && f.code === 'closing_rn_ref' && data.closing_rn_id) ? <FieldInput field={f} value={data[f.code]} onChange={(v) => set(f.code, v)} invalid={!!show} ctx={ctx} />
                         : f.type === 'child_list' ? <FieldInput field={f} value={data[f.code]} onChange={() => undefined} disabled ctx={ctx} />

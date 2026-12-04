@@ -23,7 +23,7 @@ let items = ITEMS0.map((x) => ({ ...x }));
 let itemsVersion = 4;
 let onb: { party: string; item: string; status: OnboardingState; note: string | null; approver_name: string | null; decided_at: string | null }[] = [];
 export const resetCompanies = () => { types = TYPES0.map((t) => ({ ...t })); typesVersion = 7; contacts = []; docs = []; items = ITEMS0.map((x) => ({ ...x })); itemsVersion = 4; onb = []; };
-const PARTY_TYPES = ['cw_contractor', 'te_vendor', 'gecol', 'hlc', 'supplier', 'landlord', 'other'];
+const PARTY_TYPES = ['cw_contractor', 'te_vendor', 'grid_power', 'optical_fiber', 'supplier', 'landlord', 'other'];
 const typeOf = (party: string) => (MOCK_COMPANIES.find((c) => c.id === party)?.type ?? 'other');
 const applies = (party: string) => items.filter((i) => i.is_active && i.required_for.includes(typeOf(party)));
 const checklist = (party: string): CompanyOnboardingStatus[] => items
@@ -56,7 +56,7 @@ export const companiesHandlers = [
   http.get(`${B}/settings/company-document-types`, () => {
     const g = guard();
     if (g) return g;
-    return HttpResponse.json({ types, party_types: ['cw_contractor', 'te_vendor', 'gecol', 'hlc', 'supplier', 'landlord', 'other'], version: typesVersion, can_edit: isAdmin() }, tag(typesVersion));
+    return HttpResponse.json({ types, party_types: ['cw_contractor', 'te_vendor', 'grid_power', 'optical_fiber', 'supplier', 'landlord', 'other'], version: typesVersion, can_edit: isAdmin() }, tag(typesVersion));
   }),
   http.put(`${B}/settings/company-document-types`, async ({ request }) => {
     const g = guard();
@@ -69,7 +69,7 @@ export const companiesHandlers = [
       if (o) Object.assign(o, n); else types.push(n);
     }
     typesVersion += 1;
-    return HttpResponse.json({ types, party_types: ['cw_contractor', 'te_vendor', 'gecol', 'hlc', 'supplier', 'landlord', 'other'], version: typesVersion, can_edit: true }, tag(typesVersion));
+    return HttpResponse.json({ types, party_types: ['cw_contractor', 'te_vendor', 'grid_power', 'optical_fiber', 'supplier', 'landlord', 'other'], version: typesVersion, can_edit: true }, tag(typesVersion));
   }),
   http.get(`${B}/companies/compliance`, () => {
     const g = guard();

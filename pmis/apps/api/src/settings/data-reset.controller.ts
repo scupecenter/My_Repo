@@ -31,7 +31,7 @@ export class DataResetController {
     return this.svc.plan(parts, { regions, batches, from, to });
   }
 
-  /** Contract 0.15.262: the regions and recent import batches the picker offers for narrowing (`?part=gecol`). */
+  /** Contract 0.15.262: the regions and recent import batches the picker offers for narrowing (`?part=grid_power`). */
   @Get('narrow-options')
   narrowOptions(@Query('part') part: unknown): Promise<Json> {
     return this.svc.narrowOptions(part);

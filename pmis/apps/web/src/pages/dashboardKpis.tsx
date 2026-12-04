@@ -43,7 +43,7 @@ export function kpiTiles(streams: StreamLike[], ops: DashboardOps | undefined): 
     return { key, stream: code, done: r?.done ?? null, total: r?.total ?? null, unavailable: !r };
   };
   const proc = ops?.procurement;
-  const g = ops?.gecol_hlc;
+  const g = ops?.grid_power_optical_fiber;
   return [
     tile("design", "DESIGN_ACQ"),
     {
@@ -59,17 +59,17 @@ export function kpiTiles(streams: StreamLike[], ops: DashboardOps | undefined): 
     tile("handover", "CLOSURE"),
     {
       key: "power",
-      to: "/registers/gecol",
-      done: g?.gecol?.available ? (g.gecol.powered ?? null) : null,
-      total: g?.gecol?.available ? (g.gecol.in_scope ?? null) : null,
-      unavailable: !g?.gecol?.available,
+      to: "/registers/grid_power",
+      done: g?.grid_power?.available ? (g.grid_power.powered ?? null) : null,
+      total: g?.grid_power?.available ? (g.grid_power.in_scope ?? null) : null,
+      unavailable: !g?.grid_power?.available,
     },
     {
       key: "fiber",
-      to: "/registers/hlc",
-      done: g?.hlc?.available ? (g.hlc.in_service ?? null) : null,
-      total: g?.hlc?.available ? (g.hlc.in_scope ?? null) : null,
-      unavailable: !g?.hlc?.available,
+      to: "/registers/optical_fiber",
+      done: g?.optical_fiber?.available ? (g.optical_fiber.in_service ?? null) : null,
+      total: g?.optical_fiber?.available ? (g.optical_fiber.in_scope ?? null) : null,
+      unavailable: !g?.optical_fiber?.available,
     },
   ];
 }

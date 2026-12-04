@@ -25,7 +25,7 @@ describe("GR-4 default warranty months (contract 0.15.1366)", () => {
   it("is empty by default, validates, versions, audits, and the lookup follows the precedence", async () => {
     const admin = await plainAdmin(app, db);
     const site = await makeSite(db);
-    await db.query(`UPDATE sites SET scope_gecol_power = 'yes', scope_hlc_fiber = 'na', scope_tower_erection = 'na', scope_site_adaption = 'na', scope_te_full = 'na', scope_te_ip_router_only = 'na' WHERE id = $1`, [site.id]);
+    await db.query(`UPDATE sites SET scope_grid_power = 'yes', scope_optical_fiber = 'na', scope_tower_erection = 'na', scope_site_adaption = 'na', scope_te_full = 'na', scope_te_ip_router_only = 'na' WHERE id = $1`, [site.id]);
     const c1 = "00000000-0000-4000-8000-0000000000a1";
     const c2 = "00000000-0000-4000-8000-0000000000a2";
 
@@ -53,8 +53,8 @@ describe("GR-4 default warranty months (contract 0.15.1366)", () => {
     // saved, versioned, audited
     const ok = await put([
       { contractor: c1, scope: null, months: 36 },
-      { contractor: null, scope: "gecol", months: 24 },
-      { contractor: c1, scope: "gecol", months: 60 },
+      { contractor: null, scope: "grid_power", months: 24 },
+      { contractor: c1, scope: "grid_power", months: 60 },
     ]);
     expect(ok.status).toBe(200);
     expect(ok.body.rows).toHaveLength(3);
@@ -68,7 +68,7 @@ describe("GR-4 default warranty months (contract 0.15.1366)", () => {
     expect(await look(c2)).toEqual({ months: 24, source: "scope" });
     expect(await look()).toEqual({ months: 24, source: "scope" });
     // a site outside that scope falls back to the contractor-only row, then to nothing
-    await db.query(`UPDATE sites SET scope_gecol_power = 'na' WHERE id = $1`, [site.id]);
+    await db.query(`UPDATE sites SET scope_grid_power = 'na' WHERE id = $1`, [site.id]);
     expect(await look(c1)).toEqual({ months: 36, source: "contractor" });
     expect(await look(c2)).toEqual({ months: null, source: null });
 

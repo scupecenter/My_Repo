@@ -14,17 +14,17 @@ beforeEach(() => resetRegisterColumns());
 describe('add column as a link to a register', () => {
   it('creates the text column and declares the link, enforce off', async () => {
     await signIn('pm');
-    renderApp(<Routes><Route path="/admin/settings/registers/columns" element={<RegisterColumns />} /></Routes>, { route: '/admin/settings/registers/columns?register=gecol' });
+    renderApp(<Routes><Route path="/admin/settings/registers/columns" element={<RegisterColumns />} /></Routes>, { route: '/admin/settings/registers/columns?register=grid_power' });
     const u = userEvent.setup();
     await u.click(await screen.findByTestId('regcols-add'));
     await u.type(await screen.findByTestId('col-label-en'), 'Order link');
     await u.click(await screen.findByTestId('col-link-on'));
     await u.selectOptions(await screen.findByTestId('col-link-to'), 'procurement');
-    await u.type(screen.getByTestId('column-dialog-reason'), 'Link GECOL to the order');
+    await u.type(screen.getByTestId('column-dialog-reason'), 'Link Grid power to the order');
     await u.click(screen.getByTestId('column-dialog-submit'));
     await waitFor(async () => {
       const c = await api.get<RegisterLinkCatalogue>('/settings/register-links');
-      const l = c.links.find((x) => x.from_register === 'gecol' && x.field === 'order_link');
+      const l = c.links.find((x) => x.from_register === 'grid_power' && x.field === 'order_link');
       expect(l).toMatchObject({ to_register: 'procurement', enforce: false, enabled: true });
     });
   });

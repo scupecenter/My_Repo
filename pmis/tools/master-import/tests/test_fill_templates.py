@@ -276,7 +276,7 @@ class FillTests(unittest.TestCase):
 
     def test_shipped_maps_are_consistent(self):
         reg = ft.load_registers(ft.DEFAULT_MAPS)
-        self.assertEqual(set(reg), {'TPL-RF', 'TPL-ACQUISITION', 'TPL-PERMITS', 'TPL-PROCUREMENT', 'TPL-GECOL', 'TPL-HLC', 'TPL-AS-BUILT', 'TPL-RISKS'})
+        self.assertEqual(set(reg), {'TPL-RF', 'TPL-ACQUISITION', 'TPL-PERMITS', 'TPL-PROCUREMENT', 'TPL-GRID-POWER', 'TPL-OPTICAL-FIBER', 'TPL-AS-BUILT', 'TPL-RISKS'})
         for tid, r in reg.items():
             heads = [c['template_header'] for c in r['columns']]
             self.assertEqual(len(heads), len(set(heads)), tid)

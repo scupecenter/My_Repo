@@ -139,7 +139,7 @@ describe('upload mode (Q206)', () => {
     await u.click(screen.getByTestId('template-upload-submit'));
     await waitFor(() => expect(mode).toBe('draft'));
     unmount();
-    renderApp(<TemplateUploadDialog open onClose={() => undefined} templateId="TPL-GECOL" templateName="GECOL" kind="register" onDone={() => undefined} />);
+    renderApp(<TemplateUploadDialog open onClose={() => undefined} templateId="TPL-GRID-POWER" templateName="GRID_POWER" kind="register" onDone={() => undefined} />);
     expect(screen.queryByTestId('template-upload-mode')).not.toBeInTheDocument();
   });
 });

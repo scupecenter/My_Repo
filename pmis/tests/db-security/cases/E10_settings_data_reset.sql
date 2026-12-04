@@ -200,7 +200,7 @@ SELECT idm_data_reset_identity(ARRAY['roles'], ARRAY['{{ALICE}}'::uuid]);
 -- @category settings-data-reset
 -- @actor ALICE
 -- @region 1
--- @expect output acquisition,as_built,car_dispatcher,change_control,daily_plan,deliverables,dismantle,documents,financial_advances,gecol,hlc,imports,issues,kpi,meetings,permits,procurement,quality,readiness,rf_design,risks,sites,warehouse
+-- @expect output acquisition,as_built,car_dispatcher,change_control,daily_plan,deliverables,dismantle,documents,financial_advances,grid_power,optical_fiber,imports,issues,kpi,meetings,permits,procurement,quality,readiness,rf_design,risks,sites,warehouse
 SELECT array_to_string(data_reset_closure(ARRAY['sites']), ',');
 -- @end
 

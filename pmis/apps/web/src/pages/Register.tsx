@@ -68,7 +68,7 @@ import {
   canEditColumns,
   useGridColumnMenu,
 } from "@/components/GridColumnAdmin";
-import { HlcLegacyDialog } from "@/components/P4cPanels";
+import { OpticalFiberLegacyDialog } from "@/components/P4cPanels";
 import { setDuplicateSource, DUPLICATE_EVENT } from "@/lib/registerDuplicate";
 import { fieldLabel, showValue } from "@/components/RegisterFields";
 import { BulkSetFieldDialog } from "@/components/BulkSetFieldDialog";
@@ -296,7 +296,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   );
   const templates = useTemplates();
   const [uploading, setUploading] = useState(false);
-  const [legacy, setLegacy] = useState(false); // 0063 (Q139): the one-time migration of the legacy HLC requests
+  const [legacy, setLegacy] = useState(false); // 0063 (Q139): the one-time migration of the legacy Optical fiber requests
   // The saved-views control mounts once the first page has settled; the list keeps its previous data, so a filter change does not unmount it.
   const viewsReady = !list.isPending;
   // The unified filter (owner request 2026-11-22): region and state are fields of the register list; the older URL parameters stay as chips so links and saved views keep working.
@@ -1000,7 +1000,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
         }
         more={
             <MoreMenu
-              settings={key === 'gecol' ? 'register_gecol' : key === 'issues' ? 'register_issues' : key === 'contractors' ? 'register_contractors' : 'register'}
+              settings={key === 'grid_power' ? 'register_grid_power' : key === 'issues' ? 'register_issues' : key === 'contractors' ? 'register_contractors' : 'register'}
               items={[
                 ...(key === "as_built"
                   ? [
@@ -1013,13 +1013,13 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                       },
                     ]
                   : []),
-                ...(key === "hlc"
+                ...(key === "optical_fiber"
                   ? [
                       {
-                        id: "hlc-legacy",
+                        id: "optical-fiber-legacy",
                         label: t("p4c.legacy_menu"),
                         icon: <ArrowRightLeft size={16} />,
-                        testid: "register-hlc-legacy",
+                        testid: "register-optical-fiber-legacy",
                         onSelect: () => setLegacy(true),
                       },
                     ]
@@ -1140,8 +1140,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
         />
       )}
       {grid.dialogs}
-      {key === "hlc" && (
-        <HlcLegacyDialog open={legacy} onClose={() => setLegacy(false)} />
+      {key === "optical_fiber" && (
+        <OpticalFiberLegacyDialog open={legacy} onClose={() => setLegacy(false)} />
       )}
       <WhatsNewHint id="register-board-preview-2026-11">{t("whatsnew.register_traits")}</WhatsNewHint>
       <ActiveChips chips={chips} onClear={clearAll} />

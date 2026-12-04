@@ -1607,9 +1607,9 @@ export function Dashboard() {
                 </>
               ),
 
-              ops_gecol_hlc: (
+              ops_grid_power_optical_fiber: (
                 <>
-                  {/* 0.15.201 (owner approval 2026-11-26, item 4): GECOL/HLC readiness, the waiting sites by age, civilly ready but not electrified */}
+                  {/* 0.15.201 (owner approval 2026-11-26, item 4): Grid power / Optical fiber readiness, the waiting sites by age, civilly ready but not electrified */}
                   <OpsReadinessCard ops={ops.data} />
                 </>
               ),

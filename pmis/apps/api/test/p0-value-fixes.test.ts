@@ -7,7 +7,7 @@ import { actor, makeSite, Site } from './wf-helpers';
 
 /**
  * Migration 0119 (contract 0.15.33): the P0 value fixes of the read-only audit of 2026-11-17. Synthetic sites only.
- *   - Site Master BW (GECOL Status), AJ / AK (contractor of the first CW, Tower Erection or Site Adaption order, rejected ones left out), R (As-Built configuration)
+ *   - Site Master BW (Grid power Status), AJ / AK (contractor of the first CW, Tower Erection or Site Adaption order, rejected ones left out), R (As-Built configuration)
  *   - the grid status filter is `status`
  *   - GET /sites dashboard_status, milestone_reached and ref_date: the list a dashboard card opens has the card's count
  */
@@ -32,29 +32,29 @@ const rowValues = async (api: Awaited<ReturnType<typeof actor>>['api'], codes: s
   return new Map(res.body.rows.map((r: { site_code: string; values: Record<string, string | null> }) => [r.site_code, r.values]));
 };
 
-describe('Site Master BW GECOL Status: the workbook formula over the GECOL scope and the approved GECOL record', () => {
-  it('shows N/A for a site whose GECOL scope is N/A, Done with a power-on date, Pending without one or without a record, and ignores the old status column', async () => {
+describe('Site Master BW Grid power Status: the workbook formula over the Grid power scope and the approved Grid power record', () => {
+  it('shows N/A for a site whose Grid power scope is N/A, Done with a power-on date, Pending without one or without a record, and ignores the old status column', async () => {
     const na = await site();
-    await db.query(`UPDATE sites SET scope_gecol_power = 'na' WHERE id = $1`, [na.id]);
-    await db.query(`INSERT INTO gecol_records (site_id, region_id, status) VALUES ($1, 1, 'energised')`, [na.id]);   // the unwritten column is not read
+    await db.query(`UPDATE sites SET scope_grid_power = 'na' WHERE id = $1`, [na.id]);
+    await db.query(`INSERT INTO grid_power_records (site_id, region_id, status) VALUES ($1, 1, 'energised')`, [na.id]);   // the unwritten column is not read
     const done = await site();
-    await db.query(`UPDATE sites SET scope_gecol_power = 'yes' WHERE id = $1`, [done.id]);
-    await db.query(`INSERT INTO gecol_records (site_id, region_id, power_on_date) VALUES ($1, 1, DATE '2026-05-04')`, [done.id]);
+    await db.query(`UPDATE sites SET scope_grid_power = 'yes' WHERE id = $1`, [done.id]);
+    await db.query(`INSERT INTO grid_power_records (site_id, region_id, power_on_date) VALUES ($1, 1, DATE '2026-05-04')`, [done.id]);
     const noPower = await site();
-    await db.query(`UPDATE sites SET scope_gecol_power = 'yes' WHERE id = $1`, [noPower.id]);
-    await db.query(`INSERT INTO gecol_records (site_id, region_id, installation_finish) VALUES ($1, 1, DATE '2026-05-01')`, [noPower.id]);
+    await db.query(`UPDATE sites SET scope_grid_power = 'yes' WHERE id = $1`, [noPower.id]);
+    await db.query(`INSERT INTO grid_power_records (site_id, region_id, installation_finish) VALUES ($1, 1, DATE '2026-05-01')`, [noPower.id]);
     const noRecord = await site();
-    await db.query(`UPDATE sites SET scope_gecol_power = 'yes' WHERE id = $1`, [noRecord.id]);
-    const a = await actor(app, db, { regions: [1], grants: [['sites', 'view'], [await moduleOf('gecol'), 'view'], [await moduleOf('hlc'), 'view']] });
+    await db.query(`UPDATE sites SET scope_grid_power = 'yes' WHERE id = $1`, [noRecord.id]);
+    const a = await actor(app, db, { regions: [1], grants: [['sites', 'view'], [await moduleOf('grid_power'), 'view'], [await moduleOf('optical_fiber'), 'view']] });
     const v = await rowValues(a.api, [na.code, done.code, noPower.code, noRecord.code]);
     expect(v.get(na.code)!['75']).toBe('N/A');
     expect(v.get(done.code)!['75']).toBe('Done');
     expect(v.get(noPower.code)!['75']).toBe('Pending');
     expect(v.get(noRecord.code)!['75']).toBe('Pending');
-    // GECOL Power and HLC Fiber stay apart: the GECOL record says nothing about BX
-    await db.query(`UPDATE sites SET scope_hlc_fiber = 'yes' WHERE id = $1`, [done.id]);
+    // Grid power Power and Optical fiber Fiber stay apart: the Grid power record says nothing about BX
+    await db.query(`UPDATE sites SET scope_optical_fiber = 'yes' WHERE id = $1`, [done.id]);
     expect((await rowValues(a.api, [done.code])).get(done.code)!['76']).toBe('Pending');
-    // a user without the GECOL register view sees no value
+    // a user without the Grid power register view sees no value
     const blind = await actor(app, db, { regions: [1], grants: [['sites', 'view']] });
     expect((await rowValues(blind.api, [done.code])).get(done.code)!['75']).toBeNull();
   });
