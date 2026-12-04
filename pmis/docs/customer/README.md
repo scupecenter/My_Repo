@@ -35,6 +35,7 @@
 | [automation-centre.md](automation-centre.md) | Automation centre: when/then view of the alert rules, templates and runs |
 | [site-address-change.md](site-address-change.md) | Propose a change of the site address through Change Control |
 | [site-acceptance-pack.md](site-acceptance-pack.md) | One archive of the approved PAC, FAC and HOTO files of a site |
+| [gantt-critical-path.md](gantt-critical-path.md) | Critical path and finish date on the site timeline |
 | [comment-threads.md](comment-threads.md) | Reply under a comment and comment about one field |
 | [range-edit.md](range-edit.md) | Copy, paste and fill down a range of cells on the Site Master grid |
 | [plan-baselines.md](plan-baselines.md) | Freeze the plan and the variance of what was done against it |
@@ -49,3 +50,4 @@
 | [dash_keyboard.md](dash_keyboard.md) | Keyboard and still dashboard |
 | [dash_print.md](dash_print.md) | Print and export of the dashboard |
 | [report-company-contacts.md](report-company-contacts.md) | Send a report notice to the contacts of a company (switched off by default) |
+| [dash_screen.md](dash_screen.md) | Dashboard screen settings, preview and reset |
