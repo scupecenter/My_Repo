@@ -48,7 +48,7 @@ export function ContractorsReports({ section }: { section?: CompanySection } = {
         <section className="card space-y-2 p-4" data-testid="cr-mismatch">
           <h2 className="font-bold">{t('contractorReports.mismatch')}</h2>
           <p className="text-sm text-mute">{t('contractorReports.mismatch_note')}</p>
-          <StandardTable<MismatchRow> screen="contractor-scope-mismatch" testid="cr-mismatch-table" cols={mcols} rows={mm.data?.items ?? []} rowId={(r) => r.record_id}
+          <StandardTable<MismatchRow> screen="contractor-scope-mismatch" export={false} testid="cr-mismatch-table" cols={mcols} rows={mm.data?.items ?? []} rowId={(r) => r.record_id}
             rowTestId={(r) => `cr-mismatch-${r.site_code}`} empty={t('contractorReports.none')} exportName="contractor-scope-mismatch" noun="items"
             loading={!mm.data && !mm.error} error={!!mm.error} onRetry={() => void mm.refetch()} />
         </section>

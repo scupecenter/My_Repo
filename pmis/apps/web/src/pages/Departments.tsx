@@ -72,7 +72,7 @@ export function Departments() {
         <p className="me-auto text-mute">{t('dept.subtitle')}</p>
         {canEdit && <button className="btn btn-accent" data-testid="dept-new" onClick={() => setAct({ kind: 'create' })}><Building2 size={16} />{t('dept.new')}</button>}
       </div>
-      <StandardTable<Department> screen="departments" testid="dept" cols={cols} rows={items} rowId={(d) => d.id} rowTestId={(d) => `dept-row-${d.code}`}
+      <StandardTable<Department> screen="departments" export={false} testid="dept" cols={cols} rows={items} rowId={(d) => d.id} rowTestId={(d) => `dept-row-${d.code}`}
         loading={q.isLoading} empty={t('dept.empty')} exportName="departments" noun="items" />
       {act && <DeptDialog act={act} onClose={() => setAct(null)} />}
     </div>

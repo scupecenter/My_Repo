@@ -32,7 +32,7 @@ export function Dlp() {
     { id: 'cw', label: 'CW', w: 70, text: (h) => String(h.cw_months), cell: (h) => h.cw_months },
     { id: 'te', label: 'TE', w: 70, text: (h) => String(h.te_months), cell: (h) => h.te_months },
     { id: 'from', label: t('rules.effective_from'), w: 130, text: (h) => h.effective_from, cell: (h) => <span className="mono text-xs" dir="ltr">{h.effective_from}</span> },
-    { id: 'reason', label: t('common.reason'), w: 260, multi: true, text: (h) => h.reason, cell: (h) => <span className="text-mute" dir="auto">{h.reason}</span> },
+    { id: 'reason', label: t('common.reason'), w: 260, multi: true, text: (h) => h.reason ?? "", cell: (h) => <span className="text-mute" dir="auto">{h.reason}</span> },
   ];
   return (
     <div className="space-y-4" data-testid="page-dlp">
@@ -48,7 +48,7 @@ export function Dlp() {
       </section>
       <section className="card space-y-2 p-4">
         <h2 className="font-bold">{t('rules.versions')}</h2>
-        <StandardTable<H> screen="dlp-versions" testid="dlp-versions" cols={cols} rows={q.data?.history ?? []} rowId={(h) => String(h.version)} rowTestId={(h) => `dlp-version-${h.version}`}
+        <StandardTable<H> screen="dlp-versions" export={false} testid="dlp-versions" cols={cols} rows={q.data?.history ?? []} rowId={(h) => String(h.version)} rowTestId={(h) => `dlp-version-${h.version}`}
           empty={t('tstd.empty')} emptyState={q.data ? <EmptyState testid="dlp-empty" title={t('rules.versions_empty')} hint={t('rules.versions_empty_hint')} action={<button type="button" className="btn" data-testid="dlp-empty-publish" onClick={() => setOpen(true)}>{t('rules.publish_version')}</button>} /> : undefined} exportName="dlp-versions" noun="items" />
         {!q.data && <QueryFallback queries={[q]} testid="dlp-loading" />}
       </section>

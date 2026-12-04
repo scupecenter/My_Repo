@@ -74,7 +74,7 @@ export function MailDelivery() {
           {s.last_error && <p className="text-xs text-lateInk" dir="ltr" data-testid="mail-last-error">{s.last_error}</p>}
         </section>
       )}
-      <StandardTable<MailOutboxItem> screen="mail-outbox" testid="mail" cols={cols} rows={box.items} rowId={(m) => m.id} rowTestId={(m) => `mail-row-${m.id}`}
+      <StandardTable<MailOutboxItem> screen="mail-outbox" export={false} testid="mail" cols={cols} rows={box.items} rowId={(m) => m.id} rowTestId={(m) => `mail-row-${m.id}`}
         loading={box.isLoading} error={box.isError} onRetry={() => void box.refetch()} empty={t('logs.empty')} exportName="mail-outbox" noun="items"
         hasMore={!!box.hasNextPage} loadingMore={box.isFetchingNextPage} onMore={() => void box.fetchNextPage()}
         extra={<div className="flex flex-wrap gap-2" role="group" aria-label={t('mail.filter')}>{FILTERS.map((f) => <QuickFilter key={f} on={filter === f} onClick={() => setFilter(f)} testid={`mail-filter-${f || 'all'}`}>{t(`mail.s_${f || 'all'}`)}</QuickFilter>)}</div>} />

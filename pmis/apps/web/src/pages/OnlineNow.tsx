@@ -43,7 +43,7 @@ export function OnlineNow({ embedded = false }: { embedded?: boolean }) {
         <input className="input max-w-64" data-testid="online-search" aria-label={t('users.search')} placeholder={t('users.search')} value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
         <select className="input w-auto" data-testid="online-status" aria-label={t('users.status')} value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}><option value="">{t('users.all_statuses')}</option><option value="online">{t('online.online')}</option><option value="idle">{t('online.idle')}</option></select>
       </div>
-      <StandardTable<ActiveSession> screen="online-now" testid="online" cols={cols} rows={items} rowId={(r) => r.session_id} rowTestId={(r) => `session-${r.session_id}`} rowAttrs={(r) => ({ 'data-status': r.status })}
+      <StandardTable<ActiveSession> screen="online-now" export={false} testid="online" cols={cols} rows={items} rowId={(r) => r.session_id} rowTestId={(r) => `session-${r.session_id}`} rowAttrs={(r) => ({ 'data-status': r.status })}
         loading={list.isLoading} empty={t('online.empty')} exportName="online-now" noun="items" />
       {target && (
         <FormDialog open onClose={() => setTarget(null)} testid="revoke-session-dialog" title={t('session' in target ? 'online.end_session' : 'online.end_all')} busy={revoke.isPending} error={revoke.isError ? errText(revoke.error, t) : null}

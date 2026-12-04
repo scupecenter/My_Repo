@@ -56,7 +56,7 @@ export function Notifications() {
       },
     })),
     ...p.columns.map((col): StdCol<CatalogueRow> => ({
-      id: `aud_${col.id}`, label: col.name, w: 120, text: (c) => t((rowOf(c.code)!.cells.find((x) => x.id === col.id)?.on ?? false) ? 'common.yes' : 'common.no'),
+      id: `aud_${col.id}`, label: col.name ?? "", w: 120, text: (c) => t((rowOf(c.code)!.cells.find((x) => x.id === col.id)?.on ?? false) ? 'common.yes' : 'common.no'),
       cell: (c) => {
         const r = rowOf(c.code)!, lock = isLocked(c);
         return c.system_admins_only && col.kind !== 'group' ? <span className="text-mute">—</span>
@@ -93,7 +93,7 @@ export function Notifications() {
       <section className="card overflow-x-auto p-4" tabIndex={0} aria-label={t('np.matrix')}>
         <h2 className="mb-2 font-bold">{t('np.matrix')}</h2>
         {matrixErrs.length > 0 && <ul role="alert" className="mb-2 text-xs text-lateInk" data-testid="np-matrix-errors">{matrixErrs.map(([k, c]) => <li key={k}>{k}: {t(`fieldError.${c}`, { defaultValue: c })}</li>)}</ul>}
-        <StandardTable<CatalogueRow> screen="notification-policy-matrix" testid="npm" cols={mcols} rows={mrows} rowId={(c) => c.code}
+        <StandardTable<CatalogueRow> screen="notification-policy-matrix" export={false} testid="npm" cols={mcols} rows={mrows} rowId={(c) => c.code}
           rowTestId={(c) => `np-row-${c.code}`} rowAttrs={(c) => ({ 'data-locked': String(isLocked(c)) })}
           group={(c) => ({ key: c.category, label: t(`np.cat_${c.category}`) })}
           empty={t('tstd.empty')} exportName="notification-policy-matrix" noun="items" />

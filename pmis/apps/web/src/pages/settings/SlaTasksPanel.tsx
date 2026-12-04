@@ -30,7 +30,7 @@ export function SlaTasksPanel() {
   const chip = (m: string) => (m === 'set' ? 'bg-doneBg text-doneInk' : m === 'none' ? 'bg-waitBg text-waitInk' : 'bg-lateBg text-lateInk');
   const cols: StdCol<SlaTaskItem>[] = [
     { id: 'task', label: t('slaTasks.col_task'), w: 240, pinned: true, text: (r) => `${r.task_code} ${r.name_en}`, cell: (r) => <><span className="font-mono">{r.task_code}</span> {r.name_en}</> },
-    { id: 'stage', label: t('slaTasks.col_stage'), w: 110, text: (r) => r.stage_code, cell: (r) => r.stage_code },
+    { id: 'stage', label: t('slaTasks.col_stage'), w: 110, text: (r) => r.stage_code ?? "", cell: (r) => r.stage_code },
     { id: 'where', label: t('slaTasks.col_where'), w: 110, text: (r) => (r.in_draft ? t('slaTasks.draft', { v: r.workflow_version }) : t('slaTasks.live')), cell: (r) => (r.in_draft ? t('slaTasks.draft', { v: r.workflow_version }) : t('slaTasks.live')) },
     { id: 'status', label: t('slaTasks.col_status'), w: 120, text: (r) => t(`slaTasks.s_${r.mode}`), cell: (r) => <span className={`chip ${chip(r.mode)}`} title={r.none_reason ?? undefined}>{t(`slaTasks.s_${r.mode}`)}</span> },
     { id: 'sla', label: t('slaTasks.col_sla'), w: 90, text: (r) => (r.mode === 'set' ? `${r.min_working_days}-${r.max_working_days}` : ''), cell: (r) => <span className="tabular-nums">{r.mode === 'set' ? `${r.min_working_days}-${r.max_working_days}` : ''}</span> },
@@ -61,7 +61,7 @@ export function SlaTasksPanel() {
       <p role="status" className={`chip ${d.counts.undecided > 0 ? 'bg-openBg text-openInk' : 'bg-doneBg text-doneInk'}`} data-testid="sla-tasks-banner" data-undecided={d.counts.undecided}>
         {d.counts.undecided > 0 ? t('slaTasks.banner_undecided', { n: d.counts.undecided }) : t('slaTasks.banner_ok')}
       </p>
-      <StandardTable<SlaTaskItem> screen="sla-tasks" testid="sat" cols={cols} rows={rows} rowId={(r) => `${r.workflow_version}-${r.task_code}`} rowTestId={(r) => `sla-task-${r.task_code}`}
+      <StandardTable<SlaTaskItem> screen="sla-tasks" export={false} testid="sat" cols={cols} rows={rows} rowId={(r) => `${r.workflow_version}-${r.task_code}`} rowTestId={(r) => `sla-task-${r.task_code}`}
         rowAttrs={(r) => ({ 'data-mode': r.mode, 'data-draft': String(r.in_draft) })}
         empty={t('slaTasks.empty')} exportName="sla-tasks" noun="items" />
       {dlg && (

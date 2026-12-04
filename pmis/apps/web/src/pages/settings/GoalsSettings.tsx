@@ -83,7 +83,7 @@ export function GoalsSettings() {
         {t("scopeMatch.version", { version: s.version })}
         {draft && <span className="chip ms-2">{t("scopeMatch.unsaved")}</span>}
       </p>
-      <StandardTable screen="goals-settings" testid="goals" ariaLabel={t("goals.settings_title")} noun="items" empty={t("goals.none")} exportName="goals"
+      <StandardTable screen="goals-settings" export={false} testid="goals" ariaLabel={t("goals.settings_title")} noun="items" empty={t("goals.none")} exportName="goals"
         cols={[
           { id: "name_en", label: t("goals.name_en"), w: 240, pinned: true, action: true, text: () => "",
             cell: (g: Goal) => <input className="input w-full" aria-label={t("goals.name_en")} data-testid={`goal-name-en-${g.id}`} value={g.name_en} maxLength={120} onChange={(e) => change(rows.indexOf(g), { name_en: e.target.value })} /> },

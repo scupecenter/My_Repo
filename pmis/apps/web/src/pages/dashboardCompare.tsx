@@ -1,9 +1,11 @@
 import { useTranslation } from "react-i18next";
 import type { Dashboard, DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
+import { StandardTable } from "@/components/StandardTable";
 
 type Ops = DashboardOps | undefined;
 type Region = Dashboard["regions"]["items"][number];
+type Party = NonNullable<NonNullable<NonNullable<Ops>["compare"]>["contractors"]>[number];
 type Level = "ok" | "amber" | "red" | "insufficient";
 
 const TONE: Record<Level, string> = {
@@ -33,43 +35,27 @@ export function OpsCompareCard({ ops, regions }: { ops: Ops; regions: Region[] }
       <div className="grid gap-6 lg:grid-cols-2">
         <section aria-label={t("dash.ops.compare_regions")}>
           <h4 className="mb-2 text-sm font-semibold">{t("dash.ops.compare_regions")}</h4>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm" data-testid="dash-compare-regions">
-              <thead>
-                <tr className="text-start text-mute">
-                  <th className="py-1 text-start font-semibold">{t("dash.ops.compare_region")}</th>
-                  <th className="py-1 text-start font-semibold">{t("dash.ops.compare_sites")}</th>
-                  <th className="py-1 text-start font-semibold">{t("dash.ops.compare_progress")}</th>
-                  <th className="py-1 text-start font-semibold">{t("dash.ops.compare_late")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {ranked.map((r) => (
-                  <tr key={r.region_id} className="border-t border-line" data-testid={`dash-compare-region-${r.region_id}`}>
-                    <td className="py-1.5">
-                      {ar && r.region_name_ar ? r.region_name_ar : r.region_name}
-                      {r.region_id === best && (
-                        <span className="chip ms-2 border border-line" data-testid="dash-compare-best">{t("dash.ops.compare_best")}</span>
-                      )}
-                      {r.region_id === worst && (
-                        <span className={`chip ms-2 ${TONE.amber}`} data-testid="dash-compare-worst">{t("dash.ops.compare_worst")}</span>
-                      )}
-                    </td>
-                    <td className="py-1.5 tnum">{r.sites_total}</td>
-                    <td className="py-1.5">
-                      <div className="flex items-center gap-2">
-                        <div className="h-2 w-24 rounded bg-card2" aria-hidden="true">
-                          <div className="h-2 rounded bg-teal-700" style={{ width: `${Math.min(100, Math.max(0, r.progress_pct))}%` }} />
-                        </div>
-                        <span className="tnum">{r.progress_pct}%</span>
-                      </div>
-                    </td>
-                    <td className="py-1.5 tnum">{r.late ?? 0}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <StandardTable<Region> screen="dash-compare-regions" testid="dash-compare-regions" ariaLabel={t("dash.ops.compare_regions")} search={false} export={false} exportName="dash-compare-regions" noun="items"
+            cols={[
+              { id: "region", label: t("dash.ops.compare_region"), w: 190, pinned: true, text: (r) => (ar && r.region_name_ar ? r.region_name_ar : r.region_name), cell: (r) => (
+                <>
+                  {ar && r.region_name_ar ? r.region_name_ar : r.region_name}
+                  {r.region_id === best && <span className="chip ms-2 border border-line" data-testid="dash-compare-best">{t("dash.ops.compare_best")}</span>}
+                  {r.region_id === worst && <span className={`chip ms-2 ${TONE.amber}`} data-testid="dash-compare-worst">{t("dash.ops.compare_worst")}</span>}
+                </>
+              ) },
+              { id: "sites", label: t("dash.ops.compare_sites"), w: 90, text: (r) => String(r.sites_total), cell: (r) => <span className="tnum">{r.sites_total}</span> },
+              { id: "progress", label: t("dash.ops.compare_progress"), w: 170, text: (r) => String(r.progress_pct), cell: (r) => (
+                <div className="flex items-center gap-2">
+                  <div className="h-2 w-24 rounded bg-card2" aria-hidden="true">
+                    <div className="h-2 rounded bg-teal-700" style={{ width: `${Math.min(100, Math.max(0, r.progress_pct))}%` }} />
+                  </div>
+                  <span className="tnum">{r.progress_pct}%</span>
+                </div>
+              ) },
+              { id: "late", label: t("dash.ops.compare_late"), w: 90, text: (r) => String(r.late ?? 0), cell: (r) => <span className="tnum">{r.late ?? 0}</span> },
+            ]}
+            rows={ranked} rowId={(r) => String(r.region_id)} rowTestId={(r) => `dash-compare-region-${r.region_id}`} />
         </section>
         {parties !== null && (
           <section aria-label={t("dash.ops.compare_contractors")}>
@@ -77,32 +63,15 @@ export function OpsCompareCard({ ops, regions }: { ops: Ops; regions: Region[] }
             {parties.length === 0 ? (
               <p className="text-sm text-mute" data-testid="dash-compare-none">{t("dash.ops.compare_none")}</p>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm" data-testid="dash-compare-contractors">
-                  <thead>
-                    <tr className="text-mute">
-                      <th className="py-1 text-start font-semibold">{t("dash.ops.compare_party")}</th>
-                      <th className="py-1 text-start font-semibold">{t("dash.ops.compare_level")}</th>
-                      <th className="py-1 text-start font-semibold">{t("dash.ops.compare_delay")}</th>
-                      <th className="py-1 text-start font-semibold">{t("dash.ops.compare_snags")}</th>
-                      <th className="py-1 text-start font-semibold">{t("dash.ops.compare_quality")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {parties.map((p) => (
-                      <tr key={p.party_id} className="border-t border-line" data-testid={`dash-compare-party-${p.party_id}`}>
-                        <td className="py-1.5">{p.name}</td>
-                        <td className="py-1.5">
-                          <span className={`chip ${TONE[p.level as Level]}`}>{t(`dash.ops.compare_level_${p.level}`)}</span>
-                        </td>
-                        <td className="py-1.5 tnum">{p.delay_days}</td>
-                        <td className="py-1.5 tnum">{p.snags_open} / {p.snags_overdue}</td>
-                        <td className="py-1.5 tnum">{p.quality_failed}{p.quality_fail_pct !== null ? ` (${p.quality_fail_pct}%)` : ""}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <StandardTable<Party> screen="dash-compare-contractors" testid="dash-compare-contractors" ariaLabel={t("dash.ops.compare_contractors")} search={false} export={false} exportName="dash-compare-contractors" noun="items"
+                cols={[
+                  { id: "party", label: t("dash.ops.compare_party"), w: 190, pinned: true, text: (p) => p.name, cell: (p) => p.name },
+                  { id: "level", label: t("dash.ops.compare_level"), w: 130, text: (p) => t(`dash.ops.compare_level_${p.level}`), cell: (p) => <span className={`chip ${TONE[p.level as Level]}`}>{t(`dash.ops.compare_level_${p.level}`)}</span> },
+                  { id: "delay", label: t("dash.ops.compare_delay"), w: 100, text: (p) => String(p.delay_days), cell: (p) => <span className="tnum">{p.delay_days}</span> },
+                  { id: "snags", label: t("dash.ops.compare_snags"), w: 110, text: (p) => `${p.snags_open} / ${p.snags_overdue}`, cell: (p) => <span className="tnum">{p.snags_open} / {p.snags_overdue}</span> },
+                  { id: "quality", label: t("dash.ops.compare_quality"), w: 130, text: (p) => `${p.quality_failed}${p.quality_fail_pct !== null ? ` (${p.quality_fail_pct}%)` : ""}`, cell: (p) => <span className="tnum">{p.quality_failed}{p.quality_fail_pct !== null ? ` (${p.quality_fail_pct}%)` : ""}</span> },
+                ]}
+                rows={parties} rowId={(p) => String(p.party_id)} rowTestId={(p) => `dash-compare-party-${p.party_id}`} />
             )}
           </section>
         )}

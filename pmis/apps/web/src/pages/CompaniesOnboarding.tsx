@@ -67,7 +67,7 @@ export function CompaniesOnboarding() {
         </label>
         <button type="button" className="btn btn-accent" data-testid="companies-bulk-apply" disabled={!picked.length || !item || bulk.isPending} onClick={apply}>{t('companyOnb.apply')}</button>
       </div>
-      <StandardTable<Co> screen="companies-onboarding" testid="companies" cols={cols} rows={rows} rowId={(c) => c.id} rowTestId={(c) => `company-row-${c.id}`}
+      <StandardTable<Co> screen="companies-onboarding" export={false} testid="companies" cols={cols} rows={rows} rowId={(c) => c.id} rowTestId={(c) => `company-row-${c.id}`}
         query={q} onQuery={setQ} searchTestId="companies-search" empty={t('companyOnb.no_companies')} exportName="companies-onboarding" noun="items" />
       <div className="card p-3"><CompanyTemplatesBar parties={picked} canEdit /></div>
     </section>

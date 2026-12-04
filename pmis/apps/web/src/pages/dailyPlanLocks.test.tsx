@@ -26,7 +26,7 @@ describe('Daily Plan locks (0566)', () => {
     const u = userEvent.setup();
     const btn = (await screen.findAllByTestId(/^daily-plan-entity-lock-\d+$/))[0]!;
     await u.click(btn);
-    await u.type(await screen.findByLabelText(/reason/i), 'Plan frozen');
+    await u.type(await screen.findByTestId(/^daily-plan-entity-lock-\d+-dialog-reason$/), 'Plan frozen');
     await u.click(screen.getByRole('button', { name: /^(save|confirm|ok|lock)$/i }));
     await waitFor(() => expect(screen.getAllByTestId(/^daily-plan-entity-lock-\d+-badge$/).length).toBeGreaterThan(0));
   }, 20_000);

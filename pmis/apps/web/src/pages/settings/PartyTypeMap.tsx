@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { usePartyTypeMap, useSavePartyTypeMap, type PartyTypeMapRow } from '@/api/companies';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
+import { StandardTable } from '@/components/StandardTable';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { fieldErrors } from '@/lib/fields';
@@ -31,21 +32,16 @@ export function PartyTypeMap() {
       <h2 className="font-bold">{t('partyTypeMap.title')}</h2>
       <p className="text-sm text-mute">{t('partyTypeMap.note')}</p>
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead><tr className="text-start"><th className="text-start">{t('partyTypeMap.company_type')}</th><th className="text-start">{t('partyTypeMap.party_type')}</th></tr></thead>
-          <tbody>
-            {list.map((x) => (
-              <tr key={x.source} data-testid={`ptm-row-${x.source}`}>
-                <td>{label(x.source)}</td>
-                <td>
-                  <select className="input" disabled={!can} data-testid={`ptm-type-${x.source}`} value={x.party_type} onChange={(e) => set(x.source, e.target.value)}>
-                    {q.data.party_types.map((pt) => <option key={pt} value={pt}>{t(`partyTypeMap.types.${pt}`, { defaultValue: pt })}</option>)}
-                  </select>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <StandardTable<PartyTypeMapRow> screen="party-type-map" testid="ptm-table" ariaLabel={t('partyTypeMap.title')} search={false} export={false} exportName="party-type-map" noun="items"
+          cols={[
+            { id: 'company_type', label: t('partyTypeMap.company_type'), w: 260, pinned: true, text: (x) => label(x.source), cell: (x) => label(x.source) },
+            { id: 'party_type', label: t('partyTypeMap.party_type'), w: 260, action: true, text: () => '', cell: (x) => (
+              <select className="input" aria-label={t('partyTypeMap.party_type')} disabled={!can} data-testid={`ptm-type-${x.source}`} value={x.party_type} onChange={(e) => set(x.source, e.target.value)}>
+                {q.data.party_types.map((pt) => <option key={pt} value={pt}>{t(`partyTypeMap.types.${pt}`, { defaultValue: pt })}</option>)}
+              </select>
+            ) },
+          ]}
+          rows={list} rowId={(x) => x.source} rowTestId={(x) => `ptm-row-${x.source}`} />
       </div>
       {Object.entries(errs).map(([p, c]) => <p key={p} role="alert" className="text-xs text-lateInk">{p}: {t(`fieldError.${c}`, { defaultValue: c })}</p>)}
       <p className="mono text-xs text-mute" data-testid="ptm-version">{t('scopeMatch.version', { version: q.data.version })}</p>

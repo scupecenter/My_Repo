@@ -82,7 +82,7 @@ export function WeekCycle({ date, regions, onDate }: { date: string; regions: nu
       <p className="flex flex-wrap gap-3 text-xs text-mute" data-testid="week-legend">
         {(['planned', 'done', 'below'] as const).map((k) => <span key={k} className="inline-flex items-center gap-1"><span className={`chip ${TONE[k]}`} aria-hidden>{GLYPH[k]}</span>{t(`week.state_${k}`)}</span>)}
       </p>
-      <StandardTable screen="week-cycle" testid="week" ariaLabel={t('week.title')} noun="sites" loading={loading} empty={t('week.empty')} exportName="week-cycle"
+      <StandardTable screen="week-cycle" export={false} testid="week" ariaLabel={t('week.title')} noun="sites" loading={loading} empty={t('week.empty')} exportName="week-cycle"
         headTestId={(id) => (id === 'site' ? undefined : `week-day-${id}`)}
         cols={[
           { id: 'site', label: t('week.site'), w: 260, pinned: true, text: (r) => `${r.site_code} ${r.site_name ?? ''}`,

@@ -128,7 +128,7 @@ export function OutboundSettings() {
 
       <fieldset className="space-y-2 rounded-md border border-line p-3">
         <legend className="px-1 text-sm font-semibold">{t("outbound.log")}</legend>
-        <StandardTable screen="outbound-log" testid="outbound-log" cols={[
+        <StandardTable screen="outbound-log" export={false} testid="outbound-log" cols={[
           { id: 'when', label: t("outbound.log_when"), w: 150, pinned: true, text: (r) => r.created_at.slice(0, 16).replace("T", " "), cell: (r) => <span className="mono" dir="ltr">{r.created_at.slice(0, 16).replace("T", " ")}</span> },
           { id: 'dest', label: t("outbound.log_dest"), w: 220, text: (r) => r.destination, cell: (r) => r.destination },
           { id: 'event', label: t("outbound.log_event"), w: 160, text: (r) => t(`outbound.event_${r.event}`, { defaultValue: r.event }), cell: (r) => t(`outbound.event_${r.event}`, { defaultValue: r.event }) },

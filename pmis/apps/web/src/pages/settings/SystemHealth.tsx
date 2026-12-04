@@ -73,7 +73,7 @@ export function SystemHealth() {
 
       <div>
         <p className="mb-1 text-sm font-semibold">{t('health.jobs')}</p>
-        <StandardTable<JobRun> screen="system-health-jobs" testid="health-jobs" cols={cols} rows={[...last.values()]} rowId={(j) => j.name} rowTestId={(j) => `health-job-${j.name}`}
+        <StandardTable<JobRun> screen="system-health-jobs" export={false} testid="health-jobs" cols={cols} rows={[...last.values()]} rowId={(j) => j.name} rowTestId={(j) => `health-job-${j.name}`}
           empty={t('health.jobs_empty')} exportName="system-health-jobs" noun="items" />
       </div>
     </section>
