@@ -131,6 +131,8 @@ describe('Finance hub landing', () => {
     expect(screen.getByTestId(`fh-budget-eac-site-${site}`)).toHaveTextContent('136,986.3');
     expect(screen.getByTestId(`fh-budget-cpi-party-${party}`)).toHaveTextContent('—');
     expect(screen.getByTestId(`fh-budget-contract-${party}`)).toHaveTextContent('75,000');
+    expect(screen.getByTestId(`fh-budget-committed-site-${site}`)).toHaveTextContent('90,000');
+    expect(screen.queryByTestId(`fh-budget-committed-party-${party}`)).toBeNull();
   });
 
   it('leaves the budget card out when the report has no lines', async () => {

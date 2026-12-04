@@ -299,6 +299,8 @@ Access requests: `access_requests` rows are written and read only by three datab
 **Earned value from the weight tree (DB-F2).** `finance-budget.service.ts` reads the site progress from `dash_project_status` grouped by site (the Project Status weights), replacing the task share. Follows the caller's dashboard rights; no table, no migration.
 
 **Contract value (DB-F3).** Migration 1053: Contractors register fields `contract_value` / `contract_currency` (list `Currency`), columns `external_party_contracts.amount/currency` copied by `p4b_contractors_on_approved`; shown on the budget party lines (`finance-budget.service.ts`). Reference only, not added to the actual cost.
+
+**Committed cost (DB-F4).** Migration 1054: Procurement register fields `po_value` / `po_currency` (list Currency). `GET /finance-hub/budget` lines show `committed` from approved, current, not Cancelled orders by site and by `external_party_id`; same reader rule as advances (Procurement view regions). Derived, nothing stored beyond the two fields.
 **Warehouse materials flow (FINAL-H4).** Contract 0.15.1414, no migration. `GET /warehouse/materials-flow` joins posted `wh_movements` (receipt, issue, return) per item with the Contract Quantities lines (`warehouse_item_id`) and, when installed, the Site Material Reconciliation register (`installed_qty`). Flow tab of the Warehouse screen. Read only.
 
 **Budget actual cost with advances (DB-F1).** `finance-budget.service.ts` adds, per site line, the net of approved advances (`financial_advances`: disbursed minus settlement returns) to the invoices; fields `invoiced`, `advances`, `advances_included`. Reader rule: needs the Advances register view. No table, no migration.
