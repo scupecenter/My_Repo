@@ -293,7 +293,7 @@ export class WorkflowEditorService {
     return { node: ((v.gates as Json[]) ?? []).find((g) => g.code === node) ?? {}, etag: Number(v.version_etag) };
   }
 
-  /** Typed confirmation (CLAUDE.md): `v<version>`. Checked before the step-up so a typo costs no password prompt. */
+  /** Typed confirmation (owner-answers-2026-11-04.md): `v<version>`. Checked before the step-up so a typo costs no password prompt. */
   /** Migration 0110: the weight and the base SLA rule of every task of a version (the editor's detail panel reads it, drafts included). */
   async slaWeightItems(version: number): Promise<Json> {
     return this.one(Prisma.sql`SELECT jsonb_build_object('items', wf_sla_weight_items(${version}::int)) AS r`);
