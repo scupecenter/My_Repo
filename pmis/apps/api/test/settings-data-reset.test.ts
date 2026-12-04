@@ -342,13 +342,13 @@ describe('the scope of a request (0.15.71)', () => {
     const proc = (r: { body: { tables?: { table: string; delete: number }[] } }) => (r.body.tables ?? []).find((x) => x.table === 'procurement_records')?.delete ?? 0;
     const tv = await q(db, `SELECT id FROM template_versions ORDER BY created_at LIMIT 1`);
     expect(tv.length).toBeGreaterThan(0);
-    const b = await q(db, `INSERT INTO import_batches (template_version_id, file_name, file_sha256, uploaded_by, rows_total) VALUES ($1, 'demo-4037.xlsx', 'synthetic-4037', $2, 0) RETURNING id, is_test`, [tv[0].id, admin1.user.id]);
-    const bid = b[0].id as string;
-    expect(b[0].is_test).toBe(false);                                       // the default: nothing is test data
+    const b = await q(db, `INSERT INTO import_batches (template_version_id, file_name, file_sha256, uploaded_by, rows_total) VALUES ($1, 'demo-4037.xlsx', 'synthetic-4037', $2, 0) RETURNING id, is_test`, [tv[0]!.id, admin1.user.id]);
+    const bid = b[0]!.id as string;
+    expect(b[0]!.is_test).toBe(false);                                       // the default: nothing is test data
     const rec = await q(db, `SELECT id FROM register_records WHERE register_key = 'procurement' ORDER BY created_at LIMIT 1`);
     expect(rec).toHaveLength(1);
     try {
-      await q(db, `UPDATE register_records SET historical_direct_batch_id = $1 WHERE id = $2`, [bid, rec[0].id]);
+      await q(db, `UPDATE register_records SET historical_direct_batch_id = $1 WHERE id = $2`, [bid, rec[0]!.id]);
       const whole = await plan('parts=procurement');
       expect(proc(await plan('parts=procurement&test_data=true'))).toBe(0);  // not marked yet
       expect((await plan('parts=procurement&test_data=maybe')).status).toBe(422);
@@ -357,7 +357,7 @@ describe('the scope of a request (0.15.71)', () => {
       expect((await post(adminNoStep, url, { is_test: true, reason: 'Synthetic demo upload' })).status).toBe(401);
       expect((await post(admin1, url, { is_test: true, reason: 'x' })).status).toBe(422);
       expect((await post(admin1, url, { is_test: true, reason: 'Synthetic demo upload', extra: 1 })).status).toBe(422);
-      expect((await q(db, `SELECT is_test FROM import_batches WHERE id = $1`, [bid]))[0].is_test).toBe(false);
+      expect((await q(db, `SELECT is_test FROM import_batches WHERE id = $1`, [bid]))[0]!.is_test).toBe(false);
       const ok = await post(admin1, url, { is_test: true, reason: 'Synthetic demo upload' });
       expect(ok.status).toBe(200);
       expect(await q(db, `SELECT 1 FROM audit_log WHERE action = 'import_batch_mark_test' AND entity_id = $1 AND actor_id = $2`, [bid, admin1.user.id])).toHaveLength(1);
@@ -376,7 +376,7 @@ describe('the scope of a request (0.15.71)', () => {
       expect((await post(admin1, url, { is_test: false, reason: 'Synthetic: not demo after all' })).status).toBe(200);
       expect(proc(await plan('parts=procurement&test_data=true'))).toBe(0);   // reversible
     } finally {
-      await q(db, `UPDATE register_records SET historical_direct_batch_id = NULL WHERE id = $1`, [rec[0].id]);
+      await q(db, `UPDATE register_records SET historical_direct_batch_id = NULL WHERE id = $1`, [rec[0]!.id]);
       await q(db, `DELETE FROM import_batches WHERE id = $1`, [bid]);
     }
   });
