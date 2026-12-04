@@ -6691,7 +6691,6 @@ export interface paths {
         /**
          * The count of a BI OData entity set after $filter (0.15.1703)
          * @description 0.15.1704. Plain text. Only $filter and the feed's own parameters (region_id, from, to, since) apply; any other query option is refused 400. One audit row per call.
-         * @description 0.15.1703. Plain text. Only $filter and the feed's own parameters (region_id, from, to) apply; any other query option is refused 400. One audit row per call.
          */
         get: operations["getBiODataCount"];
         put?: never;
