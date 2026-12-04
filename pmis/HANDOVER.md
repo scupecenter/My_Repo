@@ -297,3 +297,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 
 
 - 2026-12-04 (PR #1137, feat(finance-hub): committed cost from purchase orders; migration 1054_po_value 1054_po_value ; contract changed (openapi.yaml, schema.d.ts); en and ar strings): tests po-value.test.ts financeHub.test.tsx ; docs docs/customer/finance-hub.md docs/reference/relations-map.md docs/spec/po-committed.md ; row added in the verification pass because the PR carried no HANDOVER line of its own.
+- 2026-12-04 (PR #1062, feat(contractors): typed contract value (amount + currency); migration 1053_contract_value 1053_contract_value ; contract changed (openapi.yaml, schema.d.ts); en and ar strings): tests contract-value.test.ts financeHub.test.tsx localSignIn.test.tsx ; docs docs/reference/relations-map.md docs/spec/contract-value.md ; row added in the verification pass because the PR carried no HANDOVER line of its own.
