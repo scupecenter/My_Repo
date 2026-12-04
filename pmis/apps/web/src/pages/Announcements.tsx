@@ -9,6 +9,7 @@ import type { UserPickerItem } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { PeoplePicker } from '@/components/PeoplePicker';
 import { useToast } from '@/components/Toast';
+import { Button } from '@/components/ui';
 import { errorCodes, fmtDateTime } from '@/lib/time';
 
 const TITLE_MAX = 200, BODY_MAX = 5000;
@@ -84,7 +85,7 @@ export function Announcements() {
     <div data-testid="page-announcements">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="me-auto"><h1 className="text-2xl font-bold">{t('nav.announcements')}</h1><p className="text-mute">{t('ann.subtitle')}</p></div>
-        <button className="btn btn-accent" data-testid="ann-new-open" onClick={() => setCreating(true)}><Megaphone size={16} />{t('ann.new')}</button>
+        <Button className="btn-accent" data-testid="ann-new-open" onClick={() => setCreating(true)}><Megaphone size={16} />{t('ann.new')}</Button>
       </div>
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">

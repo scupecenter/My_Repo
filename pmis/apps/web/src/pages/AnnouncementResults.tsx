@@ -5,10 +5,11 @@ import { Link, useParams } from 'react-router-dom';
 import { exportAnnouncement, useAnnouncement, useAnnouncementResponses } from '@/api/msg';
 import { errText } from '@/components/FormDialog';
 import { PersonTag } from '@/components/PersonTag';
+import { Button, StatusChip, type StatusTone } from '@/components/ui';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 
-const TONE: Record<string, string> = { agree: 'bg-doneBg text-doneInk', disagree: 'bg-lateBg text-lateInk', pending: 'bg-waitBg text-waitInk' };
+const TONE: Record<string, StatusTone> = { agree: 'done', disagree: 'late', pending: 'wait' };
 
 export function AnnouncementResults() {
   const { t, i18n } = useTranslation();
@@ -43,7 +44,7 @@ export function AnnouncementResults() {
       </div>
       <div className="card whitespace-pre-wrap break-words p-4" dir="auto" data-testid="ann-detail-body">{d.body}</div>
       <section><h2 className="mb-1 text-sm font-semibold text-mute">{t('ann.audience')}</h2>
-        <div className="flex flex-wrap gap-1" data-testid="ann-audience">{chips.map((c) => <span key={c.key} className="chip bg-openBg text-openInk">{c.label}</span>)}</div></section>
+        <div className="flex flex-wrap gap-1" data-testid="ann-audience">{chips.map((c) => <StatusChip key={c.key} tone="open">{c.label}</StatusChip>)}</div></section>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {stat('recipients', d.recipient_count)}{stat('agree', d.agree_count)}{stat('disagree', d.disagree_count)}{stat('pending', d.pending_count)}
       </div>
@@ -54,7 +55,7 @@ export function AnnouncementResults() {
             {(['agree', 'disagree', 'pending'] as const).map((k) => <option key={k} value={k}>{t(`ann.dec_${k}`)}</option>)}
           </select></label>
         <span className="flex-1" />
-        <button className="btn" data-testid="ann-export" disabled={busy} onClick={() => { setBusy(true); exportAnnouncement(id).then((n) => toast(t('ann.exported', { name: n })), (e) => toast(errText(e, t), 'err')).finally(() => setBusy(false)); }}><Download size={16} />{t('ann.export')}</button>
+        <Button data-testid="ann-export" disabled={busy} onClick={() => { setBusy(true); exportAnnouncement(id).then((n) => toast(t('ann.exported', { name: n })), (e) => toast(errText(e, t), 'err')).finally(() => setBusy(false)); }}><Download size={16} />{t('ann.export')}</Button>
       </div>
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
@@ -66,7 +67,7 @@ export function AnnouncementResults() {
               <tr key={r.user.id} className="border-b border-line" data-testid={`ann-resp-${r.user.employee_id ?? r.user.id}`}>
                 <td className="p-2"><PersonTag name={r.user.display_name} employeeId={r.user.employee_id} /></td>
                 <td className="p-2 text-mute">{r.department ? (ar && r.department.name_ar) || r.department.name_en : '—'}</td>
-                <td className="p-2"><span className={`chip ${TONE[r.decision]}`} data-testid={`ann-resp-decision-${r.user.employee_id ?? r.user.id}`}>{t(`ann.dec_${r.decision}`)}</span></td>
+                <td className="p-2"><StatusChip tone={TONE[r.decision]} data-testid={`ann-resp-decision-${r.user.employee_id ?? r.user.id}`}>{t(`ann.dec_${r.decision}`)}</StatusChip></td>
                 <td className="p-2" dir="auto"><span className="whitespace-pre-wrap break-words" data-testid={`ann-resp-note-${r.user.employee_id ?? r.user.id}`}>{r.note ?? ''}</span></td>
                 <td className="p-2 text-mute">{fmtDateTime(r.responded_at, i18n.language)}</td>
               </tr>
@@ -75,7 +76,7 @@ export function AnnouncementResults() {
           </tbody>
         </table>
       </div>
-      {rows.hasNextPage && <button className="btn" data-testid="ann-more" disabled={rows.isFetchingNextPage} onClick={() => void rows.fetchNextPage()}>{t('ann.more')}</button>}
+      {rows.hasNextPage && <Button data-testid="ann-more" disabled={rows.isFetchingNextPage} onClick={() => void rows.fetchNextPage()}>{t('ann.more')}</Button>}
     </div>
   );
 }
