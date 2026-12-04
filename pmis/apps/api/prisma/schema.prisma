@@ -296,10 +296,13 @@ enum ExternalPartyType {
 // ============================================================================
 
 model Region {
-  id      Int     @id // fixed ids 1..7 so RLS can compare integers
-  code    String  @unique // Tripoli, Middle, WM, Zawia, Benghazi, GM, Sebha
-  name_en String
-  name_ar String?
+  id         Int     @id // integer ids 1..99 (the seven seeded ones are fixed) so RLS can compare integers; N-109 manages them in Lists
+  code       String  @unique // Tripoli, Middle, WM, Zawia, Benghazi, GM, Sebha, and any region added in Lists
+  name_en    String
+  name_ar    String?
+  is_active  Boolean @default(true) // hidden regions leave the pick lists (refused while in use)
+  sort_order Int     @default(0)
+  version    Int     @default(1)
 
   sites                    Site[]
   UserRoleAssignmentRegion UserRoleAssignmentRegion[]
@@ -3261,6 +3264,20 @@ model AssignmentReadiness {
 
   @@index([readiness], map: "assignment_readiness_state_idx")
   @@map("assignment_readiness")
+}
+
+// DI-15 (1621): a column name written in a file and the register template column it means. Never a grant. Written only by imp_header_alias_save.
+model RegisterHeaderAlias {
+  register        String
+  template_header String
+  alias           String
+  label           String
+  is_active       Boolean  @default(true)
+  updated_by      String?  @db.Uuid
+  updated_at      DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([register, alias])
+  @@map("register_header_aliases")
 }
 
 // DI-3 (1629): a name from a file waiting for a reviewer, with the engine candidates; decided rows stay. Written only by intake_stage and intake_decide.
