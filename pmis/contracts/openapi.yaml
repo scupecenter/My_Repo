@@ -33564,6 +33564,15 @@ components:
       description: '0.12.11 (Q114). An approved, active Procurement order of a Dismantle part.'
       required: [entity_id, record_id, scope]
       properties:
+        entity_id: { type: string, format: uuid, description: 'The value of the Dismantle field `procurement_order_id`.' }
+        record_id: { type: string, format: uuid }
+        scope: { type: string, enum: [CW Dismantle, TE Dismantle] }
+        delivery: { type: string }
+        pr_no: { type: string }
+        po_wo_no: { type: string }
+        po_wo_date: { type: string, format: date }
+        order_status: { type: string }
+        external_party: { $ref: '#/components/schemas/ExternalPartyRef' }
     TrainingAssignment:
       description: '0.15.2001. The setting training.assignment (G-8).'
       allOf:
@@ -33588,15 +33597,6 @@ components:
         warn: { type: boolean, description: 'Show a warning first when the person has no valid training for a required type.' }
         block: { type: boolean, description: 'Refuse the hand-over instead. OFF by default.' }
         required_types: { type: array, maxItems: 20, items: { type: string }, description: 'TrainingType list codes (default Induction).' }
-        entity_id: { type: string, format: uuid, description: 'The value of the Dismantle field `procurement_order_id`.' }
-        record_id: { type: string, format: uuid }
-        scope: { type: string, enum: [CW Dismantle, TE Dismantle] }
-        delivery: { type: string }
-        pr_no: { type: string }
-        po_wo_no: { type: string }
-        po_wo_date: { type: string, format: date }
-        order_status: { type: string }
-        external_party: { $ref: '#/components/schemas/ExternalPartyRef' }
     WarehouseOrderOption:
       type: object
       description: '0.15.91. An approved, active Procurement order a warehouse receipt may name.'
