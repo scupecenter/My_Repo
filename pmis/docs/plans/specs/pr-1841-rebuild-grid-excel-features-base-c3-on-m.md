@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: Rebuild: grid Excel features base (c3) on main
 - Base branch: `main`
-- Size: 64 files changed, 2792 insertions(+), 121 deletions(-)
+- Size: 66 files changed, 2960 insertions(+), 121 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
 - Migration: 1373_grid_menus.sql
 - Contract (`contracts/openapi.yaml`): changed
