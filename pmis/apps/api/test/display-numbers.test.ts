@@ -28,6 +28,7 @@ describe('display numbers', () => {
     expect(displayNumbersPutSchema.safeParse({ ...ok, grouping: 'yes' }).success).toBe(false);
     expect(displayNumbersPutSchema.safeParse({ ...ok, na_label: 'x'.repeat(NA_LABEL_MAX + 1) }).success).toBe(false);
     expect(displayNumbersPutSchema.safeParse({ ...ok, extra: 1 }).success).toBe(false);
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { reason: _r, ...noReason } = ok;
     expect(displayNumbersPutSchema.safeParse(noReason).success).toBe(false);
   });

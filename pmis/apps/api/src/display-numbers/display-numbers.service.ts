@@ -36,6 +36,7 @@ export class DisplayNumbersService {
   }
 
   /** GET /settings/display-numbers: every signed-in user (the figures of every screen follow it). */
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   async get(_auth: AuthContext) {
     const r = await this.db.tx.$queryRaw<{ j: NumbersJson }[]>`SELECT display_numbers_json() AS j`;
     return this.dto(r[0]!.j);
