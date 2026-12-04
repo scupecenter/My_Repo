@@ -53,7 +53,7 @@ describe('Warehouse receive with a Procurement order (RULE-59)', () => {
 
   it('sends the named order on the receipt', async () => {
     await signIn('pm');
-    let posted: Record<string, unknown> | null = null;
+    let posted = null as Record<string, unknown> | null;
     server.use(http.post(`${API_BASE}/warehouse/movements`, async ({ request }) => {
       posted = (await request.json()) as Record<string, unknown>;
       return HttpResponse.json({ id: 'm1', doc_no: 'PL-WH-2026-0099', record_type: 'pl', kind: 'receipt', status: 'pending', lines: [] }, { status: 201 });

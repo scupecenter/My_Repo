@@ -562,8 +562,9 @@ function StockLots() {
   const { t, i18n } = useTranslation();
   const q = useStockLots();
   const d = q.data;
+  const [nowMs] = useState(() => Date.now());
   if (!d || !d.enabled || d.items.length === 0) return null;
-  const soon = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+  const soon = new Date(nowMs + 30 * 86400000).toISOString().slice(0, 10);
   const today = new Date().toISOString().slice(0, 10);
   return (
     <section className="card mt-3 p-3" data-testid="wh-lots">
