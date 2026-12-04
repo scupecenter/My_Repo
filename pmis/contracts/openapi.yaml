@@ -16034,7 +16034,7 @@ paths:
       operationId: getRegisterPageSize
       summary: The organization default page size of a register's records list (SET-DEEP-21)
       description: |
-        0.15.4070. One key `registers.page_size`; unset means today's behaviour (a page of 100 on the web). Any signed-in person reads it:
+        0.15.5083. One key `registers.page_size`; unset means today's behaviour (a page of 100 on the web). Any signed-in person reads it:
         the records list of every register does. Written under Settings > Registers > Columns.
       responses:
         '200':
@@ -16050,7 +16050,7 @@ paths:
       operationId: setRegisterPageSize
       summary: Save the register page size (reason, If-Match, audited)
       description: |
-        0.15.4070. System Admin, or a delegation of `admin.settings` edit for all regions. Field errors: `out_of_range` (10 to 200), `required`.
+        0.15.5083. System Admin, or a delegation of `admin.settings` edit for all regions. Field errors: `out_of_range` (10 to 200), `required`.
       x-db-path: admin_save_register_page_size
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
@@ -36410,7 +36410,7 @@ components:
       properties:
         page_size: { type: integer, minimum: 10, maximum: 200, description: 'Rows a page in a register records list.' }
     RegisterPageSize:
-      description: '0.15.4070 (SET-DEEP-21). Unset key means page_size 100, version 1, no updated_at/updated_by.'
+      description: '0.15.5083 (SET-DEEP-21). Unset key means page_size 100, version 1, no updated_at/updated_by.'
       allOf:
       - {$ref: '#/components/schemas/RegisterPageSizeInput'}
       - type: object
