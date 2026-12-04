@@ -1,12 +1,14 @@
 import { roleMeaning, roleMeaningOn } from '@/lib/roleMeaning';
+import { Switch } from '@/components/ui/Switch';
 import { ROLE_CODE_RE, isBuiltInRoleCode } from '@/lib/roleCodes';
 import { Copy, Plus } from 'lucide-react';
 import { useState } from 'react';
+import { EmptyState, QueryFallback } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { useCreateRole, useProfiles, useRolePatch, useRoles } from '@/api/admin';
 import { useMe } from '@/api/hooks';
 import { isAdmin } from '@/lib/perm';
-import { useRegions } from '@/api/sites';
+import { regionChoice, useRegions } from '@/api/sites';
 import type { Role, RoleInput, RolePatch } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { ScopePicker, useModuleOptions } from '@/components/ScopePicker';
@@ -86,7 +88,7 @@ function RoleForm({ role, from, onClose }: { role?: Role; from?: Role; onClose: 
         <label className="block text-sm font-semibold">{t('roles.description')}<textarea className="input mt-1 font-normal" data-testid="role-desc" value={desc ?? ''} onChange={(e) => setDesc(e.target.value)} /></label>
         <label className="block text-sm font-semibold">{t('roles.description_ar')}<textarea className="input mt-1 font-normal" data-testid="role-desc-ar" dir="rtl" value={descAr} onChange={(e) => setDescAr(e.target.value)} /></label>
       </div>
-      {role && <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="role-active" checked={active} onChange={(e) => setActive(e.target.checked)} />{t('roles.active')}</label>}
+      {role && <div className="flex items-center gap-2 text-sm"><Switch data-testid="role-active" checked={active} onChange={(e) => setActive(e.target.checked)} label={t('roles.active')} /></div>}
       {role && !active && role.is_active && (role.active_assignment_count ?? 0) > 0 && <p className="text-sm text-lateInk" data-testid="role-in-use-hint">{t('roles.in_use_hint')}</p>}
       </div>
       <div role="tabpanel" id="role-tab-panel-defaults" aria-labelledby="role-tab-btn-defaults" hidden={tab !== 'defaults'} className="space-y-3">
@@ -96,9 +98,9 @@ function RoleForm({ role, from, onClose }: { role?: Role; from?: Role; onClose: 
             <option value="">{t('roles.no_profile')}</option>{(profiles.data ?? []).map((p) => <option key={p.id} value={p.id}>{(ar && p.name_ar) || p.name_en}</option>)}
           </select></label>
       </div>
-      <ScopePicker id="role-regions" label={t('roles.default_regions')} options={(regions.data ?? []).map((r): [number, string] => [r.id, (ar && r.name_ar) || r.name_en])} value={reg} onChange={setReg} />
+      <ScopePicker id="role-regions" label={t('roles.default_regions')} options={(regions.data ?? []).map((r) => regionChoice(r, ar, t))} value={reg} onChange={setReg} />
       <ScopePicker id="role-modules" label={t('roles.default_modules')} options={modules} value={mods} onChange={setMods} />
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="role-can-hold" checked={hold} onChange={(e) => setHold(e.target.checked)} />{t('roles.can_hold')}</label>
+      <div className="flex items-center gap-2 text-sm"><Switch data-testid="role-can-hold" checked={hold} onChange={(e) => setHold(e.target.checked)} label={t('roles.can_hold')} /></div>
       </div>
       <div role="tabpanel" id="role-tab-panel-access" aria-labelledby="role-tab-btn-access" hidden={tab !== 'access'} className="space-y-3">
       {role && admin && (
@@ -118,7 +120,7 @@ function RoleForm({ role, from, onClose }: { role?: Role; from?: Role; onClose: 
             <label key={k} className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid={`role-tab-${k}`} checked={tabs.includes(k)}
               onChange={(e) => setTabs((x) => (e.target.checked ? [...x, k] : x.filter((y) => y !== k)))} />{t(`dash.tabs.${k}`)}</label>))}
           {tabs.length === 0 && <p className="text-xs text-lateInk" data-testid="role-tabs-none">{t('roles.dash_tabs_none')}</p>}
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="role-hide-msg" checked={hideMsg} onChange={(e) => setHideMsg(e.target.checked)} />{t('roles.hide_msg')}</label>
+          <div className="flex items-center gap-2 text-sm"><Switch data-testid="role-hide-msg" checked={hideMsg} onChange={(e) => setHideMsg(e.target.checked)} label={t('roles.hide_msg')} /></div>
           <p className="text-xs text-mute">{t('roles.dash_hint')}</p>
         </fieldset>
       )}
@@ -155,6 +157,8 @@ export function Roles() {
           ))}
         </tbody>
       </table></div>
+      {!roles.data && <QueryFallback queries={[roles]} testid="roles-loading" />}
+      {roles.data && !roles.data.length && <EmptyState testid="roles-empty" title={t('roles.empty')} hint={t('roles.empty_hint')} action={<button type="button" className="btn btn-accent" data-testid="roles-empty-new" onClick={() => setDlg('new')}>{t('roles.new')}</button>} />}
       {copy && <RoleForm key={`copy-${copy.id}`} from={copy} onClose={() => setCopy(null)} />}
       {dlg && <RoleForm key={dlg === 'new' ? 'new' : dlg.id} role={dlg === 'new' ? undefined : dlg} onClose={() => setDlg(null)} />}
     </div>
