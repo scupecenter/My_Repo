@@ -27217,6 +27217,11 @@ components:
       properties:
         enabled: { type: boolean }
         change_days: { type: integer, description: How far back "followed sites changed" reaches (1 to 30 days). }
+    UiDailyPlanLinks:
+      type: object
+      description: '0.15.4681 (LNK-16): the typed link from a Daily Plan row to a register record (Settings > Screens > Interface). Off by default.'
+      properties:
+        enabled: { type: boolean }
     GateLogEntry:
       type: object
       description: '0.15.851 (N-101): one pass of a posted warehouse document through the gate of its site.'
@@ -32120,6 +32125,7 @@ components:
         charts: { $ref: '#/components/schemas/UiCharts' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
+        daily_plan_links: { $ref: '#/components/schemas/UiDailyPlanLinks' }
     UiFeaturesPatch:
       type: object
       additionalProperties: false
@@ -32146,6 +32152,7 @@ components:
         charts: { $ref: '#/components/schemas/UiCharts' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
+        daily_plan_links: { $ref: '#/components/schemas/UiDailyPlanLinks' }
     UiFeaturesSetting:
       type: object
       required: [sections, version]
@@ -32370,7 +32377,14 @@ components:
       required: [region_id, site_id, site_code, origin, values, auto, overridden, planned_count, actual_count, below_target, reason_missing, frozen]
       properties:
         row_id: {type: [string, 'null'], format: uuid, description: 'The stored row (null until the row is saved or added); the target of a row lock (0.15.409).'}
-        link: {type: [object, 'null'], description: '0.15.4681: the register record the row works on (register_key, id; label and href when the caller may read the record, null when unset).'}
+        link:
+          type: [object, 'null']
+          description: '0.15.4681: the register record the row works on (register_key, id; label and href when the caller may read the record, null when unset).'
+          properties:
+            register_key: {type: string}
+            id: {type: string, format: uuid}
+            label: {type: [string, 'null']}
+            href: {type: [string, 'null']}
         region_id: {type: integer}
         site_id: {type: string, format: uuid}
         site_code: {type: string}
