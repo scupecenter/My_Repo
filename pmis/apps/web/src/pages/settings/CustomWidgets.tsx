@@ -7,7 +7,6 @@ import { useFilterFields, type FilterTree } from "@/api/views";
 import { FilterTreeEditor } from "@/components/FilterBuilder";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
-import { Select } from '@/components/Select';
 
 const MEASURES = ["count", "share", "avg_days"] as const;
 const CHARTS = ["none", "bar", "donut"] as const;

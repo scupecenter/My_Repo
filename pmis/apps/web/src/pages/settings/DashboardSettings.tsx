@@ -29,7 +29,6 @@ import { HealthBands } from "./HealthBands";
 import { CustomWidgets } from "./CustomWidgets";
 import { ShareLinksCard } from '@/components/DashboardShare';
 import { Switch } from '@/components/ui';
-import { Select } from '@/components/Select';
 
 const TABS: DashboardTab[] = ["pmo", "cw", "te"];
 type Thresholds = DashboardSettingsInput["thresholds"];

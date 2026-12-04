@@ -3,7 +3,6 @@ import * as Popover from '@radix-ui/react-popover';
 import { RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { DASH_DENSITIES, useDashPrefs } from '@/lib/dashPrefs';
-import { Select } from '@/components/Select';
 
 /** "View" menu of the Dashboard toolbar: the reader's own look of the page (density now; number size, TV options and saved views join it). Saved in this browser. */
 export function DashViewMenu() {
