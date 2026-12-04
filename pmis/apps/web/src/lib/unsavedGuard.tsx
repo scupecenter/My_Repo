@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useId, useMemo, useR
 import { useTranslation } from 'react-i18next';
 import { UNSAFE_NavigationContext } from 'react-router-dom';
 import { useUiFeatures } from '@/api/uiFeatures';
+import { Button } from '@/components/ui';
 
 /**
  * Decision 11: ONE guard for unsaved input, everywhere data can be edited. A screen (Settings page, inline edit, composer) registers its dirty state
@@ -139,9 +140,9 @@ function LeaveDialog({ pending, onClose }: { pending: Pending | null; onClose: (
           )}
           {failed && <p role="alert" data-testid="unsaved-failed" className="text-lateInk">{t('unsaved.save_failed')}</p>}
           <div className="flex flex-wrap justify-end gap-2">
-            <button className="btn btn-accent" data-testid="unsaved-stay" onClick={onClose} title={t('unsaved.stay_hint')}>{t('unsaved.stay')}</button>
-            <button className="btn btn-danger" data-testid="unsaved-discard" onClick={go} title={t('unsaved.discard_hint')}>{t('unsaved.discard')}</button>
-            {canSave && <button className="btn" data-testid="unsaved-save" disabled={busy || shortReason} onClick={() => void save()} title={t('unsaved.save_hint')}>{t('unsaved.save')}</button>}
+            <Button priority="accent" data-testid="unsaved-stay" onClick={onClose} title={t('unsaved.stay_hint')}>{t('unsaved.stay')}</Button>
+            <Button priority="danger" data-testid="unsaved-discard" onClick={go} title={t('unsaved.discard_hint')}>{t('unsaved.discard')}</Button>
+            {canSave && <Button data-testid="unsaved-save" disabled={busy || shortReason} onClick={() => void save()} title={t('unsaved.save_hint')}>{t('unsaved.save')}</Button>}
           </div>
         </Dialog.Content>
       </Dialog.Portal>
