@@ -362,7 +362,8 @@ TrainingModeController, CapacityController, DashboardController, DashboardShares
       FileSourcesController, // 0.15.923 (own line)
       EntityFeaturesController, // 0.15.924 (own line)
       EntityCommentsController, // 0.15.925 (own line)
-      EntityActionsController, // 0.15.927 (own line) FleetController, AuditLogController, SecurityLogController, LogsAdminController, NewDeviceController, StartChecklistController, OpsLimitsController, GuestAccessController, ApiTokensController, AccessTransparencyController, JobRegistryController, LinkFillsController, WeeklyDraftController, LinkTriggersController,
+      EntityActionsController,
+      FleetController, NewDeviceController, StartChecklistController, OpsLimitsController, GuestAccessController, ApiTokensController, AccessTransparencyController, JobRegistryController, LinkFillsController, WeeklyDraftController, LinkTriggersController,
       PartialCreditController, // 0.15.269 progress standards
       DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
       IssuesTrendController, // 0.15.869 (own line)
@@ -425,7 +426,8 @@ TrainingModeService, CapacityService, DashboardService, DashboardSharesService, 
       FileSourcesService, // 0.15.923 (own line)
       EntityFeaturesService, // 0.15.924 (own line)
       EntityCommentsService, // 0.15.925 (own line)
-      EntityActionsService, // 0.15.927 (own line) FleetService, LogsService, SecurityLogService, JobRunsService, MailService, IntegrityService, DashboardExtrasService, DashboardOpsService, DashboardTargetPolicyService, SecurityLocksService, SupportAccessService, DownloadLocksService, NewDeviceService, StartChecklistService, OpsLimitsService, GuestAccessService, ApiTokensService, AccessTransparencyService, SecurityPagesService, JobRegistryService, LinkFillsService, WeeklyDraftService, LinkTriggersService,
+      EntityActionsService,
+      FleetService, LogsService, SecurityLogService, JobRunsService, MailService, IntegrityService, DashboardExtrasService, DashboardOpsService, DashboardTargetPolicyService, SecurityLocksService, SupportAccessService, DownloadLocksService, NewDeviceService, StartChecklistService, OpsLimitsService, GuestAccessService, ApiTokensService, AccessTransparencyService, SecurityPagesService, JobRegistryService, LinkFillsService, WeeklyDraftService, LinkTriggersService,
       PartialCreditService, // 0.15.269 progress standards
       TaskChecklistService, // 0.15.887 (own line)
       MediaExportService, // media export (own line)
