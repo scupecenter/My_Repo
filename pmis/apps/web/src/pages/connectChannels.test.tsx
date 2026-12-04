@@ -118,6 +118,20 @@ describe('connect channels (M2)', () => {
     await waitFor(() => expect(screen.getByTestId('channel-mute')).toHaveAttribute('aria-pressed', 'false'));
   });
 
+  it('sets my notify level for the channel', async () => {
+    await signIn('pm');
+    await channelsOn();
+    const u = userEvent.setup();
+    at();
+    await createChannel(u);
+    const sel = screen.getByTestId('channel-notify') as HTMLSelectElement;
+    expect(sel.value).toBe('all');
+    await u.selectOptions(sel, 'first_unread');
+    await waitFor(() => expect((screen.getByTestId('channel-notify') as HTMLSelectElement).value).toBe('first_unread'));
+    await u.selectOptions(screen.getByTestId('channel-notify'), 'all');
+    await waitFor(() => expect((screen.getByTestId('channel-notify') as HTMLSelectElement).value).toBe('all'));
+  });
+
   it('lists channels once with a member count in the thread list', async () => {
     await signIn('pm');
     await channelsOn();

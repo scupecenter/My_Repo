@@ -45,7 +45,7 @@ const channelStartSchema = z.object({
 const memberSchema = z.object({ user_id: z.guid() }).strict();
 const renameSchema = z.object({ subject: z.string().trim().min(1).max(200) }).strict();
 const archiveSchema = z.object({ archived: z.boolean() }).strict();
-const prefsSchema = z.object({ muted: z.boolean(), muted_until: z.iso.datetime().nullable().optional() }).strict();
+const prefsSchema = z.object({ muted: z.boolean(), muted_until: z.iso.datetime().nullable().optional(), notify: z.enum(['all', 'first_unread']).optional() }).strict();
 // Settings > Messaging (2100): the whole closed shape, every key optional (the door merges with what is in force).
 const featuresBody = z.object({
   reason: z.string().trim().min(3).max(500),
@@ -73,6 +73,7 @@ export interface MessageThreadDto {
   kind: 'direct' | 'channel';
   archived: boolean;
   muted: boolean;
+  notify: 'all' | 'first_unread';
   subject: string;
   participants: UserRef[];
   original: MessageItemDto;
@@ -202,9 +203,9 @@ export class MessagesService {
   /** The thread as the caller may see it (row-level security): null for a stranger or an unknown id. */
   async thread(auth: AuthContext, id: string): Promise<MessageThreadDto | null> {
     if (!uuidSchema.safeParse(id).success) return null;
-    const t = await this.db.tx.$queryRaw<{ id: string; subject: string; kind: 'direct' | 'channel'; archived: boolean; last_read_at: Date | null; muted: boolean }[]>`
+    const t = await this.db.tx.$queryRaw<{ id: string; subject: string; kind: 'direct' | 'channel'; archived: boolean; last_read_at: Date | null; muted: boolean; notify: 'all' | 'first_unread' }[]>`
       SELECT t.id::text AS id, t.subject, t.kind, (t.archived_at IS NOT NULL) AS archived, p.last_read_at,
-             coalesce(pr.muted AND (pr.muted_until IS NULL OR pr.muted_until > now()), false) AS muted
+             coalesce(pr.muted AND (pr.muted_until IS NULL OR pr.muted_until > now()), false) AS muted, coalesce(pr.notify, 'all') AS notify
       FROM message_threads t
       JOIN message_participants p ON p.thread_id = t.id AND p.user_id = ${auth.user.id}::uuid AND p.left_at IS NULL
       LEFT JOIN message_thread_prefs pr ON pr.thread_id = t.id AND pr.user_id = ${auth.user.id}::uuid
@@ -253,6 +254,7 @@ export class MessagesService {
       kind: head.kind,
       archived: head.archived,
       muted: head.muted,
+      notify: head.notify,
       subject: head.subject,
       participants: people.map((p) => ref(p.id, p.display_name, p.emp)),
       original: item(original),
@@ -369,7 +371,7 @@ export class MessagesService {
     if (!(await this.thread(auth, id))) throw problems.notFound();
     try {
       await this.db.tx.$executeRaw(
-        Prisma.sql`SELECT msg_set_thread_pref(${id}::uuid, ${b.muted}, ${b.muted_until ?? null}::timestamptz)`);
+        Prisma.sql`SELECT msg_set_thread_pref(${id}::uuid, ${b.muted}, ${b.muted_until ?? null}::timestamptz, ${b.notify ?? null}::text)`);
       return this.get(auth, id);
     } catch (e) {
       throw mapDbError(e) ?? e;
