@@ -638,6 +638,8 @@ export class FilterCatalogService {
       field('created_at', 'Created on', 'تاريخ الإنشاء', 'date', Prisma.sql`cal_local_date(r.created_at)`, undefined, G.dates),
       field('updated_at', 'Last changed on', 'تاريخ آخر تعديل', 'date', Prisma.sql`cal_local_date(r.updated_at)`, undefined, G.dates),
       field('approved_at', 'Approved on', 'تاريخ الاعتماد', 'date', Prisma.sql`cal_local_date(r.approved_at)`, undefined, G.dates),
+      // LH-15: has any link to or from another record (the one link store)
+      field('has_links', 'Linked records', 'سجلات مرتبطة', 'link', Prisma.sql`r.entity_id`, undefined, G.record),
     ];
     const own = await this.db.tx.$queryRaw<
       {
