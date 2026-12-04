@@ -334,7 +334,7 @@ describe('settings and the job', () => {
     expect(g.body.columns.tomorrow.slice(-3)).toEqual(['access_valid', 'planned_work', 'remark']);
     const tag = String(g.headers.etag);
     const body = { columns: { progress: ['site_code', 'planned_work', 'actual_work', 'reason', 'remark'], tomorrow: g.body.columns.tomorrow }, default_region_scope: 'all',
-      auto_lock_time: null, reminder_hour: null, reason: 'Shorter progress table' };
+      auto_lock_time: null, reminder_hour: null, discipline_view: { enabled: true }, reason: 'Shorter progress table' };
     expect((await l1.api.call('put', '/settings/daily-plan', body, { 'If-Match': tag })).status).toBe(403);
     const bad = await admin.api.call('put', '/settings/daily-plan', { ...body, colour: 1, columns: { progress: ['planned_work', 'planned_work'], tomorrow: ['x'] },
       auto_lock_time: '25:00', reminder_hour: 30 }, { 'If-Match': tag });
