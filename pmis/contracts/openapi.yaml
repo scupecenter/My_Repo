@@ -12106,6 +12106,28 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/data-reset/settings:
+    get:
+      tags: [settings]
+      operationId: getDataResetSettings
+      summary: The guarded settings of the data reset on their own
+      description: '0.15.62 (guarded setting `data_reset.settings`): the request expiry and the backup window, the same object `GET /settings/data-reset` nests under `settings`. Read by the restore of `data_reset.settings` (0.15.940). The server returns `request_expiry_minutes`, `backup_max_age_hours` and `version` only (not `cooloff_minutes`: the schema `DataResetSettings` wrongly requires it; the server never returns it).'
+      x-db-path: data_reset_cfg
+      responses:
+        '200':
+          description: The guarded settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [request_expiry_minutes, backup_max_age_hours, version]
+                properties:
+                  request_expiry_minutes: {type: integer, minimum: 5, maximum: 240}
+                  backup_max_age_hours: {type: integer, minimum: 1, maximum: 72}
+                  version: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
     put:
       tags: [settings]
       operationId: setDataResetSettings
@@ -23635,6 +23657,24 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /dashboard/pipeline-variant:
+    get:
+      tags: [dashboard]
+      operationId: getDashboardPipelineVariant
+      summary: The pipeline style of the dashboard (0.12.7, Q116)
+      description: 'The same value `GET /dashboard` carries in `meta.pipeline_variant`: A = progress rings (the default), B = flat segmented track. Read by the restore of `dashboard.pipeline_variant` (0.15.940): the PUT takes the variant, this GET returns it on its own.'
+      x-db-path: dash_pipeline_variant
+      responses:
+        '200':
+          description: The style in force.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [variant]
+                properties:
+                  variant: {$ref: '#/components/schemas/PipelineVariant'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
     put:
       tags: [dashboard]
       operationId: setDashboardPipelineVariant
