@@ -9377,6 +9377,12 @@
     "tab_media": "Media"
   },
   "ft": {
+    "pac_source": "CW PAC quantities",
+    "pac_source_as_built": "The CW PAC form takes the As-Built quantity of the site when it has one, otherwise delivery notes minus return notes.",
+    "pac_source_net": "The CW PAC form takes delivery notes minus return notes only.",
+    "pac_source_edit": "Change",
+    "pac_opt_as_built": "As-Built quantity first",
+    "pac_opt_net": "Delivery minus return only",
     "cl_title": "Build a checklist",
     "cl_note": "A checklist for a stage or a visit type is a form template: write the items, build the file, then set the code, the task code that triggers it and the numbering below, and upload. It is versioned and approved like any form.",
     "cl_name": "Checklist title",

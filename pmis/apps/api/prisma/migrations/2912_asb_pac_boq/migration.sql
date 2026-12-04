@@ -8,7 +8,7 @@
 --     and the remark "As-Built";
 --   * otherwise the row is the net DN minus RN as before (only when above 0).
 -- The rows are numbered 1.. by item code like before. The setting forms.pac_qty_source = 'as_built' (default) or 'net' switches the link off: 'net' gives the exact result of 0712.
--- Reuse: lib_cw_boq is replaced in place (same signature, owner and grants stay); no table, no role grant, no permission key, no reset-plan change.
+-- Reuse: lib_cw_boq is replaced in place (same signature, owner and grants stay); the Settings door below follows the audited definer pattern. No table, no permission key, no reset-plan change.
 INSERT INTO public.settings (key, value, description, updated_at) VALUES
   ('forms.pac_qty_source', '"as_built"', 'Where the CW PAC form takes its quantities: as_built (the As-Built quantity of the site when it has one, else the net DN minus RN) or net (the net DN minus RN only).', now())
 ON CONFLICT (key) DO NOTHING;
@@ -44,3 +44,56 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
         FROM pick p JOIN public.warehouse_items wi ON wi.id = p.item_id
         WHERE p.qty > 0) x
 $$;
+
+-- The Settings door of forms.pac_qty_source (same audited definer pattern as admin_save_job_hours, 2772).
+--   1. pac_qty_source_json(): {qty_source, version, updated_at, updated_by}; version = seconds of the last change, 0 when never changed.
+--   2. admin_save_pac_qty_source(source, reason, version): warehouse_items edit for all regions, a reason, If-Match; audit row `pac_qty_source_update` with before and after.
+CREATE OR REPLACE FUNCTION pac_qty_source_json() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE s record; v text := 'as_built';
+BEGIN
+  SELECT value, updated_at, updated_by INTO s FROM public.settings WHERE key = 'forms.pac_qty_source';
+  IF s.value IS NOT NULL AND jsonb_typeof(s.value) = 'string' AND (s.value #>> '{}') IN ('as_built', 'net') THEN v := s.value #>> '{}'; END IF;
+  RETURN jsonb_build_object('qty_source', v,
+    'version', CASE WHEN s.updated_by IS NULL THEN 0 ELSE floor(extract(epoch FROM s.updated_at))::int END,
+    'updated_at', CASE WHEN s.updated_by IS NULL THEN NULL ELSE s.updated_at END,
+    'updated_by', s.updated_by);
+END
+$$;
+
+CREATE OR REPLACE FUNCTION admin_save_pac_qty_source(p_source text, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE cur jsonb; after jsonb; v int;
+BEGIN
+  PERFORM public.calc_require_admin('warehouse_items', true);
+  PERFORM public.calc_require_reason(p_reason);
+  INSERT INTO public.settings (key, value, description, updated_at)
+  VALUES ('forms.pac_qty_source', '"as_built"', 'Where the CW PAC form takes its quantities: as_built (the As-Built quantity of the site when it has one, else the net DN minus RN) or net (the net DN minus RN only).', now())
+  ON CONFLICT (key) DO NOTHING;
+  PERFORM 1 FROM public.settings WHERE key = 'forms.pac_qty_source' FOR UPDATE;
+  cur := public.pac_qty_source_json();
+  v := (cur ->> 'version')::int;
+  IF p_version IS NOT NULL AND p_version <> v THEN PERFORM public.wf_err('precondition_failed'); END IF;
+  IF p_source IS NULL OR p_source NOT IN ('as_built', 'net') THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/qty_source', 'invalid', 'as_built or net.')));
+  END IF;
+  UPDATE public.settings SET value = to_jsonb(p_source), updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE key = 'forms.pac_qty_source';
+  after := public.pac_qty_source_json();
+  PERFORM public.log_audit_write('pac_qty_source_update', 'setting', 'forms.pac_qty_source',
+    jsonb_build_object('qty_source', cur -> 'qty_source'), jsonb_build_object('qty_source', after -> 'qty_source'), btrim(p_reason));
+  RETURN after;
+END
+$$;
+
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['pac_qty_source_json()', 'admin_save_pac_qty_source(text,text,integer)'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
+    END IF;
+  END LOOP;
+END $$;

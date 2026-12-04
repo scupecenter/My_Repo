@@ -70,4 +70,18 @@ describe('CW PAC quantities from As-Built (RG-ASB)', () => {
     await db.query(`UPDATE register_records SET data = jsonb_build_object($2::text, 0) WHERE register_key = 'as_built' AND site_id = $1`, [flow.site.id, `q_${asbCode.toLowerCase()}`]);
     expect(await mine()).toEqual([expect.objectContaining({ qty: '8', remark: '' })]);
   });
+
+  it('the Settings door reads and saves forms.pac_qty_source with a reason, a version and an audit row', async () => {
+    const cur = await admin.api.call('get', '/warehouse/pac-settings');
+    expect(cur.status).toBe(200);
+    expect(cur.body.qty_source).toBe('as_built');
+    expect((await admin.api.call('put', '/warehouse/pac-settings', { qty_source: 'net' })).status).toBe(422);
+    expect((await admin.api.call('put', '/warehouse/pac-settings', { qty_source: 'other', reason: 'bad source test' })).status).toBe(422);
+    expect((await admin.api.call('put', '/warehouse/pac-settings', { qty_source: 'net', reason: 'stale test' }, { 'If-Match': '"99"' })).status).toBe(412);
+    const saved = await admin.api.call('put', '/warehouse/pac-settings', { qty_source: 'net', reason: 'PAC from delivery notes' }, { 'If-Match': `"${cur.body.version}"` });
+    expect(saved.status).toBe(200);
+    expect(saved.body.qty_source).toBe('net');
+    expect((await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'pac_qty_source_update'`)).rows[0].n).toBeGreaterThan(0);
+    expect((await admin.api.call('put', '/warehouse/pac-settings', { qty_source: 'as_built', reason: 'Back to the default source' })).status).toBe(200);
+  });
 });
