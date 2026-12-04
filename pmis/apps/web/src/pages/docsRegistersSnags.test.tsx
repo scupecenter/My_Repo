@@ -1,5 +1,12 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+
+/** Pick an option from a ChooserSelect: open it, then click the option (the list portals to document.body). */
+const pickChooser = async (u: ReturnType<typeof userEvent.setup>, testid: string, name: string | RegExp) => {
+  await u.click(screen.getByTestId(testid));
+  await u.click(await screen.findByRole('option', { name }));
+};
+
 import { Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ApiError } from '@/api/client';
@@ -89,11 +96,12 @@ describe('Q132: QC snag photos', () => {
     const u = userEvent.setup({ applyAccept: false });
     renderApp(<SiteAt />, { route: `/sites/${SITE}?tab=snags` });
     await u.click(await screen.findByTestId('snag-raise'));
-    await u.selectOptions(await screen.findByTestId('snag-raise-type'), await screen.findByRole('option', { name: 'Concrete crack' }));
+    await screen.findByTestId('snag-raise-type');
+    await pickChooser(u, 'snag-raise-type', 'Concrete crack');
     await u.type(screen.getByTestId('snag-raise-title'), 'Crack at plinth');
     // a snag needs a severity (Q233, contract 0.12.4)
     expect(screen.getByTestId('snag-raise-send')).toBeDisabled();
-    await u.selectOptions(screen.getByTestId('snag-raise-severity'), await screen.findByRole('option', { name: 'Major' }));
+    await pickChooser(u, 'snag-raise-severity', 'Major');
     await u.click(screen.getByTestId('snag-raise-send'));
     const card = (await screen.findAllByTestId(/^snag-[0-9a-f-]{36}$/))[0]!;
     const sid = card.dataset.testid!.replace('snag-', '');
@@ -108,7 +116,7 @@ describe('Q132: QC snag photos', () => {
     // the mock photo has no EXIF date: the flag for L2
     expect(screen.getAllByTestId(/^snag-photo-unknown-/)).toHaveLength(1);
     expect(screen.queryByTestId(`snag-submit-${sid}`)).toBeNull();
-    await u.selectOptions(screen.getByTestId(`snag-shot-${sid}`), 'close');
+    await pickChooser(u, `snag-shot-${sid}`, 'close');
     await u.upload(screen.getByTestId(`snag-input-${sid}`), jpg('close.jpg'));
     await u.click(await screen.findByTestId(`snag-submit-${sid}`));
     await waitFor(() => expect(screen.getByTestId(`snag-state-${sid}`)).toHaveTextContent('Waiting for L2'));

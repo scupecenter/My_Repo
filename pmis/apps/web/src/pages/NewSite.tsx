@@ -12,6 +12,7 @@ import { useToast } from '@/components/Toast';
 import { DateInput } from '@/components/DateInput';
 import { RequiredMark } from '@/components/RequiredMark';
 import { Select } from '@/components/Select';
+import { ChooserSelect } from '@/components/ui';
 
 const SCENARIOS = ['new_build', 'expansion', 'hot_swap', 'cold_swap', 'relocation'];
 const SITE_SCENARIOS = ['Indoor', 'Outdoor'];
@@ -99,13 +100,17 @@ export function NewSite() {
       {errors[k] && <p role="alert" className="mt-1 text-sm text-lateInk" data-testid={`ns-error-${k}`}>{errors[k]}</p>}
     </div>
   );
-  const select = (k: string, label: string, options: [string, string][], o: { blank?: string; required?: boolean } = {}) => (
+  const select = (k: string, label: string, options: [string, string][], o: { blank?: string; required?: boolean; data?: boolean } = {}) => (
     <div>
       <label htmlFor={`ns-${k}`} className="text-sm font-semibold">{label}{o.required && <RequiredMark />}</label>
-      <Select id={`ns-${k}`} data-testid={`ns-${k}`} className="input mt-1" value={f[k] ?? ''} onChange={(e) => set(k)(e.target.value)} aria-invalid={!!errors[k]}>
-        {o.blank !== undefined && <option value="">{o.blank}</option>}
-        {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-      </Select>
+      {o.data
+        ? <span className="mt-1 block"><ChooserSelect testid={`ns-${k}`} label={label} value={f[k] ?? ''} onChange={(v) => set(k)(v)} placeholder={o.blank ?? label} noneLabel={o.blank} width="w-full"
+            inputId={`ns-${k}`} invalid={!!errors[k]} describedBy={errors[k] ? `ns-error-${k}` : undefined}
+            options={options.map(([v, l]) => ({ id: v, label: l }))} /></span>
+        : <Select id={`ns-${k}`} data-testid={`ns-${k}`} className="input mt-1" value={f[k] ?? ''} onChange={(e) => set(k)(e.target.value)} aria-invalid={!!errors[k]}>
+            {o.blank !== undefined && <option value="">{o.blank}</option>}
+            {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </Select>}
       {errors[k] && <p role="alert" className="mt-1 text-sm text-lateInk" data-testid={`ns-error-${k}`}>{errors[k]}</p>}
     </div>
   );
@@ -127,7 +132,7 @@ export function NewSite() {
         <fieldset className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <legend className="mb-1 font-semibold">{t('newSite.identity')}</legend>
           {field('site_code', t('newSite.site_code'), { required: true })}
-          {select('region_id', t('newSite.region'), (regions.data ?? []).map((r) => [String(r.id), (i18n.language === 'ar' && r.name_ar) || r.name_en]), { blank: t('newSite.choose'), required: true })}
+          {select('region_id', t('newSite.region'), (regions.data ?? []).map((r) => [String(r.id), (i18n.language === 'ar' && r.name_ar) || r.name_en]), { blank: t('newSite.choose'), required: true, data: true })}
           {errors.region && <p role="alert" className="text-sm text-lateInk sm:col-span-2" data-testid="ns-error-region">{errors.region}</p>}
           {field('name', t('newSite.name_en'), { required: true })}
           {field('name_ar', t('newSite.name_ar'), { dir: 'rtl' })}

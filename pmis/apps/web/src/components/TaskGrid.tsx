@@ -25,6 +25,7 @@ import { useToast } from './Toast';
 import { useVirtual } from './useVirtual';
 import { BallSince, ExternalParty, SlaOverrun, StaleBadge, TIMING_SORTS, ballHolders, sortByTiming, type TimingSort } from './TaskTiming';
 import { Select } from '@/components/Select';
+import { ChooserSelect } from '@/components/ui';
 
 const ROWS = { comfortable: 56, normal: 48, compact: 40 } as const;
 const DATE_FIELD = { plan: 'planned_date', actual: 'actual_date' } as const;
@@ -273,10 +274,8 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
         <QuickFilter testid="tf-amber" on={quick.includes('amber')} onClick={() => toggleQuick('amber')}>{t('timing.filter_amber')}</QuickFilter>
         <QuickFilter testid="tf-stale" on={quick.includes('stale')} onClick={() => toggleQuick('stale')}>{t('timing.filter_stale')}</QuickFilter>
         <label className="flex items-center gap-1 text-sm"><span className="text-mute">{t('timing.holder')}</span>
-          <Select className="input py-1" data-testid="tf-holder" value={holder} onChange={(e) => setParam('tb', e.target.value)}>
-            <option value="">{t('timing.holder_all')}</option>
-            {holderOptions.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-          </Select>
+          <ChooserSelect testid="tf-holder" label={t('timing.holder')} value={holder} onChange={(v) => setParam('tb', v)} placeholder={t('timing.holder')} noneLabel={t('timing.holder_all')} width="w-auto"
+            options={holderOptions.map(([id, label]) => ({ id, label }))} />
         </label>
         <label className="flex items-center gap-1 text-sm"><span className="text-mute">{t('timing.sort')}</span>
           <Select className="input py-1" data-testid="tf-sort" value={sortKey} onChange={(e) => setParam('ts', e.target.value)}>
