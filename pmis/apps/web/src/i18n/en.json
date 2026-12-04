@@ -8791,6 +8791,9 @@
     "confirm": "Save the comment thread settings?"
   },
   "tstd": {
+    "group_find": "Find",
+    "group_view": "View",
+    "group_actions": "Actions",
     "empty": "Nothing to show.",
     "search_table": "Search this table",
     "count_all": "{{total}} {{noun}}",
