@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { READ_PREFIXES } from '../src/auth/guest-routes';
 import { TOKEN_SCOPE_PREFIXES } from '../src/auth/token-routes';
 
 // Gap 40: the database lists and the route lists must say the same thing. Pure file checks, no database.
-const sql = (f: string) => readFileSync(new URL(`../../../db/sql/${f}`, import.meta.url), 'utf8');
+const sql = (f: string) => readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', f), 'utf8');
 function sqlList(file: string, fn: string): string[] {
   const m = new RegExp(`FUNCTION ${fn}\\(\\)[\\s\\S]*?SELECT ARRAY\\[([\\s\\S]*?)\\]::text\\[\\]`).exec(sql(file));
   if (!m) throw new Error(`${fn} not found in ${file}`);
