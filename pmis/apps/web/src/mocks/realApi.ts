@@ -276,9 +276,6 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.269: the manual partial-credit entries of the progress editor (apps/api: settings; migration 0543).
   ['get', '/settings/partial-credit'],
   ['put', '/settings/partial-credit'],
-  // Contract 0.15.1470: the switches for locks of sites and documents (apps/api: settings; migration 1470).
-  ['get', '/settings/entity-locks'],
-  ['put', '/settings/entity-locks/:x'],
   // Contract 0.15.242: the generic alert rules (apps/api: settings; migration 0342).
   ['get', '/settings/alert-rules'],
   ['get', '/settings/alert-rules/link-orphans'],
@@ -301,9 +298,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/me/sessions/revoke-others'],
   ['post', '/me/sessions/:id/revoke'],
   ['patch', '/me/profile'],
-  ['get', '/entity-locks/overview'],
   ['get', '/admin/document-search-index'],
-  ['put', '/admin/document-search-index/ocr'],
   ['get', '/me/push'],
   ['get', '/me/calendar-feed'],
   ['post', '/me/calendar-feed'],
@@ -602,11 +597,6 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.190 (migration 0290; apps/api: settings): the admin lock keys (Settings, Security, Lock keys).
   ['get', '/settings/dashboard-target-policy'],
   ['put', '/settings/dashboard-target-policy'],
-  // Contract 0.15.3822 (migration 1510; apps/api: warehouse): the warehouse lots option, the stock per lot and the first-expiry-first suggestion.
-  ['get', '/settings/warehouse-lots'],
-  ['put', '/settings/warehouse-lots'],
-  ['get', '/warehouse/stock/lots'],
-  ['get', '/warehouse/lots/suggest'],
   ['get', '/settings/security-locks'],
   ['put', '/settings/security-locks'],
   ['get', '/settings/access-explanation'],
@@ -903,12 +893,6 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/warehouse/items'],
   ['post', '/warehouse/items'],
   ['get', '/warehouse/items/:id'],
-  ['get', '/warehouse/items/:id/serials'],
-  ['get', '/warehouse/bins'],
-  ['put', '/warehouse/bins/:itemId/:siteId'],
-  ['put', '/warehouse/reorder-max/:itemId'],
-  ['get', '/settings/warehouse-bins'],
-  ['put', '/settings/warehouse-bins'],
   ['patch', '/warehouse/items/:id'],
   ['delete', '/warehouse/items/:id'],
   ['get', '/warehouse/stock'],

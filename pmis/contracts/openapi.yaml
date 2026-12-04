@@ -483,12 +483,6 @@ info:
     - 0.15.3822 (2026-12-01): lots with expiry per lot and first-expiry-first for the warehouse, an option off by default (migration 1510, mirror `db/sql/3822_warehouse_lots.sql`; spec `docs/spec/warehouse-lots-fefo.md`). Additive. New paths `GET` and `PUT /settings/warehouse-lots` (the option; System Admin, reason, step-up, If-Match, audited `wh_lots_update`), `GET /warehouse/stock/lots` (stock per lot, oldest expiry first) and `GET /warehouse/lots/suggest` (a first-expiry-first suggestion, nothing reserved). `StockMovementLine` gains optional `lots` [{lot_no, expiry_date, qty}] on receipt (PL, OPEN) and delivery note lines; refused with 422 `lots_off` while the option is off. New table `wh_movement_lots` (row security, written only by `wh_create_movement`). `wh_stock_levels` and the item totals are unchanged.
     - 0.15.1367 (2026-12-01): the warehouse item has an optional expiry date, and the expiry radar reads it (FINAL-T4, decision 4 item 4; migration 1367, mirror `db/sql/1367_warehouse_item_expiry.sql`; spec `docs/plans/specs/final-t4-expiry-and-auto-snag.md`). Additive. `WarehouseItemFields` and the item answer gain `expiry_date` (date or null; `POST` and `PATCH /warehouse/items`). The setting `expiry.radar` gains the entry `warehouse` (field `expiry_date`, 30, 14 and 7 days). No path, permission or table change.
     - 0.15.1414 (2026-12-01): FINAL-H4, the materials flow per item. Additive, no migration. `GET /warehouse/materials-flow` (BOQ, ordered, received, issued, returned, installed and the differences; derived, read only, null without the Warehouse register). Shown as the Flow tab of the Warehouse screen.
-    - 0.15.1470 (2026-12-01): ENG-10, locks for sites and documents (migration 1470). Additive, OFF by default. The `entity-locks` routes take the kinds `site` (a site, and a column of the site identity or custom fields for every site) and `document` (one document slot, record lock only). The right is the existing administer right: on sites in the site's region, or on the slot's task region or register region (a slot of no region needs administer in all regions); a reason, step-up and an audit entry as before. When on, a locked site or document refuses the site writers (custom fields, change proposals, identity proposals, admin edits) and the document writers (upload, withdraw, signed/stamped mark, move) with 403 `register_locked` for everyone except a System Admin. `GET /settings/entity-locks` and `PUT /settings/entity-locks/{kind}` (System Admin, a reason, If-Match) switch each kind on or off; while a kind is off nothing is enforced and no new lock is taken, and locks already recorded apply again when it is switched on. No new table, no grant or role change.
-    - 0.15.1471 (2026-12-01): ENG-14, OCR for scanned documents (migration 1471). Additive, OFF by default. A background job reads clean-scan PDFs and images that the text indexer found empty or unsupported, with tesseract and pdftoppm as child processes (timeout, page and size caps, no shell), and writes the text into the search index (`document_texts.status` `ocr`; a file that reads nothing is `ocr_none` and is not tried again). Global search matches `ocr` text like indexed text. `GET /admin/document-search-index` gains `ocr`, `ocr_none`, `ocr_pending` and `ocr_settings`; `PUT /admin/document-search-index/ocr` saves the setting `documents.ocr` (`enabled`, `langs`, `max_pages`, `max_mb`, `batch`; System Admin, a reason, If-Match, audited). The host needs the tesseract and poppler programs and the Arabic language data (`ara`) for Arabic scans. No new table, grant or role change.
-    - 0.15.1493 (2026-12-01): item 10, `GET /warehouse/reorder-limits` returns `max_level` (optional top level, null when not set). Additive; the web shows the suggested order quantity (max_level minus available) and takes it into the draft purchase request as a suggestion only.
-    - 0.15.4972 (2026-12-01): item 10, bin or shelf per item per store (migration 1491). New table `warehouse_item_bins` (RLS enabled and forced, region rules, writes only through `warehouse_item_bin_save`, definer), setting `warehouse.bins.enabled` (OFF by default). `GET /warehouse/bins`, `PUT /warehouse/bins/{item_id}/{site_id}`, `GET` and `PUT /settings/warehouse-bins`, `PUT /warehouse/reorder-max/{item_id}` (optional top level; migration 1255_reorder_max adds the column `warehouse_reorder_limits.max_level` and the function `admin_save_reorder_max`).
-    - 0.15.1492 (2026-12-01): item 4, QR labels. `GET /warehouse/items/{item_id}/serials` lists the serial numbers of an item for per-serial labels (read only, Warehouse view right, region rules, at most 2000). No migration, table or grant. Web: one label sheet for company, register record (single and selected), warehouse item, serial and tool.
-    - 0.15.1490 (2026-12-01): item 22, one list of all locks (migration 1490). `GET /entity-locks/overview` (System Admin) lists register, entity and site-workflow locks; list only, enforcement unchanged. The lock check of sites and documents answers only a caller who can see the target (otherwise the writer's own 404 stands). Web: Settings > Documents > Locks shows the list; the Archive list shows a lock icon on a locked document. No table, no right.
     - 0.15.1450 (2026-12-01): the expiry radar entries carry three optional per-source options, `enabled`, `recipients` (matrix, responsible or both) and `repeat_days` (0 = off), on `GET` and `PUT /settings/expiry-radar` (REN-1 step 1; migration 1450, mirror `db/sql/1450_expiry_radar_sources.sql`). A reminder goes only to people who already have access to the record, else the Matrix holders, else the System Admins. Five new sources are added off. A register may have more than one date field (the same register key in several rows, each field once) and `overdue_days` adds an optional notice after the date. Additive.
 
     ## Changes since 0.1
@@ -1039,45 +1033,6 @@ paths:
               schema: {$ref: '#/components/schemas/DocumentSearchIndex'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-  # ------------------------------------------------------------------ auth
-  /admin/document-search-index/ocr:
-    put:
-      tags: [documents]
-      operationId: putDocumentOcrSettings
-      summary: Save the OCR settings of scanned documents (System Admin)
-      description: '0.15.1471 (migration 1471, `admin_save_document_ocr`): System Admin only, a reason and If-Match (the settings version). Audited. OCR is off by default.'
-      x-db-path: admin_save_document_ocr
-      parameters:
-        - { $ref: '#/components/parameters/IfMatch' }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              required: [reason]
-              properties:
-                reason: { type: string, minLength: 3, maxLength: 1000 }
-                enabled: { type: boolean }
-                langs: { type: string, maxLength: 80 }
-                max_pages: { type: integer, minimum: 1, maximum: 100 }
-                max_mb: { type: integer, minimum: 1, maximum: 100 }
-                batch: { type: integer, minimum: 1, maximum: 20 }
-      responses:
-        '200':
-          description: Saved.
-          headers:
-            ETag: { schema: { type: string } }
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/DocumentOcrSettings' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { $ref: '#/components/responses/Conflict' }
-        '412': { $ref: '#/components/responses/PreconditionFailed' }
-        '422': { $ref: '#/components/responses/Unprocessable' }
-        '428': { $ref: '#/components/responses/PreconditionRequired' }
   # ------------------------------------------------------------------ auth
   /auth/login:
     get:
@@ -27295,10 +27250,6 @@ components:
       additionalProperties: false
       required: [indexed, empty, unsupported, too_large, failed, pending, last_extracted_at]
       properties:
-        ocr: { type: integer, description: '0.15.1471: files whose text was read by OCR.' }
-        ocr_none: { type: integer, description: '0.15.1471: files OCR could not read anything from (not tried again).' }
-        ocr_pending: { type: integer, description: '0.15.1471: empty or unsupported PDFs and images within the size cap that wait for OCR.' }
-        ocr_settings: { $ref: '#/components/schemas/DocumentOcrSettings' }
         indexed: { type: integer }
         empty: { type: integer }
         unsupported: { type: integer }
@@ -27306,18 +27257,6 @@ components:
         failed: { type: integer }
         pending: { type: integer }
         last_extracted_at: { type: [string, 'null'], format: date-time }
-    DocumentOcrSettings:
-      type: object
-      required: [enabled, langs, max_pages, max_mb, batch, version]
-      properties:
-        enabled: { type: boolean, description: 'Off by default.' }
-        langs: { type: string, description: 'Tesseract language codes joined by +, for example ara+eng.' }
-        max_pages: { type: integer, minimum: 1, maximum: 100 }
-        max_mb: { type: integer, minimum: 1, maximum: 100 }
-        batch: { type: integer, minimum: 1, maximum: 20 }
-        version: { type: integer }
-        updated_at: { type: [string, 'null'], format: date-time }
-        updated_by: { type: [string, 'null'], format: uuid }
     SearchGroup:
       type: object
       additionalProperties: false
