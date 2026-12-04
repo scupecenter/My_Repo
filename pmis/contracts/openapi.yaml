@@ -5846,7 +5846,7 @@ paths:
       tags: [documents]
       operationId: revokeDocumentSignoff
       summary: Revoke a sign-off (a new row; the table is insert-only)
-      description: '0.15.1453 (migration 1453). The signer or a System Admin (403 `action_forbidden`), a reason of 3 to 1000 characters, a password step-up. Level 1 is revoked only after level 2 is revoked (409 `invalid_transition`). Audited (`document_signoff_revoke`).'
+      description: '0.15.1453 (migration 1453). The signer or a System Admin (403 `action_forbidden`), a reason of 3 to 1000 characters, a password step-up. No `sign_documents` right and no live document are needed (a withdrawn or replaced file can still be revoked). Level 1 is revoked only after level 2 is revoked (409 `invalid_transition`). Audited (`document_signoff_revoke`).'
       x-db-path: document_signoffs_guard
       requestBody:
         required: true

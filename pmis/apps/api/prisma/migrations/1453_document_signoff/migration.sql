@@ -10,6 +10,7 @@
 --      a row is inserted only by its own signer and only with `sign_documents` for the region of the document (System Admin counts).
 --      Order: level 1 first, then level 2 by another person; a level is never signed twice while the first is active; a level-1 sign-off is revoked only after level 2 is revoked.
 --      A revoke is by the signer or a System Admin and needs a reason. Signing needs a step-up. Photos are refused.
+--      A sign-off row and its copy are read only by people who can read the document itself (signoff_doc_visible). A revoke by the signer or a System Admin needs no sign_documents right and no live document.
 --   4. The signed COPY (the original file is never touched) is kept as an object in storage; the row holds its key and hash. pmis_app gets SELECT and INSERT on the table, nothing else.
 -- New rights: SELECT and INSERT on document_signoffs for the application role, and EXECUTE on the two settings functions. No existing role, row-level rule or grant changes.
 SELECT set_config('app.region_ids', '*', true);
@@ -137,6 +138,19 @@ BEGIN
   RETURN regs IS NULL OR p_region = ANY (regs);
 END $$;
 
+-- May the caller SEE this document? The document's own read rule (the policies of document_slots and library_generated_docs: app_region_read), whether or not the file is still the current
+-- version, so the history of a replaced or withdrawn document stays readable to the people who can read the document. It decides who reads a sign-off row and its signed copy.
+CREATE OR REPLACE FUNCTION signoff_doc_visible(p_kind text, p_ref uuid) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF p_kind = 'file' THEN
+    RETURN EXISTS (SELECT 1 FROM public.document_files f JOIN public.document_slots s ON s.id = f.slot_id WHERE f.id = p_ref AND public.app_region_read(s.is_global, s.region_id));
+  ELSIF p_kind = 'generated' THEN
+    RETURN EXISTS (SELECT 1 FROM public.library_generated_docs g WHERE g.id = p_ref AND public.app_region_read(false, g.region_id));
+  END IF;
+  RETURN false;
+END $$;
+
 CREATE OR REPLACE FUNCTION document_signoffs_guard() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE a uuid := public.app_actor(); d record; st jsonb; steps int; tl int; tgt public.document_signoffs; l1 public.document_signoffs; l2 public.document_signoffs; u record;
@@ -147,15 +161,24 @@ BEGIN
   st := public.signoff_settings_json();
   IF NOT coalesce((st ->> 'enabled')::boolean, false) THEN PERFORM public.wf_err('feature_off'); END IF;
   IF NOT public.app_ctx_stepup() THEN PERFORM public.wf_err('step_up_required'); END IF;
-  SELECT * INTO d FROM public.signoff_doc(NEW.doc_kind, NEW.doc_ref);
-  IF d.site_id IS NULL THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'The document does not exist or cannot be signed.')); END IF;
-  IF d.mime LIKE 'image/%' THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/doc_ref', 'not_supported', 'A photo is not signed.'))); END IF;
-  IF NOT public.signoff_actor_may(NEW.doc_kind, NEW.doc_ref, d.region_id) THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'You do not hold the sign-off right for this region.')); END IF;
   SELECT x.display_name, x.employee_id INTO u FROM public.users x WHERE x.id = a;
   NEW.signer_id := a; NEW.signer_name := coalesce(u.display_name, ''); NEW.signer_employee_id := u.employee_id;
-  NEW.site_id := d.site_id; NEW.region_id := d.region_id; NEW.source_sha256 := d.sha256; NEW.created_at := now();
-  steps := coalesce((st ->> 'steps')::int, 2);
-  IF d.task_id IS NOT NULL THEN tl := public.wf_task_levels(d.task_id); IF tl IS NOT NULL THEN steps := least(steps, greatest(tl, 1)); END IF; END IF;
+  NEW.created_at := now();
+  IF NEW.event = 'sign' THEN
+    SELECT * INTO d FROM public.signoff_doc(NEW.doc_kind, NEW.doc_ref);
+    IF d.site_id IS NULL THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'The document does not exist or cannot be signed.')); END IF;
+    IF d.mime LIKE 'image/%' THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/doc_ref', 'not_supported', 'A photo is not signed.'))); END IF;
+    IF NOT public.signoff_actor_may(NEW.doc_kind, NEW.doc_ref, d.region_id) THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'You do not hold the sign-off right for this region.')); END IF;
+    NEW.site_id := d.site_id; NEW.region_id := d.region_id; NEW.source_sha256 := d.sha256;
+    steps := coalesce((st ->> 'steps')::int, 2);
+    IF d.task_id IS NOT NULL THEN tl := public.wf_task_levels(d.task_id); IF tl IS NOT NULL THEN steps := least(steps, greatest(tl, 1)); END IF; END IF;
+  ELSE
+    -- A revoke needs neither the sign_documents right nor a document that can still be signed (a withdrawn or replaced file, a voided document): the signer may always revoke their own
+    -- sign-off, and so may a System Admin. The site, region and hash come from the row being revoked.
+    SELECT * INTO tgt FROM public.document_signoffs s WHERE s.id = NEW.revokes_id;
+    IF tgt.id IS NULL OR tgt.event <> 'sign' OR tgt.doc_kind <> NEW.doc_kind OR tgt.doc_ref <> NEW.doc_ref THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'The sign-off does not exist.')); END IF;
+    NEW.site_id := tgt.site_id; NEW.region_id := tgt.region_id; NEW.source_sha256 := tgt.source_sha256;
+  END IF;
   SELECT * INTO l1 FROM public.document_signoffs s WHERE s.doc_kind = NEW.doc_kind AND s.doc_ref = NEW.doc_ref AND s.event = 'sign' AND s.level = 1
     AND NOT EXISTS (SELECT 1 FROM public.document_signoffs r WHERE r.revokes_id = s.id) ORDER BY s.created_at DESC LIMIT 1;
   SELECT * INTO l2 FROM public.document_signoffs s WHERE s.doc_kind = NEW.doc_kind AND s.doc_ref = NEW.doc_ref AND s.event = 'sign' AND s.level = 2
@@ -192,19 +215,19 @@ CREATE TRIGGER z_document_signoffs_audit AFTER INSERT ON document_signoffs FOR E
 
 ALTER TABLE document_signoffs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE document_signoffs FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_select ON document_signoffs FOR SELECT USING (app_region_check(region_id));
-CREATE POLICY rls_insert ON document_signoffs FOR INSERT WITH CHECK (signer_id = app_actor() AND app_region_check(region_id) AND signoff_actor_may(doc_kind, doc_ref, region_id));
+CREATE POLICY rls_select ON document_signoffs FOR SELECT USING (app_region_check(region_id) AND signoff_doc_visible(doc_kind, doc_ref));
+CREATE POLICY rls_insert ON document_signoffs FOR INSERT WITH CHECK (signer_id = app_actor() AND app_region_check(region_id) AND (event = 'revoke' OR signoff_actor_may(doc_kind, doc_ref, region_id)));
 
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['signoff_settings_json()', 'admin_save_signoff_settings(jsonb, text, integer)', 'signoff_doc(text, uuid)', 'signoff_actor_may(text, uuid, integer)', 'document_signoffs_guard()', 'document_signoffs_audit()'] LOOP
+  FOREACH f IN ARRAY ARRAY['signoff_settings_json()', 'admin_save_signoff_settings(jsonb, text, integer)', 'signoff_doc(text, uuid)', 'signoff_actor_may(text, uuid, integer)', 'signoff_doc_visible(text, uuid)', 'document_signoffs_guard()', 'document_signoffs_audit()'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION signoff_settings_json(), admin_save_signoff_settings(jsonb, text, integer) TO pmis_app;
-    GRANT EXECUTE ON FUNCTION signoff_actor_may(text, uuid, integer) TO pmis_app;
+    GRANT EXECUTE ON FUNCTION signoff_actor_may(text, uuid, integer), signoff_doc_visible(text, uuid) TO pmis_app;
   END IF;
 END $$;
