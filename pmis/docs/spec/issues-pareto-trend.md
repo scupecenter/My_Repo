@@ -11,7 +11,7 @@ What it does
 
 Choices recorded
 - Pareto needs no API change: computed in the web app from the existing by_category and by_reason lists (pure helper dashboardPareto.ts, unit tested).
-- The 80% marker is a constant (PARETO_MARKER), as Ahmed specified it; not a setting.
+- The 80% marker is a constant (PARETO_MARKER), as the owner specified it; not a setting.
 - Weeks are ISO Monday to Sunday, 12 weeks fixed in the UI. Opened = raised_date in the week, closed = resolution_date in the week, same fields the open count uses. An issue closed by status only (no resolution date) is not counted as closed. Cancelled sites excluded.
 - EN and AR text with hover hints. Chart axes mirror in RTL.
 
