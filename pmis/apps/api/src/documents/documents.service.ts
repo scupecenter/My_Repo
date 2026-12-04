@@ -1,7 +1,6 @@
 import { GeoService } from '../media/geo.service';
 import { Injectable, StreamableFile } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -15,8 +14,9 @@ import { TaskViewService, UserRefDto } from '../workflow/task-view.service';
 import { readExifDate } from './exif';
 import { attachmentHeader, cleanOriginalName, displayName, NameParts } from './naming';
 import { evalRule } from './rules';
-import { formatAllowed, sniff } from './sniff';
-import { StorageService, newObjectKey } from './storage.service';
+import { formatAllowed } from './sniff';
+import { StorageService } from './storage.service';
+import { storeOwnedFile } from './store-owned-file';
 import { thumbKeysOf } from '../media/thumbs';
 import { suggestSlots } from './suggest';
 import { photoMinCount, photosMissing } from './photo-missing.rules';
@@ -710,51 +710,46 @@ export class DocumentsService {
       if (['approved', 'in_review', 'not_required'].includes(slot.status)) throw new ProblemException(409, 'invalid_transition', { detail: `This slot is ${slot.status} and takes no new file.` });
       throw new ProblemException(403, 'not_eligible_holder', { detail: `You are not a holder of the level the ${owner.kind === 'task' ? 'task' : owner.kind === 'record' ? 'record' : 'screen'} is at.` });
     }
-    const limit = slot.max_size_mb * 1024 * 1024;
-    if (file.buffer.length > limit) {
-      throw new ProblemException(413, 'file_too_large', { detail: `The file is larger than the ${slot.max_size_mb} MB this document allows.`, extra: { max_size_mb: slot.max_size_mb } });
-    }
-    const sn = sniff(file.buffer, file.originalname);
-    if (!sn.ok) throw new ProblemException(422, 'file_rejected', { detail: sn.detail, extra: { reason: sn.reason }, errors: [{ path: '/file', code: sn.reason, message: sn.detail }] });
-    if (!formatAllowed(sn, slot.formats)) {
-      const msg = `A ${sn.ext} file is not allowed here: use ${slot.formats.join(', ')}.`;
-      throw new ProblemException(422, 'file_rejected', { detail: msg, extra: { reason: 'format_not_allowed', allowed: slot.formats }, errors: [{ path: '/file', code: 'format_not_allowed', message: msg }] });
-    }
-    if (slot.kind === 'photo') {
-      const pr = await this.photoRules(slotId);
-      if (pr.formats && !pr.formats.includes(sn.ext.toUpperCase().replace('JPEG', 'JPG'))) {
-        const msg = `Photos must be ${pr.formats.join(', ')}.`;
-        throw new ProblemException(422, 'file_rejected', { detail: msg, extra: { reason: 'format_not_allowed', allowed: pr.formats }, errors: [{ path: '/file', code: 'format_not_allowed', message: msg }] });
-      }
-      if (pr.maxMb && file.buffer.length > pr.maxMb * 1024 * 1024) {
-        throw new ProblemException(413, 'file_too_large', { detail: `A photo may be ${pr.maxMb} MB at most.`, extra: { max_size_mb: pr.maxMb } });
-      }
-    }
-    const current = slot.files.filter((f) => f.is_current).length;
-    if (replaces === null && slot.max_files !== null && current >= slot.max_files) {
-      const msg = `The slot holds ${slot.max_files} file(s) at most: replace one.`;
-      throw new ProblemException(422, 'file_rejected', { detail: msg, extra: { reason: 'too_many_files' }, errors: [{ path: '/file', code: 'too_many_files', message: msg }] });
-    }
-    const capture = sn.image && ['jpg', 'tiff', 'heic'].includes(sn.ext) ? readExifDate(file.buffer) : null;
-    const sha256 = createHash('sha256').update(file.buffer).digest('hex');
-    const key = newObjectKey('docs');
-    const storedName = displayName({ site_code: owner.site_code, task_code: owner.name_code, doc_code: slot.doc_code, candidate_label: slot.candidate_label, approved_date: null, uploaded_at: new Date(), ext: sn.ext, version: 1, is_current: true });
-    await this.storage.store.put(key, file.buffer);
-    let fileId: string;
-    try {
+    const stored = await storeOwnedFile(this.storage, file, {
+      maxBytes: slot.max_size_mb * 1024 * 1024, maxMessage: `The file is larger than the ${slot.max_size_mb} MB this document allows.`,
+      // after the type sniff, before any byte is stored: format, photo rules, file count (same order as before)
+      validate: async (sn) => {
+        if (!formatAllowed(sn, slot.formats)) {
+          const msg = `A ${sn.ext} file is not allowed here: use ${slot.formats.join(', ')}.`;
+          throw new ProblemException(422, 'file_rejected', { detail: msg, extra: { reason: 'format_not_allowed', allowed: slot.formats }, errors: [{ path: '/file', code: 'format_not_allowed', message: msg }] });
+        }
+        if (slot.kind === 'photo') {
+          const pr = await this.photoRules(slotId);
+          if (pr.formats && !pr.formats.includes(sn.ext.toUpperCase().replace('JPEG', 'JPG'))) {
+            const msg = `Photos must be ${pr.formats.join(', ')}.`;
+            throw new ProblemException(422, 'file_rejected', { detail: msg, extra: { reason: 'format_not_allowed', allowed: pr.formats }, errors: [{ path: '/file', code: 'format_not_allowed', message: msg }] });
+          }
+          if (pr.maxMb && file.buffer.length > pr.maxMb * 1024 * 1024) {
+            throw new ProblemException(413, 'file_too_large', { detail: `A photo may be ${pr.maxMb} MB at most.`, extra: { max_size_mb: pr.maxMb } });
+          }
+        }
+        const current = slot.files.filter((f) => f.is_current).length;
+        if (replaces === null && slot.max_files !== null && current >= slot.max_files) {
+          const msg = `The slot holds ${slot.max_files} file(s) at most: replace one.`;
+          throw new ProblemException(422, 'file_rejected', { detail: msg, extra: { reason: 'too_many_files' }, errors: [{ path: '/file', code: 'too_many_files', message: msg }] });
+        }
+      },
+    }, async (m, sn) => {
+      const capture = sn.image && ['jpg', 'tiff', 'heic'].includes(sn.ext) ? readExifDate(file.buffer) : null;
+      const storedName = displayName({ site_code: owner.site_code, task_code: owner.name_code, doc_code: slot.doc_code, candidate_label: slot.candidate_label, approved_date: null, uploaded_at: new Date(), ext: sn.ext, version: 1, is_current: true });
       const meta = {
-        storage_key: key, original_name: cleanOriginalName(file.originalname) || 'file', stored_name: storedName, mime_type: sn.mime, ext: sn.ext,
-        size_bytes: file.buffer.length, sha256, replaces_file_group_id: replaces, capture_date: capture ? capture.toISOString() : null,
+        storage_key: m.storage_key, original_name: cleanOriginalName(file.originalname) || 'file', stored_name: storedName, mime_type: m.mime_type, ext: m.ext,
+        size_bytes: m.size_bytes, sha256: m.sha256, replaces_file_group_id: replaces, capture_date: capture ? capture.toISOString() : null,
         unknown_capture_date: slot.kind === 'photo' && sn.image && capture === null,
       };
-      fileId = await this.call(async () => {
+      const id = await this.call(async () => {
         const r = await this.db.tx.$queryRaw<{ r: { file_id: string } }[]>(Prisma.sql`SELECT doc_attach_file(${slotId}::uuid, ${JSON.stringify(meta)}::jsonb) AS r`);
         return (r[0] as { r: { file_id: string } }).r.file_id;
       });
-    } catch (e) {
-      await this.storage.store.remove(key).catch(() => undefined);
-      throw e;
-    }
+      return { fileId: id, sn };
+    });
+    const fileId = stored.fileId;
+    const sn = stored.sn;
     // Media geotag (0477): the point, the capture time and the media kind of an image are read from the bytes in hand (never fails the upload)
     if (sn.image) await this.geo.record('document_file', fileId, file.buffer, sn.mime);
     // 0555: the uploader may mark this version as the signed and the stamped copy (form fields signed and stamped)

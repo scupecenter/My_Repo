@@ -1,6 +1,5 @@
 import { Injectable, StreamableFile } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -10,8 +9,8 @@ import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { attachmentHeader, cleanOriginalName } from '../documents/naming';
-import { sniff } from '../documents/sniff';
-import { StorageService, newObjectKey } from '../documents/storage.service';
+import { StorageService } from '../documents/storage.service';
+import { storeOwnedFile } from '../documents/store-owned-file';
 
 type Json = Record<string, unknown>;
 export const COMPANY_FILE_MAX_BYTES = 25 * 1024 * 1024;
@@ -105,24 +104,12 @@ export class CompanyRecordsService {
     await this.canWrite();
     const b = parse(docBody, raw ?? {});
     const payload: Json = { ...b };
-    let key: string | null = null;
-    if (file) {
-      if (file.buffer.length > COMPANY_FILE_MAX_BYTES) throw new ProblemException(413, 'file_too_large', { detail: `The file is larger than ${COMPANY_FILE_MAX_BYTES / 1024 / 1024} MB.`, extra: { max_size_mb: COMPANY_FILE_MAX_BYTES / 1024 / 1024 } });
-      const sn = sniff(file.buffer, file.originalname);
-      if (!sn.ok) throw new ProblemException(422, 'file_rejected', { detail: sn.detail, extra: { reason: sn.reason }, errors: [{ path: '/file', code: sn.reason, message: sn.detail }] });
-      key = newObjectKey('docs');
-      await this.storage.store.put(key, file.buffer);
-      payload.file = {
-        storage_key: key, original_name: cleanOriginalName(file.originalname) || 'file', mime_type: sn.mime, size_bytes: file.buffer.length,
-        sha256: createHash('sha256').update(file.buffer).digest('hex'),
-      };
-    }
-    try {
-      return (await this.door(Prisma.sql`SELECT company_document_save(${this.id(party)}::uuid, ${docId === null ? null : this.id(docId)}::uuid, ${JSON.stringify(payload)}::jsonb, ${this.ver(ifMatch, docId !== null)}::int) AS r`)) as Json;
-    } catch (e) {
-      if (key) await this.storage.store.remove(key).catch(() => undefined);
-      throw e;
-    }
+    const save = (): Promise<Json> => this.door(Prisma.sql`SELECT company_document_save(${this.id(party)}::uuid, ${docId === null ? null : this.id(docId)}::uuid, ${JSON.stringify(payload)}::jsonb, ${this.ver(ifMatch, docId !== null)}::int) AS r`) as Promise<Json>;
+    if (!file) return save();
+    return storeOwnedFile(this.storage, file, { maxBytes: COMPANY_FILE_MAX_BYTES, maxMessage: `The file is larger than ${COMPANY_FILE_MAX_BYTES / 1024 / 1024} MB.` }, async (meta) => {
+      payload.file = { storage_key: meta.storage_key, original_name: cleanOriginalName(file.originalname) || 'file', mime_type: meta.mime_type, size_bytes: meta.size_bytes, sha256: meta.sha256 };
+      return save();
+    });
   }
 
   async download(auth: AuthContext, party: string, docId: string): Promise<{ file: StreamableFile; headers: Record<string, string> }> {
