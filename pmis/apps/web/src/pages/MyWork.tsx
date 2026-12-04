@@ -153,7 +153,7 @@ export function MyWork() {
         exporter={<ExportMenu testid="my-work-export-menu" csv={{ testid: 'my-work-export', name: 'my-work', head: ['#', t('approvals.bucket'), label('site'), t('grid.code'), label('task'), label('sla')],
           rows: () => { let i = 0; return BUCKETS.flatMap(([k]) => (qs[k].data?.items ?? []).map((x) => [++i, t(`myWork.${k}`), x.site_code, x.task_code, (i18n.language === 'ar' && x.name_ar) || x.name_en, x.sla?.colour ?? ''])); } }} />} />
       {cm.toggle}
-      <div className={cm.cards ? '' : 'card gx overflow-auto'} {...displayAttrs(tbl.display)} data-testid="my-work-table" data-view={cm.cards ? 'cards' : 'table'}>
+      <div className={cm.cards ? '' : 'card gx relative overflow-auto'} {...displayAttrs(tbl.display)} data-testid="my-work-table" data-view={cm.cards ? 'cards' : 'table'}>
         {!cm.cards && <div className="sticky top-0 z-20"><HeaderRow api={tbl} label={label} testid="my-work-head" /></div>}
         <div role="list" style={cm.cards ? undefined : { minWidth: totalWidth(tbl.cols, false) }} className={cm.cards ? 'space-y-2' : undefined}>
           {BUCKETS.map(([id, Icon]) => {
