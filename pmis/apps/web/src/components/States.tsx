@@ -25,7 +25,7 @@ export function NoResults({ onClear, testid = 'state-no-results' }: { onClear: (
   return (
     <div data-testid={testid} className={box}>
       <SearchX size={20} strokeWidth={1.75} aria-hidden /><p className="font-semibold text-ink">{t('states.no_results')}</p>
-      <button className="btn" data-testid={`${testid}-clear`} onClick={onClear}>{t('states.clear_filters')}</button>
+      <button type="button" className="btn" data-testid={`${testid}-clear`} onClick={onClear}>{t('states.clear_filters')}</button>
     </div>
   );
 }
@@ -61,7 +61,7 @@ export function ErrorState({ onRetry, message, testid = 'state-error' }: { onRet
   return (
     <div role="alert" data-testid={testid} className={box}>
       <CircleAlert size={20} strokeWidth={1.75} aria-hidden className="text-lateInk" /><p className="font-semibold text-lateInk">{message ?? t('errors.generic')}</p>
-      {onRetry && <button className="btn" data-testid={`${testid}-retry`} onClick={onRetry}>{t('states.retry')}</button>}
+      {onRetry && <button type="button" className="btn" data-testid={`${testid}-retry`} onClick={onRetry}>{t('states.retry')}</button>}
     </div>
   );
 }

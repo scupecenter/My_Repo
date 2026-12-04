@@ -50,7 +50,7 @@ export function CompanyScoreSettings() {
             <input type="number" disabled={ro} className="input mt-1 font-normal" data-testid={`cscore-${k}`} value={v[k]} onChange={(e) => setF({ ...v, [k]: e.target.value })} /></label>
         ))}
       </div>
-      {!ro && <button className="btn btn-accent" data-testid="cscore-save" disabled={bad || !f} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+      {!ro && <button type="button" className="btn btn-accent" data-testid="cscore-save" disabled={bad || !f} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="cscore-dialog" title={t('companyScore.settings_title')} busy={set.isPending}
           error={set.isError ? errText(set.error, t) : null}

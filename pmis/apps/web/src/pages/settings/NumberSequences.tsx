@@ -56,7 +56,7 @@ export function NumberSequences() {
                 <td className="px-3 py-2" dir="ltr">{s.next_value}</td>
                 <td className="mono px-3 py-2" dir="ltr">{s.next_preview ?? '—'}</td>
                 <td className="px-3 py-2">{t(s.is_active === false ? 'wh.no' : 'wh.yes')}</td>
-                <td className="px-3 py-2 text-end">{admin && <button className="btn" data-testid={`seq-edit-${s.key}`} onClick={() => open(s)}>{t('common.edit')}</button>}</td>
+                <td className="px-3 py-2 text-end">{admin && <button type="button" className="btn" data-testid={`seq-edit-${s.key}`} onClick={() => open(s)}>{t('common.edit')}</button>}</td>
               </tr>
             ))}
           </tbody>

@@ -53,8 +53,8 @@ export function InvitationsTab() {
                 <td className="mono p-2 text-xs">{fmtDateTime(i.expires_at, i18n.language)}</td>
                 <td className="p-2">{i.invited_by.name}</td>
                 <td className="p-2 text-end"><span className="inline-flex gap-1">
-                  {(i.status === 'pending' || i.status === 'expired') && <button className="btn" data-testid={`invitation-resend-${i.email}`} onClick={() => setAct({ kind: 'resend', inv: i })}><Send size={14} />{t('invite.resend')}</button>}
-                  {i.status === 'pending' && <button className="btn" data-testid={`invitation-revoke-${i.email}`} onClick={() => setAct({ kind: 'revoke', inv: i })}><X size={14} />{t('invite.revoke')}</button>}
+                  {(i.status === 'pending' || i.status === 'expired') && <button type="button" className="btn" data-testid={`invitation-resend-${i.email}`} onClick={() => setAct({ kind: 'resend', inv: i })}><Send size={14} />{t('invite.resend')}</button>}
+                  {i.status === 'pending' && <button type="button" className="btn" data-testid={`invitation-revoke-${i.email}`} onClick={() => setAct({ kind: 'revoke', inv: i })}><X size={14} />{t('invite.revoke')}</button>}
                 </span></td>
               </tr>
             ))}

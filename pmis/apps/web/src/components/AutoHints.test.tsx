@@ -6,9 +6,9 @@ import { Tip } from './Tip';
 describe('AutoHints', () => {
   it('gives an icon-only control its name as a hover hint, and leaves written titles and Tip controls alone', () => {
     render(<><AutoHints />
-      <button aria-label="History" data-testid="a">i</button>
-      <button aria-label="Named" title="Own words" data-testid="b">i</button>
-      <Tip text="Explains"><button aria-label="Tipped" data-testid="c">i</button></Tip></>);
+      <button type="button" aria-label="History" data-testid="a">i</button>
+      <button type="button" aria-label="Named" title="Own words" data-testid="b">i</button>
+      <Tip text="Explains"><button type="button" aria-label="Tipped" data-testid="c">i</button></Tip></>);
     fireEvent.pointerOver(screen.getByTestId('a'));
     fireEvent.pointerOver(screen.getByTestId('b'));
     fireEvent.pointerOver(screen.getByTestId('c'));

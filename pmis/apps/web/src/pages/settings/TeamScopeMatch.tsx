@@ -135,7 +135,7 @@ export function TeamScopeMatch({ readOnly = false }: { readOnly?: boolean }) {
             <button type="button" className="btn" data-testid="tsm-add-scope" onClick={addScope}><Plus size={14} />{t('scopeMatch.add_scope')}</button>
           </div>
           <p className="text-xs text-mute">{t('scopeMatch.step_up_note')}</p>
-          <button className="btn btn-accent" data-testid="tsm-save" disabled={!draft || !q.data} onClick={() => setOpen(true)}>{t('scopeMatch.save')}</button>
+          <button type="button" className="btn btn-accent" data-testid="tsm-save" disabled={!draft || !q.data} onClick={() => setOpen(true)}>{t('scopeMatch.save')}</button>
         </>
       )}
       <UnsavedGuard scope="settings" dirty={!!draft} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: q.data?.version ?? 0, body: { ...body, reason } }, { onSuccess: () => res(true), onError: () => res(false) }))} />

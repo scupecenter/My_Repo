@@ -31,7 +31,7 @@ export function HeaderAliases() {
             <li key={`${x.register}.${x.alias}`} className="flex items-center gap-2 text-sm">
               <span className="mono text-xs">{x.register}</span> {x.template_header} &larr; {x.label}
               {!x.is_active && <span className="text-xs text-mute">{t('headerAliases.off')}</span>}
-              {canEdit && <button className="btn btn-sm" onClick={() => setPending({ register: x.register, template_header: x.template_header, alias: x.label, is_active: !x.is_active })}>{x.is_active ? t('headerAliases.switch_off') : t('headerAliases.switch_on')}</button>}
+              {canEdit && <button type="button" className="btn btn-sm" onClick={() => setPending({ register: x.register, template_header: x.template_header, alias: x.label, is_active: !x.is_active })}>{x.is_active ? t('headerAliases.switch_off') : t('headerAliases.switch_on')}</button>}
             </li>
           ))}
           {!list.data.items.length && <li className="text-sm text-mute">{t('headerAliases.none')}</li>}
@@ -42,7 +42,7 @@ export function HeaderAliases() {
           {input('register', t('headerAliases.register'))}
           {input('template_header', t('headerAliases.column'))}
           {input('alias', t('headerAliases.written'))}
-          <button className="btn" data-testid="ha-add" disabled={!f.register.trim() || !f.template_header.trim() || !f.alias.trim()} onClick={() => setPending({ register: f.register.trim(), template_header: f.template_header.trim(), alias: f.alias.trim(), is_active: true })}>{t('headerAliases.add')}</button>
+          <button type="button" className="btn" data-testid="ha-add" disabled={!f.register.trim() || !f.template_header.trim() || !f.alias.trim()} onClick={() => setPending({ register: f.register.trim(), template_header: f.template_header.trim(), alias: f.alias.trim(), is_active: true })}>{t('headerAliases.add')}</button>
         </div>
       )}
       {pending && (
