@@ -1,14 +1,9 @@
 # PR 2292: DS-4 stage 1: Button, StatusChip and Toolbar primitives
 
-Status: built in this draft PR (branch `feat/ds4-rollout-dashboard`). CI is the gate; nothing was run locally by the writer of this note.
+Status: built in this draft PR (branch `feat/ds4-rollout-dashboard`). CI is the gate; the writer of this note ran nothing locally.
+Type: Behavior change (API and/or web code).
 
-## What the PR changes
-- `pmis/apps/web/e2e`: 2 file(s)
-- `pmis/apps/web/src`: 127 file(s)
-
-Migrations touched: 0.
-
-## Commits
+## What it does
 - DS-4 rollout (dashboard page): Button and StatusChip on Dashboard.tsx
 - DS-4 LI-4: the remaining people selects (message recipient, access explanation, access guide, task holder) use the Chooser
 - DS-4 LI-1: every on/off setting checkbox is a Switch (103 on 60 files), list in docs, HANDOVER, fragment
@@ -19,5 +14,42 @@ Migrations touched: 0.
 - DS-4 stage 2a: Switch, Input, Badge; Switch on Settings register rules
 - DS-4 stage 1: Button, StatusChip and Toolbar primitives
 
+## Where it changes
+Web screens and components:
+- `apps/web/src/components/AccessGuide.tsx`
+- `apps/web/src/components/AssignmentPanels.tsx`
+- `apps/web/src/components/ChangePreview.tsx`
+- `apps/web/src/components/ColumnDialog.tsx`
+- `apps/web/src/components/Combobox.tsx`
+- `apps/web/src/components/CompanyContactsDocuments.tsx`
+- `apps/web/src/components/DisplayExtrasCard.tsx`
+- `apps/web/src/components/DocSlots.tsx`
+- `apps/web/src/components/FieldTripSection.tsx`
+- `apps/web/src/components/FindReplaceDialog.tsx`
+- and 111 more
+
+API code:
+- none
+
+Migrations:
+- none
+
+## Contract and settings
+Routes added to the contract: none.
+Setting or catalogue keys seen in the diff: `accex.pick_user`, `accex.user`, `availability.label`, `availability.note`, `cal.tentative`, `custreg.multiple`, `custreg.site_scoped`, `dca.all_cards`.
+
+## Language
+New EN keys: 4. New AR keys: 4.
+
+## Tests
+- `apps/web/src/components/taskTiming.test.tsx`
+- `apps/web/src/components/ui/chooser.test.tsx`
+- `apps/web/src/components/ui/stage2.test.tsx`
+- `apps/web/src/components/ui/ui.test.tsx`
+- `apps/web/src/pages/accessGuide.test.tsx`
+- `apps/web/src/pages/exportSchedules.test.tsx`
+- `apps/web/src/pages/messagesAnnouncements.test.tsx`
+- `apps/web/src/pages/settings/AccessTransparency.test.tsx`
+
 ## Not covered
-This note is derived from the diff and the commit subjects. Behaviour, defaults and owner decisions are those in the code and the PR description.
+Owner decisions and defaults are those in the code and the PR description. Nothing here replaces CI.
