@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '@/api/client';
 import { useLogout, useMe, useNotifications, useSession } from '@/api/hooks';
+import { useSyncOrgCurrency } from '@/api/orgCurrency';
 import { useMenuCounts, useUnreadTotal } from '@/api/msg';
 import { useUiFeatures } from '@/api/uiFeatures';
 import { setRecentRecordsMax } from '@/lib/recordMemory';
@@ -73,6 +74,7 @@ function ShellFrame() {
   const toast = useToast();
   const me = useMe(true);
   useSyncCurrencies(!!me.data);
+  useSyncOrgCurrency(!!me.data);
   const notes = useNotifications(true);
   const session = useSession();
   const nav = useNavigate();
