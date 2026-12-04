@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: feat(warehouse): site reservations ahead of issue (WH-10)
 - Base branch: `main`
-- Size: 24 files changed, 1170 insertions(+), 12 deletions(-)
+- Size: 26 files changed, 1267 insertions(+), 12 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
 - Migration: 1542_wh_reservations.sql
 - Contract (`contracts/openapi.yaml`): changed
