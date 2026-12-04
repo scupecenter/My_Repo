@@ -13,7 +13,7 @@ describe('entity kinds (4097)', () => {
   it('seeds every kind of the API constant and lists the registers too', async () => {
     await db.query('BEGIN');
     await beginAs(db, adminId);
-    const j = (await db.query('SELECT entity_kinds_json() AS j')).rows[0].j as { kinds: { kind: string; source: string }[] };
+    const j = (await db.query('SELECT entity_kind_catalog_json() AS j')).rows[0].j as { kinds: { kind: string; source: string }[] };
     for (const k of ENTITY_KINDS) expect(j.kinds.find((x) => x.kind === k)).toMatchObject({ source: 'entity' });
     expect(j.kinds.filter((x) => x.source === 'register').length).toBeGreaterThan(20);
     await db.query('ROLLBACK');
@@ -29,6 +29,6 @@ describe('entity kinds (4097)', () => {
   });
   it('is configuration: the table is in the KEEP list of the data reset plan', async () => {
     const def = (await db.query(`SELECT pg_get_functiondef('public.data_reset_plan()'::regprocedure) AS d`)).rows[0].d as string;
-    expect(def).toContain("'entity_kinds'");
+    expect(def).toContain("'entity_kind_catalog'");
   });
 });
