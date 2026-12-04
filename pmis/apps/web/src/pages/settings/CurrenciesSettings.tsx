@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCurrencies, useSetCurrencies, type Currencies } from "@/api/currencies";
+import { useOrgCurrency, useSetOrgCurrency } from "@/api/orgCurrency";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
@@ -9,25 +10,42 @@ import { fmtMoney } from "@/lib/money";
 import { FieldErr } from "./Calendar";
 
 type Row = Currencies["list"][number];
-type Draft = { base: string; list: Row[] };
+type Position = "locale" | "before" | "after";
+type Draft = { base: string; list: Row[]; position: Position };
+const POSITIONS: Position[] = ["locale", "before", "after"];
 
 /**
  * Settings, Screens, Currencies (contract 0.15.2775, stage 1): the list of currencies and the base currency, the setting org.currencies. Display only: amounts are stored as entered and nothing is
- * converted. Own save, reason, If-Match and audit row. The base currency is the default for every amount that names no currency.
+ * converted. One screen for the list (org.currencies, 0.15.2775) and the base currency with the side of its mark (org.currency, 0.15.2779): the base is the default for every amount that names no
+ * currency. One Save with one reason: the list is saved first (it checks the base is listed and active), then the base; each keeps its own If-Match and audit row.
  */
 export function CurrenciesSettings() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const q = useCurrencies();
   const save = useSetCurrencies();
+  const oq = useOrgCurrency();
+  const osave = useSetOrgCurrency();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [open, setOpen] = useState(false);
   const errs = fieldErrors(save.error);
+  const oerrs = fieldErrors(osave.error);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="cur-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <QueryFallback queries={[q]} testid="cur-loading" />;
+  if (!q.data || !oq.data) return <QueryFallback queries={[q, oq]} testid="cur-loading" />;
   const s = q.data;
-  const d: Draft = draft ?? { base: s.base, list: s.list };
-  const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify({ base: s.base, list: s.list });
+  const o = oq.data;
+  const stored: Draft = { base: o.version > 0 ? o.code : s.base, list: s.list, position: o.symbol_position as Position };
+  const d: Draft = draft ?? stored;
+  const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(stored);
+  const listChanged = d.base !== s.base || JSON.stringify(d.list) !== JSON.stringify(s.list);
+  const orgChanged = d.base !== o.code || d.position !== o.symbol_position;
+  const busy = save.isPending || osave.isPending;
+  const submit = (reason: string) => {
+    const done = () => { toast(t("settings.audited")); setOpen(false); setDraft(null); };
+    const saveOrg = () => (orgChanged ? osave.mutate({ version: o.version, body: { code: d.base, symbol_position: d.position, reason } }, { onSuccess: done }) : done());
+    if (listChanged) save.mutate({ version: s.version, body: { base: d.base, list: d.list, reason } }, { onSuccess: saveOrg });
+    else saveOrg();
+  };
   const patch = (i: number, p: Partial<Row>) => setDraft({ ...d, list: d.list.map((r, k) => (k === i ? { ...r, ...p } : r)) });
   const add = () => setDraft({ ...d, list: [...d.list, { code: "", symbol: "", decimals: 2, active: true, symbol_after: false }] });
   const drop = (i: number) => setDraft({ ...d, list: d.list.filter((_, k) => k !== i) });
@@ -59,7 +77,16 @@ export function CurrenciesSettings() {
             </tbody>
           </table>
         </div>
+        <label className="block text-sm">
+          <span className="font-semibold">{t("orgCurrency.position")}</span>
+          <select className="input mt-1 w-48" data-testid="cur-position" value={d.position} onChange={(e) => setDraft({ ...d, position: e.target.value as Position })}>
+            {POSITIONS.map((p) => <option key={p} value={p}>{t(`orgCurrency.pos_${p}`)}</option>)}
+          </select>
+          <span className="block text-xs text-mute">{t("orgCurrency.position_hint")}</span>
+          <FieldErr errs={oerrs} path="/symbol_position" />
+        </label>
         <FieldErr errs={errs} path="/base" />
+        <FieldErr errs={oerrs} path="/code" />
         <FieldErr errs={errs} path="/list" />
         <button type="button" className="btn" data-testid="cur-add" disabled={d.list.length >= 30} onClick={add}>{t("currencies.add")}</button>
         {s.updated_at && <p className="text-xs text-mute">{t("currencies.updated", { at: s.updated_at })}</p>}
@@ -69,8 +96,8 @@ export function CurrenciesSettings() {
         </div>
       </section>
       {open && (
-        <FormDialog open onClose={() => setOpen(false)} testid="cur-dialog" title={t("currencies.title")} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}
-          onSubmit={(reason) => save.mutate({ version: s.version, body: { base: d.base, list: d.list, reason } }, { onSuccess: () => { toast(t("settings.audited")); setOpen(false); setDraft(null); } })} />
+        <FormDialog open onClose={() => setOpen(false)} testid="cur-dialog" title={t("currencies.title")} busy={busy} error={(save.isError && !Object.keys(errs).length ? errText(save.error, t) : null) ?? (osave.isError && !Object.keys(oerrs).length ? errText(osave.error, t) : null)}
+          onSubmit={submit} />
       )}
     </div>
   );
