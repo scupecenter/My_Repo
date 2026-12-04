@@ -10,7 +10,7 @@ No separate spec document covers this slice; this note is its spec.
 - Base branch: `main`
 - Size: 52 files changed, 3814 insertions(+), 7 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 1631_report_deliveries.sql, 1632_report_schedules.sql, 1633_report_settings.sql
+- Migration: 1839_report_deliveries.sql, 1847_report_schedules.sql, 1848_report_settings.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -85,9 +85,9 @@ No separate spec document covers this slice; this note is its spec.
 ## Files
 Code:
 - `HANDOVER.md`
-- `apps/api/prisma/migrations/1631_report_deliveries/migration.sql`
-- `apps/api/prisma/migrations/1632_report_schedules/migration.sql`
-- `apps/api/prisma/migrations/1633_report_settings/migration.sql`
+- `apps/api/prisma/migrations/1839_report_deliveries/migration.sql`
+- `apps/api/prisma/migrations/1847_report_schedules/migration.sql`
+- `apps/api/prisma/migrations/1848_report_settings/migration.sql`
 - `apps/api/src/app.module.ts`
 - `apps/api/src/pdf/pdf.module.ts`
 - `apps/api/src/reports/report-catalogue.ts`
@@ -115,9 +115,9 @@ Code:
 - `apps/web/src/pages/settings/Settings.tsx`
 - `apps/web/src/pages/settings/settingsWhereUsed.ts`
 - `contracts/openapi.yaml`
-- `db/sql/1631_report_deliveries.sql`
-- `db/sql/1632_report_schedules.sql`
-- `db/sql/1633_report_settings.sql`
+- `db/sql/1839_report_deliveries.sql`
+- `db/sql/1847_report_schedules.sql`
+- `db/sql/1848_report_settings.sql`
 - `tools/install/README.md`
 - `tools/install/install-chromium.sh`
 Tests:
