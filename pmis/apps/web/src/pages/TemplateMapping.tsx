@@ -10,9 +10,10 @@ import {
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { TabList } from '@/components/TabList';
+import { IntakeReview } from '@/pages/IntakeReview';
 import { registerErrorMessage } from '@/lib/registerErrors';
 
-const TABS = ['fields', 'role', 'region', 'site', 'contractor', 'user'] as const;
+const TABS = ['fields', 'role', 'region', 'site', 'contractor', 'user', 'review'] as const;
 type Tab = (typeof TABS)[number];
 const fieldErrors = (e: unknown): string[] => (e instanceof ApiError && Array.isArray(e.problem.errors) ? e.problem.errors.map((x) => `${x.path}: ${x.message}`) : []);
 
@@ -137,7 +138,7 @@ function FieldDialog({ field, onClose }: { field: Partial<TemplateTaskField>; on
   );
 }
 
-function AliasesTab({ kind }: { kind: Exclude<Tab, 'fields'> }) {
+function AliasesTab({ kind }: { kind: Exclude<Tab, 'fields' | 'review'> }) {
   const { t } = useTranslation();
   const toast = useToast();
   const list = useImportAliases(kind);
