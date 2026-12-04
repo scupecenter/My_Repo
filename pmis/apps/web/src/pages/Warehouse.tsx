@@ -36,6 +36,10 @@ import { ReorderLimits, SupplierReturns } from './WarehouseLogistics';
 import { MaterialsFlowTab } from './WarehouseFlow';
 
 type Tab = 'items' | 'movements' | 'stock' | 'flow' | 'reorder' | 'rma' | 'dispatch' | 'gate' | 'demand' | 'gaps' | 'receive' | 'inspect';
+type Dlg = { mode: 'new' } | { mode: 'edit' | 'off' | 'del'; item: WarehouseItem } | null;
+type Rule = NonNullable<WarehouseItem['need_rules']>[number];
+type Form = { code: string; name_en: string; name_ar: string; uom: string; category: string; serial_tracked: boolean; code_source: string; expiry_date: string; rules: Rule[] };
+const EMPTY: Form = { code: '', name_en: '', name_ar: '', uom: '', category: '', serial_tracked: false, code_source: 'internal_provisional', expiry_date: '', rules: [] };
 /** A need rule as the API takes it back (no id; Q107 status kept). */
 const ruleBody = (r: Rule) => ({ need_unit: r.need_unit, quantity: r.quantity ?? null, status: r.status ?? 'pending_configuration', quantity_rule: r.quantity_rule ?? null, applies_when: r.applies_when ?? null });
 const TONE: Record<string, string> = { pending: 'bg-lateBg text-lateInk', posted: 'bg-doneBg text-doneInk', cancelled: 'bg-lockBg text-lockInk' };
