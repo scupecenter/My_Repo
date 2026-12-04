@@ -134,9 +134,9 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
   /** POST /me/calendar-sync/:provider/connect: the address of the provider's own consent page. */
   async connect(auth: AuthContext, providerRaw: string) {
     const provider = parse(calendarProviderSchema, providerRaw);
+    const app = await this.appOf(provider);
     const redirect = this.redirectUri();
     if (!redirect) throw problems.badRequest("The public address of the workspace (APP_BASE_URL) is not set.");
-    const app = await this.appOf(provider);
     const url = this.providers(provider).authUrl(app.client_id, redirect, this.signState(auth.user.id, provider));
     return { url };
   }
