@@ -4656,6 +4656,7 @@
       "scorecard_rejection": "الرفض (فشل الجودة / NCR)",
       "scorecard_snags": "ملاحظات متأخرة",
       "scorecard_snags_note": "{{open}} مفتوحة من {{total}}، {{returned}} معادة",
+      "scorecard_empty": "لا توجد أطراف للعرض.",
       "scorecard_col_party": "الطرف",
       "scorecard_col_type": "النوع",
       "scorecard_col_level": "المستوى",

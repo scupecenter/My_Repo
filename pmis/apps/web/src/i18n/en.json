@@ -4640,6 +4640,7 @@
       "scorecard_rejection": "Rejection (quality fail / NCR)",
       "scorecard_snags": "Snags overdue",
       "scorecard_snags_note": "{{open}} open of {{total}}, {{returned}} returned",
+      "scorecard_empty": "No parties to show.",
       "scorecard_col_party": "Party",
       "scorecard_col_type": "Type",
       "scorecard_col_level": "Level",
