@@ -1,5 +1,5 @@
--- 2150_attendance (M4 Attendance, contract 0.15.2150): clock-in / clock-out with GPS at the site (the "بصمة" punch). Spec: docs/plans/specs/m4-attendance.md.
--- Mirror: db/sql/2150_attendance.sql (kept byte-identical).
+-- 4905_attendance (M4 Attendance, contract 0.15.2150): clock-in / clock-out with GPS at the site (the "بصمة" punch). Spec: docs/plans/specs/m4-attendance.md.
+-- Mirror: db/sql/4905_attendance.sql (kept byte-identical).
 --
 -- WHAT. One punch pair per row in attendance_entries (NOT time_entries: that name is taken by the timesheet of ENG-12, migration 1452, PR #1168).
 --   Clock-in: a person at a site where they hold an open task now (ball in court, or a pending voter) AND today is inside that task's plan (planned_start .. planned_date), inside the site radius, with a GPS reading no worse than the accuracy floor.
