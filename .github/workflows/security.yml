@@ -62,7 +62,7 @@ jobs:
           fail-build: true
           severity-cutoff: high
           output-format: table
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4, pinned by commit (S-5)
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v4, pinned by commit (S-5)
         with:
           node-version: '24'
       # S-5: audit the production dependency trees (high and above fails, same bar as grype).
