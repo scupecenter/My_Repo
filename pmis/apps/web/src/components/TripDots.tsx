@@ -25,9 +25,15 @@ export function TripDots({ siteId, testid }: { siteId: string; testid?: string }
   const [extra, setExtra] = useState<UserPickerItem[]>([]);
   if (!status.data) return null;
   const dots = KINDS.map((k) => [k, status.data[k]] as const).filter((x): x is [(typeof KINDS)[number], TripKindStatus] => x[1] != null);
-  if (dots.length === 0) return null;
+  const bl = status.data.blockers;
+  const blocked = ([bl?.procurement ? 'procurement' : null, bl?.access ? 'access' : null].filter(Boolean)) as ('procurement' | 'access')[];
+  if (dots.length === 0 && blocked.length === 0) return null;
   return (
     <span className="ms-1 inline-flex items-center gap-1 align-middle" data-testid={testid ?? 'trip-dots'}>
+      {blocked.length > 0 && (
+        <span className="cursor-help rounded bg-amber-100 px-1 text-[10px] font-bold text-amber-800" data-testid={`${testid ?? 'trip-dots'}-blocked`}
+          title={blocked.map((b) => t(`trip.blocked.${b}`)).join(' ')} aria-label={blocked.map((b) => t(`trip.blocked.${b}`)).join(' ')}>!</span>
+      )}
       {dots.map(([kind, d]) => {
         const why = t(`trip.dot.${kind}.${d.state}`, { holder: d.holder ?? t(`trip.dot.holder_unknown`) });
         return (

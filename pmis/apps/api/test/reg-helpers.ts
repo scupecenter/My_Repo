@@ -48,6 +48,23 @@ export async function team(app: NestExpressApplication, db: PgClient, key: strin
   return { entry, review, approve, site, region, key };
 }
 
+/**
+ * Several test files give the same register row of the same region (the Matrix cell is one row per register, level and region) to their own
+ * holders in the one shared database, and each regCell replaces the cell of the file before. Put this team's holders back and run `fn`; if the
+ * answer is 403 not_eligible_holder (another file took the cell in between), put them back and run `fn` again, up to 6 times.
+ */
+export async function withHolders<T extends { status: number; body?: unknown }>(db: PgClient, t: Team, fn: () => PromiseLike<T>): Promise<T> {
+  let res!: T;
+  for (let i = 0; i < 6; i++) {
+    await regCell(db, t.key, t.region, 'entry', { user: [t.entry.user.id] });
+    await regCell(db, t.key, t.region, 'review', { user: [t.review.user.id] });
+    await regCell(db, t.key, t.region, 'approve', { user: [t.approve.user.id] });
+    res = await fn();
+    if (res.status !== 403 || (res.body as { code?: string } | undefined)?.code !== 'not_eligible_holder') return res;
+  }
+  return res;
+}
+
 /** The same team on another site of the region (GECOL and HLC have one logical record per site). */
 export async function otherSite(db: PgClient, t: Team): Promise<Team> {
   const site = await makeSite(db, t.region, { prefix: 'REG' });
