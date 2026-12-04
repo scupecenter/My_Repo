@@ -373,7 +373,7 @@ function ApplyDialog({ run, reapply = false, onClose }: { run: MasterImportRun; 
   const csAllowed = !!csOffer?.allowed && missingSites > 0;
   const holderRegions = (csOffer?.regions ?? []).map((id) => regions.data?.find((x) => x.id === id)?.name_en ?? String(id)).join(', ');
   const [err, setErr] = useState<string | null>(null);
-  // 2773 (upload policy ask_authorized_uploader): the server lists the sites with locks on; the applier confirms that they are opened (the unlock right is checked there)
+  // 6050 (upload policy ask_authorized_uploader): the server lists the sites with locks on; the applier confirms that they are opened (the unlock right is checked there)
   const [lockedAsk, setLockedAsk] = useState<{ count: number; sites: string[] } | null>(null);
   const [lockedOk, setLockedOk] = useState(false);
   const go = () => apply.mutate({ run, mode, reason, ...(offer && hist.on ? { historical_load: { reason: hist.reason.trim(), ...(direct ? { approve_directly: true } : {}), ...(registers ? { registers: true } : {}),
@@ -387,7 +387,8 @@ function ApplyDialog({ run, reapply = false, onClose }: { run: MasterImportRun; 
       onClose();
     },
     onError: (e) => {
-      if (e.code === 'invalid_transition' && e.problem.needs === 'accept_locked_sites') setLockedAsk({ count: Number(e.problem.count ?? 0), sites: Array.isArray(e.problem.locked_sites) ? (e.problem.locked_sites as string[]) : [] });
+      const pr = e.problem as unknown as Record<string, unknown>;
+      if (e.code === 'invalid_transition' && pr.needs === 'accept_locked_sites') setLockedAsk({ count: Number(pr.count ?? 0), sites: Array.isArray(pr.locked_sites) ? (pr.locked_sites as string[]) : [] });
       setAlreadyApplied(e.code === 'invalid_transition' && e.problem.already_applied === true);
       setErr(e.problem.detail ?? registerErrorMessage(t, e));
     },

@@ -8,7 +8,7 @@ import { server } from '@/mocks/server';
 import { renderApp, signIn } from '@/test/utils';
 import { ReconciliationPage } from './Reconciliation';
 
-/** Upload policy ask_authorized_uploader (migration 2773): the first apply answers 409 with the locked sites; the confirm panel is ticked and the apply is re-sent with accept_locked_sites. */
+/** Upload policy ask_authorized_uploader (migration 6050): the first apply answers 409 with the locked sites; the confirm panel is ticked and the apply is re-sent with accept_locked_sites. */
 type Run = Record<string, unknown> & { id: string; version: number };
 describe('Master import apply under the policy Ask an authorized uploader', () => {
   it('shows the locked sites, then re-sends the apply with accept_locked_sites', async () => {

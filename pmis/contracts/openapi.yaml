@@ -30970,10 +30970,10 @@ components:
               default: false
               description: '0.15.36 (owner decision 2026-11-17): apply again a file that another run already applied (same SHA-256). Only with `approve_directly` (422 otherwise). The open Master import batches of earlier historical loads and of this file are discarded first (status `discarded`, audited per batch, their unsent rows rejected and never applied); approved tasks stay approved and are never approved twice.'
         create_sites:
-        accept_locked_sites: { type: boolean, description: '2773: under the upload policy ask_authorized_uploader, the applier confirms that the sites of the file whose sequencing locks are on are opened (the unlock right of each region is checked by the database door, with a reason, a step-up and an audit row per site). Without it the apply answers 409 invalid_transition with needs=accept_locked_sites and the locked site codes; a caller without the unlock right gets 403.' }
           type: boolean
           default: false
           description: '0.15.73 (owner request 2026-11-25): first create the sites of the file that are not in GSDN Workspace (the New sites validation, defaults, applicability, workflow version and audit), then enter their task columns and register sheets. A System Admin, or a person who holds both L1 and L2 of the Matrix row `site_creation` (403 `action_forbidden` otherwise); a step-up. Independent of `historical_load`. An existing Site ID is never touched (skipped with the reason).'
+        accept_locked_sites: { type: boolean, description: '6050: under the upload policy ask_authorized_uploader, the applier confirms that the sites of the file whose sequencing locks are on are opened (the unlock right of each region is checked by the database door, with a reason, a step-up and an audit row per site). Without it the apply answers 409 invalid_transition with needs=accept_locked_sites and the locked site codes; a caller without the unlock right gets 403.' }
     MasterImportDiffResolve:
       type: object
       required: [resolution]

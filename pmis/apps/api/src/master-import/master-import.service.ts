@@ -51,7 +51,7 @@ const applyBody = z.object({
   // 0155 (owner request 2026-11-25, Q350): create the sites of the file that are not in GSDN Workspace first (a System Admin, or the holder of both L1 and L2 of
   // the Matrix row site_creation), then enter their task dates and register rows
   create_sites: z.boolean().optional(),
-  // 2773 (upload policy ask_authorized_uploader): the applier confirms that the locked sites of the file are opened; without it the apply answers 409 and lists them
+  // 6050 (upload policy ask_authorized_uploader): the applier confirms that the locked sites of the file are opened; without it the apply answers 409 and lists them
   accept_locked_sites: z.boolean().optional(),
 }).strict().superRefine((b, ctx) => {
   if (b.historical_load?.approve_directly && b.mode !== 'submit') {
@@ -96,7 +96,7 @@ export class MasterImportService {
     private readonly locks: SiteLocksService,
   ) {}
 
-  /** The upload policy in force (imports.upload_policy, migrations 0492 and 1410): enforce, accept_incomplete, valid_rows_only or ask_authorized_uploader (2773); anything else reads as enforce. */
+  /** The upload policy in force (imports.upload_policy, migrations 0492 and 1410): enforce, accept_incomplete, valid_rows_only or ask_authorized_uploader (6050); anything else reads as enforce. */
   private async uploadPolicy(): Promise<'enforce' | 'accept_incomplete' | 'valid_rows_only' | 'ask_authorized_uploader'> {
     const r = await this.db.tx.$queryRaw<{ p: string }[]>(Prisma.sql`SELECT imports_upload_policy_json() ->> 'policy' AS p`);
     const p = r[0]?.p;
@@ -417,7 +417,7 @@ export class MasterImportService {
     if (!body.historical_load && (await this.uploadPolicy()) === 'accept_incomplete') {
       await this.locks.openRunSites(auth, id, `Upload policy accept incomplete, Master import run ${id}: ${body.reason}`.slice(0, 2000));
     }
-    // 2773: the upload policy ask_authorized_uploader. The apply does not open locked sites by itself and does not refuse the file: it asks. Without
+    // 6050: the upload policy ask_authorized_uploader. The apply does not open locked sites by itself and does not refuse the file: it asks. Without
     // accept_locked_sites it answers 409 (extra.needs = accept_locked_sites) with the locked sites of the file; with it, the sites are opened through the same
     // door as accept_incomplete (the unlock right of each region, the reason, the step-up, an audit row per site). A caller without the unlock right gets 403 from
     // that door and is told to ask an authorized uploader. No new right, role or key.
