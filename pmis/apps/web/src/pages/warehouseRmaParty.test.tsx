@@ -15,12 +15,12 @@ describe('Supplier return with a supplier party', () => {
     await screen.findByTestId('wh-rma-empty');
     await u.click(screen.getByTestId('wh-rma-new'));
     const dlg = await screen.findByTestId('wh-rma-dialog');
-    const sel = within(dlg).getByTestId('wh-rma-item');
-    await waitFor(() => expect(within(sel).getByRole('option', { name: /ANT-900/ })).toBeInTheDocument());
-    await u.selectOptions(sel, within(sel).getByRole('option', { name: /ANT-900/ }));
+    await u.click(within(dlg).getByTestId('wh-rma-item'));
+    await u.click(await screen.findByRole('option', { name: /ANT-900/ }));
     await waitFor(() => expect(within(dlg).getByTestId('wh-rma-qty')).toHaveValue(3));
     const party = await within(dlg).findByTestId('wh-rma-party');
-    await u.selectOptions(party, 'Delta Cables');
+    await u.click(party);
+    await u.click(await screen.findByRole('option', { name: 'Delta Cables' }));
     expect(within(dlg).getByTestId('wh-rma-supplier')).toHaveValue('Delta Cables');
     await u.type(within(dlg).getByRole('textbox', { name: /reason|السبب/i }), 'Faulty on arrival');
     await u.click(within(dlg).getByRole('button', { name: /save|confirm|submit|ok|حفظ|تأكيد/i }));

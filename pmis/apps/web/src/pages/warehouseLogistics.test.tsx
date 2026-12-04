@@ -16,8 +16,8 @@ describe('Warehouse logistics depth', () => {
     const u = userEvent.setup();
     await u.click(await screen.findByTestId('wh-tab-reorder'));
     await screen.findByTestId('wh-rl-empty');
-    const add = screen.getByTestId('wh-rl-add');
-    await u.selectOptions(add, within(add).getByRole('option', { name: 'ANT-900' }));
+    await u.click(screen.getByTestId('wh-rl-add'));
+    await u.click(await screen.findByRole('option', { name: /ANT-900/ }));
     const dlg = await screen.findByTestId('wh-rl-dialog');
     await u.type(within(dlg).getByTestId('wh-rl-level'), '50');
     await fill(u, dlg, 'Keep a buffer');
@@ -32,9 +32,8 @@ describe('Warehouse logistics depth', () => {
     await screen.findByTestId('wh-rma-empty');
     await u.click(screen.getByTestId('wh-rma-new'));
     const dlg = await screen.findByTestId('wh-rma-dialog');
-    const sel = within(dlg).getByTestId('wh-rma-item');
-    await waitFor(() => expect(within(sel).getByRole('option', { name: /ANT-900/ })).toBeInTheDocument());
-    await u.selectOptions(sel, within(sel).getByRole('option', { name: /ANT-900/ }));
+    await u.click(within(dlg).getByTestId('wh-rma-item'));
+    await u.click(await screen.findByRole('option', { name: /ANT-900/ }));
     await u.type(within(dlg).getByTestId('wh-rma-qty'), '1');
     await u.type(within(dlg).getByTestId('wh-rma-supplier'), 'Vendor A');
     await fill(u, dlg, 'Faulty on arrival');
