@@ -294,6 +294,7 @@ export type DispatchNeedStatus = S['DispatchNeedStatus'];
 export type RegionVendor = S['RegionVendor'];
 export type WarehouseConfigGaps = S['WarehouseConfigGaps'];
 export type NumberSequence = S['NumberSequence'];
+export type NumberingModule = S['NumberingModule'];
 export type AsBuiltItem = S['AsBuiltItem'];
 export type AlertRule = S['AlertRule'];
 export type AlertRuleInput = S['AlertRuleInput'];
@@ -308,3 +309,4 @@ export type ApiToken = S['ApiToken'];
 
 export type SiteStageTimes = S['SiteStageTimes'];
 export type StageTimesReport = S['StageTimesReport'];
+export type SiteCompare = S['SiteCompare'];

@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { AccessService } from "../access/access.service";
+import { StepUpService } from "../auth/step-up.service";
 import type { AuthContext } from "../auth/auth.types";
 import { decodeCursor, encodeCursor, parseLimit } from "../common/cursor";
 import { mapDbError } from "../common/db-errors";
@@ -20,6 +21,10 @@ const RECORD_TYPES = [
   "pl",
   "open",
   "adj",
+  "sup_dn",
+  "site",
+  "record",
+  "transmittal",
 ] as const;
 const FORM_KINDS = ["dn", "rn", "pac", "fac", "snag_list"] as const;
 const seqFields = {
@@ -57,6 +62,7 @@ const seqPatch = z
     message: "Change at least one field.",
     path: [],
   });
+const seqModulePut = z.object({ enabled: z.boolean(), reason }).strict();
 const vendorPut = z
   .object({ wl_vendor: z.enum(["Cambium", "Intracom"]).nullable(), reason })
   .strict();
@@ -72,7 +78,9 @@ const rmaCreate = z
   .object({
     item_id: uuidSchema,
     qty: z.number().gt(0).max(999_999_999),
-    supplier: z.string().trim().min(1).max(200),
+    // 1517: the supplier text may be left empty when a supplier party is chosen (it is then filled from the party name)
+    supplier: z.string().trim().max(200).optional(),
+    supplier_party_id: uuidSchema.nullable().optional(),
     reason,
     movement_id: uuidSchema.nullable().optional(),
     sent_on: z
@@ -80,7 +88,8 @@ const rmaCreate = z
       .regex(/^\d{4}-\d{2}-\d{2}$/)
       .optional(),
   })
-  .strict();
+  .strict()
+  .refine((v) => (v.supplier ?? "") !== "" || !!v.supplier_party_id, { path: ["supplier"], message: "The supplier is required." });
 const rmaStatus = z
   .object({
     status: z.enum(["replaced", "credited", "rejected", "closed"]),
@@ -103,6 +112,7 @@ export class WarehouseConfigService {
   constructor(
     private readonly db: DbService,
     private readonly access: AccessService,
+    private readonly stepUp: StepUpService,
   ) {}
 
   private async call<T>(sql: Prisma.Sql): Promise<T> {
@@ -163,6 +173,25 @@ export class WarehouseConfigService {
     const { reason: why, ...patch } = b;
     return this.call(
       Prisma.sql`SELECT admin_save_doc_sequence(${key}::text, false, ${JSON.stringify(patch)}::jsonb, ${why}::text, ${version}::int) AS r`,
+    );
+  }
+
+  // ------------------------------------------------- numbering module (ENG-20, 2920)
+  /** The unified numbering switch: off by default; while off nothing changes anywhere. */
+  async getNumberingModule(auth: AuthContext): Promise<Record<string, unknown>> {
+    await this.requireSettingsView(auth);
+    return this.call(Prisma.sql`SELECT numbering_module_json() AS r`);
+  }
+
+  /** System Admin only (the database door checks again), a reason, a step-up and If-Match; the database audits. */
+  async setNumberingModule(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(seqModulePut, raw);
+    const a = await this.db.tx.$queryRaw<{ ok: boolean }[]>`SELECT coalesce(app_actor_is_system_admin(), false) AS ok`;
+    if (!a[0]?.ok) throw new ProblemException(403, "action_forbidden", { detail: "Only a System Admin changes the numbering module." });
+    const version = parseIfMatch(ifMatch);
+    await this.stepUp.require(auth);
+    return this.call(
+      Prisma.sql`SELECT admin_set_numbering_module(${b.enabled}::boolean, ${b.reason}::text, ${version}::int) AS r`,
     );
   }
 
@@ -237,7 +266,7 @@ export class WarehouseConfigService {
         { path: "/status", code: "invalid", message: "sent, replaced, credited, rejected or closed." },
       ]);
     const rows = await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
-      SELECT r.id::text AS id, r.rma_no, r.item_id::text AS item_id, i.item_code, i.name AS item_name, r.qty::float8 AS qty, r.supplier, r.status, r.reason,
+      SELECT r.id::text AS id, r.rma_no, r.item_id::text AS item_id, i.item_code, i.name AS item_name, r.qty::float8 AS qty, r.supplier, r.supplier_party_id::text AS supplier_party_id, r.status, r.reason,
         r.movement_id::text AS movement_id, r.sent_on::text AS sent_on, r.resolved_on::text AS resolved_on, r.resolution_note, r.version, r.created_at
       FROM wh_rma r JOIN warehouse_items i ON i.id = r.item_id
       ${status ? Prisma.sql`WHERE r.status = ${status}` : Prisma.empty}
@@ -245,11 +274,40 @@ export class WarehouseConfigService {
     return { items: rows };
   }
 
+  /** 1517 (WH-11): the active supplier parties for the picker of the RMA form. */
+  async rmaSuppliers(auth: AuthContext): Promise<{ items: { id: string; name: string }[] }> {
+    await this.access.requireModuleView(auth, "warehouse");
+    const rows = await this.db.tx.$queryRaw<{ id: string; name: string }[]>(
+      Prisma.sql`SELECT id::text AS id, name FROM external_parties WHERE type = 'supplier' AND is_active ORDER BY name LIMIT 500`,
+    );
+    return { items: rows };
+  }
+
+  /**
+   * 1517 (WH-11): the draft of a supplier return from the latest "returned to supplier" quarantine exit of the item (the movement and the quantity of its
+   * line) and the supplier of the latest earlier return of that item. Only a suggestion the form fills; nothing is written.
+   */
+  async rmaPrefill(auth: AuthContext, q: Query): Promise<unknown> {
+    await this.access.requireRegions("warehouse", "view");
+    const item = oneParam(q, "item_id");
+    if (!item || !uuidSchema.safeParse(item).success)
+      throw problems.validation([{ path: "/item_id", code: "invalid", message: "item_id is a UUID." }]);
+    const ex = await this.db.tx.$queryRaw<{ movement_id: string; qty: number; at: string }[]>(Prisma.sql`
+      SELECT m.id::text AS movement_id, l.qty::float8 AS qty, m.created_at::text AS at
+      FROM wh_movements m JOIN wh_movement_lines l ON l.movement_id = m.id
+      WHERE m.kind = 'quarantine_exit' AND m.exit_kind = 'returned_to_supplier' AND l.item_id = ${item}::uuid AND m.status <> 'cancelled'
+        AND NOT EXISTS (SELECT 1 FROM wh_rma r WHERE r.movement_id = m.id)
+      ORDER BY m.created_at DESC LIMIT 1`);
+    const sup = await this.db.tx.$queryRaw<{ supplier: string; supplier_party_id: string | null }[]>(Prisma.sql`
+      SELECT r.supplier, r.supplier_party_id::text AS supplier_party_id FROM wh_rma r WHERE r.item_id = ${item}::uuid ORDER BY r.created_at DESC LIMIT 1`);
+    return { movement: ex[0] ?? null, supplier: sup[0]?.supplier ?? null, supplier_party_id: sup[0]?.supplier_party_id ?? null };
+  }
+
   async createRma(auth: AuthContext, raw: unknown): Promise<unknown> {
     await this.access.requireRegions("warehouse", "view");
     const b = parse(rmaCreate, raw);
     return this.call(
-      Prisma.sql`SELECT wh_rma_create(${b.item_id}::uuid, ${b.qty}::numeric, ${b.supplier}::text, ${b.reason}::text, ${b.movement_id ?? null}::uuid, ${b.sent_on ?? null}::date) AS r`,
+      Prisma.sql`SELECT wh_rma_create(${b.item_id}::uuid, ${b.qty}::numeric, ${b.supplier ?? ''}::text, ${b.reason}::text, ${b.movement_id ?? null}::uuid, ${b.sent_on ?? null}::date, ${b.supplier_party_id ?? null}::uuid) AS r`,
     );
   }
 

@@ -18,6 +18,7 @@ import { Auth } from "../auth/decorators";
 import { etagHeader } from "../common/etag";
 import { IdempotencyService } from "../common/idempotency.service";
 import { AsBuiltItemsService } from "./as-built-items.service";
+import { MaterialsFlowService } from "./materials-flow.service";
 import { WarehouseConfigService } from "./warehouse-config.service";
 import { WarehouseService } from "./warehouse.service";
 
@@ -27,8 +28,15 @@ export class WarehouseController {
   constructor(
     private readonly wh: WarehouseService,
     private readonly cfg: WarehouseConfigService,
+    private readonly flow: MaterialsFlowService,
     private readonly idem: IdempotencyService,
   ) {}
+
+  /** FINAL-H4: BOQ, received, issued, returned and installed per item with the differences, derived and read only. */
+  @Get("materials-flow")
+  materialsFlow() {
+    return this.flow.flow();
+  }
 
   // Migration 0053 (P7): the TE dispatch of each site (D6), the region WL vendors (D58) and the owner data still missing (Q107).
   @Get("dispatch-status")
@@ -76,6 +84,16 @@ export class WarehouseController {
   @Get("rma")
   rmaList(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
     return this.cfg.listRma(auth, q);
+  }
+
+  @Get("rma/suppliers")
+  rmaSuppliers(@Auth() auth: AuthContext) {
+    return this.cfg.rmaSuppliers(auth);
+  }
+
+  @Get("rma/prefill")
+  rmaPrefill(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.cfg.rmaPrefill(auth, q);
   }
 
   @Post("rma")
@@ -314,6 +332,24 @@ export class AsBuiltItemsController {
 @Controller("number-sequences")
 export class NumberSequencesController {
   constructor(private readonly cfg: WarehouseConfigService) {}
+
+  /** ENG-20 (2920): the unified numbering switch, off by default; System Admin only, a reason, a step-up and If-Match. */
+  @Get("module")
+  getModule(@Auth() auth: AuthContext) {
+    return this.cfg.getNumberingModule(auth);
+  }
+
+  @Put("module")
+  async setModule(
+    @Auth() auth: AuthContext,
+    @Headers("if-match") ifMatch: string | undefined,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const r = await this.cfg.setNumberingModule(auth, ifMatch, body);
+    res.setHeader("ETag", etagHeader(r.version as number));
+    return r;
+  }
 
   @Get()
   list(@Auth() auth: AuthContext) {

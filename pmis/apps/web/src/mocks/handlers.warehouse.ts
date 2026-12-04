@@ -11,10 +11,13 @@ const B = API_BASE;
 const W = () => db().wh;
 const tag = (v: number) => ({ headers: { ETag: `"${v}"` } });
 const SEQ_EDITS = new Map<string, Record<string, unknown>>();
+// ENG-20 (0.15.2920): the unified numbering switch, off by default (in memory, reset with the module).
+let SEQ_MODULE = { enabled: false, version: 0, updated_at: null as string | null, updated_by: null as string | null };
 const LIMITS = new Map<string, { level: number; qty: number | null; n: number }>();
 // 0.15.851 (N-101): the gate log and the demand of the plan (in memory, reset with the module).
 const GATE_LOG: { id: string; movement_id: string; direction: 'in' | 'out'; site_id: string; region_id: number; vehicle: string | null; driver: string | null; note: string | null; passed_at: string; record_type: string; doc_no: string | null; site_code: string | null }[] = [];
-const RMAS: { id: string; rma_no: string; item_id: string; item_code: string; item_name: string; qty: number; supplier: string; status: string; reason: string; movement_id: null; sent_on: string; resolved_on: null; resolution_note: null; version: number; created_at: string }[] = [];
+const RMA_SUPPLIERS = [{ id: '00000000-0000-4000-8000-0000000000a1', name: 'Acme Telecom Supply' }, { id: '00000000-0000-4000-8000-0000000000a2', name: 'Delta Cables' }];
+const RMAS: { id: string; rma_no: string; item_id: string; item_code: string; item_name: string; qty: number; supplier: string; supplier_party_id: string | null; status: string; reason: string; movement_id: string | null; sent_on: string; resolved_on: null; resolution_note: null; version: number; created_at: string }[] = [];
 const VENDORS = new Map<number, { v: string | null; n: number }>();
 const admin = () => viewer()?.key === 'pm';
 const has = (q: string, ...s: (string | null | undefined)[]) => !q || s.join(' ').toLowerCase().includes(q.toLowerCase());
@@ -165,6 +168,13 @@ export const warehouseHandlers = [
     return page(W().stock.filter((s) => has(q, s.item_code, s.item_name)));
   }),
   // Contract 0.12.1 (P7): the TE dispatch (D6) and the owner data still missing (Q107).
+  http.get(`${B}/warehouse/materials-flow`, () => HttpResponse.json({
+    orders_included: true, installed_included: true, items: 2, flagged: 1, truncated: false,
+    rows: [
+      { item_id: 'i-1', item_code: 'CBL-01', name: 'Fiber cable 24F', name_ar: null, unit: 'm', boq: 1000, ordered: 1000, received: 1200, issued: 1100, returned: 50, installed: 900, on_hand_site: 1050, flags: ['received_over_boq', 'not_installed'] },
+      { item_id: 'i-2', item_code: 'ODF-02', name: 'ODF 24 port', name_ar: null, unit: 'pc', boq: 10, ordered: 10, received: 10, issued: 8, returned: 0, installed: 8, on_hand_site: 8, flags: [] },
+    ],
+  })),
   http.get(`${B}/warehouse/dispatch-status`, ({ request }) => {
     const g = guard(); if (g) return g;
     const st = new URL(request.url).searchParams.get('need_status');
@@ -224,12 +234,22 @@ export const warehouseHandlers = [
     const st = new URL(request.url).searchParams.get('status');
     return HttpResponse.json({ items: RMAS.filter((r) => !st || r.status === st) });
   }),
+  http.get(`${B}/warehouse/rma/suppliers`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: RMA_SUPPLIERS }); }),
+  http.get(`${B}/warehouse/rma/prefill`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const item = new URL(request.url).searchParams.get('item_id');
+    const last = RMAS.find((r) => r.item_id === item);
+    return HttpResponse.json({ movement: item ? { movement_id: '00000000-0000-4000-8000-0000000000b1', qty: 3, at: '2026-11-26T09:00:00Z' } : null, supplier: last?.supplier ?? null, supplier_party_id: last?.supplier_party_id ?? null });
+  }),
   http.post(`${B}/warehouse/rma`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    const b = (await request.json()) as { item_id: string; qty: number; supplier: string; reason: string };
+    const b = (await request.json()) as { item_id: string; qty: number; supplier?: string; reason: string; supplier_party_id?: string | null; movement_id?: string | null };
+    const party = b.supplier_party_id ? RMA_SUPPLIERS.find((x) => x.id === b.supplier_party_id) : undefined;
+    if (b.supplier_party_id && !party) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/supplier_party_id', code: 'unknown_supplier' }] });
+    const sup = (b.supplier ?? '').trim() || party?.name || '';
     const it = W().items.find((x) => x.id === b.item_id);
-    if (!it || !(b.qty > 0) || !b.supplier?.trim() || (b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/item_id', code: 'invalid' }] });
-    const r = { id: `00000000-0000-4000-8000-${String(RMAS.length + 1).padStart(12, '0')}`, rma_no: `RMA-${String(RMAS.length + 1).padStart(5, '0')}`, item_id: it.id, item_code: it.code, item_name: it.name_en, qty: b.qty, supplier: b.supplier.trim(), status: 'sent', reason: b.reason, movement_id: null, sent_on: '2026-11-27', resolved_on: null, resolution_note: null, version: 1, created_at: '2026-11-27T10:00:00Z' } as (typeof RMAS)[number];
+    if (!it || !(b.qty > 0) || !sup || (b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/item_id', code: 'invalid' }] });
+    const r = { id: `00000000-0000-4000-8000-${String(RMAS.length + 1).padStart(12, '0')}`, rma_no: `RMA-${String(RMAS.length + 1).padStart(5, '0')}`, item_id: it.id, item_code: it.code, item_name: it.name_en, qty: b.qty, supplier: sup, supplier_party_id: party?.id ?? null, status: 'sent', reason: b.reason, movement_id: b.movement_id ?? null, sent_on: '2026-11-27', resolved_on: null, resolution_note: null, version: 1, created_at: '2026-11-27T10:00:00Z' } as (typeof RMAS)[number];
     RMAS.unshift(r);
     return HttpResponse.json(r, { status: 201 });
   }),
@@ -249,6 +269,19 @@ export const warehouseHandlers = [
       ({ key, record_type, form_kind, region_id, region_code: region_id ? 'TR' : null, pattern, reset: 'yearly', next_value: 1, next_preview: pattern.replace('{REGION}', 'TR').replace('{YYYY}', '2026').replace('{SEQ:4}', '0001'), last_issued: null, last_issued_at: null, is_active: true, version: 1, updated_at: '2026-11-04T08:00:00Z' });
     const base = [seq('DN-CW-TR', 'cw_dn', 'dn', 1, 'DN-CW-{REGION}-{YYYY}-{SEQ:4}'), seq('RN-CW-TR', 'cw_rn', 'rn', 1, 'RN-CW-{REGION}-{YYYY}-{SEQ:4}'), seq('PL-WH', 'pl', null, null, 'PL-WH-{YYYY}-{SEQ:4}')];
     return HttpResponse.json({ items: base.map((s) => ({ ...s, ...(SEQ_EDITS.get(s.key) ?? {}) })) });
+  }),
+  http.get(`${B}/number-sequences/module`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json(SEQ_MODULE);
+  }),
+  http.put(`${B}/number-sequences/module`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!admin()) return problem(403, 'forbidden', 'Not allowed');
+    const b = (await request.json()) as Record<string, unknown>;
+    if (typeof b.reason !== 'string' || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required' }] });
+    if (typeof b.enabled !== 'boolean') return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/enabled', code: 'invalid' }] });
+    SEQ_MODULE = { ...SEQ_MODULE, enabled: b.enabled, version: SEQ_MODULE.version + 1, updated_at: new Date().toISOString() };
+    return HttpResponse.json(SEQ_MODULE);
   }),
   http.patch(`${B}/number-sequences/:key`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
