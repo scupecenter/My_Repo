@@ -392,7 +392,7 @@ export class SitesService {
     if (milestone !== undefined && !/^[A-Za-z0-9_-]{1,40}$/.test(milestone)) {
       throw problems.validation([{ path: '/milestone_reached', code: 'invalid', message: 'milestone_reached is a milestone (stage) code such as MS6.' }]);
     }
-    const regionIds = this.intList(q, 'region_id', 1, 7);
+    const regionIds = this.intList(q, 'region_id', 1, 99);
     const region = regionIds.length === 1 ? regionIds[0]! : null;
     const r = await this.db.tx.$queryRaw<{ ids: string[] | null }[]>(Prisma.sql`
       SELECT dash_drill_sites(${ref ?? null}::date, ${region}::int, ${oneParam(q, 'cluster_code') ?? null}::text, ${oneParam(q, 'scenario') ?? null}::text,
@@ -416,7 +416,7 @@ export class SitesService {
     const coords = oneParam(q, 'coordinates');
     const locks = oneParam(q, 'workflow_locks');
     const gaps = oneParam(q, 'data_gaps');
-    const regionIds = this.intList(q, 'region_id', 1, 7);
+    const regionIds = this.intList(q, 'region_id', 1, 99);
     if (scenario !== undefined && !SCENARIOS.includes(scenario)) throw problems.validation([{ path: '/scenario', code: 'invalid', message: 'Unknown delivery scenario.' }]);
     if (status !== undefined && !STATUSES.includes(status)) throw problems.validation([{ path: '/overall_status', code: 'invalid', message: 'Unknown overall status.' }]);
     if (coords !== undefined && coords !== 'missing' && coords !== 'valid') throw problems.validation([{ path: '/coordinates', code: 'invalid', message: 'coordinates is missing or valid.' }]);
@@ -565,6 +565,8 @@ export class SitesService {
     const regions = await this.access.requireRegions('sites', 'view');
     const site = await this.siteRow(regions, id);
     if (!site) throw problems.notFound('The site does not exist or is not visible to you.');
+    // N-092 (0899): a served site record is a 'site' who-viewed row when that type is on.
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT log_record_view('site'::text, ${String(site.id)}::text, ${String(site.id)}::uuid, ${site.region_id ?? null}::int)`);
     const [item] = await this.listItems([site], undefined, undefined);
     if (!item) throw problems.notFound();
 
