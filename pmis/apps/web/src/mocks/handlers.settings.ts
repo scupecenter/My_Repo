@@ -1877,26 +1877,41 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     dtState = { ...dtState, stale_days: b.stale_days as number, due_soon_days: b.due_soon_days as number, version: dtState.version + 1, updated_at: new Date().toISOString() };
     return HttpResponse.json({ ...dtState, ranges: DT_RANGES }, tag(dtState.version));
-  }),
   // ------------------------------------------------------------------ files and exports limits (contract 0.15.2771)
   http.get(`${B}/settings/file-limits`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ...flState, ranges: FL_RANGES, environment: flEnv }, tag(flState.version)); }),
   http.put(`${B}/settings/file-limits`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
     const p = ver(request, flState.version); if (p) return p;
+    const b = (await request.json()) as Record<string, unknown> & { reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     for (const [k, r] of Object.entries(FL_RANGES)) { const v = b[k]; if (!Number.isInteger(v) || (v as number) < r.min || (v as number) > r.max) errs.push({ path: `/${k}`, code: 'invalid' }); }
+    if (errs.length) return fields(...errs);
     flState = { ...flState, company_file_max_mb: b.company_file_max_mb as number, media_export_max_items: b.media_export_max_items as number, presence_minutes: b.presence_minutes as number, finance_scan_max_rows: b.finance_scan_max_rows as number, version: flState.version + 1, updated_at: new Date().toISOString() };
     return HttpResponse.json({ ...flState, ranges: FL_RANGES, environment: flEnv }, tag(flState.version));
   }),
   // ------------------------------------------------------------------ schedules (contract 0.15.2772)
   http.get(`${B}/settings/schedules`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(scOut(), tag(scState.version)); }),
   http.put(`${B}/settings/schedules`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
     const p = ver(request, scState.version); if (p) return p;
+    const b = (await request.json()) as Record<string, unknown> & { reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     for (const k of Object.keys(SC_DEFAULTS)) { const v = b[k]; if (!Number.isInteger(v) || (v as number) < 0 || (v as number) > 23) errs.push({ path: `/${k}`, code: 'invalid' }); }
+    if (errs.length) return fields(...errs);
     scState = { ...scState, daily: b.daily as number, storage_purge: b.storage_purge as number, malware_rescan: b.malware_rescan as number, integrity: b.integrity as number, version: scState.version + 1, updated_at: new Date().toISOString() };
     return HttpResponse.json(scOut(), tag(scState.version));
   }),
   http.post(`${B}/settings/schedules/run-now`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
     const b = (await request.json()) as { code?: string; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (!b.code || !SC_RUN.includes(b.code)) errs.push({ path: '/code', code: 'invalid' });
+    if (errs.length) return fields(...errs);
     return HttpResponse.json({ job: b.code, started: true }, { status: 202 });
   }),
   http.get(`${B}/settings/ops-limits`, () => { const g = guard(); if (g) return g; const j = opsView(); return HttpResponse.json(j, tag(j.version)); }),
