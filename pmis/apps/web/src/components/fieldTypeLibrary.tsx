@@ -120,6 +120,14 @@ const TEXT_INPUT = (p: InputProps) => {
         <ScanButton testId={`${id}-scan`} onScan={(v) => onChange(v)} />
       </div>
     );
+    if (field.scan && !ro) {
+      return (
+        <div className="flex items-center gap-2">
+          <input className="input flex-1" dir="ltr" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common} />
+          <ScanButton testId={`${id}-scan`} onScan={(v) => onChange(v)} />
+        </div>
+      );
+    }
     return <input className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common} />;
   };
 
