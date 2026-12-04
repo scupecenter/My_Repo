@@ -144,7 +144,8 @@ describe('Settings, alert rules', () => {
     await u.click(await screen.findByTestId('ar-new'));
     await u.selectOptions(screen.getByTestId('ar-kind'), 'link_empty');
     expect(screen.getByTestId('ar-min-rows')).toHaveValue(1);
-    await u.selectOptions(screen.getByTestId('ar-register'), 'issues');
+    await u.click(screen.getByTestId('ar-register'));
+    await u.click(await screen.findByTestId('ar-register-opt-issues'));
     expect(screen.getByTestId('ar-field-code')).toBeInTheDocument();
   });
 
@@ -155,7 +156,8 @@ describe('Settings, alert rules', () => {
     await u.click(await screen.findByTestId('ar-new'));
     await u.selectOptions(screen.getByTestId('ar-kind'), 'link_conflict');
     expect(screen.getByTestId('ar-min-rows')).toHaveValue(1);
-    await u.selectOptions(screen.getByTestId('ar-register'), 'issues');
+    await u.click(screen.getByTestId('ar-register'));
+    await u.click(await screen.findByTestId('ar-register-opt-issues'));
     expect(screen.getByTestId('ar-field-code')).toBeInTheDocument();
   });
 
