@@ -200,7 +200,6 @@ export const warehouseHandlers = [
   http.post(`${B}/warehouse/movements`, async ({ request }) => {
     const g = guard(); if (g) return g;
     if (!admin()) return problem(403, 'forbidden', 'Not allowed');
-    const b = (await request.json()) as { record_type?: string; doc_no?: string; lines?: { item_id: string; qty: number; unit_cost?: number | null; serials?: string[] }[] };
     const b = (await request.json()) as { record_type?: string; doc_no?: string; procurement_order_id?: string; lines?: { item_id: string; qty: number; unit_cost?: number | null; serials?: string[] }[] };
     if (!['pl', 'open'].includes(b.record_type ?? '')) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/record_type', code: 'not_in_list' }] });
     const lines = b.lines ?? [];
