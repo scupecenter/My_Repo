@@ -7,7 +7,7 @@ const goal = z
     name_en: z.string().trim().min(1).max(120),
     name_ar: z.string().trim().max(120).nullable().optional(),
     metric: z.string().min(1).max(60),
-    region_id: z.number().int().min(1).max(7).nullable().optional(),
+    region_id: z.number().int().min(1).max(99).nullable().optional(),
     period: z.enum(["month", "quarter", "year"]),
     target: z.number().int().min(1).max(100000),
     active: z.boolean().optional(),
