@@ -306,3 +306,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 
 - 2026-12-03 (ci: API and Web job timeout 60 minutes (s13n)): CI config only: timeout-minutes raised from 45 to 60 on the API and Web jobs in .github/workflows/ci.yml (the s13n row).
 - 2026-12-04 (test-only fix, no migration): `field-trips.test.ts` plan-row dots test used a fixed trip window 2026-12-01..03; once the clock passed it, the waiting dots read red instead of yellow and every API job went red (seen on #1805, #2170, #2171 at ~00:23 EET). The shared helper now books 2027-12-01..03; the intentional past-window red test keeps its own 2026-11 dates. No behaviour change.
+- 2026-11-29 (R2-12 public report link, migration 1022): switch OFF by default in Settings > Data > Reports; expiring read-only link to a saved snapshot, no sign-in. Spec `docs/plans/2026-11-29-report-public-share.md`.

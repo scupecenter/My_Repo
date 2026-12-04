@@ -4,6 +4,7 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.614 (2026-11-29): Report Center, R2-12, an expiring read-only link to a saved report, behind a switch that is OFF (migration 1022, db/sql 1022). Additive. `GET/PUT /settings/reports/public-share` (`getReportsPublicShare`, `setReportsPublicShare`, ETag, If-Match, a reason, `days` 1 to 14; System Admin or an all-regions Settings delegate; audited `reports_public_share_update`). `POST /reports/{key}/share` (`shareReport`), `GET /reports/shares`, `DELETE /reports/shares/{id}`, and the public `GET /public/reports/{token}` (`openReportShare`): the saved figures of one run as an HTML page, no sign-in, never live data. The secret is random and stored only as a hash; the same 404 for a wrong, revoked or expired link and for a switch that is OFF; no cache, no referrer, no search engine, no script. The export lock applies to making a link. No permission, grant or rule is changed.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
@@ -25304,6 +25305,114 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/{key}/share:
+    post:
+      tags: [reports]
+      operationId: shareReport
+      summary: Make an expiring read-only link to the saved figures of a run (0.15.614)
+      description: 0.15.614. Needs the switch in Settings > Data > Reports (OFF by default; 403 `action_forbidden` while OFF) and the e-mail format for the caller's role. Runs the report as the caller (grants, regions and row rules apply), saves the figures and returns the secret path once; only its hash is stored. The link lives the days set in Settings (1 to 14, default 3). A file-out action, so the export lock applies. At most 20 live links per person (422 `invalid_transition`).
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportRunInput'}
+      responses:
+        '201':
+          description: The link. `path` is relative to the API base; it is shown once.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportShareResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /reports/shares:
+    get:
+      tags: [reports]
+      operationId: listReportShares
+      summary: The caller's report links (0.15.614)
+      description: 0.15.614. The caller's own links of the last 60 days, newest first (a System Admin with Settings view sees all). Never the secret and never the figures.
+      responses:
+        '200':
+          description: The links.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportShareList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /reports/shares/{id}:
+    delete:
+      tags: [reports]
+      operationId: revokeReportShare
+      summary: Revoke a report link (0.15.614)
+      description: 0.15.614. Its maker, or a System Admin with Settings view. The link answers 404 from then on. Audited as report_share_revoke.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Revoked.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /public/reports/{token}:
+    get:
+      tags: [reports]
+      operationId: openReportShare
+      summary: Open a report link, no sign-in (0.15.614)
+      description: |
+        0.15.614. Public. Returns an HTML page with the saved figures of one run, read-only. The same 404 for a wrong secret, a revoked or expired link and a switch that is OFF. 429 above 30 per minute per address.
+        The response is never cached (`Cache-Control: no-store`), carries `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex, nofollow` and a Content-Security-Policy that allows no script and no outside load.
+      security: []
+      parameters:
+      - {name: token, in: path, required: true, schema: {type: string, minLength: 43, maxLength: 43}}
+      responses:
+        '200':
+          description: The saved report.
+          content:
+            text/html:
+              schema: {type: string}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /settings/reports/public-share:
+    get:
+      tags: [reports]
+      operationId: getReportsPublicShare
+      summary: The switch "public report links" (0.15.614)
+      description: 0.15.614. Any signed-in user reads it. OFF by default. `days` is the life of a new link. The response carries an ETag.
+      responses:
+        '200':
+          description: The switch.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportsPublicShare'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [reports]
+      operationId: setReportsPublicShare
+      summary: Switch public report links ON or OFF and set their life (0.15.614)
+      description: 0.15.614. System Admin or an all-regions delegate of settings edit. A reason of 3 or more characters, If-Match required, `days` 1 to 14. Audited as reports_public_share_update. Switching OFF closes every link at once.
+      parameters:
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, days, reason]
+              additionalProperties: false
+              properties:
+                enabled: {type: boolean}
+                days: {type: integer, minimum: 1, maximum: 14}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: The switch after the change.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportsPublicShare'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:
@@ -40234,3 +40343,104 @@ components:
               data_in: {type: object, additionalProperties: {type: array, items: {type: string}}}
               sort_order: {type: integer}
               is_active: {type: boolean}
+    ReportRunInput:
+      type: object
+      additionalProperties: false
+      properties:
+        region_id: {type: integer, minimum: 1, maximum: 99}
+        from: {type: string, format: date}
+        to: {type: string, format: date}
+        company_id: {type: string, format: uuid}
+        group_by: {type: string, enum: [state, region, record_type, site_code]}
+        canvas:
+          type: array
+          maxItems: 40
+          description: '0.15.612. The columns the report shows, in order, with a width. Applied last (after join, calculated columns and colours), so every format follows it.'
+          items:
+            type: object
+            required: [code]
+            additionalProperties: false
+            properties:
+              code: {type: string, pattern: '^[a-z][a-z0-9_]{0,39}$'}
+              width: {type: string, enum: [narrow, normal, wide], default: normal}
+        join:
+          type: object
+          description: '0.15.611. Join the report with a second register source: rows are matched in memory on one column of each side (equal text, ignoring case and spaces). Right columns are added as `r_<code>`. Both sides are read under the own access of the caller.'
+          required: [source, left, right]
+          additionalProperties: false
+          properties:
+            source: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$', description: 'A report key that reads a register (a source `src_<register>` or a ready report; not the ranking).'}
+            left: {type: string, pattern: '^[a-z][a-z0-9_]{0,39}$'}
+            right: {type: string, pattern: '^[a-z][a-z0-9_]{0,39}$'}
+            type: {type: string, enum: [inner, left], default: left}
+        calc:
+          type: array
+          maxItems: 5
+          description: '0.15.608. Calculated columns, added as `calc_1`.. after the report columns (kind number, with group and total figures). Operands are number columns of the report; an unknown operand is ignored; a divide by zero gives an empty cell.'
+          items:
+            type: object
+            required: [label_en, op, a, b]
+            additionalProperties: false
+            properties:
+              label_en: {type: string, minLength: 1, maxLength: 60}
+              label_ar: {type: string, maxLength: 60}
+              op: {type: string, enum: [add, sub, mul, div, pct]}
+              a: {type: string, pattern: '^[a-z][a-z0-9_]{0,39}$'}
+              b: {type: string, pattern: '^[a-z][a-z0-9_]{0,39}$'}
+        colours:
+          type: array
+          maxItems: 10
+          description: '0.15.608. Colour rules: a cell of `column` is painted red, amber or green when it meets the comparison; the first matching rule of a column wins. Listed in `ReportRun.cell_colours`.'
+          items:
+            type: object
+            required: [column, op, value, colour]
+            additionalProperties: false
+            properties:
+              column: {type: string, pattern: '^[a-z][a-z0-9_]{0,39}$'}
+              op: {type: string, enum: [gt, gte, lt, lte, eq]}
+              value: {type: number}
+              colour: {type: string, enum: [red, amber, green]}
+    ReportShareResult:
+      type: object
+      required: [id, expires_at, as_of, path]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        expires_at: {type: string, format: date-time}
+        as_of: {type: string, format: date-time}
+        path: {type: string, description: 'The secret path, relative to the API base. Shown once.'}
+    ReportShareList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, report_key, as_of, row_count, created_by, created_by_name, created_at, expires_at, open_count, state]
+            additionalProperties: false
+            properties:
+              id: {type: string, format: uuid}
+              report_key: {type: string}
+              as_of: {type: string, format: date-time}
+              row_count: {type: integer}
+              created_by: {type: string, format: uuid}
+              created_by_name: {type: string}
+              created_at: {type: string, format: date-time}
+              expires_at: {type: string, format: date-time}
+              revoked_at: {type: string, format: date-time, nullable: true}
+              open_count: {type: integer}
+              last_opened_at: {type: string, format: date-time, nullable: true}
+              state: {type: string, enum: [live, expired, revoked]}
+    ReportsPublicShare:
+      type: object
+      required: [enabled, days, version, can_edit]
+      additionalProperties: false
+      properties:
+        enabled: {type: boolean, description: 'OFF by default. No link can be made, and every link answers 404, while OFF.'}
+        days: {type: integer, minimum: 1, maximum: 14}
+        updated_at: {type: string, format: date-time, nullable: true}
+        updated_by: {type: string, format: uuid, nullable: true}
+        version: {type: integer}
+        can_edit: {type: boolean}
