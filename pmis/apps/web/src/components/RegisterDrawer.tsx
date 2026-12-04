@@ -80,6 +80,23 @@ function HlcPurchaseRequest({ record }: { record: RegisterRecord }) {
   );
 }
 
+/** Migration 6011 (K2b): a warehouse record that names a purchase order shows the order value beside the link, read only (derive rules; never stored). */
+function WarehousePoValue({ record }: { record: RegisterRecord }) {
+  const { t } = useTranslation();
+  const d = record.data as Record<string, string | undefined>;
+  if (!d.procurement_order_id) return null;
+  const dv = (record.derived ?? {}) as Record<string, string | number | null | undefined>;
+  const v = dv.procurement_po_value;
+  const cur = dv.procurement_po_currency;
+  return (
+    <section className="rounded-md bg-card2 p-3 text-sm" data-testid="reg-wh-po" aria-label={t('registers.wh_po_title')}>
+      <div className="mb-1 flex items-center gap-1 font-semibold"><Link2 size={14} />{t('registers.wh_po_title')}</div>
+      <Link className="font-semibold underline" data-testid="reg-wh-po-link" to={`/registers/procurement?record=${d.procurement_order_id}`}>{t('registers.wh_po_link')}</Link>
+      <p className="text-mute" data-testid="reg-wh-po-value">{v !== undefined && v !== null && v !== '' ? t('registers.wh_po_value', { value: String(v), currency: cur ?? '' }) : t('registers.wh_po_no_value')}</p>
+    </section>
+  );
+}
+
 /** Ordering issues that do not block (Q96): shown to everyone, meant for the reviewer. */
 function Warnings({ record, labelOf }: { record: RegisterRecord; labelOf: (code: string) => string }) {
   const { t } = useTranslation();
@@ -388,6 +405,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
           </p>
         )}
         {record && key === 'hlc' && <HlcPurchaseRequest record={record} />}
+        {record && key === 'warehouse' && <WarehousePoValue record={record} />}
         {record && key === 'hlc' && <HlcPurchaseRequests record={record} />}
         {record && <Warnings record={record} labelOf={labelOf} />}
         {record && triageState && (

@@ -166,6 +166,10 @@ export function toRecord(r: MockRecord): RegisterRecord {
     ...((r.register_key === 'gecol' || r.register_key === 'hlc') && r.site_index !== null
       ? (() => { const p = R().records.find((x) => x.register_key === 'procurement' && x.site_index === r.site_index && x.state === 'approved' && x.external_party && isCurrent(x)); return p?.external_party ? { procurement_contractor: p.external_party } : {}; })()
       : {}),
+    // 6011 (K2b): a warehouse record shows the value of its purchase order (derive rules; computed on read, never stored)
+    ...(r.register_key === 'warehouse' && r.data.procurement_order_id
+      ? (() => { const p = R().records.find((x) => x.id === r.data.procurement_order_id || x.entity_id === r.data.procurement_order_id); const v = p?.data?.po_value; return v ? { derived: { procurement_po_value: v, procurement_po_currency: p?.data?.po_currency ?? null } } : {}; })()
+      : {}),
   };
 }
 
