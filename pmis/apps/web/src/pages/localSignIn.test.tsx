@@ -578,6 +578,8 @@ describe('hybrid mode list', () => {
       'POST /snags/:id/submit',
       'POST /snags/:id/review',
       'POST /snags/:id/approve',
+      'GET /import-header-aliases',
+      'PUT /import-header-aliases',
       'POST /snags/:id/reject',
       'GET /sites/:id/applicability',
       'POST /sites/:id/applicability/apply',
@@ -1159,6 +1161,11 @@ describe('hybrid mode list', () => {
       'POST /companies/onboarding-bulk',
       'POST /companies/import',
       'GET /companies/:id/onboarding',
+      'GET /settings/file-limits',
+      'PUT /settings/file-limits',
+      'GET /settings/schedules',
+      'PUT /settings/schedules',
+      'POST /settings/schedules/run-now',
       'PUT /companies/:id/onboarding/:item',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
