@@ -60,6 +60,8 @@ export function SideTree({ testid, nodes, selected, onSelect, storageKey, toolba
   const [drawer, setDrawer] = useState(false);
   const [focus, setFocus] = useState(0);
   const listRef = useRef<HTMLUListElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const widthRef = useRef(width);
   const searching = !!q.trim();
   const shown = useMemo(() => (searching ? filterNodes(nodes, q.trim().toLowerCase()) : nodes), [nodes, q, searching]);
   // a search opens every branch on a matching path so the matches are visible
@@ -78,7 +80,9 @@ export function SideTree({ testid, nodes, selected, onSelect, storageKey, toolba
     else if (e.key === 'ArrowUp') { e.preventDefault(); jump(focus - 1); }
     else if (e.key === 'ArrowRight') { e.preventDefault(); const f = flat[focus]; if (f?.hasKids && !openSet.has(f.node.id)) toggleKids(f.node.id); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); const f = flat[focus]; if (f?.hasKids && openSet.has(f.node.id)) toggleKids(f.node.id); }
-    else if (e.key === 'Enter') { e.preventDefault(); const f = flat[focus]; if (f) pick(f.node.id === selected ? null : f.node.id); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (focus < 0) { pick(null); return; } const f = flat[focus]; if (f) pick(f.node.id === selected ? null : f.node.id); }
+    // typing a character opens the tree search (spec: "typing opens the tree search")
+    else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && e.key !== ' ') { e.preventDefault(); setQ((v) => v + e.key); setFocus(0); searchRef.current?.focus(); }
     else return;
   };
 
@@ -86,17 +90,17 @@ export function SideTree({ testid, nodes, selected, onSelect, storageKey, toolba
     <div className="flex h-full min-h-0 flex-col" onKeyDown={onKey}>
       <div className="relative p-2">
         <Search size={14} className="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-mute" aria-hidden />
-        <input className="input w-full ps-8" data-testid={`${testid}-search`} placeholder={t('tree.search_ph')} aria-label={t('tree.search_ph')}
+        <input ref={searchRef} className="input w-full ps-8" data-testid={`${testid}-search`} placeholder={t('tree.search_ph')} aria-label={t('tree.search_ph')}
           value={q} onChange={(e) => { setQ(e.target.value); setFocus(0); }}
           onKeyDown={(e) => { if (e.key === 'Enter' && flat[0]) { e.preventDefault(); pick(flat[0].node.id); } e.stopPropagation(); }} />
       </div>
       <ul ref={listRef} role="tree" aria-label={t('tree.title')} data-testid={`${testid}-tree`} className="min-h-0 flex-1 overflow-y-auto px-1 pb-2 text-sm">
         <li role="treeitem" aria-selected={selected === null} data-ix="-1" tabIndex={0}
           className={`cursor-pointer rounded px-2 py-1 font-semibold ${selected === null ? 'bg-openBg text-openInk' : 'hover:bg-hover'}`}
-          data-testid={`${testid}-all`} onClick={() => pick(null)}>{t('tree.all')}</li>
+          data-testid={`${testid}-all`} onClick={() => pick(null)} onFocus={() => setFocus(-1)}>{t('tree.all')}</li>
         {flat.map((f, ix) => (
           <li key={f.node.id} role="treeitem" aria-expanded={f.hasKids ? openSet.has(f.node.id) : undefined} aria-selected={selected === f.node.id}
-            data-ix={ix} tabIndex={0} style={{ paddingInlineStart: `${8 + f.depth * 16}px` }}
+            data-ix={ix} tabIndex={ix === Math.min(focus, flat.length - 1) ? 0 : -1} style={{ paddingInlineStart: `${8 + f.depth * 16}px` }}
             className={`flex cursor-pointer items-center gap-1 rounded py-1 pe-2 ${selected === f.node.id ? 'bg-openBg font-semibold text-openInk' : 'hover:bg-hover'}`}
             data-testid={`${testid}-node-${f.node.id}`} data-depth={f.depth}
             onClick={() => (f.hasKids && !searching ? toggleKids(f.node.id) : null, pick(f.node.id === selected ? null : f.node.id))}
@@ -140,11 +144,19 @@ export function SideTree({ testid, nodes, selected, onSelect, storageKey, toolba
           </div>
           {tree}
           <div role="separator" aria-orientation="vertical" aria-label={t('tree.resize')} data-testid={`${testid}-resize`}
+            tabIndex={0} aria-valuenow={width} aria-valuemin={180} aria-valuemax={480}
+            onKeyDown={(e) => {
+              if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+              e.preventDefault(); e.stopPropagation();
+              const step = (e.key === 'ArrowRight' ? 16 : -16) * (document.dir === 'rtl' ? -1 : 1);
+              const nw = Math.min(480, Math.max(180, width + step));
+              widthRef.current = nw; setWidth(nw); store.set(`${storageKey}.w`, String(nw));
+            }}
             className="absolute inset-y-0 end-0 w-1.5 cursor-col-resize hover:bg-accentSoft"
             onPointerDown={(e) => {
               const x0 = e.clientX, w0 = width;
-              const move = (ev: PointerEvent) => setWidth(Math.min(480, Math.max(180, w0 + (ev.clientX - x0) * (document.dir === 'rtl' ? -1 : 1))));
-              const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); store.set(`${storageKey}.w`, String(width)); };
+              const move = (ev: PointerEvent) => { const nw = Math.min(480, Math.max(180, w0 + (ev.clientX - x0) * (document.dir === 'rtl' ? -1 : 1))); widthRef.current = nw; setWidth(nw); };
+              const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); store.set(`${storageKey}.w`, String(widthRef.current)); };
               addEventListener('pointermove', move); addEventListener('pointerup', up);
               e.preventDefault();
             }} />
