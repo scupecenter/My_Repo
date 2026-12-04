@@ -30,7 +30,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM unnest(coalesce(p_users, '{}')) t WHERE NOT EXISTS (SELECT 1 FROM public.users x WHERE x.id = t))
   OR EXISTS (SELECT 1 FROM unnest(coalesce(p_groups, '{}')) t WHERE NOT EXISTS (SELECT 1 FROM public.groups x WHERE x.id = t))
   OR EXISTS (SELECT 1 FROM unnest(coalesce(p_roles, '{}')) t WHERE NOT EXISTS (SELECT 1 FROM public.roles x WHERE x.id = t))
-  OR EXISTS (SELECT 1 FROM unnest(coalesce(p_departments, '{}')) t WHERE NOT EXISTS (SELECT 1 FROM public.departments x WHERE x.id = t)) THEN
+  OR EXISTS (SELECT 1 FROM unnest(coalesce(p_departments, '{}')) t WHERE NOT public.idm_department_exists(t)) THEN
     RAISE EXCEPTION 'announcement target does not exist';
   END IF;
   INSERT INTO public.announcements (title, body, audience_all, created_by) VALUES (btrim(p_title), p_body, coalesce(p_all, false), a)
@@ -55,4 +55,18 @@ BEGIN
   INSERT INTO public.audit_log (action, entity_type, entity_id, after, actor_id)
   VALUES ('announcement_sent', 'announcement', aid::text, jsonb_build_object('title', btrim(p_title), 'recipients', n), a);
   RETURN aid;
+END $$;
+
+-- The departments leg of the target check above reads through idm_department_exists (owner pmis_identity_owner, which already
+-- holds SELECT on departments from 0011): definer code never touches the table directly, the same convention as the idm_* doors
+-- of 0405 and 0872. No table-access widening.
+CREATE OR REPLACE FUNCTION public.idm_department_exists(p_id uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT EXISTS (SELECT 1 FROM public.departments x WHERE x.id = p_id)
+$$;
+DO $$
+BEGIN
+  EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_identity_owner', 'idm_department_exists(uuid)');
+  EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', 'idm_department_exists(uuid)');
+  EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', 'idm_department_exists(uuid)');
 END $$;
