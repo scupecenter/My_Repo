@@ -19834,48 +19834,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-  /import-header-aliases:
-    get:
-      tags: [templates]
-      operationId: listImportHeaderAliases
-      summary: The column names a register import also accepts (DI-15)
-      parameters:
-      - {name: register, in: query, schema: {type: string, maxLength: 60}}
-      responses:
-        '200':
-          description: Written column names.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [items, can_edit]
-                properties:
-                  items:
-                    type: array
-                    items: {$ref: '#/components/schemas/ImportHeaderAlias'}
-                  can_edit: {type: boolean}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-    put:
-      tags: [templates]
-      operationId: saveImportHeaderAlias
-      summary: Create or change one written column name (reason, audited)
-      description: Same right as the other import aliases (System Admin or a delegate of `edit` on `templates` for all regions). The name is added after the file's own names for that register column; it never changes what a file already read and never grants a right. Switched off, never deleted.
-      x-db-path: imp_header_alias_save
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/ImportHeaderAliasInput'}
-      responses:
-        '200':
-          description: The written column name.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/ImportHeaderAlias'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
   /generated-forms:
     description: Superseded by the Library forms since 0.15.712 (migration 0712); kept for the contract record, not served.
     get:
