@@ -20,6 +20,12 @@ describe('Dashboard view menu (DB-P1 density)', () => {
     await u.selectOptions(await screen.findByTestId('dash-view-density'), 'compact');
     await waitFor(() => expect(screen.getByTestId('page-dashboard')).toHaveAttribute('data-dash-density', 'compact'));
     expect(JSON.parse(localStorage.getItem('dash.prefs')!).density).toBe('compact');
+    expect(screen.getByTestId('dash-view-tvrotate')).not.toBeChecked();
+    expect(screen.getByTestId('dash-view-tvsec')).toBeDisabled();
+    await u.click(screen.getByTestId('dash-view-tvrotate'));
+    await u.selectOptions(screen.getByTestId('dash-view-tvzoom'), 'large');
+    expect(JSON.parse(localStorage.getItem('dash.prefs')!)).toMatchObject({ tv_rotate: true, tv_zoom: 'large' });
+    expect(screen.getByTestId('dash-view-tvsec')).toBeEnabled();
     expect(screen.getByTestId('page-dashboard')).toHaveAttribute('data-dash-numsize', 'standard');
     await u.selectOptions(screen.getByTestId('dash-view-numsize'), 'large');
     await waitFor(() => expect(screen.getByTestId('page-dashboard')).toHaveAttribute('data-dash-numsize', 'large'));
