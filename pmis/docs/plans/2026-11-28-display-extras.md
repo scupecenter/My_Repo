@@ -2,6 +2,8 @@
 
 Status: items 3, 4, 1 and 7 are in one draft PR off main (reports hub pieces); items 16 is merged, item 14 is in its own PR. Owner approval: relayed by main on 2026-11-27 and 2026-11-28 (the owner's voice).
 Customer text: `docs/customer/display-extras.md`. Contract: no path change except item 7 (0.15.1477).
+Status (checked against main 2026-12-04): only the copy-link switch (`copy_link`) is in `apps/web/src/lib/uiExtras.ts` on main; `chart_png`, `last_updated`, `relative_due` and `totals_row` have no code on main yet (no `lib/chartPng.ts` or `lib/columnTotals.ts`). Original status: in build, one draft PR per feature, stacked in the order below. Owner approval: relayed by main on 2026-11-27 and 2026-11-28 (the owner's voice).
+Customer text: `docs/customer/display-extras.md`. Contract: no path change except item 7 (0.15.597).
 
 ## Shared mechanism
 - `apps/web/src/lib/uiExtras.ts` holds the keys; `components/DisplayExtrasCard.tsx` (Settings > Screens > Interface > "On this device") lists them; text in `ui.extra_<key>` and `_hint`, English and Arabic.
