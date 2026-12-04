@@ -1,3 +1,4 @@
+import { ChooserSelect } from "@/components/ui";
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from 'react';
@@ -70,26 +71,20 @@ export function DailyPlanSettings() {
         <Columns tab="tomorrow" f={f} setF={setForm} known={known} errs={errs} />
       </div>
       <div className="card grid gap-3 p-4 sm:grid-cols-3">
-        <label className="text-sm font-semibold">{t('dailyPlanSettings.scope')}
-          <select className="input mt-1 font-normal" data-testid="dps-scope" value={f.scope} onChange={(e) => setForm({ ...f, scope: e.target.value as Form['scope'] })}>
-            <option value="mine">{t('dailyPlanSettings.scope_mine')}</option>
-            <option value="all">{t('dailyPlanSettings.scope_all')}</option>
-          </select>
+        <div className="text-sm font-semibold">{t('dailyPlanSettings.scope')}
+          <div className="mt-1 font-normal"><ChooserSelect testid="dps-scope" label={t('dailyPlanSettings.scope')} value={f.scope} options={[{ value: 'mine', label: t('dailyPlanSettings.scope_mine') }, { value: 'all', label: t('dailyPlanSettings.scope_all') }]} onChange={(v) => setForm({ ...f, scope: v as Form['scope'] })} /></div>
           <FieldErr errs={errs} path="/default_region_scope" />
-        </label>
+        </div>
         <label className="text-sm font-semibold">{t('dailyPlanSettings.lock_time')}
           <input type="time" className="input mt-1 font-normal" data-testid="dps-lock" value={f.lock} onChange={(e) => setForm({ ...f, lock: e.target.value })} />
           <span className="text-xs font-normal text-mute">{t('dailyPlanSettings.lock_time_hint')}</span>
           <FieldErr errs={errs} path="/auto_lock_time" />
         </label>
-        <label className="text-sm font-semibold">{t('dailyPlanSettings.reminder')}
-          <select className="input mt-1 font-normal" data-testid="dps-hour" value={f.hour} onChange={(e) => setForm({ ...f, hour: e.target.value })}>
-            <option value="">{t('dailyPlanSettings.no_reminder')}</option>
-            {Array.from({ length: 24 }, (_, h) => <option key={h} value={String(h)}>{`${String(h).padStart(2, '0')}:00`}</option>)}
-          </select>
+        <div className="text-sm font-semibold">{t('dailyPlanSettings.reminder')}
+          <div className="mt-1 font-normal"><ChooserSelect testid="dps-hour" label={t('dailyPlanSettings.reminder')} value={f.hour} options={[{ value: '', label: t('dailyPlanSettings.no_reminder') }, ...Array.from({ length: 24 }, (_, h) => ({ value: String(h), label: `${String(h).padStart(2, '0')}:00` }))]} onChange={(v) => setForm({ ...f, hour: v })} /></div>
           <span className="text-xs font-normal text-mute">{t('dailyPlanSettings.reminder_hint')}</span>
           <FieldErr errs={errs} path="/reminder_hour" />
-        </label>
+        </div>
       </div>
       <div className="flex gap-2">
         <button type="button" className="btn btn-accent" data-testid="dps-save" onClick={() => setOpen(true)}>{t('common.save')}</button>
