@@ -1,10 +1,11 @@
+import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ALL_ACTIONS, grantsFromModules, modulesFromGrants } from '../src/delegations/delegation-modules';
 
 describe('delegation limited to modules (gap 34)', () => {
   it('ALL_ACTIONS is the PermissionAction enum of the schema', () => {
-    const schema = readFileSync(new URL('../prisma/schema.prisma', import.meta.url), 'utf8');
+    const schema = readFileSync(join(__dirname, '..', 'prisma', 'schema.prisma'), 'utf8');
     const body = /enum PermissionAction \{([\s\S]*?)\}/.exec(schema)![1]!;
     const values = body.split('\n').map((l) => l.replace(/\/\/.*$/, '').trim()).filter(Boolean);
     expect([...ALL_ACTIONS].sort()).toEqual([...values].sort());
@@ -22,7 +23,7 @@ describe('delegation limited to modules (gap 34)', () => {
     expect(modulesFromGrants([])).toBeNull();
   });
   it('the service no longer answers not_supported and keeps the delegation out of is_full', () => {
-    const s = readFileSync(new URL('../src/delegations/delegations.service.ts', import.meta.url), 'utf8');
+    const s = readFileSync(join(__dirname, '..', 'src', 'delegations', 'delegations.service.ts'), 'utf8');
     expect(s).not.toContain('not_supported');
     expect(s).toContain("b.scope === 'full' && !byModules");
   });
