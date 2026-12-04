@@ -284,6 +284,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/document-search-index/ocr-enabled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch OCR of scanned documents on or off (System Admin)
+         * @description 0.15.892 (migration 0892, `admin_save_document_ocr`): when on, the background indexing pass reads clean-scan image files whose text row is unsupported or empty, and clean-scan PDF files without a text layer (their pages rendered, the first 20), with OCR (English and Arabic). Off by default. A reason and If-Match (the `ocr_version` of `GET /admin/document-search-index`); audited `document_ocr_update`.
+         */
+        put: operations["setDocumentSearchOcrEnabled"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/login": {
         parameters: {
             query?: never;
@@ -17868,6 +17888,22 @@ export interface components {
             pending: number;
             /** Format: date-time */
             last_extracted_at: string | null;
+            /** @description 0.15.892: the OCR switch `documents.ocr_enabled` (default off). */
+            ocr_enabled: boolean;
+            /** @description 0.15.892: the version of the OCR switch, sent as If-Match to `PUT /admin/document-search-index/ocr-enabled`. */
+            ocr_version: number;
+            /** @description 0.15.892: files whose text came from OCR. */
+            ocr_done: number;
+            /** @description 0.15.892: clean-scan image files and text-less scanned PDF files still to OCR (switch on or off). */
+            ocr_pending: number;
+        };
+        DocumentSearchOcrSettings: {
+            enabled: boolean;
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            /** Format: uuid */
+            updated_by: string | null;
         };
         SearchGroup: {
             type: components["schemas"]["SearchType"];
@@ -32122,6 +32158,43 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    setDocumentSearchOcrEnabled: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentSearchOcrSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     authLogin: {

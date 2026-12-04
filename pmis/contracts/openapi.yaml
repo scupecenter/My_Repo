@@ -124,6 +124,7 @@ info:
     - 0.15.863 (2026-11-29): the route planner of the site map (N-081; migration 0863, mirror `db/sql/863_map_route_link.sql`). Additive. `UiMap` gains the optional `route_link_url` (empty or an https address with `{points}`; 422 `invalid` at `/sections/map/route_link_url` otherwise). The route itself is browser only: nothing is stored, no new endpoint.
     - 0.15.262 (2026-11-27): the unsaved-changes guard joins `ui.features` as the section `unsaved_guard` (migration 0401, mirror `db/sql/400_ui_unsaved_guard.sql`; CHANGELOG UnsavedGuard, Decision 11). Additive: `UiFeatures` and `UiFeaturesPatch` gain `unsaved_guard` (`UiUnsavedGuard`: `enabled` and one boolean per area); a stored value without the section takes the seed (guard on everywhere). No new path.
     - 0.15.155 (2026-11-27): search inside uploaded document contents (migration 0255; CHANGELOG DocContentSearch). Additive. (1) `SearchHit` gains the optional `snippet` (documents group only): where the words were found inside the file, else null. (2) `GET /admin/document-search-index` (`getDocumentSearchIndex`): counts of indexed, empty, unsupported, too large, failed and pending files (System Admin). Text is extracted off the request path from clean-scan PDF and DOCX files and is visible only with the documents view right in the file's region.
+    - 0.15.892 (2026-11-29): OCR of scanned documents (review backlog N-090, second half; migration 0892, mirror `db/sql/892_ocr_scanned_documents.sql`). Additive. When the System Admin switch `documents.ocr_enabled` is on (default off), the background indexing pass also reads clean-scan image files whose text row is unsupported or empty, and clean-scan PDF files without a text layer, with OCR (English and Arabic) and the found text joins the document contents search of 0.15.155; a file is OCRed once (`ocr_at` on the text row). New path `PUT /admin/document-search-index/ocr-enabled` (`setDocumentSearchOcrEnabled`; System Admin, a reason and If-Match, audited `document_ocr_update`); `DocumentSearchIndex` gains `ocr_enabled`, `ocr_version`, `ocr_done` and `ocr_pending`. Scanned PDF files without a text layer (`empty`) are read through their rendered pages, the first 20 pages of each file. No permission or visibility change: the search rules of 0.15.155 apply to the OCR text unchanged.
     - 0.15.369 (2026-11-27): the floating Inbox panel joins the appearance profile as two dimensions, `inbox_panel` (overlay, floating, docked) and `inbox_anchor` (end-top, end-bottom, start-top, start-bottom), in `UiPrefs` (migration 0526, mirror `db/sql/525_inbox_panel_mode.sql`). Additive: the same personal door, organization defaults and lock apply; no new route.
     - 0.15.1172 (2026-11-30): FR-7 phase 1, one read model of the approval levels (migration 1167, mirror `db/sql/1166_level_engine_overview.sql`). Additive. `GET /matrix/levels` (`getLevelOverview`): the two fixed levels (Data Entry, Data Reviewer and Approver) and, for the workflow tasks and for each register, how many active Responsibility Matrix cells use the rule `any_one` or `all_members` at each level. Same gate as `GET /matrix/simulate` (System Admin or a delegate of the Responsibility Matrix, 403 otherwise). Reads only: no table, no function that decides who may act and no grant changes. Later phases (one engine behind the task, register and snag paths; editing the rule, claim, delegate and cover) change who may approve and wait for the owner's explicit go.
     - 0.15.585 (2026-11-28): per-user dashboard widgets (migration 0717, mirror `db/sql/716_dash_user_widgets.sql`). Additive. `GET /me/dashboard-layout` (`UserDashboardLayouts`) lists the tabs the caller customised; `PUT /me/dashboard-layout/{tab}` (`UserDashboardLayoutSave`, tab `pmo`, `cw` or `te`) stores the caller's own card order and hidden cards with the version read (0 for a tab not customised yet; a stale version answers 412 `precondition_failed`); `DELETE /me/dashboard-layout/{tab}` returns the tab to the global layout of Settings > Dashboard. `GET /me/dashboard-templates`, `POST /me/dashboard-templates` (a name the caller already uses is replaced; at most 20), `POST /me/dashboard-templates/{template_id}/apply` and `DELETE /me/dashboard-templates/{template_id}` keep named sets of the three tab layouts. Card codes come from the existing F20 catalogue (unknown code or a card listed twice answers 422 `validation_failed`). Personal display preference: needs dashboard.view only, touches the caller's own rows, no grant, role, permission, visibility or audit change; the data of every card is still filtered by the caller's own rights.
@@ -1038,6 +1039,39 @@ paths:
               schema: {$ref: '#/components/schemas/DocumentSearchIndex'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /admin/document-search-index/ocr-enabled:
+    put:
+      tags: [documents]
+      operationId: setDocumentSearchOcrEnabled
+      summary: Switch OCR of scanned documents on or off (System Admin)
+      description: '0.15.892 (migration 0892, `admin_save_document_ocr`): when on, the background indexing pass reads clean-scan image files whose text row is unsupported or empty, and clean-scan PDF files without a text layer (their pages rendered, the first 20), with OCR (English and Arabic). Off by default. A reason and If-Match (the `ocr_version` of `GET /admin/document-search-index`); audited `document_ocr_update`.'
+      parameters:
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled, reason]
+              properties:
+                enabled: { type: boolean }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocumentSearchOcrSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   # ------------------------------------------------------------------ auth
   /auth/login:
     get:
@@ -27027,7 +27061,7 @@ components:
     DocumentSearchIndex:
       type: object
       additionalProperties: false
-      required: [indexed, empty, unsupported, too_large, failed, pending, last_extracted_at]
+      required: [indexed, empty, unsupported, too_large, failed, pending, last_extracted_at, ocr_enabled, ocr_version, ocr_done, ocr_pending]
       properties:
         indexed: { type: integer }
         empty: { type: integer }
@@ -27036,6 +27070,19 @@ components:
         failed: { type: integer }
         pending: { type: integer }
         last_extracted_at: { type: [string, 'null'], format: date-time }
+        ocr_enabled: { type: boolean, description: '0.15.892: the OCR switch `documents.ocr_enabled` (default off).' }
+        ocr_version: { type: integer, description: '0.15.892: the version of the OCR switch, sent as If-Match to `PUT /admin/document-search-index/ocr-enabled`.' }
+        ocr_done: { type: integer, description: '0.15.892: files whose text came from OCR.' }
+        ocr_pending: { type: integer, description: '0.15.892: clean-scan image files and text-less scanned PDF files still to OCR (switch on or off).' }
+    DocumentSearchOcrSettings:
+      type: object
+      additionalProperties: false
+      required: [enabled, version, updated_at, updated_by]
+      properties:
+        enabled: { type: boolean }
+        version: { type: integer }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [string, 'null'], format: uuid }
     SearchGroup:
       type: object
       additionalProperties: false

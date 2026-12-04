@@ -9560,7 +9560,15 @@
     "too_large": "Too large (over 25 MB)",
     "failed": "Could not be read (retried daily)",
     "last": "Last indexed: {{at}}",
-    "never": "Nothing indexed yet."
+    "never": "Nothing indexed yet.",
+    "ocr_title": "OCR of scanned documents",
+    "ocr_note": "When on, scanned image files (photos or scans of pages) are read with OCR (English and Arabic) in the background, and the found text joins the search above. Each file is read once; scanned PDF files without a text layer are read through their pages (the first 20 pages). Off by default.",
+    "ocr_on": "OCR is on.",
+    "ocr_off": "OCR is off.",
+    "ocr_turn_on": "Turn OCR on",
+    "ocr_turn_off": "Turn OCR off",
+    "ocr_done": "Read with OCR",
+    "ocr_pending": "Waiting for OCR"
   },
   "npp": {
     "title": "My notifications",
