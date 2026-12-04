@@ -40,13 +40,13 @@ const msgBody = (x: MockMsg, t: MockThreadRow) => ({
   read_by: memberIdsOf(t).filter((u) => u !== x.author && t.read[u] && t.read[u]! >= x.created_at).map((u) => ({ user: refOf(u), read_at: t.read[u]! })),
 });
 /** M2 (0.15.2110): channels are OFF until a System Admin turns them on; tests enable them with server.use. */
-const channelsFeaturesDefault = { enabled: false, max_members: 50, member_add: 'creator_admin' as const, allow_rename: true, allow_archive: true };
-const channelsFeaturesState = () => ({ ...channelsFeaturesDefault, ...(O().channelsFeatures ?? {}), version: O().channelsFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().channelsFeaturesUpdated?.at ?? null, updated_by: O().channelsFeaturesUpdated ? refOf(O().channelsFeaturesUpdated.by) : null });
+const channelsFeaturesDefault = { enabled: false, max_members: 50, member_add: 'creator_admin' as 'creator_admin' | 'any_member', allow_rename: true, allow_archive: true };
+const channelsFeaturesState = () => ({ ...channelsFeaturesDefault, ...(O().channelsFeatures ?? {}), version: O().channelsFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().channelsFeaturesUpdated?.at ?? null, updated_by: O().channelsFeaturesUpdated ? refOf(O().channelsFeaturesUpdated?.by as string) : null });
 /** M1 default: the module is OFF until a System Admin turns it on; tests enable it with server.use. */
 const msgFeaturesDefault = { enabled: false, allow_edit: true, edit_window_minutes: 15, allow_delete: true, delete_window_minutes: 60, allow_forward: true, max_body_length: 5000, max_attachments_per_message: 5, max_attachment_size_mb: 10, allowed_attachment_types: ['pdf', 'png', 'jpg', 'jpeg', 'xlsx', 'docx', 'txt'], allow_record_links: true, max_record_links: 5, show_read_state: true, recipient_id_display: 'employee_id' as const };
 const meetingsFeaturesDefault: Record<string, unknown> = { enabled: false, allow_join_links: true, allow_maybe: true, minutes_edit: 'organizer' };
-const meetingsFeaturesState = () => ({ ...meetingsFeaturesDefault, ...(O().meetingsFeatures ?? {}), version: O().meetingsFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().meetingsFeaturesUpdated?.at ?? null, updated_by: O().meetingsFeaturesUpdated ? refOf(O().meetingsFeaturesUpdated.by) : null });
-const siteCodeOf = (id: string | null) => { if (!id) return null; const st = (A().sites as { id: string; site_code?: string; code?: string }[] | undefined)?.find((x) => x.id === id); return st?.site_code ?? st?.code ?? null; };
+const meetingsFeaturesState = (): Record<string, unknown> => ({ ...meetingsFeaturesDefault, ...(O().meetingsFeatures ?? {}), version: O().meetingsFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().meetingsFeaturesUpdated?.at ?? null, updated_by: O().meetingsFeaturesUpdated ? refOf(O().meetingsFeaturesUpdated?.by as string) : null });
+const siteCodeOf = (id: string | null) => { if (!id) return null; const st = ((A() as { sites?: unknown }).sites as { id: string; site_code?: string; code?: string }[] | undefined)?.find((x) => x.id === id); return st?.site_code ?? st?.code ?? null; };
 const meetingSummary = (m: MockMeetingRow, me: string) => {
   const mine = m.participants.find((p) => p.user_id === me);
   const isOrg = m.created_by === me;
@@ -63,9 +63,9 @@ const meetingDetail = (m: MockMeetingRow, me: string) => ({
   decisions: m.decisions.map((d) => ({ ...d, created_by: refOf(d.created_by), linked_by: d.linked_by ? refOf(d.linked_by) : null })),
 });
 const myMeeting = (id: string, me: string) => O().meetings.find((m) => m.id === id && (m.created_by === me || m.participants.some((p) => p.user_id === me)));
-const msgFeaturesState = () => ({ ...msgFeaturesDefault, ...(O().msgFeatures ?? {}), version: O().msgFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().msgFeaturesUpdated?.at ?? null, updated_by: O().msgFeaturesUpdated?.by ? refOf(O().msgFeaturesUpdated.by) : null });
+const msgFeaturesState = () => ({ ...msgFeaturesDefault, ...(O().msgFeatures ?? {}), version: O().msgFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().msgFeaturesUpdated?.at ?? null, updated_by: O().msgFeaturesUpdated?.by ? refOf(O().msgFeaturesUpdated?.by as string) : null });
 const lastOf = (t: MockThreadRow) => [t.original, ...t.replies].reduce((a, b) => (b.created_at >= a.created_at ? b : a));
-function threadBody(t: MockThreadRow, me: string): MessageThread {
+function threadBody(t: MockThreadRow, me: string): MessageThread & Record<string, unknown> {
   // Original first, replies newest first.
   return { id: t.id, kind: t.kind ?? 'direct', archived: !!t.archived, muted: (t.mutedBy ?? []).includes(me), subject: t.subject, participants: memberIdsOf(t).map(refOf), original: msgBody(t.original, t), replies: [...t.replies].reverse().map((x) => msgBody(x, t)), last_read_at: t.read[me] ?? null };
 }
@@ -517,7 +517,7 @@ export const orgHandlers = [
     const g = guard(); if (g) return g;
     const me = meId();
     if (!channelsFeaturesState().enabled) return problem(403, 'action_forbidden', 'Channels are off');
-    const b = (await request.json()) as { member_ids?: string[]; subject?: string; body?: string };
+    const b = (await request.json()) as { member_ids?: string[]; subject?: string; body?: string; attachment_ids?: string[]; links?: MockMsg['links'] };
     if (!lenOk(b.subject, 200)) return bad('/subject', 'required');
     if (!lenOk(b.body, 5000)) return bad('/body', 'required');
     const ids = [...new Set(b.member_ids ?? [])].filter((id) => id !== me);
