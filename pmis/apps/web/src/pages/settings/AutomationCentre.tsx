@@ -6,8 +6,6 @@ import { useRegions } from '@/api/sites';
 import { getAlertRuleDryRun, getAlertRuleLog, useAlertRuleRuns, useAlertRules, useAssignmentRules, useCreateAlertRule, useCreateAssignmentRule, useUpdateAssignmentRule } from '@/api/settings';
 import type { AlertRuleDryRun, AlertRuleLog } from '@/api/settings';
 import type { AlertRule, AlertRuleTemplate, AssignmentRule } from '@/api/types';
-import { getAlertRuleDryRun, getAlertRuleLog, useAlertRuleRuns, useAlertRules, useCreateAlertRule } from '@/api/settings';
-import type { AlertRule, AlertRuleTemplate } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -154,6 +152,7 @@ export function AutomationCentre() {
       </div>
 
       <AssignmentRules />
+
       {pick && (
         <FormDialog open onClose={() => setPick(null)} testid="au-dialog" title={t('automation.use_title', { name: ar ? pick.title_ar : pick.title_en })} busy={create.isPending}
           error={create.isError ? errText(create.error, t) : null} onSubmit={add}>
@@ -163,6 +162,7 @@ export function AutomationCentre() {
     </section>
   );
 }
+
 /**
  * Assignment rules (contract 0.15.481, migration 0622): who a step opens to. A rule only chooses among people the Responsibility Matrix, the grants and
  * the region already allow (the database re-checks when the step opens), so it widens nothing. Remove hides the rule, it is never deleted.
@@ -227,12 +227,17 @@ function AssignmentRules() {
             <select className="input mt-1" data-testid="assign-region" value={region} onChange={(e) => setRegion(e.target.value)}>
               <option value="">{t('automation.assign_any_region')}</option>
               {(regions.data ?? []).map((r) => <option key={r.id} value={r.id}>{ar && r.name_ar ? r.name_ar : r.name_en}</option>)}
+            </select>
+          </label>
           <label className="text-sm">{t('automation.assign_key')}
             <input className="input mt-1" data-testid="assign-key" maxLength={80} placeholder={t('automation.assign_key_ph')} value={key} onChange={(e) => setKey(e.target.value)} />
+          </label>
           <label className="text-sm">{t('automation.assign_kind')}
             <select className="input mt-1" data-testid="assign-kind" value={kind} onChange={(e) => setKind(e.target.value)}>
               <option value="">{t('automation.assign_any_kind')}</option>
               <option value="entry">{t('automation.assign_entry')}</option><option value="review">{t('automation.assign_review')}</option><option value="approve">{t('automation.assign_approve')}</option>
+            </select>
+          </label>
           <div className="text-sm">{t('automation.assign_person')}
             {who ? (
               <p className="mt-1 flex items-center gap-2"><span data-testid="assign-who">{who.name}</span><button className="btn" onClick={() => { setWho(null); setSearch(''); }}>{t('automation.assign_remove')}</button></p>
@@ -247,6 +252,7 @@ function AssignmentRules() {
           </div>
           <label className="text-sm">{t('automation.assign_note_label')}
             <input className="input mt-1" data-testid="assign-note" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
+          </label>
           <div className="md:col-span-2"><button className="btn btn-accent" data-testid="assign-save" disabled={!who || create.isPending} onClick={save}>{t('automation.assign_save')}</button></div>
         </div>
       )}

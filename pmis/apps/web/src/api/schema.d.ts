@@ -12709,27 +12709,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/import-header-aliases": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The column names a register import also accepts (DI-15) */
-        get: operations["listImportHeaderAliases"];
-        /**
-         * Create or change one written column name (reason, audited)
-         * @description Same right as the other import aliases (System Admin or a delegate of `edit` on `templates` for all regions). The name is added after the file's own names for that register column; it never changes what a file already read and never grants a right. Switched off, never deleted.
-         */
-        put: operations["saveImportHeaderAlias"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/generated-forms": {
         parameters: {
             query?: never;
@@ -15995,16 +15974,42 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Assignment rules (0.15.481)
-         * @description 0.15.481 (migration 0622). System Admin only. The rules that name who a level opens to, oldest first (hidden ones are left out).
+         * Assignment rules (0.15.4908)
+         * @description 0.15.4908 (migration 0622). System Admin only. The rules that name who a level opens to, oldest first (hidden ones are left out).
          */
         get: operations["listAssignmentRules"];
+        put?: never;
+        /**
+         * Add an assignment rule (0.15.4908)
+         * @description System Admin only. A rule names a person for a task or register level, optionally limited to a region, a task code or register key, and a level kind. It never adds a holder. At run time the person must already be eligible by the matrix, the grants and the region, or the rule is skipped. Audit `assign_rule_create`.
+         */
+        post: operations["createAssignmentRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/assignment-rules/{rule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Change, switch off or remove an assignment rule (0.15.4908)
+         * @description System Admin only. If-Match is the rule `version` (412 when it moved). Sending removed true hides it (never deleted). Audit `assign_rule_update` or `assign_rule_remove`.
+         */
+        patch: operations["updateAssignmentRule"];
         trace?: never;
     };
     "/plan-freezes": {
@@ -16143,37 +16148,10 @@ export interface paths {
         /** The caller's labels on records of one kind (0.15.620) */
         get: operations["listLabelLinks"];
         put?: never;
-        /**
-         * Add an assignment rule (0.15.481)
-         * @description System Admin only. A rule names a person for a task or register level, optionally limited to a region, a task code or register key, and a level kind. It never adds a holder. At run time the person must already be eligible by the matrix, the grants and the region, or the rule is skipped. Audit `assign_rule_create`.
-         */
-        post: operations["createAssignmentRule"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/assignment-rules/{rule_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                rule_id: string;
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        /**
-         * Change, switch off or remove an assignment rule (0.15.481)
-         * @description System Admin only. If-Match is the rule `version` (412 when it moved). Sending removed true hides it (never deleted). Audit `assign_rule_update` or `assign_rule_remove`.
-         */
-        patch: operations["updateAssignmentRule"];
         patch?: never;
         trace?: never;
     };
@@ -19677,14 +19655,25 @@ export interface components {
             removed?: boolean;
         };
         AssignmentRuleSaved: {
+            /** Format: uuid */
             id: string;
             version: number;
+        };
         AssignmentRule: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
             applies_to: "task" | "record";
+            region_id?: number | null;
+            item_key?: string | null;
             level_kind?: string | null;
+            /** Format: uuid */
             user_id: string;
             user_name?: string | null;
             enabled: boolean;
+            note?: string | null;
+            version: number;
+        };
         TaskChecklistItem: {
             /** Format: uuid */
             id: string;
@@ -53741,17 +53730,39 @@ export interface operations {
                         items: components["schemas"]["ImportHeaderAlias"][];
                         can_edit: boolean;
                     };
+                };
+            };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
     };
     saveImportHeaderAlias: {
+        parameters: {
             query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ImportHeaderAliasInput"];
+            };
+        };
+        responses: {
             /** @description The written column name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
                     "application/json": components["schemas"]["ImportHeaderAlias"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
     getImportIntake: {
         parameters: {
             query?: {
@@ -53881,60 +53892,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportAlias"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    listImportHeaderAliases: {
-        parameters: {
-            query?: {
-                register?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Written column names. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: components["schemas"]["ImportHeaderAlias"][];
-                        can_edit: boolean;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    saveImportHeaderAlias: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ImportHeaderAliasInput"];
-            };
-        };
-        responses: {
-            /** @description The written column name. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ImportHeaderAlias"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -59914,8 +59871,76 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["AssignmentRule"][];
+                    };
+                };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createAssignmentRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignmentRuleInput"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignmentRuleSaved"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    updateAssignmentRule: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignmentRuleInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignmentRuleSaved"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
     };
     listPlanFreezes: {
         parameters: {
@@ -60184,39 +60209,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-        };
-    };
-    createAssignmentRule: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AssignmentRuleInput"];
-            };
-        responses: {
-            /** @description Created. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AssignmentRuleSaved"];
-            401: components["responses"]["Unauthorized"];
-            422: components["responses"]["Unprocessable"];
-    updateAssignmentRule: {
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            path: {
-                rule_id: string;
-            /** @description Saved. */
-            200: {
-            404: components["responses"]["NotFound"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
         };
     };
     updateLabel: {

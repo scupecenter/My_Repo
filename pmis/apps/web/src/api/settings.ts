@@ -730,8 +730,12 @@ export const useCreateAssignmentRule = () => {
   });
 };
 export const useUpdateAssignmentRule = () => {
+  const qc = useQueryClient();
   return useMutation<import('./types').AssignmentRuleSaved, ApiError, { id: string; version: number; body: import('./types').AssignmentRuleInput }>({
     mutationFn: ({ id, version, body }) => api.patch(`/settings/assignment-rules/${id}`, { version, body }),
+  });
+};
+
 // ---------------------------------------------------------------- link triggers (0.15.488, migration 0629): proposals only
 export type LinkTriggersData = import('./schema').components['schemas']['LinkTriggersResponse'];
 export type LinkTriggerInput = import('./schema').components['schemas']['LinkTriggerInput'];
@@ -756,7 +760,6 @@ export const useLinkProposalOps = () => {
     dismiss: useMutation<{ id: string; status: string }, ApiError, string>({ mutationFn: (id) => api.post(`/link-proposals/${id}/dismiss`, { body: {} }), onSettled: settle }),
   };
 };
-
 
 /** 0.15.367 (migration 0524): whether the typed dashboard targets may override the derived ones (off by default). */
 export const useDashboardTargetPolicy = () => useQuery({ queryKey: ['dash-target-policy'], queryFn: () => api.get<DashboardTargetPolicy>('/settings/dashboard-target-policy') });

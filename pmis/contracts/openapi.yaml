@@ -24467,6 +24467,62 @@ paths:
       responses:
         '200':
           description: The rules.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: {$ref: '#/components/schemas/AssignmentRule'} }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: createAssignmentRule
+      summary: Add an assignment rule (0.15.4908)
+      description: System Admin only. A rule names a person for a task or register level, optionally limited to a region, a task code or register key, and a level kind. It never adds a holder. At run time the person must already be eligible by the matrix, the grants and the region, or the rule is skipped. Audit `assign_rule_create`.
+      x-db-path: assignment_rule_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AssignmentRuleInput'}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AssignmentRuleSaved'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/assignment-rules/{rule_id}:
+    parameters:
+      - {name: rule_id, in: path, required: true, schema: {type: string, format: uuid}}
+    patch:
+      tags: [settings]
+      operationId: updateAssignmentRule
+      summary: Change, switch off or remove an assignment rule (0.15.4908)
+      description: System Admin only. If-Match is the rule `version` (412 when it moved). Sending removed true hides it (never deleted). Audit `assign_rule_update` or `assign_rule_remove`.
+      x-db-path: assignment_rule_save
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AssignmentRuleInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AssignmentRuleSaved'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /plan-freezes:
     get:
       tags: [reports]
@@ -24665,39 +24721,6 @@ paths:
                         label_ids: {type: array, items: {type: string, format: uuid}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-    post:
-      tags: [settings]
-      operationId: createAssignmentRule
-      summary: Add an assignment rule (0.15.4908)
-      description: System Admin only. A rule names a person for a task or register level, optionally limited to a region, a task code or register key, and a level kind. It never adds a holder. At run time the person must already be eligible by the matrix, the grants and the region, or the rule is skipped. Audit `assign_rule_create`.
-      x-db-path: assignment_rule_save
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/AssignmentRuleInput'}
-      responses:
-        '201':
-          description: Created.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/AssignmentRuleSaved'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /settings/assignment-rules/{rule_id}:
-    parameters:
-      - {name: rule_id, in: path, required: true, schema: {type: string, format: uuid}}
-    patch:
-      operationId: updateAssignmentRule
-      summary: Change, switch off or remove an assignment rule (0.15.4908)
-      description: System Admin only. If-Match is the rule `version` (412 when it moved). Sending removed true hides it (never deleted). Audit `assign_rule_update` or `assign_rule_remove`.
-      parameters:
-        - $ref: '#/components/parameters/IfMatch'
-        '200':
-          description: Saved.
-        '404': {$ref: '#/components/responses/NotFound'}
-        '412': {$ref: '#/components/responses/PreconditionFailed'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
   /labels/{id}:
     patch:
       tags: [labels]
@@ -28762,15 +28785,25 @@ components:
         note: { type: [string, 'null'], maxLength: 300 }
         removed: { type: boolean, description: 'true hides the rule (PATCH only).' }
     AssignmentRuleSaved:
+      type: object
       required: [id, version]
+      properties:
         id: { type: string, format: uuid }
         version: { type: integer }
     AssignmentRule:
+      type: object
       required: [id, applies_to, user_id, enabled, version]
+      properties:
+        id: { type: string, format: uuid }
+        applies_to: { type: string, enum: [task, record] }
+        region_id: { type: [integer, 'null'] }
         item_key: { type: [string, 'null'] }
         level_kind: { type: [string, 'null'] }
+        user_id: { type: string, format: uuid }
         user_name: { type: [string, 'null'] }
+        enabled: { type: boolean }
         note: { type: [string, 'null'] }
+        version: { type: integer }
     TaskChecklistItem:
       type: object
       required: [id, position, label, done, done_by, done_at]
