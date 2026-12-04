@@ -6,6 +6,7 @@ import { card_ps_detail, card_streams, card_sla, card_gates_issues_delay, card_c
 import { card_region_health } from "./dashboardCards3";
 import { card_pinned_cards, card_activity_calendar, card_hub_cards, card_kpi_disciplines, card_warehouse_stock, card_ops_invoices, card_ops_warehouse, card_ops_stale } from "./dashboardCards4";
 import { CustomWidgetCard } from "./dashboardCustomWidget";
+import { SlipsCard } from "./dashboardSlips";
 
 /** The dashboard cards by code, in the order the screen lists them. */
 export function dashboardCards(c: DashCtx): Record<string, ReactNode> {
@@ -40,6 +41,7 @@ export function dashboardCards(c: DashCtx): Record<string, ReactNode> {
     ops_changes: card_ops_changes(c),
     headline: card_headline(c),
     pipeline: card_pipeline(c),
+    slips: <SlipsCard q={c.q} />,
     health_ps: card_health_ps(c),
     ps_detail: card_ps_detail(c),
     streams: card_streams(c),
