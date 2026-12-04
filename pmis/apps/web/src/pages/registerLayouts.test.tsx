@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import { listChoices, pickChoice } from '@/test/chooser';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
 import { Route, Routes, useLocation } from 'react-router-dom';
@@ -166,12 +167,13 @@ describe('W2 Procurement (records with a site): the view switcher of Site Master
     });
     // the board's grouping and swimlanes live in the Layout panel (decision V1)
     await u.click(screen.getByTestId('register-view'));
-    await u.selectOptions(await screen.findByTestId('register-board-by'), 'state');
+    await screen.findByTestId('register-board-by');
+    await pickChoice('register-board-by', 'state');
     expect(where()).toContain('board_by=state');
     expect(await screen.findByTestId('board-col-entry')).toBeTruthy();
     expect(screen.getByTestId('board-col-approved')).toBeTruthy();
     expect(within(screen.getByTestId('board-col-approved')).getByTestId('board-col-count-approved').textContent).not.toBe('0');
-    await u.selectOptions(screen.getByTestId('register-board-lane'), 'region');
+    await pickChoice('register-board-lane', 'region');
     await u.keyboard('{Escape}');
     expect(where()).toContain('lane=region');
     expect(screen.getAllByTestId(/^board-lane-title-/).length).toBeGreaterThan(0);
@@ -251,11 +253,12 @@ describe('W2 Meetings (global rows, no site coordinates): no Map, the board fall
     const board = await screen.findByTestId('register-board');
     expect(board).toHaveAttribute('data-by', 'state');
     await userEvent.click(screen.getByTestId('register-view')); // the board options live in the Layout panel (V1)
-    expect(within(await screen.findByTestId('register-board-by')).getAllByRole('option').map((o) => (o as HTMLOptionElement).value)).toEqual(['state']);
+    await screen.findByTestId('register-board-by');
+    expect(await listChoices('register-board-by')).toEqual(['state']);
     await waitFor(() => expect(screen.getByTestId('board-col-count-entry').textContent).toBe('1'));
     expect(screen.getByTestId(`board-record-${recId(15)}`)).toBeTruthy();
     // no record type on Meetings: the swimlanes are none and region
-    expect(within(screen.getByTestId('register-board-lane')).getAllByRole('option').map((o) => (o as HTMLOptionElement).value)).toEqual(['none', 'region']);
+    expect(await listChoices('register-board-lane')).toEqual(['none', 'region']);
   }, T);
 
   it('remembers the picked view per user on the server and opens it next time; a link with a layout wins', async () => {

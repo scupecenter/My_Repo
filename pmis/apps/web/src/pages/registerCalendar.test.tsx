@@ -1,4 +1,5 @@
 import { screen, within } from '@testing-library/react';
+import { chosenLabel, pickChoice } from '@/test/chooser';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
@@ -38,15 +39,16 @@ describe('V2 register calendar', () => {
     await screen.findByTestId('register-calendar');
     // the field select lives in the Layout panel options and defaults to the first date field (PR Date)
     await u.click(screen.getByTestId('register-view'));
-    const sel = await screen.findByTestId('register-calendar-field');
-    expect(sel).toHaveValue('pr_date');
+    await screen.findByTestId('register-calendar-field');
+    expect(chosenLabel('register-calendar-field')).toBe('PR Date');
     await toMonth(u, /September 2026/);
     const grid = screen.getByRole('grid');
     const cell = within(grid).getAllByRole('gridcell').find((c) => c.getAttribute('data-date') === '2026-09-02')!;
     expect(within(cell).getByTestId('register-calendar-item')).toHaveTextContent('TR101');
     // another date field through the panel, kept in the URL (the panel closed while the months were stepped: open it again)
     await u.click(screen.getByTestId('register-view'));
-    await u.selectOptions(await screen.findByTestId('register-calendar-field'), 'po_wo_date');
+    await screen.findByTestId('register-calendar-field');
+    await pickChoice('register-calendar-field', 'po_wo_date');
     expect(where()).toContain('calf=po_wo_date');
     expect(where()).toContain('layout=calendar');
   }, T);

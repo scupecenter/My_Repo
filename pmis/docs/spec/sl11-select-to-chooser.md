@@ -21,3 +21,8 @@ Assumptions: no SL-11 select spec text exists; the target is "data-driven native
 - Baseline `RAW_SELECT_BASELINE_COMPONENTS` 70 to 60. `pickChoiceAt` and `pickChoiceByName` now read only the options of that chooser's own list (`<testid>-panel`), because other native options on the page also have the role option.
 - Converted: AccessGuide (person, module, region), LogFilters (via, region, entity), SiteAdminEdit (region, scenario, custom yes/no), SiteSnags raise type.
 - Left native on purpose: P4cPanels (7 link pickers with `id`, `aria-invalid` and a form label binding), SavedViews (views-select with option groups, folder, recent), SiteTaskField, SiteGateField, WideTable.
+
+## Batch 5 (pages, Register.tsx, stacked on batch 4)
+- Baseline `RAW_SELECT_BASELINE_PAGES` 75 to 65. `test/chooser.ts` gains `listChoices` (the option values a chooser offers) and `chosenLabel` (the label it shows).
+- Converted: the column lock dialog, the chart (axis, measure, drawing), the pivot (rows, columns, measure), the calendar date field, the board (grouping, swimlanes). Behavior and URL params unchanged.
+- Pages still native (65): Warehouse 7, Profile 6, StatusUpdates 4, Templates 3, Reconciliation 3, WarehouseLogistics 3 and the rest with 1 or 2 each.

@@ -1,4 +1,5 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
+import { listChoices, pickChoice } from '@/test/chooser';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
@@ -37,9 +38,9 @@ describe('Register locks (F16, contract 0.15.22)', () => {
     expect(screen.queryByTestId('register-column-locks')).toBeNull(); // P8: no loose row above the table
     await u.click(await screen.findByTestId('more-menu'));
     await u.click(await screen.findByTestId('register-column-lock'));
-    const sel = await screen.findByTestId('register-column-lock-select');
-    const choice = within(sel).getAllByRole('option').find((o) => (o as HTMLOptionElement).value !== '') as HTMLOptionElement;
-    await u.selectOptions(sel, choice.value);
+    await screen.findByTestId('register-column-lock-select');
+    const choice = (await listChoices('register-column-lock-select')).find((v) => v !== '')!;
+    await pickChoice('register-column-lock-select', choice);
     await u.click(screen.getByTestId('register-column-lock-continue'));
     await u.click(await screen.findByTestId('reject-submit'));
     expect(await screen.findByTestId('reject-error')).toBeInTheDocument();
