@@ -1,6 +1,6 @@
 # STATUS
 
-Generated from the master list on 2026-12-04 (17:56 EET export). One row per item: current status and the pull requests carrying it. 3590 items.
+Generated from the master list on 2026-12-04 (18:43 EET export). One row per item: current status and the pull requests carrying it. 3589 items.
 
 | Item | Status | PR |
 |---|---|---|
@@ -3108,7 +3108,6 @@ Generated from the master list on 2026-12-04 (17:56 EET export). One row per ite
 | m047 | In progress | #466 open |
 | m048 | In progress | #360 merged, #490 merged, #548 open, #1867 open |
 | m059 | In progress | #276 merged, #598 open |
-| m068 | In progress | #434 merged, #592 merged, #594 merged |
 | m070 | In progress | #446 open, #452 open, #577 merged |
 | m071 | In progress | #585 open, #591 closed, #597 merged, #605 merged, #613 open, #1818 open, #1819 open, #1820 open |
 | m074 | In progress | #646 open, #650 closed, #655 closed, #672 closed, #1684 open, #1698 open, #1721 open |
