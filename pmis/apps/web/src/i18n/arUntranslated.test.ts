@@ -10,6 +10,7 @@ const KEPT = new Set([
   'app.name', 'grid.sla', 'np.cat_sla', 'scope.col_sla', // product name, SLA
   'settings.tab_ddl', 'dash.tabs.pmo', 'dashSettings.tab_pmo', // DDL, PMO
   'dash.delay.type.gecol', 'dash.delay.type.hlc', // organisation acronyms kept as written
+  'alertsOverview.sla.title', 'partyTypeMap.types.hlc', // SLA and HLC, acronyms kept as written like grid.sla and dash.delay.type.hlc
   'dash.format.csv', 'mi.col_hash', 'outbound.kind_webhook', // file format, hash name, webhook
   'dash.ops.ptw_check.jsa_tra', 'dash.ops.ptw_check.loto', // safety acronyms
 ]);
