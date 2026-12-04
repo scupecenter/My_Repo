@@ -1,3 +1,4 @@
+import { PlainFile, PlainInput } from '@/components/fieldTypeLibrary';
 import { ChevronLeft, ChevronRight, ClipboardCopy, Download, FileSpreadsheet, ListPlus, Lock, LockOpen, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
 import { RequiredMark } from '@/components/RequiredMark';
 import { Fragment, useMemo, useRef, useState } from 'react';
@@ -154,8 +155,7 @@ export function DailyPlan() {
           ]} />
         <label className="relative">
           <Search size={14} className="pointer-events-none absolute start-2 top-1/2 -translate-y-1/2 text-mute" aria-hidden />
-          <input className="input w-48 ps-7" type="search" placeholder={t('dailyPlan.search')} aria-label={t('dailyPlan.search')} data-testid="daily-plan-search"
-            value={filters.q} onChange={(e) => setParams({ q: e.target.value })} />
+          <PlainInput type="search" code="q" value={filters.q} onChange={(v) => setParams({ q: v })} extra={{ testid: 'daily-plan-search', className: 'input w-48 ps-7', placeholder: t('dailyPlan.search'), 'aria-label': t('dailyPlan.search') }} />
         </label>
         <span className="ms-auto flex flex-wrap items-center gap-2">
           <span className="text-sm text-mute" data-testid="daily-plan-count">{t('dailyPlan.count', { count: rows.length })}</span>
@@ -253,8 +253,8 @@ export function DailyPlan() {
         <DailyPlanPhotos key={p.region_id} region={p.region_id} date={shownDate} sites={rows.filter((r) => r.region_id === p.region_id).map((r) => ({ id: r.site_id, label: r.site_code }))} />
       ))}
 
-      <input ref={importInput} type="file" accept=".xlsx" className="sr-only" tabIndex={-1} data-testid="daily-plan-import-file" aria-label={t('dailyPlan.import')}
-        onChange={(e) => { setImportFile(e.target.files?.[0] ?? null); importer.reset(); e.target.value = ''; }} />
+      <PlainFile inputRef={importInput} extra={{ accept: '.xlsx', className: 'sr-only', tabIndex: -1, testid: 'daily-plan-import-file', 'aria-label': t('dailyPlan.import') }}
+        onFile={(f, reset) => { setImportFile(f); importer.reset(); reset(); }} />
       {importFile && (
         <FormDialog open withReason={false} onClose={() => setImportFile(null)} testid="daily-plan-import-dialog" title={t('dailyPlan.import')} submitLabel={t('dailyPlan.import_apply')} busy={importer.isPending}
           error={importer.isError ? errText(importer.error, t) : null}
@@ -331,8 +331,8 @@ function RowDialog({ row, tab, onClose, onSave, busy, error }: {
             <label key={k} className={`text-sm font-semibold ${multi ? 'sm:col-span-2' : ''}`}>
               {t(`dailyPlan.col.${k}`)}
               {multi
-                ? <textarea className="input mt-1 min-h-16 font-normal" data-testid={`daily-plan-field-${k}`} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
-                : <input className="input mt-1 font-normal" data-testid={`daily-plan-field-${k}`} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} />}
+                ? <PlainInput type="longtext" code={k} value={f[k]} onChange={(v) => setF({ ...f, [k]: v })} extra={{ testid: `daily-plan-field-${k}`, className: 'input mt-1 min-h-16 font-normal' }} />
+                : <PlainInput type="text" code={k} value={f[k]} onChange={(v) => setF({ ...f, [k]: v })} extra={{ testid: `daily-plan-field-${k}`, className: 'input mt-1 font-normal' }} />}
               {(f[k] ?? '') !== (auto[k] ?? '') && (
                 <button type="button" className="mt-0.5 text-xs font-normal text-accentText hover:underline" data-testid={`daily-plan-reset-${k}`} onClick={() => setF({ ...f, [k]: auto[k] ?? '' })}>
                   {t('dailyPlan.reset_auto', { auto: auto[k] ?? t('dailyPlan.empty_value') })}
@@ -342,34 +342,26 @@ function RowDialog({ row, tab, onClose, onSave, busy, error }: {
           );
         })}
         <label className="text-sm font-semibold sm:col-span-2">{t('dailyPlan.col.reason')}{below && <RequiredMark />}
-          <textarea className="input mt-1 min-h-12 font-normal" data-testid="daily-plan-field-reason" aria-required={below} value={reason} onChange={(e) => setReason(e.target.value)} />
+          <PlainInput type="longtext" code="reason" value={reason} onChange={setReason} extra={{ testid: 'daily-plan-field-reason', className: 'input mt-1 min-h-12 font-normal', 'aria-required': below }} />
           {below && !reason.trim() && <span role="alert" className="text-xs font-normal text-lateInk" data-testid="daily-plan-reason-required">{t('dailyPlan.reason_required')}</span>}
         </label>
         <label className="text-sm font-semibold">{t('dailyPlan.col.plan_type')}
-          <select className="input mt-1 font-normal" data-testid="daily-plan-field-plan_type" value={planType} onChange={(e) => setPlanType(e.target.value)}>
-            <option value="">{t('dailyPlan.empty_value')}</option>
-            {types.map((v) => <option key={v.code} value={v.code}>{typeLabel(v)}</option>)}
-            {planType && !types.some((v) => v.code === planType) && <option value={planType}>{vals.plan_type ?? planType}</option>}
-          </select>
+          <PlainInput type="list" code="plan_type" value={planType} onChange={setPlanType} extra={{ testid: 'daily-plan-field-plan_type', className: 'input mt-1 font-normal' }} options={[{ value: '', label: t('dailyPlan.empty_value') }, ...types.map((v) => ({ value: v.code, label: typeLabel(v) })), ...(planType && !types.some((v) => v.code === planType) ? [{ value: planType, label: vals.plan_type ?? planType }] : [])]} />
         </label>
         {planType === 'other' && (
           <label className="text-sm font-semibold">{t('dailyPlan.col.plan_type_other')}
-            <input className="input mt-1 font-normal" data-testid="daily-plan-field-plan_type_other" maxLength={300} value={planOther} onChange={(e) => setPlanOther(e.target.value)} />
+            <PlainInput type="text" code="plan_type_other" value={planOther} onChange={setPlanOther} extra={{ testid: 'daily-plan-field-plan_type_other', className: 'input mt-1 font-normal', maxLength: 300 }} />
           </label>
         )}
         <label className="text-sm font-semibold">{t('dailyPlan.col.company')}
-          <select className="input mt-1 font-normal" data-testid="daily-plan-field-company" value={company} disabled={companies.isError} onChange={(e) => setCompany(e.target.value)}>
-            <option value="">{t('dailyPlan.empty_value')}</option>
-            {(companies.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            {company && !(companies.data ?? []).some((c) => c.id === company) && <option value={company}>{vals.company ?? company}</option>}
-          </select>
+          <PlainInput type="list" code="company" value={company} disabled={companies.isError} onChange={setCompany} extra={{ testid: 'daily-plan-field-company', className: 'input mt-1 font-normal' }} options={[{ value: '', label: t('dailyPlan.empty_value') }, ...(companies.data ?? []).map((c) => ({ value: c.id, label: c.name })), ...(company && !(companies.data ?? []).some((c) => c.id === company) ? [{ value: company, label: vals.company ?? company }] : [])]} />
           {companies.isError && <span className="text-xs font-normal text-mute">{t('dailyPlan.company_unavailable')}</span>}
         </label>
         <div className="text-sm font-semibold sm:col-span-2">{t('dailyPlan.col.assignee')}
           <div className="mt-1 font-normal"><PeoplePicker id="daily-plan-assignee" single value={assignee} onChange={setAssignee} /></div>
         </div>
         <label className="text-sm font-semibold sm:col-span-2">{t('dailyPlan.col.remark')}
-          <textarea className="input mt-1 min-h-12 font-normal" data-testid="daily-plan-field-remark" value={remark} onChange={(e) => setRemark(e.target.value)} />
+          <PlainInput type="longtext" code="remark" value={remark} onChange={setRemark} extra={{ testid: 'daily-plan-field-remark', className: 'input mt-1 min-h-12 font-normal' }} />
         </label>
       </div>
     </FormDialog>
@@ -386,12 +378,10 @@ function AddDialog({ plans, name, onClose, onAdd, busy, error }: {
     <FormDialog open withReason={false} onClose={onClose} testid="daily-plan-add-dialog" title={t('dailyPlan.add_site')} busy={busy} error={error} disabled={!code.trim() || !region}
       submitLabel={t('dailyPlan.add')} onSubmit={() => onAdd(region, code.trim())}>
       <label className="block text-sm font-semibold">{t('dailyPlan.col.region')}
-        <select className="input mt-1 font-normal" data-testid="daily-plan-add-region" value={region} onChange={(e) => setRegion(Number(e.target.value))}>
-          {plans.map((p) => <option key={p.region_id} value={p.region_id}>{name(p)}</option>)}
-        </select>
+        <PlainInput type="list" code="region" value={String(region)} onChange={(v) => setRegion(Number(v))} extra={{ testid: 'daily-plan-add-region', className: 'input mt-1 font-normal' }} options={plans.map((p) => ({ value: String(p.region_id), label: name(p) }))} />
       </label>
       <label className="block text-sm font-semibold">{t('dailyPlan.col.site_code')}
-        <input className="input mt-1 font-normal" data-testid="daily-plan-add-code" value={code} onChange={(e) => setCode(e.target.value)} />
+        <PlainInput type="text" code="site_code" value={code} onChange={setCode} extra={{ testid: 'daily-plan-add-code', className: 'input mt-1 font-normal' }} />
       </label>
     </FormDialog>
   );
@@ -435,9 +425,7 @@ function CreatePlanDialog({ plans, name, onClose, onAdd }: {
       <p className="text-sm text-mute">{t('dailyPlan.create_plan_hint')}</p>
       <div className="flex flex-wrap items-end gap-3">
         <label className="block text-sm font-semibold">{t('dailyPlan.col.region')}
-          <select className="input mt-1 font-normal" data-testid="daily-plan-create-region" value={region} onChange={(e) => { setRegion(Number(e.target.value)); setPicked(new Set()); setView(null); }}>
-            {plans.map((p) => <option key={p.region_id} value={p.region_id}>{name(p)}</option>)}
-          </select>
+          <PlainInput type="list" code="region" value={String(region)} onChange={(v) => { setRegion(Number(v)); setPicked(new Set()); setView(null); }} extra={{ testid: 'daily-plan-create-region', className: 'input mt-1 font-normal' }} options={plans.map((p) => ({ value: String(p.region_id), label: name(p) }))} />
         </label>
         {q.data?.discipline.enabled && (
           <span className="flex items-center gap-1 text-sm" data-testid="daily-plan-create-view">
@@ -452,7 +440,7 @@ function CreatePlanDialog({ plans, name, onClose, onAdd }: {
         {sites.length === 0 && !q.isPending && <p className="text-sm text-mute">{t('dailyPlan.no_candidates')}</p>}
         {sites.map((x: NeedsActionSite) => (
           <label key={x.site_id} className="flex items-center gap-2 rounded px-2 py-1 text-sm hover:bg-slate-50 dark:hover:bg-slate-800" data-testid={`daily-plan-create-site-${x.site_code}`}>
-            <input type="checkbox" checked={picked.has(x.site_id)} onChange={() => toggle(x.site_id)} />
+            <PlainInput type="yes_no" code="picked" value={picked.has(x.site_id) ? 'true' : ''} onChange={() => toggle(x.site_id)} />
             <span className="font-semibold">{x.site_code}</span>
             <span className="text-mute">{x.site_name}</span>
             <span className="ms-auto flex gap-1">
