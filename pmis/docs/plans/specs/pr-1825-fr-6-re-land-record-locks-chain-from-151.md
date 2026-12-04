@@ -188,10 +188,10 @@ Code:
 - `apps/web/src/pages/settings/RecordLocksSettings.tsx`
 - `apps/web/src/pages/settings/Settings.tsx`
 - `contracts/openapi.yaml`
-- `db/sql/0921_entity_kinds.sql`
-- `db/sql/0922_record_links.sql`
-- `db/sql/0923_file_sources.sql`
-- `db/sql/0924_entity_features.sql`
+- `db/sql/921_entity_kinds.sql`
+- `db/sql/922_record_links.sql`
+- `db/sql/923_file_sources.sql`
+- `db/sql/924_entity_features.sql`
 - `db/sql/1116_record_locks.sql`
 - `db/sql/1117_record_column_locks.sql`
 - `db/sql/1980_label_kinds_from_catalogue.sql`
