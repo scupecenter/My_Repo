@@ -17,6 +17,7 @@ const LIMITS = new Map<string, { level: number; qty: number | null; n: number }>
 const GATE_LOG: { id: string; movement_id: string; direction: 'in' | 'out'; site_id: string; region_id: number; vehicle: string | null; driver: string | null; note: string | null; passed_at: string; record_type: string; doc_no: string | null; site_code: string | null }[] = [];
 const RMA_SUPPLIERS = [{ id: '00000000-0000-4000-8000-0000000000a1', name: 'Acme Telecom Supply' }, { id: '00000000-0000-4000-8000-0000000000a2', name: 'Delta Cables' }];
 const RMAS: { id: string; rma_no: string; item_id: string; item_code: string; item_name: string; qty: number; supplier: string; supplier_party_id: string | null; status: string; reason: string; movement_id: string | null; sent_on: string; resolved_on: null; resolution_note: null; version: number; created_at: string }[] = [];
+const PAC = { src: 'as_built' as 'as_built' | 'net', n: 0 };
 // Contract 0.15.1542: site reservations (in memory). The mock checks the setting, the quantity against the available stock and the expiry.
 type MockRes = { id: string; item_id: string; item_code: string; item_name: string; site_id: string; site_code: string; qty: number; qty_fulfilled: number; needed_on: string | null; expires_on: string | null; status: string; note: string | null; release_reason: string | null; created_at: string };
 const RESERVATIONS: MockRes[] = [];
@@ -193,6 +194,20 @@ export const warehouseHandlers = [
   http.get(`${B}/warehouse/config-gaps`, () => {
     const g = guard(); if (g) return g;
     return HttpResponse.json(W().gaps);
+  }),
+  // RG-ASB (migration 2912): where the CW PAC form takes its quantities.
+  http.get(`${B}/warehouse/pac-settings`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ qty_source: PAC.src, version: PAC.n });
+  }),
+  http.put(`${B}/warehouse/pac-settings`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!admin()) return problem(403, 'forbidden', 'Not allowed');
+    const b = (await request.json()) as { qty_source?: string; reason?: string };
+    if (!b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required' }] });
+    if (b.qty_source !== 'as_built' && b.qty_source !== 'net') return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/qty_source', code: 'invalid' }] });
+    PAC.src = b.qty_source; PAC.n += 1;
+    return HttpResponse.json({ qty_source: PAC.src, version: PAC.n });
   }),
   http.get(`${B}/warehouse/region-vendors`, () => {
     const g = guard(); if (g) return g;
