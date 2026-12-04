@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "./client";
 
 /** 0.15.475 (D8): outbound notifications to a webhook or an email address. Off by default; Settings > Alerts > Outbound. */
-export type OutboundKind = "webhook" | "email" | "whatsapp" | "sms" | "telegram" | "mock";
+export type OutboundKind = "webhook" | "email" | "chat" | "whatsapp" | "sms" | "telegram" | "mock";
 export type ChannelKey = "whatsapp" | "sms" | "telegram" | "mock";
 
 export interface OutboundDestination {
