@@ -1,6 +1,6 @@
 # STATUS
 
-Generated from the master list on 2026-12-04 (15:22 EET export). One row per item: current status and the pull requests carrying it. 3528 items.
+Generated from the master list on 2026-12-04 (16:56 EET export). One row per item: current status and the pull requests carrying it. 3590 items.
 
 | Item | Status | PR |
 |---|---|---|
@@ -11,6 +11,43 @@ Generated from the master list on 2026-12-04 (15:22 EET export). One row per ite
 | AI-3 | In progress | #1900 #2000 #2001 #2002 #2177 open |
 | ALERT-ROLE-1948 | In progress | #2641 open |
 | ARIA-LABELS | In progress | #2617 #2637 #2641 #2649 #2655 #2664 #2672 #2674 #2678 #2683 #2702 #2703 |
+| AU-01 | In progress | #853 open |
+| AU-02 | In progress | #853 open |
+| AUD-AU-09-RETURN-CLAIMED-TASKS | In progress | none |
+| AUD-AU-11-OVERLAP-SKIP | In progress | none |
+| AUD-DB-04 | In progress | none |
+| AUD-DB-05 | In progress | none |
+| AUD-DB-06 | In progress | none |
+| AUD-DB-10 | In progress | none |
+| AUD-DISMANTLE-EXCEL-TEMPLATE | In progress | none |
+| AUD-DL-10-GUARD-TEST | In progress | none |
+| AUD-LISTS-LIBRARY-TREE | In progress | none |
+| AUD-MB-02-PHOTO-STAMP | In progress | none |
+| AUD-MB-03-GEOFENCE-RESULT | In progress | none |
+| AUD-MB-04-CAMERA-SIGNATURE | In progress | none |
+| AUD-MENU-HIDE-PER-USER | In progress | none |
+| AUD-RG-ASB-D8-PAC-LINK | In progress | none |
+| AUD-RG-CHG-APPROVAL-EFFECTS | In progress | none |
+| AUD-RG-GEC-EXACTLY-ONE-ROW | In progress | none |
+| AUD-RG-HLC-D52-FIBER-ALERT | In progress | none |
+| AUD-RG-HLC-TX-TESTED-TO-RFI | In progress | none |
+| AUD-RG-ISS-DQ24-ORDERING | In progress | none |
+| AUD-RG-PRC-PR-TO-PO-WD | In progress | none |
+| AUD-RG-QI-ITP-READY-BLOCKING | In progress | none |
+| AUD-RG-RDY-CALCS | In progress | none |
+| AUD-RG-RSK-CREATE-ISSUE | In progress | none |
+| AUD-RG-RSK-LEVEL-BANDS | In progress | none |
+| AUD-RG-WH-SUMMARY-SHORTFALL | In progress | none |
+| AUD-SITEMASTER-PENDING-CHIP | In progress | none |
+| AUD-SPEC-STALE-WF-MX | In progress | none |
+| AUD-TI-02-GRACE-14D | In progress | none |
+| AUD-TI-03-XLSB-MASTER-UPLOAD | In progress | none |
+| AUD-TI-07-ORDER-AND-TAG | In progress | none |
+| AUD-WF-03-DEFAULT-START-TE-MOS | In progress | none |
+| AUD-WF-03-LOCK-REASON-TEXT | In progress | none |
+| AUD-WF-07-COMMENT-EDIT-15MIN | In progress | none |
+| AUD-WH-MOVEMENT-SCREEN-STEP9 | In progress | none |
+| AUD-WIDE-VIEW-VISUAL-REVIEW | In progress | none |
 | AUDIT-1100-1199 | In progress | #1000 open, #1123 closed, #1164 closed, #1756 open, #1997 open |
 | AUDIT-1200-1299 | In progress | #988 open, #1065 open, #1069 open, #1168 open, #1203 open, #1207 closed, #1214 open, #1224 open, #1229 open, #1238 open, #1242 open, #1245 closed, #1253 open, #1261 open, #1262 closed, #1263 closed, #1264 open, #1265 open, #1267 open, #1269 open, #1272 open, #1273 open, #1274 open, #1276 open, #1278 open, #1281 open, #1293 open, #1620 open |
 | AUDIT-1400-1499 | In progress | #1404 closed, #1409 open, #1417 closed, #1418 open, #1423 open, #1426 open, #1427 open, #1437 open, #1443 open, #1452 open, #1455 open, #1473 closed, #1481 open, #1482 open, #1486 open, #1489 open, #1494 open, #1495 open, #1496 open, #1500 open, #1503 open, #1512 open, #1517 closed, #1695 open |
@@ -123,6 +160,7 @@ Generated from the master list on 2026-12-04 (15:22 EET export). One row per ite
 | DISMANTLE-API-STREAM | In progress | #2751 open draft, #2757 open draft |
 | DOCFAM-T | In progress | #2157 open draft |
 | DOCFAM-T-SCOPE | In progress | #2827 draft head d1b313bcd8 |
+| DOCS-FOLLOWUP-3-FILES | In progress | #2885 open (draft) |
 | DRIVE-1 | In progress | none |
 | DROP-F1-952 | In progress | #2770 #2159 open |
 | DROP-F2-1112 | In progress | #1840 open |
@@ -568,7 +606,7 @@ Generated from the master list on 2026-12-04 (15:22 EET export). One row per ite
 | N-139 | In progress | none |
 | N-140 | In progress | #1949 open draft (A), #1981 open draft (B), #1986 open draft (C) |
 | NOTE-GH-TOKEN | In progress |  |
-| OV-10 | Missing | none |
+| OV-10 | In progress | #2878 open (draft) |
 | OVR-1 | In progress | #1729 carrier; #1776 open pending containment |
 | OVR-2 | In progress | #1985 carrier; #1846 open pending containment |
 | P-01 | In progress | #821 open |
@@ -681,10 +719,10 @@ Generated from the master list on 2026-12-04 (15:22 EET export). One row per ite
 | P-1113 | In progress | #1113 open |
 | P-1115 | In progress | #1115 open |
 | P-1116 | In progress |  |
-| P-1118 | In progress |  |
+| P-1118 | In progress | #1118 open (draft) |
 | P-1119 | In progress | #1119 open |
 | P-1120 | In progress | #1120 closed |
-| P-1121 | In progress |  |
+| P-1121 | In progress | #1121 open (draft) |
 | P-1122 | In progress | #1122 open |
 | P-1124 | In progress |  |
 | P-1125 | In progress |  |
@@ -761,7 +799,7 @@ Generated from the master list on 2026-12-04 (15:22 EET export). One row per ite
 | P-1212 | In progress |  |
 | P-1213 | In progress |  |
 | P-1214 | In progress |  |
-| P-1215 | In progress |  |
+| P-1215 | In progress | #1215 open (draft) |
 | P-1216 | In progress |  |
 | P-1219 | In progress |  |
 | P-1221 | In progress |  |
@@ -1191,10 +1229,10 @@ Generated from the master list on 2026-12-04 (15:22 EET export). One row per ite
 | P-1780 | In progress |  |
 | P-1781 | In progress |  |
 | P-1789 | In progress |  |
-| P-1790 | In progress |  |
+| P-1790 | In progress | #1790 open (draft) |
 | P-1791 | In progress |  |
-| P-1792 | In progress |  |
-| P-1793 | In progress |  |
+| P-1792 | In progress | #1792 open (draft) |
+| P-1793 | In progress | #1793 open (draft) |
 | P-1794 | In progress |  |
 | P-1800 | In progress | #1800 open |
 | P-1801 | In progress |  |
@@ -2363,16 +2401,6 @@ Generated from the master list on 2026-12-04 (15:22 EET export). One row per ite
 | PR-2835 | In progress | #2835 open (draft) |
 | PR-2836 | In progress | #2836 open (draft) |
 | PR-2837 | In progress | #2837 open (draft) |
-| PR-2838 | In progress | #2838 open (draft) |
-| PR-2839 | In progress | #2839 open (draft) |
-| PR-2840 | In progress | #2840 open (draft) |
-| PR-2841 | In progress | #2841 open (draft) |
-| PR-2842 | In progress | #2842 open (draft) |
-| PR-2843 | In progress | #2843 open (draft) |
-| PR-2844 | In progress | #2844 open (draft) |
-| PR-2845 | In progress | #2845 open (draft) |
-| PR-2846 | In progress | #2846 open (draft) |
-| PR-2847 | In progress | #2847 open (draft) |
 | PR-2848 | In progress | #2848 open (draft per relay) |
 | PR-2849 | In progress | #2849 open |
 | PR-2850 | In progress | #2850 open (draft) |
@@ -2403,6 +2431,23 @@ Generated from the master list on 2026-12-04 (15:22 EET export). One row per ite
 | PR-2875 | In progress | #2875 open (draft) |
 | PR-2876 | In progress | #2876 open (draft) |
 | PR-2877 | In progress | #2877 open (draft) |
+| PR-2878 | In progress | #2878 open (draft) |
+| PR-2879 | In progress | #2879 open (draft) |
+| PR-2880 | In progress | #2880 open (draft) |
+| PR-2881 | In progress | #2881 open (draft) |
+| PR-2882 | In progress | #2882 open (draft) |
+| PR-2883 | In progress | #2883 open (draft) |
+| PR-2885 | In progress | #2885 open (draft) |
+| PR-2886 | In progress |  |
+| PR-2887 | In progress |  |
+| PR-2888 | In progress |  |
+| PR-2889 | In progress |  |
+| PR-2890 | In progress |  |
+| PR-2891 | In progress |  |
+| PR-2892 | In progress |  |
+| PR-2893 | In progress |  |
+| PR-2894 | In progress |  |
+| PR-2895 | In progress |  |
 | PR-353 | In progress |  |
 | PR-373 | In progress |  |
 | PR-392 | In progress |  |
@@ -2575,6 +2620,7 @@ Generated from the master list on 2026-12-04 (15:22 EET export). One row per ite
 | PRROW-2807 | In progress | #2807 open |
 | PRROW-2808 | In progress | #2808 open |
 | PW-1 | In progress | #1581 open, #1587 open, #1597 open |
+| PX-07 | In progress | #2882 open (draft) |
 | Q-01 | In progress | #1090 open, #1645 open |
 | Q-02 | In progress | #1928 open |
 | Q-03 | In progress | none |
@@ -2777,9 +2823,13 @@ Generated from the master list on 2026-12-04 (15:22 EET export). One row per ite
 | S-7 | In progress | #819 open, #866 merged |
 | S-8 | In progress | #857 open |
 | S-9 | In progress | #858 open |
+| SC-09 | In progress | #2880 open (draft) |
 | SC-1 | In progress | #1628 open, #1629 open, #1635 open |
-| SC-13 | Missing | none |
+| SC-13 | In progress | #2879 open (draft) |
 | SC-2 | In progress | #1628 open, #1629 open, #1635 open |
+| SC-21 | In progress | #2881 open (draft) |
+| SC-26 | In progress | #2883 open (draft) |
+| SC-27 | In progress | #2883 open (draft) |
 | SEC-2 | In progress | #2351 (commit 0c4400da5); #421 cite superseded |
 | SEC-2369-INSTALLER-MFA | In progress | #2369 |
 | SEC-4 | In progress | #1578 open |
@@ -3128,6 +3178,7 @@ Generated from the master list on 2026-12-04 (15:22 EET export). One row per ite
 | s13k | In progress | #668 merged, #671 merged, #1817 open |
 | s13n | In progress | #1665 closed |
 | s13q | In progress | #577 merged, #797 open |
+| AUD-WRITETHROUGH-WORKVIEW-2E | Done | none |
 | AUDIT-1050-1099 | Done | no PR (audit report row, per main 05:30) |
 | AUDIT-1300-1399 | Done | no PR (audit report row, per main 05:30) |
 | AUDIT-1700-1799 | Done | no PR (audit report row, per main 05:30) |
@@ -3286,6 +3337,17 @@ Generated from the master list on 2026-12-04 (15:22 EET export). One row per ite
 | P-910 | Done | #910 merged |
 | PIN-2 | Done | #1535 merged |
 | PR-2019 | Done | #2019 merged |
+| PR-2838 | Done | #2838 open (draft) |
+| PR-2839 | Done | #2839 open (draft) |
+| PR-2840 | Done | #2840 open (draft) |
+| PR-2841 | Done | #2841 open (draft) |
+| PR-2842 | Done | #2842 open (draft) |
+| PR-2843 | Done | #2843 open (draft) |
+| PR-2844 | Done | #2844 open (draft) |
+| PR-2845 | Done | #2845 open (draft) |
+| PR-2846 | Done | #2846 open (draft) |
+| PR-2847 | Done | #2847 open (draft) |
+| PR-2884 | Done | #2884 open (draft) |
 | R3-17 | Done | #1026 merged |
 | R3-21 | Done | #1151 merged |
 | R3-23 | Done | #1032 merged |
@@ -3299,7 +3361,7 @@ Generated from the master list on 2026-12-04 (15:22 EET export). One row per ite
 | S-6 | Done | #865 merged |
 | SEC-1 | Done | #1434 merged, #1435 merged, #1399 mis-cite (superseded) |
 | SEC-3 | Done | check only, no PR (0 open secret-scanning alerts, per main 9:56) |
-| SET-DEEP-16 | Done | none |
+| SET-DEEP-16 | Done | on main: 22858df326, 85e794d8f1, 34a923242c |
 | SET-DEEP-2 | Done | #772 merged |
 | SUP-1 | Done | #851 merged |
 | SUP-10 | Done | #785 merged, #851 merged |
