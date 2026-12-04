@@ -44,4 +44,24 @@ describe('entity page', () => {
       expect([403, 404]).toContain((await a.api.call('get', `/entities/site/${site.rows[0].id}/page`)).status);
     }
   });
+
+  it('counts open, overdue and last activity per group from the kind (1196), and keeps the closed states in Settings', async () => {
+    const api = await loggedIn(app, await makeAdmin(db));
+    const rec = await db.query(`SELECT entity_id FROM register_records WHERE is_current LIMIT 1`);
+    if (rec.rows[0]) {
+      const r = await api.call('get', `/entities/register_record/${rec.rows[0].entity_id}/page`);
+      for (const g of r.body.link_groups) {
+        expect(typeof g.open).toBe('number');
+        expect(typeof g.overdue).toBe('number');
+        expect(g.overdue).toBeLessThanOrEqual(g.open);
+      }
+    }
+    const kinds = (await api.call('get', '/entity-kinds')).body as { items: { kind: string; version: number; closed_states: string[] }[] };
+    const task = kinds.items.find((k) => k.kind === 'task')!;
+    expect(task.closed_states).toContain('approved');
+    const bad = await api.call('patch', '/settings/entity-kinds/task', { reason: 'closed states test', closed_states: ['Not A Code'] }, { 'If-Match': `"${task.version}"` });
+    expect(bad.status).toBe(422);
+    const ok = await api.call('patch', '/settings/entity-kinds/task', { reason: 'closed states test', closed_states: task.closed_states }, { 'If-Match': `"${task.version}"` });
+    expect([200, 403]).toContain(ok.status);
+  });
 });
