@@ -380,7 +380,6 @@ export function SettingsRoutes() {
         </Route>
         <Route path="data" element={<TabFrame tab="data" />}>
           <Route index element={<Navigate to="imports" replace />} />
-          <Route path="imports" element={<><Imports /><TemplateNoticeCard /><DuplicateRowsCard /><SiteMerge /><ContractorMerge /></>} />
           <Route path="imports" element={<><Imports /><TemplateNoticeCard /><DuplicateRowsCard /><SiteMerge /><ContractorMerge /><HeaderAliases /></>} />
           <Route path="mapping" element={<TemplateMappingPanel />} />
           <Route path="historical" element={<HistoricalWaiver />} />
