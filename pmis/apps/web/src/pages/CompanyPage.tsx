@@ -1,3 +1,4 @@
+import { TabList } from '@/components/TabList';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
@@ -37,14 +38,14 @@ export function CompanyPage() {
         {company && <span className="chip bg-card2" title={t('company.type_hint')}>{company.type}</span>}
         {row && <Chip level={row.level} label={t(`contractorPerf.level_${row.level}`)} testid="company-level" />}
       </div>
-      <div role="tablist" aria-label={t('company.tabs')} className="flex flex-wrap gap-1 border-b border-line">
+      <TabList aria-label={t('company.tabs')} className="flex flex-wrap gap-1 border-b border-line">
         {TABS.map((k) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} title={t(`company.tab_${k}_hint`)} data-testid={`company-tab-${k}`}
             className={`px-3 py-2 text-sm font-semibold ${tab === k ? 'border-b-2 border-accent text-accent' : 'text-mute'}`} onClick={() => setSp(k === 'overview' ? {} : { tab: k }, { replace: true })}>
             {t(`company.tab_${k}`)}
           </button>
         ))}
-      </div>
+      </TabList>
       {tab === 'overview' && (
         <section className="card space-y-3 p-4" data-testid="company-overview">
           <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

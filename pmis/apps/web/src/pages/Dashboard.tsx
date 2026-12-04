@@ -108,6 +108,7 @@ import {
 } from "./dashboardTabs";
 import { DateInput } from '@/components/DateInput';
 import { ShareDashboardButton } from "@/components/DashboardShare";
+import { TabList } from "@/components/TabList";
 import { RecordLink } from '../components/RecordLink';
 import { NoAccess } from "./dashboardNoAccess";
 
@@ -1174,10 +1175,9 @@ export function Dashboard() {
       <DashboardAlertsStrip />
 
       {/* F6: the three sections, as tabs (the tab sets the view filter) */}
-      <div
-        role="tablist"
+      <TabList
         aria-label={t("dash.tabs.label")}
-        className="flex flex-wrap gap-2 print:hidden"
+        className="flex flex-wrap gap-2 border-b border-line print:hidden"
         data-testid="dash-tabs"
       >
         {DASH_TABS.filter((k) => tabsAllowed.includes(k)).map((k) => {
@@ -1193,7 +1193,7 @@ export function Dashboard() {
               aria-selected={on}
               disabled={!available}
               title={available ? undefined : t("dash.tabs.unavailable")}
-              className={`btn ${on ? "btn-primary" : ""}`}
+              className={`px-3 py-2 text-sm font-semibold disabled:opacity-50 ${on ? "border-b-2 border-accent text-accent" : "text-mute"}`}
               data-testid={`dash-tab-${k}`}
               onClick={() => selectTab(k)}
             >
@@ -1201,7 +1201,7 @@ export function Dashboard() {
             </button>
           );
         })}
-      </div>
+      </TabList>
 
       {/* filters, reference date, export */}
       <div
