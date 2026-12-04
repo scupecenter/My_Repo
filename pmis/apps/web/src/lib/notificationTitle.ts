@@ -12,6 +12,8 @@ const EXACT: Record<string, string> = {
   "Approval escalated": "t_approval_escalated",
   "Task idle": "t_task_idle",
   "Test notification": "t_test_notification",
+  "Scheduled draft skipped": "t_scheduled_draft_skipped",
+  "Scheduled draft created": "t_scheduled_draft_created",
   "Level has no holder": "t_level_has_no_holder",
   "No holder for a task level": "t_no_holder_for_a_task_level",
   "No holder for a register level": "t_no_holder_for_a_register_level",
@@ -61,6 +63,7 @@ const EXACT: Record<string, string> = {
   "Tomorrow Plan is empty": "t_tomorrow_plan_is_empty",
   "You are exempt from the GSDN Workspace MFA requirement": "t_you_are_exempt_from_the_gsdn_workspace_mfa_requirement",
   "Your MFA exemption was revoked": "t_your_mfa_exemption_was_revoked",
+  "New-device code not sent": "t_new_device_code_not_sent",
   "Your upload was approved by a System Admin": "t_your_upload_was_approved_by_a_system_admin",
   "Your upload was reverted": "t_your_upload_was_reverted",
   "Rows of your upload were returned": "t_rows_of_your_upload_were_returned",
@@ -86,6 +89,7 @@ const EXACT: Record<string, string> = {
 
 const PATTERNS: [RegExp, string][] = [
   [/^SLA escalation: (.+)$/, 'p_sla_escalation'],
+  [/^Escalated: (.+)$/, 'p_escalation_notice'],
   [/^Reminder: (.+)$/, 'p_reminder'],
   [/^Photos below the minimum at (.+)$/, 'p_photos_below_min'],
   [/^A site moved to your region: (.+)$/, 'p_site_moved_region'],

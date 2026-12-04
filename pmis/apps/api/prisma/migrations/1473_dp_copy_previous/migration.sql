@@ -56,9 +56,9 @@ BEGIN
   IF NOT coalesce((public.dp_copy_settings_json() ->> 'enabled')::boolean, false) THEN
     PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'Copying the previous plan is switched off in Settings.'));
   END IF;
+  PERFORM public.dp_require_entry(p_region);
   existed := EXISTS (SELECT 1 FROM public.daily_plans WHERE region_id = p_region AND plan_date = p_date);
   p := public.dp_for_change(p_region, p_date, p_version);
-  PERFORM public.dp_require_entry(p_region);
   src := public.cal_add_workdays(p_date, -1);
   FOR e IN SELECT x FROM jsonb_array_elements(public.dp_rows(p_region, src)) x LOOP
     SELECT * INTO s FROM public.sites WHERE id = (e ->> 'site_id')::uuid AND is_active AND region_id = p_region;
