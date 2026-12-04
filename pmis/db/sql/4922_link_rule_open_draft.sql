@@ -279,9 +279,20 @@ BEGIN
         IF (SELECT count(*) FROM public.link_trigger_proposals p WHERE p.trigger_id = t.id AND p.created_at >= date_trunc('day', now())) >= cap THEN CONTINUE; END IF;
         SELECT * INTO d FROM public.register_definitions x WHERE x.register_key = t.register_key;
         IF NOT FOUND OR (d.site_scoped AND n.site_id IS NULL) THEN CONTINUE; END IF;
-        draft := public.fa_new_draft(t.register_key, nullif(t.params ->> 'record_type', ''), n.site_id, n.region_id, public.link_rule_draft_data(t.id, n.id));
-        INSERT INTO public.link_trigger_proposals (trigger_id, source_record, target_entity, target_record, target_register, target_field, before_value, after_value, status, new_record, closed_at)
-        VALUES (t.id, n.id, (SELECT r.entity_id FROM public.register_records r WHERE r.id = draft), draft, t.register_key, t.field_code, NULL, n.entity_id::text, 'applied', draft, now());
+        IF coalesce((t.params ->> 'notice_only')::boolean, false) THEN
+          -- notice only: no draft; the entry holders of the register that holds the link get one in-app notice. The journal row (no new record) keeps once per rule and record and the daily cap.
+          INSERT INTO public.link_trigger_proposals (trigger_id, source_record, target_entity, target_record, target_register, target_field, before_value, after_value, status, new_record, closed_at)
+          VALUES (t.id, n.id, n.entity_id, n.id, t.register_key, t.field_code, NULL, n.entity_id::text, 'applied', NULL, now());
+          INSERT INTO public.notifications (user_id, channel, kind, title, body, link, module_key)
+          SELECT DISTINCT h.user_id, 'in_app', 'alert_rule', 'A linked record needs your attention',
+                 'A linked record in ' || n.register_key || ' (' || coalesce(n.data ->> 'code', n.register_key) || ') reached the event of a link rule of ' || t.register_key || '. Nothing was created.', '/link-proposals',
+                 (SELECT x.module_key FROM public.register_definitions x WHERE x.register_key = t.register_key)
+            FROM public.reg_entry_holders(t.register_key, n.region_id) h;
+        ELSE
+          draft := public.fa_new_draft(t.register_key, nullif(t.params ->> 'record_type', ''), n.site_id, n.region_id, public.link_rule_draft_data(t.id, n.id));
+          INSERT INTO public.link_trigger_proposals (trigger_id, source_record, target_entity, target_record, target_register, target_field, before_value, after_value, status, new_record, closed_at)
+          VALUES (t.id, n.id, (SELECT r.entity_id FROM public.register_records r WHERE r.id = draft), draft, t.register_key, t.field_code, NULL, n.entity_id::text, 'applied', draft, now());
+        END IF;
         made := made + 1;
       EXCEPTION WHEN OTHERS THEN
         BEGIN
