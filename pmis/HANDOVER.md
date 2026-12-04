@@ -133,7 +133,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
   - Level 1 (Data Entry) then level 2 (Reviewer & Approver), with auto-skip, self-approval (B5), and rejection back to level 1, or back to the person who actually acted (B6).
   - Level path snapshotted at first submission (B7). No-holder tasks go to admins (B10).
   - Reassignment by the lead never resets or pauses the SLA (B12b).
-- **Everything configurable is versioned and audited:** SLA, weights, workflow versions, fields, documents, templates, holidays. The structural freeze during the pilot and parallel run (B9).
+- **Everything configurable is versioned and audited:** SLA, weights, workflow versions, fields, documents, templates, holidays. The structural freeze (B9): optional, off unless an admin sets a window.
 - **Audit log:** append-only, enforced in the database. Read access per B4.
 - **Deactivated or deleted users (B14):** open tasks stay on the person with a "deactivated" badge; the Team Lead is alerted at once and uses keep, reassign or act on behalf (B12b). A level with no eligible active holder goes to the System Admins' inbox as "no holder" (B10). The SLA never pauses or resets. A deleted account can be restored unless its employee ID or email now belongs to another account.
 - **Notification policy:** a matrix of notification type × role/group × channel, with thresholds in allowed ranges. Mandatory types (audit integrity failure, retention reduced) cannot be turned off; security and system types go to System Admins only.
@@ -204,6 +204,8 @@ The pending list (fixed):
 | 12 | Documents of stages 4 to 10: seeded, to review in the Document Library | open |
 | 13 | Real names per role | after go-live |
 | 14 | The final Company brand | open |
+
+The full per-item state of the build is in [docs/STATUS.md](docs/STATUS.md), generated from the master list.
 
 - 2026-11-29 (N-067, no migration, contract 0.15.813): Settings > Documents > Form templates has a "Build a checklist" panel that turns a list of items into the HTML file of a form template (placeholders site_code and site_name). Per-task tick state is not built: it needs a new table with row-level security.
 - 2026-11-29 (N-029, migration 0848, contract 0.15.848): the permit type field of the Permits & HSE register is titled "Permit type" so it no longer repeats the title "Type" of the record type column (an admin-edited title is kept).

@@ -21,7 +21,7 @@
 
 ### Q1
 
-**The Master upload has no `_tpl` sheet.** owner-answers-2026-11-04.md rejects uploads without an embedded ID. The live Master file contains no `_tpl` sheet, but must be uploadable during migration and the 1-month parallel run.
+**The Master upload has no `_tpl` sheet.** owner-answers-2026-11-04.md rejects uploads without an embedded ID. The live Master file contains no `_tpl` sheet, but must be uploadable during migration.
 
 **Proposed default / question:** Workspace issues a "Master template" by adding `_tpl` (TPL-MASTER, version) to the user's copy once. Until then, an admin-only "legacy Master import" path accepts it, identified by sheet names and headers, and writes every use to the System Log.
 
@@ -32,7 +32,7 @@
 
 **D-1 start where RFI is N/A.** owner-answers-2026-11-04.md measures D-1 from the Site RFI date. Hot / Cold Swap and sites with no CW, GECOL or HLC have no Site RFI (BP §03). BP §06 says D-1 is not measured for Swap.
 
-**Proposed default / question:** D-1 starts from MS4. Where RFI is N/A, it starts from MS1 (the base date of gate CA). D-1 is not measured for Hot / Cold Swap. The Master SLA sheet (column Y, which starts from Site Release) needs the same fix for the parallel-run comparison.
+**Proposed default / question:** D-1 starts from MS4. Where RFI is N/A, it starts from MS1 (the base date of gate CA). D-1 is not measured for Hot / Cold Swap. The Master SLA sheet (column Y, which starts from Site Release) needs the same fix for the Master comparison.
 
 **Answer:** المقترح: يبدأ D-1 من MS4 عندما يكون RFI مطلوبًا، ومن MS1، باعتباره التاريخ الأساسي لـ CA، عندما يكون RFI غير منطبق. لا يُقاس D-1 لسيناريوهَي Hot Swap وCold Swap. تُوحَّد القاعدة في Workspace ونسخة Master المقارنة بتغيير موثّق؛ التاريخ المفقود يبقى نقص بيانات ولا يُستبدل بتاريخ اليوم. جميع المدد بأيام العمل، واليوم نفسه = 0.
 
@@ -331,7 +331,7 @@
 
 ### Q136
 
-**C-4 SLA end event.** C4 now closes on the in-service date of the HLC record. The SLA end event of C-4 stays the installation date (`hlc.installation_date`), because Q54 keeps the Master's end events during the parallel run.
+**C-4 SLA end event.** C4 now closes on the in-service date of the HLC record. The SLA end event of C-4 stays the installation date (`hlc.installation_date`), because Q54 keeps the Master's end events.
 
 **Proposed default / question:** Kept the installation date. Should C-4 end at the in-service date later (a new end event `hlc.in_service_date`)?
 

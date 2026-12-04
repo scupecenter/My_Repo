@@ -15,13 +15,13 @@ Answered one by one by the product owner. "Default" means the proposed default i
 | Q45 | Default: approver and approval-date fields come from Workspace final approval; O&M Accepted By stays typed. |
 | Q46 | Default: new sites are created in the Site Register; identity is stored in the RF & Design record, one approval on the stage-1 row. |
 | Q47 | Default: planned Site Release is the first baseline date, entered at site creation, approved by the Project Manager with the baseline; later changes go through Change Control. |
-| Q48 | Default: add D-1 to the baseline proposal; the parallel run tags the difference "D-1 added". |
+| Q48 | Default: add D-1 to the baseline proposal; the comparison tags the difference "D-1 added". |
 | Q49 | Default: CW DN and TE DN submitted/approved dates are read from the Warehouse register. |
 | Q50 | Default: CW/TE RN date = latest received RN of that type whose reason is not "Faulty or Damaged"; add "Dismantle" to the return reasons. |
 | Q51 | Default: the TE vendor name is read from the TE Installation order; typed only when no order exists. |
 | Q52 | Default: the dismantle contractor is read from the active dismantle order; typed only for in-house work. |
 | Q53 | Default: contractor per task by scope (tower orders for tower tasks, adaption orders for adaption tasks); the Master export uses the order with the earliest PO/WO. |
-| Q54 | Default: GECOL closes on Power-On, HLC on TX Link Tested; SLA end events stay as in the Master during the parallel run. |
+| Q54 | Default: GECOL closes on Power-On, HLC on TX Link Tested; SLA end events stay as in the Master. |
 | Q55 | Default: one row per site in GECOL and HLC; a new request is a new version of the same row. |
 | Q56 | **Owner decision (differs from the default):** each team owns its own register and enters its own purchase requests. Procurement enters the CW purchase requests in the Procurement register; the GECOL team enters the GECOL purchase request in the GECOL register; the HLC team enters the HLC purchase request in the HLC register, and it counts as a purchase request. |
 | Q57 | Default: a permit renewal is a register record only; B3/D1 keep the first approved permit; an expiry before the work ends raises the expiring/expired alert. |
@@ -77,7 +77,7 @@ Answered one by one by the product owner. "Default" means the proposed default i
 | Q24 | Default: the RN header takes the dismantle contractor and order when a CW Dismantle order exists, otherwise the CW contractor and order; E2 is split into E2a (CW dismantle) and E2b (TE dismantle). |
 | Q25 | **Owner decision (narrows owner-answers-2026-11-04.md "any snag on the site"):** only open CW snags block the CW PAC; TE snags do not block it. By the same logic only TE snags block the TE PAC (see E6). The generated PAC pre-ticks "Accepted", the other two boxes are greyed. |
 | Q26 | **Owner decision (differs from the default):** the PAC date and the FAC date are Workspace approval dates of B13 and B15 (and of the TE PAC / FAC tasks). The form prints them blank or as "date of approval". |
-| Q27 | Default: CW DLP = 3 calendar months (EDATE); FB differences of up to 2 days in the parallel run are tagged "DLP rule change". |
+| Q27 | Default: CW DLP = 3 calendar months (EDATE); FB differences of up to 2 days in the comparison are tagged "DLP rule change". |
 | Q28 | **Owner decision (differs from the default):** the PAC acceptance checklist (34 Pass / Fail / N/A items and the measured grounding resistance) is entered in Workspace now, as part of the PAC prepare screen, and printed filled on the generated PAC. |
 | Q29 | Default: Tower Type, CW Schedule (MS3 vs its baseline: Ahead / On / Behind) and the region name are filled automatically; the region labels use Workspace names (Zawia, Sebha). |
 | Q30 | **Owner decision (differs from the default):** a FAC cannot be generated before the DLP ends, nor while snags are open; the two statement boxes stay ticked by hand. |

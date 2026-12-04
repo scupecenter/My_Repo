@@ -11,7 +11,7 @@ Short answers are fine, for example: `default`, `yes`, `no`, `option 2`, or a se
 
 ### Q1
 
-**The Master upload has no `_tpl` sheet.** owner-answers-2026-11-04.md rejects uploads without an embedded ID. The live Master file contains no `_tpl` sheet, but must be uploadable during migration and the 1-month parallel run.
+**The Master upload has no `_tpl` sheet.** owner-answers-2026-11-04.md rejects uploads without an embedded ID. The live Master file contains no `_tpl` sheet, but must be uploadable during migration.
 
 **Proposed default / question:** Workspace issues a "Master template" by adding `_tpl` (TPL-MASTER, version) to the user's copy once. Until then, an admin-only "legacy Master import" path accepts it, identified by sheet names and headers, and writes every use to the System Log.
 
@@ -22,7 +22,7 @@ Short answers are fine, for example: `default`, `yes`, `no`, `option 2`, or a se
 
 **D-1 start where RFI is N/A.** owner-answers-2026-11-04.md measures D-1 from the Site RFI date. Hot / Cold Swap and sites with no CW, GECOL or HLC have no Site RFI (BP §03). BP §06 says D-1 is not measured for Swap.
 
-**Proposed default / question:** D-1 starts from MS4. Where RFI is N/A, it starts from MS1 (the base date of gate CA). D-1 is not measured for Hot / Cold Swap. The Master SLA sheet (column Y, which starts from Site Release) needs the same fix for the parallel-run comparison.
+**Proposed default / question:** D-1 starts from MS4. Where RFI is N/A, it starts from MS1 (the base date of gate CA). D-1 is not measured for Hot / Cold Swap. The Master SLA sheet (column Y, which starts from Site Release) needs the same fix for the Master comparison.
 
 **Answer:** 
 
@@ -31,7 +31,7 @@ Short answers are fine, for example: `default`, `yes`, `no`, `option 2`, or a se
 
 **RFI for Swap sites.** BP §03 and the SLA sheet say RFI is N/A for Hot / Cold Swap. Site Calc F and Master BQ decide RFI from the flags AA:AD only.
 
-**Proposed default / question:** Follow the Master formula (flags), so the parallel run matches. Add an alert when a Hot / Cold Swap site has any of AA:AD = Yes.
+**Proposed default / question:** Follow the Master formula (flags), so the Master comparison matches. Add an alert when a Hot / Cold Swap site has any of AA:AD = Yes.
 
 **Answer:** 
 
@@ -40,7 +40,7 @@ Short answers are fine, for example: `default`, `yes`, `no`, `option 2`, or a se
 
 **The holidays table is empty.** Setting "Public Holidays" (F:G) has no rows, so every SLA currently ignores holidays.
 
-**Proposed default / question:** The admin enters the public holidays for 2026–2027 before the pilot. Until then SLA counts Fri / Sat only, and a banner warns "holiday table empty".
+**Proposed default / question:** The admin enters the public holidays for 2026–2027 before go-live. Until then SLA counts Fri / Sat only, and a banner warns "holiday table empty".
 
 **Answer:** 
 
@@ -101,7 +101,7 @@ Short answers are fine, for example: `default`, `yes`, `no`, `option 2`, or a se
 
 ### Q11
 
-**Several issues per site vs the Master.** The Master holds one issue per site (GA:GE). Workspace allows several. For the parallel-run export, which issue goes into GA:GE?
+**Several issues per site vs the Master.** The Master holds one issue per site (GA:GE). Workspace allows several. For the Master export, which issue goes into GA:GE?
 
 **Proposed default / question:** Export the oldest open issue, or the latest closed one when none is open, and append "+N more" in Remark.
 
@@ -121,7 +121,7 @@ Short answers are fine, for example: `default`, `yes`, `no`, `option 2`, or a se
 
 **B-6 is always 0 for analysis sites.** The Master has a single submission date (AR) for both the analysis report and the layout. B-6 therefore runs AR → AR when an analysis exists (D47).
 
-**Proposed default / question:** Keep the Master behaviour for the parallel run. Propose a separate Layout Submitted Date after the Master is retired.
+**Proposed default / question:** Keep the Master behaviour. Propose a separate Layout Submitted Date after the Master is retired.
 
 **Answer:** 
 
@@ -321,9 +321,9 @@ Short answers are fine, for example: `default`, `yes`, `no`, `option 2`, or a se
 
 ### Q136
 
-**C-4 SLA end event.** C4 now closes on the in-service date of the HLC record. The SLA end event of C-4 stays the installation date (`hlc.installation_date`), because Q54 keeps the Master's end events during the parallel run.
+**C-4 SLA end event.** C4 now closes on the in-service date of the HLC record. The SLA end event of C-4 stays the installation date (`hlc.installation_date`), because Q54 keeps the Master's end events.
 
-**Proposed default / question:** Kept the installation date. Should C-4 end at the in-service date after the parallel run (a new end event `hlc.in_service_date`)?
+**Proposed default / question:** Kept the installation date. Should C-4 end at the in-service date once the Master is retired (a new end event `hlc.in_service_date`)?
 
 **Answer:** 
 
@@ -831,7 +831,7 @@ Short answers are fine, for example: `default`, `yes`, `no`, `option 2`, or a se
 
 ### Q211
 
-**TPL-MASTER and the parallel run.** A file is a Workspace-issued template (hidden `_tpl`); the real Master has none (Q1). Every row keeps its source (`Sheet!row`, file name and hash) and its diff against what Workspace holds; the comparison report is the list of those diffs per part.
+**TPL-MASTER and the Master comparison.** A file is a Workspace-issued template (hidden `_tpl`); the real Master has none (Q1). Every row keeps its source (`Sheet!row`, file name and hash) and its diff against what Workspace holds; the comparison report is the list of those diffs per part.
 
 **Proposed default / question:** Confirm that the real Master reaches Workspace through the one-time import (`tools/master-import`), and that TPL-MASTER is the path for files Workspace issued. Say whether the comparison report needs its own screen or export.
 

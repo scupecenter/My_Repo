@@ -4,7 +4,7 @@ Sources:
 - owner-answers-2026-11-04.md, "Approved templates only" and data entry.
 - BP §04: template, batch and duplicate check.
 - BP §17: Master import and column map.
-- owner-answers-2026-11-04.md "Rollout": the parallel-run comparison.
+- owner-answers-2026-11-04.md: the Master comparison.
 
 ## TI-01 Issue an approved template
 - **Given** a template defined on the Templates page (ID, name, version, scope)
@@ -96,8 +96,8 @@ Sources:
 
 Not read at creation: L Site Uplink, M:Q tower data (Tower Owner, Existing or New, RT or GF, Tower Type, Tower Height), R Configuration and T Acquisition Date. They are not fields of the New sites template; in the Master they are formulas over the RF & Design, As-Built and Acquisition sheets, and those registers feed them into the site when the sheets are loaded (the historical load "registers" option). A formula cell is read as the file shows it (its cached value). The Arabic name and the address are not in the Master.
 
-## TI-08 Master-format export for the parallel run
-- **Given** the parallel run
+## TI-08 Master-format export for the comparison
+- **Given** the Master comparison
   **When** Workspace exports a Master-format file
   **Then** it is compared automatically with the live Master.
   **And** the differences are listed per site and column.

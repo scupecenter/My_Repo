@@ -165,7 +165,7 @@ Where the table says "verified", the behaviour was checked in the migration or s
   - `scope_scenario_conflicts(site)`: Swap with any of AA:AD = Yes → a conflict that blocks scope approval (Q3).
   - `calc_refresh_site`: `rfi` honours the scenario rule. It keeps a `master_rfi` value only for the comparison.
   - `sla_resolve_start`: D1 uses `MS4`, or `MS1` when MS4 is N/A, and has no clock under a Swap rule.
-  - `sla_rules_end_ref_chk` and `sla_task_close` accept `hlc.in_service_date` (Q136). The switch itself is a new rule set published after the parallel run (C).
+  - `sla_rules_end_ref_chk` and `sla_task_close` accept `hlc.in_service_date` (Q136). The switch itself is a new rule set published once the Master is retired (C).
   - Q14: table `sla_master_columns` (45 rows: Master SLA column → task code + optional flag condition; B-10a/B-10b → B10 by AA/AB).
   - Q13: field `layout_submitted_date` on B6. A second B-6 rule start `B6.layout_submitted` (version 2 of the SLA set). The comparison tags the old AR→AR metric `inherited`.
   - Q9: table `site_gate_events` (site, gate, opened/closed, date, cause), written by `calc_gate_watch`. ADR `docs/adr/0015-gate-date-conditions.md`, plus rules.md §2.2 updated by the domain analyst.

@@ -149,8 +149,8 @@
 | Date | Decision | Code |
 |---|---|---|
 | 2026-10-25 | **Milestones and gates are admin-configurable** (replacing "fixed"): light changes at once, structural changes as a new workflow-definition version. | — |
-| 2026-10-25 | **An added task may delay a milestone versus the Master:** a warning when added, explicit confirmation during the parallel run, and the difference is tagged "caused by an added task", not counted as an import error. | B8 |
-| 2026-10-25 | **Freeze of structural changes** during the pilot and the parallel run; only a System Admin can lift it with a reason and extra authentication. Light changes and tasks added inside a stage stay allowed. | B9 |
+| 2026-10-25 | **An added task may delay a milestone versus the Master:** a warning when added, explicit confirmation, and the difference is tagged "caused by an added task", not counted as an import error. | B8 |
+| 2026-10-25 | **Freeze of structural changes**; only a System Admin can lift it with a reason and extra authentication. Light changes and tasks added inside a stage stay allowed. | B9 |
 | 2026-10-25 | **Site RFI** works like a task with no document: its date unlocks when its conditions are met, is pre-filled, then reviewed and approved. | (owner-answers-2026-11-04.md) |
 | 2026-10-25 | **D-1 is measured** from the Site RFI date, not from Site Release. | (owner-answers-2026-11-04.md) |
 | 2026-10-25 | **Project Status** stays up to HOTO; **Final Closure** is a separate KPI (sites closed, %, pending CW/TE FAC and their age). | — |
@@ -180,7 +180,7 @@
 
 ## J. Items still open (from the log)
 
-- Implementing **B3** in the database (regions per module) in P1, and **the signed session context** before the pilot.
+- Implementing **B3** in the database (regions per module) in P1, and **the signed session context** before go-live.
 - Absence table, the `reassign` action and the idle-task alert; the holiday table changes; the MFA exemption; phone/email visibility settings: all P1.
 - Entra app registration by IT (B1) and the remaining gate questions.
 - When local sign-in is enabled later: confirm "phone + password", and obtain Graph `User.Read.All` from IT.
