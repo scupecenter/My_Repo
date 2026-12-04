@@ -5,6 +5,7 @@ import { useFinanceBudget, useFinanceControls, useFinanceHubOutstanding, useFina
 import { PageHeader } from '@/components/PageHeader';
 import { errText } from '@/components/FormDialog';
 import { EmptyState, LoadingSkeleton } from '@/components/States';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { FINANCE_HUB_IDS, HubGrid, HubWidget, type HubWidgetDef } from '@/components/HubWidget';
 
 function Stat({ label, value, testid, tone }: { label: string; value: ReactNode; testid: string; tone?: 'late' }) {
@@ -25,9 +26,21 @@ function BudgetCard() {
   const r = q.data;
   if (!r || !r.available || r.lines.length === 0) return null;
   const cur = r.currency;
+  type Line = (typeof r.lines)[number];
+  const amt = (id: string, label: string, v: (l: Line) => number, over = false, tid?: (l: Line) => string): StdCol<Line> => ({ id, label, w: 120, cell: (l) => <span className={`block text-end tnum ${over && l.over ? 'font-bold text-lateInk' : ''}`} data-testid={tid?.(l)}>{fmtAmount(v(l), i18n.language)}</span>, text: (l) => fmtAmount(v(l), i18n.language) });
+  const cols: StdCol<Line>[] = [
+    { id: 'for', label: t('fhub.budget_for'), w: 240, pinned: true, cell: (l) => <><span className="chip me-1">{t(`fhub.budget_scope_${l.scope}`)}</span>{l.label}</>, text: (l) => `${t(`fhub.budget_scope_${l.scope}`)} ${l.label}` },
+    amt('planned', t('fhub.budget_planned'), (l) => l.planned),
+    amt('actual', t('fhub.budget_actual'), (l) => l.actual),
+    amt('paid', t('fhub.budget_paid'), (l) => l.paid),
+    amt('variance', t('fhub.budget_variance'), (l) => l.variance, true, (l) => `fh-budget-var-${l.scope}-${l.ref}`),
+    { id: 'used', label: t('fhub.budget_used'), w: 100, cell: (l) => <span className={`block text-end tnum ${l.over ? 'font-bold text-lateInk' : ''}`}>{l.used_pct == null ? '—' : `${l.used_pct}%`}</span>, text: (l) => (l.used_pct == null ? '' : `${l.used_pct}%`) },
+  ];
   return (
     <section className="card flex flex-col gap-2 p-4 md:col-span-2" data-testid="fh-card-budget" aria-labelledby="fh-c-budget">
       <h2 id="fh-c-budget" className="text-base font-bold" title={t('fhub.budget_hint')}>{t('fhub.budget_title')}</h2>
+      <StandardTable screen="fh-budget" export={false} search={false} testid="fh-budget-table" ariaLabel={t('fhub.budget_title')} noun="items" exportName="fh-budget"
+        cols={cols} rows={r.lines} rowId={(l) => `${l.scope}:${l.ref}`} rowTestId={(l) => `fh-budget-row-${l.scope}-${l.ref}`} />
       <div className="overflow-x-auto">
         <table className="w-full text-sm" data-testid="fh-budget-table">
           <thead><tr className="text-start text-xs text-mute">
