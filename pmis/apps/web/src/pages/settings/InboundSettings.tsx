@@ -5,7 +5,11 @@ import {
   useAddInboundKey,
   useArchiveInboundSource,
   useInbound,
+  useAttachInboundFile,
   useDecideInboundProposal,
+  useDiscardInboundFile,
+  useInboundFiles,
+  type InboundFile,
   useInboundProposals,
   useInboundRequests,
   useSetInboundMode,
@@ -14,6 +18,7 @@ import {
   useSaveInboundSource,
   type InboundSource,
 } from "@/api/inbound";
+import { useRecordSlots } from "@/api/documents";
 import { useOutbound } from "@/api/outbound";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
@@ -26,6 +31,8 @@ type Dlg =
   | { t: "revoke"; keyId: string }
   | { t: "archive"; src: InboundSource }
   | { t: "retry"; id: string }
+  | { t: "attach"; file: InboundFile }
+  | { t: "discard"; id: string }
   | { t: "mode"; src: InboundSource }
   | { t: "decide"; id: string; apply: boolean }
   | { t: "flip"; src: InboundSource; over: Partial<InboundSource> };
@@ -49,6 +56,11 @@ export function InboundSettings() {
   const revoke = useRevokeInboundKey();
   const retry = useRetryInboundRequest();
   const setMode = useSetInboundMode();
+  const attach = useAttachInboundFile();
+  const discard = useDiscardInboundFile();
+  const [filesOf, setFilesOf] = useState<string | null>(null);
+  const fq = useInboundFiles(filesOf);
+  const [slot, setSlot] = useState("");
   const decide = useDecideInboundProposal();
   const [props, setProps] = useState<string | null>(null);
   const pq = useInboundProposals(props);
@@ -95,6 +107,7 @@ export function InboundSettings() {
             <button className="btn" data-testid={`inbound-log-${s.code}`} onClick={() => setWatch(watch === s.id ? null : s.id)}>{t("inbound.log")}</button>
             <button className="btn" data-testid={`inbound-mode-${s.code}`} onClick={() => { setModeV({ mode: s.mode, match: s.match_field ?? "" }); setDlg({ t: "mode", src: s }); }}>{t("inbound.mode")}</button>
             <button className="btn" data-testid={`inbound-props-${s.code}`} onClick={() => setProps(props === s.id ? null : s.id)}>{t("inbound.proposals", { count: s.pending_proposals })}</button>
+            <button className="btn" data-testid={`inbound-files-${s.code}`} onClick={() => setFilesOf(filesOf === s.id ? null : s.id)}>{t("inbound.files")}</button>
             <button className="btn" onClick={() => setDlg({ t: "archive", src: s })}>{t("inbound.archive")}</button>
           </div>
           <ul className="space-y-1 text-xs">
@@ -116,6 +129,21 @@ export function InboundSettings() {
             }}>{t("inbound.test_run")}</button>
             {result && <pre className="mono whitespace-pre-wrap text-xs" dir="ltr" data-testid="inbound-test-result">{result}</pre>}
           </div>
+          {filesOf === s.id && (
+            <ul className="space-y-1 text-xs" data-testid="inbound-files">
+              {(fq.data?.items ?? []).map((x) => (
+                <li key={x.id} className="flex flex-wrap items-center gap-2 rounded border border-line p-2" data-testid={`inbound-file-${x.id}`}>
+                  <span dir="ltr">{x.name}</span> · {Math.max(1, Math.round(x.size_bytes / 1024))} KB · {t(`inbound.file_${x.status}`)}
+                  {x.status === "held" && (
+                    <>
+                      <button className="btn px-2 py-0.5 text-xs" data-testid={`inbound-file-attach-${x.id}`} onClick={() => { setSlot(""); setDlg({ t: "attach", file: x }); }}>{t("inbound.file_attach")}</button>
+                      <button className="btn px-2 py-0.5 text-xs" data-testid={`inbound-file-discard-${x.id}`} onClick={() => setDlg({ t: "discard", id: x.id })}>{t("inbound.file_discard")}</button>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
           {props === s.id && (
             <ul className="space-y-1 text-xs" data-testid="inbound-proposals">
               {(pq.data?.items ?? []).map((x) => (
@@ -219,6 +247,16 @@ export function InboundSettings() {
         </FormDialog>
       )}
 
+      {dlg?.t === "attach" && <AttachDialog file={dlg.file} slot={slot} setSlot={setSlot} onClose={close} busy={attach.isPending} error={attach.isError ? errText(attach.error, t) : null}
+        onSubmit={(reason) => attach.mutate({ id: dlg.file.id, slot_id: slot, reason }, { onSuccess: done })} />}
+
+      {dlg?.t === "discard" && (
+        <FormDialog open onClose={close} testid="inbound-discard-dialog" title={t("inbound.file_discard")} busy={discard.isPending} error={discard.isError ? errText(discard.error, t) : null}
+          onSubmit={(reason) => discard.mutate({ id: dlg.id, reason }, { onSuccess: done })}>
+          <p className="text-sm">{t("inbound.file_discard_note")}</p>
+        </FormDialog>
+      )}
+
       {dlg?.t === "mode" && (
         <FormDialog open onClose={close} testid="inbound-mode-dialog" title={t("inbound.mode")} busy={setMode.isPending} disabled={mode.mode === "propose_change" && !mode.match}
           error={setMode.isError ? errText(setMode.error, t) : null}
@@ -262,5 +300,25 @@ export function InboundSettings() {
         </FormDialog>
       )}
     </div>
+  );
+}
+
+/** Choose the document slot of the record that takes a held file. The upload then runs under the signed-in administrator's own rights. */
+function AttachDialog({ file, slot, setSlot, onClose, onSubmit, busy, error }: { file: InboundFile; slot: string; setSlot: (v: string) => void; onClose: () => void; onSubmit: (reason: string) => void; busy: boolean; error: string | null }) {
+  const { t, i18n } = useTranslation();
+  const q = useRecordSlots(file.register_key, file.record_id);
+  const ar = i18n.language.startsWith("ar");
+  return (
+    <FormDialog open onClose={onClose} testid="inbound-attach-dialog" title={t("inbound.file_attach")} busy={busy} disabled={!slot} error={error} onSubmit={onSubmit}>
+      <div className="space-y-2">
+        <p className="text-sm" dir="ltr">{file.name}</p>
+        <label className="block text-sm">{t("inbound.file_slot")}
+          <select className="input mt-1 w-full" data-testid="inbound-file-slot" value={slot} onChange={(e) => setSlot(e.target.value)}>
+            <option value="">-</option>
+            {(q.data?.items ?? []).map((x) => <option key={x.id} value={x.id}>{(ar && x.name_ar) || x.name_en}</option>)}
+          </select></label>
+        <p className="text-xs text-mute">{t("inbound.file_attach_note")}</p>
+      </div>
+    </FormDialog>
   );
 }
