@@ -57,9 +57,6 @@ describe('the editable side menu: GET and PUT /settings/nav-layout', () => {
       expect(r.status).toBe(200);
       expect(etag(r)).toMatch(/^"\d{1,9}"$/);
       expect(r.body).toMatchObject({ layout: null, is_default: true, updated_by: null, can_edit: can });
-      expect(r.body.catalogue).toHaveLength(58); // +1 of 0411 (field), +1 of 0592 (registers.custom), +1 of 0406 (finance_hub), +1 of 0326 (deliverables), +5 of 0400 (data_hub, master_import, column_mapping, data_reset, recycle_bin); 42 of 0081, logs.system of 0082 (the System Log screen), daily_plan of 0149 (My Work > Daily Plan), library.forms and library.archive of 0151 (W5), incidents of 0183, lessons_learned of 0184, invoices of 0185
-      expect(r.body.catalogue).toContain('logs.system');
-      expect(r.body.catalogue).toHaveLength(62); // +1 of 0666 (capacity), +1 of 1130 (contract_boq), +1 of 1137 (warranty_dlp), +1 of 0411 (field), +1 of 0597 (tools_equipment), +1 of 0592 (registers.custom), +1 of 0406 (finance_hub), +1 of 0326 (deliverables), +5 of 0400 (data_hub, master_import, column_mapping, data_reset, recycle_bin); 42 of 0081, logs.system of 0082 (the System Log screen), daily_plan of 0149 (My Work > Daily Plan), library.forms and library.archive of 0151 (W5), incidents of 0183, lessons_learned of 0184, invoices of 0185      expect(r.body.catalogue).toContain('logs.system');
       expect(r.body.catalogue).toHaveLength(62); // +1 of 0666 (capacity), +1 of 1130 (contract_boq), +1 of 1137 (warranty_dlp), +1 of 0411 (field), +1 of 0597 (tools_equipment), +1 of 0592 (registers.custom), +1 of 0406 (finance_hub), +1 of 0326 (deliverables), +5 of 0400 (data_hub, master_import, column_mapping, data_reset, recycle_bin); 42 of 0081, logs.system of 0082 (the System Log screen), daily_plan of 0149 (My Work > Daily Plan), library.forms and library.archive of 0151 (W5), incidents of 0183, lessons_learned of 0184, invoices of 0185
       expect(r.body.catalogue).toContain('logs.system');
       expect(r.body.catalogue).toEqual(expect.arrayContaining(['library.forms', 'library.archive', 'finance_hub', 'registers.custom']));
@@ -95,7 +92,7 @@ describe('the editable side menu: GET and PUT /settings/nav-layout', () => {
       [{ layout: heading({ id: 'Bad Id' }), reason: 'bad id' }, '/layout/headings/0/id', 'invalid'],
       [{ layout: heading({ icon: 'not an icon!' }), reason: 'bad icon' }, '/layout/headings/0/icon', 'invalid'],
       [{ layout: heading({ children: ['/admin/users?x=1'] }), reason: 'a link' }, '/layout/headings/0/children/0', 'unknown_item'],
-      [{ layout: heading({ children: ['my_work'] }), reason: 'twice' }, '/layout/headings/0/children/1', 'duplicate_item'],
+      [{ layout: heading({ children: ['my_work', 'my_work'] }), reason: 'twice' }, '/layout/headings/0/children/1', 'duplicate_item'],
       [{ layout: heading({ children: [{ id: 's', name_en: 'S', name_ar: 'س', children: [{ id: 't', name_en: 'T', name_ar: 'ت', children: [] }] }] }), reason: 'too deep' },
         '/layout/headings/0/children/0/children/0', 'too_deep'],
       [{ layout: heading({ children: [{ id: 'work', name_en: 'S', name_ar: 'س', children: [] }] }), reason: 'same id' }, '/layout/headings/0/children/0/id', 'duplicate_id'],

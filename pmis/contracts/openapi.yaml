@@ -34802,6 +34802,10 @@ components:
       required: [forms, version, can_edit]
       properties:
         forms: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/FieldFormKind' } }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean }
     CapacitySkill:
       type: object
       required: [code, name_en, name_ar]

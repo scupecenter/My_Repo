@@ -25697,6 +25697,12 @@ export interface components {
         /** @description 0.15.596. Setting `field.forms` (migration 0667). */
         FieldForms: {
             forms: components["schemas"]["FieldFormKind"][];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
         };
         CapacitySkill: {
             code: string;
