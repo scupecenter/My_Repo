@@ -146,7 +146,6 @@ describe('the client against a fake model server', () => {
       req.on('data', () => undefined);
       req.on('end', () => {
         expect(req.headers.authorization).toBe('Bearer sk-fake');
-        expect(String(n)).toBeDefined();
         res.setHeader('content-type', 'text/event-stream');
         res.end('data: {"choices":[{"delta":{"content":"generated "}}]}\n\ndata: {"choices":[{"delta":{"content":"draft"}}]}\n\ndata: [DONE]\n\n');
       });
