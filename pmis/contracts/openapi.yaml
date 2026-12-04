@@ -27090,6 +27090,7 @@ components:
         - open_snags
         - empty_cell
         - override_not_revertible
+        - duplicate_active_site
         - workflow_invalid
         - master_impact_unconfirmed
         - stale_preview
