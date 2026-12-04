@@ -63,7 +63,7 @@ export class ApiTokensService {
   /** POST /me/api-tokens: the secret is returned once, in this answer only. */
   async create(auth: AuthContext, raw: unknown): Promise<{ token: ApiTokenDto; secret: string }> {
     const b = parse(createBody, raw);
-    const wait = this.limiter.hit(`api-token-create:${auth.user.id}`, TOKENS_PER_MINUTE);
+    const wait = await this.limiter.hit(`api-token-create:${auth.user.id}`, TOKENS_PER_MINUTE);
     if (wait) throw problems.rateLimited(wait);
     await this.stepUp.require(auth);
     const secret = TOKEN_PREFIX + randomBytes(32).toString('base64url');
