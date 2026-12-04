@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: R-3 A: register completeness (supplier on order, GECOL account, insurance expiry, incident authority fields, change impact)
 - Base branch: `main`
-- Size: 20 files changed, 616 insertions(+), 7 deletions(-)
+- Size: 22 files changed, 701 insertions(+), 7 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
 - Migration: 3670_r3a_register_completeness.sql
 - Contract (`contracts/openapi.yaml`): changed
