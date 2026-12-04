@@ -28366,7 +28366,7 @@ export interface components {
             offset?: number;
         };
         FilterValue: string | number | boolean | components["schemas"]["FilterRelativeDate"];
-        /** @description One condition. `value` is one value, a list (in, not_in), a pair [from, to] (between), a number of days (in_last_days, in_next_days) or absent (empty, not_empty). */
+        /** @description One condition. `value` is one value, a list (in, not_in), a pair [from, to] (between), a number of days (in_last_days, in_next_days) or absent (empty, not_empty, linked, not_linked). */
         FilterCondition: {
             /** @description A key of `GET /saved-views/filter-fields`. */
             field: string;
