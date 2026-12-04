@@ -131,18 +131,11 @@ export class InsightsService {
     const open = rows.find((r) => r.end_at === null);
     return {
       task_id: row.id,
-      current_state: open ? open.kind : null,
+      state: task?.state ?? row.state,
+      blocked: items.length > 0,
       items,
-      segments: rows.map((r) => ({
-        state: r.kind,
-        started_at: r.start_at,
-        ended_at: r.end_at,
-        seconds: Math.round(r.seconds),
-        working_days: Number(r.wd ?? 0),
-        ...(r.holder && refs.get(r.holder)
-          ? { handled_by: refs.get(r.holder) as UserRefDto }
-          : {}),
-      })),
+      linked_pending,
+      linked_pending_more,
     };
   }
 
