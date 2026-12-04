@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
+import { StatusChip } from "@/components/ui";
 import { Card } from "./dashboardBits";
 import { AgingRow } from "./dashboardOps";
 import { NoAccess } from "./dashboardNoAccess";
@@ -40,19 +41,19 @@ export function OpsInvoicesCard({ ops }: { ops: Ops }) {
         <div>
           <p className="mb-3 text-sm text-mute">{t("dash.ops.inv_hint")}</p>
           <div className="mb-3 flex flex-wrap gap-2 text-sm">
-            <span className="chip border border-line" data-testid="dash-invoices-open">
+            <StatusChip data-testid="dash-invoices-open">
               {t("dash.ops.inv_open")} <b className="ms-1 tnum">{c.open ?? 0}</b>
-            </span>
-            <span className="chip border border-line" data-testid="dash-invoices-overdue">
+            </StatusChip>
+            <StatusChip data-testid="dash-invoices-overdue">
               {t("dash.ops.inv_overdue")} <b className={`ms-1 tnum ${(c.overdue ?? 0) > 0 ? "text-waitInk" : ""}`}>{c.overdue ?? 0}</b>
-            </span>
-            <span className="chip border border-line" data-testid="dash-invoices-soon">
+            </StatusChip>
+            <StatusChip data-testid="dash-invoices-soon">
               {t("dash.ops.inv_soon")} <b className="ms-1 tnum">{c.due_soon ?? 0}</b>
-            </span>
+            </StatusChip>
             {(c.no_due_date ?? 0) > 0 && (
-              <span className="chip border border-line" data-testid="dash-invoices-nodue">
+              <StatusChip data-testid="dash-invoices-nodue">
                 {t("dash.ops.inv_nodue")} <b className="ms-1 tnum">{c.no_due_date}</b>
-              </span>
+              </StatusChip>
             )}
           </div>
           {c.overdue_aging && <AgingRow label={t("dash.ops.inv_overdue")} aging={c.overdue_aging} testid="dash-invoices-overdue-aging" />}
@@ -91,13 +92,13 @@ export function OpsWarehouseCard({ ops }: { ops: Ops }) {
         <div>
           <p className="mb-3 text-sm text-mute">{t("dash.ops.wh_hint")}</p>
           <div className="mb-3 flex flex-wrap gap-2 text-sm">
-            <span className="chip border border-line" data-testid="dash-warehouse-pending">
+            <StatusChip data-testid="dash-warehouse-pending">
               {t("dash.ops.wh_pending")} <b className={`ms-1 tnum ${(c.pending ?? 0) > 0 ? "text-waitInk" : ""}`}>{c.pending ?? 0}</b>
-            </span>
+            </StatusChip>
             {(c.by_state ?? []).map((s) => (
-              <span key={s.state} className="chip border border-line" data-testid={`dash-warehouse-state-${s.state}`}>
+              <StatusChip key={s.state} data-testid={`dash-warehouse-state-${s.state}`}>
                 {t(`dash.ops.wh_state_${s.state}`)} <b className="ms-1 tnum">{s.count}</b>
-              </span>
+              </StatusChip>
             ))}
           </div>
           {c.aging && <AgingRow label={t("dash.ops.wh_pending")} aging={c.aging} testid="dash-warehouse-aging" />}
@@ -140,10 +141,10 @@ export function OpsStaleCard({ ops }: { ops: Ops }) {
           <div className="mb-3 flex flex-wrap gap-2 text-sm">
             {(["risks", "issues"] as const).map((k) =>
               c[k] ? (
-                <span key={k} className="chip border border-line" data-testid={`dash-stale-${k}`}>
+                <StatusChip key={k} data-testid={`dash-stale-${k}`}>
                   {t(`dash.ops.stale_${k}`)}{" "}
                   <b className={`ms-1 tnum ${c[k]!.stale > 0 ? "text-waitInk" : ""}`}>{t("dash.ops.stale_of", { stale: c[k]!.stale, open: c[k]!.open })}</b>
-                </span>
+                </StatusChip>
               ) : (
                 <span key={k} className="text-mute" title={t(`dash.ops.unavailable_${k}`)} data-testid={`dash-stale-${k}-unavailable`} data-no-access="true">
                   {t("dash.no_access")}
