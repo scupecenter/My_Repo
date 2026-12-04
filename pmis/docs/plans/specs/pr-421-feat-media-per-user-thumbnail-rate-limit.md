@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## What the PR changes
 - Title: feat(media): per-user thumbnail rate limit in Settings > Documents > Media (SEC-2; 0.15.398, 0440)
 - Base branch: `feat/media-gallery-web`
-- Migration: 0470_media_thumb_rate 
+- Migration: 5120_media_thumb_rate 
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
