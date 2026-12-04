@@ -4,9 +4,7 @@ import { ApiError } from '@/api/client';
 import { useContractorCompanies } from '@/api/registers';
 import { useContractorPerformance } from '@/api/settings';
 import { Chip, pctText } from './ContractorPerformance';
-import { CompanyComplianceChip, CompanyContactsDocuments } from '@/components/CompanyContactsDocuments';
-import { CompanyOnboarding } from '@/components/CompanyOnboarding';
-import { EntityRelated } from '@/components/EntityRelated';
+import { CompanyComplianceChip } from '@/components/CompanyContactsDocuments';
 import { CompanyStatusHistory } from '@/components/CompanyStatusHistory';
 import { CompanyRecordsBody } from './CompanyRecords';
 
@@ -38,6 +36,7 @@ export function CompanyPage() {
       <nav className="text-sm text-mute"><Link className="underline" to="/companies" data-testid="company-back">{t('company.back')}</Link></nav>
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-bold" data-testid="company-name">{company?.name ?? '...'}</h1>
+        <CompanyComplianceChip party={id} />
         {company && <span className="chip bg-card2" title={t('company.type_hint')}>{company.type}</span>}
         {row && <Chip level={row.level} label={t(`contractorPerf.level_${row.level}`)} testid="company-level" />}
       </div>
