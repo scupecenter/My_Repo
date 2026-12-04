@@ -24,6 +24,7 @@ import { MeasureRuleEditor } from "./MeasureRuleEditor";
 import { ruleErrors } from "@/lib/measureRule";
 import { diffWeightSets } from "@/lib/weightDiff";
 import { Select } from '@/components/Select';
+import { ChooserSelect } from '@/components/ui/ChooserSelect';
 
 const CODES: WeightSetCode[] = [
   "project_status",
@@ -663,7 +664,7 @@ export function WeightSets() {
         <p className="text-sm text-mute">{t("wtSet.note")}</p>
       </section>
       {id && <Editor key={id} id={id} pin={() => setSel(id)} />}
-      <section className="card overflow-x-auto p-4">
+      <section className="card overflow-x-auto p-4" tabIndex={0} aria-label={t("rules.versions")}>
         <h2 className="mb-2 font-bold">{t("rules.versions")}</h2>
         <table className="w-full text-sm">
           <thead className="text-mute">
@@ -762,21 +763,8 @@ export function WeightSets() {
         >
           <label className="block text-sm font-semibold">
             {t("wtSet.base")}
-            <Select
-              className="input mt-1 font-normal"
-              data-testid="weights-base"
-              value={base}
-              onChange={(e) => setBase(e.target.value)}
-            >
-              <option value="">{t("wtSet.base_current")}</option>
-              {sets
-                .filter((w) => w.status === "published" && !w.is_active)
-                .map((w) => (
-                  <option key={w.id} value={w.id}>
-                    v{w.version} · {w.effective_from}
-                  </option>
-                ))}
-            </Select>
+            <ChooserSelect testid="weights-base" label={t("wtSet.base")} value={base} onChange={setBase} placeholder={t("wtSet.base_current")} noneLabel={t("wtSet.base_current")}
+              options={sets.filter((w) => w.status === "published" && !w.is_active).map((w) => ({ id: w.id, label: `v${w.version} · ${w.effective_from}` }))} />
           </label>
         </FormDialog>
       )}
