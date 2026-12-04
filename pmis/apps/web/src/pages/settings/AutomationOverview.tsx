@@ -16,7 +16,7 @@ export function AutomationOverview() {
   if (!q.data) return <section className="card p-4" data-testid="page-automation-overview"><QueryFallback queries={[q]} testid="ao-loading" /></section>;
   return (
     <section className="card space-y-3 p-4" data-testid="page-automation-overview">
-      <h2 className="text-lg font-bold">{t('settings.section_alerts_overview')}</h2>
+      <h2 className="text-lg font-bold">{t('settings.section_alerts_automation_overview')}</h2>
       <p className="text-sm text-mute">{t('autoOverview.hint')}</p>
       <table className="w-full text-sm">
         <thead>
