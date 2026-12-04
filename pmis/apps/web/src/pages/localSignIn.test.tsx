@@ -367,7 +367,10 @@ describe('hybrid mode list', () => {
       // contract 0.14.0: site creation (Q460): the draft and its life
       'POST /sites', 'GET /site-drafts', 'GET /site-drafts/:id', 'PATCH /site-drafts/:id', 'DELETE /site-drafts/:id', 'POST /site-drafts/:id/submit', 'POST /site-drafts/:id/decide',
       // contract 0.14.2: the official calendar confirmation (Q440) and the mail notification kinds (Q441)
-      'GET /settings/calendar-confirmation', 'PUT /settings/calendar-confirmation', 'GET /settings/calendar/reminder-days', 'PUT /settings/calendar/reminder-days', 'GET /settings/mail-policy', 'PUT /settings/mail-policy', 'GET /settings/start-checklist', 'GET /settings/mail-notification-kinds', 'PUT /settings/mail-notification-kinds',
+      'GET /settings/calendar-confirmation', 'PUT /settings/calendar-confirmation', 'GET /settings/calendar/reminder-days', 'PUT /settings/calendar/reminder-days', 'GET /settings/mail-policy', 'PUT /settings/mail-policy',
+      // contract 0.15.1113: reports to company contacts (m166)
+      'GET /settings/report-contacts', 'PUT /settings/report-contacts', 'GET /reports/company-contacts/options', 'POST /reports/company-contacts/preview', 'POST /reports/company-contacts/preview-file', 'POST /reports/company-contacts/send',
+      'GET /settings/start-checklist', 'GET /settings/mail-notification-kinds', 'PUT /settings/mail-notification-kinds',
       // contract 0.14.3: the one-time historical-load document waiver (Q462)
       'GET /settings/historical-waiver', 'PUT /settings/historical-waiver',
       // contract 0.14.5: the site map of the dashboard (OV-12)
@@ -391,8 +394,6 @@ describe('hybrid mode list', () => {
       // contract 0.15.292: the media gallery
       'GET /photo-slots/daily-plan', 'POST /photo-slots/daily-plan/files', 'DELETE /photo-slots/daily-plan/:id/files/:fid', 'GET /photo-slots/status-update', 'POST /photo-slots/status-update/files', 'DELETE /photo-slots/status-update/:id/files/:fid',
       'GET /settings/data-quality', 'PUT /settings/data-quality', 'GET /reports/data-quality',
-      // contract 0.15.1113: reports to company contacts (m166)
-      'GET /settings/report-contacts', 'PUT /settings/report-contacts', 'GET /reports/company-contacts/options', 'POST /reports/company-contacts/preview', 'POST /reports/company-contacts/preview-file', 'POST /reports/company-contacts/send',
       'GET /media/settings', 'PUT /media/settings', 'GET /media/items', 'GET /media/facets', 'GET /media/items/:kind/:id/thumbnail',
       // contract 0.15.539: the media geotag
       'GET /media/geo/settings', 'PUT /media/geo/settings', 'GET /media/geo/status', 'POST /media/geo/scan',

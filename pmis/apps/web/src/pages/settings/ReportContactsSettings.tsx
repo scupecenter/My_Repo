@@ -4,6 +4,7 @@ import { ApiError } from '@/api/client';
 import { useReportContactsSetting, useSetReportContacts } from '@/api/reportContacts';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useToast } from '@/components/Toast';
 
 interface Draft { enabled: boolean; reports: string[]; text_enabled: boolean; attachments_enabled: boolean; allowed_types: string[]; allow_upload: boolean; allow_executables: boolean; max_attachment_kb: number }
@@ -56,6 +57,7 @@ export function ReportContactsSettings() {
           <li key={c}><label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid={`report-contacts-report-${c}`} checked={d.reports.includes(c)} onChange={(e) => toggle(c, e.target.checked)} />{t(`reportContacts.report_${c}`, { defaultValue: c })}</label></li>
         ))}
       </ul>
+      <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, reason, enabled: d.enabled, reports: d.reports, text_enabled: d.text_enabled, attachments_enabled: d.attachments_enabled, allowed_types: d.allowed_types, allow_upload: d.allow_upload, allow_executables: d.allow_executables, max_attachment_kb: d.max_attachment_kb }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
       <button className="btn btn-accent" data-testid="report-contacts-save" disabled={!dirty || !kbOk || noForm} onClick={() => setOpen(true)}>{t('common.save')}</button>
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="report-contacts-dialog" title={t('reportContacts.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
