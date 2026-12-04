@@ -27,6 +27,7 @@ import { TabActivities } from "./TabActivities";
 import { HealthBands } from "./HealthBands";
 import { CustomWidgets } from "./CustomWidgets";
 import { ShareLinksCard } from '@/components/DashboardShare';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const TABS: DashboardTab[] = ["pmo", "cw", "te"];
 type Thresholds = DashboardSettingsInput["thresholds"];
@@ -135,25 +136,11 @@ export function DashboardSettings() {
           </legend>
           <label className="block text-sm">
             {t("dashSettings.sites_per_batch")}
-            <input
-              type="number"
-              min={0}
-              className="input mt-1 w-32"
-              data-testid="dsettings-sites-per-batch"
-              value={cur.targets.sites_per_batch ?? ""}
-              onChange={(e) => setTarget("sites_per_batch", e.target.value)}
-            />
+            <PlainInput type="number" code="dsettings-sites-per-batch" value={String(cur.targets.sites_per_batch ?? "")} onChange={(nv) => setTarget("sites_per_batch", nv)} extra={{ min: 0, className: "input mt-1 w-32", testid: "dsettings-sites-per-batch" }} />
           </label>
           <label className="block text-sm">
             {t("dashSettings.monthly_on_air")}
-            <input
-              type="number"
-              min={0}
-              className="input mt-1 w-32"
-              data-testid="dsettings-monthly-on-air"
-              value={cur.targets.monthly_on_air ?? ""}
-              onChange={(e) => setTarget("monthly_on_air", e.target.value)}
-            />
+            <PlainInput type="number" code="dsettings-monthly-on-air" value={String(cur.targets.monthly_on_air ?? "")} onChange={(nv) => setTarget("monthly_on_air", nv)} extra={{ min: 0, className: "input mt-1 w-32", testid: "dsettings-monthly-on-air" }} />
           </label>
         </fieldset>
       ) : (
@@ -209,36 +196,14 @@ export function DashboardSettings() {
                   {t(`dashSettings.dir_${k.direction}`)}
                 </td>
                 <td className="py-1 pe-2">
-                  <input
-                    type="number"
-                    aria-label={`${label(k)} ${t("dashSettings.green")}`}
-                    className="input w-24"
-                    data-testid={`dsettings-green-${k.code}`}
-                    value={
-                      Number.isFinite(cur.thresholds[k.code]?.green)
+                  <PlainInput type="number" code="field" value={String((Number.isFinite(cur.thresholds[k.code]?.green)
                         ? cur.thresholds[k.code]!.green
-                        : ""
-                    }
-                    onChange={(e) =>
-                      setThreshold(k.code, "green", e.target.value)
-                    }
-                  />
+                        : "") ?? '')} onChange={(nv) => setThreshold(k.code, "green", nv)} extra={{ 'aria-label': `${label(k)} ${t("dashSettings.green")}`, className: "input w-24", testid: `dsettings-green-${k.code}` }} />
                 </td>
                 <td className="py-1">
-                  <input
-                    type="number"
-                    aria-label={`${label(k)} ${t("dashSettings.amber")}`}
-                    className="input w-24"
-                    data-testid={`dsettings-amber-${k.code}`}
-                    value={
-                      Number.isFinite(cur.thresholds[k.code]?.amber)
+                  <PlainInput type="number" code="field" value={String((Number.isFinite(cur.thresholds[k.code]?.amber)
                         ? cur.thresholds[k.code]!.amber
-                        : ""
-                    }
-                    onChange={(e) =>
-                      setThreshold(k.code, "amber", e.target.value)
-                    }
-                  />
+                        : "") ?? '')} onChange={(nv) => setThreshold(k.code, "amber", nv)} extra={{ 'aria-label': `${label(k)} ${t("dashSettings.amber")}`, className: "input w-24", testid: `dsettings-amber-${k.code}` }} />
                 </td>
               </tr>
             ))}
@@ -265,21 +230,14 @@ export function DashboardSettings() {
                   data-testid={`dsettings-row-${tab}-${r.code}`}
                 >
                   <label className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      data-testid={`dsettings-shown-${tab}-${r.code}`}
-                      checked={r.shown}
-                      onChange={(e) =>
-                        setTab(
+                    <PlainInput type="yes_no" code="field" value={(r.shown) ? 'true' : ''} onChange={(nv) => setTab(
                           tab,
                           rows.map((x) =>
                             x.code === r.code
-                              ? { ...x, shown: e.target.checked }
+                              ? { ...x, shown: (nv === 'true') }
                               : x,
                           ),
-                        )
-                      }
-                    />
+                        )} extra={{ testid: `dsettings-shown-${tab}-${r.code}` }} />
                     {label(cardsOf[r.code]!)}
                   </label>
                   <button
@@ -322,17 +280,7 @@ export function DashboardSettings() {
                   <button type="button" className="btn btn-ghost p-1" aria-pressed={!!r.half} title={r.half ? t("dashWidgets.width_full_hint") : t("dashWidgets.width_half_hint")} aria-label={t("dashWidgets.width", { name: label(cardsOf[r.code]!) })} data-testid={`dsettings-width-${tab}-${r.code}`} onClick={() => setTab(tab, toggleWidth(rows, r.code))}>
                     {r.half ? <Columns2 size={14} /> : <Square size={14} />}
                   </button>
-                  <input
-                    type="text"
-                    className="input w-40"
-                    maxLength={60}
-                    value={r.section ?? ""}
-                    placeholder={t("dashWidgets.section_placeholder")}
-                    title={t("dashWidgets.section_hint")}
-                    aria-label={t("dashWidgets.section", { name: label(cardsOf[r.code]!) })}
-                    data-testid={`dsettings-section-${tab}-${r.code}`}
-                    onChange={(e) => setTab(tab, setSection(rows, r.code, e.target.value))}
-                  />
+                  <PlainInput type="text" code="field" value={r.section ?? ""} onChange={(nv) => setTab(tab, setSection(rows, r.code, nv))} extra={{ className: "input w-40", maxLength: 60, placeholder: t("dashWidgets.section_placeholder"), title: t("dashWidgets.section_hint"), 'aria-label': t("dashWidgets.section", { name: label(cardsOf[r.code]!) }), testid: `dsettings-section-${tab}-${r.code}` }} />
                 </li>
               ))}
             </ol>

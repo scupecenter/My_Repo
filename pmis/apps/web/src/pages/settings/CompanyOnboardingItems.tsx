@@ -6,6 +6,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { fieldErrors } from '@/lib/fields';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * Settings > Registers > Contractors > Onboarding (Companies K4): the checklist items a company goes through (documents received, safety induction, insurance, reference
@@ -35,17 +36,16 @@ export function CompanyOnboardingItems() {
           <tbody>
             {list.map((x) => (
               <tr key={x.code} data-testid={`coi-row-${x.code}`} className={x.is_active ? '' : 'opacity-60'}>
-                <td><input className="input" disabled={!can} data-testid={`coi-en-${x.code}`} value={x.label_en} onChange={(e) => set(x.code, { label_en: e.target.value })} /></td>
-                <td><input className="input" dir="rtl" disabled={!can} data-testid={`coi-ar-${x.code}`} value={x.label_ar ?? ''} onChange={(e) => set(x.code, { label_ar: e.target.value })} /></td>
+                <td><PlainInput type="text" code="field" value={x.label_en} onChange={(nv) => set(x.code, { label_en: nv })} disabled={!can} extra={{ className: "input", testid: `coi-en-${x.code}` }} /></td>
+                <td><PlainInput type="text" code="field" value={x.label_ar ?? ''} onChange={(nv) => set(x.code, { label_ar: nv })} disabled={!can} extra={{ className: "input", dir: "rtl", testid: `coi-ar-${x.code}` }} /></td>
                 <td>
                   <div className="flex flex-wrap gap-2">
                     {q.data.party_types.map((pt) => (
-                      <label key={pt} className="flex items-center gap-1"><input type="checkbox" disabled={!can} data-testid={`coi-req-${x.code}-${pt}`} checked={x.required_for.includes(pt)}
-                        onChange={(e) => set(x.code, { required_for: e.target.checked ? [...x.required_for, pt] : x.required_for.filter((v) => v !== pt) })} />{pt}</label>
+                      <label key={pt} className="flex items-center gap-1"><PlainInput type="yes_no" code="field" value={(x.required_for.includes(pt)) ? 'true' : ''} onChange={(nv) => set(x.code, { required_for: (nv === 'true') ? [...x.required_for, pt] : x.required_for.filter((v) => v !== pt) })} disabled={!can} extra={{ testid: `coi-req-${x.code}-${pt}` }} />{pt}</label>
                     ))}
                   </div>
                 </td>
-                <td><input type="checkbox" disabled={!can} data-testid={`coi-active-${x.code}`} checked={x.is_active} onChange={(e) => set(x.code, { is_active: e.target.checked })} /></td>
+                <td><PlainInput type="yes_no" code="field" value={(x.is_active) ? 'true' : ''} onChange={(nv) => set(x.code, { is_active: (nv === 'true') })} disabled={!can} extra={{ testid: `coi-active-${x.code}` }} /></td>
               </tr>
             ))}
           </tbody>
@@ -53,9 +53,9 @@ export function CompanyOnboardingItems() {
       </div>
       {can && (
         <div className="flex flex-wrap items-end gap-2">
-          <label className="text-sm font-semibold">{t('companyDocs.code')}<input className="input mt-1 font-normal" data-testid="coi-new-code" value={n.code} onChange={(e) => setN({ ...n, code: e.target.value })} /></label>
-          <label className="text-sm font-semibold">{t('companyDocs.label_en')}<input className="input mt-1 font-normal" data-testid="coi-new-en" value={n.label_en} onChange={(e) => setN({ ...n, label_en: e.target.value })} /></label>
-          <label className="text-sm font-semibold">{t('companyDocs.label_ar')}<input className="input mt-1 font-normal" dir="rtl" data-testid="coi-new-ar" value={n.label_ar} onChange={(e) => setN({ ...n, label_ar: e.target.value })} /></label>
+          <label className="text-sm font-semibold">{t('companyDocs.code')}<PlainInput type="text" code="coi-new-code" value={n.code} onChange={(nv) => setN({ ...n, code: nv })} extra={{ className: "input mt-1 font-normal", testid: "coi-new-code" }} /></label>
+          <label className="text-sm font-semibold">{t('companyDocs.label_en')}<PlainInput type="text" code="coi-new-en" value={n.label_en} onChange={(nv) => setN({ ...n, label_en: nv })} extra={{ className: "input mt-1 font-normal", testid: "coi-new-en" }} /></label>
+          <label className="text-sm font-semibold">{t('companyDocs.label_ar')}<PlainInput type="text" code="coi-new-ar" value={n.label_ar} onChange={(nv) => setN({ ...n, label_ar: nv })} extra={{ className: "input mt-1 font-normal", dir: "rtl", testid: "coi-new-ar" }} /></label>
           <button className="btn" data-testid="coi-new-add" disabled={!addable}
             onClick={() => { setRows([...list, { code: n.code, label_en: n.label_en.trim(), label_ar: n.label_ar.trim() || null, required_for: [], is_active: true }]); setN({ code: '', label_en: '', label_ar: '' }); }}>{t('companyDocs.add')}</button>
         </div>

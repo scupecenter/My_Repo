@@ -12,6 +12,7 @@ import {
 import { ResetResultDialog } from '@/components/ResetResultDialog';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 import { CategoryPicker, ConfirmDialog, ResultDialog, categoryRows, resultSeen } from './DataResetCategories';
 
 type Dialog = 'approve' | 'cancel' | 'run' | 'retry' | 'settings' | null;
@@ -174,10 +175,10 @@ export function DataReset() {
           <BackupChoice requireBackup={requireBackup} setRequireBackup={(v) => { setRequireBackup(v); setNoBackupTyped(''); }} typed={noBackupTyped} setTyped={setNoBackupTyped}
             phrase={noBackupPhrase} hours={s.settings.backup_max_age_hours} disabled={!s.can.request} />
           <label className="block text-sm font-semibold">{t('dr.reason_label')}
-            <textarea className="input mt-1 min-h-16 font-normal" data-testid="dr-reason" value={reason} onChange={(e) => setReason(e.target.value)} disabled={!s.can.request} />
+            <PlainInput type="longtext" code="dr-reason" value={reason} onChange={(nv) => setReason(nv)} disabled={!s.can.request} extra={{ className: "input mt-1 min-h-16 font-normal", testid: "dr-reason" }} />
           </label>
           <label className="block text-sm font-semibold">{t('dr.type_phrase', { phrase: s.confirmation_phrase })}
-            <input className="input mt-1 font-normal" dir="ltr" data-testid="dr-phrase" value={typed} onChange={(e) => setTyped(e.target.value)} disabled={!s.can.request} autoComplete="off" />
+            <PlainInput type="text" code="dr-phrase" value={typed} onChange={(nv) => setTyped(nv)} disabled={!s.can.request} extra={{ className: "input mt-1 font-normal", dir: "ltr", testid: "dr-phrase", autoComplete: "off" }} />
           </label>
           {ask.isError && <p role="alert" className="text-sm text-lateInk" data-testid="dr-form-error">{errText(ask.error, t)}</p>}
           <button className="btn btn-danger" data-testid="dr-submit" disabled={!s.can.request || !reasonOk || !phraseOk || !scopeOk || !noBackupOk || ask.isPending}
@@ -232,7 +233,7 @@ export function DataReset() {
           <p className="text-sm text-lateInk">{t('dr.run_hint', { db: s.database })}</p>
           <BackupView r={req} hours={s.settings.backup_max_age_hours} testid="dr-run-backup" />
           <label className="block text-sm font-semibold">{t('dr.type_phrase', { phrase: s.confirmation_phrase })}
-            <input className="input mt-1 font-normal" dir="ltr" data-testid="dr-run-phrase" value={runTyped} onChange={(e) => setRunTyped(e.target.value)} autoComplete="off" />
+            <PlainInput type="text" code="dr-run-phrase" value={runTyped} onChange={(nv) => setRunTyped(nv)} extra={{ className: "input mt-1 font-normal", dir: "ltr", testid: "dr-run-phrase", autoComplete: "off" }} />
           </label>
         </FormDialog>
       )}
@@ -240,10 +241,10 @@ export function DataReset() {
         <FormDialog open onClose={close} testid="dr-settings-dialog" title={t('dr.settings')} busy={setCfg.isPending} error={setCfg.isError ? errText(setCfg.error, t) : null}
           onSubmit={(r) => setCfg.mutate({ version: s.settings.version, reason: r, request_expiry_minutes: Number(cfg.expiry), backup_max_age_hours: Number(cfg.hours), cooloff_minutes: coolMinutes(cfg) }, { onSuccess: () => { toast(t('settings.audited')); close(); } })}>
           <label className="block text-sm font-semibold">{t('dr.expiry_label')}
-            <input type="number" min={5} max={240} className="input mt-1 font-normal" data-testid="dr-expiry" value={cfg.expiry} onChange={(e) => setCfgForm({ ...cfg, expiry: e.target.value })} />
+            <PlainInput type="number" code="dr-expiry" value={String((cfg.expiry) ?? '')} onChange={(nv) => setCfgForm({ ...cfg, expiry: nv })} extra={{ min: 5, max: 240, className: "input mt-1 font-normal", testid: "dr-expiry" }} />
           </label>
           <label className="block text-sm font-semibold">{t('dr.hours_label')}
-            <input type="number" min={1} max={72} className="input mt-1 font-normal" data-testid="dr-hours" value={cfg.hours} onChange={(e) => setCfgForm({ ...cfg, hours: e.target.value })} />
+            <PlainInput type="number" code="dr-hours" value={String((cfg.hours) ?? '')} onChange={(nv) => setCfgForm({ ...cfg, hours: nv })} extra={{ min: 1, max: 72, className: "input mt-1 font-normal", testid: "dr-hours" }} />
           </label>
           <label className="block text-sm font-semibold">{t('dr.cooloff_label')}
             <select className="input mt-1 font-normal" data-testid="dr-cooloff" value={cfg.cool} onChange={(e) => setCfgForm({ ...cfg, cool: e.target.value })}>
@@ -255,7 +256,7 @@ export function DataReset() {
           </label>
           {cfg.cool === 'custom' && (
             <div className="flex gap-2" data-testid="dr-cooloff-custom">
-              <input type="number" min={1} max={cfg.coolUnit === 'days' ? 30 : 720} className="input w-28" data-testid="dr-cooloff-num" aria-label={t('dr.cooloff_custom')} value={cfg.coolNum} onChange={(e) => setCfgForm({ ...cfg, coolNum: e.target.value })} />
+              <PlainInput type="number" code="dr-cooloff-num" value={String((cfg.coolNum) ?? '')} onChange={(nv) => setCfgForm({ ...cfg, coolNum: nv })} extra={{ min: 1, max: cfg.coolUnit === 'days' ? 30 : 720, className: "input w-28", testid: "dr-cooloff-num", 'aria-label': t('dr.cooloff_custom') }} />
               <select className="input" data-testid="dr-cooloff-unit" aria-label={t('dr.cooloff_unit')} value={cfg.coolUnit} onChange={(e) => setCfgForm({ ...cfg, coolUnit: e.target.value as 'hours' | 'days' })}>
                 <option value="hours">{t('dr.cooloff_hours')}</option>
                 <option value="days">{t('dr.cooloff_days')}</option>
@@ -368,7 +369,7 @@ function ReasonDialog({ testid, title, hint, min, busy, error, onClose, onSubmit
       <p className="text-sm text-mute">{hint}</p>
       {children}
       <label className="block text-sm font-semibold">{t('dr.reason_label')}
-        <textarea className="input mt-1 min-h-16 font-normal" data-testid={`${testid}-reason`} value={r} onChange={(e) => setR(e.target.value)} />
+        <PlainInput type="longtext" code="field" value={r} onChange={(nv) => setR(nv)} extra={{ className: "input mt-1 min-h-16 font-normal", testid: `${testid}-reason` }} />
       </label>
     </FormDialog>
   );
@@ -398,11 +399,11 @@ function ScopePicker({ catalogue, mode, setMode, chosen, setChosen, closure, dis
       <legend className="px-1 text-sm font-semibold">{t('dr.scope')}</legend>
       <p className="text-sm text-mute">{t('dr.scope_hint')}</p>
       <label className="flex items-start gap-2 text-sm">
-        <input type="radio" name="dr-scope-mode" className="mt-1" data-testid="dr-scope-everything" checked={mode === 'everything'} onChange={() => setMode('everything')} />
+        <PlainInput type="radio" code="dr-scope-everything" value={(mode === 'everything') ? 'true' : ''} onChange={() => setMode('everything')} extra={{ name: "dr-scope-mode", className: "mt-1", testid: "dr-scope-everything" }} />
         <span><span className="font-semibold">{t('dr.everything')}</span><span className="block text-mute">{t('dr.everything_hint')}</span></span>
       </label>
       <label className="flex items-center gap-2 text-sm">
-        <input type="radio" name="dr-scope-mode" data-testid="dr-scope-custom" checked={mode === 'custom'} onChange={() => setMode('custom')} />
+        <PlainInput type="radio" code="dr-scope-custom" value={(mode === 'custom') ? 'true' : ''} onChange={() => setMode('custom')} extra={{ name: "dr-scope-mode", testid: "dr-scope-custom" }} />
         <span className="font-semibold">{t('dr.custom')}</span>
       </label>
       {mode === 'custom' && <div className="ps-6"><CategoryPicker catalogue={catalogue} chosen={chosen} setChosen={setChosen} /></div>}
@@ -417,7 +418,7 @@ function ScopePicker({ catalogue, mode, setMode, chosen, setChosen, closure, dis
                 const isAdded = inScope.has(p.code) && !chosen.includes(p.code);
                 return (
                   <label key={p.code} className="flex items-start gap-2 text-sm" data-testid={`dr-part-row-${p.code}`} data-selected={inScope.has(p.code) ? 'true' : 'false'} data-added={isAdded ? 'true' : 'false'}>
-                    <input type="checkbox" className="mt-1" data-testid={`dr-part-${p.code}`} checked={inScope.has(p.code)} disabled={isAdded} onChange={() => toggle(p.code)} />
+                    <PlainInput type="yes_no" code="field" value={(inScope.has(p.code)) ? 'true' : ''} onChange={() => toggle(p.code)} disabled={isAdded} extra={{ className: "mt-1", testid: `dr-part-${p.code}` }} />
                     <span className="min-w-0">
                       <span className={IDENTITY.has(p.code) ? 'font-semibold text-lateInk' : ''}>{label(p, p.code, lang)}</span>
                       {isAdded && <span className="ms-1 rounded bg-lateBg px-1 text-xs text-lateInk" data-testid={`dr-part-added-${p.code}`}>{t('dr.added_badge')}</span>}
@@ -493,11 +494,11 @@ function BackupChoice({ requireBackup, setRequireBackup, typed, setTyped, phrase
     <fieldset className="space-y-2 rounded-md border border-line p-3" data-testid="dr-backup-choice" data-require={requireBackup ? 'true' : 'false'} disabled={disabled}>
       <legend className="px-1 text-sm font-semibold">{t('dr.backup_choice')}</legend>
       <label className="flex items-start gap-2 text-sm">
-        <input type="radio" name="dr-backup-choice" className="mt-1" data-testid="dr-backup-require" checked={requireBackup} onChange={() => setRequireBackup(true)} />
+        <PlainInput type="radio" code="dr-backup-require" value={(requireBackup) ? 'true' : ''} onChange={() => setRequireBackup(true)} extra={{ name: "dr-backup-choice", className: "mt-1", testid: "dr-backup-require" }} />
         <span><span className="font-semibold">{t('dr.require_backup')}</span><span className="block text-mute">{t('dr.require_backup_hint', { hours })}</span></span>
       </label>
       <label className="flex items-start gap-2 text-sm">
-        <input type="radio" name="dr-backup-choice" className="mt-1" data-testid="dr-backup-none-option" checked={!requireBackup} onChange={() => setRequireBackup(false)} />
+        <PlainInput type="radio" code="dr-backup-none-option" value={(!requireBackup) ? 'true' : ''} onChange={() => setRequireBackup(false)} extra={{ name: "dr-backup-choice", className: "mt-1", testid: "dr-backup-none-option" }} />
         <span><span className="font-semibold text-lateInk">{t('dr.no_backup')}</span><span className="block text-mute">{t('dr.no_backup_hint')}</span></span>
       </label>
       {!requireBackup && (
@@ -506,7 +507,7 @@ function BackupChoice({ requireBackup, setRequireBackup, typed, setTyped, phrase
             <AlertOctagon size={16} className="mt-0.5 shrink-0" aria-hidden />{t('dr.no_backup_warning')}
           </p>
           <label className="block text-sm font-semibold">{t('dr.no_backup_type', { phrase })}
-            <input className="input mt-1 font-normal" dir="ltr" data-testid="dr-no-backup-phrase" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
+            <PlainInput type="text" code="dr-no-backup-phrase" value={typed} onChange={(nv) => setTyped(nv)} extra={{ className: "input mt-1 font-normal", dir: "ltr", testid: "dr-no-backup-phrase", autoComplete: "off" }} />
           </label>
           <p className="text-xs text-mute">{t('dr.no_backup_reason_note')}</p>
         </div>
@@ -555,7 +556,7 @@ function NarrowPicker({ part, narrow, setNarrow, disabled }: { part: string | nu
           <h4 className="text-sm font-semibold">{t('dr.narrow_regions')}</h4>
           {regions.map((r) => (
             <label key={r.id} className="flex items-center gap-2 text-sm">
-              <input type="checkbox" data-testid={`dr-narrow-region-${r.id}`} checked={(narrow.regions ?? []).includes(r.id)} onChange={() => toggle('regions', r.id)} />
+              <PlainInput type="yes_no" code="field" value={((narrow.regions ?? []).includes(r.id)) ? 'true' : ''} onChange={() => toggle('regions', r.id)} extra={{ testid: `dr-narrow-region-${r.id}` }} />
               <span>{lang === 'ar' && r.name_ar ? r.name_ar : r.name_en}</span>
             </label>
           ))}
@@ -566,7 +567,7 @@ function NarrowPicker({ part, narrow, setNarrow, disabled }: { part: string | nu
           <div className="max-h-40 space-y-1 overflow-y-auto">
             {batches.map((b) => (
               <label key={b.id} className="flex items-start gap-2 text-sm">
-                <input type="checkbox" className="mt-1" data-testid={`dr-narrow-batch-${b.id}`} checked={(narrow.batches ?? []).includes(b.id)} onChange={() => toggle('batches', b.id)} />
+                <PlainInput type="yes_no" code="field" value={((narrow.batches ?? []).includes(b.id)) ? 'true' : ''} onChange={() => toggle('batches', b.id)} extra={{ className: "mt-1", testid: `dr-narrow-batch-${b.id}` }} />
                 <span className="min-w-0"><span className="mono break-all text-xs" dir="ltr">{b.file_name}</span>
                   <span className="block text-xs text-mute">{t('dr.narrow_batch_meta', { rows: b.rows_total, when: dayText(b.created_at.slice(0, 10), lang) })}</span></span>
               </label>
@@ -576,10 +577,10 @@ function NarrowPicker({ part, narrow, setNarrow, disabled }: { part: string | nu
         <div className="space-y-2 rounded-md bg-card2 p-2" data-testid="dr-narrow-period">
           <h4 className="text-sm font-semibold">{t('dr.narrow_period')}</h4>
           <label className="block text-sm">{t('dr.narrow_from')}
-            <input type="date" className="input mt-1" data-testid="dr-narrow-from" value={narrow.from ?? ''} max={narrow.to ?? undefined} onChange={(e) => setNarrow({ ...narrow, from: e.target.value || undefined })} />
+            <PlainInput type="date" code="dr-narrow-from" value={String(narrow.from ?? '')} onChange={(nv) => setNarrow({ ...narrow, from: nv || undefined })} extra={{ className: "input mt-1", testid: "dr-narrow-from", max: narrow.to ?? undefined }} />
           </label>
           <label className="block text-sm">{t('dr.narrow_to')}
-            <input type="date" className="input mt-1" data-testid="dr-narrow-to" value={narrow.to ?? ''} min={narrow.from ?? undefined} onChange={(e) => setNarrow({ ...narrow, to: e.target.value || undefined })} />
+            <PlainInput type="date" code="dr-narrow-to" value={String(narrow.to ?? '')} onChange={(nv) => setNarrow({ ...narrow, to: nv || undefined })} extra={{ className: "input mt-1", testid: "dr-narrow-to", min: narrow.from ?? undefined }} />
           </label>
         </div>
       </div>
@@ -621,7 +622,7 @@ function ArchiveChoice({ value, setValue, disabled }: { value: ArchiveMode; setV
       <legend className="flex items-center gap-1 px-1 text-sm font-semibold"><Archive size={14} aria-hidden />{t('dr.archive_choice')}</legend>
       {opts.map((o) => (
         <label key={o.v} className="flex items-start gap-2 text-sm">
-          <input type="radio" name="dr-archive-choice" className="mt-1" data-testid={o.id} checked={value === o.v} onChange={() => setValue(o.v)} />
+          <PlainInput type="radio" code="field" value={(value === o.v) ? 'true' : ''} onChange={() => setValue(o.v)} extra={{ name: "dr-archive-choice", className: "mt-1", testid: o.id }} />
           <span><span className={`font-semibold ${o.v === 'none' ? 'text-lateInk' : ''}`}>{t(`dr.archive_${o.v}`)}</span><span className="block text-mute">{t(`dr.archive_${o.v}_hint`)}</span></span>
         </label>
       ))}

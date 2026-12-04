@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { RULES_WITH_SEVERITY, SEVERITIES, useAlertSettings, useSetAlertSettings, type AlertSettings, type Severity } from '@/api/logs';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const rank = (s: string | undefined) => SEVERITIES.indexOf((s ?? 'low') as Severity);
 const CIDR = /^(\d{1,3}\.){3}\d{1,3}\/\d{1,2}$|^[0-9a-f:]+\/\d{1,3}$/i;
@@ -50,7 +51,7 @@ export function AlertSettingsPanel() {
           {SEVERITIES.map((s) => <option key={s} value={s}>{t(`logs.sev_${s}`)}</option>)}
         </select></label>
       <label className="block text-sm font-semibold">{t('rules.networks')}
-        <textarea className="input mono mt-1 min-h-16 font-normal" dir="ltr" data-testid="rules-networks" value={v.nets} placeholder="10.20.0.0/16" onChange={(e) => setEdit({ ...v, nets: e.target.value })} />
+        <PlainInput type="longtext" code="rules-networks" value={v.nets} onChange={(nv) => setEdit({ ...v, nets: nv })} extra={{ className: "input mono mt-1 min-h-16 font-normal", dir: "ltr", testid: "rules-networks", placeholder: "10.20.0.0/16" }} />
         <span className="text-xs font-normal text-mute">{t('rules.networks_hint')}</span></label>
       {badNets.length > 0 && <p role="alert" className="text-sm text-lateInk" data-testid="rules-bad-net" dir="ltr">{t('rules.bad_net')} {badNets.join(', ')}</p>}
       {weaker && <p role="alert" className="rounded-md bg-waitBg p-2 text-sm text-waitInk" data-testid="rules-weaker">{t('rules.weaker')}</p>}

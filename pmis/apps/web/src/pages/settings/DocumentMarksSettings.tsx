@@ -5,6 +5,7 @@ import type { ApiError } from '@/api/client';
 import { useDocMarks, useSaveDocMark } from '@/api/documents';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const errText = (e: ApiError | null | undefined) => (e ? (e.problem?.errors?.map((x) => `${x.path}: ${x.message}`).join(' ') || e.problem?.detail || e.message) : '');
 
@@ -38,13 +39,13 @@ export function DocumentMarksSettings({ types }: { types: { code: string; name: 
         {types.map((x) => (
           <li key={x.code} className="flex flex-wrap items-center gap-3 text-sm" data-testid={`marks-row-${x.code}`}>
             <span className="mono w-28">{x.code}</span><span className="min-w-40 flex-1">{x.name}</span>
-            <label className="flex items-center gap-1"><input type="checkbox" data-testid={`marks-signature-${x.code}`} checked={cur(x.code).signature} onChange={(e) => set(x.code, 'signature', e.target.checked)} />{t('marks.signature')}</label>
-            <label className="flex items-center gap-1"><input type="checkbox" data-testid={`marks-stamp-${x.code}`} checked={cur(x.code).stamp} onChange={(e) => set(x.code, 'stamp', e.target.checked)} />{t('marks.stamp')}</label>
+            <label className="flex items-center gap-1"><PlainInput type="yes_no" code="field" value={(cur(x.code).signature) ? 'true' : ''} onChange={(nv) => set(x.code, 'signature', (nv === 'true'))} extra={{ testid: `marks-signature-${x.code}` }} />{t('marks.signature')}</label>
+            <label className="flex items-center gap-1"><PlainInput type="yes_no" code="field" value={(cur(x.code).stamp) ? 'true' : ''} onChange={(nv) => set(x.code, 'stamp', (nv === 'true'))} extra={{ testid: `marks-stamp-${x.code}` }} />{t('marks.stamp')}</label>
           </li>
         ))}
       </ul>
       <div className="mt-3 flex flex-wrap items-end gap-2">
-        <label className="min-w-60 flex-1 text-sm font-semibold">{t('marks.reason')}<input className="input mt-1 w-full font-normal" data-testid="marks-reason" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+        <label className="min-w-60 flex-1 text-sm font-semibold">{t('marks.reason')}<PlainInput type="text" code="marks-reason" value={reason} onChange={(nv) => setReason(nv)} extra={{ className: "input mt-1 w-full font-normal", testid: "marks-reason" }} /></label>
         <button type="button" className="btn btn-primary" data-testid="marks-save" disabled={!changed.length || reason.trim().length < 3 || save.isPending} onClick={() => void run()}>{t('marks.save')}</button>
       </div>
       <UnsavedGuard scope="settings" dirty={changed.length > 0} needsReason label={t('ui.guard_settings')}

@@ -10,6 +10,7 @@ import { fieldErrors } from '@/lib/fields';
 import { fmtDateTime } from '@/lib/time';
 import { FieldErr } from './Calendar';
 import { OtherReminders } from './OtherReminders';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 type Row = ExpiryRadarInput['registers'][number];
 const MAX_LEADS = 6;
@@ -59,7 +60,7 @@ export function ExpiryRadar() {
           <p className="text-sm text-mute">{t('radar.note')}</p>
         </div>
         {q.data.updated_by && q.data.updated_at && <p className="text-xs text-mute" data-testid="radar-last-changed">{t('radar.last_changed', { name: q.data.updated_by.display_name, when: fmtDateTime(q.data.updated_at, i18n.language) })}</p>}
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="radar-enabled" checked={v.enabled} onChange={(e) => setF({ ...v, enabled: e.target.checked })} />{t('radar.enabled')}</label>
+        <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="radar-enabled" value={(v.enabled) ? 'true' : ''} onChange={(nv) => setF({ ...v, enabled: (nv === 'true') })} extra={{ testid: "radar-enabled" }} />{t('radar.enabled')}</label>
         <FieldErr errs={errs} path="/enabled" />
         {v.rows.length === 0 && <p className="text-sm text-mute" data-testid="radar-empty">{t('radar.empty')}</p>}
         <ul className="space-y-3">
@@ -74,7 +75,7 @@ export function ExpiryRadar() {
                   </select>
                 </label>
                 <label className="flex items-center gap-2 text-sm" title={t('radar.on_hint')}>
-                  <input type="checkbox" data-testid={`radar-on-${id(r, i)}`} checked={r.enabled ?? true} onChange={(e) => setRow(i, { enabled: e.target.checked })} />{t('radar.on')}
+                  <PlainInput type="yes_no" code="field" value={(r.enabled ?? true) ? 'true' : ''} onChange={(nv) => setRow(i, { enabled: (nv === 'true') })} extra={{ testid: `radar-on-${id(r, i)}` }} />{t('radar.on')}
                 </label>
                 <label className="flex items-center gap-2 text-sm">{t('radar.recipients')}
                   <select className="input" data-testid={`radar-recipients-${id(r, i)}`} title={t('radar.recipients_hint')} value={r.recipients ?? 'matrix'} onChange={(e) => setRow(i, { recipients: e.target.value as 'matrix' | 'responsible' | 'both' })}>
@@ -84,10 +85,10 @@ export function ExpiryRadar() {
                   </select>
                 </label>
                 <label className="flex items-center gap-2 text-sm" title={t('radar.repeat_hint')}>{t('radar.repeat')}
-                  <input type="number" min={0} max={365} className="input w-20" data-testid={`radar-repeat-${id(r, i)}`} value={r.repeat_days ?? 0} onChange={(e) => setRow(i, { repeat_days: Math.max(0, Math.min(365, Math.trunc(Number(e.target.value) || 0))) })} />
+                  <PlainInput type="number" code="field" value={String(r.repeat_days ?? 0)} onChange={(nv) => setRow(i, { repeat_days: Math.max(0, Math.min(365, Math.trunc(Number(nv) || 0))) })} extra={{ min: 0, max: 365, className: "input w-20", testid: `radar-repeat-${id(r, i)}` }} />
                 </label>
                 <label className="flex items-center gap-2 text-sm" title={t('radar.overdue_hint')}>{t('radar.overdue')}
-                  <input type="number" min={0} max={365} className="input w-20" data-testid={`radar-overdue-${id(r, i)}`} value={r.overdue_days ?? 0} onChange={(e) => setRow(i, { overdue_days: Math.max(0, Math.min(365, Math.trunc(Number(e.target.value) || 0))) })} />
+                  <PlainInput type="number" code="field" value={String(r.overdue_days ?? 0)} onChange={(nv) => setRow(i, { overdue_days: Math.max(0, Math.min(365, Math.trunc(Number(nv) || 0))) })} extra={{ min: 0, max: 365, className: "input w-20", testid: `radar-overdue-${id(r, i)}` }} />
                 </label>
                 <span className="flex-1" />
                 <Tip text={t('radar.remove_hint', { name: regName(r.register_key) })}>
@@ -108,8 +109,7 @@ export function ExpiryRadar() {
                 ))}
                 {r.lead_days.length < MAX_LEADS && (
                   <span className="inline-flex items-center gap-1">
-                    <input type="number" min={1} max={365} className="input w-20" aria-label={t('radar.lead_add_label')} data-testid={`radar-lead-input-${id(r, i)}`} value={draft[i] ?? ''}
-                      onChange={(e) => setDraft({ ...draft, [i]: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addLead(i); } }} />
+                    <PlainInput type="number" code="field" value={String(draft[i] ?? '')} onChange={(nv) => setDraft({ ...draft, [i]: nv })} extra={{ min: 1, max: 365, className: "input w-20", 'aria-label': t('radar.lead_add_label'), testid: `radar-lead-input-${id(r, i)}`, onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); addLead(i); } } }} />
                     <Tip text={t('radar.lead_add_hint')}>
                       <button type="button" className="btn px-2" aria-label={t('radar.lead_add_hint')} data-testid={`radar-lead-add-${id(r, i)}`} onClick={() => addLead(i)}><Plus size={14} /></button>
                     </Tip>

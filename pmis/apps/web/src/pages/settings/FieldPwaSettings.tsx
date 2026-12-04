@@ -9,6 +9,7 @@ import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const NUMS: { key: 'cache_hours' | 'max_queue' | 'max_photo_mb' | 'sync_seconds'; min: number; max: number }[] = [
   { key: 'cache_hours', min: 1, max: 168 }, { key: 'max_queue', min: 5, max: 200 }, { key: 'max_photo_mb', min: 1, max: 25 }, { key: 'sync_seconds', min: 15, max: 600 },
@@ -36,11 +37,11 @@ export function FieldPwaSettings() {
       <section className="card space-y-3 p-4">
         <div><h2 className="font-bold">{t('fps.title')}</h2><p className="text-sm text-mute">{t('fps.note')}</p></div>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" disabled={!can} data-testid="fps-enabled" checked={v.enabled} onChange={(e) => setF({ ...v, enabled: e.target.checked })} />
+          <PlainInput type="yes_no" code="fps-enabled" value={(v.enabled) ? 'true' : ''} onChange={(nv) => setF({ ...v, enabled: (nv === 'true') })} disabled={!can} extra={{ testid: "fps-enabled" }} />
           {t('fps.enabled')}
         </label>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" disabled={!can} data-testid="fps-show-distance" checked={v.show_distance !== false} onChange={(e) => setF({ ...v, show_distance: e.target.checked })} />
+          <PlainInput type="yes_no" code="fps-show-distance" value={(v.show_distance !== false) ? 'true' : ''} onChange={(nv) => setF({ ...v, show_distance: (nv === 'true') })} disabled={!can} extra={{ testid: "fps-show-distance" }} />
           {t('fps.show_distance')}
         </label>
         <label className="block text-sm">
@@ -54,8 +55,7 @@ export function FieldPwaSettings() {
         {NUMS.map((n) => (
           <label key={n.key} className="block text-sm">
             <span className="font-semibold">{t(`fps.${n.key}`)}</span>
-            <input type="number" className="input mt-1 w-32" disabled={!can} min={n.min} max={n.max} data-testid={`fps-${n.key}`} value={v[n.key]}
-              onChange={(e) => setF({ ...v, [n.key]: Number(e.target.value) })} />
+            <PlainInput type="number" code="field" value={String((v[n.key]) ?? '')} onChange={(nv) => setF({ ...v, [n.key]: Number(nv) })} disabled={!can} extra={{ className: "input mt-1 w-32", min: n.min, max: n.max, testid: `fps-${n.key}` }} />
             <span className="ms-2 text-xs text-mute">{n.min} – {n.max}</span>
             <FieldErr errs={errs} path={`/sections/field_pwa/${n.key}`} />
           </label>

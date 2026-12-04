@@ -6,6 +6,7 @@ import { useFilterFields, type FilterTree } from "@/api/views";
 import { FilterTreeEditor } from "@/components/FilterBuilder";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const MEASURES = ["count", "share", "avg_days"] as const;
 const CHARTS = ["none", "bar", "donut"] as const;
@@ -69,10 +70,10 @@ export function CustomWidgets({ addOpen, onAddClose }: { addOpen: boolean; onAdd
           onSubmit={(reason) => save([...s.items, item()], reason, () => { reset(); onAddClose(); })}>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block text-sm">{t("customWidgets.name_en")}
-              <input className="input mt-1" maxLength={80} data-testid="custom-widget-name-en" value={name.en} onChange={(e) => setName({ ...name, en: e.target.value })} />
+              <PlainInput type="text" code="custom-widget-name-en" value={name.en} onChange={(nv) => setName({ ...name, en: nv })} extra={{ className: "input mt-1", maxLength: 80, testid: "custom-widget-name-en" }} />
             </label>
             <label className="block text-sm">{t("customWidgets.name_ar")}
-              <input className="input mt-1" maxLength={80} dir="rtl" data-testid="custom-widget-name-ar" value={name.ar} onChange={(e) => setName({ ...name, ar: e.target.value })} />
+              <PlainInput type="text" code="custom-widget-name-ar" value={name.ar} onChange={(nv) => setName({ ...name, ar: nv })} extra={{ className: "input mt-1", maxLength: 80, dir: "rtl", testid: "custom-widget-name-ar" }} />
             </label>
           </div>
           <label className="block text-sm" title={t("customWidgets.register_hint")}>{t("customWidgets.register")}

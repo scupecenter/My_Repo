@@ -6,6 +6,7 @@ import { CustomFactorsSettings } from '@/components/CustomFactorsSettings';
 import { FreezeMonth } from '@/components/ScoreHistory';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 type Form = Record<string, string>;
 const OTHER = ['delay_ceiling', 'grace_days', 'cost_ceiling_pct'] as const;
@@ -36,7 +37,7 @@ export function CompanyScoreSettings() {
       <div className="grid gap-3 sm:grid-cols-2">
         {FACTORS.map((k) => (
           <label key={k} className="text-sm font-semibold">{t(`companyScore.f_${k}`)}
-            <input type="number" min={0} max={100} disabled={ro} className="input mt-1 font-normal" data-testid={`cscore-w-${k}`} value={v[`w_${k}`]} onChange={(e) => setF({ ...v, [`w_${k}`]: e.target.value })} /></label>
+            <PlainInput type="number" code="field" value={String((v[`w_${k}`]) ?? '')} onChange={(nv) => setF({ ...v, [`w_${k}`]: nv })} disabled={ro} extra={{ min: 0, max: 100, className: "input mt-1 font-normal", testid: `cscore-w-${k}` }} /></label>
         ))}
       </div>
       <p className={total === 100 ? 'text-sm text-mute' : 'text-sm text-lateInk'} role={total === 100 ? undefined : 'alert'} data-testid="cscore-sum">{t('companyScore.sum', { n: total })}</p>
@@ -47,7 +48,7 @@ export function CompanyScoreSettings() {
           </select></label>
         {OTHER.map((k) => (
           <label key={k} className="text-sm font-semibold">{t(`companyScore.s_${k}`)}
-            <input type="number" disabled={ro} className="input mt-1 font-normal" data-testid={`cscore-${k}`} value={v[k]} onChange={(e) => setF({ ...v, [k]: e.target.value })} /></label>
+            <PlainInput type="number" code="field" value={String((v[k]) ?? '')} onChange={(nv) => setF({ ...v, [k]: nv })} disabled={ro} extra={{ className: "input mt-1 font-normal", testid: `cscore-${k}` }} /></label>
         ))}
       </div>
       {!ro && <button className="btn btn-accent" data-testid="cscore-save" disabled={bad || !f} onClick={() => setOpen(true)}>{t('common.save')}</button>}

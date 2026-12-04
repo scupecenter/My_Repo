@@ -10,6 +10,7 @@ import { InlinePanel } from '@/components/InlinePanel';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { DateInput } from '@/components/DateInput';
+import { PlainInput, PlainFile } from '@/components/fieldTypeLibrary';
 
 export const FieldErr = ({ errs, path }: { errs: Record<string, string>; path: string }) => {
   const { t } = useTranslation();
@@ -33,13 +34,13 @@ function HolidayDialog({ h, onClose }: { h: Holiday | null; onClose: () => void 
       }}>
       <label className="block text-sm font-semibold">{t('cal.date')}<DateInput className="input mt-1 font-normal" data-testid="holiday-date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></label>
       <FieldErr errs={errs} path="/date" />
-      <label className="block text-sm font-semibold">{t('cal.name_en')}<input className="input mt-1 font-normal" data-testid="holiday-name-en" value={f.name_en} onChange={(e) => setF({ ...f, name_en: e.target.value })} /></label>
+      <label className="block text-sm font-semibold">{t('cal.name_en')}<PlainInput type="text" code="holiday-name-en" value={f.name_en} onChange={(nv) => setF({ ...f, name_en: nv })} extra={{ className: "input mt-1 font-normal", testid: "holiday-name-en" }} /></label>
       <FieldErr errs={errs} path="/name_en" />
-      <label className="block text-sm font-semibold">{t('cal.name_ar')}<input className="input mt-1 font-normal" dir="rtl" data-testid="holiday-name-ar" value={f.name_ar} onChange={(e) => setF({ ...f, name_ar: e.target.value })} /></label>
+      <label className="block text-sm font-semibold">{t('cal.name_ar')}<PlainInput type="text" code="holiday-name-ar" value={f.name_ar} onChange={(nv) => setF({ ...f, name_ar: nv })} extra={{ className: "input mt-1 font-normal", dir: "rtl", testid: "holiday-name-ar" }} /></label>
       <label className="block text-sm font-semibold">{t('cal.kind')}
         <select className="input mt-1 font-normal" data-testid="holiday-kind" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as Holiday['kind'] })}>
           <option value="national">{t('cal.kind_national')}</option><option value="religious">{t('cal.kind_religious')}</option></select></label>
-      {!h && <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="holiday-tentative" checked={f.tentative} onChange={(e) => setF({ ...f, tentative: e.target.checked })} />{t('cal.tentative')}</label>}
+      {!h && <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="holiday-tentative" value={(f.tentative) ? 'true' : ''} onChange={(nv) => setF({ ...f, tentative: (nv === 'true') })} extra={{ testid: "holiday-tentative" }} />{t('cal.tentative')}</label>}
       <p className="text-xs text-mute">{t('cal.recalc_note')}</p>
     </InlinePanel>
   );
@@ -103,7 +104,7 @@ function ReminderDays() {
         <FormDialog open onClose={() => setOpen(false)} testid="cal-reminder-dialog" title={t('cal.reminder_title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) => set.mutate({ reminder_days: days, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); } })}>
           <label className="block text-sm font-semibold">{t('cal.reminder_days')}
-            <input type="number" min={1} max={90} className="input mt-1 w-28 font-normal" data-testid="cal-reminder-input" value={days} onChange={(e) => setDays(Number(e.target.value))} />
+            <PlainInput type="number" code="cal-reminder-input" value={String((days) ?? '')} onChange={(nv) => setDays(Number(nv))} extra={{ min: 1, max: 90, className: "input mt-1 w-28 font-normal", testid: "cal-reminder-input" }} />
           </label>
         </FormDialog>
       )}
@@ -163,7 +164,7 @@ export function Calendar() {
       <section className="card p-4" data-testid="cal-weekend">
         <h2 className="mb-2 font-bold">{t('cal.weekend')}</h2>
         <div className="flex flex-wrap gap-3 text-sm">
-          {[0, 1, 2, 3, 4, 5, 6].map((d) => <label key={d} className="flex items-center gap-1"><input type="checkbox" data-testid={`weekend-${d}`} checked={wk.includes(d)} onChange={(e) => setDays(e.target.checked ? [...wk, d] : wk.filter((x) => x !== d))} />{t(`weekday.${d}`)}</label>)}
+          {[0, 1, 2, 3, 4, 5, 6].map((d) => <label key={d} className="flex items-center gap-1"><PlainInput type="yes_no" code="field" value={(wk.includes(d)) ? 'true' : ''} onChange={(nv) => setDays((nv === 'true') ? [...wk, d] : wk.filter((x) => x !== d))} extra={{ testid: `weekend-${d}` }} />{t(`weekday.${d}`)}</label>)}
           <button className="btn btn-accent" data-testid="weekend-save" disabled={bad || !days} onClick={() => setDlg({ kind: 'weekend' })}>{t('common.save')}</button>
         </div>
         {bad && <p role="alert" className="mt-1 text-xs text-lateInk">{t('cal.weekend_invalid')}</p>}
@@ -172,13 +173,12 @@ export function Calendar() {
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <h2 className="me-auto font-bold">{t('cal.holidays')}</h2>
           <select className="input w-auto" aria-label={t('cal.year')} data-testid="cal-year" value={year} onChange={(e) => setYear(Number(e.target.value))}>{[2026, 2027, 2028].map((y) => <option key={y}>{y}</option>)}</select>
-          <input ref={file} type="file" accept=".xlsx" className="sr-only" data-testid="cal-import-file" aria-label={t('cal.import')}
-            onChange={(e) => { setImportFile(e.target.files?.[0] ?? null); imp.reset(); e.target.value = ''; }} />
+          <PlainFile onFile={(f, reset) => { setImportFile(f); imp.reset(); reset(); }} inputRef={file} extra={{ accept: ".xlsx", className: "sr-only", testid: "cal-import-file", 'aria-label': t('cal.import') }} />
           <button className="btn" data-testid="cal-import" onClick={() => file.current?.click()}><Upload size={14} />{t('cal.import')}</button>
           <button className="btn btn-accent" data-testid="cal-add" onClick={() => setDlg({ kind: 'edit', h: null })}><Plus size={14} />{t('cal.add')}</button>
         </div>
         {dlg?.kind === 'edit' && !dlg.h && <div className="mb-3">{dlgPanel}</div>}
-        <label className="mb-2 block text-sm">{t('cal.inline_reason')}<input className="input mt-1 w-full font-normal" data-testid="cal-inline-reason" value={inlineReason} onChange={(e) => setInlineReason(e.target.value)} /></label>
+        <label className="mb-2 block text-sm">{t('cal.inline_reason')}<PlainInput type="text" code="cal-inline-reason" value={inlineReason} onChange={(nv) => setInlineReason(nv)} extra={{ className: "input mt-1 w-full font-normal", testid: "cal-inline-reason" }} /></label>
         <p className="mb-2 text-xs text-mute">{t('cal.inline_hint')}</p>
         <div className="overflow-x-auto"><table className="w-full text-sm">
           <thead className="text-mute"><tr><th className="p-2 text-start">{t('cal.date')}</th><th className="p-2 text-start">{t('cal.name')}</th><th className="p-2 text-start">{t('cal.kind')}</th><th className="p-2 text-start">{t('users.status')}</th><th className="p-2" /></tr></thead>
