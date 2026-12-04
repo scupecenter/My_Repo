@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: feat(warehouse): per-store stock (WH-10, migration 1594)
 - Base branch: `feat/warehouse-lots-receipt-item7`
-- Size: 26 files changed, 1199 insertions(+), 17 deletions(-)
+- Size: 28 files changed, 1290 insertions(+), 17 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
 - Migration: 1540_wh_stores.sql, 1594_wh_store_stock.sql
 - Contract (`contracts/openapi.yaml`): changed
