@@ -1,5 +1,5 @@
--- NNNN_asb_pac_boq (AUD-RG-ASB-D8-PAC-LINK): the As-Built quantities feed the quantities of the CW PAC form (stories RG-ASB: "they feed the CW PAC form quantities (BP section 05)").
--- Mirror: db/sql/NNNN_asb_pac_boq.sql (kept identical to prisma/migrations/NNNN_asb_pac_boq/migration.sql).
+-- 2912_asb_pac_boq (AUD-RG-ASB-D8-PAC-LINK): the As-Built quantities feed the quantities of the CW PAC form (stories RG-ASB: "they feed the CW PAC form quantities (BP section 05)").
+-- Mirror: db/sql/2912_asb_pac_boq.sql (kept identical to prisma/migrations/2912_asb_pac_boq/migration.sql).
 -- Number: the number of the pull request that carries it.
 --
 -- Before: the BoQ of the PAC (lib_cw_boq, 0712) was the net of the approved DN lines minus the approved RN lines, per item.
