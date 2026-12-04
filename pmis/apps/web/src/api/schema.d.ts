@@ -18521,6 +18521,19 @@ export interface components {
             code: string;
             name_en: string;
             name_ar?: string;
+            description_en?: string;
+            description_ar?: string;
+            /**
+             * @deprecated
+             * @description Deprecated in 0.4.2 (roles are flat). Accepted only as null so older clients keep working; any other value is refused with 422.
+             */
+            parent_role_id?: null;
+            /** Format: uuid */
+            default_profile_id?: string | null;
+            default_region_ids?: "all" | components["schemas"]["RegionId"][];
+            default_module_keys?: "all" | components["schemas"]["ModuleKey"][];
+            can_hold_matrix_levels: boolean;
+            reason: components["schemas"]["Reason"];
         };
         DispatchSkillsState: {
             /** @description user id to the skill codes the person has (2070). */
@@ -18551,17 +18564,8 @@ export interface components {
             }[];
             description_en?: string;
             description_ar?: string;
-            /**
-             * @deprecated
-             * @description Deprecated in 0.4.2 (roles are flat). Accepted only as null so older clients keep working; any other value is refused with 422.
-             */
-            parent_role_id?: null;
-            /** Format: uuid */
-            default_profile_id?: string | null;
-            default_region_ids?: "all" | components["schemas"]["RegionId"][];
-            default_module_keys?: "all" | components["schemas"]["ModuleKey"][];
-            can_hold_matrix_levels?: boolean;
-            reason?: components["schemas"]["Reason"];
+            default_region_ids?: "all" | unknown[];
+            default_module_keys?: "all" | unknown[];
         };
         RolePatch: {
             /** @description 0.15.500 (0500, D51). Changes the code; built-in codes are locked (422), a duplicate is 409. */
