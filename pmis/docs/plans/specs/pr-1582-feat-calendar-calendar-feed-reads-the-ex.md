@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: feat(calendar): calendar feed reads the expiry radar list (item 13)
 - Base branch: `main`
-- Size: 26 files changed, 532 insertions(+), 13 deletions(-)
+- Size: 28 files changed, 617 insertions(+), 13 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
 - Migration: 1530_calendar_feed_radar.sql
 - Contract (`contracts/openapi.yaml`): changed
