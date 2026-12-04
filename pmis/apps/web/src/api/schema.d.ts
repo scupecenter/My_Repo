@@ -16640,7 +16640,6 @@ export interface paths {
         trace?: never;
     };
     "/settings/api-tokens": {
-    "/me/api-tokens/{token_id}/revoke": {
         parameters: {
             query?: never;
             header?: never;
@@ -16652,17 +16651,12 @@ export interface paths {
          * @description System Admin only (403 otherwise). `enabled` is `false` until a System Admin turns it on. `scopes` lists the scopes a token may have.
          */
         get: operations["getApiTokenSetting"];
+        /**
          * Turn API tokens on or off and set the limits (System Admin, reason, step-up, If-Match, audited) (0.15.731)
          * @description Reason (3+ characters), a step-up and `If-Match` are required. `max_days` is 1 to 365, `max_per_user` 1 to 50. Saving the values already in force is 409 `invalid_transition`. Audited `api_tokens_update`. Turning it off stops every token at once.
+         */
         put: operations["setApiTokenSetting"];
         post?: never;
-        get?: never;
-        put?: never;
-         * Stop an API token at once (its owner or a System Admin, reason) (0.15.731)
-         * @description Revoking a token that is already revoked is 409 `invalid_transition`. Audited `api_token_revoked`.
-        post: operations["revokeApiToken"];
-        /**
-         */
         delete?: never;
         options?: never;
         head?: never;
@@ -16694,7 +16688,6 @@ export interface paths {
         trace?: never;
     };
     "/me/api-tokens/{token_id}/revoke": {
-    "/settings/api-tokens": {
         parameters: {
             query?: never;
             header?: never;
@@ -16708,13 +16701,6 @@ export interface paths {
          * @description Revoking a token that is already revoked is 409 `invalid_transition`. Audited `api_token_revoked`.
          */
         post: operations["revokeApiToken"];
-         * The API token setting (System Admin only) (0.15.731)
-         * @description System Admin only (403 otherwise). `enabled` is `false` until a System Admin turns it on. `scopes` lists the scopes a token may have.
-        get: operations["getApiTokenSetting"];
-         * Turn API tokens on or off and set the limits (System Admin, reason, step-up, If-Match, audited) (0.15.731)
-         * @description Reason (3+ characters), a step-up and `If-Match` are required. `max_days` is 1 to 365, `max_per_user` 1 to 50. Saving the values already in force is 409 `invalid_transition`. Audited `api_tokens_update`. Turning it off stops every token at once.
-        put: operations["setApiTokenSetting"];
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -61128,52 +61114,22 @@ export interface operations {
         };
     };
     getApiTokenSetting: {
-    revokeApiToken: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                token_id: string;
-            };
+            path?: never;
             cookie?: never;
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WithReason"];
+        };
+        requestBody?: never;
         responses: {
-            /** @description Revoked. */
+            /** @description The setting. */
             200: {
                 headers: {
-                    [name: string]: unknown;
-                    "application/json": components["schemas"]["ApiToken"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-    createApiToken: {
-            path?: never;
-        requestBody?: never;
-            /** @description The setting. */
                     ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
                     "application/json": components["schemas"]["ApiTokenSetting"];
-                "application/json": components["schemas"]["WithReason"] & {
-                    name: string;
-                    scopes: string[];
-                    days: number;
-            /** @description Created. */
-            201: {
-                    "application/json": {
-                        token: components["schemas"]["ApiToken"];
-                        /** @description Shown once. */
-                        secret: string;
-            429: components["responses"]["TooManyRequests"];
-    listApiTokens: {
-            query?: {
-                all?: "1";
-            /** @description Tokens. */
-                        enabled: boolean;
-                        max_days: number;
-                        items: components["schemas"]["ApiToken"][];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -61223,8 +61179,6 @@ export interface operations {
             query?: {
                 all?: "1";
             };
-    getApiTokenSetting: {
-            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
@@ -61242,9 +61196,6 @@ export interface operations {
                         max_days: number;
                         scopes: string[];
                         items: components["schemas"]["ApiToken"][];
-            /** @description The setting. */
-                    ETag: components["headers"]["ETag"];
-                    "application/json": components["schemas"]["ApiTokenSetting"];
                     };
                 };
             };
@@ -61266,6 +61217,8 @@ export interface operations {
                     scopes: string[];
                     days: number;
                 };
+            };
+        };
         responses: {
             /** @description Created. */
             201: {
@@ -61278,31 +61231,44 @@ export interface operations {
                         /** @description Shown once. */
                         secret: string;
                     };
+                };
+            };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
-    revokeApiToken: {
-            path: {
-                token_id: string;
-                "application/json": components["schemas"]["WithReason"];
-            /** @description Revoked. */
-            200: {
-                    "application/json": components["schemas"]["ApiToken"];
-            404: components["responses"]["NotFound"];
         };
+    };
+    revokeApiToken: {
         parameters: {
             query?: never;
             header?: never;
+            path: {
+                token_id: string;
+            };
             cookie?: never;
+        };
         requestBody: {
             content: {
+                "application/json": components["schemas"]["WithReason"];
+            };
+        };
         responses: {
+            /** @description Revoked. */
+            200: {
                 headers: {
                     [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiToken"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
 }
