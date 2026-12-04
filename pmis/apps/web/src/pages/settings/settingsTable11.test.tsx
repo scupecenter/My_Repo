@@ -18,8 +18,9 @@ describe('Shared table, batch 11', () => {
 
   it('lists the stream columns as table rows', async () => {
     await signIn('pm');
-    settings('/admin/settings/registers/columns?register=stream:cw');
-    expect(await screen.findByTestId('stream-columns-table-body')).toBeInTheDocument();
-    expect(screen.getByTestId('stream-columns-table-toolbar')).toBeInTheDocument();
+    settings('/admin/settings/registers/columns?register=stream:design_acq');
+    const row = await screen.findByTestId('stream-col-row-N');
+    expect(row).toHaveAttribute('role', 'row');
+    expect(screen.getByTestId('stream-columns-table-body')).toContainElement(row);
   });
 });
