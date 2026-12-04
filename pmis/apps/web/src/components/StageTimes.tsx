@@ -44,7 +44,7 @@ export function SiteStageTimes({ siteId }: { siteId: string }) {
             {(r.over_plan_days ?? 0) > 0 && <p className="text-xs text-danger" data-testid={`st-over-${r.code}`}>{t('stageTimes.over', { count: r.over_plan_days ?? 0 })}</p>}
           </li>
         ))}
-        {rows.length === 0 && <li className="text-sm text-mute" data-testid="st-empty">{t('stageTimes.empty')}</li>}
+        {rows.length === 0 && <li className="list-none" data-testid="st-empty"><EmptyState compact testid="st-empty-state" title={t('stageTimes.empty')} /></li>}
       </ul>
     </section>
   );

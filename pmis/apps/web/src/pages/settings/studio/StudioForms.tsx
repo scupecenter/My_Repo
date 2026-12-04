@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { Copy, Diamond, Link2, MoveRight, Power, PowerOff } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -123,7 +124,7 @@ export function TaskForm({ c, code }: { c: Ctx; code: string }) {
         <div>
           <p className="text-sm font-semibold">{t('studio.comes_after')}</p>
           <div className="mt-1 flex flex-wrap items-center gap-2" data-testid="studio-after">
-            {(task.predecessors ?? []).length === 0 && <span className="text-sm text-mute">{t('wfe.none')}</span>}
+            {(task.predecessors ?? []).length === 0 && <EmptyState compact testid="state-empty-compact" title={t('wfe.none')} />}
             {(task.predecessors ?? []).map((x) => <Chip key={x} code={x} name={c.nm(c.placements.find((k) => k.task_code === x) ?? {})} testid={`studio-after-${x}`} onClick={() => c.select({ kind: 'task', code: x })} />)}
             <Act id="studio-edit-after" icon={<Link2 size={14} aria-hidden />} label={t('wfe.edit_links')} disabled={dis} why={why} onClick={() => setDlg('preds')} />
           </div>
@@ -131,7 +132,7 @@ export function TaskForm({ c, code }: { c: Ctx; code: string }) {
         <div>
           <p className="text-sm font-semibold">{t('studio.comes_before')}</p>
           <div className="mt-1 flex flex-wrap items-center gap-2" data-testid="studio-before">
-            {successorsOf(c.placements, code).length === 0 && <span className="text-sm text-mute">{t('wfe.none')}</span>}
+            {successorsOf(c.placements, code).length === 0 && <EmptyState compact testid="state-empty-compact" title={t('wfe.none')} />}
             {successorsOf(c.placements, code).map((x) => <Chip key={x} code={x} name={c.nm(c.placements.find((k) => k.task_code === x) ?? {})} testid={`studio-before-${x}`} onClick={() => c.select({ kind: 'task', code: x })} />)}
             <Act id="studio-edit-before" icon={<Link2 size={14} aria-hidden />} label={t('wfe.edit_links')} disabled={dis} why={why} onClick={() => setDlg('succs')} />
           </div>
@@ -139,7 +140,7 @@ export function TaskForm({ c, code }: { c: Ctx; code: string }) {
         <div>
           <p className="text-sm font-semibold">{t('wfe.parallel_with')}</p>
           <div className="mt-1 flex flex-wrap items-center gap-2">
-            <span data-testid="studio-parallel" className="text-sm">{beside.length ? beside.map((x) => <Chip key={x} code={x} testid={`studio-parallel-${x}`} onClick={() => c.select({ kind: 'task', code: x })} />) : <span className="text-mute">{t('wfe.none')}</span>}</span>
+            <span data-testid="studio-parallel" className="text-sm">{beside.length ? beside.map((x) => <Chip key={x} code={x} testid={`studio-parallel-${x}`} onClick={() => c.select({ kind: 'task', code: x })} />) : <EmptyState compact testid="state-empty-compact" title={t('wfe.none')} />}</span>
             <select className="input min-h-11 w-auto" aria-label={t('wfe.parallel_pick')} data-testid="studio-parallel-pick" disabled={dis} value={other} onChange={(e) => setOther(e.target.value)}>
               <option value="">{t('wfe.parallel_pick')}</option>{rows.filter((r) => r.task_code !== code && r.is_active !== false).map((r) => <option key={r.task_code} value={r.task_code}>{r.task_code}</option>)}</select>
             <button type="button" className="btn min-h-11" data-testid="studio-parallel-go" disabled={dis || !target || !!loop}
@@ -231,7 +232,7 @@ export function GateForm({ c, code }: { c: Ctx; code: string }) {
         </div>
         <p className="text-sm text-mute">{from && next ? t('studio.gate_between', { from: c.nm(from), to: c.nm(next) }) : ''}</p>
         <div className="flex flex-wrap gap-2" data-testid="studio-gate-opens">
-          {opens.length === 0 && <span className="text-sm text-mute">{t('wfe.none')}</span>}
+          {opens.length === 0 && <EmptyState compact testid="state-empty-compact" title={t('wfe.none')} />}
           {opens.map((p) => <Chip key={p.task_code} code={p.task_code} name={c.nm(p)} testid={`studio-opens-${p.task_code}`} onClick={() => c.select({ kind: 'task', code: p.task_code })} />)}
         </div>
       </StudioCard>
@@ -266,7 +267,7 @@ export function MilestoneForm({ c, code }: { c: Ctx; code: string }) {
         <ol className="space-y-1" data-testid="studio-ms-tasks">
           {tasks.map((p) => <li key={p.task_code}><button type="button" className="flex min-h-11 w-full items-center gap-2 rounded-lg border border-line px-3 text-start text-sm hover:bg-hover" data-testid={`studio-ms-task-${p.task_code}`} onClick={() => c.select({ kind: 'task', code: p.task_code })}>
             <span className="mono text-xs text-mute" dir="ltr">{p.task_code}</span>{c.nm(p)}</button></li>)}
-          {tasks.length === 0 && <li className="text-sm text-mute">{t('wfe.none')}</li>}
+          {tasks.length === 0 && <li className="list-none"><EmptyState compact testid="state-empty-compact" title={t('wfe.none')} /></li>}
         </ol>
       </StudioCard>
       <StudioCard title={t('wfe.gate')} testid="studio-card-ms-gate">

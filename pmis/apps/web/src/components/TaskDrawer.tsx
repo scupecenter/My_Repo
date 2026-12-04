@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import * as Dialog from '@radix-ui/react-dialog';
 import { EntityRelated } from './EntityRelated';
 import { Check, Clock, ExternalLink, HandMetal, Play, Save, ShieldAlert, Undo2, UserMinus, UserX, X } from 'lucide-react';
@@ -51,7 +52,7 @@ function History({ task }: { task: TaskDetail }) {
       <h3 id="dr-history" className="mb-1 flex items-center gap-1 font-semibold"><Clock size={14} />{t('drawer.history')}</h3>
       <ol data-testid="history-list" className="space-y-1 text-sm">
         {h.data?.items.map((x) => <li key={x.id} data-previous-path={x.previous_path ? 'true' : undefined}>{t(`step.${x.action}`)} · L{x.level} · {x.acted_by?.display_name}{x.self_approval ? ` · ${t('drawer.self_approval')}` : ''}{x.note ? ` — ${x.note}` : ''}{x.previous_path && <span className="chip ms-2 bg-lockBg text-lockInk" data-testid="history-previous-path">{t('drawer.previous_path')}</span>}</li>)}
-        {h.isSuccess && !h.data.items.length && <li className="text-mute">{t('drawer.no_history')}</li>}
+        {h.isSuccess && !h.data.items.length && <li className="list-none"><EmptyState compact testid="state-empty-compact" title={t('drawer.no_history')} /></li>}
       </ol>
       <ChangeDiff entityType="task" entityId={task.id} />
     </section>

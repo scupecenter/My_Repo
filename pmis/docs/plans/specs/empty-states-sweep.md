@@ -14,8 +14,11 @@ Every list, table body and panel that can be empty shows the shared `EmptyState`
 ## Excluded
 - `StandardTable`, `TableStandard`, `TableKit` (they already use the shared state).
 - Security, permission, access, user, invitation, API token, password and log screens.
-- Dropdown and picker rows (`picker.none`, nav search, command palette), inline "no value" or "no preview" notes, error and permission messages, and confirm dialogs.
+- Inline "no value" or "no preview" notes, error and permission messages, and confirm dialogs.
 - Already covered elsewhere: #2710 and #1016.
 
 ## Behavior
 View-only change. No API, data or permission change.
+
+## Compact variant
+`EmptyState` has an optional `compact` prop (one line, small icon, no hint). It is used for list rows (`<li>`), dropdown and picker empties and drawer sections. The `<li>` keeps its test id; the inner state gets `<id>-state`, or `state-empty-compact` when the row had none.

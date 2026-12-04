@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useAddManualValue, useManualItems, useSetManualPlan, type ManualItem, type ManualPlanPoint } from '@/api/dashboard';
 import { errText } from '@/components/FormDialog';
-import { ErrorState, LoadingSkeleton } from '@/components/States';
+import { ErrorState, LoadingSkeleton, EmptyState } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { tripoliToday } from '@/lib/today';
 import { DateInput } from '@/components/DateInput';
@@ -154,7 +154,7 @@ export function ManualItems() {
                     <td className="p-2">{ar && i.activity_name_ar ? i.activity_name_ar : i.activity_name_en}</td>
                     <td className="p-2 text-end tnum">{i.weight > 0 ? `${Number(i.weight.toFixed(2))}%` : <span className="text-mute">{t('manual.not_weighted')}</span>}</td>
                     <td className="p-2" data-testid={`manual-current-${i.item_code}`}>
-                      {i.current ? <><b className="tnum">{Number(i.current.value_pct.toFixed(3))}%</b> <span className="text-mute">{t('manual.effective', { date: i.current.effective_date })} · {t('manual.version', { n: i.current.version })}</span></> : <span className="text-mute">{t('manual.none')}</span>}
+                      {i.current ? <><b className="tnum">{Number(i.current.value_pct.toFixed(3))}%</b> <span className="text-mute">{t('manual.effective', { date: i.current.effective_date })} · {t('manual.version', { n: i.current.version })}</span></> : <EmptyState compact testid="state-empty-compact" title={t('manual.none')} />}
                       {open === i.item_code && <AddValue item={i} onDone={() => setOpen(null)} openFrom={q.data.open_period_from} canCorrect={q.data.can_correct_history} />}
                       {hist === i.item_code && (
                         <ol className="mt-2 space-y-1 border-s-2 border-line ps-3" data-testid={`manual-history-${i.item_code}`}>
@@ -172,7 +172,7 @@ export function ManualItems() {
                     <td className="p-2" data-testid={`manual-plan-${i.item_code}`}>
                       {i.plan ? <><span className="mono">{t('manual.version', { n: i.plan.version })}</span> · {t('manual.plan_today', { pct: Number(i.plan.planned_pct_today.toFixed(1)) })}
                         <div className="text-xs text-mute">{i.plan.points.map((x) => `${x.date} ${x.planned_pct}%`).join(' → ')}</div></>
-                        : <span className="text-mute">{t('manual.plan_none')}</span>}
+                        : <EmptyState compact testid="state-empty-compact" title={t('manual.plan_none')} />}
                       {planOpen === i.item_code && <SetPlan item={i} onDone={() => setPlanOpen(null)} />}
                     </td>
                     <td className="whitespace-nowrap p-2 text-end">

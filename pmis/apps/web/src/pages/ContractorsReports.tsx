@@ -74,7 +74,7 @@ export function ContractorsReports({ section }: { section?: CompanySection } = {
               {cc.data.teams.map((x) => <li key={x.team_id} data-testid={`cr-team-${x.name}`}><b>{x.name}</b> ({x.party.name}): {x.issues.map((i) => t(`contractorReports.code.${i}`)).join(', ')}</li>)}
               {cc.data.parties.map((x) => <li key={x.party_id} data-testid={`cr-party-${x.name}`}><b>{x.name}</b>: {x.issues.map((i) => t(`contractorReports.code.${i}`)).join(', ')}</li>)}
               {cc.data.contracts.map((x) => <li key={x.contract_id} data-testid={`cr-contract-${x.contract_ref ?? x.contract_id}`}><b>{x.contract_ref ?? '—'}</b> ({x.party.name}): {x.issues.map((i) => t(`contractorReports.code.${i}`)).join(', ')}</li>)}
-              {!cc.data.teams.length && !cc.data.parties.length && !cc.data.contracts.length && <li>{t('contractorReports.none')}</li>}
+              {!cc.data.teams.length && !cc.data.parties.length && !cc.data.contracts.length && <li className="list-none"><EmptyState compact testid="state-empty-compact" title={t('contractorReports.none')} /></li>}
             </ul>
           )}
         </section>

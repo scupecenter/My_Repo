@@ -61,7 +61,7 @@ export function SitesTimeline({ query }: { query: Record<string, string | undefi
             </label>
           );
         })}
-        {!dateCols.length && <span className="text-sm text-mute">{t('timeline.no_columns')}</span>}
+        {!dateCols.length && <EmptyState compact testid="state-empty-compact" title={t('timeline.no_columns')} />}
       </fieldset>
       {!model ? <EmptyState testid="timeline-empty" title={t('timeline.empty')} hint={t('timeline.empty_hint')} /> : (
         <div dir="ltr" className="overflow-x-auto">

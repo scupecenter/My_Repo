@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Download } from 'lucide-react';
 import { useState } from 'react';
@@ -79,7 +80,7 @@ export function ExportDialog({ open, onClose }: { open: boolean; onClose: () => 
                 {e.status === 'done' && <button className="btn" data-testid={`export-download-${e.id}`} onClick={() => void dl(e)}><Download size={14} />{t('export.download')}</button>}
               </li>
             ))}
-            {list.isSuccess && !(list.data ?? []).length && <li className="py-2 text-mute" data-testid="export-none">{t('export.none')}</li>}
+            {list.isSuccess && !(list.data ?? []).length && <li className="list-none" data-testid="export-none"><EmptyState compact testid="export-none-state" title={t('export.none')} /></li>}
           </ul>
         </Dialog.Content>
       </Dialog.Portal>

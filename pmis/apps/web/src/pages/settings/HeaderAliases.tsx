@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useHeaderAliases, useSaveHeaderAlias, type ImportHeaderAliasInput } from '@/api/headerAliases';
 import { errText, FormDialog } from '@/components/FormDialog';
-import { QueryFallback } from '@/components/States';
+import { QueryFallback, EmptyState } from '@/components/States';
 import { useToast } from '@/components/Toast';
 
 /**
@@ -34,7 +34,7 @@ export function HeaderAliases() {
               {canEdit && <button className="btn btn-sm" onClick={() => setPending({ register: x.register, template_header: x.template_header, alias: x.label, is_active: !x.is_active })}>{x.is_active ? t('headerAliases.switch_off') : t('headerAliases.switch_on')}</button>}
             </li>
           ))}
-          {!list.data.items.length && <li className="text-sm text-mute">{t('headerAliases.none')}</li>}
+          {!list.data.items.length && <li className="list-none"><EmptyState compact testid="state-empty-compact" title={t('headerAliases.none')} /></li>}
         </ul>
       )}
       {canEdit && (

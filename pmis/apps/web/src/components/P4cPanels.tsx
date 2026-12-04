@@ -298,7 +298,7 @@ export function HlcLegacyDialog({ open, onClose }: { open: boolean; onClose: () 
                 {i.date_dropped && <span className="chip ms-1 bg-waitBg text-waitInk">{t('p4c.date_dropped')}</span>}
               </li>
             ))}
-            {!shown.items.length && <li className="text-mute">{t('p4c.legacy_none')}</li>}
+            {!shown.items.length && <li className="list-none"><EmptyState compact testid="state-empty-compact" title={t('p4c.legacy_none')} /></li>}
           </ul>
         </div>
       )}

@@ -66,7 +66,7 @@ export function StructureByTemplate() {
                   <td><bdi>{nameOf(x)}</bdi> <span className="text-mute"><bdi>{x.template_id}</bdi></span></td>
                   <td><bdi>{x.register_key}</bdi></td>
                   <td>v{x.current_version}</td>
-                  <td>{mine > 0 ? <span className="text-warn">{t('struct.pending_n', { n: mine })}</span> : <span className="text-mute">{t('struct.none_pending')}</span>}</td>
+                  <td>{mine > 0 ? <span className="text-warn">{t('struct.pending_n', { n: mine })}</span> : <EmptyState compact testid="state-empty-compact" title={t('struct.none_pending')} />}</td>
                   <td className="text-end">
                     <span className="inline-flex gap-1">
                       <Tip text={t('struct.download')}><button type="button" className="btn btn-ghost p-1" aria-label={t('struct.download')} data-testid={`struct-dl-${x.template_id}`} onClick={() => { void downloadTemplate(x.template_id).catch((e) => toast(errText(e, t))); }}><Dl {...ICON_PROPS} /></button></Tip>

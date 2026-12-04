@@ -45,7 +45,7 @@ function AddHolder({ onAdd, onAddBoth, taken, otherLevel }: { onAdd: (a: MatrixA
                   data-testid={`matrix-both-${o.kind}-${o.employee_id ?? o.ref_id}`} onClick={() => onAddBoth(o)}>{t('matrix.grant_both', { other: otherLevel })}</button>
               </li>
             ))}
-            {!opts.length && <li className="p-2 text-mute">{t('matrix.no_options')}</li>}
+            {!opts.length && <li className="list-none"><EmptyState compact testid="state-empty-compact" title={t('matrix.no_options')} /></li>}
           </ul>
         </Popover.Content>
       </Popover.Portal>

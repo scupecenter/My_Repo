@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -82,7 +83,7 @@ function AlertList({ cause }: { cause: 'absent' | 'idle' | 'holder_deactivated' 
             {(['keep', 'reassign', 'act_on_behalf'] as const).map((d) => <button key={d} className="btn" data-testid={`alert-${d}-${a.task.id}`} onClick={() => setAct({ alert: a, decision: d })}>{t(`cover.decision_${d}`)}</button>)}
           </li>
         ))}
-        {q.isSuccess && !items.length && <li className="py-3 text-mute" data-testid={`alerts-empty-${cause}`}>{t('cover.none')}</li>}
+        {q.isSuccess && !items.length && <li className="list-none" data-testid={`alerts-empty-${cause}`}><EmptyState compact testid={`alerts-empty-${cause}-state`} title={t('cover.none')} /></li>}
       </ul>
       {act && (act.decision === 'act_on_behalf' ? <ActDialog alert={act.alert} onClose={() => setAct(null)} /> : <CoverDialog {...act} onClose={() => setAct(null)} />)}
     </section>
@@ -134,7 +135,7 @@ export function Absence() {
                 <button className="btn" aria-label={t('common.remove')} data-testid={`absence-delete-${a.user.employee_id}`} onClick={() => del.mutate(a, { onError: (e) => toast(errText(e, t), 'err') })}><Trash2 size={14} /></button>
               </li>
             ))}
-            {list.isSuccess && !(list.data ?? []).length && <li className="py-3 text-mute">{t('absence.none')}</li>}
+            {list.isSuccess && !(list.data ?? []).length && <li className="list-none"><EmptyState compact testid="state-empty-compact" title={t('absence.none')} /></li>}
           </ul>
         </section>
       </div>

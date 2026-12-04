@@ -52,7 +52,7 @@ export function MultiUserInput({ id, value, onChange, ctx, disabled }: { id: str
                 <li key={u.id}><button type="button" data-testid={`${id}-opt-${u.employee_id ?? u.id}`} className="w-full p-2 text-start hover:bg-hover"
                   onClick={() => { setNames((n) => ({ ...n, [u.id]: u.display_name })); onChange([...ids, u.id]); setQ(''); }}>{u.display_name} <span className="mono text-xs text-mute">{u.employee_id}</span></button></li>
               ))}
-              {res.isSuccess && !res.data.length && <li className="p-2 text-mute">{t('picker.none')}</li>}
+              {res.isSuccess && !res.data.length && <li className="list-none"><EmptyState compact testid="state-empty-compact" title={t('picker.none')} /></li>}
             </ul>
           )}
         </div>
@@ -81,7 +81,7 @@ export function MultiSiteInput({ id, value, onChange, ctx, disabled }: { id: str
                 <li key={s.id}><button type="button" data-testid={`${id}-opt-${s.site_code}`} className="w-full p-2 text-start hover:bg-hover"
                   onClick={() => { setCodes((c) => ({ ...c, [s.id]: s.site_code })); onChange([...ids, s.id]); setQ(''); }}><b className="mono">{s.site_code}</b> {s.name}</button></li>
               ))}
-              {res.isSuccess && !res.data.items.length && <li className="p-2 text-mute">{t('picker.none')}</li>}
+              {res.isSuccess && !res.data.items.length && <li className="list-none"><EmptyState compact testid="state-empty-compact" title={t('picker.none')} /></li>}
             </ul>
           )}
         </div>

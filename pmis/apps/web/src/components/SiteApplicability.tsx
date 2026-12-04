@@ -103,7 +103,7 @@ export function SiteApplicability({ siteId }: { siteId: string }) {
               {g.shifted ? ` · ${t('scope.shifted')}` : ''}{g.cause.length ? ` — ${g.cause.map((c) => c.message).join(' ')}` : ''}
             </li>
           ))}
-          {ev.isSuccess && !ev.data.length && <li className="text-mute" data-testid="gate-history-empty">{t('scope.no_events')}</li>}
+          {ev.isSuccess && !ev.data.length && <li className="list-none" data-testid="gate-history-empty"><EmptyState compact testid="gate-history-empty-state" title={t('scope.no_events')} /></li>}
         </ol>
       </section>
 
