@@ -224,7 +224,7 @@ describe('GET /matrix', () => {
         WHERE c.region_id IS NULL AND c.task_def_id IS NULL AND c.register_key IS NOT NULL AND c.level IN (1, 3) GROUP BY c.register_key, c.level`);
       const got = Object.fromEntries(rows.rows.map((r) => [`${r.register_key}:${r.level}`, r.roles as string]));
       const expected: Record<string, string> = {
-        'procurement:3': 'CW_TL', 'grid_power:3': 'CW_TL', 'optical_fiber:3': 'CW_TL', 'permits_hse:3': 'CW_TL,TE_TL', // Q90: only where the cell was empty or missing
+        'procurement:3': 'CW_TL', 'gecol:3': 'CW_TL', 'hlc:3': 'CW_TL', 'permits_hse:3': 'CW_TL,TE_TL', // Q90: only where the cell was empty or missing (the scratch database stops at 0035, before the 7500 rename: the keys are still gecol and hlc there)
         'rf_design:1': 'ACQ_TEAM,MW_ENG,RF_ENG', 'rf_design:3': 'RFD_ACQ_TL', 'acquisition:1': 'ACQ_TEAM,MW_ENG,RF_ENG', 'acquisition:3': 'RFD_ACQ_TL',
         'quality:1': 'SITE_ENG_CW,SITE_ENG_TE', 'issues:1': 'PROJ_SUPPORT,SITE_ENG_CW,SITE_ENG_TE', 'issues:3': 'CW_TL,TE_TL',
         'change_control:1': 'PROJ_SUPPORT', 'change_control:3': 'CW_TL,TE_TL', 'readiness_handover:1': 'HOTO_ENG,SITE_ENG_TE', 'readiness_handover:3': 'TE_TL',
@@ -239,7 +239,7 @@ describe('GET /matrix', () => {
       expect(await holdersOf('permits_hse', 1)).toBeNull(); // the owning team of the permits is not named: no L1 is seeded
       const summary = await scratch.query(`SELECT after FROM audit_log WHERE action = 'two_levels_defaults_applied'`);
       expect(summary.rows).toHaveLength(1);
-      expect(summary.rows[0].after.cells_seeded).toBe(5); // procurement, Grid power, Optical fiber, permits and the emptied deliverables
+      expect(summary.rows[0].after.cells_seeded).toBe(5); // procurement, GECOL, HLC, permits and the emptied deliverables
       expect(summary.rows[0].after.cells_replaced).toBe(5); // issues, change control, readiness, meetings, dismantle (quality was edited, as-built has another holder)
 
       // a second run writes nothing

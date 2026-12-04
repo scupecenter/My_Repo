@@ -59,8 +59,8 @@ for (const locale of ['en', 'ar'] as const) {
       await expect.poll(() => page.evaluate(() => (window as unknown as { __dl?: string[] }).__dl?.[0])).toBe('GSDN_Site_Master_20261025.xlsx');
 
       await page.getByTestId('export-kind-parts').check();
-      await page.getByTestId('export-part-grid-power').check();
-      await page.getByTestId('export-part-optical-fiber').check();
+      await page.getByTestId('export-part-grid_power').check();
+      await page.getByTestId('export-part-optical_fiber').check();
       await page.getByTestId('export-start').click();
       await expect(page.locator('[data-testid^="export-row-"]')).toHaveCount(2);
       await expect(page.locator('[data-testid^="export-status-"]').first()).toHaveText(locale === 'ar' ? 'جاهز' : 'Ready', { timeout: 10_000 });
