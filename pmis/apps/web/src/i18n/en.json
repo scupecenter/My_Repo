@@ -137,9 +137,14 @@
     "widget_templates": "Templates",
     "widget_outstanding": "Outstanding advances (money in the field)",
     "thresholds_title": "Thresholds",
-    "thresholds_note": "When a disbursed, unsettled advance warns, and the two aging bounds of the open-invoice buckets.",
+    "thresholds_note": "When a disbursed, unsettled advance warns, and the day bounds of the open-invoice aging bands.",
     "settle_warn_days": "Advance warning after (days)",
-    "aging_days": "Invoice aging bounds (days)"
+    "aging_days": "Invoice aging bounds (days, 2 to 6)",
+    "aging_band": "Aging bound {{n}} (days)",
+    "aging_band_hint": "Open invoices received up to this many days ago fall in this band. Bounds must go up.",
+    "aging_drop": "Remove this bound",
+    "aging_add": "Add a bound",
+    "aging_add_hint": "Add one more aging band (up to 6 bounds)"
   },
   "trip": {
     "title": "Vehicle / advance",
@@ -257,6 +262,13 @@
     "add_party": "Add a contractor"
   },
   "fhub": {
+    "ev_progress": "Progress",
+    "ev_ev": "Earned",
+    "ev_cpi": "CPI",
+    "ev_eac": "EAC",
+    "ev_hint": "Earned value = planned x progress. Progress of a site = approved share of its milestone-counting tasks. Contractor lines have no progress.",
+    "cpi_hint": "Cost performance index = earned / actual. Below 1.00 the work costs more than it earns.",
+    "eac_hint": "Estimate at completion = planned / CPI. In red when above the planned amount.",
     "ctl_title": "Finance controls",
     "ctl_note": "Derived from the registers, nothing is blocked. Match tolerance {{pct}}%, advances overdue after {{days}} days.",
     "ctl_match": "Orders outside the 3-way match",
@@ -1214,6 +1226,10 @@
     "everything": "Everything (System Admin)"
   },
   "unopenable": {
+    "grant": "Grant View",
+    "grant_title": "Grant View on {{module}}",
+    "grant_note": "Adds View on \"{{module}}\" to the profile \"{{profile}}\". Everyone who holds that profile gets it. Nothing else changes.",
+    "granted": "View added to the profile.",
     "title": "{{n}} modules have no profile with View yet, so only a System Admin can open them.",
     "suggest": "profile \"{{name}}\" already has other rights here.",
     "open": "Open profiles"
@@ -1827,6 +1843,10 @@
     "in_the_future": "The cutoff date cannot be in the future."
   },
   "accessReq": {
+    "grant": "Grant View",
+    "grant_title": "Grant View to {{name}}",
+    "grant_note": "Adds View on \"{{module}}\" to the profile \"{{profile}}\" that this person already holds. Everyone who holds that profile gets it too. Nothing else changes.",
+    "grant_unresolved": "This request names no module, or the person holds no single active profile. Use Approve and choose the profile.",
     "title": "{{n}} open access requests",
     "approve": "Approve",
     "decline": "Decline",
@@ -5543,6 +5563,29 @@
     "add": "Add item",
     "remove": "Remove item",
     "ticked_by": "Ticked by {{name}} {{at}}"
+  },
+  "siteCompare": {
+    "title": "Compare with another site",
+    "tip": "Pick a second site to see both side by side. You see only sites your regions cover.",
+    "note": "Status, tasks and the days in each stage, with the difference. The difference is the second site minus the first, so a plus means the second took longer.",
+    "search": "Search a site by code or name",
+    "pick": "Choose the site to compare with",
+    "none": "No sites found.",
+    "change": "Change site",
+    "tasks": "Tasks that apply",
+    "approved": "Approved",
+    "open": "Open",
+    "overdue": "Overdue",
+    "worst": "Worst delay (days)",
+    "status": "Status",
+    "milestone": "Current milestone",
+    "region": "Region",
+    "stage": "Stage",
+    "diff": "Difference",
+    "slower": "{{code}} took longer",
+    "faster": "{{code}} was quicker",
+    "same": "Same days",
+    "tab": "Compare"
   },
   "delayp": {
     "suggest_planned_date": "The planned date has passed. Suggested delay period: {{from}} to {{to}}.",
@@ -11337,6 +11380,18 @@
     "applies_to": "Applies to"
   },
   "whatsnew": {"title": "New:", "dismiss": "Got it", "register_traits": "drag a card on the board to change its status, press Space on a row or card for a quick preview, and use the arrow next to New to import rows from the template."},
+  "headerAliases": {
+    "title": "Column names",
+    "note": "A column name written in a file and the register column it means. The import reads the file's own names first, then these. Nothing is deleted.",
+    "register": "Register",
+    "column": "Register column",
+    "written": "Written name",
+    "add": "Add",
+    "none": "No written names yet.",
+    "off": "(off)",
+    "switch_off": "Switch off",
+    "switch_on": "Switch on"
+  },
   "linkFills": {
     "pick": "Pick…",
     "add": "Add",
