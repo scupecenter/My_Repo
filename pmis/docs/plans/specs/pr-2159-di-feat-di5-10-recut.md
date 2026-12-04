@@ -1,22 +1,9 @@
 # PR 2159: feat(di5): dedupe suggestions, read only
 
-Status: built in this draft PR (branch `di/feat/di5-10-recut`). CI is the gate; nothing was run locally by the writer of this note.
+Status: built in this draft PR (branch `di/feat/di5-10-recut`). CI is the gate; the writer of this note ran nothing locally.
+Type: Behavior change (API and/or web code).
 
-## What the PR changes
-- `pmis/apps/api/prisma`: 6 file(s)
-- `pmis/apps/api/src`: 8 file(s)
-- `pmis/apps/api/test`: 3 file(s)
-- `pmis/apps/web/src`: 23 file(s)
-- `pmis/contracts/openapi.yaml`: 1 file(s)
-- `pmis/db/sql/3993_dedupe_suggestions.sql`: 1 file(s)
-- `pmis/db/sql/3994_merge_gate.sql`: 1 file(s)
-- `pmis/db/sql/3996_file_inbox.sql`: 1 file(s)
-- `pmis/db/sql/3997_contractor_merge.sql`: 1 file(s)
-- `pmis/db/sql/3998_quality_board.sql`: 1 file(s)
-
-Migrations touched: 10.
-
-## Commits
+## What it does
 - fix(settings): restore data file-limits/schedules sections, routes and imports lost in a union merge; drop duplicate headerAliases locale blocks (exact copies of main)
 - mapping.service: drop the duplicate DI-15 header alias schema and methods (main has them)
 - fix: complete the truncated useSetImportsMerge hook
@@ -27,8 +14,54 @@ Migrations touched: 10.
 - feat(data-quality): board covers every register, queue counts (DI-8)
 - feat(intake): merge duplicate contractors (0937)
 - feat(intake): DI-7 file inbox with rule-based classification (0936)
-- feat(di5): who may merge duplicate sites, merge log
-- feat(di5): dedupe suggestions, read only
+
+## Where it changes
+Web screens and components:
+- `apps/web/src/pages/IntakeReview.tsx`
+- `apps/web/src/pages/TemplateMapping.tsx`
+- `apps/web/src/pages/settings/ContractorMerge.tsx`
+- `apps/web/src/pages/settings/HeaderAliases.tsx`
+- `apps/web/src/pages/settings/Imports.tsx`
+- `apps/web/src/pages/settings/Settings.tsx`
+
+API code:
+- `apps/api/src/data-quality/data-quality.service.ts`
+- `apps/api/src/master-import/inbox-classify.ts`
+- `apps/api/src/master-import/mapping.service.ts`
+- `apps/api/src/master-import/master-import.controller.ts`
+- `apps/api/src/master-import/master-import.service.ts`
+- `apps/api/src/master-import/register-sheets.ts`
+- `apps/api/src/settings/imports-settings.controller.ts`
+- `apps/api/src/settings/imports-settings.service.ts`
+- `apps/api/src/sites/site-merge.controller.ts`
+- `apps/api/src/sites/site-merge.service.ts`
+
+Migrations:
+- `apps/api/prisma/migrations/3993_dedupe_suggestions/migration.sql`
+- `apps/api/prisma/migrations/3994_merge_gate/migration.sql`
+- `apps/api/prisma/migrations/3996_file_inbox/migration.sql`
+- `apps/api/prisma/migrations/3997_contractor_merge/migration.sql`
+- `apps/api/prisma/migrations/3998_quality_board/migration.sql`
+- `apps/api/prisma/migrations/3999_header_aliases/migration.sql`
+- and 6 more
+
+## Contract and settings
+Routes added to the contract: `/import-header-aliases`, `/import-intake/duplicates`, `/import-intake/inbox`, `/settings/contractor-merge`, `/settings/contractor-merge/log`, `/settings/contractor-merge/preview`, `/settings/imports/inbox`, `/settings/imports/merge`, `/settings/site-merge/log`.
+Setting or catalogue keys seen in the diff: `admin.settings`, `common.save`, `e.is_active`, `imports.inbox`, `imports.merge`, `public.external_parties`, `settings.audited`.
+
+## Language
+New EN keys: 63. New AR keys: 63.
+
+## Tests
+- `apps/api/test/data-quality.test.ts`
+- `apps/api/test/inbox-classify-unit.test.ts`
+- `apps/api/test/intake-staging.test.ts`
+- `apps/api/test/register-sheets.test.ts`
+- `apps/web/src/lib/pasteNames.test.ts`
+- `apps/web/src/pages/IntakeReview.test.tsx`
+- `apps/web/src/pages/localSignIn.test.tsx`
+- `apps/web/src/pages/masterImport.test.tsx`
+- and 4 more
 
 ## Not covered
-This note is derived from the diff and the commit subjects. Behaviour, defaults and owner decisions are those in the code and the PR description.
+Owner decisions and defaults are those in the code and the PR description. Nothing here replaces CI.
