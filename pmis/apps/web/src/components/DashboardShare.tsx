@@ -140,7 +140,7 @@ export function ShareLinksCard() {
 
   const cols: StdCol<DashboardShareLink>[] = [
     { id: 'label', label: t('dashshare.col_label'), w: 200, pinned: true, cell: (l) => l.label || t('dashshare.untitled'), text: (l) => l.label || t('dashshare.untitled') },
-    { id: 'by', label: t('dashshare.col_by'), w: 160, cell: (l) => l.created_by_name, text: (l) => l.created_by_name },
+    { id: 'by', label: t('dashshare.col_by'), w: 160, cell: (l) => l.created_by_name ?? '', text: (l) => l.created_by_name ?? '' },
     { id: 'created', label: t('dashshare.col_created'), w: 170, cell: (l) => <span dir="ltr">{fmt(l.created_at, locale)}</span>, text: (l) => fmt(l.created_at, locale) },
     { id: 'expires', label: t('dashshare.col_expires'), w: 170, cell: (l) => <span dir="ltr">{fmt(l.expires_at, locale)}</span>, text: (l) => fmt(l.expires_at, locale) },
     { id: 'opens', label: t('dashshare.col_opens'), w: 90, cell: (l) => l.open_count, text: (l) => String(l.open_count) },
