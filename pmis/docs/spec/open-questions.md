@@ -1,5 +1,7 @@
 # Open questions (P0)
 
+Status (checked against main 2026-12-04): a requirements or decisions record (rules, stories, questions, answers). It has no single piece of code to check; the code and the tests are the current truth.
+
 These are only the real gaps found while writing the spec. Each one has a proposed default, which is used as a configurable setting until the owner decides.
 
 The first three are carried over from owner-answers-2026-11-04.md "Still open":

@@ -1,5 +1,7 @@
 # Stories: templates and import
 
+Status (checked against main 2026-12-04): a requirements or decisions record (rules, stories, questions, answers). It has no single piece of code to check; the code and the tests are the current truth.
+
 Sources:
 - owner-answers-2026-11-04.md, "Approved templates only" and data entry.
 - BP §04: template, batch and duplicate check.

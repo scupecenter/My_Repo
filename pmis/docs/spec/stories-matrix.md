@@ -1,6 +1,9 @@
 # Stories: Responsibility Matrix
 
 Sources: owner-answers-2026-11-04.md "Workflow rules" and "Groups"; BP §14. The seed comes from the `entry_role` column of `task-catalogue.csv`, plus the stage owners in BP §03.
+Status (checked against main 2026-12-04): a requirements or decisions record (rules, stories, questions, answers). It has no single piece of code to check; the code and the tests are the current truth.
+
+Sources: CLAUDE.md "Workflow rules" and "Groups"; BP §14. The seed comes from the `entry_role` column of `task-catalogue.csv`, plus the stage owners in BP §03.
 
 ## MX-01 Matrix per stage
 - **Given** the Matrix screen

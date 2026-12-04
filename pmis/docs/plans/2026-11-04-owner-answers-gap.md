@@ -1,5 +1,7 @@
 # Owner answers of 2026-11-04: gap against what is built
 
+Status (checked against main 2026-12-04): appears built, 114 of 120 identifiers and paths it names exist in the code.
+
 Input: `docs/spec/owner-answers-2026-11-04.md` (108 questions, Arabic answers; not in git yet).
 Compared with: `owner-answers-2026-11-04.md`, `docs/spec/open-questions.md`, `docs/spec/owner-answers-2026-10-29.md`, `CHANGELOG.md` entries 60–79, and the migrations and services on `origin/main` at `646ce03` (migrations up to `0051_templates_streams_master`).
 
@@ -25,6 +27,7 @@ Where the table says "verified", the behaviour was checked in the migration or s
 | Q2 | B (M) | D-1 starts at MS4 when RFI applies and at MS1 when RFI is N/A. D-1 is not measured for Hot or Cold Swap. A missing date is a data gap, never today. | `sla_resolve_start`/`sla_task_date` (0017/0018/0042) send an N/A MS4 back to its predecessors, not to MS1, and nothing depends on the scenario (no `hot_swap` logic in any migration, verified). Add the MS1 fallback and the Swap exclusion (P1). |
 | Q3 | B (M) | Hot and Cold Swap make RFI N/A by scenario. A conflict with the AA:AD flags blocks scope approval until it is reviewed. The Master formula is shown only in the comparison. | `calc_refresh_site` sets `rfi := cw OR gecol OR hlc` (flags only, verified). Add the scenario rule, a conflict check and a comparison-only Master value (P1). |
 | Q4 | C | Enter the official Libyan calendar before go-live. Do not invent dates. Unannounced holidays stay pending. Until the calendar is complete, a banner says only weekends are excluded. | Built: 2026–2027 is seeded with religious dates marked tentative, and there is a banner while next year is empty. **Needs the approved calendar.** Follow-up D4b: should tentative dates count in SLA? Today they do (`cal_holiday_count` ignores `tentative`). |
+| Q4 | C | Enter the official national calendar before the pilot. Do not invent dates. Unannounced holidays stay pending. Until the calendar is complete, a banner says only weekends are excluded. | Built: 2026–2027 is seeded with religious dates marked tentative, and there is a banner while next year is empty. **Needs the approved calendar.** Follow-up D4b: should tentative dates count in SLA? Today they do (`cal_holiday_count` ignores `tentative`). |
 | Q5 | A | The STA/ST report sits on B5, MOS proof on B8 and B9, and one upload may cover both. | Built in 0038 (`B4` doc on task B5, `B9` doc on B8 and B9). B4 has no survey document seeded; the owner names none. |
 | Q6 | D | Router-only sites need Router 1 and 0 of everything else. "Dispatch complete" compares against the approved need. | This conflicts with the owner's Q65 ("TE Dispatch Complete = date of the latest TE DN"). See D6. |
 | Q7 | B (S) | Days that no period covers are "unattributed delay". The R party is shown only as a suggestion and is kept out of the scorecard and penalties. | `dash_sec_delay` (0046) gives those days to the task's external party (`kind = external`) or `default_type`. Move them to `unattributed`, with `suggested_party` (P2). |
@@ -333,7 +336,7 @@ Where the table says "verified", the behaviour was checked in the migration or s
 
 ## 3. C list: data the owner must provide
 
-1. **Q4 Holiday calendar.** The official Libyan public holidays for 2026 and 2027 (date, EN/AR name, national or religious) from an approved source; confirmation or correction of the 18 tentative religious dates in `db/seed/holidays-2026-2027.csv`; and the person who confirms them each year.
+1. **Q4 Holiday calendar.** The official national public holidays for 2026 and 2027 (date, EN/AR name, national or religious) from an approved source; confirmation or correction of the 18 tentative religious dates in `db/seed/holidays-2026-2027.csv`; and the person who confirms them each year.
 2. **Q8 Role mapping.** An approved mapping of the 15 Master `StaffRole` values to Workspace roles, including which values are ambiguous (for example the generic "Site Engineer") and must become import exceptions.
 3. **Q104 List values.** Codes, EN labels, AR labels, and the critical (approval-blocking) mark for CompanyType, CoStatus, TeamType, TeamStatus, Severity, QIResult, Activity, IssueStatus, RiskCat, ScopeCWTE, RiskResponse, RiskStatus, Trend, EHSCheck, ReviewStatus, SiteType, TowerOwner, TowerType, Ownership, TestPit, WLVendor and the As-Built vendor and type lists. Also the Arabic labels of the new fields.
 4. **Q107 Warehouse.** Confirmed need quantity per need unit for every TE item other than LPU Kit / Router / Cabinet / Battery (Cambium and Intracom sectors, MW half-link items, accessories). The manufacturer codes for the 10 TE items that have none (`SFP-SM-10G-10KM`, `ERKA-2X2-5`, `ERKA-4X0-75`, `FIBER-OUTDOOR`, `TELECOM-BRACKET`, `FIBER-CLAMP-4L8R`, and so on). Confirmation that CW-01…CW-28 may stay as internal codes.

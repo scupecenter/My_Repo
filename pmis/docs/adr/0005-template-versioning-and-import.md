@@ -2,6 +2,8 @@
 
 - Status: Proposed. Item 6 (legacy Master path) depends on the owner's answer to open question Q1.
 - Related: owner-answers-2026-11-04.md "Approved templates only", data entry, "Custom fields" (templates regenerate); stories TI-01..TI-08; schema `template_definitions`, `template_versions`, `import_batches`, `import_batch_rows`; `tools/master-import/mapping.csv`.
+- Update 2026-12-04 (checked against main): built: `template_versions`, `import_batches` and the hidden `_tpl` sheet check exist in code. Item 6 (legacy Master path) was not re-checked.
+- Related: CLAUDE.md "Approved templates only", data entry, "Custom fields" (templates regenerate); stories TI-01..TI-08; schema `template_definitions`, `template_versions`, `import_batches`, `import_batch_rows`; `tools/master-import/mapping.csv`.
 
 ## Context
 Every upload must be a template the system issued, with its ID and version embedded in a hidden sheet `_tpl`. A file without a valid ID and version is rejected, and the rejection is written to the System Log. Uploads go through batch → review → approve, with a diff preview. The real Master has no `_tpl` sheet (Q1), but it must be importable for the migration and the Master comparison. Templates regenerate when custom fields change, and older versions are rejected with a clear message.

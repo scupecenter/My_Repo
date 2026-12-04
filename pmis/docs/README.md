@@ -48,3 +48,7 @@ Outside this folder:
 ## Keeping the docs current
 
 Every pull request updates the documents it touches (see ADR 0018). After each batch of merges the maintainer checks that these stay true: the counts in `ARCHITECTURE.md` section 8, the status lines of `HANDOVER.md`, the feature list in the root `README.md`, and the ADR list above.
+
+## Status lines in plans, specs and ADRs
+
+Many files under `plans/`, `specs/`, `spec/`, `adr/` and `reference/` start with a line that begins "Status (checked against main 2026-12-04)". It says whether the code named in the file exists on `main` (with file paths or PR numbers), or that the file is a record with no code to check. It is a snapshot of that date, not a guarantee: the code and the tests are the current truth. When you finish work a file describes, update its status line in the same pull request.

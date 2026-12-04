@@ -1,6 +1,9 @@
 # Stories: visibility
 
 Sources: owner-answers-2026-11-04.md, "Workflow rules" (visibility) and the default stack line "row-level region filter".
+Status (checked against main 2026-12-04): a requirements or decisions record (rules, stories, questions, answers). It has no single piece of code to check; the code and the tests are the current truth.
+
+Sources: CLAUDE.md, "Workflow rules" (visibility) and the default stack line "row-level region filter".
 
 ## VI-01 Default is everything
 - **Given** an active user with no restrictions

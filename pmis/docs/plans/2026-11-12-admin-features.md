@@ -1,5 +1,7 @@
 # خطة: خصائص الإدارة الخمس (2026-11-12)
 
+Status (checked against main 2026-12-04): partly verified: `is_milestone_task` and `date_field` exist in code (`apps/web/src/api/schema.d.ts`). Historical plan; read the code for current behavior.
+
 ملف المتابعة الحي لهذه الجولة: ما نُفّذ، وما يجري، وما بقي. يُحدَّث مع كل تقدم.
 آخر تحديث: 2026-11-13 13:15 UTC (قرارا المرونة القصوى ورفع التجميد).
 

@@ -1,5 +1,7 @@
 # Next work: site page tabs, register views, Settings clean-up, dead screens, Documents hub
 
+Status (checked against main 2026-12-04): appears built, 41 of 41 identifiers and paths it names exist in the code.
+
 Owner request: 2026-11-23, after PRs #183-#187 merged. This file is the single source of truth for this work. Anyone can continue it from another place or account: read it top to bottom, then do the first workstream not marked Done. Update the Status column and the log at the end in every PR.
 
 House rules (unchanged):

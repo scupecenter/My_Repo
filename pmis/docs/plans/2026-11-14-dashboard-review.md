@@ -1,5 +1,7 @@
 # مراجعة لوحة المعلومات: Workspace مقابل اللوحة القديمة
 
+Status (checked against main 2026-12-04): historical record (brief, review or proposal for a point in time). It makes no build claim to check; the code is the current truth.
+
 - التاريخ: 2026-11-14
 - المستودع المرجعي: /home/claude/my_repo/pmis (الالتزام 4e4aa39)
 - المرجع القديم: /home/claude/my_repo/pmis/docs/reference/legacy-dashboard/src/app.js (1461 سطراً، ومطابق للملف المبني GSDN_Dashboard.html بعد المقارنة)

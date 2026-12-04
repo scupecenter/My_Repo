@@ -1,6 +1,9 @@
 # Stories: authentication, users, groups and administration
 
 Every story in this file comes from owner-answers-2026-11-04.md, under "Decisions agreed" and "Roles, groups and administration", unless another source is cited.
+Status (checked against main 2026-12-04): a requirements or decisions record (rules, stories, questions, answers). It has no single piece of code to check; the code and the tests are the current truth.
+
+Every story in this file comes from CLAUDE.md, under "Decisions agreed" and "Roles, groups and administration", unless another source is cited.
 
 ## AU-01 First sign-in with Microsoft 365
 As an Company employee, I sign in with my company M365 account and link my 4-digit employee ID.

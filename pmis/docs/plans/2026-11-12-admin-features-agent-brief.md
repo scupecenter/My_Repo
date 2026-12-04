@@ -1,6 +1,9 @@
 # Shared brief for the 5 feature agents (Workspace, repo /home/claude/my_repo, project in pmis/)
 
 Read narrowly: pmis/owner-answers-2026-11-04.md (binding rules), the code you touch. Do not read whole blueprints.
+Status (checked against main 2026-12-04): historical record (brief, review or proposal for a point in time). It makes no build claim to check; the code is the current truth.
+
+Read narrowly: pmis/CLAUDE.md (binding rules), the code you touch. Do not read whole blueprints.
 
 Owner decisions taken 2026-11-12 (product owner). Record yours in pmis/owner-answers-2026-11-04.md (edit only the lines it changes):
 1. Admin "approve all as-is" for uploads: uploaders stay as today; a System Admin gets a final approval that bypasses the L2-holder check, with reason + step-up, audited, flagged "admin override" (flagged/excluded in KPIs like other overrides). Incomplete rows (missing actual dates etc.) are approved with what they have and flagged "incomplete" (gaps stay visible via site_data_gaps).
