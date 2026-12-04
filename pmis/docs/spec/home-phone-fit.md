@@ -1,6 +1,6 @@
 # Home fits a 390 px screen
 
-Status (checked against main 2026-12-04): not confirmed. No code or test with a matching name was found; read the code for the current behavior.
+Status (checked against main 2026-12-04): partly confirmed: the known-findings list in `apps/web/e2e/visual-gate.spec.ts` is empty, as this spec says. The `gx overflow-auto` card class it names was not found by that exact string in `apps/web/src`, so the change may have been renamed.
 
 Layout only, no behavior change. On Home the My Work table sits in a scrolling card (`overflow-auto`). Its hidden screen-reader summary lists (`sr-only`, absolutely positioned) had no positioned ancestor, so the card could not clip them and they widened the page: 584 px of sideways scroll at 390 px. The scrolling cards now carry `relative`, which makes them the containing block, so the card clips and scrolls its own content and the page stays at the screen width.
 
