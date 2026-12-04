@@ -35,7 +35,7 @@ BEGIN
     SELECT * INTO k FROM public.register_links x WHERE x.register_key = p_register AND x.field_code = p_field AND x.is_active;
     IF NOT FOUND THEN errs := errs || jsonb_build_object('path', '/field_code', 'code', 'invalid', 'message', 'A declared, active link of the register that opens the draft.'); END IF;
   END IF;
-  IF jsonb_typeof(prm) <> 'object' OR (CASE WHEN jsonb_typeof(prm) = 'object' THEN EXISTS (SELECT 1 FROM jsonb_object_keys(prm) q WHERE q NOT IN ('record_type', 'map', 'daily_cap', 'event_kind', 'to_state')) ELSE true END) THEN
+  IF jsonb_typeof(prm) <> 'object' OR (CASE WHEN jsonb_typeof(prm) = 'object' THEN EXISTS (SELECT 1 FROM jsonb_object_keys(prm) q WHERE q NOT IN ('record_type', 'map', 'daily_cap', 'event_kind', 'to_state', 'notice_only')) ELSE true END) THEN
     errs := errs || jsonb_build_object('path', '/params', 'code', 'invalid', 'message', 'Only event_kind, to_state, record_type, map and daily_cap.');
   ELSIF k.register_key IS NOT NULL THEN
     rt := nullif(prm ->> 'record_type', '');
@@ -50,6 +50,9 @@ BEGIN
     END IF;
     IF rt IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.register_definitions d WHERE d.register_key = k.register_key AND rt = ANY (d.record_types)) THEN
       errs := errs || jsonb_build_object('path', '/params/record_type', 'code', 'invalid', 'message', 'A record type of the register that opens the draft.');
+    END IF;
+    IF prm ? 'notice_only' AND jsonb_typeof(prm -> 'notice_only') <> 'boolean' THEN
+      errs := errs || jsonb_build_object('path', '/params/notice_only', 'code', 'invalid', 'message', 'true or false: true sends a notice and opens no draft.');
     END IF;
     IF prm ? 'daily_cap' THEN
       IF jsonb_typeof(prm -> 'daily_cap') <> 'number' OR (prm ->> 'daily_cap') !~ '^[0-9]{1,3}$' OR (prm ->> 'daily_cap')::integer NOT BETWEEN 1 AND 200 THEN
@@ -91,7 +94,7 @@ BEGIN
     END IF;
   END IF;
   IF jsonb_array_length(errs) > 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
-  prm := jsonb_strip_nulls(jsonb_build_object('record_type', rt, 'to_state', ts, 'map', coalesce(prm -> 'map', '[]'::jsonb), 'daily_cap', coalesce((prm ->> 'daily_cap')::integer, 50)));
+  prm := jsonb_strip_nulls(jsonb_build_object('record_type', rt, 'to_state', ts, 'notice_only', CASE WHEN (prm ->> 'notice_only') = 'true' THEN true END, 'map', coalesce(prm -> 'map', '[]'::jsonb), 'daily_cap', coalesce((prm ->> 'daily_cap')::integer, 50)));
   IF p_id IS NULL THEN
     INSERT INTO public.link_triggers (register_key, field_code, source_field, target_field, enabled, created_by, action_kind, event_kind, params)
     VALUES (k.register_key, k.field_code, NULL, NULL, coalesce(p_enabled, false), public.app_actor(), 'open_draft', ev, prm)
@@ -117,7 +120,7 @@ BEGIN
   SELECT * INTO t FROM public.link_triggers x WHERE x.id = p_id AND x.action_kind = 'open_draft';
   IF NOT FOUND THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'There is no such rule.')); END IF;
   SELECT * INTO k FROM public.register_links x WHERE x.register_key = t.register_key AND x.field_code = t.field_code;
-  RETURN jsonb_build_object('dry_run', true, 'kind', 'open_draft', 'event_kind', t.event_kind, 'to_state', t.params ->> 'to_state', 'draft_register', t.register_key, 'origin_register', k.target_register,
+  RETURN jsonb_build_object('dry_run', true, 'kind', 'open_draft', 'event_kind', t.event_kind, 'to_state', t.params ->> 'to_state', 'notice_only', coalesce((t.params ->> 'notice_only')::boolean, false), 'draft_register', t.register_key, 'origin_register', k.target_register,
     'daily_cap', coalesce((t.params ->> 'daily_cap')::integer, 50),
     'drafts_today', (SELECT count(*) FROM public.link_trigger_proposals p WHERE p.trigger_id = t.id AND p.created_at >= date_trunc('day', now())),
     'total', (SELECT count(*) FROM public.register_records s WHERE s.register_key = k.target_register AND (CASE WHEN t.event_kind = 'approved' THEN s.is_current AND s.state = 'approved' ELSE s.state = t.params ->> 'to_state' END)),
@@ -149,9 +152,20 @@ BEGIN
         IF (SELECT count(*) FROM public.link_trigger_proposals p WHERE p.trigger_id = t.id AND p.created_at >= date_trunc('day', now())) >= cap THEN CONTINUE; END IF;
         SELECT * INTO d FROM public.register_definitions x WHERE x.register_key = t.register_key;
         IF NOT FOUND OR (d.site_scoped AND n.site_id IS NULL) THEN CONTINUE; END IF;
-        draft := public.fa_new_draft(t.register_key, nullif(t.params ->> 'record_type', ''), n.site_id, n.region_id, public.link_rule_draft_data(t.id, n.id));
-        INSERT INTO public.link_trigger_proposals (trigger_id, source_record, target_entity, target_record, target_register, target_field, before_value, after_value, status, new_record, closed_at)
-        VALUES (t.id, n.id, (SELECT r.entity_id FROM public.register_records r WHERE r.id = draft), draft, t.register_key, t.field_code, NULL, n.entity_id::text, 'applied', draft, now());
+        IF coalesce((t.params ->> 'notice_only')::boolean, false) THEN
+          -- notice only: no draft; the entry holders of the register that holds the link get one in-app notice. The journal row (no new record) keeps once per rule and record and the daily cap.
+          INSERT INTO public.link_trigger_proposals (trigger_id, source_record, target_entity, target_record, target_register, target_field, before_value, after_value, status, new_record, closed_at)
+          VALUES (t.id, n.id, n.entity_id, n.id, t.register_key, t.field_code, NULL, n.entity_id::text, 'applied', NULL, now());
+          INSERT INTO public.notifications (user_id, channel, kind, title, body, link, module_key)
+          SELECT DISTINCT h.user_id, 'in_app', 'alert_rule', 'A linked record needs your attention',
+                 'A linked record in ' || n.register_key || ' (' || coalesce(n.data ->> 'code', n.register_key) || ') reached the event of a link rule of ' || t.register_key || '. Nothing was created.', '/link-proposals',
+                 (SELECT x.module_key FROM public.register_definitions x WHERE x.register_key = t.register_key)
+            FROM public.reg_entry_holders(t.register_key, n.region_id) h;
+        ELSE
+          draft := public.fa_new_draft(t.register_key, nullif(t.params ->> 'record_type', ''), n.site_id, n.region_id, public.link_rule_draft_data(t.id, n.id));
+          INSERT INTO public.link_trigger_proposals (trigger_id, source_record, target_entity, target_record, target_register, target_field, before_value, after_value, status, new_record, closed_at)
+          VALUES (t.id, n.id, (SELECT r.entity_id FROM public.register_records r WHERE r.id = draft), draft, t.register_key, t.field_code, NULL, n.entity_id::text, 'applied', draft, now());
+        END IF;
         made := made + 1;
       EXCEPTION WHEN OTHERS THEN
         BEGIN

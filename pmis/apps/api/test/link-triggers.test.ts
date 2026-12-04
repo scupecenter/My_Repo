@@ -167,6 +167,18 @@ describe('link rule on the event "linked record moves to a state" (migration 390
     await db.query(`UPDATE register_records SET state = 'entry' WHERE id = $1`, [b.id]);
     await db.query(`UPDATE register_records SET state = 'in_review' WHERE id = $1`, [b.id]);
     expect(await drafts(b.entity_id)).toHaveLength(1);              // once per rule and record
+
+    // notice only: the same event opens no draft; one journal row and a notice per entry holder
+    await fails(() => db.query(`SELECT link_rule_save($1::uuid, NULL, NULL, '{"event_kind":"target_state_changed","to_state":"in_review","notice_only":"yes"}'::jsonb, true, 'Not a boolean') AS j`, [id]), /./);
+    await db.query(`SELECT link_rule_save($1::uuid, NULL, NULL, '{"event_kind":"target_state_changed","to_state":"in_review","notice_only":true}'::jsonb, true, 'Notice only') AS j`, [id]);
+    expect((await db.query('SELECT link_trigger_preview($1::uuid) AS j', [id])).rows[0].j).toMatchObject({ notice_only: true });
+    const c = await mk('LSE-C');
+    await db.query(`UPDATE register_records SET state = 'in_review' WHERE id = $1`, [c.id]);
+    expect(await drafts(c.entity_id)).toHaveLength(0);              // no draft in notice-only mode
+    expect((await db.query(`SELECT count(*)::int AS n FROM link_trigger_proposals WHERE trigger_id = $1 AND source_record = $2 AND new_record IS NULL`, [id, c.id])).rows[0].n).toBe(1);
+    await db.query(`UPDATE register_records SET state = 'entry' WHERE id = $1`, [c.id]);
+    await db.query(`UPDATE register_records SET state = 'in_review' WHERE id = $1`, [c.id]);
+    expect((await db.query(`SELECT count(*)::int AS n FROM link_trigger_proposals WHERE trigger_id = $1 AND source_record = $2`, [id, c.id])).rows[0].n).toBe(1);   // once per rule and record
     await db.query('ROLLBACK');
   });
 });
