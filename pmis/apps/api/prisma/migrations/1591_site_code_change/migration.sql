@@ -1,4 +1,4 @@
--- 1591_site_code_change: same Site ID after a cancellation, and an audited way to change a Site ID (spec docs/plans/specs/site-cancel-flow.md; contract 0.15.1504).
+-- 1591_site_code_change: same Site ID after a cancellation, and an audited way to change a Site ID (spec docs/plans/specs/site-cancel-flow.md; contract 0.15.4071).
 -- Mirror: db/sql/1591_site_code_change.sql (kept identical to prisma/migrations/1591_site_code_change/migration.sql).
 --
 --   1. sites.site_code is unique among non-cancelled sites only: a cancelled site releases its Site ID; a merged (hidden) site keeps it. The partial unique
