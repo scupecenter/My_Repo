@@ -30,8 +30,11 @@ describe('grid column delete dialog', () => {
     await api.post('/registers/gecol/fields', { body: { code: 'meter_ref', label_en: 'Meter no.', field_type: 'text', reason: 'Track the meter' } });
     renderApp(<Harness />);
     const user = userEvent.setup();
-    await waitFor(() => expect(screen.getByTestId('open-delete')).toBeInTheDocument());
-    await user.click(screen.getByTestId('open-delete'));
+    // the delete item exists once the register's columns have loaded: click until the dialog opens
+    await waitFor(async () => {
+      await user.click(screen.getByTestId('open-delete'));
+      expect(screen.getByTestId('grid-column-delete')).toBeInTheDocument();
+    });
     expect(await screen.findByTestId('grid-column-delete-mode')).toBeInTheDocument();
     expect(screen.queryByTestId('grid-column-impact-error')).not.toBeInTheDocument();
   });
@@ -42,8 +45,11 @@ describe('grid column delete dialog', () => {
     server.use(http.get(`${API_BASE}/registers/gecol/fields/meter_ref/impact`, () => HttpResponse.json({ status: 500, code: 'internal', title: 'Server error' }, { status: 500 })));
     renderApp(<Harness />);
     const user = userEvent.setup();
-    await waitFor(() => expect(screen.getByTestId('open-delete')).toBeInTheDocument());
-    await user.click(screen.getByTestId('open-delete'));
+    // the delete item exists once the register's columns have loaded: click until the dialog opens
+    await waitFor(async () => {
+      await user.click(screen.getByTestId('open-delete'));
+      expect(screen.getByTestId('grid-column-delete')).toBeInTheDocument();
+    });
     expect(await screen.findByTestId('grid-column-impact-error')).toBeInTheDocument();
     expect(screen.queryByTestId('grid-column-delete-mode')).not.toBeInTheDocument();
   });
