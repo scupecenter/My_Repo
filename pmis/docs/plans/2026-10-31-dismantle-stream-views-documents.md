@@ -115,4 +115,4 @@ Owner answers 2026-11-01: Q98 (streams stay the filter, three views as tabs), Q9
 Known follow-ups:
 - Warehouse register: built in the API (migration 0026); the Dismantle RN link to the real RN record is still to wire.
 - `matrix.test.ts` (MS9 `task_counts`): race with other suites on the shared test database; fixed in changelog 45.
-- Dismantle approved Excel template: not built.
+- Dismantle approved Excel template: built. TPL-DISMANTLE is issued by the generic register download (0037 seed, renamed by 0156); covered by `apps/api/test/templates-dismantle.test.ts`.
