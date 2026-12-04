@@ -47,7 +47,7 @@ DECLARE s public.settings%ROWTYPE;
 BEGIN
   -- who may read it: the same rule as the notification policy (0145): view or edit on admin.settings
   PERFORM public.notif_require_reader();
-  SELECT * INTO s FROM public.settings WHERE s.key = 'notifications.module';
+  SELECT * INTO s FROM public.settings WHERE settings.key = 'notifications.module';
   RETURN jsonb_build_object('enabled', coalesce((s.value ->> 'enabled')::boolean, false), 'version', coalesce((s.value ->> 'version')::int, 0),
                             'updated_at', s.updated_at, 'updated_by', s.updated_by);
 END $$;
@@ -108,7 +108,8 @@ BEGIN
   IF p_dedupe NOT IN ('none', 'title', 'title_window', 'task', 'module') THEN
     RAISE EXCEPTION 'notify_emit: bad dedupe mode %', p_dedupe USING ERRCODE = 'raise_exception';
   END IF;
-  PERFORM public.notify_kind_checked(p_kind);
+  -- the catalogue check runs once per real emit: the policy fan-out re-emits the same kind with no recipients when nobody else is added, which must not log twice
+  IF coalesce(cardinality(p_recipients), 0) > 0 THEN PERFORM public.notify_kind_checked(p_kind); END IF;
   IF p_dedupe = 'none' THEN
     INSERT INTO public.notifications (user_id, channel, kind, title, body, task_id, link, region_id, module_key)
     SELECT u, 'in_app', p_kind, p_title, p_body, p_task, p_link, p_region, p_module FROM unnest(p_recipients) u WHERE u IS NOT NULL;
