@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS mail_attachments (
 );
 ALTER TABLE mail_attachments ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON mail_attachments FROM PUBLIC;
+REVOKE ALL ON mail_attachments FROM pmis_app;
 ALTER TABLE mail_attachments OWNER TO pmis_definer;
 GRANT SELECT, INSERT ON mail_attachments TO pmis_definer;
 
