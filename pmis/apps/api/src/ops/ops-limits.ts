@@ -15,6 +15,7 @@ export const OPS_LIMIT_DEFAULTS = {
   'prefill.max_sites': 5000,
   'export.max_rows': 100_000,
   'idempotency.max_entries': 5000,
+  'idempotency.retention_hours': 24,
   'login.ip_attempts': 10,
   'login.ip_window_seconds': 900,
   'login.ip_base_seconds': 2,
