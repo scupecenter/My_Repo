@@ -62,7 +62,7 @@ export class ProjectStatusService {
     const versionRaw = oneParam(q, 'weight_set_version');
     const setRaw = oneParam(q, 'weight_set_id');
     const excl = boolParam(q, 'exclude_overrides');
-    if (regionRaw !== undefined && !/^[1-7]$/.test(regionRaw)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'region_id is 1 to 7.' }]);
+    if (regionRaw !== undefined && !/^([1-9]|[1-9][0-9])$/.test(regionRaw)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'region_id is 1 to 99.' }]);
     if (siteRaw !== undefined && !uuidSchema.safeParse(siteRaw).success) throw problems.validation([{ path: '/site_id', code: 'invalid', message: 'site_id is a UUID.' }]);
     if (!['none', 'region', 'site', 'phase'].includes(group)) throw problems.validation([{ path: '/group_by', code: 'invalid', message: 'group_by is none, region, site or phase.' }]);
     if (versionRaw !== undefined && !/^[1-9][0-9]{0,5}$/.test(versionRaw)) throw problems.validation([{ path: '/weight_set_version', code: 'invalid', message: 'weight_set_version is a positive integer.' }]);
@@ -229,7 +229,7 @@ export class ProjectStatusService {
     const regionRaw = oneParam(q, 'region_id');
     const from = oneParam(q, 'from');
     const to = oneParam(q, 'to');
-    if (regionRaw !== undefined && !/^[1-7]$/.test(regionRaw)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'region_id is 1 to 7.' }]);
+    if (regionRaw !== undefined && !/^([1-9]|[1-9][0-9])$/.test(regionRaw)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'region_id is 1 to 99.' }]);
     for (const [k, v] of [['from', from], ['to', to]] as const) {
       if (v !== undefined && (!DATE_RE.test(v) || Number.isNaN(Date.parse(`${v}T00:00:00Z`)))) throw problems.validation([{ path: `/${k}`, code: 'invalid', message: `${k} is a date, YYYY-MM-DD.` }]);
     }
