@@ -44,8 +44,6 @@ export function ExportSchedulesScreen() {
       <>{s.name}{!s.enabled && <span className="ms-1 text-mute">({t('exportSchedules.paused')})</span>}</>
     ) },
     { id: 'when', label: t('exportSchedules.when'), w: 140, card: 'line', text: (s) => when(s), cell: (s) => when(s) },
-    { id: 'content', label: t('exportSchedules.content'), w: 220, multi: true, text: (s) => (s.spec.view ? t('exportSchedules.one_view') : s.spec.parts?.length ? s.spec.parts.map(partName).join(', ') : t('exportSchedules.whole')) + (s.unattended ? ` (${t('exportSchedules.unattended_tag')})` : '') + (s.mail ? ` (${t('exportSchedules.mail_tag')})` : ''), cell: (s) => (
-      <>{s.spec.view ? t('exportSchedules.one_view') : s.spec.parts?.length ? s.spec.parts.map(partName).join(', ') : t('exportSchedules.whole')}{s.unattended && <span className="ms-1 text-mute" data-testid={`es-unattended-${s.id}`}>({t('exportSchedules.unattended_tag')})</span>}{s.mail && <span className="ms-1 text-mute">({t('exportSchedules.mail_tag')})</span>}</>
     { id: 'content', label: t('exportSchedules.content'), w: 220, multi: true, text: (s) => contentOf(s) + (s.unattended ? ` (${t('exportSchedules.unattended_tag')})` : '') + (s.mail ? ` (${t('exportSchedules.mail_tag')})` : ''), cell: (s) => (
       <>{contentOf(s)}{s.unattended && <span className="ms-1 text-mute" data-testid={`es-unattended-${s.id}`}>({t('exportSchedules.unattended_tag')})</span>}{s.mail && <span className="ms-1 text-mute">({t('exportSchedules.mail_tag')})</span>}</>
 
