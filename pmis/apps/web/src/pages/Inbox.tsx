@@ -191,9 +191,9 @@ export function Inbox() {
             <div className="mb-2 flex flex-wrap items-center gap-2 rounded-md bg-accentSoft p-2" role="toolbar" aria-label={t('inbox.bulk')} data-testid="inbox-bulk-bar">
               {confirmBulk.dialog}
               <span className="flex-1 text-sm font-semibold">{t('inbox.selected_n', { count: picked.size })}</span>
-              <button type="button" className="btn" data-testid="inbox-bulk-done" onClick={() => void bulk('done')}><Check size={14} aria-hidden />{t('inbox.done')}</button>
-              <button type="button" className="btn" data-testid="inbox-bulk-later" onClick={() => void bulk('later')}><Clock3 size={14} aria-hidden />{t('inbox.later')}</button>
-              <button type="button" className="btn" data-testid="inbox-bulk-unread" onClick={() => void bulk('unread')}><EyeOff size={14} aria-hidden />{t('inbox.mark_unread')}</button>
+              <Tip text={t('inbox.bulk_done_tip')}><button type="button" className="btn" data-testid="inbox-bulk-done" onClick={() => void bulk('done')}><Check size={14} aria-hidden />{t('inbox.done')}</button></Tip>
+              <Tip text={t('inbox.bulk_later_tip')}><button type="button" className="btn" data-testid="inbox-bulk-later" onClick={() => void bulk('later')}><Clock3 size={14} aria-hidden />{t('inbox.later')}</button></Tip>
+              <Tip text={t('inbox.bulk_unread_tip')}><button type="button" className="btn" data-testid="inbox-bulk-unread" onClick={() => void bulk('unread')}><EyeOff size={14} aria-hidden />{t('inbox.mark_unread')}</button></Tip>
               <button type="button" className="btn" data-testid="inbox-bulk-clear" onClick={() => setPicked(new Set())}>{t('inbox.clear_selection')}</button>
             </div>
           )}
