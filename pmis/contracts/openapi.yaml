@@ -14398,6 +14398,47 @@ paths:
         0.15.2772. The setting `jobs.hours`: `daily`, `storage_purge`, `malware_rescan` and `integrity`, each a whole hour 0 to 23 in the organisation time zone (defaults 2, 3, 4, 3, repeated in `defaults`).
         `run_now` lists the jobs `POST /settings/schedules/run-now` accepts. `enabled` is false when the server runs without its job timers (JOBS_ENABLED off). `version` is 0 until the first save and moves on every
         save (the ETag). Reads need `admin.settings` view. Intervals stay in the code and the on/off switches stay in the job registry.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Schedules'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setSchedules
+      summary: Save the hour of the nightly jobs (reason, If-Match, audited)
+      description: |
+        0.15.2772. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). All four hours are sent. Field errors (422 `validation_failed`, code `invalid` or
+        `unknown_key`) name the path. One audit row `job_hours_update` with before and after values and the reason. Each timer is set again at once.
+      x-db-path: admin_save_job_hours
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/SchedulesInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Schedules'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/dashboard-thresholds:
     get:
       tags: [settings]
@@ -14414,18 +14455,11 @@ paths:
             ETag: {$ref: '#/components/headers/ETag'}
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/Schedules'}
               schema: {$ref: '#/components/schemas/DashboardThresholds'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
     put:
       tags: [settings]
-      operationId: setSchedules
-      summary: Save the hour of the nightly jobs (reason, If-Match, audited)
-      description: |
-        0.15.2772. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). All four hours are sent. Field errors (422 `validation_failed`, code `invalid` or
-        `unknown_key`) name the path. One audit row `job_hours_update` with before and after values and the reason. Each timer is set again at once.
-      x-db-path: admin_save_job_hours
       operationId: setDashboardThresholds
       summary: Save the dashboard thresholds (reason, If-Match, audited)
       description: |
@@ -14441,7 +14475,6 @@ paths:
             schema:
               allOf:
               - {$ref: '#/components/schemas/WithReason'}
-              - {$ref: '#/components/schemas/SchedulesInput'}
               - {$ref: '#/components/schemas/DashboardThresholdsInput'}
       responses:
         '200':
@@ -14450,7 +14483,7 @@ paths:
             ETag: {$ref: '#/components/headers/ETag'}
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/Schedules'}
+              schema: {$ref: '#/components/schemas/DashboardThresholds'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
@@ -14536,7 +14569,6 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/FileLimits'}
-              schema: {$ref: '#/components/schemas/DashboardThresholds'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
