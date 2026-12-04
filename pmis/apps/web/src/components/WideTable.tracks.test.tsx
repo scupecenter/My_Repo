@@ -27,6 +27,16 @@ function renderWide() {
       picked={new Set<string>()}
       onPick={() => {}}
       onPickAll={() => {}}
+      height={300}
+      hasMore={false}
+      loadingMore={false}
+      onMore={() => {}}
+      moreTestid="wt-more"
+      loaded
+      filtered={false}
+      onClear={() => {}}
+      emptyTestid="wt-empty"
+      emptyTitle="none"
     />,
   );
 }
