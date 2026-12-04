@@ -101,14 +101,28 @@
   html[data-printing-card] body * { visibility: hidden !important; }
   html[data-printing-card] [data-print-card], html[data-printing-card] [data-print-card] * { visibility: visible !important; }
   html[data-printing-card] [data-print-card] { position: absolute; inset-inline-start: 0; top: 0; width: 100%; box-shadow: none; }
+  [data-print-filter] { margin-bottom: 3mm; padding-bottom: 2mm; border-bottom: 1px solid #999; font-size: 10pt; }
   [data-print-note] { margin-top: 3mm; padding-top: 2mm; border-top: 1px solid #999; font-size: 10pt; white-space: pre-wrap; }
   body { background: #fff !important; }
   [data-testid="page-dashboard"] { font-size: 10pt; }
+  /* 0824 (0.15.803): the assignment letter prints alone — the sheet shows, everything else hides (the print action sets data-print-letter on the body) */
+  body[data-print-letter='1'] * { visibility: hidden !important; }
+  body[data-print-letter='1'] [data-letter-sheet='1'], body[data-print-letter='1'] [data-letter-sheet='1'] * { visibility: visible !important; }
+  body[data-print-letter='1'] [data-letter-sheet='1'] { position: absolute !important; inset-inline-start: 0; top: 0; width: 100%; display: block !important; }
   /* item 13 (0.15.733): the site page prints as its one-page site sheet — the sheet shows, everything else hides */
   [data-testid="page-site"] > *:not([data-sheet='1']) { display: none !important; }
   body:has([data-sheet='1']) [data-testid='sidebar'], body:has([data-sheet='1']) header { display: none !important; }
   body:has([data-sheet='1']) main { padding: 0 !important; }
 }
+.trip-letter { color: #111; font-size: 11pt; line-height: 1.4; }
+.trip-letter h1 { font-size: 16pt; font-weight: 700; margin: 0 0 4mm; text-align: center; }
+.trip-letter dl { display: grid; grid-template-columns: 50mm 1fr; column-gap: 4mm; row-gap: 1.6mm; margin: 0 0 4mm; }
+.trip-letter .trip-letter-row { display: contents; }
+.trip-letter dt { color: #444; }
+.trip-letter dd { margin: 0; }
+.trip-letter .trip-letter-body { margin: 0 0 5mm; }
+.trip-letter .trip-letter-fill { border-bottom: 1px solid #666; min-height: 6mm; }
+.trip-letter .trip-letter-footer { margin-top: 8mm; padding-top: 1.5mm; border-top: 1px solid #999; font-size: 8.5pt; color: #444; }
 .site-sheet { color: #111; font-size: 10pt; line-height: 1.35; }
 .site-sheet h1 { font-size: 15pt; font-weight: 700; margin: 0 0 1mm; }
 .site-sheet .site-sheet-name { font-size: 12pt; margin: 0 0 2mm; }
