@@ -4,6 +4,7 @@ import { lookupSiteCodes, useSiteMerge, useSiteMergePreview, type SiteMergeChoic
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { Button } from '@/components/ui';
 
 /**
  * Settings > Data > Merge duplicate sites (extra item 6, migration 0823). Pick the Site ID that stays and the duplicate; the preview shows what moves, what stays on the hidden
@@ -39,7 +40,7 @@ export function SiteMerge() {
       <div className="flex flex-wrap items-end gap-2">
         <label className="text-sm font-semibold">{t('siteMerge.keep')}<input className="input mt-1 font-normal" data-testid="sm-keep" value={codes.keep} onChange={(e) => setCodes({ ...codes, keep: e.target.value })} /></label>
         <label className="text-sm font-semibold">{t('siteMerge.duplicate')}<input className="input mt-1 font-normal" data-testid="sm-dup" value={codes.duplicate} onChange={(e) => setCodes({ ...codes, duplicate: e.target.value })} /></label>
-        <button className="btn" data-testid="sm-find" disabled={!codes.keep.trim() || !codes.duplicate.trim()} onClick={() => { void find(); }}>{t('siteMerge.preview')}</button>
+        <Button data-testid="sm-find" disabled={!codes.keep.trim() || !codes.duplicate.trim()} onClick={() => { void find(); }}>{t('siteMerge.preview')}</Button>
       </div>
       {missing.length > 0 && <p role="alert" className="text-xs text-lateInk" data-testid="sm-missing">{t('siteMerge.not_found', { ids: missing.join(', ') })}</p>}
       {sites && <QueryFallback queries={[preview]} testid="sm-loading" />}
