@@ -6757,6 +6757,7 @@
     "green": { "label": "Good", "explain": "At or above the green line set in Settings: on track." },
     "amber": { "label": "Watch", "explain": "Between the amber and green lines set in Settings: needs attention." },
     "red": { "label": "Poor", "explain": "Below the amber line set in Settings: act now." }
+  },
   "tabActivities": {
     "title": "Dashboard tab activities",
     "note": "The Project Status activities the CW and TE dashboard tabs count, as codes separated by commas (for example A2, A4). The PMO tab always counts every activity. A tab figure is the weighted mean of its activities that could be measured. A change applies from the next read of the dashboard; stored snapshots are not rewritten. Own save, reason and audit row.",
