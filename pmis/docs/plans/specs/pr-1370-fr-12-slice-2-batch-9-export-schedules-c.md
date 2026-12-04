@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: FR-12 slice 2 batch 9: export schedules, custom registers and task source rules on the shared table
 - Base branch: `feat/fr12-tablekit-8`
-- Size: 6 files changed, 84 insertions(+), 71 deletions(-)
+- Size: 8 files changed, 168 insertions(+), 71 deletions(-)
 - Class: Behavior-changing: touches apps/web
 - Migration: none
 - Contract (`contracts/openapi.yaml`): unchanged
