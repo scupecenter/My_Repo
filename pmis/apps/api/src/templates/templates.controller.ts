@@ -10,7 +10,7 @@ import { problems } from '../common/problem';
 import { SiteLocksService } from '../sites/site-locks.service';
 import { ImportService } from './import.service';
 import { TemplatesService, XLSX_MIME } from './templates.service';
-import { UploadInterceptor, type UploadedFile } from './upload.interceptor';
+import { importMaxBytes, importMaxRows, UploadInterceptor, type UploadedFile } from './upload.interceptor';
 
 /** 0074: a batch handed to the background run (status `processing`) answers 202 Accepted; every other send or decision answers 200. */
 function accepted(res: Response, dto: Record<string, unknown>): Record<string, unknown> {
@@ -67,6 +67,12 @@ export class ImportBatchesController {
     return this.imports.list(auth, q);
   }
 
+  /** N-038: the size and row limits a template upload is checked against, so the dialog can show them before the file is chosen. */
+  @Get('limits')
+  limits() {
+    return { max_bytes: importMaxBytes(), max_rows: importMaxRows() };
+  }
+
   @Post()
   @HttpCode(202)
   @UseInterceptors(UploadInterceptor)
@@ -115,6 +121,17 @@ export class ImportBatchesController {
   @HttpCode(200)
   async submit(@Auth() auth: AuthContext, @Param('id') id: string, @Headers('if-match') ifMatch: string | undefined, @Res({ passthrough: true }) res: Response) {
     const dto = await this.imports.submit(auth, id, ifMatch);
+    return accepted(res, dto);
+  }
+
+  /** FR-9 (migration 1098): undo an applied register batch — the declared door of the contract (0.7.0), with a step-up; the loop of the one import pipeline closes. */
+  @Post(':id/undo')
+  @HttpCode(200)
+  async undo(
+    @Auth() auth: AuthContext, @Param('id') id: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown,
+    @Headers('idempotency-key') key: string | undefined, @Res({ passthrough: true }) res: Response,
+  ) {
+    const dto = await this.idem.run(auth.user.id, `undoImportBatch:${id}`, key, body, () => this.imports.revert(auth, id, ifMatch, body));
     return accepted(res, dto);
   }
 

@@ -91,14 +91,11 @@ export const useDashboardProgressGroups = (q: DashboardQuery, group: 'region' | 
 };
 
 export type DashboardBaselineVariance = S['DashboardBaselineVariance'];
-/** R2-2, read only: baseline against actual per region or contractor and milestone (contract 0.15.951). */
-export const useDashboardBaselineVariance = (q: DashboardQuery, group: 'region' | 'contractor' | null, enabled = true) => {
-  const query = { ...clean({ region_id: q.region_id, project_phase: q.project_phase }), ...(group ? { group } : {}) };
+/** R2-2, read only: baseline against actual per region or contractor and milestone (contract 0.15.1440). */
+export const useDashboardBaselineVariance = (q: DashboardQuery, group: 'region' | 'contractor' | null, options: { baseline_version?: string; group_key?: string; milestone_code?: string; page?: number } = {}) => {
+  const query = { ...clean({ region_id: q.region_id, project_phase: q.project_phase, ref_date: q.ref_date, view: q.view }), ...(group ? { group } : {}), ...options };
   return useQuery({
-    queryKey: ['dashboard-baseline-variance', query],
-    staleTime: 30_000,
-    enabled,
-    placeholderData: keepPreviousData,
+    queryKey: ['dashboard-baseline-variance', query], staleTime: 30_000,
     queryFn: () => api.get<DashboardBaselineVariance>('/dashboard/baseline-variance', { query }),
   });
 };
@@ -144,6 +141,11 @@ export const useActivityCalendar = (enabled = true) =>
 export type Sparklines = S['Sparklines'];
 export const useSparklines = (enabled = true) =>
   useQuery({ queryKey: ['dashboard-sparklines'], staleTime: 60_000, enabled, queryFn: () => api.get<Sparklines>('/dashboard/sparklines') });
+
+// ---------------------------------------------------------------- 0.15.1070: the alerts strip (FINAL-D3)
+export type AlertsStrip = S['AlertsStrip'];
+export const useAlertsStrip = (enabled = true) =>
+  useQuery({ queryKey: ['dashboard-alerts-strip'], staleTime: 60_000, enabled, queryFn: () => api.get<AlertsStrip>('/dashboard/alerts-strip') });
 
 // ---------------------------------------------------------------- Q118: manual percentage of the central Project Status items
 export const useManualItems = () =>
@@ -211,6 +213,18 @@ export function useVoidDelayPeriod(taskId: string) {
 }
 
 /** Q182, Q184: approve or reject a proposed period (never one's own; a rejection needs a note; a contractor or external one needs its party). */
+
+// ---------------------------------------------------------------- 0.15.593: warehouse stock card
+export type DashboardWarehouseStock = S['DashboardWarehouseStock'];
+/** Read only. Flows (received, issued, returned) are for the period; on hand and available are today's figures. */
+export const useDashboardWarehouseStock = (from: string, to: string, enabled = true) =>
+  useQuery({
+    queryKey: ['dashboard-warehouse-stock', from, to],
+    staleTime: 60_000,
+    enabled,
+    retry: false,
+    queryFn: () => api.get<DashboardWarehouseStock>('/dashboard/warehouse-stock', { query: { from, to } }),
+  });
 export function useDecideDelayPeriod(taskId: string) {
   const qc = useQueryClient();
   return useMutation({
