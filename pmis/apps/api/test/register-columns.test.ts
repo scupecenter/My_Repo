@@ -446,6 +446,37 @@ describe('prefill from the latest record of the site (0776, B3)', () => {
   });
 });
 
+describe('column width in the register grid (5100, SUP-81)', () => {
+  const width = (code: string, width_px: number | null, who: Actor = admin, headers: Record<string, string> = {}) => who.api.call('put', `${F}/${code}/width`, { width_px, reason: REASON }, headers);
+  it('sets, serves to the grid, is admin only, range checked, version guarded and audited; no record or template changes', async () => {
+    expect((await add({ code: 'c_wid_text', label_en: 'Width text', field_type: 'text' })).status).toBe(201);
+    expect((await field('c_wid_text'))?.width_px ?? null).toBe(null);
+    expect((await width('c_wid_text', 220, plain)).status).toBe(403);
+    expect((await width('c_wid_text', 59)).status).toBe(422);
+    expect((await width('c_wid_text', 601)).status).toBe(422);
+    const ok = await width('c_wid_text', 220);
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect(ok.body.width_px).toBe(220);
+    expect((await field('c_wid_text'))?.width_px).toBe(220);
+    const defs = await admin.api.call('get', '/registers');
+    const gecol = (defs.body.items as { register_key: string; fields: { code: string; width_px?: number }[] }[]).find((d) => d.register_key === 'gecol');
+    expect(gecol?.fields.find((f) => f.code === 'c_wid_text')?.width_px).toBe(220);
+    expect((await width('c_wid_text', null, admin, { 'If-Match': '"999"' })).status).toBe(412);
+    const cleared = await width('c_wid_text', null);
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.width_px).toBe(null);
+    expect((await field('c_wid_text'))?.width_px ?? null).toBe(null);
+    const audit = await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM audit_log WHERE action = 'register_field_width' AND entity_id = 'gecol:c_wid_text'`);
+    expect(audit[0]!.n).toBeGreaterThanOrEqual(2);
+    // display only: a record saved with the column is untouched by the width
+    const r = await rec({ pr_no: `GW-${Date.now()}`, request_date: '2026-01-05' });
+    expect((r.data as Record<string, unknown>).c_wid_text).toBeUndefined();
+  });
+  it('is stored with a database range check', async () => {
+    await expect(q(db, `UPDATE register_fields SET width_px = 5 WHERE register_key = 'gecol' AND code = 'c_wid_text'`)).rejects.toThrow();
+  });
+});
+
 describe('structure by template (0560): the Structure sheet, the proposal, the review and the approval', () => {
   const SP = '/structure-proposals';
   let second: Actor;

@@ -2,7 +2,7 @@ import { cleanRules, type FormatRule } from './condFormat';
 import { loadPref, savePref } from './localPref';
 
 /** A column of a list screen. `forbidden` = hidden by permission: never shown, never offered, never stored as visible (plan G1/G11). */
-export type ColDef = { id: string; w: number; min?: number; max?: number; pinned?: boolean; forbidden?: boolean; off?: boolean };
+export type ColDef = { id: string; w: number; min?: number; max?: number; pinned?: boolean; forbidden?: boolean; off?: boolean; /** 5100 (SUP-81): `w` is a width the admin set in Settings; the auto-fit does not replace it (a person's own resize still does). */ fixed?: boolean };
 export type Density = 'comfortable' | 'normal' | 'compact';
 export const DENSITIES: Density[] = ['compact', 'normal', 'comfortable'];
 export const isDensity = (d: unknown): d is Density => d === 'comfortable' || d === 'normal' || d === 'compact';
@@ -47,7 +47,7 @@ export function visibleCols(p: Prefs, defs: ColDef[], auto: Record<string, numbe
   const all = p.order.map((id) => by.get(id)).filter((d): d is ColDef => !!d && !d.forbidden && (d.pinned || !p.hidden.includes(d.id)));
   // W8: the row number column (`rowno`) is always the first frozen column, whatever order was stored before it existed
   const pinned = all.filter((d) => d.pinned);
-  return [...pinned.filter((d) => d.id === 'rowno'), ...pinned.filter((d) => d.id !== 'rowno'), ...all.filter((d) => !d.pinned)].map((d) => ({ ...d, px: p.width[d.id] ?? auto[d.id] ?? d.w }));
+  return [...pinned.filter((d) => d.id === 'rowno'), ...pinned.filter((d) => d.id !== 'rowno'), ...all.filter((d) => !d.pinned)].map((d) => ({ ...d, px: p.width[d.id] ?? (d.fixed ? d.w : auto[d.id] ?? d.w) }));
 }
 
 export function moveCol(p: Prefs, defs: ColDef[], id: string, delta: -1 | 1): Prefs {
