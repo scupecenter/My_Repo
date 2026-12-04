@@ -9395,13 +9395,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The weights of the site health factors (0.15.591)
-         * @description 0.15.591. The setting `dashboard.site_health_weights`: how much tasks, documents, snags and delay count (default 40, 20, 25, 15). `version` is 0 until the first save. Needs `dashboard.view`.
+         * The weights of the site health factors (0.15.4928)
+         * @description 0.15.4928. The setting `dashboard.site_health_weights`: how much tasks, documents, snags and delay count (default 40, 20, 25, 15). `version` is 0 until the first save. Needs `dashboard.view`.
          */
         get: operations["getSiteHealthWeights"];
         /**
          * Save the site health weights (reason, If-Match, audited)
-         * @description 0.15.591. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Each weight is a whole number from 0 to 100 and at least one must be above 0
+         * @description 0.15.4928. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Each weight is a whole number from 0 to 100 and at least one must be above 0
          *     (422 `invalid`, `all_zero`). One audit row `site_health_weights_update` with before and after values and the reason. The score is computed live, so the new weights apply at once.
          */
         put: operations["setSiteHealthWeights"];
@@ -13286,8 +13286,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Health score and colour per site (0.15.591)
-         * @description 0.15.591. One score (0 to 100, higher is better) and a colour per active site, worst first. Four factors: `tasks` (share of SLA clocks inside the limit), `docs` (approved share of mandatory
+         * Health score and colour per site (0.15.4928)
+         * @description 0.15.4928. One score (0 to 100, higher is better) and a colour per active site, worst first. Four factors: `tasks` (share of SLA clocks inside the limit), `docs` (approved share of mandatory
          *     document slots of approved tasks), `snags` (100 minus 30 per open critical, 15 per open major, 5 per other open snag) and `delay` (100 minus 10 per delay-period day in the last 30 days).
          *     A factor with no data is left out and its weight shared by the others. The colour uses `dashboard.health_bands`. Needs `dashboard.view`; only sites of the caller's dashboard regions are listed.
          *     422 `invalid_enum_value` for an unknown band.
@@ -13309,8 +13309,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The factors behind one site's health score (0.15.591)
-         * @description 0.15.591. The four factors of one site with their weight, value and the number of items behind them. 404 for a site outside the caller's dashboard regions.
+         * The factors behind one site's health score (0.15.4928)
+         * @description 0.15.4928. The four factors of one site with their weight, value and the number of items behind them. 404 for a site outside the caller's dashboard regions.
          */
         get: operations["getSiteHealth"];
         put?: never;
@@ -23485,7 +23485,7 @@ export interface components {
             snags: number;
             delay: number;
         };
-        /** @description 0.15.591. The setting dashboard.site_health_weights (default 40, 20, 25, 15). */
+        /** @description 0.15.4928. The setting dashboard.site_health_weights (default 40, 20, 25, 15). */
         SiteHealthWeights: components["schemas"]["SiteHealthWeightsInput"] & {
             version: number;
             /** Format: date-time */
