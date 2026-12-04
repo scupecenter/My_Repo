@@ -71,7 +71,68 @@ export const RESTORE_PATH: Readonly<Record<string, string>> = {
   'daily_plan.settings': '/settings/daily-plan',
   'ui.login_page': '/settings/login-page',
   'settings.history': '/settings/setting-history',
+  'media.geotag': '/media/geo/settings',
+  'export.unattended': '/exports/unattended',
+  'notifications.escalation': '/admin/notification-escalation',
+  'access_request.texts': '/access-requests/texts',
+  'comments.threads': '/settings/comment-threads',
+  'contractors.performance': '/settings/contractor-performance',
+  'warranty.default_months': '/settings/warranty-default-months',
+  'registers.structure_change': '/settings/structure-policy',
+  'capacity.plan': '/settings/capacity-plan',
+  'finance.budgets': '/settings/finance-budgets',
+  'dashboard.snapshot_weekday': '/settings/dashboard/snapshot-schedule',
+  'dashboard.forecast_method': '/settings/dashboard/forecast-method',
+  'dashboard.curve_source': '/settings/dashboard/curve-source',
+  'dashboard.custom_widgets': '/settings/dashboard/custom-widgets',
+  'dashboard.flow': '/settings/dashboard/flow',
+  'dashboard.tab_activities': '/settings/dashboard/tab-activities',
+  'dashboard.target_policy': '/settings/dashboard-target-policy',
 };
+
+
+/**
+ * Keys with no restore path (SET-PROP-9, 2026-12-04): each was checked against its own save (GET fields vs the strict PUT body vs the audit row's before).
+ * A restore sends restoreBody(current GET, audit before) to the setting's own PUT, so a key gets a path only when every field the GET returns
+ * (besides SERVER_ONLY) is a field the PUT takes and the audit before shares at least one of them. The rest stay history-only, for these reasons:
+ *
+ * Security tab, view only by design (the tab never offers restore; each of these HAS its own save):
+ * - logs.retention (/settings/log-retention), dlp (/settings/dlp/versions), security.locks (/settings/security-locks),
+ *   security.download_locks (/settings/download-locks), ops.limits (/settings/ops-limits), security_alerts (/settings/security-alerts),
+ *   security.support_access (/settings/support-access), security.new_device_code (/settings/new-device-code), security.passkeys (/settings/passkeys).
+ *
+ * No save of their own (seeded rows read straight from the database by jobs or SQL functions; nothing writes them from Settings):
+ * - imports.master_order_status_derived (guarded: only definer code writes it, 0143), mail.retention_days, mail.cap_per_recipient_per_hour,
+ *   mail.retry_minutes (seeded rows read by log_setting(), 0055), dashboard.snapshot_every_days (unused since migration 0046),
+ *   dashboard.snapshot_catchup_days and dashboard.health_approved_factors (seeded rows read by calc_setting(), 0046/0058),
+ *   dashboard.site_complexity_weighting and dashboard.exclude_overrides (read by calc_setting(), no writer; exclude_overrides is also a per-request parameter).
+ *
+ * A save exists, but the restore mechanism cannot use it as it stands (each needs a code change first, not a RESTORE_PATH line):
+ * - imports.async_rows: GET adds default_async_rows/min/max, strict PUT takes only {async_rows, reason} (imports-settings.service.ts).
+ * - imports.match: GET adds defaults, strict PUT takes only {auto, review, gap, reason}.
+ * - templates.change_notice: GET adds default_days/min/max, strict PUT takes only {enabled, days, reason}.
+ * - load.historical_waiver: GET is a computed state (open, cutoff_date, opened_at, expires_at, days_left, window_days, opened_by, reason, closed_at,
+ *   closed_how, can_manage) with no version, and the strict PUT takes only {open, cutoff_date, reason} with no If-Match.
+ * - data_reset.settings: no GET on the PUT path (PUT /settings/data-reset/settings exists, GET does not; GET /settings/data-reset returns the request state).
+ * - master_export.schedules: GET returns a list {items} with no version, PUT saves one schedule with no version and no reason, and the audit row is
+ *   entity_type 'export_schedule', not 'setting', so setting_history() finds no rows at all.
+ * - calendar.official_confirmed: GET adds confirmed_at/confirmed_by/blockers, strict PUT takes only {confirmed, date?, reason}.
+ * - calendar.tentative_reminder_days: the audit row writes {value: n}, not {reminder_days: n}, so restoreBody finds no shared field; GET has no version either.
+ * - mail.notification_kinds: GET adds unknown_kinds, strict PUT takes only {kinds, reason}.
+ * - dashboard.finance_readers: GET adds roles, strict PUT takes only {enabled, role_codes, reason}.
+ * - dashboard.pipeline_variant: PUT /dashboard/pipeline-variant takes {variant, reason} with no version, and there is no GET for it (the variant only
+ *   appears inside GET /dashboard meta, with no version).
+ * - pm.schedules: GET adds today, strict PUT takes only {schedules, reason}.
+ * - ui.features: the audit row's before is the sections object itself, not {sections}, so restoreBody finds no shared field.
+ * - expiry.radar: GET adds candidates and enriched registers (names, labels), PUT takes only {enabled, registers: [{register_key, field, lead_days}]}.
+ * - derive.rules: GET adds registers, strict PUT takes only {rules, reason}.
+ * - media.gallery: GET adds thumbnails_available, strict PUT takes only the gallery fields and reason.
+ * - recycle_bin.settings: GET /recycle-bin lists the voided records; the save is PUT /recycle-bin/retention, a different path, and restore needs one path for both.
+ * - template_mapping.save: GET returns a catalogue {fields, master_columns, tasks} with no version; the save is POST /template-mapping, not PUT.
+ * - integrations.outbound_enabled: GET /settings/integrations/outbound returns the overview; the save is PUT /settings/integrations/outbound/enabled, a different path.
+ * The general unblocker for the strict-PUT cases is a per-key field list for the restore body (RESTORE_FIELDS), or a GET that returns only the save's fields;
+ * the path-mismatch cases need a GET on the save's path (or a PUT on the read's path).
+ */
 
 /** What a read of a setting adds to its value: not part of the body of the save. */
 const SERVER_ONLY = new Set(['version', 'can_edit', 'can_write', 'catalogue', 'updated_at', 'updated_by']);
