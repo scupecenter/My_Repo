@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useBulkAssign, useProfiles, useRoles } from '@/api/admin';
-import { useRegions } from '@/api/sites';
+import { regionChoice, useRegions } from '@/api/sites';
 import type { BulkAssignRequest, BulkResult, UserPickerItem } from '@/api/types';
 import { errText, FormDialog } from './FormDialog';
 import { PeoplePicker } from './PeoplePicker';
 import { ScopePicker, useModuleOptions } from './ScopePicker';
 import { useToast } from './Toast';
+import { DateInput } from '@/components/DateInput';
+import { AssignTemplates, dateAfter, daysFromToday } from './AssignTemplates';
 
 export const LEVELS = ['view', 'entry', 'review', 'approve', 'admin'] as const;
 export const TEAMS = ['cw', 'te', 'both', 'none'] as const;
@@ -63,6 +65,18 @@ export function AssignDialog({ open, onClose, initialPeople = [], initialMode = 
 
   return (
     <FormDialog open={open} onClose={onClose} testid="assign-dialog" wide title={t('assign.title')} submitLabel={t('assign.submit')} busy={assign.isPending} error={assign.isError ? errText(assign.error, t) : null} disabled={bad || !fresh || !fresh.done.length} onSubmit={(r) => run(r, false)}>
+      <AssignTemplates
+        current={{ role_ids: roleIds, level, team, regions: reg, modules: mods, profile, valid_days: daysFromToday(to) }}
+        onApply={(b) => {
+          if (Array.isArray(b.role_ids) && b.role_ids.length) { setRoleIds(mode === 'role' ? b.role_ids.slice(0, 1) : b.role_ids); }
+          if ((LEVELS as readonly string[]).includes(b.level)) setLevel(b.level as typeof level);
+          if ((TEAMS as readonly string[]).includes(b.team)) setTeam(b.team as typeof team);
+          setReg(b.regions === 'all' || !Array.isArray(b.regions) ? 'all' : b.regions);
+          setMods(b.modules === 'all' || !Array.isArray(b.modules) ? 'all' : b.modules);
+          setProfile(typeof b.profile === 'string' ? b.profile : '');
+          setTo(typeof b.valid_days === 'number' ? dateAfter(b.valid_days) : '');
+          setPreview(null);
+        }} />
       <div role="group" aria-label={t('assign.mode')} className="flex gap-2">
         {(['role', 'person'] as const).map((m) => (
           <button key={m} type="button" data-testid={`assign-mode-${m}`} aria-pressed={mode === m} className={`btn ${mode === m ? 'btn-accent' : ''}`} onClick={() => switchMode(m)}>{t(`assign.by_${m}`)}</button>
@@ -96,9 +110,9 @@ export function AssignDialog({ open, onClose, initialPeople = [], initialMode = 
         <label className="text-sm font-semibold">{t('assign.profile')}
           <select className="input mt-1 font-normal" data-testid="assign-profile" value={profile} onChange={(e) => setProfile(e.target.value)}><option value="">{t('assign.role_default')}</option>{(profiles.data ?? []).map((p) => <option key={p.id} value={p.id}>{(ar && p.name_ar) || p.name_en}</option>)}</select></label>
         <label className="text-sm font-semibold">{t('assign.valid_to')}
-          <input type="date" className="input mt-1 font-normal" data-testid="assign-valid-to" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+          <DateInput className="input mt-1 font-normal" data-testid="assign-valid-to" value={to} onChange={(e) => setTo(e.target.value)} /></label>
       </div>
-      <ScopePicker id="assign-regions" label={t('assign.regions')} options={(regions.data ?? []).map((r): [number, string] => [r.id, (ar && r.name_ar) || r.name_en])} value={reg} onChange={setReg} />
+      <ScopePicker id="assign-regions" label={t('assign.regions')} options={(regions.data ?? []).map((r) => regionChoice(r, ar, t))} value={reg} onChange={setReg} />
       <ScopePicker id="assign-modules" label={t('assign.modules')} options={modules} value={mods} onChange={setMods} />
       {needsProfile && <p className="text-sm text-lateInk" role="alert" data-testid="assign-profile-needed">{t('assign.profile_needed')}</p>}
       {tooMany && <p className="text-sm text-lateInk" role="alert" data-testid="assign-too-many">{t('assign.too_many_people')}</p>}

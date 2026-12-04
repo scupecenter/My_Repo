@@ -7,13 +7,13 @@ import { tripoliToday } from '@/lib/today';
  * milestones, a scenario or a cluster scales the counts, and a past date is "computed as of" unless it is one of the snapshot dates.
  */
 const REGIONS = [
-  { id: 1, name_en: 'Tripoli', name_ar: 'طرابلس', sites: 40, done: [38, 34, 30, 26, 20, 16, 12, 9, 6, 3], progress: 61.2, late: 7 },
-  { id: 2, name_en: 'Middle', name_ar: 'الوسطى', sites: 22, done: [20, 17, 14, 11, 8, 6, 4, 3, 2, 1], progress: 48.5, late: 5 },
-  { id: 3, name_en: 'WM', name_ar: 'الغربية', sites: 18, done: [17, 15, 12, 9, 7, 5, 3, 2, 1, 0], progress: 44.1, late: 3 },
-  { id: 4, name_en: 'Zawia', name_ar: 'الزاوية', sites: 20, done: [19, 16, 13, 10, 8, 6, 4, 2, 1, 1], progress: 52.8, late: 4 },
-  { id: 5, name_en: 'Benghazi', name_ar: 'بنغازي', sites: 30, done: [27, 22, 18, 14, 10, 7, 5, 3, 2, 0], progress: 39.4, late: 9 },
-  { id: 6, name_en: 'GM', name_ar: 'الجبل الأخضر', sites: 14, done: [12, 9, 7, 5, 3, 2, 1, 0, 0, 0], progress: 31.0, late: 2 },
-  { id: 7, name_en: 'Sebha', name_ar: 'سبها', sites: 16, done: [13, 10, 8, 6, 4, 2, 1, 0, 0, 0], progress: 27.6, late: 6 },
+  { id: 1, name_en: 'Region 1', name_ar: 'منطقة 1', sites: 40, done: [38, 34, 30, 26, 20, 16, 12, 9, 6, 3], progress: 61.2, late: 7 },
+  { id: 2, name_en: 'Region 2', name_ar: 'منطقة 2', sites: 22, done: [20, 17, 14, 11, 8, 6, 4, 3, 2, 1], progress: 48.5, late: 5 },
+  { id: 3, name_en: 'Region 3', name_ar: 'منطقة 3', sites: 18, done: [17, 15, 12, 9, 7, 5, 3, 2, 1, 0], progress: 44.1, late: 3 },
+  { id: 4, name_en: 'Region 4', name_ar: 'منطقة 4', sites: 20, done: [19, 16, 13, 10, 8, 6, 4, 2, 1, 1], progress: 52.8, late: 4 },
+  { id: 5, name_en: 'Region 5', name_ar: 'منطقة 5', sites: 30, done: [27, 22, 18, 14, 10, 7, 5, 3, 2, 0], progress: 39.4, late: 9 },
+  { id: 6, name_en: 'Region 6', name_ar: 'منطقة 6', sites: 14, done: [12, 9, 7, 5, 3, 2, 1, 0, 0, 0], progress: 31.0, late: 2 },
+  { id: 7, name_en: 'Region 7', name_ar: 'منطقة 7', sites: 16, done: [13, 10, 8, 6, 4, 2, 1, 0, 0, 0], progress: 27.6, late: 6 },
 ];
 const MS = [
   { code: 'MS1', en: 'Site Release', ar: 'إطلاق الموقع', stream: 'DESIGN_ACQ' }, { code: 'MS2', en: 'PRE-CW Completion', ar: 'اكتمال ما قبل الأعمال المدنية', stream: 'CW' },
@@ -141,6 +141,7 @@ export function buildDashboard(q: URLSearchParams, scope: number[] | null = null
       regions: REGIONS.filter((r) => scope === null || scope.includes(r.id)).map((r) => ({ id: r.id, name_en: r.name_en, name_ar: r.name_ar })),
       clusters: ['CL-TR-01', 'CL-TR-02', 'CL-BN-01'], scenarios: [...SCENARIOS], streams: STREAMS.map((s) => ({ code: s.code, name_en: s.name_en, name_ar: s.name_ar })),
       views: VIEWS.map((v) => ({ code: v.code, name_en: v.name_en, name_ar: v.name_ar })),
+      phases: ['Phase 1', 'Phase 2'],
     },
     headline: {
       sites_total: total, sites_cancelled: region ? 1 : 3,
@@ -157,10 +158,10 @@ export function buildDashboard(q: URLSearchParams, scope: number[] | null = null
         manual_items_planned: measuredManual.filter((c) => opts.plan?.(c.code, ref) !== undefined).length,
         partial_index: { value: 0.912, coverage_pct: 42, actual_pct: 58.3, planned_pct: 63.9 }, central_line: centralLine,
         activities: [
-          { code: 'A1', name_en: 'Survey & Engineering', name_ar: 'المسح والهندسة', weight: 12, progress_pct: 82, measured: true, items: [] },
+          { code: 'A1', name_en: 'Survey & Engineering', name_ar: 'المسح والهندسة', weight: 12, progress_pct: 82, measured: true, items: [{ code: 'A1.1', name_en: 'Site survey', name_ar: 'المسح الميداني', weight: 50, progress_pct: 90, measured: true, done: 18, applicable: 20 }, { code: 'A1.2', name_en: 'Design approval', name_ar: 'اعتماد التصميم', weight: 50, progress_pct: 74, measured: true, done: 15, applicable: 20 }] },
           { code: 'A2', name_en: 'Site Acquisition & Permits', name_ar: 'استحواذ الموقع والتصاريح', weight: 8, progress_pct: 74, measured: true, items: [] },
           { code: 'A3', name_en: 'Procurement & Supply', name_ar: 'المشتريات والتوريد', weight: 5, progress_pct: 0, measured: false, items: [] },
-          { code: 'A4', name_en: 'Civil Work & Site Readiness', name_ar: 'الأعمال المدنية وجاهزية الموقع', weight: 25, progress_pct: 58, measured: true, items: [] },
+          { code: 'A4', name_en: 'Civil Work & Site Readiness', name_ar: 'الأعمال المدنية وجاهزية الموقع', weight: 25, progress_pct: 58, measured: true, items: [{ code: 'A4.1', name_en: 'Foundation', name_ar: 'الأساسات', weight: 40, progress_pct: 70, measured: true, done: 14, applicable: 20 }, { code: 'A4.2', name_en: 'Tower erection', name_ar: 'نصب البرج', weight: 40, progress_pct: 52, measured: true, done: 10, applicable: 20 }, { code: 'A4.3', name_en: 'Shelter and fence', name_ar: 'الغرفة والسياج', weight: 20, progress_pct: 41, measured: true, done: 8, applicable: 20 }] },
           { code: 'A5', name_en: 'TE Installation', name_ar: 'تركيب TE', weight: 20, progress_pct: 36, measured: true, items: [] },
           { code: 'A6', name_en: 'Integration & On-Air', name_ar: 'التكامل والتشغيل', weight: 12, progress_pct: 29, measured: true, items: [] },
           { code: 'A7', name_en: 'Testing & Acceptance', name_ar: 'الاختبار والقبول', weight: 13, progress_pct: 14, measured: true, items: [] },

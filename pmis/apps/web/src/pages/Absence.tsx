@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAbsences, useAlerts, useCreateAbsence, useDeleteAbsence, useReassign } from '@/api/admin';
 import { useMe } from '@/api/hooks';
+import { useFixedListCodes } from '@/api/lists';
 import { useActOnBehalf } from '@/api/settings';
 import type { Absence as AbsenceT, ReassignmentAlert, UserPickerItem } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -10,8 +11,10 @@ import { PeoplePicker } from '@/components/PeoplePicker';
 import { PersonTag } from '@/components/PersonTag';
 import { useToast } from '@/components/Toast';
 import { canReassign } from '@/lib/x';
+import { DateInput } from '@/components/DateInput';
 
-const KINDS = ['annual', 'sick', 'emergency', 'other'] as const;
+// 0.15.849 (B-025): the kinds come from the fixed-code list AbsenceKind (Settings > Registers > Lists); this row is the fallback until it loads.
+const KINDS_FALLBACK = ['annual', 'sick', 'emergency', 'other'];
 export type Decision = 'reassign' | 'act_on_behalf' | 'keep';
 type Scope = 'task' | 'site' | 'person';
 
@@ -92,11 +95,12 @@ export function Absence() {
   const me = useMe(true), list = useAbsences(), create = useCreateAbsence(), del = useDeleteAbsence();
   // the reassign right is stored as overrides.reassign + administer (the server checks it per region on every write)
   const lead = canReassign(me.data);
-  const [kind, setKind] = useState<(typeof KINDS)[number]>('annual');
+  const KINDS = useFixedListCodes('AbsenceKind', KINDS_FALLBACK);
+  const [kind, setKind] = useState<string>('annual');
   const [who, setWho] = useState<UserPickerItem[]>([]);
   const [from, setFrom] = useState(''), [to, setTo] = useState(''), [note, setNote] = useState('');
   const bad = !from || !to || to < from;
-  const submit = () => create.mutate({ kind, from_date: from, to_date: to, ...(who[0] ? { user_id: who[0].id } : {}), ...(note ? { note } : {}) }, {
+  const submit = () => create.mutate({ kind: kind as AbsenceT['kind'], from_date: from, to_date: to, ...(who[0] ? { user_id: who[0].id } : {}), ...(note ? { note } : {}) }, {
     onSuccess: () => { toast(t('absence.saved')); setFrom(''); setTo(''); setNote(''); setWho([]); },
   });
   return (
@@ -110,8 +114,8 @@ export function Absence() {
               {KINDS.filter((k) => lead || k === 'annual').map((k) => <option key={k} value={k}>{t(`absence.kind_${k}`)}</option>)}</select></label>
           {lead && <div><b className="text-sm">{t('absence.person')}</b><PeoplePicker id="absence-who" single value={who} onChange={setWho} /><p className="text-xs text-mute">{t('absence.person_hint')}</p></div>}
           <div className="grid grid-cols-2 gap-3">
-            <label className="text-sm font-semibold">{t('absence.from')}<input type="date" className="input mt-1 font-normal" data-testid="absence-from" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
-            <label className="text-sm font-semibold">{t('absence.to')}<input type="date" className="input mt-1 font-normal" data-testid="absence-to" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+            <label className="text-sm font-semibold">{t('absence.from')}<DateInput className="input mt-1 font-normal" data-testid="absence-from" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+            <label className="text-sm font-semibold">{t('absence.to')}<DateInput className="input mt-1 font-normal" data-testid="absence-to" value={to} onChange={(e) => setTo(e.target.value)} /></label>
           </div>
           <label className="block text-sm font-semibold">{t('absence.note')}<input className="input mt-1 font-normal" data-testid="absence-note" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} /></label>
           {create.isError && <p role="alert" className="text-lateInk" data-testid="absence-error">{errText(create.error, t)}</p>}

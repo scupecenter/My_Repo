@@ -1,3 +1,4 @@
+import { setExtra } from "@/lib/uiExtras";
 import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { renderApp } from "@/test/utils";
@@ -215,7 +216,7 @@ describe("Site Master grid", () => {
     renderApp(<SiteMasterGrid menu={cw} rows={rows} onEditCell={onEditCell} />);
     fireEvent.doubleClick(screen.getByTestId("site-master-grid-cell-S-003-3"));
     const input = screen.getByTestId("site-master-grid-input-S-003-3") as HTMLInputElement;
-    expect(input.type).toBe("date");
+    expect(input.placeholder).toBe("YYYY-MM-DD"); // the shared date field (typed ISO), not the browser date control
     fireEvent.change(input, { target: { value: "2026-04-01" } });
     fireEvent.keyDown(input, { key: "Enter" });
     expect(onEditCell).toHaveBeenCalledWith(
@@ -247,6 +248,21 @@ describe("Site Master grid", () => {
     expect(screen.getByTestId("site-master-grid-field-C")).toBeInTheDocument();
   });
 
+  it("with the switch table_options off, the column menu has no then-sort and rows are not pinnable", () => {
+    const rows = [{ id: "a", site_code: "S-A", values: { "3": "2026-03-10", "4": "Synthetic A" } }];
+    setExtra("table_options", false);
+    try {
+      renderApp(<SiteMasterGrid menu={cw} rows={rows} />);
+      fireEvent.click(screen.getByTestId("site-master-grid-menu-C"));
+      expect(screen.getByTestId("site-master-grid-sort-asc-C")).toBeInTheDocument();
+      expect(screen.queryByTestId("site-master-grid-then-asc-C")).toBeNull();
+      expect(screen.queryByTestId("site-master-grid-then-desc-C")).toBeNull();
+      expect(screen.getByTestId("site-master-grid-row-S-A")).not.toHaveAttribute("data-pinnable");
+    } finally {
+      setExtra("table_options", true);
+    }
+  });
+
   it("selects a rectangle of cells and sums its numbers in the footer", () => {
     const rows = [
       { id: "a", site_code: "S-A", values: { "3": "1,200", "4": "Synthetic A" } },
@@ -260,6 +276,60 @@ describe("Site Master grid", () => {
     expect(cell("S-B", 3).getAttribute("data-selected")).toBe("true");
     expect(screen.getByTestId("site-master-grid-selection").textContent).toContain("2 cells selected, 2 numeric");
     expect(screen.getByTestId("site-master-grid-selection").textContent).toContain("1,500");
+  });
+
+  describe("range copy, paste and fill down (N-054)", () => {
+    const rrows = [
+      { id: "a", site_code: "S-A", values: { "3": "10", "4": "Name A" }, cells: { "3": { task_id: "t1", version: 1, editable: true, field: "actual_date" as const }, "4": { task_id: "t1", version: 1, editable: false } } },
+      { id: "b", site_code: "S-B", values: { "3": "20", "4": "Name B" }, cells: { "3": { task_id: "t2", version: 1, editable: true, field: "actual_date" as const }, "4": { task_id: "t2", version: 1, editable: false } } },
+      { id: "c", site_code: "S-C", values: { "3": "30", "4": "Name C" }, cells: { "3": { task_id: "t3", version: 1, editable: true, field: "actual_date" as const }, "4": { task_id: "t3", version: 1, editable: false } } },
+    ];
+    const cell = (site: string, ord: number) => document.querySelector(`tbody tr[data-testid="site-master-grid-row-${site}"] td[data-ord="${ord}"]`)!;
+    const clip = (text: string) => ({ clipboardData: { getData: () => text, setData: vi.fn() } });
+
+    it("copies the selected range as tab and line separated text", () => {
+      renderApp(<SiteMasterGrid menu={cw} rows={rrows} rangeEdit />);
+      fireEvent.mouseDown(cell("S-A", 3), { button: 0 });
+      fireEvent.mouseDown(cell("S-B", 4), { button: 0, shiftKey: true });
+      const data = clip("");
+      fireEvent.copy(screen.getByTestId("site-master-grid-scroll"), data);
+      expect(data.clipboardData.setData).toHaveBeenCalledWith("text/plain", "10\tName A\n20\tName B");
+    });
+
+    it("pastes a block from the top left cell, saves each editable cell and skips the read-only ones", () => {
+      const onEditCell = vi.fn();
+      renderApp(<SiteMasterGrid menu={cw} rows={rrows} rangeEdit onEditCell={onEditCell} />);
+      fireEvent.mouseDown(cell("S-A", 3), { button: 0 });
+      fireEvent.paste(screen.getByTestId("site-master-grid-scroll"), clip("1\tx\r\n2\ty\r\n"));
+      expect(onEditCell).toHaveBeenCalledTimes(2);
+      expect(onEditCell).toHaveBeenCalledWith(expect.objectContaining({ ord: 3, value: "1", target: expect.objectContaining({ task_id: "t1" }) }));
+      expect(onEditCell).toHaveBeenCalledWith(expect.objectContaining({ ord: 3, value: "2", target: expect.objectContaining({ task_id: "t2" }) }));
+      expect(screen.getByTestId("site-master-grid-range-note").textContent).toContain("2 cells saved, 2 skipped");
+    });
+
+    it("fills one pasted value into the whole range, and fills down with the button and Ctrl+D", () => {
+      const onEditCell = vi.fn();
+      renderApp(<SiteMasterGrid menu={cw} rows={rrows} rangeEdit onEditCell={onEditCell} />);
+      fireEvent.mouseDown(cell("S-A", 3), { button: 0 });
+      fireEvent.mouseDown(cell("S-C", 3), { button: 0, shiftKey: true });
+      fireEvent.paste(screen.getByTestId("site-master-grid-scroll"), clip("7"));
+      expect(onEditCell).toHaveBeenCalledTimes(3);
+      onEditCell.mockClear();
+      fireEvent.click(screen.getByTestId("site-master-grid-fill-down"));
+      expect(onEditCell.mock.calls.map((c) => [c[0].row.site_code, c[0].value])).toEqual([["S-B", "10"], ["S-C", "10"]]);
+      onEditCell.mockClear();
+      fireEvent.keyDown(screen.getByTestId("site-master-grid-scroll"), { key: "d", ctrlKey: true });
+      expect(onEditCell).toHaveBeenCalledTimes(2);
+    });
+
+    it("does nothing when the option is off", () => {
+      const onEditCell = vi.fn();
+      renderApp(<SiteMasterGrid menu={cw} rows={rrows} onEditCell={onEditCell} />);
+      fireEvent.mouseDown(cell("S-A", 3), { button: 0 });
+      fireEvent.paste(screen.getByTestId("site-master-grid-scroll"), clip("9"));
+      expect(onEditCell).not.toHaveBeenCalled();
+      expect(screen.queryByTestId("site-master-grid-fill-down")).toBeNull();
+    });
   });
 
   it("resizes a column by dragging its edge and fits it to the text on double-click", () => {

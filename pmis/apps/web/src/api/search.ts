@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from './client';
 
 /** Global search (contract 0.15.19, plan F4). Read only; the server applies visibility per group. */
-export type SearchType = 'sites' | 'registers' | 'documents' | 'meetings' | 'people' | 'contractors' | 'tasks' | 'warehouse_items';
+export type SearchType = 'sites' | 'registers' | 'documents' | 'meetings' | 'people' | 'contractors' | 'tasks' | 'warehouse_items' | 'snags' | 'risks' | 'issues' | 'invoices' | 'linked';
 
 export interface SearchHit {
   id: string;
@@ -12,12 +12,16 @@ export interface SearchHit {
   href: string;
   /** [start, end) offsets into `title` (UTF-16 code units) to highlight. */
   match_ranges: [number, number][];
+  /** Documents group: the text around the match inside the file contents; null when the file matched by name (contract 0.15.155). */
+  snippet?: string | null;
 }
 
 export interface SearchGroup {
   type: SearchType;
   total: number;
   truncated: boolean;
+  /** 0.15.865 (N-090): the items are the typo-tolerant match, not an exact one. */
+  fuzzy: boolean;
   items: SearchHit[];
 }
 
@@ -31,7 +35,7 @@ export interface SiteIdLookup {
   not_found: string[];
 }
 
-export const SEARCH_GROUP_ORDER: SearchType[] = ['sites', 'registers', 'documents', 'meetings', 'people', 'contractors', 'tasks', 'warehouse_items'];
+export const SEARCH_GROUP_ORDER: SearchType[] = ['sites', 'registers', 'documents', 'meetings', 'people', 'contractors', 'tasks', 'warehouse_items', 'snags', 'risks', 'issues', 'invoices', 'linked'];
 
 /** The global search for one text (2 to 100 characters). */
 export const useGlobalSearch = (q: string) =>

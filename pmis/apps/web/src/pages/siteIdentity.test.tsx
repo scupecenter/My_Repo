@@ -54,11 +54,27 @@ describe('Q473: Propose a change on the site page', () => {
     expect(siteProposals).toHaveLength(0);                                                   // nothing is proposed when one field is refused
     await u.type(within(form).getByTestId('site-identity-longitude'), '13.191');
     await u.click(within(form).getByTestId('site-identity-send'));
-    expect(await screen.findByText(/3 proposal\(s\) created in Change Control/)).toBeInTheDocument();
+    expect(await screen.findByText(/3 proposals created in Change Control/)).toBeInTheDocument();
     expect(siteProposals.map((p) => [p.field, p.new_value])).toEqual([['name', 'Corrected name'], ['name_ar', 'اسم مصحح'], ['coordinates', '32.887000, 13.191000']]);
     expect(siteProposals.every((p) => p.site_id === SITE && p.reason === 'spelling in the Master')).toBe(true);
     await waitFor(() => expect(screen.queryByTestId('site-identity-form')).toBeNull());
     expect(screen.getByTestId('site-title')).not.toHaveTextContent('Corrected name');          // the site keeps its approved values until L2 decides
+  });
+
+  it('proposes the address (A1b) as its own draft, and a text over 500 characters is refused next to the field', async () => {
+    await signIn('engineer');
+    const u = userEvent.setup();
+    renderApp(<SiteAt />, { route: `/sites/${SITE}` });
+    const form = await open(u);
+    const address = within(form).getByTestId('site-identity-address');
+    await u.clear(address);
+    await u.type(address, 'x');
+    await u.type(within(form).getByTestId('site-identity-reason'), 'address from the survey');
+    const long = await refused({ address: 'y'.repeat(501) });
+    expect(long.problem.errors).toEqual([{ path: '/identity/address', code: 'too_long' }]);
+    await u.click(within(form).getByTestId('site-identity-send'));
+    expect(await screen.findByText(/1 proposal created in Change Control/)).toBeInTheDocument();
+    expect(siteProposals.map((p) => [p.field, p.new_value])).toEqual([['address', 'x']]);
   });
 
   it('shows region and cluster to a System Admin only; a region change that leaves the old cluster behind is refused next to the cluster field', async () => {
@@ -79,7 +95,7 @@ describe('Q473: Propose a change on the site page', () => {
     await u.clear(cluster);
     await u.type(cluster, 'CL-BG-1');
     await u.click(within(form).getByTestId('site-identity-send'));
-    expect(await screen.findByText(/1 proposal\(s\) created/)).toBeInTheDocument();
+    expect(await screen.findByText(/1 proposal created/)).toBeInTheDocument();
     expect(siteProposals).toEqual([expect.objectContaining({ site_id: SITE, field: 'region', old_value: 'WM / CL-WM-3', new_value: 'BG / CL-BG-1' })]);
   });
 

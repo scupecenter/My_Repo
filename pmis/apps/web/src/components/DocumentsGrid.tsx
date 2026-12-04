@@ -1,9 +1,13 @@
 import { AlertTriangle, CheckCircle2, Circle, Clock, Lock, Minus, MinusCircle, PlayCircle, XCircle } from 'lucide-react';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { GRID_STATUSES, useDocsGrid, useDocsGridView, useMarkNotRequired, useSaveDocsGridView, type GridColumn, type GridRow, type GridStatus } from '@/api/docsGrid';
 import { useToast } from './Toast';
+import { pin, rowPad } from './TableKit';
+import { useTableDisplayDefaults } from '@/api/display';
+import { DateInput } from '@/components/DateInput';
 
 /** Status colour, icon and label of a grid cell: the icon carries the meaning too, so the colour is never the only cue. */
 const LOOK: Record<GridStatus, { tone: string; Icon: typeof Circle }> = {
@@ -25,6 +29,8 @@ const LOOK: Record<GridStatus, { tone: string; Icon: typeof Circle }> = {
 export function DocumentsGrid() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
+  const pad = rowPad(useTableDisplayDefaults().density); // Settings > Display density, as every other grid
+  const frozen = pin({ pinned: true }, false);
   const [paste, setPaste] = useState('');
   const [status, setStatus] = useState<GridStatus | ''>('');
   const [from, setFrom] = useState('');
@@ -68,8 +74,8 @@ export function DocumentsGrid() {
             <option value="">{t('docsGrid.all_statuses')}</option>
             {GRID_STATUSES.map((s) => <option key={s} value={s}>{label(s)}</option>)}
           </select></label>
-        <label className="text-sm">{t('docsGrid.from')}<input type="date" className="input mt-1" data-testid="docs-grid-from" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
-        <label className="text-sm">{t('docsGrid.to')}<input type="date" className="input mt-1" data-testid="docs-grid-to" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+        <label className="text-sm">{t('docsGrid.from')}<DateInput className="input mt-1" data-testid="docs-grid-from" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+        <label className="text-sm">{t('docsGrid.to')}<DateInput className="input mt-1" data-testid="docs-grid-to" value={to} onChange={(e) => setTo(e.target.value)} /></label>
       </div>
       <details className="card p-2 text-sm" data-testid="docs-grid-columns">
         <summary className="cursor-pointer">{t('docsGrid.columns')}</summary>
@@ -82,6 +88,7 @@ export function DocumentsGrid() {
           ))}
         </div>
         <div className="mt-2 flex gap-2">
+          <UnsavedGuard scope="inline" dirty={draft !== null} label={t('docsGrid.save_columns')} onSave={() => new Promise<boolean>((res) => saveView.mutate(draft ?? [], { onSuccess: () => { toast(t('docsGrid.columns_saved')); setDraft(null); res(true); }, onError: () => res(false) }))} />
           <button type="button" className="btn btn-accent" data-testid="docs-grid-save-columns" disabled={saveView.isPending || draft === null}
             onClick={() => saveView.mutate(draft ?? [], { onSuccess: () => { toast(t('docsGrid.columns_saved')); setDraft(null); } })}>{t('docsGrid.save_columns')}</button>
           <button type="button" className="btn" onClick={() => setDraft([])}>{t('docsGrid.show_all')}</button>
@@ -93,20 +100,20 @@ export function DocumentsGrid() {
           <table className="w-full border-collapse text-sm" data-testid="docs-grid-table">
             <thead className="sticky top-0 bg-card">
               <tr className="text-start text-mute">
-                <th scope="col" className="sticky start-0 bg-card p-2 text-start">{t('docsGrid.site')}</th>
-                {visible.map((c) => <th key={c.doc_code} scope="col" className="whitespace-nowrap p-2 text-start" title={c.group_label}>{name(c)}</th>)}
+                <th scope="col" className={`sticky start-0 bg-card px-2 ${pad} text-start`} style={frozen.style}>{t('docsGrid.site')}</th>
+                {visible.map((c) => <th key={c.doc_code} scope="col" className={`whitespace-nowrap px-2 ${pad} text-start`} title={c.group_label}>{name(c)}</th>)}
               </tr>
             </thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={r.site_id} className="border-t border-line" data-testid={`docs-grid-row-${r.site_code}`}>
-                  <th scope="row" className="sticky start-0 bg-card p-2 text-start font-mono">{r.site_code}{r.site_name ? <span className="ms-2 font-sans text-mute">{r.site_name}</span> : null}</th>
+                <tr key={r.site_id} data-ctx className="border-t border-line" data-testid={`docs-grid-row-${r.site_code}`}>
+                  <th scope="row" className={`sticky start-0 bg-card px-2 ${pad} text-start font-mono`} style={frozen.style}>{r.site_code}{r.site_name ? <span className="ms-2 font-sans text-mute">{r.site_name}</span> : null}</th>
                   {visible.map((c) => {
                     const cell = r.cells[c.doc_code];
-                    if (!cell) return <td key={c.doc_code} className="p-1" />;
+                    if (!cell) return <td key={c.doc_code} className={`px-1 ${pad}`} />;
                     const { tone, Icon } = LOOK[cell.status];
                     return (
-                      <td key={c.doc_code} className="p-1">
+                      <td key={c.doc_code} className={`px-1 ${pad}`}>
                         <button type="button" data-testid={`docs-grid-cell-${r.site_code}-${c.doc_code}`} data-status={cell.status}
                           onClick={() => { setOpen({ row: r, col: c }); setReason(''); }}
                           className={`chip ${tone} inline-flex items-center gap-1`} title={cell.reason ?? label(cell.status)}>

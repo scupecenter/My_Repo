@@ -1,6 +1,7 @@
 import { useState } from 'react';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
-import { useImportsSettings, useSetImportsSettings } from '@/api/settings';
+import { useImportsMatch, useImportsSettings, useImportsUploadPolicy, useSetImportsMatch, useSetImportsSettings, useTestImportsMatch, useSetImportsUploadPolicy, useSetTemplateNoticeSettings, useTemplateNoticeSettings, type ImportsUploadPolicy } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
@@ -15,6 +16,128 @@ const MAX = 500;
  * for all regions changes it, with a reason (audited). The range is 10 to 500 rows, checked here and again by the database.
  */
 export function Imports() {
+  return (
+    <div className="space-y-4">
+      <ImportsThreshold />
+      <UploadPolicy />
+      <MatchSettings />
+    </div>
+  );
+}
+
+/**
+ * Settings, Imports / Upload policy (contract 0.15.322, migration 0492, D49 part 3): what the Master import apply does with incomplete data. Enforce (default) changes
+ * nothing; Accept incomplete opens the sites of the file first (unlock right, reason, step-up, audited). Only the modes the server enforces are offered.
+ */
+function UploadPolicy() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useImportsUploadPolicy(), set = useSetImportsUploadPolicy();
+  const [draft, setDraft] = useState<ImportsUploadPolicy['policy'] | null>(null);
+  const [open, setOpen] = useState(false);
+  if (!q.data) return <QueryFallback queries={[q]} testid="upload-policy-loading" />;
+  const cur = q.data;
+  const pick = draft ?? cur.policy;
+  const dirty = pick !== cur.policy;
+  return (
+    <section className="card space-y-3 p-4" data-testid="page-upload-policy">
+      <h2 className="font-bold">{t('importsSettings.policy_title')}</h2>
+      <p className="text-sm text-mute">{t('importsSettings.policy_note')}</p>
+      <fieldset className="space-y-2" disabled={!cur.can_edit}>
+        {cur.policies.map((p) => (
+          <label key={p} className="flex items-start gap-2 text-sm">
+            <input type="radio" name="upload-policy" className="mt-1" data-testid={`upload-policy-${p}`} checked={pick === p} onChange={() => setDraft(p)} />
+            <span><span className="font-semibold">{t(`importsSettings.policy_${p}`)}</span><br /><span className="text-mute">{t(`importsSettings.policy_${p}_hint`)}</span></span>
+          </label>
+        ))}
+      </fieldset>
+      <p className="text-sm" data-testid="upload-policy-current">{t('importsSettings.policy_current', { policy: t(`importsSettings.policy_${cur.policy}`) })}</p>
+      {cur.can_edit
+        ? <button className="btn btn-accent" data-testid="upload-policy-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('importsSettings.policy_save')}</button>
+        : <p className="text-sm text-mute" data-testid="upload-policy-readonly">{t('importsSettings.readonly')}</p>}
+      {open && (
+        <FormDialog open onClose={() => setOpen(false)} testid="upload-policy-dialog" title={t('importsSettings.policy_title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
+          onSubmit={(reason) => set.mutate({ version: cur.version, policy: pick, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>
+          <p className="text-sm text-mute" data-testid="upload-policy-confirm">{t('importsSettings.policy_confirm', { from: t(`importsSettings.policy_${cur.policy}`), to: t(`importsSettings.policy_${pick}`) })}</p>
+        </FormDialog>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Settings, Imports / Matching (contract 0.15.931, migration 0931, DI-2): the score thresholds of the match engine for written names, and a box that tries names
+ * against it. The engine only labels (match, review, none); it links and changes nothing. Changing the thresholds: System Admin or a delegate of settings edit for
+ * all regions, with a reason (audited). The test box needs the same right as the import aliases.
+ */
+function MatchSettings() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useImportsMatch(), set = useSetImportsMatch(), test = useTestImportsMatch();
+  const [draft, setDraft] = useState<{ auto: string; review: string; gap: string } | null>(null);
+  const [open, setOpen] = useState(false);
+  const [kind, setKind] = useState<'site' | 'contractor' | 'user'>('site');
+  const [names, setNames] = useState('');
+  if (!q.data) return <QueryFallback queries={[q]} testid="match-loading" />;
+  const cur = q.data;
+  const v = draft ?? { auto: String(cur.auto), review: String(cur.review), gap: String(cur.gap) };
+  const num = (s: string) => (/^[0-9]+$/.test(s.trim()) ? Number(s) : NaN);
+  const a = num(v.auto), r = num(v.review), g = num(v.gap);
+  const invalid = !(a >= 50 && a <= 100) || !(r >= 10 && r <= a) || !(g >= 0 && g <= 50);
+  const dirty = draft !== null && !invalid && (a !== cur.auto || r !== cur.review || g !== cur.gap);
+  const field = (key: 'auto' | 'review' | 'gap', min: number, max: number) => (
+    <label className="text-sm" key={key}>{t(`importsSettings.match_${key}`)}
+      <input className="input mt-1 block w-24" type="number" inputMode="numeric" min={min} max={max} step={1} dir="ltr" data-testid={`match-${key}`} value={v[key]} disabled={!cur.can_edit}
+        onChange={(e) => setDraft({ ...v, [key]: e.target.value })} />
+    </label>
+  );
+  const list = names.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 50);
+  return (
+    <section className="card space-y-3 p-4" data-testid="page-match-settings">
+      <h2 className="font-bold">{t('importsSettings.match_title')}</h2>
+      <p className="text-sm text-mute">{t('importsSettings.match_note')}</p>
+      <div className="flex flex-wrap gap-3">{field('auto', 50, 100)}{field('review', 10, a >= 50 && a <= 100 ? a : 100)}{field('gap', 0, 50)}</div>
+      <p className="text-xs text-mute">{t('importsSettings.match_hint', { auto: cur.defaults.auto, review: cur.defaults.review, gap: cur.defaults.gap })}</p>
+      {invalid && <p role="alert" className="text-sm text-lateInk" data-testid="match-error">{t('importsSettings.match_range')}</p>}
+      {cur.can_edit
+        ? <button className="btn btn-accent" data-testid="match-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
+        : <p className="text-sm text-mute" data-testid="match-readonly">{t('importsSettings.readonly')}</p>}
+      {open && (
+        <FormDialog open onClose={() => setOpen(false)} testid="match-dialog" title={t('importsSettings.match_title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
+          onSubmit={(reason) => set.mutate({ version: cur.version, auto: a, review: r, gap: g, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>
+          <p className="text-sm text-mute">{t('importsSettings.match_confirm', { auto: a, review: r, gap: g })}</p>
+        </FormDialog>
+      )}
+      <div className="space-y-2 border-t border-line pt-3">
+        <h3 className="text-sm font-semibold">{t('importsSettings.match_test')}</h3>
+        <div className="flex flex-wrap items-start gap-2">
+          <select className="input" data-testid="match-kind" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
+            {(['site', 'contractor', 'user'] as const).map((k) => <option key={k} value={k}>{t(`importsSettings.match_kind_${k}`)}</option>)}
+          </select>
+          <textarea className="input min-h-20 w-72" data-testid="match-names" aria-label={t('importsSettings.match_names')} placeholder={t('importsSettings.match_names')} value={names} onChange={(e) => setNames(e.target.value)} />
+          <button className="btn" data-testid="match-run" disabled={!list.length || test.isPending} onClick={() => test.mutate({ kind, values: list })}>{t('importsSettings.match_run')}</button>
+        </div>
+        {test.isError && <p role="alert" className="text-sm text-lateInk" data-testid="match-test-error">{errText(test.error, t)}</p>}
+        {test.data && (
+          <table className="w-full text-sm" data-testid="match-results">
+            <thead className="bg-card2 text-mute"><tr>{['name', 'decision', 'best'].map((c) => <th key={c} className="p-2 text-start">{t(`importsSettings.match_col_${c}`)}</th>)}</tr></thead>
+            <tbody>
+              {test.data.results.map((x, i) => (
+                <tr key={`${i}-${x.value}`} className="border-t border-line" data-testid={`match-row-${i}`} data-decision={x.decision}>
+                  <td className="p-2">{x.value}</td>
+                  <td className="p-2">{t(`importsSettings.match_decision_${x.decision}`)}</td>
+                  <td className="p-2">{x.candidates.length ? x.candidates.map((c) => `${c.label} (${c.score}, ${t(`importsSettings.match_reason_${c.reason}`)})`).join('; ') : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function ImportsThreshold() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const q = useImportsSettings(), set = useSetImportsSettings();
@@ -50,10 +173,57 @@ export function Imports() {
       {cur.can_edit
         ? <button className="btn btn-accent" data-testid="imports-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
         : <p className="text-sm text-mute" data-testid="imports-readonly">{t('importsSettings.readonly')}</p>}
+      <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, async_rows: n, reason }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="imports-dialog" title={t('importsSettings.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) => set.mutate({ version: cur.version, async_rows: n, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>
           <p className="text-sm text-mute" data-testid="imports-confirm">{t('importsSettings.confirm', { from: cur.async_rows, to: n })}</p>
+        </FormDialog>
+      )}
+    </section>
+  );
+}
+
+/** P3 (migration 0367): the notice of a new template version. On or off, and how many days after the version is issued people are still told. Audited, with a reason. */
+export function TemplateNoticeCard() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useTemplateNoticeSettings(), set = useSetTemplateNoticeSettings();
+  const [on, setOn] = useState<boolean | null>(null);
+  const [days, setDays] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  if (!q.data) return <QueryFallback queries={[q]} testid="tplnotice-loading" />;
+  const cur = q.data;
+  const enabled = on ?? cur.enabled;
+  const text = days ?? String(cur.days);
+  const n = Number(text);
+  const invalid = !/^[0-9]+$/.test(text.trim()) || n < cur.min || n > cur.max;
+  const dirty = (on !== null || days !== null) && !invalid && (enabled !== cur.enabled || n !== cur.days);
+  return (
+    <section className="card mt-4 space-y-3 p-4" data-testid="page-tplnotice-settings">
+      <h2 className="font-bold">{t('tplNoticeSettings.title')}</h2>
+      <p className="text-sm text-mute">{t('tplNoticeSettings.note')}</p>
+      <label className="flex items-center gap-2 text-sm font-semibold">
+        <input type="checkbox" data-testid="tplnotice-enabled" checked={enabled} disabled={!cur.can_edit} onChange={(e) => setOn(e.target.checked)} />
+        {t('tplNoticeSettings.enabled')}
+      </label>
+      <div>
+        <label htmlFor="tplnotice-days" className="text-sm font-semibold">{t('tplNoticeSettings.days')}</label>
+        <div className="mt-1 flex items-center gap-2">
+          <input id="tplnotice-days" className="input w-24" type="number" min={cur.min} max={cur.max} step={1} dir="ltr" data-testid="tplnotice-days" value={text} disabled={!cur.can_edit || !enabled}
+            aria-invalid={invalid} onChange={(e) => setDays(e.target.value)} />
+          <span className="text-sm text-mute">{t('tplNoticeSettings.unit')}</span>
+        </div>
+        <p className="mt-1 text-xs text-mute">{t('tplNoticeSettings.hint', { min: cur.min, max: cur.max, def: cur.default_days })}</p>
+        {invalid && <p role="alert" className="mt-1 text-sm text-lateInk" data-testid="tplnotice-error">{t('importsSettings.range', { min: cur.min, max: cur.max })}</p>}
+      </div>
+      {cur.can_edit
+        ? <button className="btn btn-accent" data-testid="tplnotice-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
+        : <p className="text-sm text-mute" data-testid="tplnotice-readonly">{t('importsSettings.readonly')}</p>}
+      {open && (
+        <FormDialog open onClose={() => setOpen(false)} testid="tplnotice-dialog" title={t('tplNoticeSettings.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
+          onSubmit={(reason) => set.mutate({ version: cur.version, enabled, days: n, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setOn(null); setDays(null); } })}>
+          <p className="text-sm text-mute">{t('tplNoticeSettings.confirm', { state: enabled ? t('tplNoticeSettings.on') : t('tplNoticeSettings.off'), days: n })}</p>
         </FormDialog>
       )}
     </section>
