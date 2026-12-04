@@ -90,7 +90,7 @@ Code:
 - `apps/web/src/pages/settings/LinkTypesSettings.tsx`
 - `apps/web/src/pages/settings/Settings.tsx`
 - `contracts/openapi.yaml`
-- `db/sql/0922_record_links.sql`
+- `db/sql/922_record_links.sql`
 - `db/sql/2771_file_limits.sql`
 - `db/sql/2772_job_hours.sql`
 Tests:
