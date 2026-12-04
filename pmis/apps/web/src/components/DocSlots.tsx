@@ -122,7 +122,7 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
       {canUpload && !old && onReplace && (
         <label className="btn cursor-pointer px-1 py-0.5 text-xs" data-testid={`file-replace-${f.id}`} title={t('docs.replace_hint')}>
           <RefreshCw size={12} className="me-1 inline" />{t('docs.replace')}
-          <PlainFile onFile={(f, reset) => { const file = f; if (file) onReplace(file, f.file_group_id); reset(); }} disabled={busy} extra={{ className: "sr-only", accept: acceptOf(slot) || undefined, testid: `file-replace-input-${f.id}` }} />
+          <PlainFile onFile={(picked, reset) => { if (picked) onReplace(picked, f.file_group_id); reset(); }} disabled={busy} extra={{ className: "sr-only", accept: acceptOf(slot) || undefined, testid: `file-replace-input-${f.id}` }} />
         </label>
       )}
       <span className="chip bg-card2" data-testid={`file-v-${f.id}`}>v{f.version}</span>
