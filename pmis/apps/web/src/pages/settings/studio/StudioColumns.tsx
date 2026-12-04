@@ -7,6 +7,7 @@ import { useColumnDetails, useColumnAdmin, usePreviewColumnType, type ColumnAdmi
 import { SITE_MASTER_MOVABLE_MENUS } from '@/api/siteMaster';
 import { useListCatalogues } from '@/api/lists';
 import { FormDialog } from '@/components/FormDialog';
+import { LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { colCb, useColErr } from './colErr';
 import type { ColCtx, Ctx } from './studioCtx';
@@ -44,7 +45,7 @@ export function TaskColumnsCard({ c, code }: { c: Ctx; code: string }) {
       <button type="button" className="btn min-h-11" data-testid="studio-col-add" disabled={!c.canCols} title={!c.canCols ? t('studio.columns.readonly') : undefined} onClick={() => c.addColumn(code)}>
         <Plus size={14} aria-hidden />{t('studio.columns.add')}
       </button>}>
-      {q.isLoading && <p className="text-sm text-mute" data-testid="studio-col-loading">{t('studio.columns.loading')}</p>}
+      {q.isLoading && <LoadingSkeleton shape="table" rows={4} testid="studio-col-loading" />}
       {q.isError && <p role="alert" className="text-sm text-lateInk" data-testid="studio-col-error">{forbidden ? t('studio.columns.no_access') : t('errors.generic')}</p>}
       {q.data && mine.length === 0 && <div className="rounded-lg border border-dashed border-line p-4 text-center text-sm text-mute" data-testid="studio-master-empty">{t('studio.columns.empty')}</div>}
       {mine.length > 0 && (

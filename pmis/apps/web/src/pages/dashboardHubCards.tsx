@@ -38,7 +38,7 @@ export function HubCardsCard({ ops }: { ops: Ops }) {
       {tiles.length === 0 ? (
         <p className="text-mute" data-testid="dash-hub-none">{t("dash.hub.none")}</p>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 motion-stagger">
           {tiles.map((x) => (
             <li key={x.key}>
               <Link to={x.to} title={x.hint} className="block rounded border border-line p-3 hover:bg-hover" data-testid={`dash-hub-${x.key}`}>
