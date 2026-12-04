@@ -348,7 +348,8 @@ export function appModuleFor(config: AppConfig) {
     controllers: [
       CustomWidgetsController, // 0.15.594 (own line)
       CustomRegistersController,
-      WarehouseLotsController, // 1510 (own line),      FileLimitsController, // 0.15.2771 (own line)
+      WarehouseLotsController, // 1510 (own line),
+      FileLimitsController, // 0.15.2771 (own line)
       InvitationsController, PublicInvitationsController, // 0091: before UsersController, so /users/invitations is not read as /users/{user_id}
       AuthController, MeController, EmailChangeRequestsController, PhoneChangeRequestsController, UsersController, GroupsController, DepartmentsController, MessagesController,
       AnnouncementsController, MeAnnouncementsController, RegionsController, RolesController, PermissionsController, AssignmentsController,
