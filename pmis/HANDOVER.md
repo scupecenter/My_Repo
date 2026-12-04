@@ -305,3 +305,5 @@ There is no fixed list here any more. Open work is in the open pull requests and
 - 2026-12-03 (ci: API and Web job timeout 60 minutes (s13n)): CI config only: timeout-minutes raised from 45 to 60 on the API and Web jobs in .github/workflows/ci.yml (the s13n row).
 - 2026-12-04 (print baseline): one @media print block in styles/index.css gives every screen a clean Ctrl+P (docs/plans/2026-12-04-print-baseline.md).
 
+
+- 2026-12-04 (PR #2496, fix(print): windowed lists and grids print every loaded row; no migration; no contract change; no new strings): tests useVirtual.test.tsx printBaseline.test.ts ; docs docs/plans/2026-12-04-print-baseline.md ; row added in the verification pass because the PR carried no HANDOVER line of its own.
