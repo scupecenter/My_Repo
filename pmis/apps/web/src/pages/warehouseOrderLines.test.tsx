@@ -69,6 +69,6 @@ describe('Warehouse receive with a Procurement order (RULE-59)', () => {
     await u.type(screen.getByTestId('wh-rc-qty-0'), '3');
     await u.click(screen.getByRole('button', { name: 'Create receipt' }));
     await screen.findByText(/PL-WH-2026-0099/);
-    expect(posted?.procurement_order_id).toBe(ORDER);
+    expect((posted as Record<string, unknown> | null)?.procurement_order_id).toBe(ORDER);
   });
 });
