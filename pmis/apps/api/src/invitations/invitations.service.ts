@@ -33,7 +33,7 @@ const assignmentSchema = z
     permission_level: z.enum(["view", "entry", "review", "approve", "admin"]),
     team: z.enum(["cw", "te", "both", "none"]).optional(),
     all_regions: z.boolean().optional(),
-    region_ids: z.array(z.number().int().min(1).max(7)).max(7).optional(),
+    region_ids: z.array(z.number().int().min(1).max(99)).max(99).optional(),
     all_modules: z.boolean().optional(),
     module_keys: z.array(z.string().min(1).max(100)).max(100).optional(),
     profile_ids: z.array(z.guid()).max(50).optional(),
