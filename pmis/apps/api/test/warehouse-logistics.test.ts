@@ -69,4 +69,25 @@ describe("Supplier returns (RMA)", () => {
     const stock = await db.query("SELECT count(*)::int AS n FROM wh_movements WHERE created_at > now() - interval '1 minute' AND kind = 'quarantine_exit'");
     expect(stock.rows[0].n).toBe(0);
   });
+
+  it("links a supplier party (migration 1517): the text is filled from its name, an unknown or inactive party is refused", async () => {
+    const sup = (await db.query(`INSERT INTO external_parties (name, type) VALUES ('RMA Supplier ' || gen_random_uuid()::text, 'supplier') RETURNING id::text AS id, name`)).rows[0];
+    const other = (await db.query(`INSERT INTO external_parties (name, type) VALUES ('RMA Other ' || gen_random_uuid()::text, 'other') RETURNING id::text AS id`)).rows[0];
+    const bad = await admin.api.call("post", "/warehouse/rma", { item_id: itemId, qty: 1, supplier_party_id: other.id, reason: "Faulty" });
+    expect(bad.status).toBe(422);
+    const none = await admin.api.call("post", "/warehouse/rma", { item_id: itemId, qty: 1, reason: "Faulty" });
+    expect(none.status).toBe(422);
+    const made = await admin.api.call("post", "/warehouse/rma", { item_id: itemId, qty: 1, supplier_party_id: sup.id, reason: "Faulty on arrival" });
+    expect(made.status).toBe(201);
+    expect(made.body.supplier).toBe(sup.name);
+    expect(made.body.supplier_party_id).toBe(sup.id);
+    const list = await viewer.api.call("get", "/warehouse/rma");
+    expect(list.body.items.find((x: { id: string }) => x.id === made.body.id).supplier_party_id).toBe(sup.id);
+    const picker = await viewer.api.call("get", "/warehouse/rma/suppliers");
+    expect(picker.body.items.some((x: { id: string }) => x.id === sup.id)).toBe(true);
+    expect(picker.body.items.some((x: { id: string }) => x.id === other.id)).toBe(false);
+    const pre = await viewer.api.call("get", `/warehouse/rma/prefill?item_id=${itemId}`);
+    expect(pre.status).toBe(200);
+    expect(pre.body.supplier_party_id).toBe(sup.id);
+  });
 });
