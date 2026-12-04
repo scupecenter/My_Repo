@@ -1,3 +1,4 @@
+import { ChooserSelect } from '@/components/ui';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EMPTY_FILTER, VIAS, type LogFilter } from '@/api/logs';
@@ -47,15 +48,15 @@ export function LogFilters({ kind, f, set }: { kind: 'audit' | 'field'; f: LogFi
         </div>
         <L k="logs.f_from"><DateInput className="input" data-testid="f-from" value={f.from} onChange={(e) => up({ from: e.target.value })} /></L>
         <L k="logs.f_to"><DateInput className="input" data-testid="f-to" value={f.to} onChange={(e) => up({ to: e.target.value })} /></L>
-        <L k="logs.f_via"><select className="input" data-testid="f-via" value={f.via} onChange={(e) => up({ via: e.target.value })}><option value="">{t('common.all')}</option>{VIAS.map((v) => <option key={v} value={v}>{t(`logs.via_${v}`)}</option>)}</select></L>
+        <L k="logs.f_via"><ChooserSelect testid="f-via" label={t('logs.f_via')} value={f.via} options={[{ value: '', label: t('common.all') }, ...VIAS.map((v) => ({ value: v, label: t(`logs.via_${v}`) }))]} onChange={(v) => up({ via: v })} /></L>
         <button type="button" className="btn" data-testid="f-more" aria-expanded={open} onClick={() => setOpen(!open)}>{t(open ? 'logs.f_less' : 'logs.f_more')}</button>
       </div>
       {open && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="f-advanced">
           <L k="logs.f_who"><PeoplePicker id="f-who" single value={f.actor ? [f.actor] : []} onChange={(v) => up({ actor: v[0] ?? null })} /></L>
           <L k="logs.f_site"><SitePicker value={f.site} onChange={(s) => up({ site: s ? { id: s.id, code: s.code } : null })} /></L>
-          <L k="logs.f_region"><select className="input" data-testid="f-region" value={f.region} onChange={(e) => up({ region: e.target.value })}><option value="">{t('common.all')}</option>{regions.map((r) => <option key={r.id} value={r.id}>{regionName(r)}</option>)}</select></L>
-          <L k="logs.f_entity"><select className="input" data-testid="f-entity" value={f.entity_type} onChange={(e) => up({ entity_type: e.target.value })}><option value="">{t('common.all')}</option>{ENTITY_TYPES.map((x) => <option key={x} value={x}>{x}</option>)}</select></L>
+          <L k="logs.f_region"><ChooserSelect testid="f-region" label={t('logs.f_region')} value={f.region} options={[{ value: '', label: t('common.all') }, ...regions.map((r) => ({ value: String(r.id), label: regionName(r) }))]} onChange={(v) => up({ region: v })} /></L>
+          <L k="logs.f_entity"><ChooserSelect testid="f-entity" label={t('logs.f_entity')} value={f.entity_type} options={[{ value: '', label: t('common.all') }, ...ENTITY_TYPES.map((x) => ({ value: x, label: x }))]} onChange={(v) => up({ entity_type: v })} /></L>
           <L k="logs.f_entity_id"><input className="input mono" dir="ltr" data-testid="f-entity-id" value={f.entity_id} onChange={(e) => up({ entity_id: e.target.value })} /></L>
           {kind === 'audit' && <L k="logs.f_action"><input className="input" dir="ltr" list="log-actions" data-testid="f-action" value={f.action} onChange={(e) => up({ action: e.target.value })} /><datalist id="log-actions">{ACTIONS.map((a) => <option key={a} value={a} />)}</datalist></L>}
           <L k="logs.f_ip"><input className="input mono" dir="ltr" data-testid="f-ip" placeholder="10.20.1." value={f.ip} onChange={(e) => up({ ip: e.target.value })} /></L>

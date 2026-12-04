@@ -169,9 +169,7 @@ function RaiseForm({ siteId, onDone }: { siteId: string; onDone: () => void }) {
     }}>
       <div className="grid gap-2 sm:grid-cols-4">
         <label className="text-sm">{t('snags.type')}
-          <select className="input mt-1" data-testid="snag-raise-type" value={tid} onChange={(e) => setTypeId(e.target.value)}>
-            {(types.data ?? []).map((x) => <option key={x.id} value={x.id}>{(i18n.language === 'ar' && x.name_ar) || x.name_en}</option>)}
-          </select>
+          <div className="mt-1"><ChooserSelect testid="snag-raise-type" label={t('snags.type')} value={tid} options={(types.data ?? []).map((x) => ({ value: String(x.id), label: (i18n.language === 'ar' && x.name_ar) || x.name_en }))} onChange={setTypeId} /></div>
         </label>
         <label className="text-sm">{t('snags.scope')}
           <select className="input mt-1" data-testid="snag-raise-scope" value={scope} onChange={(e) => setScope(e.target.value as 'CW' | 'TE')}>

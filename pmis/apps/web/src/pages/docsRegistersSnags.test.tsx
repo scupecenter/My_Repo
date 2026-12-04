@@ -90,7 +90,8 @@ describe('Q132: QC snag photos', () => {
     const u = userEvent.setup({ applyAccept: false });
     renderApp(<SiteAt />, { route: `/sites/${SITE}?tab=snags` });
     await u.click(await screen.findByTestId('snag-raise'));
-    await u.selectOptions(await screen.findByTestId('snag-raise-type'), await screen.findByRole('option', { name: 'Concrete crack' }));
+    await screen.findByTestId('snag-raise-type');
+    await pickChoiceByName('snag-raise-type', 'Concrete crack');
     await u.type(screen.getByTestId('snag-raise-title'), 'Crack at plinth');
     // a snag needs a severity (Q233, contract 0.12.4)
     expect(screen.getByTestId('snag-raise-send')).toBeDisabled();
