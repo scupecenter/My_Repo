@@ -132,6 +132,48 @@ describe('Settings, alert rules', () => {
     expect(screen.getByTestId('ar-field-code')).toBeInTheDocument();
   });
 
+  it('offers the empty-link reminder with the same register, field and minimum rows form', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    page();
+    await u.click(await screen.findByTestId('ar-new'));
+    await u.selectOptions(screen.getByTestId('ar-kind'), 'link_empty');
+    expect(screen.getByTestId('ar-min-rows')).toHaveValue(1);
+    await u.selectOptions(screen.getByTestId('ar-register'), 'issues');
+    expect(screen.getByTestId('ar-field-code')).toBeInTheDocument();
+  });
+
+  it('offers the consistency alert kind with the same register, field and minimum rows', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    page();
+    await u.click(await screen.findByTestId('ar-new'));
+    await u.selectOptions(screen.getByTestId('ar-kind'), 'link_conflict');
+    expect(screen.getByTestId('ar-min-rows')).toHaveValue(1);
+    await u.selectOptions(screen.getByTestId('ar-register'), 'issues');
+    expect(screen.getByTestId('ar-field-code')).toBeInTheDocument();
+  });
+
+  it('offers the DLP ending kind with its days and the failed result kind with its register, field and values', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    page();
+    await u.click(await screen.findByTestId('ar-new'));
+    await u.selectOptions(screen.getByTestId('ar-kind'), 'dlp_ending');
+    expect(screen.getByTestId('ar-days')).toHaveValue(30);
+    await u.selectOptions(screen.getByTestId('ar-kind'), 'result_failed');
+    await u.selectOptions(screen.getByTestId('ar-register'), 'issues');
+    expect(screen.getByTestId('ar-fail-values')).toBeInTheDocument();
+    expect(screen.getByTestId('ar-snag-field')).toBeInTheDocument();
+    // automatic snag: off by default, its fields appear only when switched on, and the type and severity are then required
+    expect(screen.getByTestId('ar-auto-snag')).not.toBeChecked();
+    expect(screen.queryByTestId('ar-as-type')).toBeNull();
+    await u.click(screen.getByTestId('ar-auto-snag'));
+    expect(screen.getByTestId('ar-as-type')).toBeInTheDocument();
+    expect(screen.getByTestId('ar-as-severity')).toBeInTheDocument();
+    expect(screen.getByTestId('ar-auto-snag-note')).toBeInTheDocument();
+  });
+
   it('offers the three anomaly kinds with their own params and sends them', async () => {
     const u = userEvent.setup();
     await signIn('pm');
@@ -157,5 +199,16 @@ describe('Settings, alert rules', () => {
     await u.clear(screen.getByTestId('ar-factor'));
     await u.type(screen.getByTestId('ar-factor'), '2');
     expect(screen.getByTestId('ar-save')).toBeEnabled();
+  });
+
+  it('offers the SLA breach kind with a party type, the minimum days late and the minimum late snags', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    page();
+    await u.click(await screen.findByTestId('ar-new'));
+    await u.selectOptions(screen.getByTestId('ar-kind'), 'sla_breach');
+    expect(screen.getByTestId('ar-min-late-days')).toHaveValue(1);
+    expect(screen.getByTestId('ar-min-snags')).toHaveValue(1);
+    expect(screen.getByTestId('ar-party-type')).toHaveValue('');
   });
 });

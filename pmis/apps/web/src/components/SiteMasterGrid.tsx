@@ -1,8 +1,9 @@
 import { EvidenceDot, type EvidenceDotData } from "./EvidenceDot";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState, type ClipboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { SiteMasterMenuItem } from "@/api/siteMaster";
 import { DateInput } from "@/components/DateInput";
+import { parseTsv, toTsv } from "@/lib/rangeClip";
 import { useExtra } from "@/lib/uiExtras";
 import { applySort, compareRows, removeSort, sortRank, type SortKey } from "@/lib/multiSort";
 
@@ -105,6 +106,7 @@ export function SiteMasterGrid({
   onEditCell,
   onSelectRows,
   onOpenCell,
+  rangeEdit = false,
 }: {
   menu: SiteMasterMenuItem;
   rows: SiteMasterGridRow[];
@@ -119,6 +121,8 @@ export function SiteMasterGrid({
   onSelectRows?: (rows: SiteMasterGridRow[]) => void;
   /** A click on one Master cell (not #): the page shows the cell's source (0.15.35, P1 Master). */
   onOpenCell?: (row: SiteMasterGridRow, ord: number) => void;
+  /** N-054 (Display option `rangeedit`): copy a range, paste text from Excel into it, fill down. Every pasted cell goes through onEditCell, the one-cell save with its validation. */
+  rangeEdit?: boolean;
 }) {
   const { i18n, t } = useTranslation();
   const ar = i18n.language === "ar";
@@ -658,6 +662,61 @@ export function SiteMasterGrid({
       }
     }
   }
+  // N-054: copy, paste and fill-down of the selected range. A pasted or filled cell goes through onEditCell (the one-cell save and its validation); a
+  // cell that is not editable is skipped and counted, never written.
+  const [rangeNote, setRangeNote] = useState<{ done: number; skipped: number } | null>(null);
+  const cellText = (r: number, c: number): string => {
+    const item = shown[r], ord = visibleOrds[c];
+    return item && ord !== undefined ? (value(ord, item.index, item.row) ?? "") : "";
+  };
+  const writeCell = (r: number, c: number, text: string): boolean => {
+    const item = shown[r], ord = visibleOrds[c];
+    if (!item || ord === undefined) return false;
+    const target = item.row.cells?.[String(ord)];
+    if (!target?.editable || !onEditCell) return false;
+    if (text !== (value(ord, item.index, item.row) ?? "")) onEditCell({ row: item.row, ord, target, value: text });
+    return true;
+  };
+  const copyRange = (e: ClipboardEvent<HTMLElement>) => {
+    if (!rangeEdit || !rect || editing) return;
+    const out: string[][] = [];
+    for (let r = rect.r0; r <= rect.r1; r++) {
+      const line: string[] = [];
+      for (let c = rect.c0; c <= rect.c1; c++) line.push(cellText(r, c));
+      out.push(line);
+    }
+    e.clipboardData.setData("text/plain", toTsv(out));
+    e.preventDefault();
+  };
+  const pasteRange = (e: ClipboardEvent<HTMLElement>) => {
+    if (!rangeEdit || !rect || editing) return;
+    const grid = parseTsv(e.clipboardData.getData("text/plain"));
+    if (grid.length === 0) return;
+    e.preventDefault();
+    let done = 0, skipped = 0;
+    const single = grid.length === 1 && grid[0]!.length === 1;
+    // one value pasted on a range fills the whole range; a block goes from the top left cell of the range
+    const rows = single ? rect.r1 - rect.r0 + 1 : grid.length;
+    const cols = single ? rect.c1 - rect.c0 + 1 : Math.max(...grid.map((g) => g.length));
+    for (let i = 0; i < rows; i++)
+      for (let j = 0; j < cols; j++) {
+        const r = rect.r0 + i, c = rect.c0 + j;
+        if (r >= shown.length || c >= visibleOrds.length) continue;
+        const text = single ? grid[0]![0]! : (grid[i]?.[j] ?? "");
+        if (writeCell(r, c, text)) done++; else skipped++;
+      }
+    setRangeNote({ done, skipped });
+    if (!single) setSel({ a: { r: rect.r0, c: rect.c0 }, b: { r: Math.min(shown.length - 1, rect.r0 + rows - 1), c: Math.min(visibleOrds.length - 1, rect.c0 + cols - 1) } });
+  };
+  const fillDown = () => {
+    if (!rangeEdit || !rect || rect.r1 === rect.r0) return;
+    let done = 0, skipped = 0;
+    for (let c = rect.c0; c <= rect.c1; c++) {
+      const top = cellText(rect.r0, c);
+      for (let r = rect.r0 + 1; r <= rect.r1; r++) { if (writeCell(r, c, top)) done++; else skipped++; }
+    }
+    setRangeNote({ done, skipped });
+  };
   const hiddenCount = hidden.length;
   // Report the rows of the selection to the toolbar; keyed by the rectangle and the view, so it runs on change only.
   const selKey = rect ? `${rect.r0}:${rect.r1}:${rect.c0}:${rect.c1}` : "";
@@ -685,7 +744,21 @@ export function SiteMasterGrid({
           </button>
         </div>
       ) : null}
-      <div className="overflow-auto" style={{ maxHeight: 560 }}>
+      <div
+        className="overflow-auto"
+        style={{ maxHeight: 560 }}
+        tabIndex={rangeEdit ? 0 : undefined}
+        data-range-edit={rangeEdit ? "true" : undefined}
+        data-testid={`${testid}-scroll`}
+        onCopy={copyRange}
+        onPaste={pasteRange}
+        onKeyDown={(e) => {
+          if (rangeEdit && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d" && !editing) {
+            e.preventDefault();
+            fillDown();
+          }
+        }}
+      >
         <table
           className="w-max border-separate border-spacing-0 text-xs"
           role="table"
@@ -832,6 +905,23 @@ export function SiteMasterGrid({
                       maximumFractionDigits: 2,
                     }),
                   })}
+                  {rangeEdit && rect.r1 > rect.r0 ? (
+                    <button
+                      type="button"
+                      className="btn ms-3 px-2 py-0 text-xs"
+                      data-testid={`${testid}-fill-down`}
+                      title={t("siteMaster.fill_down_tip")}
+                      aria-label={t("siteMaster.fill_down")}
+                      onClick={fillDown}
+                    >
+                      {t("siteMaster.fill_down")}
+                    </button>
+                  ) : null}
+                  {rangeNote ? (
+                    <span className="ms-3 text-mute" role="status" data-testid={`${testid}-range-note`}>
+                      {t("siteMaster.range_done", { done: rangeNote.done, skipped: rangeNote.skipped })}
+                    </span>
+                  ) : null}
                 </td>
               </tr>
             ) : null}
