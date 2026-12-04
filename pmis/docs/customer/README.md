@@ -54,3 +54,4 @@
 | [dash_keyboard.md](dash_keyboard.md) | Keyboard and still dashboard |
 | [dash_print.md](dash_print.md) | Print and export of the dashboard |
 | [dash_screen.md](dash_screen.md) | Dashboard screen settings, preview and reset |
+| [phone-layout.md](phone-layout.md) | Bottom tab bar, pull to refresh and one-hand shortcuts on a phone |
