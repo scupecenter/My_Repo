@@ -225,7 +225,7 @@ table th[data-col='rowno'],table td[data-col='rowno']{min-width:0}
 .overflow-x-auto>table,.overflow-auto>table{min-width:100%}
 
 /* ResponsiveTable on a narrow screen: rows become cards, the header row is hidden, each cell shows its column name above its value. */
-@media (max-width: 767px) {
+@media screen and (max-width: 767px) {
   table.tbl-cards, table.tbl-cards tbody { display: block; width: 100%; min-width: 0 !important; }
   table.tbl-cards thead { display: none; }
   table.tbl-cards tr { display: block; border-bottom: 1px solid var(--line, #e5e7eb); padding: 0.5rem 0; }
@@ -233,7 +233,7 @@ table th[data-col='rowno'],table td[data-col='rowno']{min-width:0}
   table.tbl-cards td[data-label]::before { content: attr(data-label); display: block; font-size: 0.7rem; color: var(--mute, #6b7280); }
 }
 /* The Settings Save bar clears the mobile tab bar only when that bar is on */
-@media (max-width: 767px) {
+@media screen and (max-width: 767px) {
   :root[data-tabbar] .settings-bar-sticky { bottom: calc(4rem + env(safe-area-inset-bottom)); z-index: 30; }
 }
 
