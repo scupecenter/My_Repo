@@ -30,6 +30,7 @@ export class UserStateService {
 
   /** GET /me/state: every key of the caller. */
   async list(_auth: AuthContext) {
+    void _auth; // kept for a uniform service signature
     return { items: await this.run<Record<string, UserStateEntry>>(Prisma.sql`SELECT user_state_list() AS r`) };
   }
 
