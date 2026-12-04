@@ -1,9 +1,14 @@
-# Approval Limits by Amount register (GR-7c, migration 3820)
+# Approval limits by amount (GR-7c)
 
-The limit rows and the switch. The switch is the setting approval_limits.enabled and is false in the seed. Nothing reads the rows yet, so turning it on changes no behaviour until the enforcement follow-up is approved and built.
+Off by default. Switch it on in Settings > Registers > Approval Limits (a reason is recorded in the audit).
 
-- Key and module: `approval_limits`. Two approval levels, several records per site. Template: `TPL-APPROVAL-LIMITS`.
-- Lists are editable in Settings > Dropdown lists. Register links are declared in Settings > Register links (switched off for enforcement until the orphan check).
-- Permissions: the Matrix row is empty in the seed; no grant is seeded.
-- Data reset: one part (`approval_limits`) in `data_reset_parts()`.
-- Rollout: Applies to: a new global register holding the limit rows (scope, from amount, approver role, note), editable like every register, plus the setting approval_limits with enabled = false. NOT applied: enforcement. Checking a limit when a purchase order or an advance is approved changes the approval (permission) logic, which this build does not touch; it waits for a decision of the project owner (decGR7c: OFF by default, complete settings, links and relations working once enabled). Named follow-up: the enforcement hook plus the Settings switch screen.
+## Rules (decided 2026-12-04)
+- Scopes: the Approval Limits register rows (`limit_scope` PO, WO, Advance or Invoice, `amount_from`, `amount_to`, `approver_role` or `approver_user`).
+- Where: every approval at an approve level (single, batch and historical paths). The check is the trigger `approval_limit_guard` on `register_level_actors` (migration 3825).
+- Amount (LYD only): Advance = `requested_amount`; Invoice = `amount`; PO / WO = `po_wo_amount` of a procurement record when it has one. The Procurement register has no amount field today, so a PO / WO without one is not limited.
+- A row applies when the scope matches and `amount_from` <= amount <= `amount_to` (empty = no upper end). If one or more rows apply, the approver must be named by one of them (the person, or a role code or English name the person holds now). If no row applies, nothing is refused.
+- Delegation: a person acting under a delegation is judged by the delegator's limit.
+- Refusal: 409 `approval_limit_exceeded`. The record stays where it is and waits; nothing is escalated automatically.
+
+## Rollback
+Set the switch off. The trigger then returns at once. No data is changed by the check.

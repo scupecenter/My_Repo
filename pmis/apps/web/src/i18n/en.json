@@ -2911,6 +2911,7 @@
     "in_house_no_contractor": "In-house work names the internal team, not a contractor.",
     "outsourced_no_internal_team": "Outsourced work takes its contractor from the Procurement order.",
     "execution_mode_required": "Choose the execution mode (Outsourced or In-House) first.",
+    "approval_limit_exceeded": "This amount is above your approval limit. The record waits for an approver named in the Approval Limits register.",
     "batch_processing": "This batch is being processed. Wait until it ends, then try again.",
     "upload_processing": "This file is already being checked. Wait until it ends, then open its batches."
   },

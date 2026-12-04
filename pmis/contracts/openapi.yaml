@@ -8,6 +8,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.3825 (2026-12-04): GR-7c part (b), the refusal in the approve path (migration 3825, mirror `db/sql/3825_approval_limits_enforcement.sql`). With the setting `approval_limits.enabled` on, an approval at an approve level answers 409 `approval_limit_exceeded` when a limit row of the Approval Limits register covers the record's amount and the approver (or the delegator of the delegation the approver acts under) is not named by that row. Off by default. No new path, no grant change.
     - 0.15.3824 (2026-12-04): GR-7c part (a), the approval limits switch screen (migration 3824, mirror `db/sql/3824_approval_limits_switch.sql`). Additive. `GET`/`PUT /settings/approval-limits` for the setting `approval_limits` (`enabled`, default false; `admin.settings`, reason, If-Match, audit `approval_limits_update`). No table, no grant, no permission change.
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
@@ -27120,6 +27121,7 @@ components:
         - list_not_configured
         - list_parent_mismatch
         - email_not_verified
+        - approval_limit_exceeded
         - batch_processing
         - vehicle_already_reserved
         - procurement_pending
