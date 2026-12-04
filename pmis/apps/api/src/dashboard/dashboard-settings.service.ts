@@ -175,14 +175,14 @@ export class DashboardSettingsService {
     };
   }
 
-  /** GET /settings/dashboard/index-texts (0.15.1054) */
+  /** GET /settings/dashboard/index-texts (0.15.3818) */
   async getIndexTexts(auth: AuthContext) {
     await this.access.requireModuleView(auth, "dashboard");
     const r = await this.db.tx.$queryRaw<{ j: IndexTextsJson }[]>`SELECT dash_index_texts_json() AS j`;
     return this.textsDto(r[0]!.j);
   }
 
-  /** PUT /settings/dashboard/index-texts (0.15.1054) */
+  /** PUT /settings/dashboard/index-texts (0.15.3818) */
   async putIndexTexts(_auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");
     const version = parseIfMatch(ifMatch);
