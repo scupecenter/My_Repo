@@ -1,3 +1,4 @@
+import { PlainInput } from '@/components/fieldTypeLibrary';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApplyLegacy, useLegacyProposal } from '@/api/lists';
@@ -52,15 +53,15 @@ export function LegacyConversion({ record, canEdit }: { record: RegisterRecord; 
             <div className="space-y-3 text-sm" data-testid="reg-legacy-proposal">
               <p className="text-mute">{t('legacy.review')}</p>
               <fieldset><legend className="font-semibold">{t('legacy.attendees')}</legend>
-                {p.attendees.map((a) => <label key={a.user_id} className="flex gap-2"><input type="checkbox" data-testid={`reg-legacy-a-${a.user_id}`} checked={!drop.has(`a:${a.user_id}`)} onChange={() => flip(`a:${a.user_id}`)} />{a.display_name} <span className="mono text-mute">{a.employee_id}</span> <span className="text-mute">← {a.text}</span></label>)}
+                {p.attendees.map((a) => <label key={a.user_id} className="flex gap-2"><PlainInput type="yes_no" code={`a_${a.user_id}`} value={!drop.has(`a:${a.user_id}`) ? 'true' : ''} onChange={() => flip(`a:${a.user_id}`)} extra={{ testid: `reg-legacy-a-${a.user_id}` }} />{a.display_name} <span className="mono text-mute">{a.employee_id}</span> <span className="text-mute">← {a.text}</span></label>)}
                 {p.unmatched.attendees.length > 0 && <p className="text-lateInk" data-testid="reg-legacy-unmatched-a">{t('legacy.unmatched', { list: p.unmatched.attendees.join(', ') })}</p>}
               </fieldset>
               <fieldset><legend className="font-semibold">{t('legacy.sites')}</legend>
-                {p.sites.map((s) => <label key={s.site_id} className="flex gap-2"><input type="checkbox" checked={!drop.has(`s:${s.site_id}`)} onChange={() => flip(`s:${s.site_id}`)} /><b className="mono">{s.site_code}</b></label>)}
+                {p.sites.map((s) => <label key={s.site_id} className="flex gap-2"><PlainInput type="yes_no" code={`s_${s.site_id}`} value={!drop.has(`s:${s.site_id}`) ? 'true' : ''} onChange={() => flip(`s:${s.site_id}`)} /><b className="mono">{s.site_code}</b></label>)}
                 {p.unmatched.sites.length > 0 && <p className="text-lateInk" data-testid="reg-legacy-unmatched-s">{t('legacy.unmatched', { list: p.unmatched.sites.join(', ') })}</p>}
               </fieldset>
               <fieldset><legend className="font-semibold">{t('legacy.actions')}</legend>
-                {p.action_items.map((x, i) => <label key={x.description} className="flex gap-2"><input type="checkbox" data-testid={`reg-legacy-x-${i}`} checked={!drop.has(`x:${i}`)} onChange={() => flip(`x:${i}`)} />{x.description}</label>)}
+                {p.action_items.map((x, i) => <label key={x.description} className="flex gap-2"><PlainInput type="yes_no" code={`x_${i}`} value={!drop.has(`x:${i}`) ? 'true' : ''} onChange={() => flip(`x:${i}`)} extra={{ testid: `reg-legacy-x-${i}` }} />{x.description}</label>)}
                 {p.action_items.length > 0 && (
                   <div className="mt-2 grid grid-cols-2 gap-2">
                     <div><span className="text-mute">{t('legacy.owner')}</span><CellUser id="reg-legacy-owner" value={owner} onChange={(v) => setOwner(v as string | null)} /></div>
