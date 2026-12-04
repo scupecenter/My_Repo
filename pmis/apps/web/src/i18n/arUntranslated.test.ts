@@ -13,6 +13,7 @@ const KEPT = new Set([
   'alertsOverview.sla.title', 'partyTypeMap.types.hlc', // SLA and HLC, acronyms kept as written like grid.sla and dash.delay.type.hlc
   'dash.format.csv', 'mi.col_hash', 'outbound.kind_webhook', // file format, hash name, webhook
   'dash.ops.ptw_check.jsa_tra', 'dash.ops.ptw_check.loto', // safety acronyms
+  'weatherSettings.p_open_meteo', 'weatherSettings.p_met_no', // weather provider names, kept as written
 ]);
 function get(o: unknown, key: string): unknown {
   return key.split('.').reduce<unknown>((a, k) => (typeof a === 'object' && a !== null ? (a as Record<string, unknown>)[k] : undefined), o);
