@@ -56,7 +56,7 @@ const profileBody = (p: MockProfile) => ({
 });
 
 /** Scheduled Master exports (contract 0.15.99): demo rows. */
-type MockSchedule = { id: string; name: string; cadence: string; weekday?: number; day_of_month?: number; spec: { parts?: string[] }; enabled: boolean; mail?: boolean; unattended?: boolean; created_at: string; last_started_at: string | null; last_job_id: string | null; last_error: string | null; next_due_at: string; due: boolean };
+type MockSchedule = { id: string; name: string; cadence: string; weekday?: number; day_of_month?: number; spec: { parts?: string[]; pack?: 'weekly'; format?: 'xlsx' | 'pdf' }; enabled: boolean; mail?: boolean; unattended?: boolean; created_at: string; last_started_at: string | null; last_job_id: string | null; last_error: string | null; next_due_at: string; due: boolean };
 /** The switch for unattended scheduled exports (contract 0.15.584), default OFF. */
 const UNATTENDED = { enabled: false, version: 1 };
 const SCHEDULES: MockSchedule[] = [{ id: '00000000-0000-4000-8000-0000000000b1', name: 'Weekly Master', cadence: 'weekly', weekday: 1, spec: {}, enabled: true, created_at: '2026-11-20T08:00:00.000Z', last_started_at: null, last_job_id: null, last_error: null, next_due_at: '2026-11-30T22:00:00.000Z', due: true }];
@@ -83,6 +83,18 @@ export const adminHandlers = [
     const u = userBy(params.id as string);
     return u ? HttpResponse.json(detail(u), tag(u.version)) : problem(404, 'not_found', 'User not found');
   }),
+  http.get(`${B}/access-requests/texts`, () => HttpResponse.json({ title: '', body: '', granted: '', declined: '', version: 0 })),
+  http.put(`${B}/access-requests/texts`, () => HttpResponse.json({ title: 'T', body: '', granted: '', declined: '', version: 1 })),
+  http.post(`${B}/access-requests`, () => HttpResponse.json({ id: uid('9301') }, { status: 201 })),
+  http.get(`${B}/access-requests`, () => HttpResponse.json({ items: [{ id: uid('9301'), user_id: uid('9201'), user_name: 'Sara', area: '/reports/finance', module_key: 'reports', note: null, status: 'open', created_at: '2026-03-01T08:00:00Z', decided_at: null, decision_reason: null, profile_id: null }] })),
+  http.post(`${B}/access-requests/:id/decision`, () => new HttpResponse(null, { status: 204 })),
+  http.get(`${B}/users/:id/effective-access`, ({ params }) => {
+    const g = needAdmin(); if (g) return g;
+    const u = userBy(params.id as string);
+    if (!u) return problem(404, 'not_found', 'User not found');
+    return HttpResponse.json({ user_id: params.id as string, effective: { grants: [{ module_key: 'sites', action: 'view', region_ids: 'all' }, { module_key: 'sites', action: 'edit', region_ids: [1] }], nav: ['sites'] }, assignments: detail(u).assignments ?? [] });
+  }),
+  http.get(`${B}/permissions/unopenable-modules`, () => HttpResponse.json({ items: [{ module_key: 'invoices', name_en: 'Invoices', suggested_profile: null }] })),
   http.patch(`${B}/users/:id`, async ({ params, request }) => {
     const g = needAdmin(); if (g) return g;
     if (!stepUpValid()) return stepUp();
@@ -646,7 +658,7 @@ const PARTS = ([
   ['as_built', 'As-Built', 'كما بُني', 'As-Built'], ['meetings', 'Meetings', 'الاجتماعات', 'Meetings'], ['contractors', 'Contractors', 'المقاولون', 'Contractors'],
   ['rf_design', 'RF & Design', 'التصميم الراديوي', 'RF & Design'], ['acquisition', 'Acquisition', 'الاستحواذ', 'Acquisition'], ['dismantle', 'Dismantle', 'الإزالة', 'Master'],
   ['car_dispatcher', 'Car Dispatcher', 'حجز وتوزيع السيارات', 'Car Dispatcher'], ['financial_advances', 'Financial Advances', 'السلف المالية', 'Financial Advances'], ['incidents', 'Incidents', 'الحوادث', 'Incidents'],
-  ['lessons_learned', 'Lessons Learned', 'الدروس المستفادة', 'Lessons Learned'], ['invoices', 'Invoices', 'الفواتير', 'Invoices'], ['deliverables', 'Deliverables', 'المخرجات', 'Deliverables'], ['tools_equipment', 'Tools & Equipment', 'الأدوات والمعدات', 'Tools & Equipment'],
+  ['lessons_learned', 'Lessons Learned', 'الدروس المستفادة', 'Lessons Learned'], ['invoices', 'Invoices', 'الفواتير', 'Invoices'], ['deliverables', 'Deliverables', 'المخرجات', 'Deliverables'], ['tools_equipment', 'Tools & Equipment', 'الأدوات والمعدات', 'Tools & Equipment'], ['contract_boq', 'Contract Quantities (BOQ)', 'كميات العقد (BOQ)', 'Contract Quantities (BOQ)'], ['warranty_dlp', 'Warranty / DLP Tracker', 'متابعة الضمان وفترة العيوب', 'Warranty / DLP Tracker'],
 ] as const).map(([key, label_en, label_ar, master_sheet]) => ({ key, label_en, label_ar, master_sheet }));
 const COLUMNS: Record<string, string[]> = {
   sites: ['site_code', 'site_name', 'region', 'scenario', 'overall_status', 'current_stage'],
