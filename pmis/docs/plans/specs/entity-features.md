@@ -11,3 +11,6 @@ Design (additive, no permission change):
 Not in this change: locks (separate sign-off, FR-6), activity feed, one comments or follows table, readers switching to the catalogue.
 
 Registers adjusted: none. Reuses: entity_kinds (FR-1), the settings write pattern (FR-2, FR-4), the data reset plan.
+
+## Row-level security (migration 5102, owner decision #52, 2026-12-04)
+The owner accepted the `entity_features` table on condition that row-level security is added. 5102 enables and forces RLS with a read policy for everyone who can already read it and a policy for `pmis_definer`, the owner of the one writing door `admin_save_entity_feature`. Same pattern as 5101 (`entity_kinds`). No grant, role, permission key or door changes. Other tables of the stack without RLS (`file_sources`, `link_types`, `record_locks`, `record_column_locks`) are not part of this decision.
