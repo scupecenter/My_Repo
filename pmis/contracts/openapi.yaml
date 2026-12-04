@@ -25671,6 +25671,39 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    SecurityRoleAccessRole:
+      type: object
+      description: '0.15.893. One role of the security pages allowlist.'
+      required: [id, code, name_en, allowed]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name_en: { type: string }
+        name_ar: { type: [string, 'null'] }
+        allowed: { type: boolean, description: 'true: holders of this role may open the security settings pages although they only view.' }
+    SecurityPagesAccess:
+      type: object
+      description: '0.15.893. May the caller open the security settings pages (N-050, migration 0893).'
+      required: [may_view]
+      properties:
+        may_view: { type: boolean, description: 'true for a System Admin, a settings editor, or a holder of an allowed role.' }
+    SecurityRoleAccess:
+      type: object
+      description: '0.15.893. The security pages allowlist (setting `security.settings_roles`, migration 0893).'
+      required: [roles, version, can_edit]
+      properties:
+        roles: { type: array, items: { $ref: '#/components/schemas/SecurityRoleAccessRole' } }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean, description: A System Admin only. }
+    SecurityRoleAccessInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [allowed_role_ids]
+          properties:
+            allowed_role_ids: { type: array, maxItems: 200, items: { type: string, format: uuid }, description: Every id must be an active role. }
     LinkFillField:
       type: object
       required: [code, label_en, field_type]
