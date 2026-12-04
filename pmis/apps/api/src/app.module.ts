@@ -295,6 +295,7 @@ import { UsersService } from './users/users.service';
 import { AuditLogController, LogsAdminController, SecurityLogController } from './logs/logs.controller';
 import { LogsService } from './logs/logs.service';
 import { SecurityLogService } from './logs/security-log.service';
+import { HealthChecks } from './health/health-checks';
 import { JobRunsService } from './logs/job-runs.service';
 import { ScenarioSettingsController, SiteApplicabilityController } from './scenario/scenario.controller';
 import { ScenarioService } from './scenario/scenario.service';
@@ -342,7 +343,6 @@ import { CustomWidgetsService } from './dashboard/custom-widgets.service';
 
 import { FileLimitsController } from './file-limits/file-limits.controller';
 import { FileLimitsService } from './file-limits/file-limits.service';
-import { HealthChecks } from './health/health-checks';
 import { SchedulesController } from './schedules/schedules.controller';
 import { SchedulesService } from './schedules/schedules.service';
 export function appModuleFor(config: AppConfig) {
