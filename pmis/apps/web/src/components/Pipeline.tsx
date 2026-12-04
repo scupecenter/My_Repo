@@ -89,7 +89,7 @@ function RingPipeline({ nodes, selected, onSelect, stats, label }: PipelineProps
                 aria-pressed={selected === m.code} title={label ? label(m) : undefined} onClick={() => onSelect?.(m.code)}>
                 <div className="node">
                   {m.state !== 'planned' && m.state !== 'na' && <Ring p={p} color={COLOR[m.state] ?? 'var(--lock)'} />}
-                  <b style={p >= 1 ? { fontSize: 15 } : undefined}>{m.state === 'na' ? '—' : `${Math.round(p * 100)}%`}</b>
+                  <b style={p >= 1 ? { fontSize: '0.9375rem' } : undefined}>{m.state === 'na' ? '—' : `${Math.round(p * 100)}%`}</b>
                   <small>{t(`pipe.${m.state}`)}</small>
                 </div>
                 <div className="nm">{name}</div>

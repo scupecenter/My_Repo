@@ -1,7 +1,7 @@
 import { useUiFeatures, type UiFeatures } from '@/api/uiFeatures';
 import { avatarLook, initialsOf, type AvatarShape, type AvatarStyle } from '@/lib/avatar';
 
-const SIZES = { xs: 'h-5 w-5 text-[10px]', sm: 'h-6 w-6 text-xs', md: 'h-8 w-8 text-sm', lg: 'h-12 w-12 text-lg' } as const;
+const SIZES = { xs: 'h-5 w-5 text-[0.625rem]', sm: 'h-6 w-6 text-xs', md: 'h-8 w-8 text-sm', lg: 'h-12 w-12 text-lg' } as const;
 export type AvatarSize = keyof typeof SIZES;
 
 /** The six small geometric marks of the "geometric" style, drawn over the colour; one per person, stable. */
