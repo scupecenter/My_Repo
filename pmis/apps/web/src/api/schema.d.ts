@@ -18035,6 +18035,11 @@ export interface components {
             /** @description The window of followed_changed (ui.features section my_day; 1 to 30). */
             change_days: number;
         };
+        /** @description 0.15.1068: 0.15.1068: hover quick actions on a list row and key C for a new row (Settings > Screens > Interface). */
+        UiRowQuick: {
+            hover_actions?: boolean;
+            add_key?: boolean;
+        };
         /** @description 0.15.1461: item 14: dates a form can work out from other dates, and template tokens (Settings > Interface). Off by default; the person can always override. */
         UiDerivedDates: {
             warranty_end?: boolean;
@@ -23107,6 +23112,7 @@ export interface components {
             new_badge: components["schemas"]["UiNewBadge"];
             inbox: components["schemas"]["UiInbox"];
             data_hub: components["schemas"]["UiDataHub"];
+            row_quick: components["schemas"]["UiRowQuick"];
             dash_number_format: components["schemas"]["UiDashNumberFormat"];
             dash_empty_state?: components["schemas"]["UiDashEmptyState"];
             dash_default_filter?: components["schemas"]["UiDashDefaultFilter"];
@@ -23131,6 +23137,7 @@ export interface components {
             new_badge?: components["schemas"]["UiNewBadge"];
             inbox?: components["schemas"]["UiInbox"];
             data_hub?: components["schemas"]["UiDataHub"];
+            row_quick?: components["schemas"]["UiRowQuick"];
             dash_number_format?: components["schemas"]["UiDashNumberFormat"];
             dash_empty_state?: components["schemas"]["UiDashEmptyState"];
             dash_default_filter?: components["schemas"]["UiDashDefaultFilter"];

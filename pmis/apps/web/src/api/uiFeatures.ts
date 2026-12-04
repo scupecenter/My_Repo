@@ -18,6 +18,7 @@ export const UI_FEATURES_SEED: UiFeatures = {
   finance_hub: { widgets: { advances: true, invoices: true, controls: true, quick_links: true, templates: true, outstanding: true }, settle_warn_days: 30, aging_days: [30, 60], match_tolerance_pct: 5, block_payment: false },
   inbox: { tabs_enabled: true, default_tab: 'all', priority_kinds: ['mention', 'approval_due', 'task_returned', 'task_rejected', 'idle_task_alert', 'no_holder', 'absence_alert'] },
   panel: { mode: 'popover', width: 'medium', show_tabs: true },
+  row_quick: { hover_actions: false, add_key: false },
   dash_number_format: { grouping: true, arabic_digits: false },
   dash_empty_state: { na_label: false, empty_actions: false },
   dash_default_filter: { enabled: false, banner: true },
