@@ -35,7 +35,7 @@ describe('voip module and call log (2210)', () => {
     expect((await db.query('SELECT voip_module_enabled() AS x')).rows[0]!.x).toBe(false);
     await fails(() => db.query('SELECT call_logs_json(NULL::uuid, NULL::text, NULL::text, 20) AS j'), /voip_off/i);
     await fails(() => setModule(true, null), /reason/i);
-    await fails(() => setModule(true, 'on', (await ver('voip.module')) + 99), /precondition/i);
+    await fails(async () => setModule(true, 'on', (await ver('voip.module')) + 99), /precondition/i);
     await fails(() => db.query(`UPDATE settings SET value = '{"version": 9, "enabled": true}'::jsonb WHERE key = 'voip.module'`), /guard|protected|function/i);
     await db.query('ROLLBACK');
   });
