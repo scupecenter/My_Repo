@@ -81,3 +81,14 @@ html[data-motion='reduced'] .motion-lift:hover { transform: none; }
 
 /* Cards that take a finger swipe (item 17): vertical scrolling stays with the browser, horizontal moves reach the swipe handler. */
 [data-swipe] { touch-action: pan-y; }
+
+/* MO-3: the sliding tab underline (components/TabList.tsx). The selected tab's own underline is hidden only once the indicator is measured. */
+.mo-tabs[data-ind='1'] > [role='tab'][aria-selected='true'] { border-bottom-color: transparent; }
+.mo-tab-ind { position: absolute; height: 2px; background: var(--accent); pointer-events: none; }
+.mo-tab-ind[data-animate='1'] { transition: left var(--motion-panel) var(--ease-standard), top var(--motion-panel) var(--ease-standard), width var(--motion-panel) var(--ease-standard); }
+@media (prefers-reduced-motion: reduce) { .mo-tab-ind[data-animate='1'] { transition: none; } }
+html[data-motion='reduced'] .mo-tab-ind[data-animate='1'] { transition: none; }
+
+/* MO-3: list to record. The page cross-fades with a small slide toward the inline end (logical, so it follows RTL); the chrome stays put. */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--motion-page); animation-timing-function: var(--ease-standard); }
+@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }

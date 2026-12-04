@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { phaseLabel, type SitePhase } from '@/lib/sitePhases';
+import { TabList } from './TabList';
 
 /**
  * The one phase row of the site page (W1, 2026-11-23): "All" first, then the phases of the site's workflow version in
@@ -22,13 +23,13 @@ export function SitePhaseTabs({ phases, value, empty, onChange }: { phases: Site
     }
   };
   return (
-    <div role="tablist" aria-label={t('site.phases')} className="mb-3 mt-3 flex flex-wrap gap-1 border-b border-line" data-testid="site-phase-tabs">
+    <TabList aria-label={t('site.phases')} className="mb-3 mt-3 flex flex-wrap gap-1 border-b border-line" data-testid="site-phase-tabs">
       {tabs.map((x, k) => (
         <button key={x.code || 'ALL'} type="button" role="tab" aria-selected={value === x.code} aria-disabled={x.off || undefined} tabIndex={value === x.code ? 0 : -1}
           title={x.off ? t('site.phase_empty') : undefined} data-testid={`site-phase-tab-${x.code || 'ALL'}`} data-disabled={x.off ? 'true' : undefined}
           onClick={() => { if (!x.off) onChange(x.phase); }} onKeyDown={(e) => move(e, k)}
           className={`px-4 py-2 text-sm font-semibold ${value === x.code ? 'border-b-2 border-accent text-accentText' : 'text-mute'} ${x.off ? 'cursor-not-allowed opacity-50' : value === x.code ? '' : 'hover:text-ink'}`}>{x.label}</button>
       ))}
-    </div>
+    </TabList>
   );
 }
