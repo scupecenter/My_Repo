@@ -305,4 +305,5 @@ There is no fixed list here any more. Open work is in the open pull requests and
 
 - 2026-12-03 (ci: API and Web job timeout 60 minutes (s13n)): CI config only: timeout-minutes raised from 45 to 60 on the API and Web jobs in .github/workflows/ci.yml (the s13n row).
 
-- 2026-12-03 (PR #648, draft): feat(alerts): company document expiry kind (0771, 0.15.489) (see the PR description).
+- 2026-12-03 (PR #648, draft): feat(alerts): company document expiry kind (6008, 0.15.489) (see the PR description).
+- 2026-12-04 (F3-151 fix, on #648): migration 0771 (company_doc_expiry_kind) collided with main's 771_register_link_fills.sql (same number, different content). Renumbered to 6008 in db/sql and prisma/migrations; all in-PR references updated; mirror kept byte-identical; the "Reserved by Main" record left untouched.

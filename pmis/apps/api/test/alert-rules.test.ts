@@ -444,7 +444,7 @@ describe('kpi_threshold alert rules (0348)', () => {
   });
 });
 
-describe('company_doc_expiry alert rule (0771)', () => {
+describe('company_doc_expiry alert rule (6008)', () => {
   it('fires once per document and week for an expired or due document, and not for a valid one', async () => {
     await db.query('BEGIN');
     await beginAs(db, adminId);
