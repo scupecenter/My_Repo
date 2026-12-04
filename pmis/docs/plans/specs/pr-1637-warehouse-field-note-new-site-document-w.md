@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: Warehouse field note: new site document with task/snag links, RMA order/region prefill (WH-10, migration 1592)
 - Base branch: `main`
-- Size: 24 files changed, 692 insertions(+), 20 deletions(-)
+- Size: 26 files changed, 777 insertions(+), 20 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
 - Migration: 1592_wh_field_note_links.sql
 - Contract (`contracts/openapi.yaml`): changed
