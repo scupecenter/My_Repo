@@ -27,7 +27,7 @@ export function OnlineSessions() {
     { id: 'device', label: t('logs.o_device'), w: 140, cell: (s) => <span className="inline-flex items-center gap-1"><DeviceIcon device={s.device} /><span className="hidden lg:inline">{deviceText(s.device)}</span></span>, text: (s) => deviceText(s.device) },
     { id: 'ip', label: t('logs.o_ip'), w: 120, cell: (s) => <span className="mono text-xs" dir="ltr">{s.ip ?? '—'}</span>, text: (s) => (s.ip ?? '') },
     { id: 'auth', label: t('logs.o_auth'), w: 130, cell: (s) => <>{t(`logs.auth_${s.auth_method}`)}{s.mfa && <span className="chip ms-1 bg-doneBg text-doneInk">MFA</span>}</>, text: (s) => t(`logs.auth_${s.auth_method}`) },
-    { id: 'actions', label: '', w: 140, action: true, cell: (s) => <span className="text-end">{s.user.employee_id !== mine && <button className="btn" data-testid={`session-end-${s.session_id}`} onClick={() => setTarget(s)}><LogOut size={14} />{t('online.end_session')}</button>}</span> },
+    { id: 'actions', label: '', w: 140, action: true, text: () => '', cell: (s) => <span className="text-end">{s.user.employee_id !== mine && <button className="btn" data-testid={`session-end-${s.session_id}`} onClick={() => setTarget(s)}><LogOut size={14} />{t('online.end_session')}</button>}</span> },
   ];
   if (q.isError) return <ErrorState onRetry={() => void q.refetch()} />;
   return (

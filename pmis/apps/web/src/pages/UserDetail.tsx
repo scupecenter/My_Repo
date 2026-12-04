@@ -161,7 +161,7 @@ export function UserDetailPage() {
   const pname = (id: string) => { const p = profiles.data?.find((x) => x.id === id); return p ? (ar && p.name_ar) || p.name_en : id.slice(0, 4); };
   const toggle = (id: string) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const acols: StdCol<Assignment>[] = [
-    { id: 'pick', label: '', w: 40, action: true, cell: (a) => <input type="checkbox" aria-label={a.role.name_en} data-testid={`assignment-select-${a.role.code}`} checked={sel.has(a.id)} onChange={() => toggle(a.id)} /> },
+    { id: 'pick', label: '', w: 40, action: true, text: () => '', cell: (a) => <input type="checkbox" aria-label={a.role.name_en} data-testid={`assignment-select-${a.role.code}`} checked={sel.has(a.id)} onChange={() => toggle(a.id)} /> },
     { id: 'role', label: t('users.role'), w: 200, pinned: true, cell: (a) => <span className="font-semibold">{(ar && a.role.name_ar) || a.role.name_en}</span>, text: (a) => ((ar && a.role.name_ar) || a.role.name_en) },
     { id: 'level', label: t('assign.level'), w: 130, cell: (a) => <span className="chip bg-openBg text-openInk" data-testid={`assignment-level-${a.role.code}`}>{t(`level_name.${a.permission_level}`)}</span>, text: (a) => t(`level_name.${a.permission_level}`) },
     { id: 'team', label: t('assign.team'), w: 120, cell: (a) => t(`team.${a.team ?? 'none'}`), text: (a) => t(`team.${a.team ?? 'none'}`) },

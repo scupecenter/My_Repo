@@ -123,7 +123,7 @@ export function NewSite() {
     { id: 'region', label: t('newSite.col_region'), w: 160, cell: (d) => rname(d.region_id), text: (d) => rname(d.region_id) },
     { id: 'status', label: t('newSite.col_status'), w: 180, cell: (d) => <><span className={`chip ${TONE[d.status]}`} data-testid={`ns-draft-status-${d.site_code}`}>{t(`newSite.status_${d.status}`)}</span>{d.self_approval && <span className="chip ms-1 bg-card2 text-mute">{t('newSite.self_approval')}</span>}</>, text: (d) => t(`newSite.status_${d.status}`) },
     { id: 'note', label: t('newSite.col_note'), w: 240, multi: true, cell: (d) => <span className="text-mute">{d.last_return_note && d.status === 'entry' ? <span data-testid={`ns-draft-note-${d.site_code}`}>{d.last_return_note}</span> : '—'}{!!d.warnings?.length && <div className="text-waitInk">{warnList(d.warnings, `ns-draft-warnings-${d.site_code}`)}</div>}</span>, text: (d) => (d.last_return_note ?? '') },
-    { id: 'actions', label: '', w: 420, multi: true, action: true, cell: (d) => {
+    { id: 'actions', label: '', w: 420, multi: true, action: true, text: () => '', cell: (d) => {
       const may = (a: string) => (d.allowed_actions ?? []).includes(a as never);
       return (
         <span className="flex flex-wrap gap-1">
