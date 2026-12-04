@@ -11070,6 +11070,16 @@
     "zoom_out": "Zoom out",
     "reset": "Reset the view"
   },
+  "photoRules": {
+    "title": "Snag photo rules",
+    "note": "Two rules for the fix photos of a QC snag. Every change is audited with a reason.",
+    "radius": "Geofence radius (metres)",
+    "radius_note": "A photo taken farther than this from the site is accepted and flagged as outside the geofence for the reviewer. Default 300.",
+    "in_app": "Require the in-app camera",
+    "in_app_note": "When on, a fix photo that is not marked as taken with the in-app camera is refused. Off by default, so the web upload stays allowed until the mobile app is live.",
+    "invalid": "The radius is a whole number of metres from 50 to 100000.",
+    "confirm": "Save these photo rules?"
+  },
   "mediaGeo": {
     "title": "Photo location and panoramas",
     "note": "Reads where a photo was taken from the file, flags a photo far from its site, and finds 360 degree panoramas and drone files. The file is never changed.",

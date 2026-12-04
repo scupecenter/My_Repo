@@ -28265,6 +28265,10 @@ export interface components {
             new_version_inherit: boolean;
             /** @description Q232: tolerance of the EXIF date of a fix photo (default 24). */
             exif_tolerance_hours: number;
+            /** @description MB-03: metres from the site beyond which a snag photo is flagged outside_geofence (default 300). */
+            photo_geofence_m?: number;
+            /** @description MB-04: when true a snag photo not marked as taken with the in-app camera is refused (default false). */
+            require_in_app_camera?: boolean;
             /** @description The time zone the EXIF wall clock is read in. */
             readonly exif_time_zone?: string;
             /** @description Q195: what the virus scan covers (set on the server: MALWARE_SCAN, SCAN_FAILURE). */
@@ -28284,6 +28288,8 @@ export interface components {
         DocumentsQcSettingsPut: components["schemas"]["WithReason"] & {
             new_version_inherit?: boolean;
             exif_tolerance_hours?: number;
+            photo_geofence_m?: number;
+            require_in_app_camera?: boolean;
         };
         SnagPhoto: {
             /** Format: uuid */

@@ -86,7 +86,7 @@ const SEVERITIES_SEED: SnagSeverity[] = [
 ];
 let severities = { items: SEVERITIES_SEED.map((x) => ({ ...x })), version: 1 };
 const SETTINGS_SEED: DocumentsQcSettings = {
-  new_version_inherit: false, exif_tolerance_hours: 24, exif_time_zone: 'Africa/Tripoli',
+  new_version_inherit: false, exif_tolerance_hours: 24, photo_geofence_m: 300, require_in_app_camera: false, exif_time_zone: 'Africa/Tripoli',
   scan: { mode: 'clamd', on_failure: 'fail_closed', uploads: true, generated_exports: false, zip_leaves_out_unscanned: true }, version: 1, updated_at: null,
 };
 let qcSettings: DocumentsQcSettings = { ...SETTINGS_SEED };
@@ -417,11 +417,13 @@ export const qcHandlers = [
     if (m === 'missing') return problem(428, 'precondition_required', 'If-Match is required');
     if (m !== qcSettings.version) return problem(412, 'precondition_failed', 'The settings changed');
     const b = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-    const unknown = Object.keys(b).filter((k) => !['reason', 'new_version_inherit', 'exif_tolerance_hours'].includes(k));
+    const unknown = Object.keys(b).filter((k) => !['reason', 'new_version_inherit', 'exif_tolerance_hours', 'photo_geofence_m', 'require_in_app_camera'].includes(k));
     if (unknown.length) return fields(...unknown.map((k) => ({ path: `/${k}`, code: 'unknown_key' })));
     const h = b.exif_tolerance_hours;
     if (h !== undefined && (typeof h !== 'number' || !Number.isInteger(h) || h < 0 || h > 168)) return fields({ path: '/exif_tolerance_hours', code: 'out_of_range' });
-    qcSettings = { ...qcSettings, ...(typeof b.new_version_inherit === 'boolean' ? { new_version_inherit: b.new_version_inherit } : {}), ...(typeof h === 'number' ? { exif_tolerance_hours: h } : {}),
+    const g = b.photo_geofence_m;
+    if (g !== undefined && (typeof g !== 'number' || !Number.isInteger(g) || g < 50 || g > 100000)) return fields({ path: '/photo_geofence_m', code: 'out_of_range' });
+    qcSettings = { ...qcSettings, ...(typeof g === 'number' ? { photo_geofence_m: g } : {}), ...(typeof b.require_in_app_camera === 'boolean' ? { require_in_app_camera: b.require_in_app_camera } : {}), ...(typeof b.new_version_inherit === 'boolean' ? { new_version_inherit: b.new_version_inherit } : {}), ...(typeof h === 'number' ? { exif_tolerance_hours: h } : {}),
       version: qcSettings.version + 1, updated_at: new Date().toISOString() };
     return HttpResponse.json(qcSettings, { headers: { ETag: `"${qcSettings.version}"` } });
   }),

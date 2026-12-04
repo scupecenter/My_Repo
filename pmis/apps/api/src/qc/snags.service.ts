@@ -85,7 +85,7 @@ const severitiesBody = z
   })
   .strict();
 const settingsBody = z
-  .object({ reason: z.string().trim().min(3).max(2000), new_version_inherit: z.boolean().optional(), exif_tolerance_hours: z.number().int().min(0).max(168).optional() })
+  .object({ reason: z.string().trim().min(3).max(2000), new_version_inherit: z.boolean().optional(), exif_tolerance_hours: z.number().int().min(0).max(168).optional(), photo_geofence_m: z.number().int().min(50).max(100000).optional(), require_in_app_camera: z.boolean().optional() })
   .strict()
   .refine((v) => Object.keys(v).length >= 2, 'send at least one setting besides the reason');
 
@@ -269,6 +269,8 @@ export class SnagsService {
     return {
       new_version_inherit: j.new_version_inherit,
       exif_tolerance_hours: j.exif_tolerance_hours,
+      photo_geofence_m: j.photo_geofence_m,
+      require_in_app_camera: j.require_in_app_camera,
       exif_time_zone: 'Africa/Tripoli',
       // Q195: what the virus scan covers (read only: MALWARE_SCAN and SCAN_FAILURE are set on the server by the installer)
       scan: {
