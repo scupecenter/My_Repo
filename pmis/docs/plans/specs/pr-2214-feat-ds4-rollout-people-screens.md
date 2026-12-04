@@ -1,13 +1,9 @@
 # PR 2214: DS-4 stage 1: Button, StatusChip and Toolbar primitives
 
-Status: built in this draft PR (branch `feat/ds4-rollout-people-screens`). CI is the gate; nothing was run locally by the writer of this note.
+Status: built in this draft PR (branch `feat/ds4-rollout-people-screens`). CI is the gate; the writer of this note ran nothing locally.
+Type: Behavior change (API and/or web code).
 
-## What the PR changes
-- `pmis/apps/web/src`: 66 file(s)
-
-Migrations touched: 0.
-
-## Commits
+## What it does
 - DS-4 rollout (people screens): Button and StatusChip primitives on my work, assignments, delegation, departments
 - DS-4 stage 2b: the one Chooser; Combobox and PeoplePicker call it
 - Switch on the per-row on/off flags in Settings tables
@@ -16,5 +12,37 @@ Migrations touched: 0.
 - DS-4 stage 2a: Switch, Input, Badge; Switch on Settings register rules
 - DS-4 stage 1: Button, StatusChip and Toolbar primitives
 
+## Where it changes
+Web screens and components:
+- `apps/web/src/components/Combobox.tsx`
+- `apps/web/src/components/PeoplePicker.tsx`
+- `apps/web/src/components/ui/Badge.tsx`
+- `apps/web/src/components/ui/Button.tsx`
+- `apps/web/src/components/ui/Chooser.tsx`
+- `apps/web/src/components/ui/Input.tsx`
+- `apps/web/src/components/ui/StatusChip.tsx`
+- `apps/web/src/components/ui/Switch.tsx`
+- `apps/web/src/components/ui/Toolbar.tsx`
+- `apps/web/src/components/ui/index.ts`
+- and 55 more
+
+API code:
+- none
+
+Migrations:
+- none
+
+## Contract and settings
+Routes added to the contract: none.
+Setting or catalogue keys seen in the diff: `availability.label`, `availability.note`, `cal.tentative`, `custreg.multiple`, `custreg.site_scoped`, `dhs.badge`, `docs.lib.active`, `docs.lib.blocks_send`.
+
+## Language
+New EN keys: 4. New AR keys: 4.
+
+## Tests
+- `apps/web/src/components/ui/chooser.test.tsx`
+- `apps/web/src/components/ui/stage2.test.tsx`
+- `apps/web/src/components/ui/ui.test.tsx`
+
 ## Not covered
-This note is derived from the diff and the commit subjects. Behaviour, defaults and owner decisions are those in the code and the PR description.
+Owner decisions and defaults are those in the code and the PR description. Nothing here replaces CI.
