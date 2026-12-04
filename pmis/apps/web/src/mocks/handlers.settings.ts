@@ -580,13 +580,13 @@ const ragView = () => ({
 /** The number of weeks the dashboard forecast averages (contract 0.15.431): the setting dashboard.forecast_window_weeks, default 4, version 0 until the first save. */
 let fcState = { version: 0, weeks: 4, updated_at: null as string | null, updated_by: null as null };
 const fcView = () => ({ ...fcState });
+/** The default warranty months by contractor and scope (contract 0.15.1366, GR-4): the setting warranty.default_months, empty until the first save. */
+type WdmRow = { contractor: string | null; scope: string | null; months: number };
+let wdmState = { version: 0, rows: [] as WdmRow[], updated_at: null as string | null, updated_by: null as null };
 /** The training check before a task is handed to a person (contract 0.15.2001): the setting training.assignment, warn on, block OFF, Induction, version 0 until the first save. */
 const TA_TYPES = [{ code: 'Induction', label_en: 'Site induction', label_ar: 'تعريف بالموقع' }, { code: 'Height', label_en: 'Work at height', label_ar: 'العمل على المرتفعات' }, { code: 'Electrical', label_en: 'Electrical safety', label_ar: 'السلامة الكهربائية' }];
 let taState = { version: 0, warn: true, block: false, required_types: ['Induction'] as string[], updated_at: null as string | null, updated_by: null as null };
 const taView = () => ({ ...taState, available_types: TA_TYPES });
-/** The default warranty months by contractor and scope (contract 0.15.1366, GR-4): the setting warranty.default_months, empty until the first save. */
-type WdmRow = { contractor: string | null; scope: string | null; months: number };
-let wdmState = { version: 0, rows: [] as WdmRow[], updated_at: null as string | null, updated_by: null as null };
 /** The health index bands (contract 0.15.435): the setting dashboard.health_bands, default 85 and 70, version 0 until the first save. */
 /** The method of the dashboard forecast (contract 0.15.474): the setting dashboard.forecast_method, default mean, version 0 until the first save. */
 let csState = { version: 0, source: 'snapshots', updated_at: null as string | null, updated_by: null as null };
@@ -990,22 +990,6 @@ export const settingsHandlers = [
     fcState = { ...fcState, version: fcState.version + 1, weeks: b.weeks!, updated_at: new Date().toISOString() };
     return HttpResponse.json(fcView(), tag(fcState.version));
   }),
-  // ------------------------------------------------------------------ training check on hand-over (contract 0.15.2001, G-8)
-  http.get(`${B}/settings/training-assignment`, () => { const g = guard(); if (g) return g; return HttpResponse.json(taView(), tag(taState.version)); }),
-  http.put(`${B}/settings/training-assignment`, async ({ request }) => {
-    const g = needAdmin(); if (g) return g;
-    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, taState.version); if (p) return p;
-    const b = (await request.json()) as { warn?: boolean; block?: boolean; required_types?: string[]; reason?: string };
-    const errs: { path: string; code: string }[] = [];
-    if (typeof b.warn !== 'boolean') errs.push({ path: '/warn', code: 'invalid' });
-    if (typeof b.block !== 'boolean') errs.push({ path: '/block', code: 'invalid' });
-    if (!Array.isArray(b.required_types) || b.required_types.length > 20 || b.required_types.some((c) => !TA_TYPES.some((x) => x.code === c))) errs.push({ path: '/required_types', code: 'invalid' });
-    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
-    if (errs.length) return fields(...errs);
-    taState = { ...taState, version: taState.version + 1, warn: b.warn!, block: b.block!, required_types: b.required_types!, updated_at: new Date().toISOString() };
-    return HttpResponse.json(taView(), tag(taState.version));
-  }),
   // ------------------------------------------------------------------ default warranty months (contract 0.15.1366, GR-4)
   http.get(`${B}/settings/warranty-default-months`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...wdmState }, tag(wdmState.version)); }),
   http.put(`${B}/settings/warranty-default-months`, async ({ request }) => {
@@ -1033,6 +1017,22 @@ export const settingsHandlers = [
     const c = new URL(request.url).searchParams.get('contractor');
     const hit = c ? wdmState.rows.find((r) => r.contractor === c && !r.scope) : undefined;
     return HttpResponse.json(hit ? { months: hit.months, source: 'contractor' } : { months: null, source: null });
+  }),
+  // ------------------------------------------------------------------ training check on hand-over (contract 0.15.2001, G-8)
+  http.get(`${B}/settings/training-assignment`, () => { const g = guard(); if (g) return g; return HttpResponse.json(taView(), tag(taState.version)); }),
+  http.put(`${B}/settings/training-assignment`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, taState.version); if (p) return p;
+    const b = (await request.json()) as { warn?: boolean; block?: boolean; required_types?: string[]; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if (typeof b.warn !== 'boolean') errs.push({ path: '/warn', code: 'invalid' });
+    if (typeof b.block !== 'boolean') errs.push({ path: '/block', code: 'invalid' });
+    if (!Array.isArray(b.required_types) || b.required_types.length > 20 || b.required_types.some((c) => !TA_TYPES.some((x) => x.code === c))) errs.push({ path: '/required_types', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    taState = { ...taState, version: taState.version + 1, warn: b.warn!, block: b.block!, required_types: b.required_types!, updated_at: new Date().toISOString() };
+    return HttpResponse.json(taView(), tag(taState.version));
   }),
   // ------------------------------------------------------------------ health index bands (contract 0.15.435, settings review gap 8)
   http.get(`${B}/settings/dashboard/health-bands`, () => { const g = guard(); if (g) return g; return HttpResponse.json(bandsView(), tag(bandsState.version)); }),
@@ -2376,7 +2376,7 @@ export const settingsHandlers = [
         if (!Number.isInteger(o.settle_warn_days)) errs.push({ path: `${path}/settle_warn_days`, code: 'invalid' });
         else if ((o.settle_warn_days as number) < 1 || (o.settle_warn_days as number) > 365) errs.push({ path: `${path}/settle_warn_days`, code: 'out_of_range' });
         const a = o.aging_days;
-        if (!Array.isArray(a) || a.length !== 2 || !a.every((x) => Number.isInteger(x) && x >= 1 && x <= 365) || (a[0] as number) >= (a[1] as number)) errs.push({ path: `${path}/aging_days`, code: 'invalid' });
+        if (!Array.isArray(a) || a.length < 2 || a.length > 6 || !a.every((x) => Number.isInteger(x) && x >= 1 && x <= 365) || a.some((x, i) => i > 0 && (a[i - 1] as number) >= (x as number))) errs.push({ path: `${path}/aging_days`, code: 'invalid' });
       } else if (name === 'polling') {
         for (const k of Object.keys(o)) if (!['menu_seconds', 'presence_seconds', 'data_hub_seconds'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         for (const k of ['menu_seconds', 'presence_seconds', 'data_hub_seconds'] as const) {
