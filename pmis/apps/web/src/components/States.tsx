@@ -8,6 +8,8 @@ import { errText } from './FormDialog';
 const box = 'flex flex-col items-center gap-2 p-8 text-center text-mute';
 
 export type SkeletonVariant = 'list' | 'table' | 'text' | 'chart';
+/** The kind of chart a `chart` skeleton stands in for: bars of rising height (default), a line with points, or a ring. */
+export type ChartSkeletonKind = 'bar' | 'line' | 'pie';
 
 /**
  * Shared page/list states (plan 2.14): loading, empty, no results, no permission, error with retry.
@@ -16,15 +18,28 @@ export type SkeletonVariant = 'list' | 'table' | 'text' | 'chart';
  * of the chart that is coming) - and the shimmer sweep follows the loading polish level of
  * Settings > Screens > Interface (level subtle, or the switch off: static blocks; reduced motion kills the sweep by CSS).
  */
-export function LoadingSkeleton({ rows = 5, variant = 'list', testid = 'state-loading' }: { rows?: number; variant?: SkeletonVariant; testid?: string }) {
+export function LoadingSkeleton({ rows = 5, variant = 'list', testid = 'state-loading', chartKind = 'bar' }: { rows?: number; variant?: SkeletonVariant; testid?: string; chartKind?: ChartSkeletonKind }) {
   const { t } = useTranslation();
   const { shimmer } = useLoadingPolish();
   const block = `motion-safe rounded-md bg-card2${shimmer ? ' motion-shimmer' : ''}`;
   return (
-    <div role="status" aria-busy="true" aria-label={t('common.loading')} data-testid={testid} data-variant={variant} className={variant === 'chart' ? 'h-full w-full p-4' : 'space-y-2 p-4'}>
-      {variant === 'chart' && (
+    <div role="status" aria-busy="true" aria-label={t('common.loading')} data-testid={testid} data-variant={variant} data-chart-kind={variant === 'chart' ? chartKind : undefined} className={variant === 'chart' ? 'h-full w-full p-4' : 'space-y-2 p-4'}>
+      {variant === 'chart' && chartKind === 'bar' && (
         <div className="flex h-full min-h-24 items-end gap-2">
           {[46, 72, 58, 84, 64, 92, 76].map((h, i) => <div key={i} className={`${block} min-h-3 flex-1`} style={{ height: `${h}%` }} />)}
+        </div>
+      )}
+      {variant === 'chart' && chartKind === 'line' && (
+        <div className="relative h-full min-h-24 w-full" dir="ltr" data-testid={`${testid}-line`}>
+          <svg viewBox="0 0 100 40" preserveAspectRatio="none" className="h-full w-full" aria-hidden>
+            <polyline points="0,30 18,22 36,26 54,12 72,18 100,6" fill="none" strokeWidth="2" vectorEffect="non-scaling-stroke" className={`stroke-current text-card2${shimmer ? ' motion-shimmer' : ''}`} />
+            {[[0, 30], [18, 22], [36, 26], [54, 12], [72, 18], [100, 6]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r="1.6" className={`fill-current text-card2${shimmer ? ' motion-shimmer' : ''}`} />)}
+          </svg>
+        </div>
+      )}
+      {variant === 'chart' && chartKind === 'pie' && (
+        <div className="flex h-full min-h-24 items-center justify-center">
+          <div className={`${block} aspect-square h-full max-h-full rounded-full border-[14px] border-card2 bg-transparent`} data-testid={`${testid}-ring`} />
         </div>
       )}
       {variant === 'text' &&
