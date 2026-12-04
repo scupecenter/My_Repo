@@ -25832,6 +25832,13 @@ export interface components {
             entity_types: ("staff" | "site" | "audit")[];
             /** @description The values the setting accepts. */
             allowed_types: string[];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            /** @description A System Admin only. */
+            can_edit: boolean;
         };
         /** @description 0.15.903. The own shared-presence choice (migration 0903). */
         PresenceShare: {
