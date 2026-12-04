@@ -60,7 +60,7 @@ END $$;
 CREATE OR REPLACE FUNCTION due_date_alerts(p_now timestamptz DEFAULT now()) RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
-  cfg jsonb := coalesce(public.ui_features_json() #> '{sections,due_dates}', '{}'::jsonb);
+  cfg jsonb := coalesce((SELECT s.value -> 'sections' -> 'due_dates' FROM public.settings s WHERE s.key = 'ui.features'), '{}'::jsonb);
   leads integer[]; today date := public.cal_today(); n integer := 0; k integer;
   old_regions text := coalesce(current_setting('app.region_ids', true), '');
 BEGIN
