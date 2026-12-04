@@ -23,11 +23,11 @@ describe('Company page', () => {
     view(`/companies/${ID}?tab=performance`);
     expect(await screen.findByTestId('company-performance')).toBeInTheDocument();
   });
-  it('opens the contacts and documents tab', async () => {
+  it('shows the contacts, documents and onboarding of the company as a tab', async () => {
     await signIn('pm');
-    view(`/companies/${ID}`);
-    await userEvent.click(await screen.findByTestId('company-tab-documents'));
-    expect(await screen.findByTestId('company-documents-tab')).toBeInTheDocument();
+    view(`/companies/${ID}?tab=records`);
+    expect(await screen.findByTestId('company-records-body')).toBeInTheDocument();
+    expect(screen.getByTestId('company-tab-records')).toHaveAttribute('aria-selected', 'true');
   });
   it('says so when the company does not exist', async () => {
     await signIn('pm');

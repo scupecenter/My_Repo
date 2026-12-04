@@ -4,7 +4,7 @@ import { Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { resetCompanies } from '@/mocks/handlers.companies';
 import { renderApp, signIn } from '@/test/utils';
-import { CompanyPage } from './CompanyPage';
+import { CompanyRecords } from './CompanyRecords';
 import { CompaniesOnboarding } from './CompaniesOnboarding';
 import { CompanyOnboardingItems } from './settings/CompanyOnboardingItems';
 
@@ -27,7 +27,7 @@ async function setApplies() {
 describe('company onboarding and bulk (0746)', () => {
   it('the checklist is empty for a company until an item is set for its type', async () => {
     await signIn('pm');
-    renderApp(<Routes><Route path="/companies/:id" element={<CompanyPage />} /></Routes>, { route: `/companies/${A}?tab=documents` });
+    renderApp(<Routes><Route path="/companies/:id" element={<CompanyRecords />} /></Routes>, { route: `/companies/${A}` });
     expect(await screen.findByTestId('company-onb-none')).toBeInTheDocument();
   });
 
