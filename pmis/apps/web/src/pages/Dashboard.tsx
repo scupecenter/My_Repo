@@ -1,4 +1,5 @@
 import { CardToolsHost } from "@/components/CardTools";
+import { OnAirBoardCard } from "@/components/OnAirBoardCard";
 import { ChangeChip, PeriodCompareSelect } from "./dashboardPeriod";
 import { changeOf, compareRefDate, parseCompare } from "@/lib/periodCompare";
 import { Sparkline } from "./dashboardSpark";
@@ -74,6 +75,7 @@ import { WarehouseStockCard } from "./dashboardStock";
 import { OpsPhaseCard } from "./dashboardPhase";
 import { pareto, paretoOption, PARETO_MARKER, trendOption } from "./dashboardPareto";
 import { PinnedViewsCard } from "./dashboardPins";
+import { CardPinToggle, PinnedCardsCard } from "./dashboardCardPins";
 import { OpsScurveCard } from "./dashboardScurve";
 import { OpsPermitsCard } from "./dashboardPermits";
 import { OpsReadinessCard } from "./dashboardReadiness";
@@ -1609,6 +1611,12 @@ export function Dashboard() {
                   <PinnedViewsCard />
                 </>
               ),
+              pinned_cards: (
+                <>
+                  {/* pin proposal item 6: the caller's pinned dashboard cards, ordered and unpinned here */}
+                  <PinnedCardsCard />
+                </>
+              ),
               ops_scurve: (
                 <>
                   {/* owner approval 2026-11-26, item 2: planned vs actual of the saved weekly snapshots, weekly velocity and the 100% forecast */}
@@ -1875,6 +1883,7 @@ export function Dashboard() {
                         </div>
                       </div>
                     </section>
+                    <OnAirBoardCard />
                     {mileKpi("MS4", "rfi")}
                     {d.headline.on_air ? (
                       <Kpi
@@ -2952,6 +2961,13 @@ export function Dashboard() {
               region_health: <RegionHealthCard d={d} />,
             },
             dashPrefs.lazy && !tvOn,
+            (code) =>
+              code === "pinned_cards" ? null : (
+                <CardPinToggle
+                  code={code}
+                  label={((i18n.language === "ar" && dashSettings.data?.catalogue.cards.find((c) => c.code === code)?.label_ar) || dashSettings.data?.catalogue.cards.find((c) => c.code === code)?.label_en) ?? code}
+                />
+              )
           )}
         </>
       )}
@@ -3039,28 +3055,37 @@ function orderBlocks(
   layout: TabLayout | undefined,
   blocks: Record<string, ReactNode>,
   lazy = false,
+  pinFor?: (code: string) => ReactNode,
 ): ReactNode[] {
   // DB-P6: the first two cards load at once; the others when they come near the viewport (when the reader keeps the option on)
-  return orderedVisible(layout, Object.keys(blocks)).map((code, i) => (
-    <Fragment key={code}>{lazy && i >= 2 ? <LazyBlock testid={`dash-lazy-${code}`}>{blocks[code]}</LazyBlock> : blocks[code]}</Fragment>
-  ));
+  const block = (code: string, i: number) => (lazy && i >= 2 ? <LazyBlock testid={`dash-lazy-${code}`}>{blocks[code]}</LazyBlock> : blocks[code]);
   const codes = orderedVisible(layout, Object.keys(blocks));
   const half = new Set(layout?.half ?? []);
   const sections = layout?.sections ?? {};
   // DB-R: without half-width cards or section headings the blocks render exactly as before; with them, two columns, a full-width card or a heading spans both
   if (!codes.some((c) => half.has(c) || sections[c]))
-    return codes.map((code) => <Fragment key={code}>{blocks[code]}</Fragment>);
+    return codes.map((code, i) =>
+      pinFor ? (
+        <div key={code} className="relative">
+          {pinFor(code)}
+          {block(code, i)}
+        </div>
+      ) : (
+        <Fragment key={code}>{block(code, i)}</Fragment>
+      ),
+    );
   return [
     <div key="half-grid" className="grid gap-4 md:grid-cols-2" data-testid="dash-half-grid">
-      {codes.map((code) => (
+      {codes.map((code, i) => (
         <Fragment key={code}>
           {sections[code] && (
             <h2 className="mt-2 text-lg font-semibold md:col-span-2" data-testid={`dash-section-${code}`}>
               {sections[code]}
             </h2>
           )}
-          <div className={cellClass(half.has(code))} data-testid={`dash-cell-${code}`} data-width={half.has(code) ? "half" : "full"}>
-            {blocks[code]}
+          <div className={`${cellClass(half.has(code))} relative`} data-testid={`dash-cell-${code}`} data-width={half.has(code) ? "half" : "full"}>
+            {pinFor?.(code)}
+            {block(code, i)}
           </div>
         </Fragment>
       ))}
