@@ -66,6 +66,17 @@ const scoreOf = () => {
     flow: { tasks: 10, late_tasks: 2, late_days: 6, sites: 4, started_in_time: 3, avg_days_access_to_start: 4.5, avg_days_assigned_to_access: 9, po_value: null, rate_per_day: null, currency: null, delay_cost: null },
   };
 };
+/** The files and exports limits (contract 0.15.2771): the setting files.limits; the defaults are the former code values. */
+const FL_RANGES = { company_file_max_mb: { default: 25, min: 1, max: 200 }, media_export_max_items: { default: 1000, min: 10, max: 5000 }, presence_minutes: { default: 5, min: 1, max: 60 }, finance_scan_max_rows: { default: 200, min: 50, max: 5000 } };
+let flState = { company_file_max_mb: 25, media_export_max_items: 1000, presence_minutes: 5, finance_scan_max_rows: 200, version: 0, updated_at: null as string | null, updated_by: null };
+const flEnv = [{ key: 'PMIS_IMPORT_MAX_BYTES', value: 5242880, source: 'default' }, { key: 'PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES', value: 52428800, source: 'default' }, { key: 'PMIS_IMPORT_MAX_ROWS', value: 2000, source: 'default' }];
+
+/** The schedules (contract 0.15.2772): the setting jobs.hours; the defaults are the former code hours. */
+const SC_DEFAULTS = { daily: 2, storage_purge: 3, malware_rescan: 4, integrity: 3 };
+const SC_RUN = ['daily', 'notification_policy', 'storage_purge', 'malware_rescan', 'integrity'];
+let scState = { ...SC_DEFAULTS, version: 0, updated_at: null as string | null, updated_by: null };
+const scOut = () => ({ ...scState, defaults: SC_DEFAULTS, run_now: SC_RUN, enabled: true });
+
 const PERF_ROWS = [
   { party_id: '11111111-1111-4111-8111-111111111101', name: 'Delta Build', type: 'cw_contractor', delay_days: 42, issues_total: 5, issues_open: 2,
     snags: { total: 10, open: 4, overdue: 3, overdue_pct: 30, overdue_level: 'red' as const, returned: 2, returned_pct: 20, returned_level: 'amber' as const },
@@ -104,6 +115,10 @@ const isAdmin = () => viewer()?.key === 'pm';
 const targetPolicy: { manual_override: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { manual_override: false, version: 1, updated_at: null, updated_by: null };
 const targetPolicyView = () => ({ ...targetPolicy, can_edit: isAdmin() });
+const RC = { enabled: false, reports: ['company_score'] as string[], text_enabled: true, attachments_enabled: false, allowed_types: ['pdf'] as string[], allow_upload: false, allow_executables: false, max_attachment_kb: 5120, version: 0 };
+const RC_TYPES: Record<string, string> = { pdf: 'document', doc: 'document', docx: 'document', xls: 'document', xlsx: 'document', ppt: 'document', pptx: 'document', csv: 'document', txt: 'document', png: 'image', jpg: 'image', zip: 'archive', exe: 'executable', msi: 'executable', bat: 'executable', cmd: 'executable', sh: 'executable', jar: 'executable', js: 'executable', ps1: 'executable' };
+const rcJson = () => ({ ...RC, catalogue: ['company_score'], file_types: RC_TYPES });
+const RC_CONTACTS = [{ id: '5a3d0c10-0000-4000-8000-000000000001', name: 'Sara Contact', role: 'Manager', email: 'sara@contractor.example', is_primary: true }];
 const needAdmin = () => guard() ?? (isAdmin() ? null : problem(403, 'action_forbidden', 'Administrators only'));
 const fields = (...errors: { path: string; code: string }[]) => problem(422, 'validation_failed', 'Validation failed', { errors });
 const reasonErr = (r?: string) => ((r ?? '').trim().length < 3 || (r ?? '').length > 1000 ? fields({ path: '/reason', code: 'required' }) : null);
@@ -113,6 +128,7 @@ const ref = (e: string) => ({ id: uid(e), display_name: byId(e).name_en, employe
 const me = () => ref(viewer()!.employee_id!);
 const day = (d: string) => Date.parse(`${d}T00:00:00Z`);
 const int = (v: unknown, min: number, max: number) => typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max;
+const headerAliases: { register: string; template_header: string; alias: string; label: string; is_active: boolean }[] = [{ register: 'acquisition', template_header: 'Candidate', alias: 'candidate name', label: 'Candidate Name', is_active: true }];
 const body = async <T,>(r: Request) => ((await r.json().catch(() => ({}))) ?? {}) as T;
 
 // ---- 0.2.6 helpers: rule sets and weight sets
@@ -655,6 +671,21 @@ const tokDto = (k: TokRow) => ({ id: k.id, name: k.name, prefix: k.prefix, scope
 // N-062 (0833): the switch of comment replies and field comments (on by default); handlers.sites.ts and handlers.x.ts read it through commentThreadsOn()
 // N-062 (0833): the switch of comment replies and field comments (on by default), kept in commentThreads.ts for the comment handlers
 export const settingsHandlers = [
+  http.get(`${B}/import-header-aliases`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const reg = new URL(request.url).searchParams.get('register');
+    return HttpResponse.json({ items: headerAliases.filter((x) => !reg || x.register === reg), can_edit: isAdmin() });
+  }),
+  http.put(`${B}/import-header-aliases`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ register?: string; template_header?: string; alias?: string; is_active?: boolean; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!(b.alias ?? '').trim() || !(b.register ?? '').trim() || !(b.template_header ?? '').trim()) return fields({ path: '/alias', code: 'required' });
+    const row = { register: b.register!.trim(), template_header: b.template_header!.trim(), alias: b.alias!.trim().toLowerCase(), label: b.alias!.trim(), is_active: b.is_active ?? true };
+    const i = headerAliases.findIndex((x) => x.register === row.register && x.alias === row.alias);
+    if (i >= 0) headerAliases[i] = row; else headerAliases.push(row);
+    return HttpResponse.json(row);
+  }),
   http.get(`${B}/settings/comment-threads`, () => { const g = guard(); if (g) return g; const j = { ...threadCfg, can_edit: isAdmin() }; return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/comment-threads`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
@@ -1833,6 +1864,43 @@ export const settingsHandlers = [
     const j = trainingView();
     return HttpResponse.json(j, tag(j.version));
   }),
+  // ------------------------------------------------------------------ files and exports limits (contract 0.15.2771)
+  http.get(`${B}/settings/file-limits`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ...flState, ranges: FL_RANGES, environment: flEnv }, tag(flState.version)); }),
+  http.put(`${B}/settings/file-limits`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, flState.version); if (p) return p;
+    const b = (await request.json()) as Record<string, unknown> & { reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    for (const [k, r] of Object.entries(FL_RANGES)) { const v = b[k]; if (!Number.isInteger(v) || (v as number) < r.min || (v as number) > r.max) errs.push({ path: `/${k}`, code: 'invalid' }); }
+    if (errs.length) return fields(...errs);
+    flState = { ...flState, company_file_max_mb: b.company_file_max_mb as number, media_export_max_items: b.media_export_max_items as number, presence_minutes: b.presence_minutes as number, finance_scan_max_rows: b.finance_scan_max_rows as number, version: flState.version + 1, updated_at: new Date().toISOString() };
+    return HttpResponse.json({ ...flState, ranges: FL_RANGES, environment: flEnv }, tag(flState.version));
+  }),
+  // ------------------------------------------------------------------ schedules (contract 0.15.2772)
+  http.get(`${B}/settings/schedules`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(scOut(), tag(scState.version)); }),
+  http.put(`${B}/settings/schedules`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, scState.version); if (p) return p;
+    const b = (await request.json()) as Record<string, unknown> & { reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    for (const k of Object.keys(SC_DEFAULTS)) { const v = b[k]; if (!Number.isInteger(v) || (v as number) < 0 || (v as number) > 23) errs.push({ path: `/${k}`, code: 'invalid' }); }
+    if (errs.length) return fields(...errs);
+    scState = { ...scState, daily: b.daily as number, storage_purge: b.storage_purge as number, malware_rescan: b.malware_rescan as number, integrity: b.integrity as number, version: scState.version + 1, updated_at: new Date().toISOString() };
+    return HttpResponse.json(scOut(), tag(scState.version));
+  }),
+  http.post(`${B}/settings/schedules/run-now`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { code?: string; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (!b.code || !SC_RUN.includes(b.code)) errs.push({ path: '/code', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    return HttpResponse.json({ job: b.code, started: true }, { status: 202 });
+  }),
   http.get(`${B}/settings/ops-limits`, () => { const g = guard(); if (g) return g; const j = opsView(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/ops-limits`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
@@ -1908,6 +1976,60 @@ export const settingsHandlers = [
     return HttpResponse.json({ kinds: m.kinds, unknown_kinds: [], catalogue: MAIL_KIND_CATALOGUE, version: m.version, updated_at: m.updated_at, updated_by: ref(m.updated_by!) }, tag(m.version));
   }),
 
+  // ------------------------------------------------------------------ 1113: reports to company contacts (off by default; System Admin saves the setting)
+  http.get(`${B}/settings/report-contacts`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json(rcJson(), tag(RC.version));
+  }),
+  http.put(`${B}/settings/report-contacts`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, RC.version); if (p) return p;
+    const b = await body<{ reason?: string; enabled?: boolean; reports?: string[]; text_enabled?: boolean; attachments_enabled?: boolean; allowed_types?: string[]; allow_upload?: boolean; allow_executables?: boolean; max_attachment_kb?: number }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (typeof b.enabled !== 'boolean' || (b.reports ?? []).some((x) => x !== 'company_score')) return fields({ path: '/reports', code: 'invalid' });
+    const kb = b.max_attachment_kb ?? RC.max_attachment_kb;
+    if (!Number.isInteger(kb) || kb < 100 || kb > 10240) return fields({ path: '/max_attachment_kb', code: 'invalid' });
+    const te = b.text_enabled ?? RC.text_enabled, ae = b.attachments_enabled ?? RC.attachments_enabled, ax = b.allow_executables ?? RC.allow_executables, ty = b.allowed_types ?? RC.allowed_types;
+    const badType = ty.findIndex((x) => !RC_TYPES[x] || (RC_TYPES[x] === 'executable' && !ax));
+    if (badType >= 0) return fields({ path: `/allowed_types/${badType}`, code: 'unknown_type' });
+    if (b.enabled && !te && (!ae || ty.length === 0)) return fields({ path: '/text_enabled', code: 'format_required' });
+    Object.assign(RC, { enabled: b.enabled, reports: b.reports ?? [], text_enabled: te, attachments_enabled: ae, allowed_types: ty, allow_upload: b.allow_upload ?? RC.allow_upload, allow_executables: ax, max_attachment_kb: kb, version: RC.version + 1 });
+    return HttpResponse.json(rcJson(), tag(RC.version));
+  }),
+  http.get(`${B}/reports/company-contacts/options`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ enabled: RC.enabled, reports: RC.enabled ? RC.reports : [], text_enabled: RC.text_enabled, attachments_enabled: RC.enabled && RC.attachments_enabled, allowed_types: RC.allowed_types, allow_upload: RC.allow_upload && RC.attachments_enabled, pdf_available: true, max_attachment_kb: RC.max_attachment_kb, contacts: RC.enabled ? RC_CONTACTS : [] });
+  }),
+  http.post(`${B}/reports/company-contacts/preview`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!RC.enabled) return problem(409, 'feature_off', 'Switched off');
+    const b = await body<{ contact_ids?: string[]; format?: string }>(request);
+    const rec = RC_CONTACTS.filter((c) => (b.contact_ids ?? []).includes(c.id));
+    if (rec.length === 0 || rec.length !== (b.contact_ids ?? []).length) return fields({ path: '/contact_ids', code: 'invalid' });
+    const fm = b.format ?? 'text';
+    const pdf = fm === 'pdf';
+    if (fm === 'text' ? !RC.text_enabled : !RC.attachments_enabled) return fields({ path: '/format', code: fm === 'text' ? 'format_off' : 'attachments_off' });
+    if (pdf && !RC.allowed_types.includes('pdf')) return fields({ path: '/file', code: 'type_not_allowed' });
+    return HttpResponse.json({ format: fm, attachment: pdf ? { filename: 'performance-report.pdf', size_bytes: 20480, source: 'generated' } : null, subject: 'Performance report: Mock Company', body: 'Performance report for Mock Company\n\nOverall score: 82 / 100', recipients: rec.map(({ id, name, email }) => ({ id, name, email })) });
+  }),
+  http.post(`${B}/reports/company-contacts/preview-file`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!RC.enabled) return problem(409, 'feature_off', 'Switched off');
+    const b = await body<{ format?: string }>(request);
+    if (b.format !== 'pdf' || !RC.attachments_enabled || !RC.allowed_types.includes('pdf')) return fields({ path: '/format', code: 'format_off' });
+    return new HttpResponse('%PDF-1.4\n%%EOF\n', { headers: { 'Content-Type': 'application/pdf' } });
+  }),
+  http.post(`${B}/reports/company-contacts/send`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!RC.enabled) return problem(409, 'feature_off', 'Switched off');
+    const b = await body<{ contact_ids?: string[]; confirm?: boolean; format?: string }>(request);
+    if ((b.format ?? 'text') === 'text' ? !RC.text_enabled : !RC.attachments_enabled) return fields({ path: '/format', code: 'format_off' });
+    const rec = RC_CONTACTS.filter((c) => (b.contact_ids ?? []).includes(c.id));
+    if (b.confirm !== true || rec.length === 0) return fields({ path: '/confirm', code: 'required' });
+    return HttpResponse.json({ sent: rec.length, results: rec.map((c) => ({ contact_id: c.id, name: c.name, email: c.email, result: 'queued', reason: null })) });
+  }),
   // ------------------------------------------------------------------ 0.15.261: the mail policy (System Admin only)
   http.get(`${B}/settings/mail-policy`, () => {
     const g = needAdmin(); if (g) return g;
@@ -2292,7 +2414,7 @@ export const settingsHandlers = [
         if (!Number.isInteger(o.settle_warn_days)) errs.push({ path: `${path}/settle_warn_days`, code: 'invalid' });
         else if ((o.settle_warn_days as number) < 1 || (o.settle_warn_days as number) > 365) errs.push({ path: `${path}/settle_warn_days`, code: 'out_of_range' });
         const a = o.aging_days;
-        if (!Array.isArray(a) || a.length !== 2 || !a.every((x) => Number.isInteger(x) && x >= 1 && x <= 365) || (a[0] as number) >= (a[1] as number)) errs.push({ path: `${path}/aging_days`, code: 'invalid' });
+        if (!Array.isArray(a) || a.length < 2 || a.length > 6 || !a.every((x) => Number.isInteger(x) && x >= 1 && x <= 365) || a.some((x, i) => i > 0 && (a[i - 1] as number) >= (x as number))) errs.push({ path: `${path}/aging_days`, code: 'invalid' });
       } else if (name === 'polling') {
         for (const k of Object.keys(o)) if (!['menu_seconds', 'presence_seconds', 'data_hub_seconds'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         for (const k of ['menu_seconds', 'presence_seconds', 'data_hub_seconds'] as const) {
