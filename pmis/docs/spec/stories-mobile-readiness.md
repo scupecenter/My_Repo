@@ -17,6 +17,7 @@ Source: CLAUDE.md, "Mobile app". These stories set API and data requirements for
 - **Given** a photo whose device GPS is more than 300 m from the site's registered coordinates (the distance is configurable)
   **When** it is uploaded
   **Then** it is accepted with the flag "outside geofence" for the reviewer.
+- **Built (migration 7220), snag fix photos:** the upload writes `snag_photos.distance_m`, `geofence_result` (inside, outside, no_gps) and `geofence_radius_m`. The photo point is the device point of the in-app camera, else the GPS point inside the file. The radius is the setting `qc.geofence_radius_m` (default 300 m, 50 to 5000; Settings > Documents > Media > Photo proof; `geofence_radius_m` in `/settings/documents-qc`; a change needs a reason and is audited). A photo without a point, or a site without coordinates, is `no_gps`. The photo is never refused for distance; the snag list shows the chip "Outside geofence".
 
 ## MB-04 Proof tasks need the in-app camera
 - **Given** a proof slot (MOS proof on B8, B9 and D5, and QC fix photos)
