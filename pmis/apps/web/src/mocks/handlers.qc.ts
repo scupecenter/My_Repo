@@ -421,9 +421,9 @@ export const qcHandlers = [
     if (unknown.length) return fields(...unknown.map((k) => ({ path: `/${k}`, code: 'unknown_key' })));
     const h = b.exif_tolerance_hours;
     if (h !== undefined && (typeof h !== 'number' || !Number.isInteger(h) || h < 0 || h > 168)) return fields({ path: '/exif_tolerance_hours', code: 'out_of_range' });
-    const g = b.photo_geofence_m;
-    if (g !== undefined && (typeof g !== 'number' || !Number.isInteger(g) || g < 50 || g > 100000)) return fields({ path: '/photo_geofence_m', code: 'out_of_range' });
-    qcSettings = { ...qcSettings, ...(typeof g === 'number' ? { photo_geofence_m: g } : {}), ...(typeof b.require_in_app_camera === 'boolean' ? { require_in_app_camera: b.require_in_app_camera } : {}), ...(typeof b.new_version_inherit === 'boolean' ? { new_version_inherit: b.new_version_inherit } : {}), ...(typeof h === 'number' ? { exif_tolerance_hours: h } : {}),
+    const geo = b.photo_geofence_m;
+    if (geo !== undefined && (typeof geo !== 'number' || !Number.isInteger(geo) || geo < 50 || geo > 100000)) return fields({ path: '/photo_geofence_m', code: 'out_of_range' });
+    qcSettings = { ...qcSettings, ...(typeof geo === 'number' ? { photo_geofence_m: geo } : {}), ...(typeof b.require_in_app_camera === 'boolean' ? { require_in_app_camera: b.require_in_app_camera } : {}), ...(typeof b.new_version_inherit === 'boolean' ? { new_version_inherit: b.new_version_inherit } : {}), ...(typeof h === 'number' ? { exif_tolerance_hours: h } : {}),
       version: qcSettings.version + 1, updated_at: new Date().toISOString() };
     return HttpResponse.json(qcSettings, { headers: { ETag: `"${qcSettings.version}"` } });
   }),
