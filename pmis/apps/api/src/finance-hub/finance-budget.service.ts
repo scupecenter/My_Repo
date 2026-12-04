@@ -132,6 +132,20 @@ export class FinanceBudgetService {
         await this.db.tx.$queryRaw(Prisma.sql`SELECT set_config('pmis.dash_sites', '', true)`);
       }
     }
+    // Contract value (1053): the typed amount of the active contracts of a contractor or supplier, in the budget currency. A contract in another currency is
+    // not converted: it is counted in `contract_other_currency` so the table can say so. Same reader rule as the report (Invoices register view).
+    const contractBy = new Map<string, { value: number; other: number }>();
+    if (parties.length) {
+      const cr = await this.db.tx.$queryRaw<{ party_id: string; amount: unknown; currency: string | null }[]>(Prisma.sql`
+        SELECT party_id::text AS party_id, amount, currency FROM public.external_party_contracts
+        WHERE party_id = ANY(${parties}::uuid[]) AND status = 'active' AND amount IS NOT NULL`);
+      for (const c of cr) {
+        const k = c.party_id.toLowerCase();
+        const cur = contractBy.get(k) ?? { value: 0, other: 0 };
+        if (!c.currency || c.currency === currency) cur.value += Number(c.amount); else cur.other += 1;
+        contractBy.set(k, cur);
+      }
+    }
     const round2 = (n: number) => Math.round(n * 100) / 100;
     const lines = cfg.budgets.lines.map((l) => {
       const a = (l.scope === 'site' ? bySite : byParty).get(l.ref.toLowerCase()) ?? { actual: 0, paid: 0, count: 0 };
@@ -154,6 +168,8 @@ export class FinanceBudgetService {
         planned: l.planned, actual, paid, open: Math.round((actual - paid) * 100) / 100,
         variance: Math.round((l.planned - actual) * 100) / 100,
         used_pct: l.planned > 0 ? Math.round((actual / l.planned) * 1000) / 10 : null,
+        contract_value: l.scope === 'party' && contractBy.has(l.ref.toLowerCase()) ? round2(contractBy.get(l.ref.toLowerCase())!.value) : null,
+        contract_other_currency: l.scope === 'party' ? (contractBy.get(l.ref.toLowerCase())?.other ?? 0) : 0,
         invoices: a.count, invoiced, advances,
         over: actual > l.planned,
       };

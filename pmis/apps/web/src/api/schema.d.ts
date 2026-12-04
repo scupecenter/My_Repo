@@ -22415,6 +22415,10 @@ export interface components {
             updated_by?: components["schemas"]["UserRef"] | null;
         };
         FinanceBudgetReportLine: {
+            /** @description 0.15.1058. Party lines only: the sum of the typed values (contract_value of the Contractors register) of the active contracts of the party that are in the budget currency; null when no active contract has a value. */
+            contract_value: number | null;
+            /** @description 0.15.1058. Party lines only: the number of active contracts with a value in another currency (not converted, not in contract_value). */
+            contract_other_currency: number;
             /** @description 0.15.1056. The invoices part of the actual cost (current invoices that are not Cancelled). */
             invoiced: number;
             /** @description 0.15.1056. Site lines only: disbursed minus returned of the approved advances of the site, part of the actual cost; 0 for party lines and when the caller does not read the Advances register. */
