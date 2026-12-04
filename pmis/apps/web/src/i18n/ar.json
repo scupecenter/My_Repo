@@ -3379,6 +3379,8 @@
     "flow_not_installed": "مصروف للمواقع ولم يُركّب بعد",
     "tab_gaps": "إعدادات ناقصة",
     "quarantine": "الحجر",
+    "shortfall": "العجز",
+    "shortfall_hint": "ما ينقص مواقع العمل المخطط بعد المخزون المتاح (النافذة: إعداد warehouse.summary_need_days).",
     "quarantine_hint": "المرتجعات المعيبة أو التالفة: غير متاحة للصرف.",
     "code_source": "مصدر الرمز",
     "cs_master": "رمز الماستر",

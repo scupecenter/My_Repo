@@ -365,12 +365,12 @@ function Stock() {
   const [exit, setExit] = useState<StockLevel | null>(null);
   const list = useStock(q);
   const items = list.data?.items ?? [];
-  const cols = ['on_hand', 'reserved', 'pending_issue', 'pending_return', 'available', 'quarantine'] as const;
+  const cols = ['on_hand', 'reserved', 'pending_issue', 'pending_return', 'available', 'quarantine', 'need', 'shortfall'] as const;
   const stdCols: StdCol<StockLevel>[] = [
     { id: 'code', label: t('wh.code'), w: 260, pinned: true, text: (s) => `${s.item_code} ${s.item_name}`, cell: (s) => <><b className="mono">{s.item_code}</b> {s.item_name}</> },
     { id: 'uom', label: t('wh.uom'), w: 90, text: (s) => s.uom ?? '', cell: (s) => s.uom },
     ...cols.map((c): StdCol<StockLevel> => ({ id: c, label: t(`wh.${c}`), w: 120, multi: c === 'quarantine', text: (s) => String(s[c] ?? 0),
-      cell: (s) => <span data-testid={`wh-stock-${s.item_code}-${c}`} className={c === 'quarantine' && (s[c] ?? 0) > 0 ? 'text-lateInk' : ''} title={c === 'quarantine' ? t('wh.quarantine_hint') : undefined}>
+      cell: (s) => <span data-testid={`wh-stock-${s.item_code}-${c}`} className={(c === 'quarantine' || c === 'shortfall') && (s[c] ?? 0) > 0 ? 'text-lateInk' : ''} title={c === 'quarantine' ? t('wh.quarantine_hint') : c === 'shortfall' ? t('wh.shortfall_hint') : undefined}>
         {(s[c] ?? 0).toLocaleString(i18n.language)}
         {c === 'quarantine' && (s.quarantine_pending ?? 0) > 0 && <span className="chip ms-2 bg-waitBg font-normal text-waitInk" data-testid={`wh-stock-${s.item_code}-qx-pending`}>{t('wh.qx_pending_n', { count: s.quarantine_pending })}</span>}
       </span> })),

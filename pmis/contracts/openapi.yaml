@@ -21410,6 +21410,10 @@ paths:
         in: query
         schema: {type: string, format: uuid}
         description: Net quantity on a site (DN minus RN).
+      - name: need_days
+        in: query
+        schema: {type: integer, minimum: 1, maximum: 365}
+        description: 'RG-WH summary: the planning window, in days, of `StockLevel.need` and `shortfall` (central rows only). Default: the setting `warehouse.summary_need_days`, 90 when absent. 422 `invalid` on /need_days outside 1 to 365.'
       - name: q
         in: query
         schema: {type: string}
@@ -36812,6 +36816,8 @@ components:
         available: { type: number, description: 'on_hand minus reserved.' }
         quarantine: { type: number, description: 'Q105: returned Faulty or Damaged, held outside on_hand and available. 0.13.1 (Q270): what is still in quarantine, after the posted quarantine exits. Always 0 for a site.' }
         quarantine_pending: { type: number, description: '0.13.1 (Q270): the quantity held by pending quarantine exits; it can no longer be taken by another exit. Always 0 for a site.' }
+        need: { type: [number, 'null'], description: 'RG-WH summary: the confirmed material need of the sites with open planned tasks inside the window of the setting `warehouse.summary_need_days` (default 90 days), for this item. null for a site row.' }
+        shortfall: { type: [number, 'null'], description: 'RG-WH summary: what those sites still lack (their short quantity) beyond `available`, never below 0. null for a site row.' }
     DispatchNeedStatus:
       type: string
       enum: [complete, short, pending_configuration, not_applicable]

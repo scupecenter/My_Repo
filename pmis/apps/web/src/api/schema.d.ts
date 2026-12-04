@@ -27657,6 +27657,10 @@ export interface components {
             quarantine?: number;
             /** @description 0.13.1 (Q270): the quantity held by pending quarantine exits; it can no longer be taken by another exit. Always 0 for a site. */
             quarantine_pending?: number;
+            /** @description RG-WH summary: the confirmed material need of the sites with open planned tasks inside the window of the setting `warehouse.summary_need_days` (default 90 days), for this item. null for a site row. */
+            need?: number | null;
+            /** @description RG-WH summary: what those sites still lack (their short quantity) beyond `available`, never below 0. null for a site row. */
+            shortfall?: number | null;
         };
         /**
          * @description D6: GSDN Workspace status against the approved need of the site. pending_configuration = a need the owner has not given, or a count that cannot be made yet (no WL vendor, no approved RF design): never complete.
@@ -55999,6 +56003,8 @@ export interface operations {
                 item_id?: string;
                 /** @description Net quantity on a site (DN minus RN). */
                 site_id?: string;
+                /** @description RG-WH summary: the planning window, in days, of `StockLevel.need` and `shortfall` (central rows only). Default: the setting `warehouse.summary_need_days`, 90 when absent. 422 `invalid` on /need_days outside 1 to 365. */
+                need_days?: number;
                 q?: string;
                 limit?: components["parameters"]["Limit"];
                 /** @description Opaque cursor from `page.next_cursor`. */

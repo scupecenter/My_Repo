@@ -3371,6 +3371,8 @@
     "flow_not_installed": "issued to sites, not yet installed",
     "tab_gaps": "Missing configuration",
     "quarantine": "Quarantine",
+    "shortfall": "Shortfall",
+    "shortfall_hint": "What the sites with planned work still lack, beyond the available stock (window: setting warehouse.summary_need_days).",
     "quarantine_hint": "Faulty or damaged returns: not available for issue.",
     "code_source": "Code source",
     "cs_master": "Master code",
