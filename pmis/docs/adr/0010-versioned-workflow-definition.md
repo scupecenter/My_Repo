@@ -1,6 +1,8 @@
 # ADR 0010: Versioned workflow definition (milestones, gates, stage membership)
 
 - Status: Proposed, 2026-10-25. It records the owner decision of 2026-10-25, which supersedes "milestones and gates are fixed". The schema is being reworked by database-engineer (item 7). Items 5 and 6 carry risks the owner must accept (gate report, R-01 to R-05).
+- Related: owner-answers-2026-11-04.md "Milestones and phase gates are configurable by the admin", the Master comparison; rules.md §2 and §6; ADR 0004 (engine), 0005 (templates and Master export), 0007 (snapshot-on-open) and 0009 (task definitions). It supersedes the `stage_definitions_protect` and `phase_gate_rules_protect` triggers of migration 0007.
+- Update 2026-12-04 (checked against main): built: `workflow_versions` exists in the database and the `/workflow/versions/{v}` route exists in the API. Items 5 and 7 were not re-checked.
 - Related: CLAUDE.md "Milestones and phase gates are configurable by the admin", "Rollout" (parallel run, 100% milestone match); rules.md §2 and §6; ADR 0004 (engine), 0005 (templates and Master export), 0007 (snapshot-on-open) and 0009 (task definitions). It supersedes the `stage_definitions_protect` and `phase_gate_rules_protect` triggers of migration 0007.
 
 ## Context
@@ -9,7 +11,7 @@ The 10 milestones and 9 gates are now seed version 1 of an admin-configurable **
 - **Structural changes** publish a new version, with a reason and step-up: adding, removing or reordering milestones or gates, and moving tasks between stages.
 - New sites take the new version. Open sites migrate only when the admin chooses, per site or in bulk, after a preview.
 - Stable codes protect history. Each milestone and gate carries its Master export column.
-- During the parallel-run month, changes that affect the Master export need explicit confirmation.
+- While the structural-freeze window is set, changes that affect the Master export need explicit confirmation.
 
 ## Decision
 1. **Model** (names are proposals for database-engineer):
@@ -49,13 +51,12 @@ The 10 milestones and 9 gates are now seed version 1 of an admin-configurable **
      - A milestone with `counts_in_project_status = false` behaves the same way.
      - Weekly `progress_snapshots` store the workflow version per site, so old reports are not affected.
    - **SLA** rules and **baselines** are keyed by codes (`baseline_entries.milestone_code` already is). A new milestone has no baseline until a Baseline Re-plan, so it is excluded from baseline adherence (health factor B).
-5. **Master-format export and the parallel run.**
+5. **Master-format export comparison.**
    - The Master has fixed columns for the 10 milestones, 9 gates and their baselines.
    - The export writes each milestone and gate at its `master_export_column`. A node without a column is **not exported** and is listed in the export's "Workspace-only" sheet.
    - A Master column whose node is missing from the site's version is exported **blank**, and the comparator marks it "expected difference (workflow vN)" instead of a mismatch.
    - Any light or structural change that touches a node with a Master column, or a gate condition that differs from the Master formula, shows a warning.
-   - From `parallel_run_start` to `parallel_run_end` (settings), the warning needs an explicit typed confirmation, recorded in the audit row.
-   - **Recommendation:** freeze structural publishes during the pilot and the parallel run, because the acceptance criterion "100% of milestone dates match" cannot hold for a site on a changed version.
+   - From the set start to the set end of the structural-freeze window (settings), the warning needs an explicit typed confirmation, recorded in the audit row.
 6. **Site migration.** It is explicit, previewed and audited.
    - `POST /workflow/versions/{v}/migration-preview` with a site list or filter returns, per site:
      - tasks kept (matched by task code; state, dates, documents and history are kept even if the task changes stage);
