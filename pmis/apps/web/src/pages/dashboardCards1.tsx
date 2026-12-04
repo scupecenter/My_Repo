@@ -8,7 +8,6 @@ import { ChangeChip } from "./dashboardPeriod";
 import { type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { EChart } from "@/components/EChart";
-import { Pipeline } from "@/components/Pipeline";
 import { SiteMap } from "@/components/SiteMap";
 import { Bar, Card, Kpi, pct, signed, num } from "./dashboardBits";
 import { OpsProcurementCard } from "./dashboardOps";
