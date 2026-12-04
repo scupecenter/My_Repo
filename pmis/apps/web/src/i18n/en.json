@@ -2372,6 +2372,7 @@
     "tab_profiles": "Permission profiles"
   },
   "messages": {
+    "reply": "Your reply",
     "new": "New message",
     "unread": "Unread",
     "unread_only": "Unread only",
@@ -4062,6 +4063,7 @@
     "reset": "Reset view"
   },
   "dash": {
+    "na_hint": "Not available: there is no data for this figure. This is not 0.",
     "kpis": {
       "title": "KPI per discipline",
       "hint": "Sites that reached the last stage of each stream",
