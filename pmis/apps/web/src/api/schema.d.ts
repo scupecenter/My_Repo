@@ -5217,6 +5217,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/register-links/repoint/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dry run, which links still name a merged duplicate
+         * @description 0.15.5062 (migration 1662). System Admin or an all-regions delegate of `settings`. Writes nothing. Lists the current versions of records whose declared link field holds the merged duplicate, and the live survivor the chain leads to (`ok` false and `code` no_survivor when there is none).
+         */
+        get: operations["previewLinkRepoint"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/register-links/repoint/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Re-point the links of a merged duplicate to its survivor
+         * @description 0.15.5062 (migration 1662). System Admin or an all-regions delegate of `settings`, with a reason, audited. `expected` is the count the preview showed (412 when it changed). Only the link field of the current version of each record is rewritten (version + 1); each change is written to the restore log.
+         */
+        post: operations["applyLinkRepoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/register-links/repoint/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put the old links of a batch back
+         * @description 0.15.5062 (migration 1662). System Admin or an all-regions delegate of `settings`, with a reason, audited. Per change: the old value goes back only where the field still holds the new target; anything changed since is skipped and counted.
+         */
+        post: operations["restoreLinkRepoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/register-links/repoint/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The re-pointing batches
+         * @description 0.15.5062 (migration 1662). System Admin or an all-regions delegate of `settings`. One row per batch, newest first.
+         */
+        get: operations["listLinkRepointLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/task-source-rules": {
         parameters: {
             query?: never;
@@ -17931,6 +18011,55 @@ export interface components {
             enforce?: boolean;
             /** @description Declared and active (register_links.is_active). */
             enabled?: boolean;
+        };
+        LinkRepointPreview: {
+            /** Format: uuid */
+            duplicate: string;
+            register: string;
+            /** Format: uuid */
+            survivor: string | null;
+            ok: boolean;
+            code: string | null;
+            count: number;
+            /** @description At most 200 of the changes. */
+            items: {
+                register: string;
+                /** Format: uuid */
+                entity_id: string;
+                /** Format: uuid */
+                record_id: string;
+                field: string;
+            }[];
+        };
+        LinkRepointResult: {
+            /** Format: uuid */
+            batch_id: string;
+            /** Format: uuid */
+            duplicate: string;
+            /** Format: uuid */
+            survivor: string;
+            changed: number;
+        };
+        LinkRepointRestoreResult: {
+            /** Format: uuid */
+            batch_id: string;
+            restored: number;
+            skipped: number;
+        };
+        LinkRepointLog: {
+            batches: {
+                /** Format: uuid */
+                batch_id: string;
+                /** Format: date-time */
+                done_at: string;
+                done_by?: string | null;
+                register: string;
+                duplicate: string;
+                survivor: string;
+                changed: number;
+                restored: number;
+                reason: string;
+            }[];
         };
         RegisterLinkCatalogue: {
             links: components["schemas"]["RegisterLinkEntry"][];
@@ -40072,6 +40201,122 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    previewLinkRepoint: {
+        parameters: {
+            query: {
+                register: string;
+                duplicate: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The preview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkRepointPreview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    applyLinkRepoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    register: string;
+                    /** Format: uuid */
+                    duplicate: string;
+                    expected: number;
+                    reason: components["schemas"]["Reason"];
+                };
+            };
+        };
+        responses: {
+            /** @description The batch. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkRepointResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    restoreLinkRepoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    batch_id: string;
+                    reason: components["schemas"]["Reason"];
+                };
+            };
+        };
+        responses: {
+            /** @description How many were restored and skipped. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkRepointRestoreResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listLinkRepointLog: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The batches. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkRepointLog"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getTaskSourceRules: {

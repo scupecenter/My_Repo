@@ -5,6 +5,7 @@ import { useRegisterLinkCatalogue, useSaveRegisterLinkCatalogue, type RegisterLi
 import { useRegisterDefs } from '@/api/registers';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { LinkRepointCard } from './LinkRepointCard';
 
 type Flag = 'enabled' | 'enforce' | 'same_site';
 type Dlg = { k: 'flag'; i: number; flag: Flag } | { k: 'add' } | null;
@@ -81,6 +82,7 @@ export function RegisterLinksPanel() {
           <option value="">{t('links.choose')}</option>{regs.map((d) => <option key={d.register_key} value={d.register_key}>{nameOf(d.register_key)}</option>)}
         </select>
       </FormDialog>
+      {q.data?.can_edit && <LinkRepointCard />}
     </div>
   );
 }
