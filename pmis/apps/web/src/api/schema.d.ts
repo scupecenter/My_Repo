@@ -14981,6 +14981,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboard/partners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Partners scorecard (migration 7213)
+         * @description Per contractor (stream CW) or vendor (stream TE), read from the dashboard milestone facts: sites, prime done and applicable (last milestone of the stream), progress %, on time %, open work, behind baseline, open issues (null without issues.view), and per milestone done, applicable and planned (baseline date passed). A site counts for the party with most tasks on it. Read-only, the same dashboard region, tab and filter path as GET /dashboard. Not built, no source: sub-contractor counts, median full CW and MOS to On-Air, snags at PAC.
+         */
+        get: operations["getDashboardPartners"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dashboard/waiting": {
         parameters: {
             query?: never;
@@ -58292,6 +58312,70 @@ export interface operations {
                                 week: string;
                                 partial: boolean;
                                 n: number;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDashboardPartners: {
+        parameters: {
+            query?: {
+                /** @description 0.15.45: a `FilterTree` as one JSON string (at most 8000 characters), compiled against the screen `dashboard` of `GET /saved-views/filter-fields` (the `sites` fields) and evaluated on the sites the caller may see; it only narrows (the caller's `dashboard.view` regions and every other filter still apply). Needs `sites.view` (403 `module_forbidden`). 422 `validation_failed` with `unknown_field` (also for a field hidden from the caller), `invalid_operator`, `invalid_value`, `too_deep` or `too_many`. */
+                filter?: components["parameters"]["DashboardFilterTree"];
+                /** @description 0.15.368: keep only the sites of these project phases (values of `sites.project_phase`, from `filters.phases` of `GET /dashboard`), comma-separated, 1 to 24 distinct values of 1 to 60 characters (422 `validation_failed` otherwise). It only narrows, like the filter tree: the caller's regions, row security and every other filter still apply, and a section row that belongs to no site counts only when no phase filter is given. */
+                project_phase?: components["parameters"]["DashboardProjectPhase"];
+                ref_date?: string;
+                region_id?: number;
+                cluster_code?: string;
+                scenario?: string;
+                stream?: string;
+                view?: string;
+                exclude_overrides?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One row per partner, most sites first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date */
+                        ref_date: string;
+                        items: {
+                            /** Format: uuid */
+                            party_id: string;
+                            name: string;
+                            /** @enum {string} */
+                            stream: "CW" | "TE";
+                            sites: number;
+                            prime_done: number;
+                            prime_applicable: number;
+                            done: number;
+                            applicable: number;
+                            progress_pct?: number | null;
+                            on_time_pct?: number | null;
+                            open_work: number;
+                            behind_baseline: number;
+                            /** @description Null when the caller has no issues.view. */
+                            open_issues?: number | null;
+                            milestones: {
+                                code: string;
+                                name?: string | null;
+                                name_ar?: string | null;
+                                done: number;
+                                applicable: number;
+                                planned: number;
                             }[];
                         }[];
                     };

@@ -2,6 +2,8 @@ import { DashboardFlowController, DashboardFlowSettingsController } from './dash
 import { DashboardFlowService } from './dashboard/dashboard-flow.service';
 import { DashboardWhUnitsController } from './dashboard/dashboard-wh-units.controller';
 import { DashboardWhUnitsService } from './dashboard/dashboard-wh-units.service';
+import { DashboardPartnersController } from './dashboard/dashboard-partners.controller';
+import { DashboardPartnersService } from './dashboard/dashboard-partners.service';
 import { DashboardWaitingController } from './dashboard/dashboard-waiting.controller';
 import { DashboardWaitingService } from './dashboard/dashboard-waiting.service';
 import { DashboardThroughputController } from './dashboard/dashboard-throughput.controller';
@@ -380,7 +382,7 @@ TrainingModeController, CapacityController, DashboardController, DashboardShares
       OutboundController, // 0.15.475 (own line)
       ForecastMethodController, // 0.15.474 (own line)
       CurveSourceController, // 0.15.1190 (own line)
-      DashboardFlowController, DashboardFlowSettingsController, DashboardSlipsController, DashboardBurnupController, DashboardThroughputController, DashboardWaitingController, DashboardWhUnitsController,
+      DashboardFlowController, DashboardFlowSettingsController, DashboardSlipsController, DashboardBurnupController, DashboardThroughputController, DashboardWaitingController, DashboardPartnersController, DashboardWhUnitsController,
       ProgressCurveController, // 0.15.1190 (own line)
       ForecastWindowController, // 0.15.431 (own line)
       WarrantyDefaultMonthsController, // 0.15.1366 (own line)
@@ -438,7 +440,7 @@ TrainingModeService, CapacityService, DashboardService, DashboardSharesService, 
       OutboundService, // 0.15.475 (own line)
       ForecastMethodService, // 0.15.474 (own line)
       CurveSourceService, // 0.15.1190 (own line)
-      DashboardFlowService, DashboardSlipsService, DashboardBurnupService, DashboardThroughputService, DashboardWaitingService, DashboardWhUnitsService,
+      DashboardFlowService, DashboardSlipsService, DashboardBurnupService, DashboardThroughputService, DashboardWaitingService, DashboardPartnersService, DashboardWhUnitsService,
       ProgressCurveService, // 0.15.1190 (own line)
       ForecastWindowService, // 0.15.431 (own line)
       WarrantyDefaultMonthsService, // 0.15.1366 (own line)

@@ -206,14 +206,14 @@ The config is at LD L917–L930.
 - **SC-25, Risks matrix:** as OV-16.
 
 ### 4.6 Tab 6, Partners (LD L1152–L1181)
-- **SC-26, Scorecard per contractor (CW) or vendor (TE).** Columns:
+- **SC-26, Scorecard per contractor (CW) or vendor (TE).** **Built: `GET /dashboard/partners` (migration 7213), card `partners`; not built, no source in the data: sub done/app, median full CW and median MOS to On-Air, snags at PAC.** Columns:
   - Sites; sub done/app; prime done/app; Progress % (prime);
   - On time % = (onTime prime + sub) ÷ (onTime + late, prime + sub);
   - Median full CW (E2E-B1/B2/B3) or Median MOS → On-Air (E2E-D1), in wd;
   - Open work; Behind baseline;
   - Snags at PAC % = sites with Snags Found (BS or EG) = Yes ÷ max(PAC-dated sites, snag sites);
   - Open issues.
-- **SC-27, Per-partner mini bars:** % done per section milestone, with a plan tick (top 6).
+- **SC-27, Per-partner mini bars:** % done per section milestone, with a plan tick (top 6). **Built: card `partnerbars` on the same endpoint.**
 - Workspace must differ:
   - BP §06 dict "contractor scorecard" counts SLA adherence on **approved attributed** days only, plus rejections, plan adherence, documentation and safety, with weights from settings (rules.md §8).
   - Snags come from snag records (DF-10).

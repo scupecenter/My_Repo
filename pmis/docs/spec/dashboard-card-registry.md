@@ -34,3 +34,7 @@ Registry code `waiting`, rendered by `pages/dashboardWaiting.tsx` from `GET /das
 ## Card `whunits` (WH complete units, PX-07)
 
 Registry code `whunits`, rendered by `pages/dashboardWhUnits.tsx` from `GET /dashboard/wh-units` (migration 7211, function `dash_wh_units`; catalogue entry in 7212). One row per need unit and group (Cambium Sector and Intracom Sector separate): Need, Dispatched, Remaining, Available, Shortfall. Project-wide: no filter is read. Needs the dashboard and warehouse view grants; the caller's regions still apply inside the database. Off by default. Shortfall is the rules.md section 7 assumption (Remaining minus Available, never below zero).
+
+## Cards `partners` and `partnerbars` (SC-26, SC-27)
+
+Registry codes `partners` and `partnerbars`, rendered by `pages/dashboardPartners.tsx` from `GET /dashboard/partners` (migration 7213, function `dash_partners`; catalogue entries in 7214). `partners`: one row per contractor (stream CW) or vendor (stream TE): Sites, Prime done/applicable (last milestone of the stream), Progress, On time, Open work, Behind baseline, Open issues (n/a without issues.view). `partnerbars`: the six partners with most sites, % done per milestone with a tick at the share planned by today. The partner of a site is the external party with the most tasks on it, per stream. Same dashboard access and filters. Off by default. Not built, no source: sub-contractor counts, median full CW and MOS to On-Air, snags at PAC.
