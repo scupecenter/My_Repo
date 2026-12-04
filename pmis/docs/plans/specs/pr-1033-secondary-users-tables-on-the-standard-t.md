@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: Secondary Users tables on the standard table (V-5 follow-up)
 - Base branch: `feat/people-tables`
-- Size: 10 files changed, 110 insertions(+), 111 deletions(-)
+- Size: 12 files changed, 173 insertions(+), 111 deletions(-)
 - Class: Behavior-changing: touches apps/web
 - Migration: none
 - Contract (`contracts/openapi.yaml`): unchanged
