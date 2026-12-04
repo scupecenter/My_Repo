@@ -124,6 +124,11 @@
   "fps": {"show_distance": "Show the distance to each site and offer Nearest first", "distance_unit": "Unit of distance", "unit_km": "Kilometres", "unit_mi": "Miles", "title": "Field mode", "note": "The narrow offline screen for site teams: read tasks, add snag photos and submit a fix. Off by default. Actions are never approved offline.", "enabled": "Turn Field mode on", "cache_hours": "Hours a saved copy is kept", "max_queue": "Most waiting actions per device", "max_photo_mb": "Largest photo (MB)", "sync_seconds": "Seconds between send attempts"},
   "route": {"title": "Route for a visit day", "hint": "Pick sites for a visit day: use the + button in the list or on a site card.", "summary": "{{n}} stops, about {{km}} km in a straight line", "nearest": "Nearest next", "nearest_hint": "Keeps the first stop and always goes to the nearest stop next. A simple order, not an optimiser.", "open": "Open map link", "open_hint": "Opens the route in your own map app or website (Settings, Screens, Map).", "copy": "Copy link", "copied": "Link copied", "clear": "Clear route", "need_two": "Two stops with coordinates are needed", "up": "Move up", "down": "Move down", "remove": "Remove from route", "add": "Add to route", "add_site": "Add {{code}} to the route", "in_route": "In the route", "no_coords": "Stops without coordinates are left out of the link: {{count}}", "max": "The link takes the first {{n}} stops.", "no_coords_site": "This site has no coordinates"},
   "fhs": {
+    "aging_band": "Aging bound {{n}} (days)",
+    "aging_band_hint": "Open invoices received up to this many days ago fall in this band. Bounds must go up.",
+    "aging_drop": "Remove this bound",
+    "aging_add": "Add a bound",
+    "aging_add_hint": "Add one more aging band (up to 6 bounds)",
     "widget_controls": "Finance controls",
     "match_tolerance": "3-way match tolerance (%)",
     "block_payment": "Block saving an invoice as Paid while its 3-way match is flagged",
@@ -257,6 +262,13 @@
     "add_party": "Add a contractor"
   },
   "fhub": {
+    "ev_progress": "Progress",
+    "ev_ev": "Earned",
+    "ev_cpi": "CPI",
+    "ev_eac": "EAC",
+    "ev_hint": "Earned value = planned x progress. Progress of a site = approved share of its milestone-counting tasks. Contractor lines have no progress.",
+    "cpi_hint": "Cost performance index = earned / actual. Below 1.00 the work costs more than it earns.",
+    "eac_hint": "Estimate at completion = planned / CPI. In red when above the planned amount.",
     "ctl_title": "Finance controls",
     "ctl_note": "Derived from the registers, nothing is blocked. Match tolerance {{pct}}%, advances overdue after {{days}} days.",
     "ctl_match": "Orders outside the 3-way match",
@@ -5543,6 +5555,29 @@
     "add": "Add item",
     "remove": "Remove item",
     "ticked_by": "Ticked by {{name}} {{at}}"
+  },
+  "siteCompare": {
+    "title": "Compare with another site",
+    "tip": "Pick a second site to see both side by side. You see only sites your regions cover.",
+    "note": "Status, tasks and the days in each stage, with the difference. The difference is the second site minus the first, so a plus means the second took longer.",
+    "search": "Search a site by code or name",
+    "pick": "Choose the site to compare with",
+    "none": "No sites found.",
+    "change": "Change site",
+    "tasks": "Tasks that apply",
+    "approved": "Approved",
+    "open": "Open",
+    "overdue": "Overdue",
+    "worst": "Worst delay (days)",
+    "status": "Status",
+    "milestone": "Current milestone",
+    "region": "Region",
+    "stage": "Stage",
+    "diff": "Difference",
+    "slower": "{{code}} took longer",
+    "faster": "{{code}} was quicker",
+    "same": "Same days",
+    "tab": "Compare"
   },
   "delayp": {
     "suggest_planned_date": "The planned date has passed. Suggested delay period: {{from}} to {{to}}.",
@@ -11337,6 +11372,18 @@
     "applies_to": "Applies to"
   },
   "whatsnew": {"title": "New:", "dismiss": "Got it", "register_traits": "drag a card on the board to change its status, press Space on a row or card for a quick preview, and use the arrow next to New to import rows from the template."},
+  "headerAliases": {
+    "title": "Column names",
+    "note": "A column name written in a file and the register column it means. The import reads the file's own names first, then these. Nothing is deleted.",
+    "register": "Register",
+    "column": "Register column",
+    "written": "Written name",
+    "add": "Add",
+    "none": "No written names yet.",
+    "off": "(off)",
+    "switch_off": "Switch off",
+    "switch_on": "Switch on"
+  },
   "linkFills": {
     "pick": "Pick…",
     "add": "Add",
