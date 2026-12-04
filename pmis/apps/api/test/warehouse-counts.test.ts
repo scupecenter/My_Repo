@@ -61,7 +61,7 @@ describe('cycle counting', () => {
     expect((await admin.api.call('put', `/warehouse/counts/${sheetId}/lines`, { lines: [{ item_id: item, counted_qty: 'x' }], ...R })).status).toBe(422);
     const e = await admin.api.call('put', `/warehouse/counts/${sheetId}/lines`, { lines: [{ item_id: item, counted_qty: 4, reason_code: 'found' }], ...R });
     expect(e.status).toBe(200);
-    expect((e.body as { lines: { variance: number }[] }).lines[0].variance).toBe(4);
+    expect((e.body as { lines: { variance: number }[] }).lines[0]?.variance).toBe(4);
     const c = await admin.api.call('post', `/warehouse/counts/${sheetId}/close`, R);
     expect(c.status).toBe(200);
     expect(c.body).toMatchObject({ status: 'closed' });
