@@ -456,7 +456,7 @@ info:
     - 0.15.1497 (2026-12-01): warehouse valuation and serial lookup (migration 1497, mirror `db/sql/1497_warehouse_valuation.sql`; spec `docs/plans/specs/warehouse-serial-valuation.md`). Additive and off by default. `StockMovementLine` gains an optional `unit_cost` (receipt lines PL and OPEN only; 422 `valuation_off` or `not_a_receipt` otherwise). New `GET` and `PUT /warehouse/valuation` (the setting `warehouse.valuation`, System Admin to change, reason, If-Match, audited). With the setting on, `GET /warehouse/stock` items carry `avg_unit_cost` and `stock_value` and the answer a `valuation` object, and `GET /dashboard/warehouse-stock` totals and groups carry `stock_value`. New `GET /warehouse/serials/{serial}`: status, per-serial history and the Tools & Equipment record with the same Serial No. No new table, role or permission.
     - 0.15.1510 (2026-12-01): lots with expiry per lot and first-expiry-first for the warehouse, an option off by default (migration 1510, mirror `db/sql/1510_warehouse_lots.sql`; spec `docs/spec/warehouse-lots-fefo.md`). Additive. New paths `GET` and `PUT /settings/warehouse-lots` (the option; System Admin, reason, step-up, If-Match, audited `wh_lots_update`), `GET /warehouse/stock/lots` (stock per lot, oldest expiry first) and `GET /warehouse/lots/suggest` (a first-expiry-first suggestion, nothing reserved). `StockMovementLine` gains optional `lots` [{lot_no, expiry_date, qty}] on receipt (PL, OPEN) and delivery note lines; refused with 422 `lots_off` while the option is off. New table `wh_movement_lots` (row security, written only by `wh_create_movement`). `wh_stock_levels` and the item totals are unchanged.
     - 0.15.1367 (2026-12-01): the warehouse item has an optional expiry date, and the expiry radar reads it (FINAL-T4, decision 4 item 4; migration 1367, mirror `db/sql/1367_warehouse_item_expiry.sql`; spec `docs/plans/specs/final-t4-expiry-and-auto-snag.md`). Additive. `WarehouseItemFields` and the item answer gain `expiry_date` (date or null; `POST` and `PATCH /warehouse/items`). The setting `expiry.radar` gains the entry `warehouse` (field `expiry_date`, 30, 14 and 7 days). No path, permission or table change.
-    - 0.15.1491 (2026-12-01): item 10, bin or shelf per item per store (migration 1491, mirror `db/sql/1491_warehouse_item_bins.sql`). New table `warehouse_item_bins` (RLS enabled and forced, region rules, writes only through `warehouse_item_bin_save`, definer), setting `warehouse.bins.enabled` (OFF by default). `GET /warehouse/bins`, `PUT /warehouse/bins/{item_id}/{site_id}`, `GET` and `PUT /settings/warehouse-bins`.
+    - 0.15.4973 (2026-12-01): item 10, bin or shelf per item per store (migration 1491, mirror `db/sql/1491_warehouse_item_bins.sql`). New table `warehouse_item_bins` (RLS enabled and forced, region rules, writes only through `warehouse_item_bin_save`, definer), setting `warehouse.bins.enabled` (OFF by default). `GET /warehouse/bins`, `PUT /warehouse/bins/{item_id}/{site_id}`, `GET` and `PUT /settings/warehouse-bins`.
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
     - **Staff registry** (`staff-registry`): search, hover card with visibility applied, create, update, deactivate, reactivate, template import, field-visibility settings.
@@ -20635,7 +20635,7 @@ paths:
     get:
       tags: [warehouse]
       operationId: listWarehouseBins
-      summary: Bin or shelf per item per store (0.15.1491)
+      summary: Bin or shelf per item per store (0.15.4973)
       description: 'Needs the Warehouse view right; rows follow the region rules of the store. `enabled` is false (and `items` empty) while the setting warehouse.bins.enabled is off.'
       parameters:
       - {name: item_id, in: query, required: false, schema: {type: string, format: uuid}}
@@ -20666,7 +20666,7 @@ paths:
     put:
       tags: [warehouse]
       operationId: saveWarehouseBin
-      summary: Set or clear the bin of an item in one store (0.15.1491)
+      summary: Set or clear the bin of an item in one store (0.15.4973)
       description: 'Warehouse items admin right, a reason, audited; refused while the setting is off and for a locked item (403 register_locked). An empty `bin_location` clears the row.'
       parameters:
       - {name: item_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -20697,7 +20697,7 @@ paths:
     get:
       tags: [settings]
       operationId: getWarehouseBinsSetting
-      summary: Whether bins per store are on (0.15.1491, System Admin)
+      summary: Whether bins per store are on (0.15.4973, System Admin)
       responses:
         '200':
           description: The setting (off by default).
@@ -20707,7 +20707,7 @@ paths:
     put:
       tags: [settings]
       operationId: saveWarehouseBinsSetting
-      summary: Switch bins per store on or off (0.15.1491, System Admin)
+      summary: Switch bins per store on or off (0.15.4973, System Admin)
       description: 'A reason and If-Match (the version) are required. Audited.'
       requestBody:
         required: true
