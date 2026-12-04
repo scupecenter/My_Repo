@@ -5,3 +5,4 @@ export { Switch, type SwitchProps } from './Switch';
 export { Input } from './Input';
 export { Badge } from './Badge';
 export { Chooser, type ChooserOption, type ChooserProps } from './Chooser';
+export { ChooserSelect, type ChooserSelectProps } from './ChooserSelect';

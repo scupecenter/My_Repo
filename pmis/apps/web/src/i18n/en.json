@@ -10290,6 +10290,8 @@
   },
   "ui": {
     "recent": "Recent",
+    "choose": "Choose",
+    "no_match": "No match",
     "create_new": "Create \"{{name}}\"",
     "fewer": "Show fewer",
     "saved": "Saved",
