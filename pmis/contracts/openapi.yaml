@@ -45,7 +45,7 @@ info:
     - 0.15.1503 (2026-12-01): free text to Settings lists (FINAL-S3, migration 1503, mirror `db/sql/1503_free_text_to_lists.sql`). Additive, no route and no schema change. `lessons_learned.applied_to` and `warehouse.exit_reason` become open lists (another value is still accepted as typed with the `list_other` warning), `warehouse.exit_kind` an open list seeded with its three kinds (repaired, written_off, returned_to_supplier; the record keeps the wording the exit document writes, Q270; the API enum and stock rules are unchanged). Lists: LessonAppliedTo, WarehouseExitReason, WarehouseExitKind, editable in Settings > Lists. Spec `docs/plans/specs/free-text-lists.md`.
     - 0.15.1010 (2026-12-01): notify-only escalation (FINAL-T5 (b), migration 1008, mirror `db/sql/1008_notification_escalation.sql`). Additive. `GET/PUT /admin/notification-escalation` (System Admin, audited, reason required, `If-Match`): the setting `notifications.escalation`, a list of steps (kind, after_hours, to_manager or to_role, max_steps), empty by default. No permission change; it writes in-app notices only.
     - 0.15.1009 (2026-12-01): personal digest choice (FINAL-T5 (a), migration 1007, mirror `db/sql/1007_notification_digest_frequency.sql`). Additive. `NotificationPrefs.digest_frequency` (default, daily, weekly, off) and the same optional field on `PUT /me/notification-prefs`. No new endpoint, no permission change.
-    - 0.15.1009 (2026-12-01): personal digest choice (FINAL-T5 (a), migration 1007, mirror `db/sql/1007_notification_digest_frequency.sql`). Additive. `NotificationPrefs.digest_frequency` (default, daily, weekly, off) and the same optional field on `PUT /me/notification-prefs`. No new endpoint, no permission change.
+    - 0.15.1501 (2026-12-01): the team of a weekly status update is a code of the new critical list `StatusUpdateTeam` (audit B7; migration 1501, mirror `db/sql/1501_status_update_teams_list.sql`). The `team` query parameter and `StatusUpdateInput.team` lose the fixed enum `cw` / `te` and take any code of the list (seeded cw and te; admins manage the teams in Settings > Registers > Lists, a new team needs no deploy); the filter accepts an inactive code (a deactivated team keeps its updates). `x_status_post` validates against the list (`not_in_list`); the column CHECK is gone. Health, calendar kinds and label colours stay fixed.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
 
@@ -282,6 +282,7 @@ info:
     - 0.15.958 (2026-11-30): a dashboard card per discipline (DB-K, DB-X; migration 0958, mirror `db/sql/957_dash_kpi_disciplines.sql`). Additive. The card code `kpi_disciplines` joins the dashboard settings catalogue (Settings > Dashboard shows, hides and orders it like the other cards). No endpoint, field or permission changes: the card reads GET /dashboard (streams) and GET /dashboard/ops (procurement, power and fiber). A tile counts the sites that reached the last stage of the stream, out of the sites the stream applies to, never summed weights.
     - 0.15.957 (2026-11-29): a `scan` register column type (decision 5 item 2; migration 0957, mirror `db/sql/956_register_scan_column.sql`; builds on 0.15.956). Additive. `RegisterColumnType` gains `scan`: a text column whose record form shows the camera scan button next to the input; `RegisterField.scan` (true) tells the form. Values are plain text. No new table, no permission change.
     - 0.15.1001 (2026-11-29): the state of each linked record in the Linked records view of a site (migration 1000). Additive, read only. Each entry of `links` in `GET /registers/site-linked/{site_id}` also carries `state` (the workflow state of the target). The rows returned and who sees them are unchanged; voided targets are still not listed. Migration 1001 (R3-18, owner yes 2026-11-30): a link to a merged duplicate is resolved at read time to the live survivor (`state` `merged`, `merged_from_entity_id`), bounded to 5 hops and cycle safe, only when the caller can read every record of the chain; any other link whose target is not listed yields one generic entry `{field, state: no_access}` with no id, label or register, the same for a missing, deleted, unreadable or over-long case. Nothing is written; stored links are unchanged; no permission change.
+    - 0.15.1900 (2026-11-30): the same merge follow in the related panel (`GET /registers/{register_key}/{entity_id}/related`: a `to` item that is a survivor carries `state` `merged` and `merged_from_entity_id`; a link that does not resolve gives one `to` group with `no_access` true and no items) and the relations map (`edges[].merged`; `broken` no longer counts them). Migration 1900, additive, read only, no permission change. The web void dialog warns when records the caller can read still link to the record (existing related reader, a count of visible linkers only, nothing blocked).
     - 0.15.1000 (2026-11-29): LH-2, the related records panel is paged and counted. Additive, no migration. `GET /registers/{register_key}/{entity_id}/related` takes `limit` (1 to 100, default 10 per group), `offset` and `group` (`direction:register_key:field`, returns that group only, from `offset`); each `RelatedRecordGroup` carries `total`, `offset` and `capped`. The visibility rule is unchanged and runs before counting and paging: a record the caller may not read is neither shown nor counted. 422 `validation_failed` for a bad `limit`, `offset` or `group`.
     - 0.15.1001 (2026-11-29): the state of each linked record in the Linked records view of a site (migration 1000). Additive, read only. Each entry of `links` in `GET /registers/site-linked/{site_id}` also carries `state` (the workflow state of the target). The rows returned and who sees them are unchanged; voided targets are still not listed.
     - 0.15.956 (2026-11-29): a currency code per currency column (decision 5 item 2; migration 0956, mirror `db/sql/955_register_currency_code.sql`; builds on 0.15.955). Additive. Register column create and patch take `currency` (three capitals or null), `RegisterColumn.currency` returns it. A label the API returns for screens and exports; values stay plain numbers. No new table, no permission change.
@@ -14865,6 +14866,7 @@ paths:
                         to: {type: string}
                         rows: {type: integer}
                         resolved: {type: integer}
+                        merged: {type: integer, description: '0.15.1900. Rows whose link names a merged duplicate that resolves to a live survivor the caller can read; not counted in broken.'}
                         broken: {type: integer}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
@@ -22536,7 +22538,7 @@ paths:
       parameters:
       - {name: scope, in: query, schema: {type: string, enum: [region, team]}}
       - {name: region_id, in: query, schema: {type: integer, minimum: 1, maximum: 99}}
-      - {name: team, in: query, schema: {type: string, enum: [cw, te]}}
+      - {name: team, in: query, schema: {type: string, description: 'A code of the StatusUpdateTeam list (Settings > Registers > Lists), active or not.'}}
       - {name: week_start, in: query, schema: {type: string, format: date}}
       - {$ref: '#/components/parameters/Limit'}
       - {$ref: '#/components/parameters/Cursor'}
@@ -33378,6 +33380,7 @@ components:
         direction: { type: string, enum: [to, from] }
         register_key: { type: string }
         field: { type: string, description: 'The link field (a key of the record data) that holds the id.' }
+        no_access: { type: boolean, description: '0.15.1900. True on a `to` group with no items: the record holds a link whose target is not available to the caller (missing, deleted, unreadable or a merge chain that does not resolve to a record the caller can read); nothing about the target is sent.' }
         total: { type: integer, description: '0.15.1000. The records of this group the caller may read, counted before paging (the reader returns at most 200 per group).' }
         offset: { type: integer, description: '0.15.1000. The first item of this page.' }
         capped: { type: boolean, description: '0.15.1000. True when the group holds the 200-record maximum of the reader, so `total` may be higher.' }
@@ -33390,7 +33393,8 @@ components:
               entity_id: { type: string, format: uuid }
               record_id: { type: string, format: uuid }
               record_type: { type: string }
-              state: { type: string }
+              state: { type: string, description: 'The workflow state; `merged` on an item that is the live survivor of a merged duplicate (0.15.1900).' }
+              merged_from_entity_id: { type: string, format: uuid, description: '0.15.1900. The merged duplicate the link names, on a survivor item.' }
               site_id: { type: string, format: uuid }
               title: { type: string }
     KanbanWip:
@@ -38405,7 +38409,7 @@ components:
       properties:
         scope: {type: string, enum: [region, team]}
         region_id: {type: integer, minimum: 1, maximum: 99, description: 'Required for a region update; optional for a team update (omitted = all regions).'}
-        team: {type: string, enum: [cw, te], description: 'Required for a team update.'}
+        team: {type: string, maxLength: 50, description: 'Required for a team update: a code of the StatusUpdateTeam list (Settings > Registers > Lists).'}
         health: {$ref: '#/components/schemas/StatusHealth'}
         summary: {type: string, minLength: 1, maxLength: 4000}
     StatusUpdatePatch:
