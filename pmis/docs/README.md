@@ -23,7 +23,7 @@ Every document folder of the project and what it holds. Start with the first thr
 | [`customer/`](customer/README.md) | Guides for the customer (Arabic and English): overview, architecture, admin guide, training. | Customer staff, IT |
 | [`test-plans/`](test-plans/) | Test plan and user acceptance plan. | Testers |
 | [`walkthrough/`](walkthrough/) | Screenshots that prove features on the real stack. | Reviewers |
-| [`archive/`](archive/) | Finished material kept for the record, not maintained: the database gaps note of 2026-10-26 (`db-gaps.md`) and the document drafts workbook (`document-drafts-stages-4-10.xlsx`). | Developers, reviewers |
+| [`archive/`](archive/) | Finished material kept for the record, not maintained: the database gaps note of 2026-10-26 (`db-gaps.md`) and the document drafts workbook (`document-drafts-stages-4-10.xlsx`), and the status lines of open pull requests not yet in main (`status-lines-from-open-prs-2026-12-04.md`). | Developers, reviewers |
 
 ## Where a new document goes
 
