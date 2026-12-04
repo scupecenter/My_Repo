@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Headers, HttpCode, Post, Put, Query, Res, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { downloadHeaders } from '../documents/naming';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import type { Response } from 'express';
@@ -51,9 +52,7 @@ export class ReportContactsController {
   @HttpCode(200)
   async previewFile(@Auth() auth: AuthContext, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     const f = await this.svc.previewFile(auth, body);
-    res.setHeader('Content-Type', f.mime);
-    res.setHeader('Content-Disposition', `inline; filename="${f.filename}"`);
-    res.setHeader('Cache-Control', 'no-store');
+    downloadHeaders(res, { name: f.filename, contentType: f.mime, inline: true });
     return new StreamableFile(f.buffer);
   }
 }
