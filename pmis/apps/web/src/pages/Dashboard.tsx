@@ -1,5 +1,6 @@
 import { NoAccess as SharedNoAccess } from "@/components/NoAccess";
 import { CardToolsHost } from "@/components/CardTools";
+import { NoAccess } from "@/components/NoAccess";
 import { OnAirBoardCard } from "@/components/OnAirBoardCard";
 import { ChangeChip, PeriodCompareSelect } from "./dashboardPeriod";
 import { changeOf, compareRefDate, parseCompare } from "@/lib/periodCompare";
@@ -110,7 +111,6 @@ import {
 } from "./dashboardTabs";
 import { DateInput } from '@/components/DateInput';
 import { ShareDashboardButton } from "@/components/DashboardShare";
-import { NoAccess } from "./dashboardNoAccess";
 
 type DashMilestone = Dash["pipeline"]["nodes"][number];
 const STATUSES = [
@@ -172,6 +172,7 @@ function CountersPanel({ ex }: { ex: DashboardExtras | undefined }) {
         className="print:break-inside-avoid"
       >
         <SharedNoAccess />
+        <NoAccess />
       </Card>
     );
   }
