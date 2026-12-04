@@ -32056,7 +32056,6 @@ components:
         charts: { $ref: '#/components/schemas/UiCharts' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
-        cards: { $ref: '#/components/schemas/UiCards' }
     UiFeaturesPatch:
       type: object
       additionalProperties: false
@@ -32084,7 +32083,6 @@ components:
         charts: { $ref: '#/components/schemas/UiCharts' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
-        cards: { $ref: '#/components/schemas/UiCards' }
     UiFeaturesSetting:
       type: object
       required: [sections, version]
