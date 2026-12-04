@@ -136,3 +136,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON job_registry FROM pmis_app;  -- 1097:
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON link_triggers, link_trigger_proposals FROM pmis_app;  -- 0629: the link triggers and their proposals are written only through link_trigger_save and the trigger run functions (owner pmis_definer, audited)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON scope_flags, scope_flag_state FROM pmis_app;  -- 1093: the workflow scope flags and their version are written only through admin_save_scope_flags (owner pmis_definer, audited, with a reason); read through scope_flags_json. SELECT stays (the blanket grant): the scenario_task_rules -> scope_flags foreign key needs it when pmis_app writes the rules
 REVOKE ALL ON api_tokens FROM pmis_app;  -- 0890: personal API tokens only through api_tokens_state, admin_set_api_tokens, api_token_list, api_token_create, api_token_revoke, api_token_lookup and api_token_used (owner pmis_definer, audited); the setting security.api_tokens changes only through admin_set_api_tokens (guarded key)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON meetings FROM pmis_app;  -- 2120: only through the meeting_* doors
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON meeting_participants FROM pmis_app;  -- 2120: only through the meeting_* doors
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON meeting_decisions FROM pmis_app;  -- 2120: only through the meeting_* doors
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON user_presence FROM pmis_app;  -- 2120: only through presence_set
