@@ -241,7 +241,7 @@ describe("F20 dashboard settings (contract 0.15.24)", () => {
     }
   });
 
-  it("SPI and CPI wording (contract 0.15.1054): default edges, admin-only write, order and key rules, version, audit, empty text drops back to built-in", async () => {
+  it("SPI and CPI wording (contract 0.15.3818): default edges, admin-only write, order and key rules, version, audit, empty text drops back to built-in", async () => {
     const admin = await plainAdmin(app, db);
     const g: Team = await team(app, db, "gecol", "gecol", 7);
     const cur = await admin.api.call("get", "/settings/dashboard/index-texts");
