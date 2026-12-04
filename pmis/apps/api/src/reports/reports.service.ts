@@ -10,6 +10,7 @@ import { DbService } from '../db/db.service';
 import { CompanyScoreService } from '../contractors/company-score.service';
 import { MailService } from '../mail/mail.service';
 import { RegistersService } from '../registers/registers.service';
+import { joinRuns, joinSchema } from './report-join';
 import { applyLayout, layoutShape } from './report-layout';
 import { isSourceKey, REPORT_GROUPS, REPORTS, reportByKey, SOURCE_PREFIX, sourceRegisterOf, type ReportBy, type ReportDef } from './report-catalogue';
 
@@ -36,6 +37,7 @@ const runShape = {
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   company_id: z.string().uuid().optional(),
   group_by: z.enum(['state', 'region', 'record_type', 'site_code']).optional(),
+  join: joinSchema.optional(),
   ...layoutShape,
 };
 const runBody = z.object(runShape).strict();
@@ -202,7 +204,21 @@ export class ReportsService {
 
   async run(auth: AuthContext, key: string, raw: unknown): Promise<ReportRun> {
     const p = parse(runBody, raw ?? {});
-    return applyLayout(await this.runBase(auth, key, raw), p.calc, p.colours);
+    let base = await this.runBase(auth, key, raw);
+    if (p.join) base = await this.joinRun(auth, key, base, p);
+    return applyLayout(base, p.calc, p.colours);
+  }
+
+  /** Join (R3 add-on): the right source is read like any report, under the caller's own access, with the same region and period; then rows are matched in memory. */
+  private async joinRun(auth: AuthContext, key: string, left: ReportRun, p: z.infer<typeof runBody>): Promise<ReportRun> {
+    const j = p.join!;
+    const ld = await this.defOf(key);
+    const rd = await this.defOf(j.source);
+    if (!ld || !rd || ld.source || rd.source || j.source === key) throw problems.validation([{ path: '/join/source', code: 'invalid', message: 'Pick another source that is a register (not the ranking).' }]);
+    const right = await this.runBase(auth, j.source, { ...(p.region_id !== undefined ? { region_id: p.region_id } : {}), ...(p.from ? { from: p.from } : {}), ...(p.to ? { to: p.to } : {}) });
+    const out = joinRuns(left, right, j, (await this.configJson()).config.row_limit);
+    if (!out) throw problems.validation([{ path: '/join', code: 'invalid', message: 'A key column is not in its source.' }]);
+    return out;
   }
 
   private async runBase(auth: AuthContext, key: string, raw: unknown): Promise<ReportRun> {
