@@ -137,6 +137,7 @@ interface SnagRow {
 }
 
 interface PhotoRow {
+  stamp_meta: Record<string, unknown> | null;
   id: string;
   snag_id: string;
   shot_type: string | null;
@@ -342,7 +343,7 @@ export class SnagsService {
     const types = new Map((await this.typeRows(Prisma.sql`id = ANY(${[...new Set(rows.map((r) => r.snag_type_id))]}::uuid[])`)).map((t) => [t.id, t]));
     const photos = await this.db.tx.$queryRaw<PhotoRow[]>(Prisma.sql`
       SELECT p.id::text AS id, p.snag_id::text AS snag_id, p.shot_type, p.exif_date, p.unknown_capture_date, p.captured_in_app, p.distance_m::text AS distance_m,
-        p.geofence_result::text AS geofence_result, p.uploaded_by::text AS uploaded_by, p.uploaded_at, p.rejected_at, p.review_note, p.evidence_status, p.evidence_note
+        p.geofence_result::text AS geofence_result, p.stamp_meta, p.uploaded_by::text AS uploaded_by, p.uploaded_at, p.rejected_at, p.review_note, p.evidence_status, p.evidence_note
       FROM snag_photos p WHERE p.snag_id = ANY(${ids}::uuid[]) AND p.withdrawn_at IS NULL ORDER BY p.uploaded_at, p.id`);
     const people = rows.flatMap((r) => [r.raised_by, r.pinned, r.found_by, r.fixed_by, r.approved_by]).filter((x): x is string => !!x);
     const refs = await this.view.userRefs([...new Set([...people, ...photos.map((p) => p.uploaded_by)])]);
@@ -409,6 +410,8 @@ export class SnagsService {
             captured_at: p.exif_date,
             unknown_capture_date: p.unknown_capture_date,
             in_app_camera: p.captured_in_app,
+            // MB-02: the stamp fields stored with an in-app photo (null for other photos)
+            stamp: p.stamp_meta ?? null,
             distance_m: p.distance_m === null ? null : Number(p.distance_m),
             geofence_ok: p.geofence_result === 'inside' ? true : p.geofence_result === 'outside' ? false : null,
             ...(u ? { uploaded_by: u } : {}),

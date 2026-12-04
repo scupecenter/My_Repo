@@ -37533,6 +37533,7 @@ components:
         in_app_camera: { type: boolean }
         distance_m: { type: [number, 'null'] }
         geofence_ok: { type: [boolean, 'null'] }
+        stamp: { type: [object, 'null'], additionalProperties: true, description: 'MB-02: the stamp fields stored with an in-app camera photo: site_id, site_name, site_address, site_lat, site_lon, device_lat, device_lon, captured_at, engineer {id, name}, task. Null for a photo not taken in the app.' }
         uploaded_by: { $ref: '#/components/schemas/UserRef' }
         uploaded_at: { type: string, format: date-time }
     Snag:

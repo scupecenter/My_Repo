@@ -28306,6 +28306,10 @@ export interface components {
             in_app_camera?: boolean;
             distance_m?: number | null;
             geofence_ok?: boolean | null;
+            /** @description MB-02: the stamp fields stored with an in-app camera photo: site_id, site_name, site_address, site_lat, site_lon, device_lat, device_lon, captured_at, engineer {id, name}, task. Null for a photo not taken in the app. */
+            stamp?: {
+                [key: string]: unknown;
+            } | null;
             uploaded_by?: components["schemas"]["UserRef"];
             /** Format: date-time */
             uploaded_at?: string;
