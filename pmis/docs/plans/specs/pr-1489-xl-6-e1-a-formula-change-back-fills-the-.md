@@ -1,0 +1,337 @@
+# XL-6 e1: a formula change back-fills the register's rows
+
+Spec note for PR #1489, extracted from the diff against its base branch (`feat/calc-columns-spec`). It states what the PR contains and adds no scope.
+
+## Covering spec
+No separate spec document covers this slice; this note is its spec.
+
+## Summary
+- Title: XL-6 e1: a formula change back-fills the register's rows
+- Base branch: `feat/calc-columns-spec`
+- Size: 579 files changed, 23398 insertions(+), 993 deletions(-)
+- Class: Behavior-changing: touches apps/api, apps/web, contracts, db
+- Migration: 1000_site_linked_target_state.sql, 1007_notification_digest_frequency.sql, 1008_notification_escalation.sql, 1020_finance_aging_bands.sql, 1081_site_chain_links.sql, 1155_dependent_register_links.sql, 1167_level_engine_overview.sql, 1379_dashboard_flow.sql, 1383_register_computed_recalc.sql, 1405_idempotency_store.sql, 1406_idempotency_definer.sql, 1444_calendar_feed_kinds.sql, 1450_expiry_radar_sources.sql, 1462_dash_pinned_cards_card.sql, 1494_site_compare.sql, 1501_status_update_teams_list.sql, 1503_free_text_to_lists.sql, 1517_wh_rma_supplier_party.sql, 1621_header_aliases.sql, 1625_link_suggest.sql, 1626_save_warnings.sql, 1629_intake_staging.sql, 2771_file_limits.sql, 2772_job_hours.sql, 666_capacity_plan.sql, 760_expiry_radar_screen.sql, 840_regions_in_lists.sql, 882_quality_snag_site.sql, 913_heavy_rate_limits.sql, 946_field_first_options.sql, 948_region_generic_names.sql, app_grants.sql
+- Contract (`contracts/openapi.yaml`): changed
+- Strings: en and ar changed
+
+## API routes added or changed
+- GET /capacity/plan (`apps/api/src/capacity/capacity.controller.ts`)
+- GET /settings/capacity-plan (`apps/api/src/capacity/capacity.controller.ts`)
+- PUT /settings/capacity-plan (`apps/api/src/capacity/capacity.controller.ts`)
+- GET / (`apps/api/src/dashboard/dashboard-flow.controller.ts`)
+- PUT / (`apps/api/src/dashboard/dashboard-flow.controller.ts`)
+- GET /on-air-board (`apps/api/src/dashboard/on-air-board.controller.ts`)
+- GET /settings/file-limits (`apps/api/src/file-limits/file-limits.controller.ts`)
+- PUT /settings/file-limits (`apps/api/src/file-limits/file-limits.controller.ts`)
+- GET /reports/site-compare (`apps/api/src/insights/stage-times.controller.ts`)
+- GET /import-header-aliases (`apps/api/src/master-import/master-import.controller.ts`)
+- PUT /import-header-aliases (`apps/api/src/master-import/master-import.controller.ts`)
+- GET /import-intake (`apps/api/src/master-import/master-import.controller.ts`)
+- POST /import-intake/stage (`apps/api/src/master-import/master-import.controller.ts`)
+- POST /import-intake/decide (`apps/api/src/master-import/master-import.controller.ts`)
+- GET /admin/notification-escalation (`apps/api/src/notifications/notification-personal.controller.ts`)
+- PUT /admin/notification-escalation (`apps/api/src/notifications/notification-personal.controller.ts`)
+- GET /:key/link-suggest/:field (`apps/api/src/registers/p4c.controller.ts`)
+- GET /:key/save-warnings (`apps/api/src/registers/p4c.controller.ts`)
+- GET /settings/schedules (`apps/api/src/schedules/schedules.controller.ts`)
+- PUT /settings/schedules (`apps/api/src/schedules/schedules.controller.ts`)
+- POST /settings/schedules/run-now (`apps/api/src/schedules/schedules.controller.ts`)
+- GET /expiry-radar (`apps/api/src/settings/settings-screens.controller.ts`)
+- PUT /expiry-radar (`apps/api/src/settings/settings-screens.controller.ts`)
+- GET /materials-flow (`apps/api/src/warehouse/warehouse.controller.ts`)
+- GET /rma/suppliers (`apps/api/src/warehouse/warehouse.controller.ts`)
+- GET /rma/prefill (`apps/api/src/warehouse/warehouse.controller.ts`)
+
+## Contract paths added
+- /admin/notification-escalation
+- /settings/expiry-radar
+- /capacity/plan
+- /settings/capacity-plan
+- /settings/schedules
+- /settings/schedules/run-now
+- /settings/file-limits
+- /registers/{key}/link-suggest/{field}
+- /registers/{key}/save-warnings
+- /import-header-aliases
+- /import-intake
+- /import-intake/stage
+- /import-intake/decide
+- /warehouse/materials-flow
+- /warehouse/rma/suppliers
+- /warehouse/rma/prefill
+- /reports/site-compare
+- /dashboard/flow
+- /settings/dashboard/flow
+- /dashboard/on-air-board
+
+## Schema models added
+- model RegisterHeaderAlias
+- model IntakeStaged
+
+## Settings keys referenced
+- idempotency.retention_hours
+- rate.export_per_minute
+- rate.import_per_minute
+- rate.search_per_minute
+- settings.audited
+- capset.title
+- capset.note
+- capset.week
+- capset.days_per_week
+- capset.days_tip
+- capset.utilization
+- capset.util_tip
+- capset.horizon
+- capset.horizon_tip
+- capset.skills
+- capset.skills_note
+- capset.skill_code
+- capset.name_en
+- capset.name_ar
+- capset.remove
+- capset.dup_skill
+- capset.add_skill
+- capset.crews
+- capset.crews_note
+- capset.crew_id
+- capset.crew_name
+- capset.region
+- capset.crew_size
+- capset.size_tip
+- capset.crew_skills
+- and 112 more
+
+## Strings added (key names)
+- en (421): product, thresholds_note, aging_days, aging_band, aging_band_hint, aging_drop, aging_add, aging_add_hint, ev_progress, ev_ev, ev_cpi, ev_eac, ev_hint, cpi_hint, eac_hint, capacity, fuzzy, no_coords, no_coords_hint, reply, reply_cancel, grant, grant_title, grant_note, granted
+- ar (421): product, thresholds_note, aging_days, aging_band, aging_band_hint, aging_drop, aging_add, aging_add_hint, ev_progress, ev_ev, ev_cpi, ev_eac, ev_hint, cpi_hint, eac_hint, capacity, fuzzy, no_coords, no_coords_hint, reply, reply_cancel, grant, grant_title, grant_note, granted
+
+## Tests added
+- feed writer, ENG-8 kinds (`apps/api/test/calendar-feed.test.ts`)
+- writes the six new kinds as all-day lines (`apps/api/test/calendar-feed.test.ts`)
+- GET and PUT /settings/capacity-plan (`apps/api/test/capacity.test.ts`)
+- every signed-in user reads the default; only a System Admin or an all-regions settings delegate may edit (`apps/api/test/capacity.test.ts`)
+- checks the body, If-Match and the step-up (`apps/api/test/capacity.test.ts`)
+- saves, audits, refuses the same values again (409) and a stale tag (412) (`apps/api/test/capacity.test.ts`)
+- GET /capacity/plan (`apps/api/test/capacity.test.ts`)
+- answers the weeks of the horizon with the capacity of the crews (split over their skills) and needs the Reports view (`apps/api/test/capacity.test.ts`)
+- DB-M Flow adapter (`apps/api/test/dashboard-flow-unit.test.ts`)
+- uses the existing region, tab, filter-tree and override helpers before metrics (`apps/api/test/dashboard-flow-unit.test.ts`)
+- does not query metrics when the config disables the tab (`apps/api/test/dashboard-flow-unit.test.ts`)
+- does not query any facts after the existing access helper rejects (`apps/api/test/dashboard-flow-unit.test.ts`)
+- validates the closed Settings schema and week bounds (`apps/api/test/dashboard-flow-unit.test.ts`)
+- DB-M Flow real database doors (`apps/api/test/dashboard-flow.test.ts`)
+- limits application execution to the three routine signatures and removes PUBLIC execution (`apps/api/test/dashboard-flow.test.ts`)
+- reads Flow through the real application account, with no synthetic duration samples (`apps/api/test/dashboard-flow.test.ts`)
+- saves config through the existing version/reason/audit path and rejects stale writes (`apps/api/test/dashboard-flow.test.ts`)
+- dependent register links (`apps/api/test/dependent-register-links.test.ts`)
+- every declared link of the five has an installed target and enforce off (`apps/api/test/dependent-register-links.test.ts`)
+- download headers (S-7) (`apps/api/test/download-headers.test.ts`)
+- no controller sets Content-Disposition or nosniff directly; downloadHeaders does it (`apps/api/test/download-headers.test.ts`)
+- StreamableFile responses do not carry their own disposition option (downloadHeaders owns it) (`apps/api/test/download-headers.test.ts`)
+- expiry radar added sources (1450) (`apps/api/test/expiry-radar.test.ts`)
+- ${src.reg}.${src.field}: seeded off, then notices once per step when switched on (`apps/api/test/expiry-radar.test.ts`)
+- file limits (`apps/api/test/file-limits.test.ts`)
+- defaults are the former code values and the SQL defaults match the code (`apps/api/test/file-limits.test.ts`)
+- the SQL ranges match the code ranges (`apps/api/test/file-limits.test.ts`)
+- reads the default until a value is applied, ignores a value out of range, and resets (`apps/api/test/file-limits.test.ts`)
+- the PUT body is strict: every key, whole numbers inside the range, a reason (`apps/api/test/file-limits.test.ts`)
+- FINAL-H4: the materials flow is derived and read only, one row per item, null without the Warehouse register (`apps/api/test/finance-hub.test.ts`)
+- free text to Settings lists (`apps/api/test/free-text-lists.test.ts`)
+- switches the three fields to their list and seeds the values; all three stay open so a record keeps the wording a document writes (`apps/api/test/free-text-lists.test.ts`)
+- accepts a listed value and keeps a typed one with the list_other warning (`apps/api/test/free-text-lists.test.ts`)
+- migration level words (`apps/api/test/health.test.ts`)
+- compares the recorded level with the shipped one (`apps/api/test/health.test.ts`)
+- reads the newest folder name of a migrations directory (`apps/api/test/health.test.ts`)
+- GET /health (`apps/api/test/health.test.ts`)
+- answers words for the database, migrations, storage and the PDF engine, and nothing else (`apps/api/test/health.test.ts`)
+- Idempotency-Key in the database (`apps/api/test/idempotency-db.test.ts`)
+- returns the first answer for a replay and runs the work once (`apps/api/test/idempotency-db.test.ts`)
+- and 232 more
+
+## Files
+Code:
+- `CHANGELOG.md`
+- `CLAUDE.md`
+- `HANDOVER.md`
+- `README.md`
+- `README_AR.md`
+- `apps/api/README.md`
+- `apps/api/eslint.config.mjs`
+- `apps/api/prisma/migrations/0666_capacity_plan/migration.sql`
+- `apps/api/prisma/migrations/0760_expiry_radar_screen/migration.sql`
+- `apps/api/prisma/migrations/0840_regions_in_lists/migration.sql`
+- `apps/api/prisma/migrations/0882_quality_snag_site/migration.sql`
+- `apps/api/prisma/migrations/0913_heavy_rate_limits/migration.sql`
+- `apps/api/prisma/migrations/0946_field_first_options/migration.sql`
+- `apps/api/prisma/migrations/0948_region_generic_names/migration.sql`
+- `apps/api/prisma/migrations/1000_site_linked_target_state/migration.sql`
+- `apps/api/prisma/migrations/1007_notification_digest_frequency/migration.sql`
+- `apps/api/prisma/migrations/1008_notification_escalation/migration.sql`
+- `apps/api/prisma/migrations/1020_finance_aging_bands/migration.sql`
+- `apps/api/prisma/migrations/1081_site_chain_links/migration.sql`
+- `apps/api/prisma/migrations/1155_dependent_register_links/migration.sql`
+- `apps/api/prisma/migrations/1167_level_engine_overview/migration.sql`
+- `apps/api/prisma/migrations/1379_dashboard_flow/migration.sql`
+- `apps/api/prisma/migrations/1383_register_computed_recalc/migration.sql`
+- `apps/api/prisma/migrations/1405_idempotency_store/migration.sql`
+- `apps/api/prisma/migrations/1406_idempotency_definer/migration.sql`
+- `apps/api/prisma/migrations/1444_calendar_feed_kinds/migration.sql`
+- `apps/api/prisma/migrations/1450_expiry_radar_sources/migration.sql`
+- `apps/api/prisma/migrations/1462_dash_pinned_cards_card/migration.sql`
+- `apps/api/prisma/migrations/1494_site_compare/migration.sql`
+- `apps/api/prisma/migrations/1501_status_update_teams_list/migration.sql`
+- `apps/api/prisma/migrations/1503_free_text_to_lists/migration.sql`
+- `apps/api/prisma/migrations/1517_wh_rma_supplier_party/migration.sql`
+- `apps/api/prisma/migrations/1621_header_aliases/migration.sql`
+- `apps/api/prisma/migrations/1625_link_suggest/migration.sql`
+- `apps/api/prisma/migrations/1626_save_warnings/migration.sql`
+- `apps/api/prisma/migrations/1629_intake_staging/migration.sql`
+- `apps/api/prisma/migrations/2771_file_limits/migration.sql`
+- `apps/api/prisma/migrations/2772_job_hours/migration.sql`
+- `apps/api/prisma/schema.prisma`
+- `apps/api/src/announcements/announcements.controller.ts`
+- `apps/api/src/app.module.ts`
+- `apps/api/src/assignments/assignments.service.ts`
+- `apps/api/src/capacity/capacity.controller.ts`
+- `apps/api/src/capacity/capacity.service.ts`
+- `apps/api/src/common/idempotency.service.ts`
+- `apps/api/src/common/problem.filter.ts`
+- `apps/api/src/common/redact.ts`
+- `apps/api/src/contractors/company-records.service.ts`
+- `apps/api/src/daily-plan/daily-plan.controller.ts`
+- `apps/api/src/dashboard/dashboard-flow.controller.ts`
+- `apps/api/src/dashboard/dashboard-flow.service.ts`
+- `apps/api/src/dashboard/dashboard.controller.ts`
+- `apps/api/src/dashboard/dashboard.service.ts`
+- `apps/api/src/dashboard/goals.schema.ts`
+- `apps/api/src/dashboard/on-air-board.controller.ts`
+- `apps/api/src/dashboard/on-air-board.rules.ts`
+- `apps/api/src/dashboard/project-status.service.ts`
+- `apps/api/src/delegations/delegations.service.ts`
+- `apps/api/src/documents/naming.ts`
+- `apps/api/src/documents/sniff.ts`
+- and 277 more
+Tests:
+- `apps/api/test/approvals.test.ts`
+- `apps/api/test/calendar-feed.test.ts`
+- `apps/api/test/capacity.test.ts`
+- `apps/api/test/daily-plan.test.ts`
+- `apps/api/test/dashboard-flow-sql.local.mjs`
+- `apps/api/test/dashboard-flow-unit.test.ts`
+- `apps/api/test/dashboard-flow.test.ts`
+- `apps/api/test/dashboard.test.ts`
+- `apps/api/test/delegations.test.ts`
+- `apps/api/test/dependent-register-links.test.ts`
+- `apps/api/test/download-headers.test.ts`
+- `apps/api/test/expiry-radar.test.ts`
+- `apps/api/test/file-limits.test.ts`
+- `apps/api/test/finance-hub.test.ts`
+- `apps/api/test/free-text-lists.test.ts`
+- `apps/api/test/health.test.ts`
+- `apps/api/test/helpers.ts`
+- `apps/api/test/historical-reapply.test.ts`
+- `apps/api/test/idempotency-db.test.ts`
+- `apps/api/test/idempotency-routes.test.ts`
+- `apps/api/test/intake-staging.test.ts`
+- `apps/api/test/job-hours.test.ts`
+- `apps/api/test/log-hygiene.test.ts`
+- `apps/api/test/master-export.test.ts`
+- `apps/api/test/nav-layout.test.ts`
+- `apps/api/test/notification-escalation.test.ts`
+- `apps/api/test/notification-personal.test.ts`
+- `apps/api/test/on-air-board.rules.test.ts`
+- `apps/api/test/problem-filter-www-authenticate.test.ts`
+- `apps/api/test/quality-snag-site.test.ts`
+- `apps/api/test/regions-in-lists.test.ts`
+- `apps/api/test/register-columns.test.ts`
+- `apps/api/test/register-links.test.ts`
+- `apps/api/test/register-sheets.test.ts`
+- `apps/api/test/saved-views-site-master-values.test.ts`
+- `apps/api/test/search.test.ts`
+- `apps/api/test/settings-screens-api.test.ts`
+- `apps/api/test/settings-screens.test.ts`
+- `apps/api/test/site-compare.test.ts`
+- `apps/api/test/site-creation.test.ts`
+- `apps/api/test/site-identity.test.ts`
+- `apps/api/test/site-master-rows.test.ts`
+- `apps/api/test/sites.test.ts`
+- `apps/api/test/status-transitions.test.ts`
+- `apps/api/test/templates-master.test.ts`
+- `apps/api/test/templates-streams.test.ts`
+- `apps/api/test/ui-features.test.ts`
+- `apps/api/test/warehouse-logistics.test.ts`
+- `apps/api/test/warehouse.test.ts`
+- `apps/api/test/x-features.test.ts`
+- `apps/api/test/x-insights.test.ts`
+- `apps/api/test/x-status.test.ts`
+- `apps/web/e2e/capacity.spec.ts`
+- `apps/web/e2e/dash-screen.spec.ts`
+- `apps/web/e2e/field-first.spec.ts`
+- `apps/web/e2e/onair-board.spec.ts`
+- `apps/web/e2e/page-title.spec.ts`
+- `apps/web/e2e/status-update-teams.spec.ts`
+- `apps/web/e2e/warehouse-flow.spec.ts`
+- `apps/web/src/api/saveWarnings.test.tsx`
+- and 53 more
+Docs:
+- `docs/archive/db-gaps.md`
+- `docs/changelog-fragments/2026-11-29-csp-enforce-default.md`
+- `docs/changelog-fragments/2026-11-29-di3-review-queue.md`
+- `docs/changelog-fragments/2026-11-29-download-headers.md`
+- `docs/changelog-fragments/2026-11-29-field-first.md`
+- `docs/changelog-fragments/2026-11-29-finance-aging-bands.md`
+- `docs/changelog-fragments/2026-11-29-health-p2.md`
+- `docs/changelog-fragments/2026-11-29-heavy-rate-limits.md`
+- `docs/changelog-fragments/2026-11-29-hub-definition.md`
+- `docs/changelog-fragments/2026-11-29-install-7-pre-update-backup-rollback.md`
+- `docs/changelog-fragments/2026-11-29-log-hygiene.md`
+- `docs/changelog-fragments/2026-11-29-on-air-board.md`
+- `docs/changelog-fragments/2026-11-29-region-generic-names.md`
+- `docs/changelog-fragments/2026-11-29-remove-openapi-orig.md`
+- `docs/changelog-fragments/2026-11-29-secrets-hygiene.md`
+- `docs/changelog-fragments/2026-11-30-dash_screen.md`
+- `docs/changelog-fragments/2026-11-30-dependent-register-links.md`
+- `docs/changelog-fragments/2026-11-30-idempotency-store.md`
+- `docs/changelog-fragments/2026-11-30-pr574-report-center.md`
+- `docs/changelog-fragments/2026-11-30-register-visibility-guard.md`
+- `docs/changelog-fragments/2026-11-30-warehouse-materials-flow.md`
+- `docs/changelog-fragments/2026-12-01-assignment-templates.md`
+- `docs/changelog-fragments/2026-12-01-calc-columns-backfill.md`
+- `docs/changelog-fragments/2026-12-01-calendar-feed-kinds.md`
+- `docs/changelog-fragments/2026-12-01-dashboard-flow-metrics-api.md`
+- `docs/changelog-fragments/2026-12-01-di15-header-aliases.md`
+- `docs/changelog-fragments/2026-12-01-expiry-radar-sources.md`
+- `docs/changelog-fragments/2026-12-01-free-text-lists.md`
+- `docs/changelog-fragments/2026-12-01-idempotency-definer.md`
+- `docs/changelog-fragments/2026-12-01-link-suggest.md`
+- `docs/changelog-fragments/2026-12-01-notification-digest-choice.md`
+- `docs/changelog-fragments/2026-12-01-notification-escalation.md`
+- `docs/changelog-fragments/2026-12-01-pinned-dashboard-cards.md`
+- `docs/changelog-fragments/2026-12-01-record-pins-in-profile.md`
+- `docs/changelog-fragments/2026-12-01-rma-supplier-party.md`
+- `docs/changelog-fragments/2026-12-01-save-warnings.md`
+- `docs/changelog-fragments/2026-12-01-site-compare.md`
+- `docs/changelog-fragments/2026-12-01-state-chip-coverage.md`
+- `docs/changelog-fragments/2026-12-01-status-update-teams-list.md`
+- `docs/changelog-fragments/2026-12-01-workbook-generator-move.md`
+- `docs/changelog-fragments/2026-12-02-budget-earned-value.md`
+- `docs/changelog-fragments/2026-12-02-file-limits.md`
+- `docs/changelog-fragments/2026-12-02-mirror-file-names.md`
+- `docs/changelog-fragments/2026-12-02-schedules.md`
+- `docs/changelog-fragments/2026-12-02-www-authenticate.md`
+- `docs/changelog-fragments/2026-12-03-ci-timeout-60.md`
+- `docs/changelog-fragments/2026-12-03-n045g-one-click-grant.md`
+- `docs/customer/06-site-map-tiles.md`
+- `docs/customer/README.md`
+- `docs/customer/comment-box-extras.md`
+- `docs/customer/compare-sites.md`
+- `docs/customer/dash_screen.md`
+- `docs/customer/display-extras.md`
+- `docs/customer/file-limits.md`
+- `docs/customer/gantt-critical-path.md`
+- `docs/customer/gantt-what-if.md`
+- `docs/customer/phone-layout.md`
+- `docs/customer/schedules.md`
+- `docs/ops/README.md`
+- `docs/ops/assignment-templates.md`
+- and 36 more
