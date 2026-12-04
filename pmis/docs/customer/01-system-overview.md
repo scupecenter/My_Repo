@@ -334,18 +334,18 @@ Every create, rename, edit, deactivate or delete of configuration is a System Ad
 | System/error log | 12 months, then purged automatically | owner-answers-2026-11-04.md |
 | Performance | Pages under 2 s with 1000 sites and 100 concurrent users | owner-answers-2026-11-04.md |
 | Security | TLS on the internal network; encrypted backups | owner-answers-2026-11-04.md |
-| Max data loss (RPO) | 15 minutes (WAL archiving every 15 min plus a nightly full backup) | CLAUDE.md |
-| Max downtime (RTO) | 4 hours in working hours, with a standby server and a restore drill every quarter | CLAUDE.md |
-| Backup retention | 14 daily, 8 weekly, 12 monthly, with one copy in another building | CLAUDE.md |
-| Project data and documents | Life of the project plus 10 years, read-only archive after closure. *Assumption to confirm against the contract and Company security policy — to be confirmed* | CLAUDE.md |
-| Audit log | 10 years, never deleted, append-only enforced in the database | CLAUDE.md |
-| System/error log | 12 months, then purged automatically | CLAUDE.md |
-| Performance | Pages under 2 s with 1000 sites and 100 concurrent users | CLAUDE.md |
-| Security | TLS on the internal network; encrypted backups | CLAUDE.md |
+| Max data loss (RPO) | 15 minutes (WAL archiving every 15 min plus a nightly full backup) | owner-answers-2026-11-04.md |
+| Max downtime (RTO) | 4 hours in working hours, with a standby server and a restore drill every quarter | owner-answers-2026-11-04.md |
+| Backup retention | 14 daily, 8 weekly, 12 monthly, with one copy in another building | owner-answers-2026-11-04.md |
+| Project data and documents | Life of the project plus 10 years, read-only archive after closure. *Assumption to confirm against the contract and Company security policy — to be confirmed* | owner-answers-2026-11-04.md |
+| Audit log | 10 years, never deleted, append-only enforced in the database | owner-answers-2026-11-04.md |
+| System/error log | 12 months, then purged automatically | owner-answers-2026-11-04.md |
+| Performance | Pages under 2 s with 1000 sites and 100 concurrent users | owner-answers-2026-11-04.md |
+| Security | TLS on the internal network; encrypted backups | owner-answers-2026-11-04.md |
 
 ## 14. Rollout
 
-(CLAUDE.md)
+(owner-answers-2026-11-04.md)
 1. **Pilot on one region for 2 weeks.**
 2. **Parallel run for 1 month:** Workspace exports a Master-format file and compares it automatically with the live Master. **The Master is retired after one month without material differences.**
 3. **Training per role:** short Arabic videos, an in-app guide on first use, one live session per role group, and a Project Support champion.
