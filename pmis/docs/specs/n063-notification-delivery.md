@@ -48,7 +48,7 @@ Per channel `max_attempts` and `backoff_minutes`. A delivery ends `sent` (with t
 - Web: a "Channels" card in Settings > Alerts > Outbound, destination form with the new kinds, deliveries list with status and last error.
 
 ## Send to the recipient (migration 3814, was 1006; contract 0.15.1008)
-Decision of 4 Dec 2026 (Ahmed's safest-and-most-complete rule, relayed by main): keep it as built. Off after deploy.
+Built as described here. Off after deploy.
 - The number is `users.phone`, the phone already on the user profile. No new phone field, no new contact data.
 - Channels `whatsapp` and `sms` only. The admin switch is `outbound_channels.to_recipient` (default false, set by `admin_set_outbound_to_recipient`, `admin.settings`, reason, audited). A database check refuses it on any other channel.
 - Each person can opt out for themselves: `notification_user_prefs.channel_optout` (subset of `whatsapp`, `sms`), set only on the caller's own row by `notif_my_channel_optout_set`, from My Notifications.
