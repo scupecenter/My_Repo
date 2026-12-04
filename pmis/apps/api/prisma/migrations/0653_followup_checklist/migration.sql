@@ -14,18 +14,12 @@ DECLARE def text;
 BEGIN
   def := pg_get_functiondef('public.ui_pref_options()'::regprocedure);
   IF position('followup_checklist' IN def) = 0 THEN
-    IF position($c$'more_menu', ARRAY['list', 'grid'])$c$ IN def) > 0 THEN
-      def := replace(def, $c$'more_menu', ARRAY['list', 'grid'])$c$, $c$'more_menu', ARRAY['list', 'grid'],
-    'followup_checklist', ARRAY['show', 'hide'])$c$);
-    ELSIF position($c$'inbox_anchor', ARRAY['end-top', 'end-bottom', 'start-top', 'start-bottom'])$c$ IN def) > 0 THEN
-      def := replace(def, $c$'inbox_anchor', ARRAY['end-top', 'end-bottom', 'start-top', 'start-bottom'])$c$, $c$'inbox_anchor', ARRAY['end-top', 'end-bottom', 'start-top', 'start-bottom'],
-    'followup_checklist', ARRAY['show', 'hide'])$c$);
-    ELSIF position($c$'contrast', ARRAY['standard', 'high'])$c$ IN def) > 0 THEN
-      def := replace(def, $c$'contrast', ARRAY['standard', 'high'])$c$, $c$'contrast', ARRAY['standard', 'high'],
-    'followup_checklist', ARRAY['show', 'hide'])$c$);
-    ELSE
-      RAISE EXCEPTION 'ui_pref_options: no known last dimension was found';
+    -- Insert next to 'contrast' (never after the last dimension), so later patches that anchor on the last dimension (0842) still match.
+    IF position($c$'contrast', ARRAY['standard', 'high']$c$ IN def) = 0 THEN
+      RAISE EXCEPTION 'ui_pref_options: the contrast dimension was not found';
     END IF;
+    def := replace(def, $c$'contrast', ARRAY['standard', 'high']$c$, $c$'contrast', ARRAY['standard', 'high'],
+    'followup_checklist', ARRAY['show', 'hide']$c$);
     EXECUTE def;
   END IF;
 
