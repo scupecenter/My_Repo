@@ -12310,8 +12310,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * What undoing a batch would do, row by row (0.15.926, DI-14 step 1)
-         * @description 0.15.926. Read only, changes nothing. Same module right and visibility as `GET /import-batches/{batch_id}` (404 otherwise). Per row: `none` (never entered the flow, or rejected or voided already), `discard_staged` (staged only), `withdraw` (in review, through the existing flow), `restore` (approved update: a reviewed change restores the values from before), `retire` (approved create: a reviewed change retires the record), `skip_changed` (changed after the import, or no before values kept: left as it is and listed). `can_undo` is true when at least one row has an action and the batch is not `undone` or `discarded`. At most 500 rows (`truncated`).
+         * What undoing a batch would do, row by row (0.15.4946, DI-14 step 1)
+         * @description 0.15.4946. Read only, changes nothing. Same module right and visibility as `GET /import-batches/{batch_id}` (404 otherwise). Per row: `none` (never entered the flow, or rejected or voided already), `discard_staged` (staged only), `withdraw` (in review, through the existing flow), `restore` (approved update: a reviewed change restores the values from before), `retire` (approved create: a reviewed change retires the record), `skip_changed` (changed after the import, or no before values kept: left as it is and listed). `can_undo` is true when at least one row has an action and the batch is not `undone` or `discarded`. At most 500 rows (`truncated`).
          */
         get: operations["getImportBatchUndoPlan"];
         put?: never;
@@ -12363,8 +12363,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Undo a batch through the existing flows (0.15.928, DI-14 step 2)
-         * @description 0.15.928. Runs the undo plan (`GET .../undo-plan`) through the flows that already exist, with the caller's own rights and the step-up, in one transaction (a refusal of any flow stops the whole undo). A batch that was never sent is discarded. A register record in review, or one the import created, is voided with the reason. A record the import updated gets a new version with the values from before, submitted for review, so it only goes back when a reviewer approves it. Rows of other kinds and rows changed after the import are not touched and come back in `left`. The batch status is not set here. Own door `undo-run` since FR-9 (0.15.1098) holds `/undo`.
+         * Undo a batch through the existing flows (0.15.4947, DI-14 step 2)
+         * @description 0.15.4947. Runs the undo plan (`GET .../undo-plan`) through the flows that already exist, with the caller's own rights and the step-up, in one transaction (a refusal of any flow stops the whole undo). A batch that was never sent is discarded. A register record in review, or one the import created, is voided with the reason. A record the import updated gets a new version with the values from before, submitted for review, so it only goes back when a reviewer approves it. Rows of other kinds and rows changed after the import are not touched and come back in `left`. The batch status is not set here. Own door `undo-run` since FR-9 (0.15.1098) holds `/undo`.
          */
         post: operations["undoImportBatchRun"];
         delete?: never;
@@ -17730,7 +17730,7 @@ export interface components {
             /** @description How far back "followed sites changed" reaches (1 to 30 days). */
             change_days?: number;
         };
-        /** @description DI-14 (migration 2002): the batch undo switch (Settings > Screens > Interface). Off hides the Undo action on the import batch screen; the door itself is unchanged. */
+        /** @description DI-14 (migration 1853): the batch undo switch (Settings > Screens > Interface). Off hides the Undo action on the import batch screen; the door itself is unchanged. */
         UiImportUndo: {
             enabled?: boolean;
         };
@@ -52736,7 +52736,10 @@ export interface operations {
     undoImportBatch: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
             path: {
                 /** @description Import batch. */
                 batch_id: components["parameters"]["BatchId"];
@@ -52752,21 +52755,11 @@ export interface operations {
             /** @description Undone through the existing record doors; `outcome` lists what was voided, corrected and held. */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        /** Format: uuid */
-                        batch_id: string;
-                        discarded: boolean;
-                        voided: number;
-                        restore_submitted: number;
-                        left: {
-                            row_no: number;
-                            sheet: string;
-                            reason: string;
-                        }[];
-                    };
+                    "application/json": components["schemas"]["ImportBatch"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -52775,6 +52768,7 @@ export interface operations {
             409: components["responses"]["Conflict"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     undoImportBatchRun: {
