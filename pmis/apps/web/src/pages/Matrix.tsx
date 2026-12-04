@@ -1,3 +1,4 @@
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { FormDialog } from '@/components/FormDialog';
 import * as Popover from '@radix-ui/react-popover';
 import { Plus } from 'lucide-react';
@@ -61,7 +62,7 @@ function Cell({ row, level, cell, onChange, onBoth, refused }: { row: Row; level
   const set = (p: Partial<MatrixCell>) => onChange({ ...base, ...p });
   const group = base.assignees.length > 1 || base.assignees.some((a) => a.kind !== 'user');
   return (
-    <td className="p-2 align-top" data-testid={`matrix-cell-${row.code}-${level}`} data-level-code={levelCode(level)} data-refused={refused || undefined}>
+    <div className="w-full" data-testid={`matrix-cell-${row.code}-${level}`} data-level-code={levelCode(level)} data-refused={refused || undefined}>
       <div className={`flex min-h-12 flex-wrap items-start gap-1 rounded-md border border-dashed p-1.5 ${refused ? 'border-late bg-lateBg' : 'border-line'}`}>
         {base.assignees.map((a) => <HolderChip key={a.ref_id} a={a} onRemove={() => set({ assignees: base.assignees.filter((x) => x.ref_id !== a.ref_id) })} />)}
         <AddHolder taken={new Set(base.assignees.map((a) => a.ref_id))} onAdd={(a) => set({ assignees: [...base.assignees, a] })} onAddBoth={onBoth} otherLevel={t(`matrix.${level === L1_CELL ? 'l2_short' : 'l1_short'}`)} />
@@ -74,7 +75,7 @@ function Cell({ row, level, cell, onChange, onBoth, refused }: { row: Row; level
           <input type="checkbox" data-testid={`matrix-all-${row.code}-${level}`} checked={base.rule === 'all_members'} onChange={(e) => set({ rule: e.target.checked ? 'all_members' : 'any_one' })} />{t('matrix.all_members')}
         </label>
       )}
-    </td>
+    </div>
   );
 }
 
@@ -210,6 +211,21 @@ export function MatrixPage() {
     { id: 'dismantle', rows: draft.stages.filter((r) => r.kind === 'dismantle') },
   ] : [];
 
+  const flat = groups.flatMap((g) => g.rows);
+  const holders = (r: Row, level: number) => (cells[key(r.code, level)] ?? defaultCell(r.cells, level))?.assignees.map((x) => x.label).join(', ') ?? '';
+  const cols: StdCol<Row>[] = [
+    { id: 'stage', label: t('matrix.col_stage'), w: 220, pinned: true, multi: true, text: (r) => (i18n.language === 'ar' && r.name_ar) || r.name_en, cell: (r) => <span className="font-semibold">{(i18n.language === 'ar' && r.name_ar) || r.name_en}</span> },
+    ...usedLevels().map((level): StdCol<Row> => ({
+      id: levelCode(level).toLowerCase(), label: t(`matrix.col_${levelCode(level).toLowerCase()}`), w: 300, multi: true, text: (r) => holders(r, level),
+      cell: (r) => <Cell row={r} level={level} refused={refused.includes(key(r.code, level))} cell={defaultCell(r.cells, level)} onBoth={(a) => addBoth(r, a)} onChange={(c) => setCells((x) => ({ ...x, [key(r.code, level)]: c }))} />,
+    })),
+    { id: 'skip', label: t('matrix.col_skip'), w: 220, multi: true, text: (r) => skip(r).join(', '), cell: (r) => {
+      // L1 and L2 only: a person who holds both takes the final decision on their own submission
+      const who = skip(r);
+      return <span className="text-xs text-mute" data-testid={`matrix-skip-${r.code}`}>{who.length ? <span className="text-waitInk">{t('matrix.skip_line', { names: who.join(', ') })} {t('matrix.self_approval')}</span> : '—'}</span>;
+    } },
+  ];
+
   return (
     <div data-testid="page-matrix">
       <div className="mb-3 flex flex-wrap items-end gap-3">
@@ -228,33 +244,8 @@ export function MatrixPage() {
           </ul>
         </div>
       )}
-      <div className="card overflow-x-auto">
-        <table className="w-full min-w-[960px] text-sm" data-testid="matrix-table">
-          <thead className="bg-card2 text-start text-mute"><tr>{['stage', 'l1', 'l2', 'skip'].map((c) => <th key={c} className="p-2 text-start" data-testid={`matrix-col-${c}`}>{t(`matrix.col_${c}`)}</th>)}</tr></thead>
-          <tbody>
-            {groups.map((g) => g.rows.length > 0 && [
-              <tr key={`h-${g.id}`}><th colSpan={4} className="bg-card2 p-2 text-start text-xs uppercase text-mute" data-testid={`matrix-group-${g.id}`}>{t(`matrix.group_${g.id}`)}</th></tr>,
-              ...g.rows.map((r) => {
-                // L1 and L2 only: a person who holds both takes the final decision on their own submission
-                const who = skip(r);
-                return (
-                  <tr key={r.code} className="border-t border-line" data-testid={`matrix-row-${r.code}`}>
-                    <td className="p-2 align-top font-semibold">{(i18n.language === 'ar' && r.name_ar) || r.name_en}</td>
-                    {usedLevels().map((level) => (
-                      <Cell key={level} row={r} level={level} refused={refused.includes(key(r.code, level))} cell={defaultCell(r.cells, level)} onBoth={(a) => addBoth(r, a)}
-                        onChange={(c) => setCells((x) => ({ ...x, [key(r.code, level)]: c }))} />
-                    ))}
-                    <td className="p-2 align-top text-xs text-mute" data-testid={`matrix-skip-${r.code}`}>
-                      {who.length ? <div className="text-waitInk">{t('matrix.skip_line', { names: who.join(', ') })} {t('matrix.self_approval')}</div> : '—'}
-                    </td>
-                  </tr>
-                );
-              }),
-            ])}
-          </tbody>
-        </table>
-        {q.isLoading && <p className="p-4 text-mute">{t('common.loading')}</p>}
-      </div>
+      <StandardTable<Row> screen="approval-matrix" export={false} search={false} testid="matrix-table" ariaLabel={t('matrix.title')} cols={cols} rows={flat} rowId={(r) => r.code} rowTestId={(r) => `matrix-row-${r.code}`}
+        group={(r) => { const id = r.kind ?? 'stage'; return { key: id, label: t(`matrix.group_${id}`) }; }} headTestId={(id) => `matrix-col-${id}`} noun="items" loading={q.isLoading} exportName="approval-matrix" />
       <Overrides />
       <FormDialog open={asking} onClose={() => setAsking(false)} title={t('matrix.publish_title')} description={t('matrix.publish_body')} testid="matrix-publish-dialog" withReason={false}
         submitTestid="matrix-publish-confirm" submitLabel={t('matrix.publish')} disabled={reason.trim().length < 3 || publish.isPending} onSubmit={send}>
