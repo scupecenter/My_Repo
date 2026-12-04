@@ -24,6 +24,20 @@ export class ScenarioSettingsController {
     return r.body;
   }
 
+  @Get('scope-flags')
+  async scopeFlags(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
+    const r = (await this.scenario.scopeFlags(auth)) as { version?: number };
+    res.setHeader('ETag', etagHeader(r.version ?? 0));
+    return r;
+  }
+
+  @Put('scope-flags')
+  async putScopeFlags(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = (await this.scenario.putScopeFlags(ifMatch, body)) as { version?: number };
+    res.setHeader('ETag', etagHeader(r.version ?? 0));
+    return r;
+  }
+
   @Get('sla-master-columns')
   masterColumns(@Auth() auth: AuthContext) {
     return this.scenario.masterColumns(auth);
