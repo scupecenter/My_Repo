@@ -3266,6 +3266,20 @@ model AssignmentReadiness {
   @@map("assignment_readiness")
 }
 
+// DI-15 (1621): a column name written in a file and the register template column it means. Never a grant. Written only by imp_header_alias_save.
+model RegisterHeaderAlias {
+  register        String
+  template_header String
+  alias           String
+  label           String
+  is_active       Boolean  @default(true)
+  updated_by      String?  @db.Uuid
+  updated_at      DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([register, alias])
+  @@map("register_header_aliases")
+}
+
 // DI-3 (1629): a name from a file waiting for a reviewer, with the engine candidates; decided rows stay. Written only by intake_stage and intake_decide.
 model IntakeStaged {
   id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
