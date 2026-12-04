@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: LS-1 item 1: links for acquisition, RF design, readiness handover (re-land of #1054, migration 1771)
 - Base branch: `main`
-- Size: 8 files changed, 108 insertions(+)
+- Size: 10 files changed, 170 insertions(+)
 - Class: Behavior-changing: touches apps/api, contracts, db
 - Migration: 1771_site_chain_links.sql
 - Contract (`contracts/openapi.yaml`): changed
