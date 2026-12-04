@@ -75,6 +75,21 @@ describe('the shared panel', () => {
     expect(screen.queryByTestId('sp-sign')).not.toBeInTheDocument(); // level 2 needs another person
   });
 
+  it('lists the sign-offs of an older version read-only, with the revoke available', async () => {
+    await signIn('pm');
+    await switchOn();
+    const OLD = '99999999-0000-4000-8000-000000000001';
+    const l1 = await api.post<{ id: string }>('/documents/signoffs', { body: { doc_kind: 'file', doc_ref: OLD, level: 1 } });
+    const list = await api.get<{ current?: boolean; can_sign: boolean; next_level: number | null; signoffs: { id: string; may_revoke: boolean }[] }>('/documents/signoffs', { query: { kind: 'file', ref: OLD } });
+    expect(list).toMatchObject({ current: false, can_sign: false, next_level: null });
+    expect(list.signoffs.find((r) => r.id === l1.id)?.may_revoke).toBe(true);
+    renderApp(<SignoffPanel kind="file" docRef={OLD} testid="sp-old" />);
+    expect(await screen.findByTestId('sp-old-old')).toBeInTheDocument();
+    expect(await screen.findByTestId(`sp-old-row-${l1.id}`)).toBeInTheDocument();
+    expect(screen.getByTestId(`sp-old-revoke-${l1.id}`)).toBeInTheDocument();
+    expect(screen.queryByTestId('sp-old-sign')).not.toBeInTheDocument();
+  });
+
   it('shows nothing while the switch is off', async () => {
     await signIn('pm');
     const cur = await api.get<{ enabled: boolean; version: number }>('/settings/document-signoff');

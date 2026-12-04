@@ -15,7 +15,7 @@ export interface Signoff {
   copy_kind: 'stamped' | 'certificate' | null; created_at: string;
 }
 export interface SignoffListItem extends Signoff { revoked: boolean; may_revoke: boolean }
-export type SignoffList = { enabled: false } | { enabled: true; steps: number; can_sign: boolean; next_level: 1 | 2 | null; signoffs: SignoffListItem[] };
+export type SignoffList = { enabled: false } | { enabled: true; steps: number; can_sign: boolean; current?: boolean; next_level: 1 | 2 | null; signoffs: SignoffListItem[] };
 
 /** The switch, for any signed-in user. While it is off (or not loaded) the screens show nothing. */
 export const useSignoffSwitch = () => useQuery({ queryKey: ['signoff-settings'], retry: false, staleTime: 60_000, queryFn: () => api.get<SignoffPublic>('/signoff-settings') });

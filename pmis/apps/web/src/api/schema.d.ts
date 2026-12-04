@@ -18087,6 +18087,8 @@ export interface components {
             steps?: number;
             /** @description The caller holds `sign_documents` of the document module in its region. */
             can_sign?: boolean;
+            /** @description False when the document can no longer be signed (an older or withdrawn version, a voided document): its sign-offs are listed read-only, a revoke stays possible. Absent or true otherwise. */
+            current?: boolean;
             /**
              * @description The level the caller may sign next (null: none).
              * @enum {integer|null}

@@ -125,6 +125,8 @@ const soPublic = () => ({ enabled: SO.enabled, steps: SO.steps });
 const soJson = () => ({ ...soPublic(), corner: SO.corner, page: SO.page, version: SO.version, updated_at: null, updated_by: null });
 interface SoRow { id: string; event: 'sign' | 'revoke'; doc_kind: 'file' | 'generated'; doc_ref: string; level: 1 | 2; revokes_id: string | null; signer_id: string; signer_name: string; signer_employee_id: string | null; reason: string | null; copy_kind: 'stamped' | 'certificate' | null; created_at: string }
 const SO_ROWS: SoRow[] = [];
+/** The mock document that is an older version: listed read-only (`current: false`), nothing to sign. */
+const SO_OLD_REF = '99999999-0000-4000-8000-000000000001';
 const soRow = (r: SoRow) => ({ id: r.id, event: r.event, level: r.level, revokes_id: r.revokes_id, signer_name: r.signer_name, signer_employee_id: r.signer_employee_id, reason: r.reason, copy_kind: r.copy_kind, created_at: r.created_at });
 const SO_PDF = new TextEncoder().encode('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF');
 const tag = (n: number) => ({ headers: { ETag: `"${n}"` } });
@@ -2193,9 +2195,10 @@ export const settingsHandlers = [
     const active = rows.filter((r) => r.event === 'sign' && !revoked.has(r.id));
     const l1 = active.find((r) => r.level === 1), l2 = active.find((r) => r.level === 2);
     const myId = me().id;
-    const next = !l1 ? 1 : SO.steps >= 2 && !l2 && l1.signer_id !== myId ? 2 : null;
+    const old = ref === SO_OLD_REF; // a document that can no longer be signed (older version): read-only, revoke stays
+    const next = old ? null : !l1 ? 1 : SO.steps >= 2 && !l2 && l1.signer_id !== myId ? 2 : null;
     return HttpResponse.json({
-      enabled: true, steps: SO.steps, can_sign: true, next_level: next,
+      enabled: true, steps: SO.steps, can_sign: !old, current: !old, next_level: next,
       signoffs: rows.map((r) => ({ ...soRow(r), revoked: revoked.has(r.id), may_revoke: r.event === 'sign' && !revoked.has(r.id) && (isAdmin() || r.signer_id === myId) && !(r.level === 1 && l2) })),
     });
   }),

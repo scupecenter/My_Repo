@@ -116,6 +116,12 @@ describe('ENG-15 sign-off guard', () => {
     const signerRevoke = await revoke(s1, a.body.id, 'withdrawn file');
     expect(signerRevoke.status).toBe(201);
     expect((await sign(admin, 1)).status).toBe(404); // a withdrawn file is not signed
+    // the withdrawn file's sign-offs are still listed, read-only: nothing to sign, history visible, and a person of another region still gets a 404
+    const listed = await admin.api.call('get', `/documents/signoffs?kind=file&ref=${fileId}`);
+    expect(listed.status).toBe(200);
+    expect(listed.body).toMatchObject({ enabled: true, current: false, can_sign: false, next_level: null });
+    expect(listed.body.signoffs.filter((r: { event: string }) => r.event === 'sign').length).toBeGreaterThanOrEqual(2);
+    expect((await outsider.api.call('get', `/documents/signoffs?kind=file&ref=${fileId}`)).status).toBe(404);
   });
 
   it('shows a sign-off and its copy only where the document is visible', async () => {

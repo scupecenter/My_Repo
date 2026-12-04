@@ -55,6 +55,7 @@ function SignoffPanelInner({ kind, docRef, testid }: { kind: SignoffDocKind; doc
   return (
     <section className="card space-y-2 p-3" data-testid={testid}>
       <h3 className="flex items-center gap-2 text-sm font-bold"><Stamp size={14} />{t('signoff.title', { steps: d.steps })}</h3>
+      {d.current === false && <p className="text-xs text-mute" data-testid={`${testid}-old`}>{t('signoff.old_version_note')}</p>}
       {d.signoffs.length === 0 && <p className="text-xs text-mute" data-testid={`${testid}-empty`}>{t('signoff.empty')}</p>}
       <ul className="space-y-1">
         {d.signoffs.map((r) => (

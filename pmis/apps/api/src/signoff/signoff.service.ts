@@ -193,22 +193,32 @@ export class SignoffService {
     if (!s.enabled) return { enabled: false };
     if (kind !== 'file' && kind !== 'generated') throw problems.validation([{ path: '/kind', code: 'invalid', message: 'file or generated.' }]);
     if (!ref || !uuidSchema.safeParse(ref).success) throw problems.validation([{ path: '/ref', code: 'invalid', message: 'ref is a uuid.' }]);
-    const d = await this.doc(kind, ref);
-    const steps = await this.stepsNeeded(s, d.task_id);
+    // A document that can no longer be signed (an older or withdrawn version, a voided document) is still listed, read-only, when the caller can see it:
+    // its sign-offs stay readable and revocable (`current: false`, nothing to sign). A document the caller cannot see is a 404 as before.
+    let d: DocInfo | null = null;
+    try {
+      d = await this.doc(kind, ref);
+    } catch (e) {
+      if (!(e instanceof ProblemException) || e.getStatus() !== 404) throw e;
+      const v = await this.db.tx.$queryRaw<{ v: boolean }[]>(Prisma.sql`SELECT signoff_doc_visible(${kind}::text, ${ref}::uuid) AS v`);
+      if (!v[0]?.v) throw e;
+    }
+    const steps = d ? await this.stepsNeeded(s, d.task_id) : s.steps;
     const rows = await this.rowsOf(kind, ref);
     const revoked = new Set(rows.filter((r) => r.event === 'revoke').map((r) => r.revokes_id as string));
     const active = rows.filter((r) => r.event === 'sign' && !revoked.has(r.id));
     const activeL1 = active.find((r) => r.level === 1);
     const activeL2 = active.find((r) => r.level === 2);
     const me = auth.user.id;
-    const canSign = await this.maySign(d.module, d.region_id);
+    const canSign = d ? await this.maySign(d.module, d.region_id) : false;
     const next = !activeL1 ? 1 : steps >= 2 && !activeL2 && activeL1.signer_id !== me ? 2 : null;
     const isAdmin = await this.access.isSystemAdmin();
     return {
       enabled: true,
       steps,
       can_sign: canSign,
-      next_level: canSign && d.mime.startsWith('image/') === false ? next : null,
+      current: d !== null,
+      next_level: d && canSign && d.mime.startsWith('image/') === false ? next : null,
       signoffs: rows.map((r) => ({
         id: r.id,
         event: r.event,

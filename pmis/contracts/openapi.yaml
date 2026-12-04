@@ -27307,6 +27307,7 @@ components:
         enabled: { type: boolean, description: 'While false, the only member.' }
         steps: { type: integer, description: 'The levels this document needs: the setting capped by the approval levels of its task.' }
         can_sign: { type: boolean, description: 'The caller holds `sign_documents` of the document module in its region.' }
+        current: { type: boolean, description: 'False when the document can no longer be signed (an older or withdrawn version, a voided document): its sign-offs are listed read-only, a revoke stays possible. Absent or true otherwise.' }
         next_level: { type: [integer, 'null'], enum: [1, 2, null], description: 'The level the caller may sign next (null: none).' }
         signoffs: { type: array, items: { $ref: '#/components/schemas/SignoffListItem' } }
     SignoffSignInput:

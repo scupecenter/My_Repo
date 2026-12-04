@@ -11,6 +11,7 @@
     "revoke_title": "Revoke the sign-off",
     "revoke_note": "The revoke is kept with its reason; the sign-offs are insert-only.",
     "revoke_event": "Revoked level {{level}}",
+    "old_version_note": "This version is no longer the current file or was withdrawn. Its sign-offs are shown for the record and can still be revoked; it cannot be signed again.",
     "settings_title": "Electronic sign-off",
     "settings_note": "Signs a copy of a document: a PDF gains a stamp with the level, the signer and the time; any other type gains a one-page certificate. The original file never changes. Level 1 signs first, level 2 is signed by another person; a task with fewer approval levels needs fewer sign-offs. A photo is not signed. Off by default.",
     "enabled": "On",

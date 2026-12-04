@@ -133,7 +133,7 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
       {f.stamped && <span className="chip bg-doneBg text-doneInk" data-testid={`file-stamped-${f.id}`}>{t('docs.stamped')}</span>}
       {f.unknown_capture_date && <span className="chip bg-waitBg text-waitInk" data-testid={`file-unknown-date-${f.id}`}>{t('docs.unknown_capture')}</span>}
       {f.capture_date && <span className="text-xs" data-testid={`file-capture-${f.id}`}>{t('docs.captured', { date: f.capture_date.slice(0, 10) })}</span>}
-      {!old && !(f.mime_type ?? '').startsWith('image/') && <SignoffToggle kind="file" docRef={f.id} testid={`file-signoff-${f.id}`} panelClass="basis-full" />}
+      {!(f.mime_type ?? '').startsWith('image/') && <SignoffToggle kind="file" docRef={f.id} testid={`file-signoff-${f.id}`} panelClass="basis-full" />}
       {canUpload && !old && <button type="button" className="btn ms-auto px-1 py-0.5 text-xs" aria-label={t('docs.withdraw')} data-testid={`file-withdraw-${f.id}`} disabled={busy} onClick={() => onWithdraw(f.id)}><Trash2 size={12} /></button>}
     </li>
   );
