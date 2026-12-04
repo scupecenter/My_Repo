@@ -1,5 +1,7 @@
 # Grid power procurement link (LS-1 item 1, step 1)
 
+Status (checked against main 2026-12-04): appears built, 4 of 4 identifiers and paths it names exist in the code.
+
 Migration 1080 (mirror `db/sql/1080_gecol_procurement_link.sql`). Additive: one optional field and one `register_links` row. No table, no grant, no permission change.
 
 - Field `grid_power.procurement_record_id`, optional, section Request.

@@ -28,7 +28,7 @@ The questions are in [`open-questions.md`](open-questions.md). This file gives o
 | Q241 | Keep the seeded catalogue rules (editable in Settings). B5, D8 and A5 get no rule until the scenario data says they should. |
 | Q242 | A System Admin scope exception (step-up, reason, audited) is enough. Naming an approved Change Control record stays optional. |
 | Q243 | Confirmed as built. Approved tasks and tasks in review or approval are never touched; they are listed as `kept`. |
-| Q244 | Publish the B-6 rule with the Layout Submitted Date at the end of the parallel run, together with C-4. B-7 keeps its current start. |
+| Q244 | Publish the B-6 rule with the Layout Submitted Date when the Master is retired, together with C-4. B-7 keeps its current start. |
 | Q245 | A System Admin confirms the official calendar each year. **Change:** `calendar.official_confirmed` resets itself on 1 January, so the "calendar not confirmed" banner returns until the new year's dates are confirmed. |
 | Q246 | Acceptable. No rebuild from the audit log; the gate history starts at 0052. |
 | Q247 | Decided by migration 0064: a suspension pairs with the resumption that names it (`paired_change_id`), else with the first approved resumption on or after its start. |
@@ -156,7 +156,7 @@ The questions are in [`open-questions.md`](open-questions.md). This file gives o
 | Q320 | Old "CW" teams are not converted automatically. They are listed in the completeness report and each is set by hand. |
 | Q321 | Kept as the whole CW group. |
 | Q322 | Confirmed (see Q292). No analysis specialization now. |
-| Q323 | During the parallel run, a company contract with no scope list covers every scope, as built. Contracts with scopes are entered as they are renewed. |
+| Q323 | A company contract with no scope list covers every scope, as built. Contracts with scopes are entered as they are renewed. |
 | Q324 | Confirmed: the party and an active contract are required once the order has its PO/WO. |
 | Q325 | Internal team types are Internal and In-House. Company's own teams are registered under a company record named "Company". |
 | Q326 | Confirmed as built: a Fiber specialization and an active contract. |
@@ -193,10 +193,10 @@ The questions are in [`open-questions.md`](open-questions.md). This file gives o
 | Q362 | Confirmed: C3 closes on the data, audited. |
 | Q363 | Confirmed: installation, TX link test and in-service dates. |
 | Q364 | Confirmed: `administer` on Optical fiber in the region, or a System Admin, with the normal L2 approval and step-up. |
-| Q365 | Allowed with a warning during the parallel run. **Change (at the end of the parallel run):** the mode becomes required at submit. |
+| Q365 | Allowed with a warning at first. **Change (once the Master is retired):** the mode becomes required at submit. |
 | Q366 | Confirmed as built. |
 | Q367 | The warnings stay off. **Owner data:** the Grid power chain and the billing event, from the Grid power team. |
-| Q368 | Confirmed. The migration is run once, before the parallel run starts. |
+| Q368 | Confirmed. The migration is run once, before go-live. |
 
 ## P10: saved views and drafts (Q420 to Q427)
 
@@ -247,7 +247,7 @@ The plan of 2026-11-04 (blocker 5, gap G5) asked the owner how the historical ta
 
 | # | Decision |
 |---|---|
-| Q462 | **A one-time, time-boxed, admin-only override** (CLAUDE.md "Admin overrides are all allowed ... accept without document"), built in migration 0073 and contract 0.14.3. The documents are not scanned and uploaded first; the history is accepted without them, flagged, and the documents can follow later. |
+| Q462 | **A one-time, time-boxed, admin-only override** (owner-answers-2026-11-04.md "Admin overrides are all allowed ... accept without document"), built in migration 0073 and contract 0.14.3. The documents are not scanned and uploaded first; the history is accepted without them, flagged, and the documents can follow later. |
 | Q462 (setting) | `load.historical_waiver` = `{ open: false, cutoff_date: null }`. Only a **System Admin** opens or closes it, never a delegate (403 `action_forbidden`; it cannot be delegated). Opening needs a reason, a step-up and a **cutoff date that is not in the future**. It **closes itself after 30 days** (a job audits it; the effective state reads the expiry, so it is closed even before the job runs) or by hand. Every change is audited with before and after values and the admin-override flag. The setting has no other writer: a trigger refuses every write that does not come from `hw_waiver_set` / `hw_waiver_expire`, whatever the permission grid says. |
 | Q462 (scope) | While the waiver is open, a System Admin who **applies a P3 Master import** (`historical_load: {reason}` on the apply) or **uploads a Site Register stream template** (`historical_load_reason` on the upload) may mark the batch "historical load: accept without documents" (reason and step-up). For the rows of that batch the **mandatory-document check is skipped only when the task's actual (completion) date is on or before the cutoff date**. Every other check still runs: dates, gates, predecessors, the L1 and L2 holders, the two levels, the snags. Rows after the cutoff, a batch that is not marked, and a batch marked before the waiver closed are unchanged (the row is refused for its missing documents). The check is made in the database at staging (the preview row carries the warning `historical_no_documents`) and again at the submit. |
 | Q462 (marking) | A task submitted that way is flagged `task_instances.historical_no_documents` (with the batch and the missing document codes). The audit has `task_historical_no_documents` with before and after values, the batch and the row, written with the admin-override flag of `log_audit_write` (0066). The task shows an **"Admin override" badge** in the task view, the drawer and the task grid; the batch shows its mark. |
@@ -406,7 +406,7 @@ The owner (2026-11-10): "Accept all historical data as it is and do not lock it.
 | P8 | Database check against overlapping assignments; an approved email change ends other sessions; the admin-override flag in `log_audit_write` | Q300, Q303, Q307 |
 | P2 | The site page follows the pipeline style; pending SLA rules left out of the scorecard | Q349, Q393 |
 | P4b | Weekly certificate reminder until renewed | Q330 |
-| P4c | Execution mode required at submit after the parallel run | Q365 |
+| P4c | Execution mode required at submit once the Master is retired | Q365 |
 | Site creation | Change Control proposals also change the site names (EN/AR) and coordinates; region and cluster changes for a System Admin | Q473 |
 | Settings screens | Confirm the official calendar; the mail notification kinds; the RF feed fills empty coordinates only; the leads of the new region are told of a region move | Q440, Q441, Q476, Q477 |
 | Data load | The historical-load document waiver (migration 0073, contract 0.14.3) | Q462 |

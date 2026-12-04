@@ -1,5 +1,7 @@
 # Workspace — open questions to answer
 
+Status (checked against main 2026-12-04): a requirements or decisions record (rules, stories, questions, answers). It has no single piece of code to check; the code and the tests are the current truth.
+
 108 questions still open on 2026-11-03. Write your answer under each one after **Answer:**, then upload this file back.
 Leave an answer empty to keep the proposed default (the system already works with it). You may answer in Arabic or English.
 
@@ -11,7 +13,7 @@ Short answers are fine, for example: `default`, `yes`, `no`, `option 2`, or a se
 
 ### Q1
 
-**The Master upload has no `_tpl` sheet.** CLAUDE.md rejects uploads without an embedded ID. The live Master file contains no `_tpl` sheet, but must be uploadable during migration and the 1-month parallel run.
+**The Master upload has no `_tpl` sheet.** owner-answers-2026-11-04.md rejects uploads without an embedded ID. The live Master file contains no `_tpl` sheet, but must be uploadable during migration.
 
 **Proposed default / question:** Workspace issues a "Master template" by adding `_tpl` (TPL-MASTER, version) to the user's copy once. Until then, an admin-only "legacy Master import" path accepts it, identified by sheet names and headers, and writes every use to the System Log.
 
@@ -20,9 +22,9 @@ Short answers are fine, for example: `default`, `yes`, `no`, `option 2`, or a se
 
 ### Q2
 
-**D-1 start where RFI is N/A.** CLAUDE.md measures D-1 from the Site RFI date. Hot / Cold Swap and sites with no CW, Grid power or Optical fiber have no Site RFI (BP §03). BP §06 says D-1 is not measured for Swap.
+**D-1 start where RFI is N/A.** owner-answers-2026-11-04.md measures D-1 from the Site RFI date. Hot / Cold Swap and sites with no CW, Grid power or Optical fiber have no Site RFI (BP §03). BP §06 says D-1 is not measured for Swap.
 
-**Proposed default / question:** D-1 starts from MS4. Where RFI is N/A, it starts from MS1 (the base date of gate CA). D-1 is not measured for Hot / Cold Swap. The Master SLA sheet (column Y, which starts from Site Release) needs the same fix for the parallel-run comparison.
+**Proposed default / question:** D-1 starts from MS4. Where RFI is N/A, it starts from MS1 (the base date of gate CA). D-1 is not measured for Hot / Cold Swap. The Master SLA sheet (column Y, which starts from Site Release) needs the same fix for the Master comparison.
 
 **Answer:** 
 
@@ -31,7 +33,7 @@ Short answers are fine, for example: `default`, `yes`, `no`, `option 2`, or a se
 
 **RFI for Swap sites.** BP §03 and the SLA sheet say RFI is N/A for Hot / Cold Swap. Site Calc F and Master BQ decide RFI from the flags AA:AD only.
 
-**Proposed default / question:** Follow the Master formula (flags), so the parallel run matches. Add an alert when a Hot / Cold Swap site has any of AA:AD = Yes.
+**Proposed default / question:** Follow the Master formula (flags), so the Master comparison matches. Add an alert when a Hot / Cold Swap site has any of AA:AD = Yes.
 
 **Answer:** 
 
@@ -40,14 +42,14 @@ Short answers are fine, for example: `default`, `yes`, `no`, `option 2`, or a se
 
 **The holidays table is empty.** Setting "Public Holidays" (F:G) has no rows, so every SLA currently ignores holidays.
 
-**Proposed default / question:** The admin enters the public holidays for 2026–2027 before the pilot. Until then SLA counts Fri / Sat only, and a banner warns "holiday table empty".
+**Proposed default / question:** The admin enters the public holidays for 2026–2027 before go-live. Until then SLA counts Fri / Sat only, and a banner warns "holiday table empty".
 
 **Answer:** 
 
 
 ### Q5
 
-**Document step codes differ.** CLAUDE.md seeds "B4 STA / ST report", but in the blueprint step table B4 is the CW survey and B5 is STA / ST. CLAUDE.md seeds "B9 MOS proof" only, but B8 (tower MOS) has the same evidence.
+**Document step codes differ.** owner-answers-2026-11-04.md seeds "B4 STA / ST report", but in the blueprint step table B4 is the CW survey and B5 is STA / ST. owner-answers-2026-11-04.md seeds "B9 MOS proof" only, but B8 (tower MOS) has the same evidence.
 
 **Proposed default / question:** Attach the STA / ST report to step B5 and the MOS proof to both B8 and B9. Confirm both.
 
@@ -74,18 +76,18 @@ Short answers are fine, for example: `default`, `yes`, `no`, `option 2`, or a se
 
 ### Q8
 
-**Role list mismatch.** Setting StaffRole (15 values, for example "Team Lead (Grid power)", "Team Lead (Fiber)", "CW Engineer") does not match the 6 main roles and 9 sub-roles in CLAUDE.md.
+**Role list mismatch.** Setting StaffRole (15 values, for example "Team Lead (Grid power)", "Team Lead (Fiber)", "CW Engineer") does not match the 6 main roles and 9 sub-roles in owner-answers-2026-11-04.md.
 
-**Proposed default / question:** Workspace uses the CLAUDE.md roles. Import maps the Master values (Team Lead (CW) → CW Team Lead, CW Engineer / Site Engineer → Site Engineers (CW), Team Lead (Grid power) → Grid power Power Team, and so on). The mapping table is editable and approved by the owner.
+**Proposed default / question:** Workspace uses the owner-answers-2026-11-04.md roles. Import maps the Master values (Team Lead (CW) → CW Team Lead, CW Engineer / Site Engineer → Site Engineers (CW), Team Lead (Grid power) → Grid power Power Team, and so on). The mapping table is editable and approved by the owner.
 
 **Answer:** 
 
 
 ### Q9
 
-**Gate date vs extra conditions.** CLAUDE.md says the gate date equals the previous milestone date. The Master gates AX, CA and CV take the latest of that date, the Access / PTW permit dates and the Commissioning Power Safe Date, and stay blank while a Stop Work is active.
+**Gate date vs extra conditions.** owner-answers-2026-11-04.md says the gate date equals the previous milestone date. The Master gates AX, CA and CV take the latest of that date, the Access / PTW permit dates and the Commissioning Power Safe Date, and stay blank while a Stop Work is active.
 
-**Proposed default / question:** Follow the Master formulas (rules.md §2.2). The CLAUDE.md wording covers the base case. An ADR records the refinement.
+**Proposed default / question:** Follow the Master formulas (rules.md §2.2). The owner-answers-2026-11-04.md wording covers the base case. An ADR records the refinement.
 
 **Answer:** 
 
@@ -101,7 +103,7 @@ Short answers are fine, for example: `default`, `yes`, `no`, `option 2`, or a se
 
 ### Q11
 
-**Several issues per site vs the Master.** The Master holds one issue per site (GA:GE). Workspace allows several. For the parallel-run export, which issue goes into GA:GE?
+**Several issues per site vs the Master.** The Master holds one issue per site (GA:GE). Workspace allows several. For the Master export, which issue goes into GA:GE?
 
 **Proposed default / question:** Export the oldest open issue, or the latest closed one when none is open, and append "+N more" in Remark.
 
@@ -110,7 +112,7 @@ Short answers are fine, for example: `default`, `yes`, `no`, `option 2`, or a se
 
 ### Q12
 
-**Meetings register has no source.** CLAUDE.md lists Meetings, but it has no Master sheet and no blueprint fields.
+**Meetings register has no source.** owner-answers-2026-11-04.md lists Meetings, but it has no Master sheet and no blueprint fields.
 
 **Proposed default / question:** Minimal fields: date, title, type, attendees, sites, minutes file, and action items (owner, due date, status). Owner to confirm.
 
@@ -121,7 +123,7 @@ Short answers are fine, for example: `default`, `yes`, `no`, `option 2`, or a se
 
 **B-6 is always 0 for analysis sites.** The Master has a single submission date (AR) for both the analysis report and the layout. B-6 therefore runs AR → AR when an analysis exists (D47).
 
-**Proposed default / question:** Keep the Master behaviour for the parallel run. Propose a separate Layout Submitted Date after the Master is retired.
+**Proposed default / question:** Keep the Master behaviour. Propose a separate Layout Submitted Date after the Master is retired.
 
 **Answer:** 
 
@@ -137,7 +139,7 @@ Short answers are fine, for example: `default`, `yes`, `no`, `option 2`, or a se
 
 ### Q15
 
-**Swap sites and stage 1 (A1, A3).** Expansion drops A1 and A3 (CLAUDE.md). Nothing says whether Hot / Cold Swap sites, which are existing sites, need a search, a SAR and an acquisition.
+**Swap sites and stage 1 (A1, A3).** Expansion drops A1 and A3 (owner-answers-2026-11-04.md). Nothing says whether Hot / Cold Swap sites, which are existing sites, need a search, a SAR and an acquisition.
 
 **Proposed default / question:** A1 and A3 apply by default, and a scenario template setting can mark them N/A. Confirm.
 
@@ -155,16 +157,16 @@ Short answers are fine, for example: `default`, `yes`, `no`, `option 2`, or a se
 
 ### Q17
 
-**TE PAC e-signature.** BP §05 says TE PAC is e-signed by the project team. CLAUDE.md says acceptance documents are filled, signed, scanned and uploaded.
+**TE PAC e-signature.** BP §05 says TE PAC is e-signed by the project team. owner-answers-2026-11-04.md says acceptance documents are filled, signed, scanned and uploaded.
 
-**Proposed default / question:** Scanned upload only (CLAUDE.md). E-signature is deferred.
+**Proposed default / question:** Scanned upload only (owner-answers-2026-11-04.md). E-signature is deferred.
 
 **Answer:** 
 
 
 ### Q18
 
-**Assignment overlaps and level order.** CLAUDE.md now makes role assignment many-to-many with validity dates. It does not say whether two rows of the same role with overlapping dates may exist, or whether a higher permission level includes the lower ones.
+**Assignment overlaps and level order.** owner-answers-2026-11-04.md now makes role assignment many-to-many with validity dates. It does not say whether two rows of the same role with overlapping dates may exist, or whether a higher permission level includes the lower ones.
 
 **Proposed default / question:** One active row per user and role at a time; a bulk assign skips existing rows. The levels are ordered view < entry < review < approve < admin, and each includes the lower ones (AU-10, AU-11, MX-02b).
 
@@ -200,7 +202,7 @@ Short answers are fine, for example: `default`, `yes`, `no`, `option 2`, or a se
 
 ### Q106
 
-**Document numbers and the form link of DN / RN.** Doc No. is typed and unique; CLAUDE.md numbers the generated forms (`DN-CW-TR-2026-0001`, configurable sequence). The forms module that generates the numbered PDF is not built, so `wh_movements.form_id` is empty.
+**Document numbers and the form link of DN / RN.** Doc No. is typed and unique; owner-answers-2026-11-04.md numbers the generated forms (`DN-CW-TR-2026-0001`, configurable sequence). The forms module that generates the numbered PDF is not built, so `wh_movements.form_id` is empty.
 
 **Proposed default / question:** Doc No. is entered by the user (Duplicate Doc No. answers 409). When the forms module is built it fills Doc No. from the numbering sequence and sets `form_id`; the signed scan is uploaded into the document slot of the register record.
 
@@ -218,7 +220,7 @@ Short answers are fine, for example: `default`, `yes`, `no`, `option 2`, or a se
 
 ### Q108
 
-**As-Built items (migration 0027).** CLAUDE.md makes the CW quantities and the TE configuration items an editable list; the spec lists the TE columns as fixed fields. Who may edit the list is not a separate permission.
+**As-Built items (migration 0027).** owner-answers-2026-11-04.md makes the CW quantities and the TE configuration items an editable list; the spec lists the TE columns as fixed fields. Who may edit the list is not a separate permission.
 
 **Proposed default / question:** The 31 CW quantities (Master D:AH) and six TE quantity items (Sector Qty, MW Antenna Qty, Router Qty, Battery Qty, Patch Cord 1 / 2 Qty) are items; the other TE columns (vendors, types, heights, power data) are fixed fields. Each item is the number field `q_<code>` and keeps its Master column; it is linked to a Warehouse code by the WH "As-Built Item" row (Q74; Concrete and Manhole have none). Edited by the System Admin or a delegate of `fields.edit` (no new permission module). Antenna, router and patch-cord types should be Warehouse items (spec 3.14): they are free-text lists for now. Patch cord quantities use the unit `qty`. Master BU / EF projection: Q103.
 
@@ -321,9 +323,9 @@ Short answers are fine, for example: `default`, `yes`, `no`, `option 2`, or a se
 
 ### Q136
 
-**C-4 SLA end event.** C4 now closes on the in-service date of the Optical fiber record. The SLA end event of C-4 stays the installation date (`optical_fiber.installation_date`), because Q54 keeps the Master's end events during the parallel run.
+**C-4 SLA end event.** C4 now closes on the in-service date of the Optical fiber record. The SLA end event of C-4 stays the installation date (`optical_fiber.installation_date`), because Q54 keeps the Master's end events.
 
-**Proposed default / question:** Kept the installation date. Should C-4 end at the in-service date after the parallel run (a new end event `optical_fiber.in_service_date`)?
+**Proposed default / question:** Kept the installation date. Should C-4 end at the in-service date once the Master is retired (a new end event `optical_fiber.in_service_date`)?
 
 **Answer:** 
 
@@ -558,7 +560,7 @@ Short answers are fine, for example: `default`, `yes`, `no`, `option 2`, or a se
 
 ### Q167
 
-**Logs: alert e-mail.** Security alerts reach the System Admins in-app only; the API has no mail sender yet, while CLAUDE.md says security types go in-app and by email.
+**Logs: alert e-mail.** Security alerts reach the System Admins in-app only; the API has no mail sender yet, while owner-answers-2026-11-04.md says security types go in-app and by email.
 
 **Proposed default / question:** Confirm in-app now and e-mail when the mail service exists.
 
@@ -737,7 +739,7 @@ Short answers are fine, for example: `default`, `yes`, `no`, `option 2`, or a se
 
 ### Q196
 
-**Backup: database dump and WAL.** The nightly `pg_dump` and the WAL archiving (RPO 15 minutes, CLAUDE.md) are not in the repository. The file backup (restic, `infra/backup`) needs the matching database dump to restore anything.
+**Backup: database dump and WAL.** The nightly `pg_dump` and the WAL archiving (RPO 15 minutes, owner-answers-2026-11-04.md) are not in the repository. The file backup (restic, `infra/backup`) needs the matching database dump to restore anything.
 
 **Proposed default / question:** Who runs the database dump and WAL archive, where they are kept, and whether they go to the same restic repository or to another one.
 
@@ -831,7 +833,7 @@ Short answers are fine, for example: `default`, `yes`, `no`, `option 2`, or a se
 
 ### Q211
 
-**TPL-MASTER and the parallel run.** A file is a Workspace-issued template (hidden `_tpl`); the real Master has none (Q1). Every row keeps its source (`Sheet!row`, file name and hash) and its diff against what Workspace holds; the comparison report is the list of those diffs per part.
+**TPL-MASTER and the Master comparison.** A file is a Workspace-issued template (hidden `_tpl`); the real Master has none (Q1). Every row keeps its source (`Sheet!row`, file name and hash) and its diff against what Workspace holds; the comparison report is the list of those diffs per part.
 
 **Proposed default / question:** Confirm that the real Master reaches Workspace through the one-time import (`tools/master-import`), and that TPL-MASTER is the path for files Workspace issued. Say whether the comparison report needs its own screen or export.
 
@@ -974,7 +976,7 @@ Short answers are fine, for example: `default`, `yes`, `no`, `option 2`, or a se
 
 ### Q230
 
-**Who raises a QC snag, and who holds L1 / L2 of a snag.** CLAUDE.md says the site engineer uploads the fix and the L2 approves; it does not say who raises the snag. Migration 0047 lets anyone with Quality `create` in the region raise it, and takes L1 / L2 from the Quality register's row of the Responsibility Matrix (B11).
+**Who raises a QC snag, and who holds L1 / L2 of a snag.** owner-answers-2026-11-04.md says the site engineer uploads the fix and the L2 approves; it does not say who raises the snag. Migration 0047 lets anyone with Quality `create` in the region raise it, and takes L1 / L2 from the Quality register's row of the Responsibility Matrix (B11).
 
 **Proposed default / question:** As built; the Quality row's cells are set by the admin. Confirm, or name a separate Matrix row for QC snags (for example per stream CW / TE).
 
@@ -992,7 +994,7 @@ Short answers are fine, for example: `default`, `yes`, `no`, `option 2`, or a se
 
 ### Q232
 
-**Photo dated after the upload, and the in-app camera rule.** A photo whose EXIF date is in the future is accepted (only "before the raise" is refused); photos are accepted from any camera until the mobile app exists (CLAUDE.md "Proof tasks (MOS, QC) accept the in-app camera only").
+**Photo dated after the upload, and the in-app camera rule.** A photo whose EXIF date is in the future is accepted (only "before the raise" is refused); photos are accepted from any camera until the mobile app exists (owner-answers-2026-11-04.md "Proof tasks (MOS, QC) accept the in-app camera only").
 
 **Proposed default / question:** As built; the one-day tolerance is fixed (`qc_exif_tolerance`, API constant) per the owner answer. Should a future EXIF date be refused, and should the tolerance be a setting?
 

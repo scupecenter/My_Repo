@@ -1,5 +1,7 @@
 # Owner answers to Q37–Q74 (2026-10-29)
 
+Status (checked against main 2026-12-04): a requirements or decisions record (rules, stories, questions, answers). It has no single piece of code to check; the code and the tests are the current truth.
+
 Answered one by one by the product owner. "Default" means the proposed default in `open-questions.md` was accepted.
 
 | Q | Answer |
@@ -15,13 +17,13 @@ Answered one by one by the product owner. "Default" means the proposed default i
 | Q45 | Default: approver and approval-date fields come from Workspace final approval; O&M Accepted By stays typed. |
 | Q46 | Default: new sites are created in the Site Register; identity is stored in the RF & Design record, one approval on the stage-1 row. |
 | Q47 | Default: planned Site Release is the first baseline date, entered at site creation, approved by the Project Manager with the baseline; later changes go through Change Control. |
-| Q48 | Default: add D-1 to the baseline proposal; the parallel run tags the difference "D-1 added". |
+| Q48 | Default: add D-1 to the baseline proposal; the comparison tags the difference "D-1 added". |
 | Q49 | Default: CW DN and TE DN submitted/approved dates are read from the Warehouse register. |
 | Q50 | Default: CW/TE RN date = latest received RN of that type whose reason is not "Faulty or Damaged"; add "Dismantle" to the return reasons. |
 | Q51 | Default: the TE vendor name is read from the TE Installation order; typed only when no order exists. |
 | Q52 | Default: the dismantle contractor is read from the active dismantle order; typed only for in-house work. |
 | Q53 | Default: contractor per task by scope (tower orders for tower tasks, adaption orders for adaption tasks); the Master export uses the order with the earliest PO/WO. |
-| Q54 | Default: Grid power closes on Power-On, Optical fiber on TX Link Tested; SLA end events stay as in the Master during the parallel run. |
+| Q54 | Default: Grid power closes on Power-On, Optical fiber on TX Link Tested; SLA end events stay as in the Master. |
 | Q55 | Default: one row per site in Grid power and Optical fiber; a new request is a new version of the same row. |
 | Q56 | **Owner decision (differs from the default):** each team owns its own register and enters its own purchase requests. Procurement enters the CW purchase requests in the Procurement register; the Grid power team enters the Grid power purchase request in the Grid power register; the Optical fiber team enters the Optical fiber purchase request in the Optical fiber register, and it counts as a purchase request. |
 | Q57 | Default: a permit renewal is a register record only; B3/D1 keep the first approved permit; an expiry before the work ends raises the expiring/expired alert. |
@@ -59,7 +61,7 @@ Answered one by one by the product owner. "Default" means the proposed default i
 
 | # | Answer |
 |---|---|
-| D1 | **Owner decision (changes CLAUDE.md "6 main roles and 9 sub-roles"):** there is no main/sub-role split. All roles are flat "roles", and their names and properties are editable in Roles & Responsibilities. For now keep the seeded names (the 6 former main roles, the 10 former sub-roles and Management) as plain roles. |
+| D1 | **Owner decision (changes owner-answers-2026-11-04.md "6 main roles and 9 sub-roles"):** there is no main/sub-role split. All roles are flat "roles", and their names and properties are editable in Roles & Responsibilities. For now keep the seeded names (the 6 former main roles, the 10 former sub-roles and Management) as plain roles. |
 | D2 | Default: the seeded workflow v1 and SLA v1 apply to every imported site, however old (effective from 2024-01-01). Later rule changes are new versions and never rewrite the past. |
 | D3 | Default: the Arabic role names stay as proposed; the owner reviews and edits them on the Roles screen. |
 | D4 | Default: no SLA on the 9 gates for now (a gate opens on the previous milestone date when its conditions are met); the admin can add one later in Settings. |
@@ -75,15 +77,15 @@ Answered one by one by the product owner. "Default" means the proposed default i
 | Q22 | Default: the applicant enters "Qty Approved" per line in the prepare screen; it is at least the dispatched quantity and is checked at review. |
 | Q23 | Default: condition per RN line in Workspace; the Master export writes one row per condition with a suffix on the document number (`-G` good, `-F` faulty). |
 | Q24 | Default: the RN header takes the dismantle contractor and order when a CW Dismantle order exists, otherwise the CW contractor and order; E2 is split into E2a (CW dismantle) and E2b (TE dismantle). |
-| Q25 | **Owner decision (narrows CLAUDE.md "any snag on the site"):** only open CW snags block the CW PAC; TE snags do not block it. By the same logic only TE snags block the TE PAC (see E6). The generated PAC pre-ticks "Accepted", the other two boxes are greyed. |
+| Q25 | **Owner decision (narrows owner-answers-2026-11-04.md "any snag on the site"):** only open CW snags block the CW PAC; TE snags do not block it. By the same logic only TE snags block the TE PAC (see E6). The generated PAC pre-ticks "Accepted", the other two boxes are greyed. |
 | Q26 | **Owner decision (differs from the default):** the PAC date and the FAC date are Workspace approval dates of B13 and B15 (and of the TE PAC / FAC tasks). The form prints them blank or as "date of approval". |
-| Q27 | Default: CW DLP = 3 calendar months (EDATE); FB differences of up to 2 days in the parallel run are tagged "DLP rule change". |
+| Q27 | Default: CW DLP = 3 calendar months (EDATE); FB differences of up to 2 days in the comparison are tagged "DLP rule change". |
 | Q28 | **Owner decision (differs from the default):** the PAC acceptance checklist (34 Pass / Fail / N/A items and the measured grounding resistance) is entered in Workspace now, as part of the PAC prepare screen, and printed filled on the generated PAC. |
 | Q29 | Default: Tower Type, CW Schedule (MS3 vs its baseline: Ahead / On / Behind) and the region name are filled automatically; the region labels use Workspace names (Zawia, Sebha). |
 | Q30 | **Owner decision (differs from the default):** a FAC cannot be generated before the DLP ends, nor while snags are open; the two statement boxes stay ticked by hand. |
 | Q31 | **Owner decision:** design a provisional Snag List template in the style of the approved CW forms; the owner approves it later. |
 | Q32 | **Owner decision:** the numbering pattern of each form is a setting defined and edited in Workspace (prefix, region code, year, sequence, reset rule); the owner approves the final patterns later. Seed: `{KIND}-CW-{REGION}-{YYYY}-{SEQ:4}` with DN, RN, PAC, FAC and SL. |
-| Q33 | **Owner decision (differs from CLAUDE.md "PAC BoQ = DN − RN"):** the PAC "Accepted Item List (BoQ)" prints the CW As-Built quantities. A non-blocking warning shows per item where the net DN − RN differs. |
+| Q33 | **Owner decision (differs from owner-answers-2026-11-04.md "PAC BoQ = DN − RN"):** the PAC "Accepted Item List (BoQ)" prints the CW As-Built quantities. A non-blocking warning shows per item where the net DN − RN differs. |
 | Q34 | **Owner decision (differs from the default):** the dashboard reference date can be changed by the user, as in the legacy dashboard. |
 | Q35 | Default: health index bands green ≥ 85, amber ≥ 70, red below 70, as an admin setting, shown as draft. |
 | Q36 | Default: the dashboard counts issues for owner bars and totals, and sites for "sites with an open issue"; issue age in working days from the raised date. |
@@ -146,7 +148,7 @@ Answered one by one by the product owner. "Default" means the proposed default i
 | Q125 / Q126 | SLA classes as built (last working day on or before the reference date) **confirmed**; add a **view filter** (CW / TE / O&M) beside the stream filter. |
 | Q127 | Export as **Excel**; the weekly snapshot every **Sunday**; plus a **month-end** snapshot on the last day of each month. |
 | Q128 | The 39 draft documents of stages 4–10 are sent to the owner as a list to mark (task, mandatory, format, issuer) before they are published. |
-| Q129 | Documents stay on the real task codes (STA/ST report on B5; the others on B6–B9); CLAUDE.md is corrected to match. **Confirmed.** |
+| Q129 | Documents stay on the real task codes (STA/ST report on B5; the others on B6–B9); owner-answers-2026-11-04.md is corrected to match. **Confirmed.** |
 | Q130 | Add a yes/no site field **near_airport** (Site Register), and B1 reads the delivery type from the Procurement register, so both conditional documents appear by themselves. |
 | Q131 / Q132 | Build document slots for register records and QC snag photos **now**; the snag photo date check allows **one day** of tolerance (EXIF has no time zone). |
 | Q133 / Q134 | The draft file name `SITE_TASK_DOC_DRAFT-<upload date>.ext` is **confirmed**; build the storage protection: encryption at rest, virus scan (ClamAV), automatic clean-up of expired zip files and a backup of stored files. |

@@ -153,7 +153,7 @@ describe('SLA colour: green until min, amber until max, red after max', () => {
 });
 
 describe('the SLA clock of a task', () => {
-  it('starts D-1 from the Site RFI milestone, with target = start + min and due = start + max (CLAUDE.md business rules)', async () => {
+  it('starts D-1 from the Site RFI milestone, with target = start + min and due = start + max (owner-answers-2026-11-04.md business rules)', async () => {
     const site = await newSite(db);
     const ms4 = await wd(db, -1);
     await makeTask(db, site, 'MS4', 'approved', { actualDate: ms4 });

@@ -1,6 +1,6 @@
 # [DRAFT-SPEC] Site Requests register (renamed Permits & HSE), Create plan, wider plan columns
 
-Status: spec only in this draft PR; the build follows on this branch. Stacked on #684 (field trip request, 0817) - it merges first; this PR changes nothing of 0817 in place (migrations are immutable once applied); every adjustment rides new migrations (0825+).
+Status: built since this spec was written (checked against main 2026-12-04): `db/sql/825_site_requests_register.sql`. Original status: spec only in this draft PR; the build follows on this branch. Stacked on #684 (field trip request, 0817) - it merges first; this PR changes nothing of 0817 in place (migrations are immutable once applied); every adjustment rides new migrations (0825+).
 
 ## Agreed requirements
 - 17:25 DECIDED: develop the Access/Permits register (permits_hse) into ONE renamed register for site requests: access, assignment letter, exploratory visit, and more types. A request opens a draft by type, from inside the register (dropdown of type, following fields open per type) or from the Plan Requests button; each responsible holder fills it per the Matrix.
