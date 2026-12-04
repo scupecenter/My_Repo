@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: feat(m124) 3/3: Copy to sites on the record drawer and row menu (web)
 - Base branch: `main`
-- Size: 29 files changed, 1181 insertions(+), 6 deletions(-)
+- Size: 31 files changed, 1279 insertions(+), 6 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
 - Migration: 1415_registers_copy_cap.sql, 1416_registers_copy_mark.sql
 - Contract (`contracts/openapi.yaml`): changed
