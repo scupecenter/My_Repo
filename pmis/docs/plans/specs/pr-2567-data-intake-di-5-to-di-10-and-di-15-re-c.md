@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## What the PR changes
 - Title: Data intake DI-5 to DI-10 and DI-15, re-cut on main (replaces the stack under #952)
 - Base branch: `main`
-- Migration: 3993_dedupe_suggestions 3994_merge_gate 3996_file_inbox 3997_contractor_merge 3998_quality_board 3999_header_aliases 
+- Migration: 3993_dedupe_suggestions 3994_merge_gate 3996_file_inbox 3997_contractor_merge 3998_quality_board 
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
