@@ -93,7 +93,7 @@ let qcSettings: DocumentsQcSettings = { ...SETTINGS_SEED };
 const SNAGS = new Map<string, Snag[]>();
 /** PM-1: the plans mock reads the same snags for its pin picker (never duplicates them). */
 export const snagsOfSite = (siteId: string): { id: string; title: string; status: string; severity: string }[] =>
-  (SNAGS.get(siteId) ?? []).map((s) => ({ id: s.id, title: s.title, status: s.state, severity: s.severity }));
+  (SNAGS.get(siteId) ?? []).map((s) => ({ id: s.id, title: s.title ?? '', status: s.state, severity: s.severity ?? '' }));
 const me = () => { const v = viewer()!; return { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id ?? null }; };
 const missingOf = (s: Snag) => {
   const live = s.photos!.filter((p) => p.status === 'accepted');
