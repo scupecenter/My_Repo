@@ -260,3 +260,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 
 - 2026-12-03 (ChooserSelect rollout C, stacked on #2129): the register and grid screens move data-driven selects to ChooserSelect (ColumnDialog link-to/section/list-pick/formula pickers, Register column-lock/chart/pivot/calendar/board-by, RegisterDrawer pickers).
 - 2026-12-03 (E3 ChooserSelect rollout B, stacked on #2127): data-driven selects on the settings rules, studio and workflow screens move to ChooserSelect (SlaRules with grouped start events, TaskSourceRules, WeightSets, WorkflowStructure and the rest).
+- 2026-12-03 (E3 ChooserSelect rollout A, stacked on #1862): every remaining data-driven select on the general settings screens moves to ChooserSelect (AlertRules, DeriveRules, GecolOrderWarnings, GoalsSettings, HomeScreenCard and the rest); fixed short lists keep the plain Select.
