@@ -43,7 +43,7 @@ BEGIN
     flds := public.imp_link_number_fields(k.label_fields);
     CONTINUE WHEN cardinality(flds) = 0;
     regs := public.wf_actor_regions(k.target_register, 'view');
-    SELECT count(*), min(z.entity_id) INTO n, ent FROM (
+    SELECT count(*), min(z.entity_id::text)::uuid INTO n, ent FROM (
       SELECT x.entity_id FROM public.register_records x
        WHERE x.register_key = k.target_register AND x.is_current AND x.state = k.target_state
          AND (k.target_record_type IS NULL OR x.record_type = k.target_record_type)
