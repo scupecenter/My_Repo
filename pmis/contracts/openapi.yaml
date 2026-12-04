@@ -35198,8 +35198,8 @@ components:
         required: [version, updated_at, updated_by, ranges]
         properties:
           version: {type: integer, minimum: 0}
-          updated_at: {type: string, format: date-time, nullable: true}
-          updated_by: {allOf: [{$ref: '#/components/schemas/UserRef'}], nullable: true}
+          updated_at: {type: [string, 'null'], format: date-time}
+          updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
           ranges:
             type: object
             required: [open_per_person, late_per_person]

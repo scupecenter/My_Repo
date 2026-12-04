@@ -60,7 +60,7 @@ export class WorkloadLimitsService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** GET /settings/workload-limits */
-  async get(_auth: AuthContext) {
+  async get() {
     await this.access.requireAdmin('admin.settings', 'view');
     const r = await this.db.tx.$queryRaw<{ j: ThresholdsJson }[]>`SELECT workload_limits_json() AS j`;
     return this.dto(r[0]!.j);

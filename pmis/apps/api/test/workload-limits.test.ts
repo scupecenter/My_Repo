@@ -37,7 +37,8 @@ describe('workload limits', () => {
     expect(workloadLimitsPutSchema.safeParse({ ...ok, open_per_person: 501 }).success).toBe(false);
     expect(workloadLimitsPutSchema.safeParse({ ...ok, late_per_person: -1 }).success).toBe(false);
     expect(workloadLimitsPutSchema.safeParse({ ...ok, extra: 1 }).success).toBe(false);
-    const { reason: _r, ...noReason } = ok;
+    const noReason: Record<string, unknown> = { ...ok };
+    delete noReason.reason;
     expect(workloadLimitsPutSchema.safeParse(noReason).success).toBe(false);
   });
 
