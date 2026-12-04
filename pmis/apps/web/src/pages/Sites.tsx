@@ -16,7 +16,7 @@ import { TemplateUploadDialog } from '@/components/TemplateUploadDialog';
 import { LocksDialog } from '@/components/WorkflowLocks';
 import { isAdmin } from '@/lib/perm';
 import { registerErrorMessage } from '@/lib/registerErrors';
-import { ExportViewButton } from '@/components/ExportDialog';
+import { ExportMenu } from '@/components/RecordTools';
 import { TemplateExportMenu } from '@/components/TemplateExportMenu';
 import { LayoutPanel, type ViewOption } from '@/components/LayoutPanel';
 import { useRememberedView } from '@/lib/viewPreference';
@@ -325,7 +325,7 @@ export function Sites() {
       case 'scenario': return s.delivery_scenario ? <Trunc text={t(`scenario.${s.delivery_scenario}`)} /> : <Empty />;
       case 'status': return <StatusChip tone={TONE[s.overall_status]} text={t(`status.${s.overall_status}`)}>{t(`status.${s.overall_status}`)}</StatusChip>;
       case 'pipeline': return <MiniRail rail={s.rail} />;
-      case 'locks': return <StatusChip tone={s.workflow_locks === false ? 'bg-waitBg text-waitInk' : 'bg-lockBg text-lockInk'} testid={`site-locks-${s.site_code}`} text={t(s.workflow_locks === false ? 'locks.col_open' : 'locks.col_locked')}>{t(s.workflow_locks === false ? 'locks.col_open' : 'locks.col_locked')}</StatusChip>;
+      case 'locks': return <Tip text={t(s.workflow_locks === false ? 'locks.legend_open' : 'locks.legend_locked')}><span className="inline-flex" data-testid={`site-locks-legend-${s.site_code}`}><StatusChip tone={s.workflow_locks === false ? 'bg-waitBg text-waitInk' : 'bg-lockBg text-lockInk'} testid={`site-locks-${s.site_code}`} text={t(s.workflow_locks === false ? 'locks.col_open' : 'locks.col_locked')}>{t(s.workflow_locks === false ? 'locks.col_open' : 'locks.col_locked')}</StatusChip></span></Tip>;
       case 'gaps': return s.data_gaps ? <StatusChip tone="bg-lateBg text-lateInk" testid={`site-gaps-${s.site_code}`}>{s.data_gaps}</StatusChip> : <Empty />;
       default: { // late
         const n = real ? st?.late_count : s.late_task_count;
@@ -395,7 +395,7 @@ export function Sites() {
         exporter={menuTpl ? <TemplateExportMenu testid="sites-tools" exportTestid="sites-export-view" source="sites" filters={viewFilters} columns={SITE_COLUMNS} hasTemplate
           onBlank={() => void downloadTemplate(menuTpl.template_id).then((n) => toast(t('grid.downloaded', { name: n })), (e) => toast(registerErrorMessage(t, e), 'err'))}
           onFilled={() => { if (!nRows) { toast(t('sites.menu_template_none'), 'err'); return; } void downloadTemplate(menuTpl.template_id, { prefill: true, filters: viewFilters }).then((n) => toast(t('grid.downloaded', { name: n })), (e) => toast(registerErrorMessage(t, e), 'err')); }}
-          onUpload={() => setUpMenu(true)} onBatches={() => nav('/templates')} /> : <ExportViewButton testid="sites-export-view" source="sites" filters={viewFilters} columns={SITE_COLUMNS} />}
+          onUpload={() => setUpMenu(true)} onBatches={() => nav('/templates')} /> : <ExportMenu testid="sites-export-menu" view={{ testid: 'sites-export-view', source: 'sites', filters: viewFilters, columns: SITE_COLUMNS }} />}
         more={<MoreMenu settings="sites" items={[
           { id: 'reset', label: t('table.reset'), icon: <RotateCcw size={16} />, testid: 'sites-reset-cols', onSelect: tbl.reset },
         ]} />} />

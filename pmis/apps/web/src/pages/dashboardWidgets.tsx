@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, BookmarkPlus, LayoutGrid, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BookmarkPlus, Columns2, LayoutGrid, RotateCcw, Square, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
 import { useTranslation } from "react-i18next";
@@ -12,6 +12,8 @@ import {
   moveRow,
   tabRows,
   templateLayouts,
+  setSection,
+  toggleWidth,
   toLayout,
   type CardRow,
   type TabLayout,
@@ -92,6 +94,32 @@ export function DashboardWidgets({
                   <button type="button" className="btn btn-ghost p-1" disabled={i === rows.length - 1} title={t("dashWidgets.down_hint")} aria-label={t("dashWidgets.down", { name: labelOf[r.code] ?? r.code })} data-testid={`dw-down-${r.code}`} onClick={() => set(moveRow(rows, i, 1))}>
                     <ArrowDown size={14} />
                   </button>
+                  {r.half && (
+                    <>
+                      <button type="button" className="btn btn-ghost p-1" disabled={i === 0} title={t("dashWidgets.left_hint")} aria-label={t("dashWidgets.left", { name: labelOf[r.code] ?? r.code })} data-testid={`dw-left-${r.code}`} onClick={() => set(moveRow(rows, i, -1))}>
+                        <ArrowLeft size={14} className="rtl:hidden" />
+                        <ArrowRight size={14} className="hidden rtl:block" />
+                      </button>
+                      <button type="button" className="btn btn-ghost p-1" disabled={i === rows.length - 1} title={t("dashWidgets.right_hint")} aria-label={t("dashWidgets.right", { name: labelOf[r.code] ?? r.code })} data-testid={`dw-right-${r.code}`} onClick={() => set(moveRow(rows, i, 1))}>
+                        <ArrowRight size={14} className="rtl:hidden" />
+                        <ArrowLeft size={14} className="hidden rtl:block" />
+                      </button>
+                    </>
+                  )}
+                  <button type="button" className="btn btn-ghost p-1" aria-pressed={!!r.half} title={r.half ? t("dashWidgets.width_full_hint") : t("dashWidgets.width_half_hint")} aria-label={t("dashWidgets.width", { name: labelOf[r.code] ?? r.code })} data-testid={`dw-width-${r.code}`} onClick={() => set(toggleWidth(rows, r.code))}>
+                    {r.half ? <Columns2 size={14} /> : <Square size={14} />}
+                  </button>
+                  <input
+                    type="text"
+                    className="input w-40"
+                    maxLength={60}
+                    value={r.section ?? ""}
+                    placeholder={t("dashWidgets.section_placeholder")}
+                    title={t("dashWidgets.section_hint")}
+                    aria-label={t("dashWidgets.section", { name: labelOf[r.code] ?? r.code })}
+                    data-testid={`dw-section-${r.code}`}
+                    onChange={(e) => set(setSection(rows, r.code, e.target.value))}
+                  />
                 </li>
               ))}
             </ol>
