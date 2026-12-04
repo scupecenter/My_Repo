@@ -399,3 +399,14 @@ Open points: Q175 to Q187 in `open-questions.md`.
 figures can be up to 30 seconds old and `meta.as_of` says when they were read. Settings, goals, weights and the other configuration writes clear it at once. See `docs/ops/load-test.md`.
 
 Open points: Q340 to Q393 in `open-questions.md`.
+
+## 14. Gap status after the later builds (checked against main)
+The gap list in section 9 is the state at contract 0.1. Later sections close part of it:
+
+| Gap | Status | Where |
+|---|---|---|
+| G-D02 | Closed: plan, in work, waiting, blocked, overdue open, achieved late, on time, variance | Section 10 (pipeline) |
+| G-D16 | Closed: `not_due` is on the Final Closure KPI | `FinalClosureKpi` in the API schema |
+| G-D17 | Closed for `unattributed_pct` and `overlapping_periods` (periods of one task may not overlap, so the count is 0 by rule). The per step, region and contractor breakdown stays open | Section 11 |
+| G-D20 | Closed: bands come from the setting `dashboard.health_bands` | Section 10 |
+| G-D06 | Open: `by_milestone` holds reached counts only. Applicable and plan counts per region and milestone need the reference date inside the regions section | Section 10 (Regions) |
