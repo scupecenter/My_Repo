@@ -11,6 +11,7 @@ import { CodeStep, DeviceCodeStep, EnrolFlow } from '@/components/TwoFactor';
 import { clearRememberedId, readRememberedId, writeRememberedId } from '@/lib/rememberId';
 
 import { safeNext } from '@/lib/nextPath';
+import { Button } from '@/components/ui';
 
 export const USE_MOCKS = import.meta.env.VITE_USE_MOCKS === 'true';
 /** Microsoft 365 sign-in stays in the code but is hidden until IT registers the app (ADR 0012). */
@@ -90,13 +91,13 @@ export function Login() {
           <Link to="/forgot-password" className="font-semibold text-link hover:underline" data-testid="login-forgot">{t('login.forgot')}</Link>
         </div>
         {msg && <p role="alert" data-testid="login-error" className="flex items-start gap-2 text-lateInk"><AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden />{msg}</p>}
-        <button className="btn btn-accent w-full gap-2" data-testid="login-submit" type="submit" disabled={login.isPending || !id.trim() || !pw}>
+        <Button className="btn-accent w-full gap-2" data-testid="login-submit" type="submit" disabled={login.isPending || !id.trim() || !pw}>
           <LogIn size={16} aria-hidden />{login.isPending ? t('login.busy') : t('login.button')}
-        </button>
+        </Button>
         {M365_ENABLED && (
           <>
             <div className="flex items-center gap-2 text-xs text-faint"><span className="h-px flex-1 bg-line" />{t('login.or')}<span className="h-px flex-1 bg-line" /></div>
-            <button className="btn w-full" data-testid="login-m365" type="button" onClick={() => window.location.assign(loginUrl(id))}>{t('login.m365')}</button>
+            <Button className="w-full" data-testid="login-m365" type="button" onClick={() => window.location.assign(loginUrl(id))}>{t('login.m365')}</Button>
           </>
         )}
         {showHelp && <p className="flex items-start gap-2 border-t border-line pt-3 text-xs text-faint" data-testid="login-help"><LifeBuoy size={14} className="mt-0.5 shrink-0" aria-hidden />{t('login.note')}</p>}
