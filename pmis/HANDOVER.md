@@ -9,6 +9,8 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 > **Settings review item 3 (2026-12-02):** the hour of the four nightly jobs (daily, storage purge, malware rescan, log integrity check) is the setting `jobs.hours` (Settings > Data > Schedules, migration 2772, contract 0.15.2772, spec `docs/specs/s3-schedules.md`), with a run-now button per job. Defaults are the former hours. Intervals stay in code, on/off stays in `job_registry`. No table.
 > **Settings review item 5 (2026-12-02):** four limits that sat in the code (company file size, media export items, online presence minutes, finance control rows) are one setting `files.limits` (Settings > Data > Files and exports limits, migration 2771, contract 0.15.2771, spec `docs/specs/s5-file-limits.md`). Defaults are the former values. No table. Security limits stay in Settings > Security > Limits.
 
+> **N-136 (2026-12-02):** the weather overlay is built behind an off switch (Settings > Screens > Weather, migration 2770, contract 0.15.2770, spec `docs/specs/n136-weather-overlay.md`). It adds one cache table, `site_weather`, and a job that calls a free weather source (Open-Meteo for non-commercial use, or MET Norway). The owner decides which source fits the organisation's licence before turning it on.
+
 ## 1. Read in this order
 1. `owner-answers-2026-11-04.md`: the binding rules and every owner decision. If code and this file disagree, this file wins until an ADR changes it.
 2. `CHANGELOG.md`: why and when each rule changed, newest first. Add an entry with every PR.

@@ -8,6 +8,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
@@ -156,6 +157,7 @@ info:
     - 0.15.225 (2026-11-27): Change Control names the order and the task it affects (migration 0325; CHANGELOG ChangeControlAffected). Additive. New optional fields `procurement_order_id` (an approved, active Procurement order of the same site that the caller may see; 422 `order_not_active`, `order_other_site`, `invalid`) and `affected_task_code` (a task code of the workflow; 422 `unknown_task`), checked on a version in entry only. New `GET /registers/change_control/order-options` (the order picker; Change Control view plus Procurement view). `GET /registers/{register_key}/{entity_id}/related` also lists the change requests that name an order, so the order shows a change-pending mark. No permission change.
     - 0.15.342 (2026-11-27): logistics depth, phase 3 (migration 0413, mirror `db/sql/412_logistics_rma.sql`). Additive. Reorder limits: `GET /warehouse/reorder-limits` (optional `below=true`) and `PUT /warehouse/reorder-limits/{item_id}` (System Admin or a delegate of warehouse.items.edit for all regions, a reason, audited; null level clears). Supplier returns (RMA): `GET /warehouse/rma`, `POST /warehouse/rma` (needs the warehouse create right) and `POST /warehouse/rma/{rma_id}/status`; tracking only, the stock still leaves quarantine through the existing returned-to-supplier exit. New schemas `ReorderLimit` and `WarehouseRma`. No permission change.
     - 0.15.340 (2026-11-27): field mode, phase 1 (migration 0411, mirror `db/sql/410_field_pwa.sql`). Additive: `UiFeatures` and `UiFeaturesPatch` gain `field_pwa` (`UiFieldPwa`: the switch, off by default, the read-cache hours, the queue size, the largest photo, the retry interval); `POST /snags/{snag_id}/photos` and `POST /snags/{snag_id}/submit` accept `Idempotency-Key` (a replay of a queued action returns the first answer; kept in the API process for 24 h). No permission change; the server checks the rights again when a queued action is sent.
+    - 0.15.837 (2026-11-29): the weather and access note of the field screen (N-078; migration 0837, mirror `db/sql/837_weather_window.sql`). Additive: `UiMap` (in `UiFeatures` and `UiFeaturesPatch`) gains `weather_mode` (`off` default; `manual` = a note the office writes itself in English and Arabic, nothing leaves the server; `forecast` = the days of the chosen site from the server forecast cache of the weather overlay, `GET /weather/forecast`, shown only while `weather.config` is on) and `weather_note_en` and `weather_note_ar` (the manual note, at most 500 characters each). No endpoint, no permission change, no external account or key, no call from the browser to a weather host.
     - 0.15.341 (2026-11-27): the site map on real tiles, field mode phase 2 (migration 0412, mirror `db/sql/411_map_tiles.sql`; design note approved, option C). Additive: `UiFeatures` and `UiFeaturesPatch` gain `map` (`UiMap`: the switch, off by default; a same-origin tile URL template, empty by default; zoom range, attribution, start view). Only a path on this server is accepted, never another host, so the Content-Security-Policy is unchanged; tiles are served by the customer server. No endpoint, no permission change.
     - 0.15.244 (2026-11-27): list-value colours reach the register fields (item 15 of the improvement research, owner request 2026-11-27; no migration; CHANGELOG ListCellDisplay). Additive. `RegisterField.options[]` (and the child-list column options) gain the optional `colour` of the list value as set in Settings, Lists (#RRGGBB; absent when none). Display only: no permission, visibility, validation or stored-data change; a value keeps storing its code.
     - 0.15.242 (2026-11-27): generic if/then alert rules, notifications only (migration 0342, mirror `db/sql/341_alert_rules.sql`; CHANGELOG AlertRules; item 13 of the 2026-11-27 improvement research). Additive. A System Admin manages the rules in Settings: `GET /settings/alert-rules` (the rules plus the closed catalogues the form offers), `POST /settings/alert-rules`, `PUT /settings/alert-rules/{id}` (If-Match, a reason, audited `alert_rule_create`/`alert_rule_update`). A rule is a closed condition kind with closed params (`weekly_status_missing`: the regions without a Weekly status update of the current working week; `record_idle` `{register_key, state, days}`: the current records of the register in the state for at least days), a closed audience (`system_admin`, or `module` with a module key: the users whose assignment reaches the module) and a title/body template in English and Arabic with placeholders. The daily job fires the enabled rules: one in-app notification per recipient, deduped by (rule, period, target), in the recipient's language; a rule never changes a record, a state or a holder. `NotificationKind` gains `alert_rule` (in-app only).
@@ -16493,6 +16495,74 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/weather:
+    get:
+      tags: [settings]
+      operationId: getWeatherConfig
+      summary: The weather overlay setting (0.15.2770)
+      description: |
+        0.15.2770 (N-136). The setting `weather.config`: `enabled` (false until an admin turns it on), `provider` (`open_meteo` or `met_no`, both free), forecast `days` 1 to 7, `refresh_minutes` 60 to 1440, and the alert
+        thresholds `rain_mm`, `wind_kmh`, `heat_c`. `version` is 0 until the first save and moves on every save (the ETag). Reads need `admin.settings` view.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WeatherConfig'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setWeatherConfig
+      summary: Save the weather overlay setting (reason, If-Match, audited)
+      description: |
+        0.15.2770. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field errors (422 `validation_failed`, code `invalid`): provider, days, refresh_minutes, rain_mm, wind_kmh, heat_c.
+        One audit row `weather_config_update` with before and after values and the reason. Turning it on starts the refresh job within about ten minutes; turning it off hides the overlay and stops the calls.
+      x-db-path: admin_save_weather_config
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/WeatherConfigInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WeatherConfig'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /weather/forecast:
+    get:
+      tags: [dashboard]
+      operationId: getWeatherForecast
+      summary: The cached forecast per site (0.15.2770)
+      description: |
+        0.15.2770 (N-136). Days per site from the cache the refresh job fills. Any signed-in person; only sites the caller can see (their regions) are returned. While the overlay is off the answer has `enabled: false` and no sites.
+        A site with no row yet (not fetched, no coordinates, completed or cancelled) is simply absent. `site_ids` is an optional comma list (at most 500); absent means every active site the caller can see.
+        The free sources ask for credit: show `provider` ("Weather data by Open-Meteo.com (CC BY 4.0)" or "Weather data from MET Norway") where the forecast is shown.
+      x-db-path: weather_forecast_json
+      parameters:
+      - {name: site_ids, in: query, required: false, schema: {type: string}, description: 'Comma list of site ids.'}
+      responses:
+        '200':
+          description: The forecast.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WeatherForecast'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /warranty-dlp/default-months:
     get:
       tags: [registers]
@@ -32042,7 +32112,7 @@ components:
     UiMap:
       type: object
       description: '0.15.341. The site map on real tiles (Settings > Screens > Map). `enabled` is the switch (off by default); `tile_url` is empty (no tiles, the outline map stays) or a path on this server with {z}, {x} and {y}, such as /tiles/{z}/{x}/{y}.png: never another host, so the Content-Security-Policy is unchanged. Tiles are served by the customer server (self-hosted); no external account or key.'
-      required: [enabled, tile_url, min_zoom, max_zoom, attribution, center_lat, center_lon, default_zoom]
+      required: [enabled, tile_url, min_zoom, max_zoom, attribution, center_lat, center_lon, default_zoom, weather_mode, weather_note_en, weather_note_ar]
       additionalProperties: false
       properties:
         enabled: { type: boolean }
@@ -32053,6 +32123,9 @@ components:
         center_lat: { type: number, minimum: -85, maximum: 85 }
         center_lon: { type: number, minimum: -180, maximum: 180 }
         default_zoom: { type: integer, minimum: 0, maximum: 19 }
+        weather_mode: { type: string, enum: [off, manual, forecast], description: 'off: no note. manual: the office-written note (weather_note_en/ar), nothing leaves the server. forecast: the field screen shows the days of its site from the server forecast cache of the weather overlay (GET /weather/forecast, setting weather.config); the browser never contacts a weather host.' }
+        weather_note_en: { type: string, maxLength: 500, description: 'The manual weather and access note in English (mode manual).' }
+        weather_note_ar: { type: string, maxLength: 500, description: 'The manual weather and access note in Arabic (mode manual).' }
         route_link_url: { type: string, maxLength: 200, description: '0.15.863. The map link of the route planner: empty (the built-in default) or an https address with {points}. Optional in a stored section.' }
     UiUnsavedGuard:
       type: object
@@ -36117,6 +36190,64 @@ components:
           max: { type: number }
           default_green: { type: number, description: 'The suggested green (not stored).' }
           default_amber: { type: number, description: 'The suggested amber (not stored).' }
+    WeatherConfigInput:
+      type: object
+      required: [enabled, provider, days, refresh_minutes, rain_mm, wind_kmh, heat_c]
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
+        provider: { type: string, enum: [open_meteo, met_no] }
+        days: { type: integer, minimum: 1, maximum: 7 }
+        refresh_minutes: { type: integer, minimum: 60, maximum: 1440 }
+        rain_mm: { type: integer, minimum: 1, maximum: 500 }
+        wind_kmh: { type: integer, minimum: 10, maximum: 300 }
+        heat_c: { type: integer, minimum: 20, maximum: 60 }
+    WeatherConfig:
+      description: '0.15.2770. The setting weather.config (off by default).'
+      allOf:
+      - $ref: '#/components/schemas/WeatherConfigInput'
+      - type: object
+        required: [version]
+        properties:
+          version: { type: integer, minimum: 0 }
+          updated_at: { type: [string, 'null'], format: date-time }
+          updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    WeatherDay:
+      type: object
+      required: [date, cond, tmax, tmin, rain_mm, rain_prob, wind_kmh, gust_kmh]
+      properties:
+        date: { type: string, format: date }
+        cond: { type: string, enum: [clear, partly, cloudy, fog, rain, storm, snow, dust] }
+        tmax: { type: [number, 'null'] }
+        tmin: { type: [number, 'null'] }
+        rain_mm: { type: [number, 'null'] }
+        rain_prob: { type: [number, 'null'], description: 'Percent. Null for MET Norway.' }
+        wind_kmh: { type: [number, 'null'] }
+        gust_kmh: { type: [number, 'null'] }
+    WeatherForecast:
+      type: object
+      required: [enabled, provider, days, thresholds, sites]
+      properties:
+        enabled: { type: boolean }
+        provider: { type: string, enum: [open_meteo, met_no] }
+        days: { type: integer }
+        thresholds:
+          type: object
+          required: [rain_mm, wind_kmh, heat_c]
+          properties:
+            rain_mm: { type: integer }
+            wind_kmh: { type: integer }
+            heat_c: { type: integer }
+        sites:
+          type: array
+          items:
+            type: object
+            required: [site_id, provider, fetched_at, days]
+            properties:
+              site_id: { type: string, format: uuid }
+              provider: { type: string, enum: [open_meteo, met_no] }
+              fetched_at: { type: string, format: date-time }
+              days: { type: array, items: { $ref: '#/components/schemas/WeatherDay' } }
     WarrantyDefaultMonthsInput:
       type: object
       required: [rows]
