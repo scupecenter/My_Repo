@@ -12709,6 +12709,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/import-header-aliases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The column names a register import also accepts (DI-15) */
+        get: operations["listImportHeaderAliases"];
+        /**
+         * Create or change one written column name (reason, audited)
+         * @description Same right as the other import aliases (System Admin or a delegate of `edit` on `templates` for all regions). The name is added after the file's own names for that register column; it never changes what a file already read and never grants a right. Switched off, never deleted.
+         */
+        put: operations["saveImportHeaderAlias"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/generated-forms": {
         parameters: {
             query?: never;
@@ -16153,6 +16174,7 @@ export interface paths {
          * @description System Admin only. If-Match is the rule `version` (412 when it moved). Sending removed true hides it (never deleted). Audit `assign_rule_update` or `assign_rule_remove`.
          */
         patch: operations["updateAssignmentRule"];
+        patch?: never;
         trace?: never;
     };
     "/labels/{id}": {
@@ -19655,25 +19677,14 @@ export interface components {
             removed?: boolean;
         };
         AssignmentRuleSaved: {
-            /** Format: uuid */
             id: string;
             version: number;
-        };
         AssignmentRule: {
-            /** Format: uuid */
-            id: string;
-            /** @enum {string} */
             applies_to: "task" | "record";
-            region_id?: number | null;
-            item_key?: string | null;
             level_kind?: string | null;
-            /** Format: uuid */
             user_id: string;
             user_name?: string | null;
             enabled: boolean;
-            note?: string | null;
-            version: number;
-        };
         TaskChecklistItem: {
             /** Format: uuid */
             id: string;
@@ -53730,39 +53741,17 @@ export interface operations {
                         items: components["schemas"]["ImportHeaderAlias"][];
                         can_edit: boolean;
                     };
-                };
-            };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-        };
     };
     saveImportHeaderAlias: {
-        parameters: {
             query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ImportHeaderAliasInput"];
-            };
-        };
-        responses: {
             /** @description The written column name. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
                     "application/json": components["schemas"]["ImportHeaderAlias"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
-        };
-    };
     getImportIntake: {
         parameters: {
             query?: {
@@ -53892,6 +53881,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportAlias"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listImportHeaderAliases: {
+        parameters: {
+            query?: {
+                register?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Written column names. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ImportHeaderAlias"][];
+                        can_edit: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveImportHeaderAlias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportHeaderAliasInput"];
+            };
+        };
+        responses: {
+            /** @description The written column name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportHeaderAlias"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -59873,7 +59916,6 @@ export interface operations {
                 };
                 content?: never;
             };
-        };
     };
     listPlanFreezes: {
         parameters: {
@@ -60150,12 +60192,10 @@ export interface operations {
             header?: never;
             path?: never;
             cookie?: never;
-        };
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AssignmentRuleInput"];
             };
-        };
         responses: {
             /** @description Created. */
             201: {
@@ -60164,42 +60204,16 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssignmentRuleSaved"];
-                };
-            };
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
-        };
-    };
     updateAssignmentRule: {
-        parameters: {
-            query?: never;
             header: {
                 /** @description The ETag last read. */
                 "If-Match": components["parameters"]["IfMatch"];
-            };
             path: {
                 rule_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AssignmentRuleInput"];
-            };
-        };
-        responses: {
             /** @description Saved. */
             200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AssignmentRuleSaved"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];

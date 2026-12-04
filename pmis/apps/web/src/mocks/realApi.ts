@@ -287,8 +287,6 @@ export const REAL_API_AUTH_USERS = [
   ['patch', '/settings/assignment-rules/:id'],
   ['get', '/settings/alert-rules/:id/dry-run'],
   ['get', '/settings/alert-rules/:id/log'],
-  ['post', '/settings/alert-rules'],
-  ['put', '/settings/alert-rules/:id'],
   // Contract 0.15.488 (0629): link triggers propose, never write.
   ['get', '/settings/link-triggers'],
   ['post', '/settings/link-triggers'],
