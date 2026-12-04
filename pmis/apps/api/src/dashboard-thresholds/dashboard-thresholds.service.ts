@@ -60,7 +60,7 @@ export class DashboardThresholdsService implements OnModuleInit, OnModuleDestroy
   }
 
   /** GET /settings/dashboard-thresholds */
-  async get(_auth: AuthContext) {
+  async get() {
     await this.access.requireAdmin('admin.settings', 'view');
     const r = await this.db.tx.$queryRaw<{ j: ThresholdsJson }[]>`SELECT dashboard_thresholds_json() AS j`;
     return this.dto(r[0]!.j);

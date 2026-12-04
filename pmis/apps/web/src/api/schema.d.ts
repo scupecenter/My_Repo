@@ -26162,7 +26162,11 @@ export interface components {
             presence_minutes: number;
             finance_scan_max_rows: number;
         };
-        FileLimitRange: never;
+        FileLimitRange: {
+            default: number;
+            min: number;
+            max: number;
+        };
         DashboardThresholdsInput: {
             stale_days: number;
             due_soon_days: number;

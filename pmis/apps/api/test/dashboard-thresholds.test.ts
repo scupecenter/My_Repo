@@ -53,7 +53,8 @@ describe('dashboard thresholds', () => {
     expect(dashThresholdsPutSchema.safeParse({ ...ok, stale_days: 366 }).success).toBe(false);
     expect(dashThresholdsPutSchema.safeParse({ ...ok, due_soon_days: 0 }).success).toBe(false);
     expect(dashThresholdsPutSchema.safeParse({ ...ok, extra: 1 }).success).toBe(false);
-    const { reason: _r, ...noReason } = ok;
+    const noReason: Record<string, unknown> = { ...ok };
+    delete noReason.reason;
     expect(dashThresholdsPutSchema.safeParse(noReason).success).toBe(false);
   });
 });
