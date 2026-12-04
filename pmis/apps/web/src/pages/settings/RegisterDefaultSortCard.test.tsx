@@ -6,7 +6,7 @@ import { useRegisterRecords } from '@/api/registers';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
-/** Settings, Registers, Columns, the default-sort card (0.15.4071, SET-PROP-8): newest first until saved, save with a reason, the lists follow. */
+/** Settings, Registers, Columns, the default-sort card (0.15.4074, SET-PROP-8): newest first until saved, save with a reason, the lists follow. */
 const page = () => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/registers/columns' });
 
 function RecordsProbe() {

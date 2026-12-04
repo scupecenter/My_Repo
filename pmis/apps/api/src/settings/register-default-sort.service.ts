@@ -20,7 +20,7 @@ interface CfgJson {
 }
 
 /**
- * SET-PROP-8 (migration 4071): the organization default sort of a register's records list (Settings > Registers > Columns).
+ * SET-PROP-8 (migration 4074): the organization default sort of a register's records list (Settings > Registers > Columns).
  * Any signed-in person reads it (every records list does); the write goes through admin_save_register_default_sort
  * (System Admin or a delegation of admin.settings edit for all regions, reason, If-Match, audited). Unset is newest first.
  */

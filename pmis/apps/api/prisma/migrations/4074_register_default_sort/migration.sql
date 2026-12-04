@@ -1,7 +1,7 @@
--- 4071 (SET-PROP-8, contract 0.15.4071): the organization default SORT of a register's records list, the second half of the
+-- 4074 (SET-PROP-8, contract 0.15.4074): the organization default SORT of a register's records list, the second half of the
 -- list defaults (page size is 4070). Edited under Settings > Registers > Columns. One key (registers.default_sort) in the
 -- existing public.settings store: no new table, no new permission, no grant change. Unset means today's behaviour (newest
--- first by creation time). Mirror: db/sql/4071_register_default_sort.sql (kept identical).
+-- first by creation time). Mirror: db/sql/4074_register_default_sort.sql (kept identical).
 --
 -- Same door as 4070: any signed-in person reads it (the records list of every register reads it), only a System Admin or an
 -- all-regions delegate of admin.settings writes, with a reason, If-Match and an audit line.

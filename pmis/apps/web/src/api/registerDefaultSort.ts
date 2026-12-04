@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type ApiError } from "./client";
 import type { components } from "./schema";
 
-/** 0.15.4071 (settings review SET-PROP-8): the default sort of the register record lists, the setting `registers.default_sort`. */
+/** 0.15.4074 (settings review SET-PROP-8): the default sort of the register record lists, the setting `registers.default_sort`. */
 export type RegisterDefaultSort = components["schemas"]["RegisterDefaultSort"];
 
 const QUERY_KEY = ["register-default-sort"] as const;

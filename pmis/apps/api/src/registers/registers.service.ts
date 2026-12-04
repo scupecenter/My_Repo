@@ -503,7 +503,7 @@ export class RegistersService {
     const counts = { total: Number(cn?.total ?? 0), filtered: Number(cn?.filtered ?? 0) };
     // found / not found: sites in the register's regions AND in the caller's Sites view regions (never a region where the caller cannot see sites)
     const pasted = search.kind === 'list' ? await pastedSearchResult(this.db.tx, search, siteScope(regs, await this.access.regions('sites', 'view'))) : undefined;
-    // SET-PROP-8 (0.15.4071): the organization default sort, newest first (the former behaviour) or oldest first; the page cursor follows the same direction
+    // SET-PROP-8 (0.15.4074): the organization default sort, newest first (the former behaviour) or oldest first; the page cursor follows the same direction
     const oldestFirst = (await this.db.tx.$queryRaw<{ s: string }[]>`SELECT register_default_sort_json() ->> 'sort' AS s`)[0]?.s === 'oldest';
     if (cursor) conds.push(oldestFirst
       ? Prisma.sql`(r.created_at, r.id) > (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)`

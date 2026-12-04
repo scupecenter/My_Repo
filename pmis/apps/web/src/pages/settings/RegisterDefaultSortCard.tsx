@@ -10,7 +10,7 @@ import { FieldErr } from "./Calendar";
 const SORTS: RegisterDefaultSort["sort"][] = ["newest", "oldest"];
 
 /**
- * Settings, Registers, Columns, the default-sort card (contract 0.15.4071, SET-PROP-8): the order of every register record list
+ * Settings, Registers, Columns, the default-sort card (contract 0.15.4074, SET-PROP-8): the order of every register record list
  * by creation time. Newest first is the order the code used before, so nothing changes until an admin saves. Own save with a
  * reason, If-Match and one audit row.
  */

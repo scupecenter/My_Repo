@@ -16081,7 +16081,7 @@ paths:
       operationId: getRegisterDefaultSort
       summary: The organization default sort of a register's records list (SET-PROP-8)
       description: |
-        0.15.4071. One key `registers.default_sort`: `newest` (the default and today's behaviour) or `oldest`, by creation time. Any signed-in person reads it:
+        0.15.4074. One key `registers.default_sort`: `newest` (the default and today's behaviour) or `oldest`, by creation time. Any signed-in person reads it:
         the records list of every register does. Written under Settings > Registers > Columns.
       responses:
         '200':
@@ -16097,7 +16097,7 @@ paths:
       operationId: setRegisterDefaultSort
       summary: Save the register default sort (reason, If-Match, audited)
       description: |
-        0.15.4071. System Admin, or a delegation of `admin.settings` edit for all regions. Field errors: `invalid` (`/sort`), `required`.
+        0.15.4074. System Admin, or a delegation of `admin.settings` edit for all regions. Field errors: `invalid` (`/sort`), `required`.
       x-db-path: admin_save_register_default_sort
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
@@ -36473,7 +36473,7 @@ components:
       properties:
         sort: { type: string, enum: [newest, oldest], description: 'Creation-time order of a register records list.' }
     RegisterDefaultSort:
-      description: '0.15.4071 (SET-PROP-8). Unset key means sort newest, version 1, no updated_at/updated_by.'
+      description: '0.15.4074 (SET-PROP-8). Unset key means sort newest, version 1, no updated_at/updated_by.'
       allOf:
       - {$ref: '#/components/schemas/RegisterDefaultSortInput'}
       - type: object

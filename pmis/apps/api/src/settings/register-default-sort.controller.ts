@@ -5,7 +5,7 @@ import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { RegisterDefaultSortService } from './register-default-sort.service';
 
-/** The organization default sort of a register's records list (contract tag `settings`, 0.15.4071, SET-PROP-8). */
+/** The organization default sort of a register's records list (contract tag `settings`, 0.15.4074, SET-PROP-8). */
 @Controller('settings')
 export class RegisterDefaultSortController {
   constructor(private readonly svc: RegisterDefaultSortService) {}

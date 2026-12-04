@@ -10431,13 +10431,13 @@ export interface paths {
         };
         /**
          * The organization default sort of a register's records list (SET-PROP-8)
-         * @description 0.15.4071. One key `registers.default_sort`: `newest` (the default and today's behaviour) or `oldest`, by creation time. Any signed-in person reads it:
+         * @description 0.15.4074. One key `registers.default_sort`: `newest` (the default and today's behaviour) or `oldest`, by creation time. Any signed-in person reads it:
          *     the records list of every register does. Written under Settings > Registers > Columns.
          */
         get: operations["getRegisterDefaultSort"];
         /**
          * Save the register default sort (reason, If-Match, audited)
-         * @description 0.15.4071. System Admin, or a delegation of `admin.settings` edit for all regions. Field errors: `invalid` (`/sort`), `required`.
+         * @description 0.15.4074. System Admin, or a delegation of `admin.settings` edit for all regions. Field errors: `invalid` (`/sort`), `required`.
          */
         put: operations["setRegisterDefaultSort"];
         post?: never;
@@ -27222,7 +27222,7 @@ export interface components {
              */
             sort: "newest" | "oldest";
         };
-        /** @description 0.15.4071 (SET-PROP-8). Unset key means sort newest, version 1, no updated_at/updated_by. */
+        /** @description 0.15.4074 (SET-PROP-8). Unset key means sort newest, version 1, no updated_at/updated_by. */
         RegisterDefaultSort: components["schemas"]["RegisterDefaultSortInput"] & {
             version: number;
             /** Format: date-time */
