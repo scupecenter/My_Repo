@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: feat(reports): CC-07 report notices to company contacts (re-land, migration 1820)
 - Base branch: `feat/report-canvas-v2`
-- Size: 30 files changed, 1156 insertions(+), 39 deletions(-)
+- Size: 32 files changed, 1248 insertions(+), 39 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
 - Migration: 1820_report_company_contacts.sql
 - Contract (`contracts/openapi.yaml`): changed
