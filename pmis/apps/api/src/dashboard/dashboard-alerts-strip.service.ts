@@ -8,6 +8,8 @@ export interface AlertsStrip {
   expiries: StripExpiry[];
   failed_jobs: { count: number; names: string[] } | null;
   link_health: { links: number; orphan_rows: number } | null;
+  /** Contractor team safety certificates (external_teams.safety_cert_expiry); null when the caller cannot view the Contractors register. */
+  team_certs: { expired: number; soon: number; lead_days: number } | null;
 }
 
 /**
@@ -56,6 +58,8 @@ export class DashboardAlertsStripService {
       const bad = o.filter((x) => Number(x.orphan_rows) > 0);
       links = { links: bad.length, orphan_rows: bad.reduce((s, x) => s + Number(x.orphan_rows), 0) };
     }
-    return { expiries, failed_jobs: failed, link_health: links };
+    const tc = (await this.db.tx.$queryRaw<{ expired: number; soon: number; lead_days: number; visible: boolean }[]>(Prisma.sql`SELECT * FROM public.dash_strip_team_certs()`))[0];
+    const team_certs = tc?.visible && (tc.expired > 0 || tc.soon > 0) ? { expired: tc.expired, soon: tc.soon, lead_days: tc.lead_days } : null;
+    return { expiries, failed_jobs: failed, link_health: links, team_certs };
   }
 }

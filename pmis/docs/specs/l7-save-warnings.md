@@ -7,3 +7,4 @@ Read only. Migration 0858 (mirror `db/sql/858_save_warnings.sql`), contract 0.15
 - Not the same as #630: that is a weekly alert on approved rows whose linked target is still open. This one runs before save on a draft.
 - Rights: needs the register view; the permit warning follows the permits register region view. SECURITY DEFINER only because the rule helpers are definer only. No table, grant, role or permission change.
 - Excluded: other registers (no rule exists to reuse), blocking the save (the existing triggers already block), scope-of-site exceptions (`site_scope_exceptions`), a setting to switch warnings off (they only show facts the save or the gates already use).
+Read only. Migration 1626 (mirror `db/sql/1626_save_warnings.sql`), contract 0.15.1626.
