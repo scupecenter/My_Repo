@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: Test: diagnostics when the approve-all of a big New sites batch is short (re-land of #541)
 - Base branch: `main`
-- Size: 5 files changed, 45 insertions(+)
+- Size: 5 files changed, 72 insertions(+)
 - Class: No runtime change beyond strings and docs.
 - Migration: none
 - Contract (`contracts/openapi.yaml`): unchanged
