@@ -95,6 +95,9 @@ const field = (key: string, label_en: string, label_ar: string, type: FilterFiel
   ...(group ? { group } : {}),
 });
 
+/** LH-15: the "Linked records" field of a list whose rows are records of a kind of `entity_kinds` (the link store keeps the kind with the id). */
+const linkField = (kind: string, id: Prisma.Sql, group: FilterGroupInfo): FilterField => ({ ...field('has_links', 'Linked records', 'سجلات مرتبطة', 'link', id, undefined, group), link_kind: kind });
+
 const G = {
   site: { key: 'site', label_en: 'Site', label_ar: 'الموقع' },
   delivery: { key: 'delivery', label_en: 'Delivery', label_ar: 'التسليم' },
@@ -285,6 +288,7 @@ export class FilterCatalogService {
       data('sub_region', 'Sub-region', 'المنطقة الفرعية', Prisma.sql`s.sub_region`, G.site),
       data('cluster_code', 'Cluster', 'العنقود', Prisma.sql`(SELECT fc.cluster_code FROM clusters fc WHERE fc.id = s.cluster_id)`, G.site),
       field('created_at', 'Created on', 'تاريخ الإنشاء', 'date', Prisma.sql`cal_local_date(s.created_at)`, undefined, G.site),
+      linkField('site', Prisma.sql`s.id`, G.site),
       field('delivery_scenario', 'Delivery scenario', 'سيناريو التسليم', 'enum', Prisma.sql`s.delivery_scenario::text`, opts(SCENARIOS), G.delivery),
       field('overall_status', 'Overall status', 'الحالة العامة', 'enum', Prisma.sql`s.overall_status::text`, opts(SITE_STATUSES), G.delivery),
       data('delivery_batch', 'Delivery batch', 'دفعة التسليم', Prisma.sql`s.delivery_batch`, G.delivery),
@@ -570,6 +574,7 @@ export class FilterCatalogService {
         field('site_code', 'Site ID', 'رمز الموقع', 'text', Prisma.sql`s.site_code`, undefined, G.site),
         field('due_date', 'Due date', 'تاريخ الاستحقاق', 'date', Prisma.sql`t.due_date`, undefined, G.dates),
         field('actual_date', 'Actual date', 'التاريخ الفعلي', 'date', Prisma.sql`t.actual_date`, undefined, G.dates),
+        linkField('task', Prisma.sql`t.id`, G.task),
         field('late', 'Late', 'متأخرة', 'bool', Prisma.sql`(t.state NOT IN ('approved', 'na', 'skipped', 'locked') AND t.due_date IS NOT NULL AND t.due_date < cal_today())`, undefined, G.task),
         field('counts_toward_milestone', 'Counts toward the milestone', 'تُحتسب في المعلم', 'bool', Prisma.sql`td.counts_toward_milestone`, undefined, G.task),
       ],
@@ -603,6 +608,7 @@ export class FilterCatalogService {
         field('version', 'Version', 'الإصدار', 'number', Prisma.sql`s.version`, undefined, doc),
         field('file_name', 'File name', 'اسم الملف', 'text', Prisma.sql`s.file_name`, undefined, doc),
         field('candidate_label', 'Candidate', 'المرشح', 'text', Prisma.sql`s.candidate_label`, undefined, doc),
+        linkField('document', Prisma.sql`s.slot_id`, doc),
         field('signed', 'Signed copy', 'نسخة موقعة', 'bool', Prisma.sql`s.signed`, undefined, doc),
         field('stamped', 'Stamped copy', 'نسخة مختومة', 'bool', Prisma.sql`s.stamped`, undefined, doc),
         field('task_code', 'Task code', 'رمز المهمة', 'text', Prisma.sql`s.task_code`, undefined, G.task),

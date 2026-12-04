@@ -55,6 +55,8 @@ export interface FilterField {
   join?: Prisma.Sql;
   /** The SQL of the field, built in this repository from fixed aliases; a field code inside it is a bound parameter. */
   expr: Prisma.Sql;
+  /** LH-15 (type link): the entity kind of the row (`entity_kinds.kind`), so only links of that kind of record count. Omitted for register records (their entity id is unique). */
+  link_kind?: string;
 }
 
 export type FilterCatalog = Map<string, FilterField>;
@@ -187,7 +189,10 @@ function condSql(c: FilterCondition, f: FilterField, path: string): Prisma.Sql {
   const op = c.operator as FilterOperator;
   if (!(OPERATORS[f.type] as readonly string[]).includes(op)) fail(`${path}/operator`, 'invalid_operator', `${c.operator} is not an operator of a ${f.type} field.`);
   const e = f.expr;
-  if (f.type === 'link') return op === 'linked' ? Prisma.sql`(EXISTS (SELECT 1 FROM record_links lk WHERE lk.from_id = ${e} OR lk.to_id = ${e}))` : Prisma.sql`(NOT EXISTS (SELECT 1 FROM record_links lk WHERE lk.from_id = ${e} OR lk.to_id = ${e}))`;
+  if (f.type === 'link') {
+    const kind = f.link_kind ? Prisma.sql` AND ((lk.from_id = ${e} AND lk.from_kind = ${f.link_kind}) OR (lk.to_id = ${e} AND lk.to_kind = ${f.link_kind}))` : Prisma.sql` AND (lk.from_id = ${e} OR lk.to_id = ${e})`;
+    return op === 'linked' ? Prisma.sql`(EXISTS (SELECT 1 FROM record_links lk WHERE true${kind}))` : Prisma.sql`(NOT EXISTS (SELECT 1 FROM record_links lk WHERE true${kind}))`;
+  }
   if (op === 'empty') return f.type === 'text' || f.type === 'enum' ? Prisma.sql`(nullif(${e}, '') IS NULL)` : Prisma.sql`(${e} IS NULL)`;
   if (op === 'not_empty') return f.type === 'text' || f.type === 'enum' ? Prisma.sql`(nullif(${e}, '') IS NOT NULL)` : Prisma.sql`(${e} IS NOT NULL)`;
   const allowed = f.type === 'enum' && !f.open ? new Set((f.options ?? []).map((o) => o.value)) : null;

@@ -26,4 +26,11 @@ describe('linked filter operator', () => {
     expect(() => sql({ op: 'and', items: [{ field: 'has_links', operator: 'is', value: 'x' }] })).toThrow();
     expect(() => sql({ op: 'and', items: [{ field: 'state', operator: 'linked' }] })).toThrow();
   });
+  it('limits a list of one kind of record to the links of that kind (LH-15 follow-up: sites, tasks, documents)', () => {
+    const kinded: FilterCatalog = new Map([['has_links', { key: 'has_links', label_en: 'Linked records', type: 'link', expr: Prisma.sql`s.id`, link_kind: 'site' }]]);
+    const c = compileFilter(parseFilterTree({ op: 'and', items: [{ field: 'has_links', operator: 'linked' }] }), kinded);
+    expect(c.sql).toMatch(/from_kind =/);
+    expect(c.sql).toMatch(/to_kind =/);
+    expect(c.values).toContain('site');
+  });
 });
