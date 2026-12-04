@@ -9,7 +9,8 @@ import { Tip } from '../Tip';
  *  An item with `to` is a router link (a menu of pages). With `grid` the panel is an icon grid with a search box (the "More" menu when the person chose the grid look). */
 export interface MenuItem {
   id: string;
-  label: ReactNode;
+  /** Entry text. Absent on a `text` line. */
+  label?: ReactNode;
   icon?: ReactNode;
   testid?: string;
   disabled?: boolean;
