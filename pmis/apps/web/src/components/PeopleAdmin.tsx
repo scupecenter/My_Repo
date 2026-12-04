@@ -1,12 +1,12 @@
 import { useTranslation } from 'react-i18next';
 import { ChevronDown } from 'lucide-react';
-import { useState } from 'react';
 import { NavLink, Navigate, Outlet, useLocation, useSearchParams } from 'react-router-dom';
 import { useMe } from '@/api/hooks';
 import type { Me } from '@/api/types';
 import { hasGrant, isAdmin } from '@/lib/perm';
 import type { ScreenKey } from '@/lib/screenSettings';
 import { ScreenSettingsLink } from './ScreenSettingsLink';
+import { Menu } from './ui';
 
 /**
  * The pages of the "Users & Roles" screen, in tab order. Each one opens only for holders of its module (effective.nav), or
@@ -57,7 +57,6 @@ export function PeopleAdminLayout() {
   const me = useMe(true);
   const loc = useLocation();
   const [sp] = useSearchParams();
-  const [more, setMore] = useState(false);
   const open = PEOPLE_TABS.filter((p) => peopleTabAllowed(me.data, p));
   // One tab per top-level page; it links to its own page, or to its first open sub-page when only that one is open.
   const tabs = PEOPLE_TABS.filter((p) => !p.under).flatMap((p) => {
@@ -100,15 +99,9 @@ export function PeopleAdminLayout() {
               className={() => `${tabCls(view === 'invitations' || view === 'email_changes' || view === 'phone_changes')} pe-1`}>{t('users.tab_invitations')}</NavLink>
             {decide && (
               <>
-                <button type="button" className={`${tabCls(false)} ps-0`} aria-haspopup="menu" aria-expanded={more} aria-label={t('users.tab_more')} title={t('users.tab_more')} data-testid="users-tab-invitations-menu" onClick={() => setMore((v) => !v)}><ChevronDown size={14} /></button>
-                {more && (
-                  <div role="menu" className="absolute end-0 top-full z-20 mt-1 min-w-44 rounded-md border border-line bg-card p-1 shadow-lg" data-testid="users-tab-invitations-items">
-                    {(['invitations', 'email_changes', 'phone_changes'] as const).map((k) => (
-                      <NavLink key={k} role="menuitem" to={`/admin/users?view=${k}`} data-testid={k === 'invitations' ? 'users-menu-invitations' : `users-tab-${k}`} onClick={() => setMore(false)}
-                        className="block rounded px-3 py-2 text-sm hover:bg-hover">{t(k === 'invitations' ? 'users.tab_invitations' : k === 'email_changes' ? 'emailChange.tab' : 'phoneChange.tab')}</NavLink>
-                    ))}
-                  </div>
-                )}
+                <Menu align="end" sideOffset={4} testid="users-tab-invitations-items" panelClass="card z-50 min-w-44 p-1 shadow-lg" itemClass="block rounded px-3 py-2 text-sm hover:bg-hover"
+                  trigger={<button type="button" className={`${tabCls(false)} ps-0`} aria-haspopup="menu" aria-label={t('users.tab_more')} title={t('users.tab_more')} data-testid="users-tab-invitations-menu"><ChevronDown size={14} /></button>}
+                  items={(['invitations', 'email_changes', 'phone_changes'] as const).map((k) => ({ id: k, to: `/admin/users?view=${k}`, testid: k === 'invitations' ? 'users-menu-invitations' : `users-tab-${k}`, label: t(k === 'invitations' ? 'users.tab_invitations' : k === 'email_changes' ? 'emailChange.tab' : 'phoneChange.tab') }))} />
               </>
             )}
           </span>

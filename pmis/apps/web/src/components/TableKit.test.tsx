@@ -1,6 +1,8 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { gxRow, StatusChip, textMeasure } from "./TableKit";
+import "@/i18n";
+import { gxRow, HeaderMenu, StatusChip, textMeasure } from "./TableKit";
 
 describe("gxRow (shared row look)", () => {
   it("alternates zebra by position and marks hover-free picked rows", () => {
@@ -47,5 +49,36 @@ describe("textMeasure", () => {
     const measure = textMeasure();
     expect(measure("abc")).toBeCloseTo(22.8, 5);
     expect(measure("")).toBe(0);
+  });
+});
+
+describe("HeaderMenu (DS-4 stage 3 menus)", () => {
+  it("opens from its column trigger and runs the item after closing", async () => {
+    const u = userEvent.setup();
+    let picked = "";
+    render(
+      <HeaderMenu
+        col="a"
+        name="A"
+        items={[
+          { id: "hide", label: "Hide", testid: "col-menu-a-hide", onSelect: () => { picked = "hide"; } },
+          { id: "lock", label: "Locked", testid: "col-menu-a-lock", disabled: true, onSelect: () => { picked = "lock"; } },
+        ]}
+      />,
+    );
+    await u.click(screen.getByTestId("col-menu-a"));
+    const panel = screen.getByTestId("col-menu-panel-a");
+    expect(panel).toBeInTheDocument();
+    expect(panel.className).toContain("min-w-48");
+    expect(screen.getByTestId("col-menu-a-lock")).toBeDisabled();
+    await u.click(screen.getByTestId("col-menu-a-hide"));
+    expect(picked).toBe("hide");
+    expect(screen.queryByTestId("col-menu-panel-a")).toBeNull();
+  });
+
+  it("renders no trigger when the column has no items", () => {
+    const { container } = render(<HeaderMenu col="b" name="B" items={[]} />);
+    expect(container.firstChild).toBeNull();
+    expect(screen.queryByTestId("col-menu-b")).toBeNull();
   });
 });
