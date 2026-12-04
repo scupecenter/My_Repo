@@ -18,7 +18,7 @@ beforeAll(async () => {
   app = await startApp();
   db = await superDb();
   t = await team(app, db, 'lessons_learned', 'lessons_learned', 7);
-  const f = await db.query(`SELECT code FROM register_fields WHERE register_key = 'lessons_learned' AND field_type = 'text' AND NOT derived AND NOT required AND code <> ALL ($1) ORDER BY sort_order LIMIT 1`, [Object.keys(OK)]);
+  const f = await db.query(`SELECT code FROM register_fields f WHERE register_key = 'lessons_learned' AND field_type = 'text' AND NOT derived AND NOT required AND code <> ALL ($1) AND NOT EXISTS (SELECT 1 FROM register_links l WHERE l.register_key = f.register_key AND l.field_code = f.code) ORDER BY sort_order DESC LIMIT 1`, [Object.keys(OK)]);
   field = f.rows[0].code as string;
 });
 afterAll(async () => {
@@ -39,7 +39,7 @@ describe('mandatory link before submit', () => {
     const get = async () => (await admin.call('get', '/settings/register-links')).body as { links: L[]; version: number };
     const before = await get();
     const put = await admin.call('put', '/settings/register-links', { links: [...before.links, { from_register: 'lessons_learned', field, to_register: 'lessons_learned', required_before_submit: true }], reason: 'make the test link mandatory' });
-    expect(put.status).toBe(200);
+    expect(put.status, JSON.stringify(put.body)).toBe(200);
     try {
       expect((put.body.links as L[]).find((l) => l.field === field && l.from_register === 'lessons_learned')?.required_before_submit).toBe(true);
       const audit = await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'register_links_update' AND reason = 'make the test link mandatory'`);
