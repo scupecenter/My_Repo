@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
-import { GRID_POWER, OPTICAL_FIBER, createRec, team } from './reg-helpers';
+import { GRID_POWER, OPTICAL_FIBER, createRec, otherSite, team } from './reg-helpers';
 
 /** Migration 7501: fiber_source (optical_fiber) and power_source (grid_power) are Settings lists (Internal / External). Additive: nothing existing changes. */
 let app: NestExpressApplication;
@@ -60,4 +60,24 @@ describe('source lists: renamed and extended in Settings without a code change',
     const after = await db.query(`SELECT code, label_en FROM list_values WHERE catalogue_code = 'FiberSource' AND code = 'External'`);
     expect(after.rows).toEqual([{ code: 'External', label_en: 'Provider X' }]);
   });
+});
+
+describe('source lists: zero behaviour change for the rows, derived "has procurement request" shown', () => {
+  for (const c of CASES) {
+    it(`${c.reg}: a row with source External and a row without a source open the same tasks and warnings; the list shows has_procurement_request (false without a request)`, async () => {
+      const tasks = async (siteId: string) => (await db.query(`SELECT td.code, ti.state::text AS state, ti.is_na FROM task_instances ti JOIN task_definitions td ON td.id = ti.task_def_id WHERE ti.site_id = $1 ORDER BY td.code`, [siteId])).rows;
+      const a = await team(app, db, c.reg, c.reg, 6);
+      const b = await otherSite(db, a);
+      const extra = c.reg === 'grid_power' ? { pr_no: `GS-${Date.now()}` } : {};
+      const ra = await createRec(a, { ...c.base, ...extra });
+      const rb = await createRec(b, { ...c.base, ...(c.reg === 'grid_power' ? { pr_no: `GT-${Date.now()}` } : {}), [c.field]: 'External' });
+      expect(rb.data[c.field]).toBe('External');
+      expect(await tasks(a.site.id)).toEqual(await tasks(b.site.id));
+      expect((ra.warnings ?? []).map((w: { code: string }) => w.code)).toEqual((rb.warnings ?? []).map((w: { code: string }) => w.code));
+      const list = await a.entry.api.call('get', `/registers/${c.reg}/records?site_id=${a.site.id}`);
+      expect(list.status).toBe(200);
+      const row = (list.body.items as { id: string; has_procurement_request?: boolean }[]).find((x) => x.id === ra.id);
+      expect(row?.has_procurement_request).toBe(false);
+    });
+  }
 });

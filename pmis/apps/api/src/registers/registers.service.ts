@@ -597,6 +597,17 @@ export class RegistersService {
       const dv = await this.db.tx.$queryRaw<{ j: Record<string, Record<string, unknown>> | null }[]>(Prisma.sql`SELECT derive_values(${rows.map((r) => r.id)}::uuid[]) AS j`);
       for (const [id, o] of Object.entries(dv[0]?.j ?? {})) derivedBy.set(id, o);
     }
+    // 7501: which Grid power / Optical fiber rows have a Procurement request of their scope on the same site (derived on read, never stored, read only). The source field only
+    // labels a row; this shows which rows run through the procurement flow today. A boolean only: no request, amount or party is exposed.
+    const hasRequest = new Set<string>();
+    const sourceRows = rows.filter((r) => (r.register_key === 'grid_power' || r.register_key === 'optical_fiber') && r.site_id);
+    if (sourceRows.length) {
+      const pr = await this.db.tx.$queryRaw<{ site_id: string; scope: string }[]>(Prisma.sql`
+        SELECT DISTINCT p.site_id::text AS site_id, p.data ->> 'scope' AS scope FROM register_records p
+        WHERE p.register_key = 'procurement' AND p.is_current AND p.state <> 'voided' AND p.data ->> 'scope' IN ('GRID_POWER', 'OPTICAL_FIBER')
+          AND p.site_id = ANY(${[...new Set(sourceRows.map((r) => r.site_id as string))]}::uuid[])`);
+      for (const x of pr) hasRequest.add(`${x.site_id}:${x.scope}`);
+    }
     const byCell = new Map<string, MatrixAssigneeDto[]>();
     for (const a of assignees) {
       const dto: MatrixAssigneeDto = { kind: a.kind as MatrixAssigneeDto['kind'], ref_id: a.ref_id, label: a.label, employee_id: a.kind === 'user' ? (a.employee_id?.trim() ?? null) : null };
@@ -712,6 +723,7 @@ export class RegistersService {
       }
       // 0063 (Q150): the Optical fiber purchase requests the record covers, and whether all are approved by Optical fiber (C3)
       if (r.purchase_requests) dto.purchase_requests = r.purchase_requests;
+      if ((r.register_key === 'grid_power' || r.register_key === 'optical_fiber') && r.site_id) dto.has_procurement_request = hasRequest.has(`${r.site_id}:${r.register_key === 'grid_power' ? 'GRID_POWER' : 'OPTICAL_FIBER'}`);
       if (party) dto.external_party = party;
       const derived = derivedBy.get(r.id);
       if (derived) {
