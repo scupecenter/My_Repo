@@ -73,12 +73,15 @@ async function setup(opts: { permit?: boolean; procurement?: 'none' | 'entry' | 
   return { admin, engineer, carEntry, carReview, finEntry, siteReqEntry, site };
 }
 
+/** Dates counted from today, so the plan-row dots do not turn red as the calendar moves past a fixed date. */
+const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+
 const trip = (c: Ctx, over: Record<string, unknown> = {}) =>
   c.admin.api.call('post', '/field-trips', {
     site_id: c.site.id,
     engineer_user_ids: [c.engineer.user.id],
-    from_date: '2026-12-01',
-    to_date: '2026-12-03',
+    from_date: inDays(3),
+    to_date: inDays(5),
     vehicle: true,
     advance: true,
     letter: true,
@@ -157,6 +160,35 @@ describe('the field trip request (0824)', () => {
     const res3 = await trip(c3);
     expect(res3.status).toBe(422);
     expect(res3.body.code).toBe('permit_missing');
+  });
+
+  it('decX10: the site stays visible with its blockers, and the two switches in the Daily Plan settings let the request through', async () => {
+    const c = await setup({ procurement: 'entry' });
+    const c2 = await setup({ permit: false });
+    const st = await c.admin.api.call('get', `/field-trips/status?site_id=${c.site.id}`);
+    expect(st.status).toBe(200);
+    expect(st.body.blockers).toEqual({ procurement: true, access: false });
+    expect((await c2.admin.api.call('get', `/field-trips/status?site_id=${c2.site.id}`)).body.blockers).toEqual({ procurement: false, access: true });
+    const cfg = await c.admin.api.call('get', '/settings/daily-plan');
+    expect(cfg.body.request_gate).toEqual({ procurement: true, access: true });
+    const put = (rg: Record<string, boolean>, version: number, reason: string) => c.admin.api.call('put', '/settings/daily-plan', {
+      columns: cfg.body.columns, default_region_scope: cfg.body.default_region_scope, auto_lock_time: cfg.body.auto_lock_time,
+      reminder_hour: cfg.body.reminder_hour, discipline_view: cfg.body.discipline_view, request_gate: rg, reason,
+    }, { 'if-match': `"${version}"` });
+    const bad = await put({ procurement: 'no' } as unknown as Record<string, boolean>, cfg.body.version, 'Bad gate (synthetic)');
+    expect(bad.status).toBe(422);
+    const off = await put({ procurement: false, access: false }, cfg.body.version, 'Gate off (synthetic)');
+    expect(off.status).toBe(200);
+    try {
+      expect(off.body.request_gate).toEqual({ procurement: false, access: false });
+      expect((await c.admin.api.call('get', `/field-trips/status?site_id=${c.site.id}`)).body.blockers).toEqual({ procurement: false, access: false });
+      expect((await trip(c)).status).toBe(201);
+      expect((await trip(c2)).status).toBe(201);
+    } finally {
+      const on = await put({ procurement: true, access: true }, off.body.version, 'Gate back on (synthetic)');
+      expect(on.status).toBe(200);
+    }
+    expect((await trip(await setup({ procurement: 'entry' }))).body.code).toBe('procurement_pending');
   });
 
   it('does not duplicate what is already open (the draft counts, not only approved records)', async () => {
