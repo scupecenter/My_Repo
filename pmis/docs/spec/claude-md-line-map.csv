@@ -137,8 +137,8 @@ claude_md_line,first_words,new_location,overlap,note
 206,"- Colour tokens follow ERPNext (layout no longer does, see t",pmis/docs/spec/claude-md-decisions-preserved.md (verbatim),,
 207,- Visual direction (owner decision 2026-11-01). A calm layou,pmis/docs/spec/claude-md-decisions-preserved.md (verbatim),,
 208,- The pipeline component reuses the style and motion of the ,pmis/docs/spec/claude-md-decisions-preserved.md (verbatim),,
-211,- A pilot on one region runs for 2 weeks. Then the system an,pmis/docs/spec/claude-md-decisions-preserved.md (verbatim),,
-212,"- Training is per role: short Arabic videos, an in-app guide",pmis/docs/spec/claude-md-decisions-preserved.md (verbatim),,
+211,- A pilot on one region runs for 2 weeks. Then the system an,"dropped, owner cancelled the rollout text",,
+212,"- Training is per role: short Arabic videos, an in-app guide","dropped, owner cancelled the rollout text",,
 213,"- Acceptance criteria: critical-path E2E tests pass, the rea",pmis/docs/spec/claude-md-decisions-preserved.md (verbatim),,
 215,"- Full project export to a Master file, on demand (owner req",pmis/docs/adr/0011-contract-v0.2.md,0.29,"closest match by word overlap, a fuzzy match: confirm by reading"
 216,"  - Full or partial, chosen from a list (owner request 2026-",pmis/docs/customer/01-system-overview.md,0.3,"closest match by word overlap, a fuzzy match: confirm by reading"

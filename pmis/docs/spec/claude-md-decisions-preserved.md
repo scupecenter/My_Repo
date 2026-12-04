@@ -2,7 +2,7 @@
 
 Status: preserved text, nothing changed. `pmis/CLAUDE.md` was removed from main in #2885 (history: `git show 70b9fe049^:pmis/CLAUDE.md`). A line-by-line overlap check against everything that is on main now found the lines below have no equal home in the docs or code, so their exact text is kept here. Each item names its line number in the last version of CLAUDE.md. The text is quoted from history, not rewritten.
 
-Items: 95 lines.
+Items: 91 lines.
 
 Where a line was found on main under other words, the mapping file `docs/spec/claude-md-line-map.csv` names the file. Lines listed here map to this file.
 
@@ -160,14 +160,6 @@ Non-functional requirements
 - **Visual direction (owner decision 2026-11-01).** A calm layout with tabbed, chip-based navigation and interaction (collapsible sidebar, favourites, saved views, filters, column control, drawers, Board/Calendar). ERPNext/frappe-ui supplies the colour tokens and form conventions only, not the overall layout. The accent is the existing petrol `--accent`; green `--done` is reserved for "completed". Cairo and Lucide stay. No visual change may alter permissions, the approval path, SLA, gates, the source of truth, templates or the Master export.
 <!-- CLAUDE.md line 208 -->
 - The pipeline component reuses the style and motion of the dashboard pipeline in `docs/reference/legacy-dashboard/GSDN_Dashboard.html` (CSS "pipeline (signature)" and `function pipeline`): progress rings on nodes, a gradient fill track, and hover lift. It replaces the earlier site-page pipeline concept. Its presentation may be refined per the UI/UX plan §2.8 (variants A/B, owner picks); stage order, gates and calculations never change.
-<!-- CLAUDE.md line 209 -->
-
-<!-- CLAUDE.md line 210 -->
-Rollout
-<!-- CLAUDE.md line 211 -->
-- A pilot on one region runs for 2 weeks. Then the system and the Master run in parallel for 1 month: Workspace exports a Master-format file and it is compared automatically with the live Master. The Master is retired after one month without material differences.
-<!-- CLAUDE.md line 212 -->
-- Training is per role: short Arabic videos, an in-app guide on first use, one live session per role group, and a Project Support champion.
 <!-- CLAUDE.md line 213 -->
 - Acceptance criteria: critical-path E2E tests pass, the real Master import matches 100% of milestone dates, no open critical bugs, and the performance targets are met.
 <!-- CLAUDE.md line 214 -->
