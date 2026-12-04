@@ -4,7 +4,7 @@ import { useMe } from '@/api/hooks';
 import { useUiFeatures } from '@/api/uiFeatures';
 import { SETTINGS_GROUPS } from './settingsGroups';
 import { SETTINGS_TABS } from './Settings';
-import { changedSections } from './settingsDefaults';
+import { useChangedSections } from './settingsDefaults';
 import { WHERE_USED } from './settingsWhereUsed';
 
 type T = (k: string, o?: Record<string, unknown>) => string;
@@ -34,7 +34,7 @@ export function SettingsGroupPage() {
   const { t, i18n } = useTranslation();
   const me = useMe(true);
   const f = useUiFeatures();
-  const changed = changedSections(f);
+  const changed = useChangedSections();
   const group = SETTINGS_GROUPS.find((x) => x.key === g);
   if (!group) return <p className="text-mute" data-testid="settings-group-missing">{t('settings.group_missing')}</p>;
   const isAdmin = !!me.data?.is_system_admin;
