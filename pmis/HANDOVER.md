@@ -167,3 +167,5 @@ There is no fixed list here any more. Open work is in the open pull requests and
 - 2026-11-29 (N-035, no migration): the dashboard treemap hides the label of a tile under 4 percent of all sites (tooltip keeps the name) and cuts long labels with an ellipsis. Source: `dashboardCharts.tsx` `treemapLabelText`, spec `docs/spec/dashboard-treemap-funnel.md`.
 - 2026-11-29 (perf fix, migration 0871, contract 0.15.871): the 0593 site-complexity coefficient map `_dscf` is built once per transaction and key instead of per dash_core call (the weekly snapshot rebuilt it per region), the weighting setting is read once per call instead of per site row, and applicability is one pass over task_instances; same figures. Source: `dash_build_items` / `dash_build_items_snap`.
 
+
+- 2026-12-04 (PR #1170, E12 follow-up: note type in Site Master columns, task inputs and task ; migration 1110_site_note_type 1110_site_note_type ; contract changed (openapi.yaml, schema.d.ts); en and ar strings): tests site-note-type.test.ts noteWide.test.tsx ; docs docs/plans/specs/note-field-site-master.md ; row added in the verification pass because the PR carried no HANDOVER line of its own.
