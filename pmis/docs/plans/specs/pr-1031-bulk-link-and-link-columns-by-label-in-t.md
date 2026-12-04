@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: Bulk link and link columns by label in the upload (R3-31)
 - Base branch: `main`
-- Size: 14 files changed, 392 insertions(+), 1 deletion(-)
+- Size: 16 files changed, 463 insertions(+), 1 deletion(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
 - Migration: 1102_import_link_labels.sql
 - Contract (`contracts/openapi.yaml`): changed
