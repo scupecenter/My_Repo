@@ -310,6 +310,7 @@ describe('hybrid mode list', () => {
       'POST /master-import/runs/:id/apply', 'PATCH /master-import/diffs/:id',
       'GET /template-mapping', 'POST /template-mapping',
       'GET /import-aliases', 'PUT /import-aliases',
+      'GET /import-header-aliases', 'PUT /import-header-aliases',
       'GET /import-intake', 'POST /import-intake/stage',
       'POST /import-intake/decide', 'GET /notifications',
       'POST /notifications/read-all', 'POST /notifications/:id/read',
@@ -430,8 +431,31 @@ describe('hybrid mode list', () => {
       'GET /registers/:key/records/:id/legacy-conversion', 'POST /registers/:key/records/:id/legacy-conversion',
       'POST /me/email-change/verify', 'POST /me/email-change/resend',
       'POST /me/phone-change', 'DELETE /me/phone-change',
-
-      'GET /import-header-aliases', 'PUT /import-header-aliases', 'GET /phone-change-requests', 'POST /phone-change-requests/:id/decide',
+      // contract 0.5.0: two-factor
+      // contract 0.4.0
+      // contract 0.4.0: regions, roles, permission profiles, assignments, delegations
+      // contract 0.4.1: Site Register, tasks, approvals
+      // contract 0.4.6: the Responsibility Matrix
+      // contract 0.4.5: registers
+      // contract 0.7.0: approved-template entry (templates and import batches)
+      // contract 0.12.8 (P3): the legacy Master import and its comparison report, the template mapping screen and the import aliases 'GET /import-header-aliases', 'PUT /import-header-aliases',
+      // contract 0.4.10 and 0.7.1: phase 4b (inbox, follow, register comments, time in state, workload, blocked-by, status updates)
+      // contract 0.15.247: a reaction and a resolved flag on any comment
+      // contract 0.15.402 (0561): dashboard share links
+      // contract 0.7.2: the main dashboard, Project Status, weight sets
+      // contract 0.11.0: dashboard follow-up (manual Project Status values, delay periods)
+      // contract 0.8.0: documents (slots, files, the Documents list, the bulk zip, the Document Library)
+      // contract 0.9.1: the team / scope match of Procurement (Q97)
+      // contract 0.12.9: P4b contractor rules and the two reports
+      // contract 0.15.242: the generic alert rules (apps/api: settings; migration 0342)
+      // contract 0.9.2: the self-service profile (details, email change and its decision, password, two-factor self-service, enforced mark)
+      // contract 0.10.0: the logs core
+      // contract 0.11.1: the documents follow-up (Q130 to Q132)
+      // contract 0.12.0 (P1): scenario applicability, scope exceptions, gate history, scenario rules, SLA sheet columns
+      // contract 0.12.1: P7 warehouse (TE dispatch, region WL vendors, missing configuration, numbering)
+      // contract 0.12.5 (P5): the list catalogue and the conversion of the old text of a meeting
+      // contract 0.12.6 (P8): email code, phone change and its decision
+      'GET /phone-change-requests', 'POST /phone-change-requests/:id/decide',
       'POST /sites/:id/change-proposals', 'GET /saved-views',
       'POST /saved-views', 'POST /saved-views/import',
       'GET /saved-views/filter-fields', 'GET /saved-views/filter-fields/:field/values',
@@ -477,7 +501,7 @@ describe('hybrid mode list', () => {
       'GET /settings/nav-layout', 'PUT /settings/nav-layout',
       'GET /settings/identity', 'PUT /settings/identity',
       'GET /settings/login-page', 'PUT /settings/login-page',
-      'GET /settings/ops-limits', 'PUT /settings/ops-limits',
+      'GET /settings/ops-limits', 'PUT /settings/ops-limits', 'GET /settings/file-limits', 'PUT /settings/file-limits', 'GET /settings/schedules', 'PUT /settings/schedules', 'POST /settings/schedules/run-now',
       'GET /settings/training-mode', 'PUT /settings/training-mode',
       'GET /settings/login-page/public', 'GET /settings/login-page/background/:slot',
       'PUT /settings/login-page/background/:slot', 'PATCH /settings/login-page/background/:slot',
@@ -659,8 +683,16 @@ describe('hybrid mode list', () => {
       'GET /daily-plans/:date/regions/:regionId/history', 'GET /daily-plans/:date/regions/:regionId/triage',
       'POST /daily-plans/:date/regions/:regionId/claim', 'DELETE /daily-plans/:date/regions/:regionId/claim',
       'POST /daily-plans/:date/regions/:regionId/triage', 'GET /warehouse/items/:id/history',
-      // contract 0.15.97: Settings, Screens, Login page and its public read
-      'GET /settings/file-limits', 'PUT /settings/file-limits', 'GET /settings/schedules', 'PUT /settings/schedules', 'POST /settings/schedules/run-now', 'POST /daily-plans/:date/regions/:regionId/sites', 'PATCH /daily-plans/:date/regions/:regionId/sites/:siteId',
+      // contract 0.15.97: Settings, Screens, Login page and its public read 'GET /settings/file-limits', 'PUT /settings/file-limits', 'GET /settings/schedules', 'PUT /settings/schedules', 'POST /settings/schedules/run-now',
+      // contract 0.15.595: resource capacity planning
+      // contract 0.15.292: the media gallery
+      // contract 0.15.539: the media geotag
+      // contract 0.15.232 (migration 0243): the workspace logo and where it shows outside the app
+      // contract 0.15.206: who sees the restricted financial summary of the dashboard
+      // contract 0.15.4: the per-site workflow locks and the status of the sites of an import
+      // 0.15.32 (F5)
+      // contract 0.15.803 (0824): the field trip request
+      'POST /daily-plans/:date/regions/:regionId/sites', 'PATCH /daily-plans/:date/regions/:regionId/sites/:siteId',
       'DELETE /daily-plans/:date/regions/:regionId/sites/:siteId', 'POST /daily-plans/:date/regions/:regionId/lock',
       'POST /daily-plans/:date/regions/:regionId/unlock', 'GET /settings/daily-plan',
       'PUT /settings/daily-plan', 'GET /absences',
