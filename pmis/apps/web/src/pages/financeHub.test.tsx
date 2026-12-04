@@ -10,7 +10,7 @@ import { FinanceHubPage } from './FinanceHub';
 const Routed = () => (<Routes><Route path="/finance-hub" element={<FinanceHubPage />} /></Routes>);
 const full = {
   advances: { open_count: 3, overdue_count: 1, open_amount: 12500, currency: 'LYD' },
-  invoices: { open_count: 4, by_state: { Received: 2, UnderReview: 1, Approved: 1, Disputed: 0 }, aging: { first: 2, second: 1, third: 1 }, overdue_count: 2 },
+  invoices: { open_count: 4, by_state: { Received: 2, UnderReview: 1, Approved: 1, Disputed: 0 }, aging: [{ upto: 30, count: 2 }, { upto: 60, count: 1 }, { upto: null, count: 1 }], overdue_count: 2 },
 };
 const useSummary = (body: object) => server.use(http.get(`${API_BASE}/finance-hub/summary`, () => HttpResponse.json(body)));
 const useOutstanding = (body: object) => server.use(http.get(`${API_BASE}/finance-hub/outstanding`, () => HttpResponse.json(body)));
@@ -25,7 +25,7 @@ describe('Finance hub landing', () => {
     expect(screen.getByTestId('fh-adv-amount')).toHaveTextContent('12,500');
     expect(screen.getByTestId('fh-inv-open')).toHaveTextContent('4');
     expect(screen.getByTestId('fh-inv-state-Received')).toHaveTextContent('2');
-    expect(screen.getByTestId('fh-inv-age-second')).toHaveTextContent('1');
+    expect(screen.getByTestId('fh-inv-age-1')).toHaveTextContent('1');
     expect(screen.getByTestId('fh-link-adv-open')).toHaveAttribute('href', '/registers/financial_advances?record_type=advance');
     expect(screen.getByTestId('fh-link-inv')).toHaveAttribute('href', '/registers/invoices');
     expect(screen.getByTestId('fh-tpl-adv')).toBeInTheDocument();
@@ -99,7 +99,8 @@ describe('Finance hub landing', () => {
 
   it('shows the cost card: baseline, committed, invoiced and forecast per package, over-budget forecast marked', async () => {
     await signIn('pm');
-    renderApp(<FinanceHubPage />, { route: '/finance-hub' });
+    useSummary({ ...full, cost: { currency: 'LYD', packages: [{ package: 'Civil', budget: 120000, baseline: 100000, committed: 60000, invoiced: 20000, forecast: 100000 }], unassigned_invoiced: 0, invoiced_by_region: [{ region_id: 1, name_en: 'Tripoli', name_ar: null, invoiced: 20000 }], lines_without_price: 0 } });
+    renderApp(<Routed />, { route: '/finance-hub' });
     expect(await screen.findByTestId('fh-cost-table')).toBeTruthy();
     expect(screen.getByTestId('fh-cost-Civil').textContent).toContain('100,000');
     expect(screen.getByTestId('fh-cost-region-1')).toBeTruthy();
