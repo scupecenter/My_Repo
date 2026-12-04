@@ -17,8 +17,8 @@ export const APPEARANCE_OPTIONS = {
   contrast: ['standard', 'high'], // 0347 (item 19): the high-contrast mode
   inbox_panel: ['overlay', 'floating', 'docked'], // 0526: the notification panel as an overlay, a movable floating window or docked at the edge
   more_menu: ['list', 'grid'], // 0581: the More menu of the table screens as a list or an icon grid with search
-  app_banner: ['show', 'hide'], // 0654: the app banner (install the app) on small screens
-  first_use_tour: ['auto', 'manual'], // 0654: the first-use tour opens by itself once (auto) or only when replayed (manual)
+  app_banner: ['show', 'hide'], // 6004: the app banner (install the app) on small screens
+  first_use_tour: ['auto', 'manual'], // 6004: the first-use tour opens by itself once (auto) or only when replayed (manual)
   settings_mode: ['basic', 'advanced'], // 0842: Settings hides the rarely used tabs (basic) or shows every tab (advanced, the default)
   inbox_anchor: ['end-top', 'end-bottom', 'start-top', 'start-bottom'], // 0526: the corner of the floating panel (a drag snaps to the nearest)
 } as const;

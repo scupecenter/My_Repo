@@ -1,5 +1,5 @@
--- 0654: the appearance dimensions gain `app_banner` (the app banner on small screens: show or hide) and `first_use_tour` (auto = opens once by itself, manual = only when replayed); proposal item 12.
--- Mirror of this file: apps/api/prisma/migrations/0654_mobile_banner_tour/migration.sql (kept byte-identical).
+-- 6004: the appearance dimensions gain `app_banner` (the app banner on small screens: show or hide) and `first_use_tour` (auto = opens once by itself, manual = only when replayed); proposal item 12.
+-- Mirror of this file: apps/api/prisma/migrations/6004_mobile_banner_tour/migration.sql (kept byte-identical).
 --
 -- WHY. The personal appearance framework of 0241 already carries every per-user appearance choice (users.ui_prefs, organization defaults, the admin
 -- personal-choice lock, the audited idm_update_own_profile door, the Settings > Identity editors), so these two choices join it as dimensions instead of a

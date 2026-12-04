@@ -405,7 +405,7 @@ describe('the appearance profile: PATCH /me/profile ui_prefs and the identity de
     expect(r.body.appearance).toMatchObject({ settings_mode: 'basic' });
     expect((await patchPrefs(api, { settings_mode: 'expert' })).status).toBe(422);
   });
-  // 0654: the app banner and the first-use tour are two more appearance dimensions of the same framework.
+  // 6004: the app banner and the first-use tour are two more appearance dimensions of the same framework.
   it('app_banner and first_use_tour: in the options, defaults shown and auto, changed by personal choice, validated', async () => {
     const u = await makeUser(db, { assigned: true });
     const api = await loggedIn(app, u);

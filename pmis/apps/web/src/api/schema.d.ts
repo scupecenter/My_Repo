@@ -25090,12 +25090,12 @@ export interface components {
              */
             settings_mode?: "basic" | "advanced";
             /**
-             * @description 0.15.581 (0654): the app banner on small screens: shown (default) or hidden.
+             * @description 0.15.581 (6004): the app banner on small screens: shown (default) or hidden.
              * @enum {string}
              */
             app_banner?: "show" | "hide";
             /**
-             * @description 0.15.581 (0654): the first-use tour opens once by itself (auto, default) or only when replayed (manual).
+             * @description 0.15.581 (6004): the first-use tour opens once by itself (auto, default) or only when replayed (manual).
              * @enum {string}
              */
             first_use_tour?: "auto" | "manual";
