@@ -8,6 +8,7 @@ import { useToast } from './Toast';
 import { pin, rowPad } from './TableKit';
 import { useTableDisplayDefaults } from '@/api/display';
 import { DateInput } from '@/components/DateInput';
+import { Button } from '@/components/ui';
 
 /** Status colour, icon and label of a grid cell: the icon carries the meaning too, so the colour is never the only cue. */
 const LOOK: Record<GridStatus, { tone: string; Icon: typeof Circle }> = {
@@ -91,7 +92,7 @@ export function DocumentsGrid() {
           <UnsavedGuard scope="inline" dirty={draft !== null} label={t('docsGrid.save_columns')} onSave={() => new Promise<boolean>((res) => saveView.mutate(draft ?? [], { onSuccess: () => { toast(t('docsGrid.columns_saved')); setDraft(null); res(true); }, onError: () => res(false) }))} />
           <button type="button" className="btn btn-accent" data-testid="docs-grid-save-columns" disabled={saveView.isPending || draft === null}
             onClick={() => saveView.mutate(draft ?? [], { onSuccess: () => { toast(t('docsGrid.columns_saved')); setDraft(null); } })}>{t('docsGrid.save_columns')}</button>
-          <button type="button" className="btn" onClick={() => setDraft([])}>{t('docsGrid.show_all')}</button>
+          <Button onClick={() => setDraft([])}>{t('docsGrid.show_all')}</Button>
         </div>
       </details>
       {g.isError && <p role="alert" className="text-lateInk" data-testid="docs-grid-error">{g.error instanceof ApiError && g.error.status === 403 ? t('docsGrid.forbidden') : t('docsGrid.error')}</p>}
@@ -130,7 +131,7 @@ export function DocumentsGrid() {
         </div>
       )}
       {g.hasNextPage && (
-        <button type="button" className="btn" data-testid="docs-grid-more" disabled={g.isFetchingNextPage} onClick={() => void g.fetchNextPage()}>{t('docsGrid.load_more')}</button>
+        <Button data-testid="docs-grid-more" disabled={g.isFetchingNextPage} onClick={() => void g.fetchNextPage()}>{t('docsGrid.load_more')}</Button>
       )}
       {open && cellOpen && (
         <aside role="dialog" aria-modal="false" aria-label={t('docsGrid.cell_title')} className="card space-y-2 p-3 text-sm" data-testid="docs-grid-panel">
@@ -145,7 +146,7 @@ export function DocumentsGrid() {
               <button type="button" className="btn btn-accent" data-testid="docs-grid-mark" disabled={mark.isPending || reason.trim().length < 3} onClick={submitMark}>{t('docsGrid.mark_not_required')}</button>
             </div>
           )}
-          <button type="button" className="btn" onClick={() => setOpen(null)}>{t('docsGrid.close')}</button>
+          <Button onClick={() => setOpen(null)}>{t('docsGrid.close')}</Button>
         </aside>
       )}
     </section>
