@@ -5,6 +5,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError, downloadFile } from '@/api/client';
 import { EMPTY_MEDIA_FILTER, mediaLinkTo, useMediaExportJob, useMediaFacets, useMediaItems, useMediaThumb, useStartMediaExport, type MediaFilter, type MediaItem, type MediaSite } from '@/api/media';
 import { DateInput } from '@/components/DateInput';
+import { Button, StatusChip } from '@/components/ui';
 import { LayoutPanel, type ViewOption } from '@/components/LayoutPanel';
 import { MediaGeoMap, type GeoPoint, type GeoSite } from '@/components/MediaGeoMap';
 import { fmtDistance, MediaViewer } from '@/components/MediaViewer';
@@ -33,7 +34,7 @@ function GeoChips({ it }: { it: MediaItem }) {
     <>
       {it.media_kind === 'panorama' && <span className="chip bg-accentSoft text-accentText" data-testid="media-kind" data-media-kind="panorama"><RotateCw size={11} aria-hidden /> {t('media.kind_panorama')}</span>}
       {it.media_kind === 'drone' && <span className="chip bg-accentSoft text-accentText" data-testid="media-kind" data-media-kind="drone"><Plane size={11} aria-hidden /> {t('media.kind_drone')}</span>}
-      {g?.far && g.distance_m != null && <span className="chip bg-lateBg text-lateInk" data-testid="media-far" title={t('media.far_from_site', { distance: fmtDistance(g.distance_m) })}><TriangleAlert size={11} aria-hidden /> {fmtDistance(g.distance_m)}</span>}
+      {g?.far && g.distance_m != null && <StatusChip tone="late" data-testid="media-far" title={t('media.far_from_site', { distance: fmtDistance(g.distance_m) })}><TriangleAlert size={11} aria-hidden /> {fmtDistance(g.distance_m)}</StatusChip>}
     </>
   );
 }
@@ -67,13 +68,13 @@ function Card({ it, ar, pick, onOpen }: { it: MediaItem; ar: boolean; pick: Pick
         <p className="flex flex-wrap items-center gap-1 text-mute">
           {site?.code && <span className="mono">{site.code}</span>}
           <span>{new Date(it.uploaded_at).toLocaleDateString(ar ? 'ar-LY' : 'en-GB')}</span>
-          {it.state !== 'current' && <span className="chip bg-lockBg text-lockInk" data-testid="media-state">{t(`media.state_${it.state}`)}</span>}
+          {it.state !== 'current' && <StatusChip tone="lock" data-testid="media-state">{t(`media.state_${it.state}`)}</StatusChip>}
           <GeoChips it={it} />
         </p>
         <div className="flex items-center gap-1 pt-1">
-          <Tip text={t('media.view')}><button type="button" className="btn px-2 py-1" aria-label={t('media.view')} data-testid="media-viewer-open" onClick={() => onOpen(it)}><Expand size={14} aria-hidden /></button></Tip>
+          <Tip text={t('media.view')}><Button className="px-2 py-1" aria-label={t('media.view')} data-testid="media-viewer-open" onClick={() => onOpen(it)}><Expand size={14} aria-hidden /></Button></Tip>
           {to && <Tip text={t('media.open_record')}><Link to={to} className="btn px-2 py-1" aria-label={t('media.open_record')} data-testid="media-open"><ExternalLink size={14} aria-hidden /></Link></Tip>}
-          <Tip text={t('media.download')}><button type="button" className="btn px-2 py-1" aria-label={t('media.download')} data-testid="media-download" onClick={dl}><Download size={14} aria-hidden /></button></Tip>
+          <Tip text={t('media.download')}><Button className="px-2 py-1" aria-label={t('media.download')} data-testid="media-download" onClick={dl}><Download size={14} aria-hidden /></Button></Tip>
         </div>
       </div>
     </li>
@@ -98,11 +99,11 @@ function Row({ it, ar, pick, onOpen }: { it: MediaItem; ar: boolean; pick: Pick;
       <span className="min-w-0 flex-1 truncate font-semibold" title={typeName}>{typeName}</span>
       <span className="mono w-28 truncate text-mute">{site?.code ?? ''}</span>
       <span className="w-28 text-mute">{new Date(it.uploaded_at).toLocaleDateString(ar ? 'ar-LY' : 'en-GB')}</span>
-      <span className="flex w-32 flex-wrap gap-1">{it.state !== 'current' && <span className="chip bg-lockBg text-lockInk" data-testid="media-state">{t(`media.state_${it.state}`)}</span>}<GeoChips it={it} /></span>
+      <span className="flex w-32 flex-wrap gap-1">{it.state !== 'current' && <StatusChip tone="lock" data-testid="media-state">{t(`media.state_${it.state}`)}</StatusChip>}<GeoChips it={it} /></span>
       <span className="flex items-center gap-1">
-        <Tip text={t('media.view')}><button type="button" className="btn px-2 py-1" aria-label={t('media.view')} data-testid="media-viewer-open" onClick={() => onOpen(it)}><Expand size={14} aria-hidden /></button></Tip>
+        <Tip text={t('media.view')}><Button className="px-2 py-1" aria-label={t('media.view')} data-testid="media-viewer-open" onClick={() => onOpen(it)}><Expand size={14} aria-hidden /></Button></Tip>
         {to && <Tip text={t('media.open_record')}><Link to={to} className="btn px-2 py-1" aria-label={t('media.open_record')} data-testid="media-open"><ExternalLink size={14} aria-hidden /></Link></Tip>}
-        <Tip text={t('media.download')}><button type="button" className="btn px-2 py-1" aria-label={t('media.download')} data-testid="media-download" onClick={dl}><Download size={14} aria-hidden /></button></Tip>
+        <Tip text={t('media.download')}><Button className="px-2 py-1" aria-label={t('media.download')} data-testid="media-download" onClick={dl}><Download size={14} aria-hidden /></Button></Tip>
       </span>
     </li>
   );
@@ -225,18 +226,18 @@ export function LibraryMedia() {
           <label className="text-xs font-semibold text-mute">{t('media.f_to')}<DateInput className="input ms-1" data-testid="media-f-to" value={f.uploaded_to} onChange={(e) => set({ uploaded_to: e.target.value })} /></label>
         </span>}
         exporter={<span className="flex items-center gap-1">
-          <button type="button" className="btn px-2 py-1 text-xs" data-testid="media-pick-all" disabled={!items.length} onClick={() => setPicked(chosen.length === items.length ? new Set() : new Set(items.map(pickKey)))}>{chosen.length === items.length && items.length > 0 ? t('media.pick_none') : t('media.pick_all')}</button>
-          <Tip text={t('media.compare_hint_pick')}><button type="button" className="btn px-2 py-1 text-xs" data-testid="media-compare" disabled={!canCompare} onClick={() => setComparing(true)}><Columns2 size={14} aria-hidden />{t('media.compare')}</button></Tip>
-          <Tip text={t('media.export_hint')}><button type="button" className="btn px-2 py-1 text-xs" data-testid="media-export" disabled={!chosen.length || start.isPending || busy} onClick={runExport}><PackageOpen size={14} aria-hidden />{busy ? t('media.exporting') : t('media.export', { count: chosen.length })}</button></Tip>
+          <Button size="sm" data-testid="media-pick-all" disabled={!items.length} onClick={() => setPicked(chosen.length === items.length ? new Set() : new Set(items.map(pickKey)))}>{chosen.length === items.length && items.length > 0 ? t('media.pick_none') : t('media.pick_all')}</Button>
+          <Tip text={t('media.compare_hint_pick')}><Button size="sm" data-testid="media-compare" disabled={!canCompare} onClick={() => setComparing(true)}><Columns2 size={14} aria-hidden />{t('media.compare')}</Button></Tip>
+          <Tip text={t('media.export_hint')}><Button size="sm" data-testid="media-export" disabled={!chosen.length || start.isPending || busy} onClick={runExport}><PackageOpen size={14} aria-hidden />{busy ? t('media.exporting') : t('media.export', { count: chosen.length })}</Button></Tip>
         </span>}
         layout={<LayoutPanel testid="media-view" views={{ value: mode, options: viewOptions, onChange: pickView }} />}
-        count={<span className="text-sm text-mute" data-testid="media-count">{t('media.count', { count: items.length })}{active > 0 && <button type="button" className="btn ms-2 px-2 py-0.5 text-xs" data-testid="media-clear" onClick={() => setSp(new URLSearchParams(), { replace: true })}>{t('media.clear')}</button>}</span>} />
+        count={<span className="text-sm text-mute" data-testid="media-count">{t('media.count', { count: items.length })}{active > 0 && <Button className="ms-2 px-2 py-0.5 text-xs" data-testid="media-clear" onClick={() => setSp(new URLSearchParams(), { replace: true })}>{t('media.clear')}</Button>}</span>} />
       {!q.data ? <QueryFallback queries={[q]} /> : off ? <EmptyState testid="media-off" title={t('media.off')} /> : !items.length ? <EmptyState testid="media-empty" title={t('media.empty')} /> : (
         <>
           {body}
           {viewing && <MediaViewer it={viewing} ar={ar} onClose={() => setViewing(null)} />}
           {comparing && canCompare && <MediaCompare items={[chosen[0]!, chosen[1]!]} ar={ar} onClose={() => setComparing(false)} />}
-          {q.hasNextPage && <div className="mt-3 text-center"><button type="button" className="btn" data-testid="media-more" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>{t('media.more')}</button></div>}
+          {q.hasNextPage && <div className="mt-3 text-center"><Button data-testid="media-more" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>{t('media.more')}</Button></div>}
         </>
       )}
     </div>
