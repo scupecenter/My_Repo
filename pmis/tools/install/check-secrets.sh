@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# check-secrets.sh — verify that the secret files of a GSDN Workspace server keep their restrictive permissions and
+# check-secrets.sh — verify that the secret files of a Workspace server keep their restrictive permissions and
 # that every generated key is present and well formed. Prints one line per check; exits 1 when any check fails.
 # Run after install and after any change to /etc/gsdn-pmis:  sudo bash pmis/tools/install/check-secrets.sh
 set -euo pipefail

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GSDN Workspace: go back to the previous release after an update (code only, or code and database).
+# Workspace: go back to the previous release after an update (code only, or code and database).
 #   sudo bash pmis/tools/install/rollback.sh              swap the API and the web app back to the previous release
 #   sudo bash pmis/tools/install/rollback.sh --with-db    also restore the database from the newest pre-update dump
 # The installer keeps the previous API in <API_ROOT>.old and the previous web app in <WEB_ROOT>.old, and takes a database dump before it changes

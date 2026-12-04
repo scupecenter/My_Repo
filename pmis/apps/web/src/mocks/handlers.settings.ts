@@ -2216,7 +2216,7 @@ export const settingsHandlers = [
     if (!/^[A-Za-z0-9][A-Za-z0-9 .&()-]{0,59}$/.test(n)) errs.push({ path: '/product_name', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    C().productName = { product_name: n, version: PN().version + 1, updated_by: me(), updated_at: new Date().toISOString() }; save();
+    (C() as ReturnType<typeof C> & { productName?: ProductNameSetting }).productName = { product_name: n, version: PN().version + 1, updated_by: me(), updated_at: new Date().toISOString() }; save();
     return HttpResponse.json(PN(), tag(PN().version));
   }),
   http.get(`${B}/settings/table-display`, () => { const g = guard(); if (g) return g; return HttpResponse.json(TD(), tag(TD().version)); }),
