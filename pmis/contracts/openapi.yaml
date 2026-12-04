@@ -26270,8 +26270,6 @@ components:
       properties:
         site_id: { type: string, format: uuid }
         site_code: { type: string }
-        latitude: { type: number, nullable: true }
-        longitude: { type: number, nullable: true }
         latitude: { type: [number, 'null'] }
         longitude: { type: [number, 'null'] }
         has_coords: { type: boolean }
