@@ -340,7 +340,7 @@ describe('the scope of a request (0.15.71)', () => {
   it('test data (migration 4037): a System Admin marks an import batch with a step-up and a reason, the filter then finds only its records, and nothing else changes', async () => {
     const plan = (qs: string) => admin1.api.call('get', `/settings/data-reset/plan?${qs}`);
     const proc = (r: { body: { tables?: { table: string; delete: number }[] } }) => (r.body.tables ?? []).find((x) => x.table === 'procurement_records')?.delete ?? 0;
-    const tv = await q(db, `SELECT id FROM template_versions ORDER BY created_at LIMIT 1`);
+    const tv = await q(db, `SELECT id FROM template_versions ORDER BY published_at LIMIT 1`);
     expect(tv.length).toBeGreaterThan(0);
     const b = await q(db, `INSERT INTO import_batches (template_version_id, file_name, file_sha256, uploaded_by, rows_total) VALUES ($1, 'demo-4037.xlsx', 'synthetic-4037', $2, 0) RETURNING id, is_test`, [tv[0]!.id, admin1.user.id]);
     const bid = b[0]!.id as string;
