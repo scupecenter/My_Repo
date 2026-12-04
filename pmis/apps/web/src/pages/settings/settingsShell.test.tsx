@@ -82,4 +82,36 @@ describe('Settings page shell (SL-2)', () => {
     await u.click(screen.getByTestId('settings-bar-discard'));
     expect(screen.getByTestId('weekend-save')).toBeDisabled();
   }, 30_000);
+
+  it('SL-2 rollout: single-card pages use the bar (own Save hidden, test id kept on the bar), Discard resets', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    open('/admin/settings/screens/goals');
+    const save = await screen.findByTestId('goals-save');
+    expect(save.closest('[data-testid="settings-bar"]')).not.toBeNull();
+    expect(save).toBeDisabled();
+    expect(screen.getAllByTestId('goals-save')).toHaveLength(1);
+    await u.click(await screen.findByTestId('goal-add'));
+    expect(screen.getByTestId('goals-save')).toBeDisabled(); // a blank goal is invalid, so Save stays off
+    const name = screen.getByTestId('page-goals-settings').querySelector('tbody input:not([type="number"])') as HTMLInputElement;
+    await u.type(name, 'Sites on air');
+    expect(screen.getByTestId('goals-save')).toBeEnabled();
+    await u.click(screen.getByTestId('settings-bar-discard'));
+    expect(screen.getByTestId('goals-save')).toBeDisabled();
+  });
+
+  it('SL-2 rollout: Capacity planning (wrapper split, validity before the loading return) uses the bar', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    open('/admin/settings/screens/capacity');
+    const save = await screen.findByTestId('capset-save');
+    expect(save.closest('[data-testid="settings-bar"]')).not.toBeNull();
+    expect(save).toBeDisabled();
+    expect(screen.getAllByTestId('capset-save')).toHaveLength(1);
+    await u.clear(screen.getByTestId('capset-days'));
+    await u.type(screen.getByTestId('capset-days'), '6');
+    expect(screen.getByTestId('capset-save')).toBeEnabled();
+    await u.click(screen.getByTestId('settings-bar-discard'));
+    expect(screen.getByTestId('capset-save')).toBeDisabled();
+  });
 });
