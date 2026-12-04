@@ -139,7 +139,7 @@ describe('0093: the register sheets of the historical Master load', () => {
     expect((await q<{ s: string }>(db, 'SELECT state::text AS s FROM task_instances WHERE id = $1', [a.b4]))[0]!.s).toBe('approved');
     // the sheets the file does not have are skipped with their reason
     const skipped = out.skipped as { sheet: string; ref: string; reason: string }[];
-    for (const s of ['Permission Log', 'PR-PO', 'GRID_POWER', 'OPTICAL_FIBER', 'As-Built']) expect(skipped).toContainEqual(expect.objectContaining({ sheet: s, reason: 'sheet_missing' }));
+    for (const s of ['Permission Log', 'PR-PO', 'Grid power', 'Optical fiber', 'As-Built']) expect(skipped).toContainEqual(expect.objectContaining({ sheet: s, reason: 'sheet_missing' }));
     expect((out.register_notes as { code: string; sheet: string; count: number }[])).toContainEqual(expect.objectContaining({ sheet: 'RF & Design', code: 'date_day_first_assumed', count: 1 }));
 
     // the records: approved, the version in force, the flag, the mapping and the normalisation

@@ -138,7 +138,7 @@ describe('0123: the register records of the historical load close their tasks', 
       ] },
       // the owner's file has no Selection Date and no Grid power Request Date column: a selected candidate and a Grid power row are refused by their register rules
       { name: 'Acquisition', headers: ACQ, rows: [[1, s.code, 'A', 'Yes', day('2026-01-20')]] },
-      { name: 'GRID_POWER', headers: GEC, rows: [[1, s.code, 'GP-1', day('2026-03-03')]] },
+      { name: 'Grid power', headers: GEC, rows: [[1, s.code, 'GP-1', day('2026-03-03')]] },
     ]);
     const run = await uploadMaster(admin.api, file);
     expect(run.status, JSON.stringify(run.body)).toBe(201);
