@@ -32,7 +32,7 @@ export function SitePicker({ value, onChange }: { value: SiteHit | null; onChang
         <input className="input mt-1 w-full" data-testid="lib-site-input" placeholder={t('lib.pick_site_ph')} value={q} onChange={(e) => { setQ(e.target.value); onChange(null); }} />
       </label>
       {!!hits.data?.length && !value && (
-        <ul className="card absolute z-10 mt-1 max-h-56 w-full overflow-auto p-1 text-sm" role="listbox" data-testid="lib-site-hits">
+        <ul className="card absolute z-10 mt-1 max-h-56 w-full overflow-auto p-1 text-sm pop" role="listbox" data-testid="lib-site-hits">
           {hits.data.map((s) => (
             <li key={s.id}><button type="button" role="option" aria-selected={false} className="w-full rounded px-2 py-1 text-start hover:bg-hover" data-testid={`lib-site-hit-${s.site_code}`}
               onClick={() => { onChange(s); setQ(s.site_code); }}><b className="mono">{s.site_code}</b> {s.name}</button></li>

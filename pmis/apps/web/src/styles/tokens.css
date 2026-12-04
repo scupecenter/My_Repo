@@ -277,6 +277,16 @@
   --open:var(--surface-blue-7);
   --openBg:var(--surface-blue-2);
   --openInk:var(--ink-blue-8);
+  /* DS-11: one info colour (banners, the cluster banner), surface levels 0..3 and the stronger edge of floating panels */
+  --info:var(--surface-blue-7);
+  --infoBg:var(--surface-blue-2);
+  --infoInk:var(--ink-blue-9);
+  --lvl-0:var(--bg);
+  --lvl-1:var(--card);
+  --lvl-2:var(--card2);
+  --lvl-3:var(--surface-gray-3);
+  --line-strong:var(--outline-gray-3);
+  --shadow-pop:var(--shadow-lg);
   --wait:var(--surface-amber-8);
   --waitBg:var(--surface-amber-2);
   --waitInk:var(--ink-amber-8);
@@ -654,6 +664,8 @@
   --shadow-base:inset 0px 0.5px 0.5px 0.5px #ffffff08, 0px 0px 14px 0px #0000002e, 0px 2px 5px 0px #00000099;
   --shadow-md:inset 0px 0.5px 0.5px 0.5px #ffffff08, 0px 0px 16px 2px #00000033, 0px 6px 12px -2px #00000099;
   --shadow-lg:inset 0px 0.5px 1.5px 0.5px #ffffff0a, 0px 0px 16px 0px #0000001a, 0px 18px 20px -8px #00000085;
+  --shadow-pop:inset 0px 0.5px 1.5px 0.5px #ffffff14, 0px 0px 0px 1px #ffffff1f, 0px 0px 20px 2px #00000066, 0px 20px 28px -6px #000000b3;
+  --line-strong:var(--outline-gray-4);
   --shadow-xl:inset 0px 0.5px 1.5px 0.5px #ffffff0a, 0px 0px 14px 2px #0000001f, 0px 26px 34px -6px #0000006b;
   --state-done-fg:var(--ink-green-7);
   --state-done-bg:var(--surface-green-2);

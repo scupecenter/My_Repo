@@ -50,7 +50,7 @@ function ratio(v: Vars, fg: string, bg: string) {
 const TEXT: [string, string][] = [
   ['--ink', '--bg'], ['--ink', '--card'], ['--mute', '--card'], ['--mute', '--bg'], ['--ink', '--hover'], ['--mute', '--hover'], ['--ink', '--sideOn'], ['--mute', '--card2'],
   ['--accentInk', '--accent'], ['--accentText', '--card'], ['--accentText', '--accentSoft'], ['--link', '--card'],
-  ['--doneInk', '--doneBg'], ['--openInk', '--openBg'], ['--waitInk', '--waitBg'], ['--lateInk', '--lateBg'], ['--lateOn', '--late'], ['--lockInk', '--lockBg'],
+  ['--doneInk', '--doneBg'], ['--openInk', '--openBg'], ['--infoInk', '--infoBg'], ['--infoInk', '--card'], ['--waitInk', '--waitBg'], ['--lateInk', '--lateBg'], ['--lateOn', '--late'], ['--lockInk', '--lockBg'],
   ...['done', 'progress', 'late', 'locked', 'na', 'planned'].map((s): [string, string] => [`--state-${s}-fg`, `--state-${s}-bg`]),
 ];
 // The sidebar (0130): its text on its own background, on hover and on the active entry, and the search field.
@@ -67,6 +67,11 @@ describe.each([['light', light], ['dark', dark]] as const)('WCAG AA contrast, %s
     const marks = ['--map-tower', '--map-idle', '--map-hold', '--stream-design', '--stream-cw', '--stream-te', '--stream-closure', ...Array.from({ length: 10 }, (_, i) => `--ms-${i + 1}`)];
     for (const m of marks) expect(ratio(vars, m, '--map-land'), m).toBeGreaterThanOrEqual(3);
     expect(ratio(vars, '--map-land', '--map-sea'), 'land on sea').toBeGreaterThanOrEqual(1.05);
+  });
+  it('DS-11: the info colour reads at 7:1 on its fill, the four surface levels step apart, floating panels have a stronger edge than a card', () => {
+    expect(ratio(vars, '--infoInk', '--infoBg')).toBeGreaterThanOrEqual(7);
+    for (const [a, b] of [['--lvl-0', '--lvl-1'], ['--lvl-1', '--lvl-2'], ['--lvl-2', '--lvl-3']]) expect(ratio(vars, a!, b!), `${a} ${b}`).toBeGreaterThan(1.0);
+    expect(ratio(vars, '--line-strong', '--card')).toBeGreaterThan(ratio(vars, '--line', '--card'));
   });
   it('state borders differ from the card (1.3:1)', () => {
     for (const s of ['done', 'progress', 'late', 'locked', 'planned']) expect(ratio(vars, `--state-${s}-border`, '--card'), s).toBeGreaterThanOrEqual(1.3);

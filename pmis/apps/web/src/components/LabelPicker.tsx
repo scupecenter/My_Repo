@@ -42,7 +42,7 @@ export function LabelPicker({ kind, refId, context }: { kind: LabelKind; refId: 
       {on.map((l) => <LabelChip key={l.id} l={l} />)}
       <details className="relative">
         <summary className="btn cursor-pointer list-none px-2 py-1 text-xs" data-testid="labels-open"><Tag size={12} aria-hidden className="me-1 inline" />{t('labels.button')}</summary>
-        <div className="card absolute start-0 z-30 mt-1 w-64 space-y-2 p-2 text-sm shadow-lg">
+        <div className="card absolute start-0 z-30 mt-1 w-64 space-y-2 p-2 text-sm pop">
           <p className="text-xs text-mute">{t('labels.personal')} <Link className="text-accentText underline" to="/my-labels" data-testid="labels-page-link">{t('labels.page_title')}</Link></p>
           <ul className="space-y-1">
             {labels.data.map((l) => (
