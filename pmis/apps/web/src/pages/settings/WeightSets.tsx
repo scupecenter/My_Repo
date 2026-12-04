@@ -1,3 +1,4 @@
+import { useSettingsPageBar } from "./SettingsShell";
 import { Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -226,6 +227,18 @@ function Publish({
   );
 }
 
+/** SL-2: a draft's Save and Discard sit in the Settings shell bar; outside the shell the editor keeps its own Save button. Mounted only for a draft. */
+function WeightSaveBar({ dirty, invalid, onSave, onDiscard }: { dirty: boolean; invalid: boolean; onSave: () => void; onDiscard: () => void }) {
+  const { t } = useTranslation();
+  const inShell = useSettingsPageBar({ id: "weights", dirty, saveDisabled: invalid, enabled: true, saveTestId: "weights-save", onSave, onDiscard });
+  if (inShell) return null;
+  return (
+    <button className="btn" data-testid="weights-save" disabled={!dirty || invalid} onClick={onSave}>
+      {t("common.save")}
+    </button>
+  );
+}
+
 function Editor({ id, pin }: { id: string; pin: () => void }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
@@ -323,14 +336,12 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
         </span>
         {draft && (
           <>
-            <button
-              className="btn"
-              data-testid="weights-save"
-              disabled={!dirty || invalid || save.isPending}
-              onClick={() => setDlg("save")}
-            >
-              {t("common.save")}
-            </button>
+            <WeightSaveBar
+              dirty={dirty}
+              invalid={invalid || save.isPending}
+              onSave={() => setDlg("save")}
+              onDiscard={() => setActs(null)}
+            />
             <button
               className="btn"
               data-testid="weights-preview"
