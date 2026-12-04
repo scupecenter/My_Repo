@@ -176,6 +176,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 - Unknown business rule → add it to `docs/spec/open-questions.md` and use a configurable default. Never invent one.
 
 ## 7. Next
+| Two widths for the top bar pop-overs (N-118) | `apps/web/src/lib/popoverWidth.ts` | The user menu and the quick-create menu use `MENU_W` (w-56), the bell uses `PANEL_W` (w-80). The notification panel width chosen in Settings (narrow, medium, wide) is a separate option and is unchanged. No migration. |
 | Quick-create (+) opens directly when one entry is allowed (N-119) | `apps/web/src/components/Shell.tsx` | The + of the top bar shows no menu when this person may start only one thing: it opens that page. Two or more entries keep the menu. No setting, no migration. |
 
 - Company score (K5, 0878): computed on read, nothing typed. `GET /reports/company-score`, `GET /companies/{id}/score`, `GET/PUT /settings/company-score` (weights, adjustment cap 5, 10, 20 or no limit, default 10, delay ceiling, start grace, cost ceiling), `POST /companies/{id}/score/adjustment` (bounded, reason). Factors: SLA tasks (schedule, delays), penalty rate and PO value (cost of delay), access permit to first start (responsiveness), plus the contractor performance numbers. Spec: `docs/plans/specs/k5-company-score-engine.md`.
