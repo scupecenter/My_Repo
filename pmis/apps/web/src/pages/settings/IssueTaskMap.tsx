@@ -1,3 +1,4 @@
+import { ChooserSelect } from '@/components/ui/ChooserSelect';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useListCatalogues } from '@/api/lists';

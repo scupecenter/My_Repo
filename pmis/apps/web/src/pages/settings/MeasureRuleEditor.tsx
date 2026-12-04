@@ -1,3 +1,4 @@
+import { ChooserSelect } from '@/components/ui/ChooserSelect';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStartEvents } from '@/api/settings';
