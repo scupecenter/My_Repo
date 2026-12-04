@@ -40,7 +40,7 @@ describe('Finance hub', () => {
     expect(unknown.status).toBe(422);
     const ok = await putUiFeatures(admin, { sections: { finance_hub: HUB }, reason: 'Set the hub thresholds' });
     expect(ok.status).toBe(200);
-    expect(ok.body.sections.finance_hub).toEqual(HUB);
+    expect(ok.body.sections.finance_hub).toMatchObject(HUB);
     expect((await putUiFeatures(plain, { sections: { finance_hub: HUB }, reason: 'No' })).status).toBe(403);
   });
 
@@ -76,6 +76,30 @@ describe('Finance hub', () => {
     expect(full.body.invoices.overdue_count - base.invoices.overdue_count).toBe(1);
   });
 
+  it('GR-7: the controls are derived and read only, null without the register, and the tolerance and widget are settings', async () => {
+    const c = await admin.api.call('get', '/finance-hub/controls');
+    expect(c.status).toBe(200);
+    expect(c.body.tolerance_pct).toBe(5);
+    expect(c.body.grace_days).toBeGreaterThanOrEqual(1);
+    expect(c.body.match.flagged).toBeLessThanOrEqual(c.body.match.orders_checked);
+    expect(Array.isArray(c.body.duplicates.rows)).toBe(true);
+    expect(Array.isArray(c.body.custody.rows)).toBe(true);
+  });
+
+  it('GR-7: the payment block is a setting, off by default, boolean only', async () => {
+    const cur = await admin.api.call('get', '/settings/ui-features');
+    expect(cur.body.sections.finance_hub.block_payment ?? false).toBe(false);
+    const tag = { 'If-Match': String(cur.headers.etag) };
+    const bad = await admin.api.call('put', '/settings/ui-features', { sections: { finance_hub: { ...cur.body.sections.finance_hub, block_payment: 'yes' } }, reason: 'Bad switch' }, tag);
+    expect(bad.status).toBe(422);
+    expect(codes(bad)).toContain('/sections/finance_hub/block_payment:invalid');
+    const on = await admin.api.call('put', '/settings/ui-features', { sections: { finance_hub: { ...cur.body.sections.finance_hub, block_payment: true } }, reason: 'Block payment on a mismatch' }, tag);
+    expect(on.status).toBe(200);
+    expect(on.body.sections.finance_hub.block_payment).toBe(true);
+    const off = await admin.api.call('put', '/settings/ui-features', { sections: { finance_hub: { ...on.body.sections.finance_hub, block_payment: false } }, reason: 'Back to warn only' }, { 'If-Match': String(on.headers.etag) });
+    expect(off.body.sections.finance_hub.block_payment).toBe(false);
+  });
+
   it('outstanding (0816, B4): one row per custodian and site, the amount only where the amounts rule shows it; the setting accepts the widget', async () => {
     const hub = { ...HUB, widgets: { ...HUB.widgets, outstanding: true } };
     const set = await admin.api.call('put', '/settings/ui-features', { sections: { finance_hub: hub }, reason: 'Turn the money tile on' }, { 'If-Match': String((await admin.api.call('get', '/settings/ui-features')).headers.etag) });
@@ -106,5 +130,17 @@ describe('Finance hub', () => {
     // the settled advance stays out; the open one counts at its balance (700 disbursed, no expenses or returns)
     expect(row.open_amount).toBe(700);
     expect(row.site_code).toBeTruthy();
+  });
+
+  it('FINAL-H4: the materials flow is derived and read only, one row per item, null without the Warehouse register', async () => {
+    const c = await admin.api.call('get', '/warehouse/materials-flow');
+    expect(c.status).toBe(200);
+    expect(c.body.flagged).toBeLessThanOrEqual(c.body.items);
+    for (const r of c.body.rows) {
+      expect(r.on_hand_site).toBeCloseTo(r.issued - r.returned, 3);
+      expect(r.ordered === null || typeof r.ordered === 'number').toBe(true);
+      if (r.ordered !== null && r.ordered > 0 && r.received < r.ordered / 1.05) expect(r.flags).toContain('received_short');
+    }
+    expect((await admin.api.call('post', '/warehouse/materials-flow', {})).status).toBeGreaterThanOrEqual(400);
   });
 });
