@@ -105,7 +105,7 @@ describe('W8: Settings > Display (table display defaults)', () => {
     expect(back.status).toBe(200);
   });
 
-  it('align takes start, center and end (contract 0.15.4152) and refuses anything else', async () => {
+  it('align takes start, center and end (contract 0.15.4990) and refuses anything else', async () => {
     const cur = await admin.api.call('get', '/settings/table-display');
     const base = { size: 'md', density: 'comfortable', wrap: false, zebra: true, groupbar: true };
     const bad = await put(admin, { defaults: { ...base, align: 'right' }, reason: 'Bad value' }, etag(cur));

@@ -11,7 +11,7 @@ Source: owner request 2026-12-04, "column header alignment option (center, left,
 - The stylesheet gets the same rules for `[data-talign='end']` as for `center`: data cells, column headers, group bands, plain `th` headers and flex cells. The row number column and the first Site ID column keep their place.
 - One setting moves headers and rows together. There is no separate header option.
 - Layout panel and Settings > Screens > Tables show Start, Center and End.
-- Migration 4152 changes `admin_set_table_display` in place so the server accepts `end`. The saved-view schema and the contract enum accept it too.
+- Migration 4990 changes `admin_set_table_display` in place so the server accepts `end`. The saved-view schema and the contract enum accept it too.
 
 ## Limits
 - No table, no new route, no permission key, no new Settings key (the existing key accepts one more value).

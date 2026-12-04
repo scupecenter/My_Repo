@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { renderApp, signIn } from '@/test/utils';
 import { Sites } from './Sites';
 
-/** Contract 0.15.4152: the table Display option "Text alignment" also takes End (data rows and column headers move together). */
+/** Contract 0.15.4990: the table Display option "Text alignment" also takes End (data rows and column headers move together). */
 describe('table text alignment: end', () => {
   it('offers Start, Center and End in the Layout panel, sets data-talign=end and remembers it', async () => {
     await signIn('pm');
