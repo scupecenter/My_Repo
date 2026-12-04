@@ -81,9 +81,9 @@ export const patch = (api: Api, key: string, id: string, version: number, body: 
   api.call('patch', recPath(key, id), body, { 'If-Match': `"${version}"` });
 
 export const PROC = { scope: 'CW', delivery: 'Outsourced', pr_no: 'PR-1001', pr_date: '2026-01-05', order_status: 'Open' };
-export const Grid power = { pr_no: 'GP-1', request_date: '2026-01-05' };
+export const GRID_POWER = { pr_no: 'GP-1', request_date: '2026-01-05' };
 /** Migration 0042: the Optical fiber register holds execution only (the request is a Procurement record of scope Optical fiber, OPTICAL_FIBER_PR). */
-export const Optical fiber = { link_received_date: '2026-01-05', fiber_status: 'Exchange' };
+export const OPTICAL_FIBER = { link_received_date: '2026-01-05', fiber_status: 'Exchange' };
 export const OPTICAL_FIBER_PR = { scope: 'OPTICAL_FIBER', delivery: 'Outsourced', pr_no: 'HPR-1', pr_date: '2026-01-05', optical_fiber_approval_date: '2026-01-12', order_status: 'Open' };
 export const PERMIT_CW = { permit_type: 'Access - CW', status: 'Approved', valid_from: '2025-12-01', valid_to: '2034-12-31' };
 

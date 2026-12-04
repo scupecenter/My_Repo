@@ -119,7 +119,7 @@ describe('catalogue and download', () => {
     expect(how.get('B7 CW DN Submitted')).toBe('never read (grey)');
     expect(how.get('B13 CW As-Built Submitted (As-Built register)')).toBe('never read (grey)');
     expect(how.get('MS2 PRE-CW Completion (milestone)')).toBe('never read (grey)');
-    expect(how.get('C1 Actual Date')).toBe('never read (grey)');          // its date comes from the Grid power register
+    expect(how.get('C1 Actual Date')).toBe('never read (grey)');          // its date comes from the GRID_POWER register
     const cols = cs.getColumn(2);
     expect(cols).toBeTruthy();
     expect((ws as unknown as { sheetProtection: unknown }).sheetProtection).toBeTruthy();

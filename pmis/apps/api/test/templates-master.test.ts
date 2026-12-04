@@ -92,7 +92,7 @@ describe('download', () => {
     const names = wb.worksheets.map((w) => w.name);
     expect(names[0]).toBe('Master');
     expect(names).toContain('As-Built');                       // the register the caller may view
-    expect(names).not.toContain('GRID_POWER');                      // a register the caller has no right on is not offered
+    expect(names).not.toContain('Grid power');                      // a register the caller has no right on is not offered
     expect(names).toEqual(expect.arrayContaining(['Instructions', 'Columns', '_lists', '_tpl']));
     const ws = wb.getWorksheet('Master')!;
     const h = headersOf(ws);
@@ -124,10 +124,10 @@ describe('download', () => {
     // an admin sees every register sheet
     const admin = await plainAdmin(app, db);
     const all = await load((await downloadTemplate(admin.api, 'TPL-MASTER')).buffer);
-    expect(all.worksheets.map((w) => w.name)).toEqual(expect.arrayContaining(['Master', 'RF & Design', 'Acquisition', 'PR-PO', 'GRID_POWER', 'OPTICAL_FIBER', 'Permits & HSE', 'WH', 'Quality Inspections',
+    expect(all.worksheets.map((w) => w.name)).toEqual(expect.arrayContaining(['Master', 'RF & Design', 'Acquisition', 'PR-PO', 'Grid power', 'Optical fiber', 'Permits & HSE', 'WH', 'Quality Inspections',
       'Change Control', 'Readiness & Handover', 'Risk Register', 'As-Built', 'Dismantle', 'Issue Log', 'Meetings', 'Contractors']));
     // the header rows of the registers are those of the register templates
-    const gridPowerHeaders = headersOf(all.getWorksheet('GRID_POWER')!);
+    const gridPowerHeaders = headersOf(all.getWorksheet('Grid power')!);
     const reg = headersOf((await load((await downloadTemplate(admin.api, 'TPL-GRID-POWER')).buffer)).getWorksheet('Data')!);
     expect(gridPowerHeaders).toEqual(reg);
   });
@@ -238,16 +238,16 @@ describe('upload: split into one batch per part', () => {
     const dl = await downloadTemplate(admin.api, 'TPL-MASTER');
     // the admin's file has the Grid power sheet; the caller has no right on Grid power
     const f1 = await fillTemplate(dl.buffer, [{ [M.site]: m.siteCode, [M.b4Act]: day('2026-02-02') }], { sheet: 'Master' });
-    const f2 = await fillTemplate(f1, [{ 'Site ID': m.siteCode, 'Grid power PR No.': 'GP-9', 'Grid power Request Date': day('2026-01-05') }], { sheet: 'GRID_POWER' });
+    const f2 = await fillTemplate(f1, [{ 'Site ID': m.siteCode, 'Grid power PR No.': 'GP-9', 'Grid power Request Date': day('2026-01-05') }], { sheet: 'Grid power' });
     const res = await uploadFile(m.as.entry.api, f2);
     expect(res.status).toBe(202);
     expect(res.body.parts).toHaveLength(1);
     expect(res.body.parts[0]).toMatchObject({ stream: 'CW' });
     const skipped = res.body.warnings.find((w: { code: string }) => w.code === 'part_skipped');
-    expect(skipped).toMatchObject({ sheet: 'GRID_POWER' });
-    expect(skipped.message).toContain('GRID_POWER');
+    expect(skipped).toMatchObject({ sheet: 'Grid power' });
+    expect(skipped.message).toContain('Grid power');
     // the Grid power part alone: nothing can be staged, so the file is refused (import_not_allowed) and logged
-    const only = await fillTemplate(dl.buffer, [{ 'Site ID': m.siteCode, 'Grid power PR No.': 'GP-9', 'Grid power Request Date': day('2026-01-05') }], { sheet: 'GRID_POWER' });
+    const only = await fillTemplate(dl.buffer, [{ 'Site ID': m.siteCode, 'Grid power PR No.': 'GP-9', 'Grid power Request Date': day('2026-01-05') }], { sheet: 'Grid power' });
     const refused = await uploadFile(m.as.entry.api, only);
     expect(refused.status).toBe(422);
     expect(refused.body).toMatchObject({ code: 'template_rejected', reason: 'import_not_allowed' });

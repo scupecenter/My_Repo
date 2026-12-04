@@ -251,7 +251,7 @@ describe('Q97: Procurement refuses a team whose specialization does not match th
     expect(r2.status).toBe(422);
     expect(r2.body.code).toBe('team_scope_mismatch');
     // Q144: Optical fiber needs no team, but a named team is checked (only a Fiber team may take it)
-    expect((await q<{ p: { message: string } }>(db, `SELECT team_scope_problem('OPTICAL_FIBER', $1) AS p`, [cw.team]))[0]!.p.message).toMatch(/cannot take a Optical fiber order/);
+    expect((await q<{ p: { message: string } }>(db, `SELECT team_scope_problem('OPTICAL_FIBER', $1) AS p`, [cw.team]))[0]!.p.message).toMatch(/cannot take a OPTICAL_FIBER order/);
     expect((await q<{ p: unknown }>(db, `SELECT team_scope_problem('OPTICAL_FIBER', $1) AS p`, [(await makeTeam(['FIBER'])).team]))[0]!.p).toBeNull();
     expect((await q<{ p: { message: string } }>(db, `SELECT team_scope_problem('Unknown Scope', $1) AS p`, [cw.team]))[0]!.p.message).toMatch(/not in the team \/ scope match table/);
   });

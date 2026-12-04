@@ -22,7 +22,7 @@ const procurement: RegisterDefinition = {
     F('delivery', 'Delivery', 'طريقة التنفيذ', 'list', 'Site and scope', { in_list: true, options: ['Outsourced', 'In-House', 'TE Vendor'] }),
     F('pr_no', 'PR No.', 'رقم طلب الشراء', 'text', 'Request', { in_list: true }), F('pr_date', 'PR Date', 'تاريخ طلب الشراء', 'date', 'Request', { in_list: true }),
     // migration 0042: the Optical fiber approval date of a scope-OPTICAL-FIBER request (the Optical fiber purchase request lives here, entered by the Optical fiber Fiber Team)
-    F('optical_fiber_approval_date', 'الألياف الضوئية Approval Date', 'تاريخ موافقة الألياف الضوئية', 'date', 'Request', { in_list: true }),
+    F('optical_fiber_approval_date', 'Optical fiber Approval Date', 'تاريخ موافقة الألياف الضوئية', 'date', 'Request', { in_list: true }),
     F('po_wo_no', 'PO / WO No.', 'رقم أمر الشراء / العمل', 'text', 'Order', { in_list: true }), F('po_wo_date', 'PO / WO Date', 'تاريخ أمر الشراء / العمل', 'date', 'Order', { in_list: true }),
     F('team_id', 'Team', 'الفريق', 'text', 'Assignment'),
     F('order_status', 'Order Status', 'حالة الطلب', 'list', 'Status and remark', { required: true, in_list: true }),
@@ -33,12 +33,12 @@ const procurement: RegisterDefinition = {
 const grid_power: RegisterDefinition = {
   register_key: 'grid_power', name_en: 'الشبكة الكهربائية', name_ar: 'كهرباء الشبكة الكهربائية', module_key: 'grid_power', site_scoped: true, multiple_per_site: false, approval_levels: 2,
   fields: [
-    F('pr_no', 'الشبكة الكهربائية PR No.', 'رقم طلب الشراء (الشبكة الكهربائية)', 'text', 'Request', { required: true, in_list: true }), F('request_date', 'الشبكة الكهربائية Request Date', 'تاريخ طلب الشبكة الكهربائية', 'date', 'Request', { required: true, in_list: true }),
-    F('contractor', 'الشبكة الكهربائية Contractor', 'مقاول الشبكة الكهربائية', 'text', 'Request'),
+    F('pr_no', 'Grid power PR No.', 'رقم طلب الشراء (الشبكة الكهربائية)', 'text', 'Request', { required: true, in_list: true }), F('request_date', 'Grid power Request Date', 'تاريخ طلب الشبكة الكهربائية', 'date', 'Request', { required: true, in_list: true }),
+    F('contractor', 'Grid power Contractor', 'مقاول الشبكة الكهربائية', 'text', 'Request'),
     F('survey_date', 'Survey Date', 'تاريخ المسح', 'date', 'Survey and layout'), F('layout_received', 'Layout Received', 'استلام المخطط', 'date', 'Survey and layout'), F('layout_approved', 'Layout Approved', 'اعتماد المخطط', 'date', 'Survey and layout'),
-    F('notice_date', 'الشبكة الكهربائية Notice Date', 'تاريخ إشعار الشبكة الكهربائية', 'date', 'Notice and works'), F('mos_date', 'MOS Date', 'تاريخ MOS', 'date', 'Notice and works'),
+    F('notice_date', 'Grid power Notice Date', 'تاريخ إشعار الشبكة الكهربائية', 'date', 'Notice and works'), F('mos_date', 'MOS Date', 'تاريخ MOS', 'date', 'Notice and works'),
     F('installation_finish', 'Installation Finish Date', 'تاريخ انتهاء التركيب', 'date', 'Notice and works', { in_list: true }),
-    F('aat_acceptance_date', 'AAT Acceptance Date', 'تاريخ قبول AAT', 'date', 'Acceptance'), F('docs_approval_date', 'الشبكة الكهربائية Docs Approval Date', 'تاريخ اعتماد مستندات الشبكة الكهربائية', 'date', 'Acceptance'),
+    F('aat_acceptance_date', 'AAT Acceptance Date', 'تاريخ قبول AAT', 'date', 'Acceptance'), F('docs_approval_date', 'Grid power Docs Approval Date', 'تاريخ اعتماد مستندات الشبكة الكهربائية', 'date', 'Acceptance'),
     F('meter_no', 'Meter No.', 'رقم العداد', 'text', 'Meter and power-on'), F('power_on_date', 'Power-On Date (Meter Charging)', 'تاريخ التشغيل (شحن العداد)', 'date', 'Meter and power-on', { in_list: true }),
     F('billing_conversion_date', 'Billing Conversion Date', 'تاريخ تحويل الفوترة', 'date', 'Meter and power-on'),
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark', { prefill_from_last: true }),
@@ -48,14 +48,14 @@ const grid_power: RegisterDefinition = {
 const optical_fiber: RegisterDefinition = {
   register_key: 'optical_fiber', name_en: 'الألياف الضوئية', name_ar: 'ألياف الألياف الضوئية', module_key: 'optical_fiber', site_scoped: true, multiple_per_site: false, approval_levels: 2,
   fields: [
-    F('pr_no', 'الألياف الضوئية PR No.', 'رقم طلب شراء الألياف الضوئية', 'text', 'Purchase request', { in_list: true, read_only: true }),
-    F('optical_fiber_approval_date', 'الألياف الضوئية Approval Date', 'تاريخ موافقة الألياف الضوئية', 'date', 'Purchase request', { read_only: true }),
+    F('pr_no', 'Optical fiber PR No.', 'رقم طلب شراء الألياف الضوئية', 'text', 'Purchase request', { in_list: true, read_only: true }),
+    F('optical_fiber_approval_date', 'Optical fiber Approval Date', 'تاريخ موافقة الألياف الضوئية', 'date', 'Purchase request', { read_only: true }),
     F('procurement_record_id', 'Procurement record', 'سجل المشتريات', 'text', 'Purchase request', { read_only: true }),
     F('pr_exception', 'Emergency Exception (no approved PR)', 'استثناء طارئ (بدون طلب شراء معتمد)', 'yes_no', 'Purchase request'),
     F('pr_exception_reason', 'Emergency Exception Reason', 'سبب الاستثناء الطارئ', 'text', 'Purchase request'),
     F('fiber_uplink', 'Fiber Uplink (Exchange / Post)', 'وصلة الألياف (مقسم / عمود)', 'text', 'Status and team'),
     F('fiber_status', 'Fiber Status', 'حالة الألياف', 'list', 'Status and team', { in_list: true }), F('internal_fiber_team', 'Internal Fiber Team', 'فريق الألياف الداخلي', 'text', 'Status and team'),
-    F('link_received_date', 'Link Received (handover from الألياف الضوئية)', 'استلام الوصلة (تسليم من الألياف الضوئية)', 'date', 'Installation and test', { in_list: true }),
+    F('link_received_date', 'Link Received (handover from Optical fiber)', 'استلام الوصلة (تسليم من الألياف الضوئية)', 'date', 'Installation and test', { in_list: true }),
     F('installation_date', 'Installation Date', 'تاريخ التركيب', 'date', 'Installation and test', { in_list: true }), F('tx_link_tested_date', 'TX Link Tested Date', 'تاريخ فحص وصلة TX', 'date', 'Installation and test', { in_list: true }),
     F('in_service_date', 'In Service (operation)', 'دخول الخدمة (التشغيل)', 'date', 'In service', { in_list: true }),
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),

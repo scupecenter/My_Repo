@@ -34,7 +34,7 @@ export const PART_LABELS: Partial<Record<PartKey, [string, string]>> = {
 /** Sheet of a register part that has no register map (the maps name the sheet of the others). */
 const DEFAULT_SHEETS: Partial<Record<PartKey, string>> = {
   quality: 'Quality Inspections', change_control: 'Change Control', readiness_handover: 'Readiness & Handover', warehouse: 'Warehouse', issues: 'Issue Log',
-  meetings: 'Meetings', contractors: 'Contractors', dismantle: 'Dismantle', procurement: 'PR-PO', grid_power: 'GRID_POWER', optical_fiber: 'OPTICAL_FIBER', permits_hse: 'Permits & HSE',
+  meetings: 'Meetings', contractors: 'Contractors', dismantle: 'Dismantle', procurement: 'PR-PO', grid_power: 'Grid power', optical_fiber: 'Optical fiber', permits_hse: 'Permits & HSE',
   risks: 'Risk Register', as_built: 'As-Built', rf_design: 'RF & Design', acquisition: 'Acquisition',
   car_dispatcher: 'Car Dispatcher', financial_advances: 'Financial Advances', incidents: 'Incidents', lessons_learned: 'Lessons Learned', invoices: 'Invoices', deliverables: 'Deliverables', tools_equipment: 'Tools & Equipment', contract_boq: 'Contract Quantities (BOQ)', warranty_dlp: 'Warranty / DLP Tracker',
 };

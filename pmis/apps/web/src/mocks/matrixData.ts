@@ -85,7 +85,7 @@ export function initialMatrix(): Matrix {
   // migration 0042: the Matrix row of the Procurement scope Optical fiber, right after Procurement. L1 = the Optical fiber Fiber Team (Demo User 09, 1207), L2 = the CW Team Lead (Q90).
   const at = stages.findIndex((r) => r.code === 'procurement') + 1;
   stages.splice(at, 0, {
-    kind: 'register', register_key: 'procurement_optical_fiber', code: 'procurement_optical_fiber', name_en: 'Procurement - الألياف الضوئية scope', name_ar: 'المشتريات - نطاق الألياف الضوئية', approval_levels: 2,
+    kind: 'register', register_key: 'procurement_optical_fiber', code: 'procurement_optical_fiber', name_en: 'Procurement - Optical fiber scope', name_ar: 'المشتريات - نطاق الألياف الضوئية', approval_levels: 2,
     cells: [cell('procurement_optical_fiber', 1, ['1207']), cell('procurement_optical_fiber', 3, ['1203'])],
   });
   // migration 0050 (Q90): the Matrix row of the TE stream of Permits & HSE, right after Permits & HSE (which covers CW). L1 = TE engineers (1306), L2 = the TE Team Lead (1305).

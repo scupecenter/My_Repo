@@ -5,7 +5,7 @@ import { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
 import { startApp, superDb } from './helpers';
-import { Grid power, G, Team, approveAll, createRec, post, recPath } from './reg-helpers';
+import { GRID_POWER, G, Team, approveAll, createRec, post, recPath } from './reg-helpers';
 import { CellMap, day, downloadTemplate, fillTemplate, getBinary, load, tplTeam, uploadFile } from './tpl-helpers';
 import { actor, addAssignment, makeSite, plainAdmin } from './wf-helpers';
 import { partyWithContract } from './p4b-helpers';
@@ -53,7 +53,7 @@ const logRows = (reason: string): Promise<{ message: string; source: string; con
   q(db, `SELECT message, source, context, user_id FROM system_log WHERE source = 'template-check' AND context ->> 'reason' = $1 ORDER BY id DESC LIMIT 5`, [reason]);
 
 async function approved(t: Team, site: { id: string }, extra: Record<string, unknown> = {}): Promise<Record<string, any>> {
-  const c = await createRec(t, { ...Grid power, ...extra }, { site_id: site.id, external_party_id: gridPowerParty });
+  const c = await createRec(t, { ...GRID_POWER, ...extra }, { site_id: site.id, external_party_id: gridPowerParty });
   return approveAll(t, c.id, c.version);
 }
 

@@ -3,7 +3,7 @@ import { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { allLocked, open, q, taskId, taskRow } from './calc-helpers';
 import { startApp, superDb } from './helpers';
-import { G, Grid power, OPTICAL_FIBER_PR, PROC, Team, createRec, otherSite, patch, post, recPath, regCell, team, withHolders } from './reg-helpers';
+import { G, GRID_POWER, OPTICAL_FIBER_PR, PROC, Team, createRec, otherSite, patch, post, recPath, regCell, team, withHolders } from './reg-helpers';
 import { Actor, actor, plainAdmin, setCell } from './wf-helpers';
 import { partyWithContract } from './p4b-helpers';
 
@@ -32,7 +32,7 @@ afterAll(async () => {
 
 const R = 7;
 /** An Optical fiber execution record with no date (a survey / status only), so no ordering warning of 0042 shows. */
-const Optical fiber = { fiber_status: 'Exchange' };
+const OPTICAL_FIBER = { fiber_status: 'Exchange' };
 const codesOf = (body: { errors?: { code: string }[] }): string[] => (body.errors ?? []).map((e) => e.code).sort();
 // list_other (P5, 0057) flags free-text list values such as the order status; it is not a P4c warning
 const warnOf = (body: { warnings?: { code: string }[] }): string[] => (body.warnings ?? []).map((e) => e.code).filter((c) => c !== 'list_other' && c !== 'duplicate_number').sort();
@@ -101,7 +101,7 @@ describe('Q150: several Optical fiber purchase requests; C3 closes when every re
     expect((await audits('optical_fiber_c3_waiting', pr1.id)).length).toBe(1);
 
     // the Optical fiber record sees both: not linked explicitly, and only 1 of 2 approved by Optical fiber
-    const rec = await createRec(fiber, Optical fiber);
+    const rec = await createRec(fiber, OPTICAL_FIBER);
     expect(warnOf(rec)).toEqual(['optical_fiber_prs_incomplete', 'optical_fiber_prs_not_linked']);
     expect(rec.purchase_requests).toMatchObject({ linked_explicitly: false, complete: false, required: 2, approved_by_optical_fiber: 1 });
     expect(rec.purchase_requests.candidates.map((c: { pr_no: string }) => c.pr_no).sort()).toEqual(['HPR-A', 'HPR-B']);
@@ -154,7 +154,7 @@ describe('Q150: several Optical fiber purchase requests; C3 closes when every re
     await approveBy('procurement', stage, pr1.id, s1.version);
     expect((await taskRow(db, optical_fiber.site, 'C3')).state).toBe('open');
 
-    const rec = await createRec(fiber, Optical fiber);
+    const rec = await createRec(fiber, OPTICAL_FIBER);
     const path = recPath('optical_fiber', rec.id, '/purchase-requests');
     const cw = await createRec(proc, PROC);
     const bad = await fiber.entry.api.call('put', path, { procurement_entity_ids: [cw.entity_id] }, { 'If-Match': `"${rec.version}"` });
@@ -183,12 +183,12 @@ describe('Q150: several Optical fiber purchase requests; C3 closes when every re
 describe('Q148: execution needs the approved Optical fiber purchase request(s); an emergency exception needs the right, a reason and an audited approval', () => {
   it('lets a survey record through without a request, refuses an execution date, and accepts it once the request is approved', async () => {
     const { optical_fiber, fiber } = await opticalFiberTeam();
-    const survey = await createRec(fiber, Optical fiber);                                           // no execution date: warning only
+    const survey = await createRec(fiber, OPTICAL_FIBER);                                           // no execution date: warning only
     expect(warnOf(survey)).toEqual(['no_approved_optical_fiber_pr']);
     expect((await submit('optical_fiber', fiber.entry, survey.id, survey.version)).state).toBe('in_approval');
 
     const other = await otherSite(db, fiber);                                             // another site, same holders of the Optical fiber row
-    const exec = await fiber.entry.api.call('post', recPath('optical_fiber'), { site_id: other.site.id, data: { ...Optical fiber, installation_date: '2026-01-14' } });
+    const exec = await fiber.entry.api.call('post', recPath('optical_fiber'), { site_id: other.site.id, data: { ...OPTICAL_FIBER, installation_date: '2026-01-14' } });
     expect(exec.status).toBe(201);
     const refused = await post(fiber.entry.api, 'optical_fiber', exec.body.id, 'submit', exec.body.version);
     expect(refused.status).toBe(422);
@@ -205,7 +205,7 @@ describe('Q148: execution needs the approved Optical fiber purchase request(s); 
   it('refuses the final approval when a new required request appeared after the submit', async () => {
     const { optical_fiber, fiber } = await opticalFiberTeam();
     await pass('procurement', optical_fiber.entry, optical_fiber.approve, (await createRec(optical_fiber, OPTICAL_FIBER_PR)).id, 1);
-    const rec = await createRec(fiber, { ...Optical fiber, installation_date: '2026-01-14' });
+    const rec = await createRec(fiber, { ...OPTICAL_FIBER, installation_date: '2026-01-14' });
     const s = await submit('optical_fiber', fiber.entry, rec.id, rec.version);
     const more = await createRec(optical_fiber, { ...OPTICAL_FIBER_PR, pr_no: 'HPR-SUP', optical_fiber_approval_date: null });
     await submit('procurement', optical_fiber.entry, more.id, more.version);
@@ -218,16 +218,16 @@ describe('Q148: execution needs the approved Optical fiber purchase request(s); 
 
   it('accepts an emergency exception only from a holder of administer on Optical fiber, with a reason; the approval is audited and the reviewer is warned', async () => {
     const plain = await opticalFiberTeam();
-    const rec = await createRec(plain.fiber, { ...Optical fiber, installation_date: '2026-01-14', pr_exception: true });
+    const rec = await createRec(plain.fiber, { ...OPTICAL_FIBER, installation_date: '2026-01-14', pr_exception: true });
     const noReason = await post(plain.fiber.entry.api, 'optical_fiber', rec.id, 'submit', rec.version);
     expect(codesOf(noReason.body)).toEqual(['pr_exception_forbidden', 'required']);
     const withReason = await patch(plain.fiber.entry.api, 'optical_fiber', rec.id, rec.version, { data: { pr_exception_reason: 'Storm damage: the link must be restored today.' } });
     expect(codesOf((await post(plain.fiber.entry.api, 'optical_fiber', rec.id, 'submit', withReason.body.version)).body)).toEqual(['pr_exception_forbidden']);
-    const stray = await createRec(await otherSite(db, plain.fiber), { ...Optical fiber, pr_exception_reason: 'x' });
+    const stray = await createRec(await otherSite(db, plain.fiber), { ...OPTICAL_FIBER, pr_exception_reason: 'x' });
     expect(codesOf((await post(plain.fiber.entry.api, 'optical_fiber', stray.id, 'submit', stray.version)).body)).toEqual(['not_applicable']);
 
     const { fiber } = await opticalFiberTeam(['view', 'create', 'edit', 'administer']);
-    const ex = await createRec(fiber, { ...Optical fiber, installation_date: '2026-01-14', pr_exception: true, pr_exception_reason: 'Storm damage: the link must be restored today.' });
+    const ex = await createRec(fiber, { ...OPTICAL_FIBER, installation_date: '2026-01-14', pr_exception: true, pr_exception_reason: 'Storm damage: the link must be restored today.' });
     expect(warnOf(ex)).toEqual(['no_approved_optical_fiber_pr', 'pr_exception_used']);
     const done = await pass('optical_fiber', fiber.entry, fiber.approve, ex.id, ex.version);
     expect(done.state).toBe('approved');
@@ -241,7 +241,7 @@ describe('Q139: the legacy Optical fiber requests into Procurement drafts (one-t
   it('previews, refuses without a reason, a step-up or the right, creates the drafts once and links a duplicate', async () => {
     const { optical_fiber, fiber } = await opticalFiberTeam();
     const legacy = async (t: Team, no: string, date: string) => {
-      const r = await pass('optical_fiber', fiber.entry, fiber.approve, (await fiber.entry.api.call('post', recPath('optical_fiber'), { site_id: t.site.id, data: Optical fiber })).body.id, 1);
+      const r = await pass('optical_fiber', fiber.entry, fiber.approve, (await fiber.entry.api.call('post', recPath('optical_fiber'), { site_id: t.site.id, data: OPTICAL_FIBER })).body.id, 1);
       await db.query(`UPDATE register_records SET data = data || jsonb_build_object('request_no', $2::text, 'request_date', $3::text) WHERE id = $1`, [r.id, no, date]);
       await db.query(`UPDATE optical_fiber_records SET request_no = $2, request_date = $3::date WHERE id = $1`, [r.entity_id, no, date]);
       return r;
@@ -372,7 +372,7 @@ describe('Q151: configurable Grid power order warnings (off by default)', () => 
     expect(cur.body.chains[0]).toEqual(['request_date', 'survey_date', 'layout_received', 'layout_approved']);
     expect(cur.body.fields.map((f: { code: string }) => f.code)).toContain('power_on_date');
     const etag = cur.headers.etag as string;
-    const data = { ...Grid power, survey_date: '2026-01-04', layout_approved: '2026-01-03', installation_finish: '2026-01-20', power_on_date: '2026-01-25', billing_conversion_date: '2026-01-22' };
+    const data = { ...GRID_POWER, survey_date: '2026-01-04', layout_approved: '2026-01-03', installation_finish: '2026-01-20', power_on_date: '2026-01-25', billing_conversion_date: '2026-01-22' };
     let rec!: Record<string, any>;
     for (let i = 0; i < 6; i++) {
       await withHolders(db, g, async () => ({ status: 0 }));

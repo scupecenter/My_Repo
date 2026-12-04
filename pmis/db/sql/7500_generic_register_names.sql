@@ -100,6 +100,8 @@ BEGIN
         v := regexp_replace(v, 'RG-HLC', 'RG-OPTICAL-FIBER', 'g');
         v := regexp_replace(v, '(?<=_)GECOL|GECOL(?=_)', 'GRID_POWER', 'g');
         v := regexp_replace(v, '(?<=_)HLC|HLC(?=_)', 'OPTICAL_FIBER', 'g');
+        v := regexp_replace(v, '(?<=[:.])GECOL(?![A-Za-z0-9])', 'GRID_POWER', 'g');
+        v := regexp_replace(v, '(?<=[:.])HLC(?![A-Za-z0-9])', 'OPTICAL_FIBER', 'g');
         v := regexp_replace(v, '(?<=-)GECOL|GECOL(?=-)', 'GRID-POWER', 'g');
         v := regexp_replace(v, '(?<=-)HLC|HLC(?=-)', 'OPTICAL-FIBER', 'g');
         v := regexp_replace(v, '^GECOL$|(?<=[\''"])GECOL(?=[\''"])', 'GRID_POWER', 'g');
@@ -298,6 +300,14 @@ BEGIN
       EXECUTE format('UPDATE public.%I SET %I = (SELECT array_agg(pg_temp.gh_map(x, true) ORDER BY o) FROM unnest(%I) WITH ORDINALITY u(x, o)) WHERE %I::text ~* %L', r.t, r.col, r.col, r.col, pat);
     END IF;
   END LOOP;
+  -- the header texts of the issued template versions changed with the names: their stored checksum follows (the file upload recomputes it from the header row)
+  UPDATE public.template_versions v SET columns = (SELECT jsonb_agg(jsonb_set(x, '{header_checksum}', to_jsonb(public.tpl_header_checksum(x -> 'columns'))) ORDER BY o) FROM jsonb_array_elements(v.columns) WITH ORDINALITY u(x, o))
+    FROM public.template_definitions d WHERE d.id = v.template_def_id AND d.kind = 'master' AND jsonb_typeof(v.columns) = 'array' AND jsonb_array_length(v.columns) > 0;
+  UPDATE public.template_versions v SET header_checksum = public.tpl_master_checksum(v.columns), field_set_hash = public.tpl_master_hash(v.columns)
+    FROM public.template_definitions d WHERE d.id = v.template_def_id AND d.kind = 'master' AND jsonb_typeof(v.columns) = 'array' AND jsonb_array_length(v.columns) > 0;
+  UPDATE public.template_versions v SET header_checksum = public.tpl_header_checksum(v.columns)
+    FROM public.template_definitions d WHERE d.id = v.template_def_id AND d.kind <> 'master' AND v.header_checksum IS DISTINCT FROM public.tpl_header_checksum(v.columns) AND jsonb_typeof(v.columns) = 'array' AND jsonb_array_length(v.columns) > 0;
+
   FOR f IN SELECT * FROM jsonb_array_elements(trg) LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE TRIGGER %I', f->>'t', f->>'n');
   END LOOP;

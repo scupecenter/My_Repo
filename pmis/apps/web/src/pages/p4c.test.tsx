@@ -45,7 +45,7 @@ describe('Q150: the Optical fiber purchase requests of an Optical fiber record',
     const box = await screen.findByTestId('reg-optical-fiber-prs', {}, { timeout: 15000 });
     expect(within(box).getByTestId('reg-optical-fiber-prs-status')).toHaveAttribute('data-complete', 'true');
     expect(within(box).getByTestId('reg-optical-fiber-prs-status')).toHaveTextContent('2026-09-14');
-    expect(within(box).getByTestId('reg-optical-fiber-prs-mode')).toHaveTextContent(/every submitted Optical fiber request/);
+    expect(within(box).getByTestId('reg-optical-fiber-prs-mode')).toHaveTextContent(/every submitted OPTICAL_FIBER request/);
     expect(within(box).queryByTestId('reg-optical-fiber-prs-picker')).not.toBeInTheDocument();   // in review: nothing to name
   });
 

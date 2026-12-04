@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Api, sleep, startApp, superDb } from './helpers';
-import { G, Grid power, createRec, team } from './reg-helpers';
+import { G, GRID_POWER, createRec, team } from './reg-helpers';
 import { actor, makeSite, makeTask, plainAdmin, type Site } from './wf-helpers';
 import { MasterExportService } from '../src/exports/master-export.service';
 import { masterHeaderRows } from '../src/exports/master-layout';
@@ -238,14 +238,14 @@ describe('the background job and the workbook', () => {
 
   it('"export current view" of a register writes its sheet in the Master layout with the list filters, limited to the export regions', async () => {
     const t = await team(app, db, 'grid_power', 'grid_power', 7);
-    const rec = await createRec(t, { ...Grid power, contractor: `Synthetic Power ${TAG}` });
+    const rec = await createRec(t, { ...GRID_POWER, contractor: `Synthetic Power ${TAG}` });
     expect(rec.state).toBeDefined();
     const a = await actor(app, db, { regions: [7], grants: [...G('grid_power', 'view', 'export')] });
     const start = await a.api.call('post', '/exports/master', { view: { source: 'grid_power', filters: { site_id: t.site.id }, columns: ['site_code', 'pr_no', 'contractor', 'state'] } });
     expect(start.status).toBe(202);
     const e = await finished(a.api, start.body.id);
     expect(e).toMatchObject({ status: 'done', row_count: 1 });
-    const ws = (await fetchBook(a.api, start.body.id)).book!.getWorksheet('GRID_POWER')!;
+    const ws = (await fetchBook(a.api, start.body.id)).book!.getWorksheet('Grid power')!;
     expect(rowValues(ws, 1, 4)).toEqual(['Site ID', 'Grid power PR No.', 'Grid power Contractor', 'State']);
     expect(rowValues(ws, 3, 3)).toEqual([t.site.code, 'GP-1', `Synthetic Power ${TAG}`]);
     // a Tripoli-only exporter of Grid power sees nothing of Sebha
@@ -253,7 +253,7 @@ describe('the background job and the workbook', () => {
     const s2 = await tri.api.call('post', '/exports/master', { parts: ['grid_power'] });
     expect(s2.status).toBe(202);
     const e2 = await finished(tri.api, s2.body.id);
-    const ws2 = (await fetchBook(tri.api, s2.body.id)).book!.getWorksheet('GRID_POWER')!;
+    const ws2 = (await fetchBook(tri.api, s2.body.id)).book!.getWorksheet('Grid power')!;
     const codes: string[] = [];
     ws2.eachRow((row, n) => { if (n >= 3) codes.push(String(row.getCell(2).value)); });
     expect(codes).not.toContain(t.site.code);

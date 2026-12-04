@@ -176,7 +176,7 @@ SITES.forEach(recompute);
 const ISSUE_TXT = ["No team available", "Access refused by owner", "Grid power meter delayed", "Uplink site not On-Air", "Material shortage (cabinet)", "Layout returned with comments", "Permit renewal pending"];
 SITES.forEach(s => { if (R() < .28 && s.stage < 10) s.issues.push({ text: pick(ISSUE_TXT), owner: pick(["A&T Global", s.contractor, "GRID_POWER", "Aljeel"]), raised: addWd("2026-06-01", Math.floor(R() * 90)), status: R() < .8 ? "Open" : "In Progress" }); });
 /* Grid power register rows */
-const Grid power = SITES.filter(s => s.grid_power).map(s => {
+const GRID_POWER = SITES.filter(s => s.grid_power).map(s => {
   const t = s.tasks[STEPS.find(x => x.code === "C2").i];
   const pr = s.tasks[STEPS.find(x => x.code === "B2").i].act;
   return { site: s.id, contractor: s.gcon, pr, survey: pr ? addWd(pr, 3) : "", install: t.state === "done" ? addWd(t.act, -2) : "", powerOn: t.state === "done" ? t.act : "", follow: R() < .5 ? [{ at: "2026-10-12", by: "1206", text: "Called Grid power office · meter scheduled next week" }] : [] };

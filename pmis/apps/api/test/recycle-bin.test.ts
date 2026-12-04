@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
-import { Optical fiber, createRec, post, team } from './reg-helpers';
+import { OPTICAL_FIBER, createRec, post, team } from './reg-helpers';
 import { plainAdmin } from './wf-helpers';
 
 /** Contract 0.15.98 (migration 0250): the recycle bin lists voided register records and a System Admin restores one to a draft. */
@@ -25,7 +25,7 @@ const restore = (api: Awaited<ReturnType<typeof plainAdmin>>['api'], id: string,
 describe('recycle bin', () => {
   it('lists a voided record, refuses anyone but a System Admin and restores to a draft with audit and history', async () => {
     const t = await team(app, db, 'optical_fiber', 'optical_fiber', R);
-    const rec = await createRec(t, Optical fiber);
+    const rec = await createRec(t, OPTICAL_FIBER);
     const admin = await plainAdmin(app, db);
     const v = await post(admin.api, 'optical_fiber', rec.id, 'void', rec.version, { reason: 'wrong site' });
     expect(v.status).toBe(200);
@@ -52,10 +52,10 @@ describe('recycle bin', () => {
 
   it('blocks a restore when the site has another record, and after the retention', async () => {
     const t = await team(app, db, 'optical_fiber', 'optical_fiber', R);
-    const rec = await createRec(t, Optical fiber);
+    const rec = await createRec(t, OPTICAL_FIBER);
     const admin = await plainAdmin(app, db);
     const v = await post(admin.api, 'optical_fiber', rec.id, 'void', rec.version, { reason: 'wrong site' });
-    await createRec(t, Optical fiber);                                                                // the freed site slot is taken again
+    await createRec(t, OPTICAL_FIBER);                                                                // the freed site slot is taken again
     const item = (await admin.api.call('get', '/recycle-bin')).body.items.find((i: { id: string }) => i.id === rec.id);
     expect(['site_slot_taken', 'open_version_exists']).toContain(item.blocked);
     expect((await restore(admin.api, rec.id, v.body.version)).status).toBe(409);

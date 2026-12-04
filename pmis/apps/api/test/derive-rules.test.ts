@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
-import { Grid power, createRec, recPath, team } from './reg-helpers';
+import { GRID_POWER, createRec, recPath, team } from './reg-helpers';
 import { plainAdmin } from './wf-helpers';
 import { partyWithContract } from './p4b-helpers';
 
@@ -30,7 +30,7 @@ afterAll(async () => {
 describe('derive rules', () => {
   it('shows the configured value of another register without a right on that register, and follows the rules setting', async () => {
     const t = await team(app, db, 'grid_power', 'grid_power', 7);
-    const g = await createRec(t, Grid power);
+    const g = await createRec(t, GRID_POWER);
     const party = await partyWithContract(db, { name: 'Derive Co', type: 'cw_contractor' });
     await db.query(
       `INSERT INTO register_records (entity_id, version_no, register_key, site_id, region_id, state, is_current, data, approved_at, current_level, external_party_id)

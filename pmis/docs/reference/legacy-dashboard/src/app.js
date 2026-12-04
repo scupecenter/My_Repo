@@ -1205,8 +1205,8 @@ function tabQuality(el, sec) {
         { l: "DLP ended, FAC due", v: fdue.length, c: "var(--crit)", go: { list: "ids", title: "DLP ended · CW FAC not dated", ids: fdue.map(s => s.id) } }, { l: "CW FAC", v: fac.length, c: "var(--ok)" }], { max: Math.max(1, cwDone.length) })}
       <div class="note">First-time pass at PAC: <b>${P(pct(cwDone.length - snag.length, cwDone.length))}</b> of completed sites had no snag · ${fmt(snag.length)} with snags, ${fmt(snagC.length)} cleared.</div></div>
       ${qiPanel}
-      <div class="panel c6"><div class="ph"><h3>Grid power</h3><span class="sub">sites with Grid power in scope</span></div>${stackBar([{ l: "Done", v: gec.done, c: "var(--ok)" }, { l: "Pending", v: gec.pend, c: "var(--watch)" }])}</div>
-      <div class="panel c6"><div class="ph"><h3>Optical fiber</h3><span class="sub">sites with Optical fiber in scope</span></div>${stackBar([{ l: "Done", v: optical_fiber.done, c: "var(--ok)" }, { l: "Pending", v: optical_fiber.pend, c: "var(--watch)" }])}</div>`;
+      <div class="panel c6"><div class="ph"><h3>GRID_POWER</h3><span class="sub">sites with GRID_POWER in scope</span></div>${stackBar([{ l: "Done", v: gec.done, c: "var(--ok)" }, { l: "Pending", v: gec.pend, c: "var(--watch)" }])}</div>
+      <div class="panel c6"><div class="ph"><h3>OPTICAL_FIBER</h3><span class="sub">sites with OPTICAL_FIBER in scope</span></div>${stackBar([{ l: "Done", v: optical_fiber.done, c: "var(--ok)" }, { l: "Pending", v: optical_fiber.pend, c: "var(--watch)" }])}</div>`;
   } else {
     const live = rows.filter(s => msState(s, 5, Tn) === "done");
     const ssv = live.filter(s => txt(s.ssvRes)), ssvOk = ssv.filter(s => /pass/i.test(txt(s.ssvRes)));

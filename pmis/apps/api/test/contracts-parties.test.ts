@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { q } from './calc-helpers';
 import { startApp, superDb } from './helpers';
 import { addContract, partyWithContract, teamOf } from './p4b-helpers';
-import { G, Grid power, PROC, approveAll, createRec, patch, post, recPath, regCell, team } from './reg-helpers';
+import { G, GRID_POWER, PROC, approveAll, createRec, patch, post, recPath, regCell, team } from './reg-helpers';
 import type { Team } from './reg-helpers';
 import { actor, addAssignment, makeSite, plainAdmin } from './wf-helpers';
 import type { Actor } from './wf-helpers';
@@ -89,7 +89,7 @@ describe('Q143 and Q147: the specialization catalogue and the match table', () =
     expect(res.status).toBe(200);
     expect(res.body.can_edit).toBe(true);
     expect(res.body.groups).toEqual(['CW', 'TE']);
-    expect(res.body.catalogue.slice(0, 8).map((c: { label_en: string }) => c.label_en)).toEqual(['Tower RT', 'Tower GF', 'Adaption', 'TE', 'Dismantle', 'GRID_POWER', 'Fiber', 'Survey']);
+    expect(res.body.catalogue.slice(0, 8).map((c: { label_en: string }) => c.label_en)).toEqual(['Tower RT', 'Tower GF', 'Adaption', 'TE', 'Dismantle', 'Grid power', 'Fiber', 'Survey']);
     const row = (s: string) => res.body.scopes.find((x: { scope: string }) => x.scope === s);
     expect(row('CW')).toMatchObject({ allowed: [], allowed_groups: ['CW'] });
     expect(row('TE Installation')).toMatchObject({ allowed: ['TE'] });
@@ -205,7 +205,7 @@ describe('Q292: team_specializations is the single source; the list TeamSpeciali
       await admin.api.stepUp(admin.user.password);
       const before = (await listValues()).find((x) => x.code === 'Dismantle')!;
       const res = await putMatch(admin, m.version, { reason: 'Dismantle is CW only for now', ...bodyOf(m),
-        catalogue: [{ code: 'DISMANTLE', label_en: 'Dismantle works', groups: ['CW'] }, { code: 'GRID_POWER', label_en: 'GRID_POWER', group: 'TE' }] });
+        catalogue: [{ code: 'DISMANTLE', label_en: 'Dismantle works', groups: ['CW'] }, { code: 'GRID_POWER', label_en: 'Grid power', group: 'TE' }] });
       expect(res.status).toBe(200);
       const cat = (code: string) => res.body.catalogue.find((c: { code: string }) => c.code === code);
       expect(cat('DISMANTLE')).toMatchObject({ group: 'CW', groups: ['CW'], label_en: 'Dismantle works' });
@@ -557,15 +557,15 @@ describe('Q146: a Grid power record is approved only with its party, an active c
   }
 
   it('refuses the approval without a party, and with a party that has no contract for Grid power; accepts with one, found by its unique name', async () => {
-    const a = await toApproval(Grid power);
+    const a = await toApproval(GRID_POWER);
     expect(a.approve.status).toBe(422);
     expect(a.approve.body.errors[0]).toMatchObject({ path: '/external_party_id', code: 'grid_power_party_required' });
     expect((await q<{ state: string }>(db, 'SELECT state FROM register_records WHERE id = $1', [a.id]))[0]!.state).not.toBe('approved');
     const cwOnly = await partyWithContract(db, { type: 'grid_power', scopes: ['CW'] });
-    expect((await toApproval(Grid power, { external_party_id: cwOnly })).approve.body.errors[0]).toMatchObject({ code: 'no_active_contract' });
+    expect((await toApproval(GRID_POWER, { external_party_id: cwOnly })).approve.body.errors[0]).toMatchObject({ code: 'no_active_contract' });
     const name = `Grid power Unit ${Date.now()}`;
     const gp = await partyWithContract(db, { name, type: 'grid_power', scopes: ['GRID_POWER'] });
-    const ok = await toApproval({ ...Grid power, contractor: name });
+    const ok = await toApproval({ ...GRID_POWER, contractor: name });
     expect(ok.approve.status).toBe(200);
     expect(ok.approve.body.state).toBe('approved');
     expect((await q<{ p: string }>(db, 'SELECT external_party_id AS p FROM register_records WHERE id = $1', [ok.id]))[0]!.p).toBe(gp);   // linked by id from now on

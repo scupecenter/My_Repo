@@ -528,7 +528,7 @@ const DASH_CATALOGUE = {
     { code: 'warehouse_stock', label_en: 'Warehouse stock: received, issued, returned, on hand and available per item group', label_ar: 'مخزون المستودع: المستلم والمصروف والمرتجع والمتوفر لكل مجموعة أصناف' },
     { code: 'ops_scurve', label_en: 'Progress curve: planned vs actual, velocity and forecast', label_ar: 'منحنى التقدم: المخطط مقابل الفعلي والسرعة والتوقع' },
     { code: 'ops_permits_hse', label_en: 'Permits and HSE: status, validity, stop-work and PTW checks', label_ar: 'التصاريح والسلامة: الحالة والصلاحية وإيقاف العمل وفحوصات تصاريح العمل' },
-    { code: 'ops_grid_power_optical_fiber', label_en: 'Power and fiber readiness: الشبكة الكهربائية and الألياف الضوئية waiting sites by age', label_ar: 'جاهزية الكهرباء والألياف: مواقع الشبكة الكهربائية والألياف الضوئية المنتظرة حسب العمر' },
+    { code: 'ops_grid_power_optical_fiber', label_en: 'Power and fiber readiness: Grid power and Optical fiber waiting sites by age', label_ar: 'جاهزية الكهرباء والألياف: مواقع الشبكة الكهربائية والألياف الضوئية المنتظرة حسب العمر' },
     { code: 'ops_contractors', label_en: 'Contractor and supplier scorecard: levels, delay and quality', label_ar: 'بطاقة أداء المقاولين والموردين: المستويات والتأخير والجودة' },
     { code: 'ops_quality', label_en: 'Quality: open snags and NCR, closure age, first-time acceptance', label_ar: 'الجودة: الـSnag والـNCR المفتوحة وعمر الإغلاق والقبول من أول مرة' },
     { code: 'ops_approvals', label_en: 'Pending approvals: waiting review or approval, ages per role', label_ar: 'الموافقات المعلقة: بانتظار المراجعة أو الاعتماد، الأعمار حسب الدور' },

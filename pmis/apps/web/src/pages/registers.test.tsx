@@ -33,7 +33,7 @@ describe('Register list', () => {
     expect(screen.getByTestId(`reg-state-${recId(1)}`)).toHaveTextContent('Approved');
     expect(screen.getByTestId(`reg-state-${recId(2)}`)).toHaveTextContent('In review');
     expect(screen.getByTestId('register-tools')).toBeInTheDocument();
-    expect(screen.getByTestId('register-owner-note')).toHaveTextContent(/Optical fiber Fiber Team enters the Optical fiber purchase requests here/);
+    expect(screen.getByTestId('register-owner-note')).toHaveTextContent(/OPTICAL_FIBER Fiber Team enters the OPTICAL_FIBER purchase requests here/);
     expect(await screen.findByTestId('filter-add')).toBeInTheDocument(); // the unified filter replaced the separate selects
     expect(screen.queryByTestId('register-filter-state')).toBeNull();
   });
@@ -178,7 +178,7 @@ describe('Grid power and Optical fiber ownership (Q56, Q55)', () => {
     const u = userEvent.setup();
     expect(await screen.findByTestId('register-owner-note')).toHaveTextContent(/own purchase request/);
     await u.click(screen.getByTestId('register-new'));
-    await chooseSite(u, 'TR101'); // TR101 already has a Grid power row
+    await chooseSite(u, 'TR101'); // TR101 already has a GRID_POWER row
     await u.type(screen.getByTestId('reg-field-pr_no'), 'GPR-9');
     await u.type(screen.getByTestId('reg-field-survey_date'), '2026-10-01');
     await u.click(screen.getByTestId('reg-save'));
@@ -189,7 +189,7 @@ describe('Grid power and Optical fiber ownership (Q56, Q55)', () => {
     await signIn('pm');
     renderApp(<Routed />, at('optical_fiber'));
     const u = userEvent.setup();
-    expect(await screen.findByTestId('register-owner-note')).toHaveTextContent(/Optical fiber purchase request is entered in Procurement/);
+    expect(await screen.findByTestId('register-owner-note')).toHaveTextContent(/OPTICAL_FIBER purchase request is entered in Procurement/);
     await u.click(screen.getByTestId('register-new'));
     await chooseSite(u, 'WM103');
     expect(screen.queryByTestId('reg-field-request_no')).not.toBeInTheDocument();

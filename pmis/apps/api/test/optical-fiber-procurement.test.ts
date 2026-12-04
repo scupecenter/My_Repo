@@ -3,7 +3,7 @@ import { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { allLocked, open, q, taskId, taskRow } from './calc-helpers';
 import { startApp, superDb } from './helpers';
-import { G, Grid power, Optical fiber, OPTICAL_FIBER_PR, PROC, Team, createRec, patch, post, recPath, regCell, team } from './reg-helpers';
+import { G, GRID_POWER, OPTICAL_FIBER, OPTICAL_FIBER_PR, PROC, Team, createRec, patch, post, recPath, regCell, team } from './reg-helpers';
 import { Actor, actor, setCell } from './wf-helpers';
 import { partyWithContract } from './p4b-helpers';
 
@@ -239,14 +239,14 @@ describe('the Optical fiber register: execution only, linked to the Optical fibe
     expect(codesOf(forged.body)).toEqual(['field_read_only']);                                  // the link is filled by the database (Q45)
 
     // before the Optical fiber request is approved: no link, a warning for the reviewer
-    const rec = await createRec(fiber, { ...Optical fiber, installation_date: '2026-01-04', in_service_date: '2026-01-20' });
+    const rec = await createRec(fiber, { ...OPTICAL_FIBER, installation_date: '2026-01-04', in_service_date: '2026-01-20' });
     expect(rec.data.procurement_record_id).toBeUndefined();
     expect(warnOf(rec)).toEqual(['before_link_received', 'in_service_without_test', 'no_approved_optical_fiber_pr']);
     // the Optical fiber request is approved: the next save (and the submit) links it
     const pr = await pass('procurement', optical_fiber.entry, optical_fiber.approve, (await createRec(optical_fiber, OPTICAL_FIBER_PR)).id, 1);
     const linked = await patch(fiber.entry.api, 'optical_fiber', rec.id, rec.version, { data: { remark: 'after the PR' } });
     expect(linked.body.data).toMatchObject({ procurement_record_id: pr.id, pr_no: 'HPR-1', optical_fiber_approval_date: '2026-01-12' });
-    expect(warnOf(linked.body)).toEqual(['before_optical_fiber_approval', 'before_optical_fiber_approval', 'before_link_received', 'in_service_without_test']);
+    expect(warnOf(linked.body)).toEqual(['before_link_received', 'before_optical_fiber_approval', 'before_optical_fiber_approval', 'in_service_without_test']);
     expect((await fiber.entry.api.call('get', '/registers')).body.items.find((i: { register_key: string }) => i.register_key === 'optical_fiber')
       .fields.find((f: { code: string }) => f.code === 'pr_no').read_only).toBe(true);
 
@@ -270,7 +270,7 @@ describe('the Optical fiber register: execution only, linked to the Optical fibe
     const stage = await withTasks(optical_fiber, ['C3', 'C4'], ['C3'], ['procurement', 'optical_fiber']);
     // C4 is locked while C3 is open: an in-service record is refused, the draft is kept. Since 0063 (Q148) the execution dates are refused first, because the
     // Optical fiber request of the site is not approved yet (C3 open).
-    const early = await createRec(fiber, { ...Optical fiber, installation_date: '2026-01-14', tx_link_tested_date: '2026-01-15', in_service_date: '2026-01-16' });
+    const early = await createRec(fiber, { ...OPTICAL_FIBER, installation_date: '2026-01-14', tx_link_tested_date: '2026-01-15', in_service_date: '2026-01-16' });
     const refused = await post(fiber.entry.api, 'optical_fiber', early.id, 'submit', early.version);
     expect(refused.status).toBe(422);
     expect(codesOf(refused.body)).toEqual(['no_approved_optical_fiber_pr']);
@@ -300,7 +300,7 @@ describe('the Optical fiber register: execution only, linked to the Optical fibe
 
   it('keeps the Optical fiber request data entered before 0042 readable, carries it into new versions and counts it as a request until Procurement has one', async () => {
     const { optical_fiber, fiber } = await opticalFiberTeam();
-    const rec = await pass('optical_fiber', fiber.entry, fiber.approve, (await createRec(fiber, Optical fiber)).id, 1);
+    const rec = await pass('optical_fiber', fiber.entry, fiber.approve, (await createRec(fiber, OPTICAL_FIBER)).id, 1);
     // what a record of before the migration holds (written as the migration role)
     await db.query(`UPDATE register_records SET data = data || '{"request_no": "HR-OLD", "request_date": "2025-12-20"}'::jsonb WHERE id = $1`, [rec.id]);
     await db.query(`UPDATE optical_fiber_records SET request_no = 'HR-OLD', request_date = DATE '2025-12-20' WHERE id = $1`, [rec.entity_id]);
@@ -326,7 +326,7 @@ describe('Q91: an approved Grid power request closes C1 with the request date', 
     const g = await team(app, db, 'grid_power', 'grid_power', R);
     const stage = await withTasks(g, ['C1', 'C2'], ['C1']);
     // 0061 (Q146): approved with its Grid power party and an active contract for Grid power
-    const rec = await createRec(g, { ...Grid power, installation_finish: '2026-01-20', power_on_date: '2026-01-25' }, { external_party_id: await partyWithContract(db, { type: 'grid_power', scopes: ['GRID_POWER'] }) });
+    const rec = await createRec(g, { ...GRID_POWER, installation_finish: '2026-01-20', power_on_date: '2026-01-25' }, { external_party_id: await partyWithContract(db, { type: 'grid_power', scopes: ['GRID_POWER'] }) });
     let res = (await post(g.entry.api, 'grid_power', rec.id, 'submit', rec.version)).body;
     expect(res.task.task_code).toBe('C1');
     await stage.api.stepUp(stage.user.password);
@@ -343,7 +343,7 @@ describe('Q91: an approved Grid power request closes C1 with the request date', 
     const stage = await withTasks(g, ['C1'], ['C1']);
     const other = await actor(app, db, { level: 'approve', grants: G('grid_power', 'view', 'approve'), regions: [R], modules: null });
     await setCell(db, 'C2', R, 'approve', { user: [other.user.id] });
-    const rec = await createRec(g, { ...Grid power, power_on_date: '2026-01-25' }, { external_party_id: await partyWithContract(db, { type: 'grid_power', scopes: ['GRID_POWER'] }) });   // 0061 (Q146)
+    const rec = await createRec(g, { ...GRID_POWER, power_on_date: '2026-01-25' }, { external_party_id: await partyWithContract(db, { type: 'grid_power', scopes: ['GRID_POWER'] }) });   // 0061 (Q146)
     const sub = (await post(g.entry.api, 'grid_power', rec.id, 'submit', rec.version)).body;
     await stage.api.stepUp(stage.user.password);
     expect((await post(stage.api, 'grid_power', rec.id, 'approve', sub.version)).body.state).toBe('approved');
@@ -354,7 +354,7 @@ describe('Q91: an approved Grid power request closes C1 with the request date', 
 
     const locked = await team(app, db, 'grid_power', 'grid_power', R);
     await allLocked(db, locked.site);
-    const r2 = await createRec(locked, Grid power);
+    const r2 = await createRec(locked, GRID_POWER);
     const s2 = await post(locked.entry.api, 'grid_power', r2.id, 'submit', r2.version);
     expect(s2.status).toBe(409);
     expect(s2.body.detail).toContain('C1');

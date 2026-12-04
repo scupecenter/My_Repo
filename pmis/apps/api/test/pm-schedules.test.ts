@@ -2,7 +2,7 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Client as PgClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startApp, superDb } from "./helpers";
-import { Grid power, team, type Team } from "./reg-helpers";
+import { GRID_POWER, team, type Team } from "./reg-helpers";
 import { plainAdmin } from "./wf-helpers";
 
 /**
@@ -38,7 +38,7 @@ describe("pm schedules (contract 0.15.161)", () => {
       name_ar: "فحص شهري",
       register_key: "grid_power",
       site_id: g.site.id,
-      data: Grid power,
+      data: GRID_POWER,
       every: 1,
       unit: "month",
       next_due: "2026-01-01",

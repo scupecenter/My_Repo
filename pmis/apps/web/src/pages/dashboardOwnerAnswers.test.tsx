@@ -64,7 +64,7 @@ describe('Dashboard follow-up of the owner answers (Q118 to Q127)', () => {
   it('Q122: the delay attribution names the party of a period and the suspension days left out', async () => {
     await signIn('pm');
     page();
-    expect(await screen.findByTestId('dash-delay-chart')).toHaveAccessibleName(/Grid power 30/);
+    expect(await screen.findByTestId('dash-delay-chart')).toHaveAccessibleName(/GRID_POWER 30/);
     expect(screen.getByTestId('dash-delay-suspended')).toHaveTextContent('12 working days left out for suspension');
     expect(screen.getByTestId('dash-delay-draft')).toHaveTextContent('Draft');
   });

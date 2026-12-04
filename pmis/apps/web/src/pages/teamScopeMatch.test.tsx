@@ -31,7 +31,7 @@ describe('team / scope match (Q97, Q143, Q144)', () => {
     expect(cell('TE Installation', 'TE').checked).toBe(true);
     expect(cell('TE Installation', 'ADAPTION').checked).toBe(false);
     expect((screen.getByTestId('tsm-exempt-OPTICAL-FIBER') as HTMLInputElement).checked).toBe(true);
-    expect(cell('OPTICAL_FIBER', 'FIBER').checked).toBe(true);                // Q144: a named Optical fiber team is a Fiber team
+    expect(cell('OPTICAL_FIBER', 'FIBER').checked).toBe(true);                // Q144: a named OPTICAL_FIBER team is a Fiber team
     expect(cell('STA', 'SURVEY').checked).toBe(false);
     expect(screen.queryByTestId('tsm-readonly')).toBeNull();
     expect(screen.getByTestId('tsm-save')).toBeDisabled();       // nothing changed yet

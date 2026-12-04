@@ -169,7 +169,7 @@ describe('TPL-MASTER upload', () => {
     // the rows say where they came from (sheet and file row), the comparison report of the parallel run
     expect(await screen.findByTestId('batch-row-2-B4')).toHaveAttribute('data-source', 'Master!2');
     // the sibling opens its own review: a register batch
-    const link = within(group).getByText(/Grid power/);
+    const link = within(group).getByText(/GRID_POWER/);
     await u.click(link);
     await waitFor(() => expect(screen.getByTestId('page-register-batch')).toHaveAttribute('data-status'));
     const first = (await api.get<{ items: ImportBatch[] }>('/import-batches', { query: { status: 'validated' } })).items.filter((b) => b.group_id);

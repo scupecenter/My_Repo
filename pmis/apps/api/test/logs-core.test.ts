@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Api, PASSWORD, adminApi, grantProfile, loggedIn, makeAdmin, makeUser, startApp } from './helpers';
-import { Grid power, createRec, patch, team } from './reg-helpers';
+import { GRID_POWER, createRec, patch, team } from './reg-helpers';
 import { monthInZone } from './report-month';
 import { LogsService } from '../src/logs/logs.service';
 import { JobRunsService } from '../src/logs/job-runs.service';
@@ -86,7 +86,7 @@ describe('request context reaches the database', () => {
 describe('field-level change log', () => {
   it('writes one row per changed field of a register record edit, with labels, and serves the field history by the logical record', async () => {
     const t = await team(app, db, 'grid_power', 'grid_power', 3);
-    const rec = await createRec(t, { ...Grid power, pr_no: `GP-${uid()}` });
+    const rec = await createRec(t, { ...GRID_POWER, pr_no: `GP-${uid()}` });
     const res = await patch(t.entry.api, 'grid_power', rec.id, rec.version, { data: { pr_no: 'GP-CHANGED' } });
     expect(res.status).toBe(200);
     const logical = (await db.query('SELECT entity_id::text AS e FROM register_records WHERE id = $1', [rec.id])).rows[0].e as string;
@@ -421,7 +421,7 @@ describe('Audit Log readers (B4)', () => {
     const r = await lapi.call('get', '/audit-log?action=scope_probe&limit=200');
     expect(r.status).toBe(200);
     const mine = r.body.items.map((x: { entity_id: string }) => x.entity_id).filter((e: string) => e.startsWith(tag));
-    expect(mine).toEqual([`${tag}-grid-power-1`]);
+    expect(mine).toEqual([`${tag}-grid_power-1`]);
     expect(r.body.items.every((x: { module_key: string; region_id: number }) => x.module_key === 'grid_power' && x.region_id === 1)).toBe(true);
     const f = await lapi.call('get', '/audit-log/field-changes?field=probe&limit=200');
     expect(f.status).toBe(200);
@@ -521,7 +521,7 @@ describe('pmis_app writes no log', () => {
 describe('performance of the field-change trigger', () => {
   it('keeps 1000 register saves under budget', async () => {
     const t = await team(app, db, 'grid_power', 'grid_power', 4);
-    const rec = await createRec(t, { ...Grid power, pr_no: `GP-${uid()}` });
+    const rec = await createRec(t, { ...GRID_POWER, pr_no: `GP-${uid()}` });
     let version = rec.version as number;
     const save = async (n: number): Promise<number> => {
       const t0 = performance.now();

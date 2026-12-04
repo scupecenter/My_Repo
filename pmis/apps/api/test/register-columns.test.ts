@@ -188,7 +188,7 @@ describe('a list column', () => {
     expect(await field('l_existing')).toMatchObject({ type: 'list', list_catalogue: cat[0]!.code });
   });
   it('creates a new catalogue with its values in the same step, single and multi', async () => {
-    const r = await add({ code: 'l_new', label_en: 'Priority', field_type: 'list', new_list: { name_en: 'الشبكة الكهربائية priority', name_ar: 'أولوية', values: [{ label_en: 'High', label_ar: 'عالية' }, { label_en: 'Low' }] } });
+    const r = await add({ code: 'l_new', label_en: 'Priority', field_type: 'list', new_list: { name_en: 'Grid power priority', name_ar: 'أولوية', values: [{ label_en: 'High', label_ar: 'عالية' }, { label_en: 'Low' }] } });
     expect(r.status, JSON.stringify(r.body)).toBe(201);
     const f = await field('l_new');
     expect(f).toMatchObject({ type: 'list', list_catalogue_name: 'Grid power priority' });
@@ -268,9 +268,9 @@ describe('sections', () => {
 
 describe('the register name', () => {
   it('renames the register in English and Arabic; the template follows', async () => {
-    const r = await admin.api.call('patch', '/registers/grid_power', { reason: REASON, name_en: 'الشبكة الكهربائية supply', name_ar: 'كهرباء الشبكة الكهربائية' });
+    const r = await admin.api.call('patch', '/registers/grid_power', { reason: REASON, name_en: 'Grid power supply', name_ar: 'كهرباء الشبكة الكهربائية' });
     expect(r.status, JSON.stringify(r.body)).toBe(200);
-    expect((await screen()).register).toMatchObject({ name_en: 'الشبكة الكهربائية supply', name_ar: 'كهرباء الشبكة الكهربائية' });
+    expect((await screen()).register).toMatchObject({ name_en: 'Grid power supply', name_ar: 'كهرباء الشبكة الكهربائية' });
     const list = (await admin.api.call('get', '/registers')).body.items as { key?: string; register_key?: string; name_en?: string; name?: string }[];
     expect(JSON.stringify(list)).toContain('Grid power supply');
   });

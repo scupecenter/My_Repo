@@ -122,7 +122,7 @@ export function buildDashboard(q: URLSearchParams, scope: number[] | null = null
     ],
     by_reason: [
       { code: 'Uplink Site Not Ready', label_en: 'Uplink Site Not Ready', label_ar: 'موقع الـ Uplink غير جاهز', count: sc(6, f), sites: sc(5, f) },
-      { code: 'Waiting الشبكة الكهربائية', label_en: 'Waiting for الشبكة الكهربائية (power)', label_ar: 'بانتظار الشبكة الكهربائية (الكهرباء)', count: sc(4, f), sites: sc(4, f) },
+      { code: 'Waiting Grid power', label_en: 'Waiting for Grid power (power)', label_ar: 'بانتظار الشبكة الكهربائية (الكهرباء)', count: sc(4, f), sites: sc(4, f) },
       { code: 'Material Not Delivered', label_en: 'Material or equipment not delivered', label_ar: 'مواد أو معدات لم تصل', count: sc(3, f), sites: sc(3, f) },
     ],
     age_buckets: [{ key: '0_7' as const, count: 8 }, { key: '8_15' as const, count: 6 }, { key: '16_30' as const, count: 6 }, { key: 'over_30' as const, count: 3 }],

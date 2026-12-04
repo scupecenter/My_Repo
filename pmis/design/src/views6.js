@@ -218,10 +218,10 @@ const RGD={procurement:[],risks:[]};
  for(let k=0;k<14;k++){const s=ss[(k*3)%ss.length];RGD.procurement.push({id:'PRC-'+String(k+1).padStart(4,'0'),type:['PR','PO','WO'][k%3],site:s.id,party:s.contractor,desc:['Cable tray set','Grounding kit','Tower painting','Anchor bolts','Civil works package'][k%5],value:String(4000+k*1350),date:addDays(TODAY,-40+k*2),ref:k%3?'PO-26-'+(400+k):'',wf:{state:st[k],hist:[],notes:[],by:'1103'}})}
  const rk=[['Permit delay at airport-adjacent sites','Permits',4,4],['Power-On delay (Grid power)','Schedule',4,3],['Cable theft at Sebha sites','Supply',3,4],['Contractor capacity in Zawia','Schedule',3,3],['Tower painting quality','Quality',2,3],['Lifting incidents','Safety',2,5],['Currency rate on imported items','Cost',3,3],['Access road flooding','Schedule',2,2]];
  rk.forEach((r,k)=>RGD.risks.push({id:'RSK-'+String(k+1).padStart(4,'0'),title:r[0],site:'',cat:r[1],prob:String(r[2]),imp:String(r[3]),owner:['1102','1203','1305','1204'][k%4],mit:'Weekly follow-up with the owner',due:addDays(TODAY,7+k*5),wf:{state:['done','open','review','approve','done','done','open','done'][k],hist:[],notes:[],by:'1103'}}));
- Grid power.forEach((g,k)=>{g.wf={state:k%11===3?'open':k%13===5?'review':k%17===7?'approve':'done',hist:[],notes:[],by:'1103'}})})();
-const rgRecs=k=>k==='grid_power'?Grid power.filter(g=>mySites().some(s=>s.id===g.site)):RGD[k].filter(r=>!r.site||mySites().some(s=>s.id===r.site));
+ GRID_POWER.forEach((g,k)=>{g.wf={state:k%11===3?'open':k%13===5?'review':k%17===7?'approve':'done',hist:[],notes:[],by:'1103'}})})();
+const rgRecs=k=>k==='grid_power'?GRID_POWER.filter(g=>mySites().some(s=>s.id===g.site)):RGD[k].filter(r=>!r.site||mySites().some(s=>s.id===r.site));
 const rgId=(k,r)=>k==='grid_power'?'GEC-'+r.site:r.id;
-const rgFind=(k,id)=>(k==='grid_power'?Grid power:RGD[k]||[]).find(r=>rgId(k,r)===id);
+const rgFind=(k,id)=>(k==='grid_power'?GRID_POWER:RGD[k]||[]).find(r=>rgId(k,r)===id);
 const rgHold=(k,lv)=>expand(MX[RG[k].idx][lv],null);
 const rgMine=(k,lv)=>{const u=me();return !!u&&rgHold(k,lv).some(h=>h.id===u.id)&&permOK(u,lv)};
 const rgLv=k=>lvlsOf(RG[k].idx);

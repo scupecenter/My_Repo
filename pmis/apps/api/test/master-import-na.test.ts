@@ -5,7 +5,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
 import { Api, startApp, superDbMina } from './helpers';
-import { Grid power, PROC, createRec, post, regCell, team as regTeam } from './reg-helpers';
+import { GRID_POWER, PROC, createRec, post, regCell, team as regTeam } from './reg-helpers';
 import { day, downloadTemplate, fillTemplate, uploadFile } from './tpl-helpers';
 import { SITE_ENTRY_GRANTS } from './tpl-stream-helpers';
 import { Actor, Site, actor, addAssignment, makeSite, makeTask, plainAdmin, setCell } from './wf-helpers';
@@ -313,13 +313,13 @@ describe('0144: the register sheets of the Master import', () => {
     await db.query(`UPDATE sites SET scope_grid_power = 'na', scope_optical_fiber = 'na' WHERE id = $1`, [g2.id]);
 
     const out = await applyFile(admin, await masterFile([{ A: 1, B: g1.code }], [
-      { name: 'GRID_POWER', headers: ['#', 'Site ID', 'Grid power PR No.', 'Survey Date'], rows: [[1, g1.code, null, null], [2, g2.code, null, 'N/A']] },
-      { name: 'OPTICAL_FIBER', headers: ['#', 'Site ID', 'Request Date'], rows: [[1, g1.code, null], [2, g2.code, 'Pending']] },
+      { name: 'Grid power', headers: ['#', 'Site ID', 'Grid power PR No.', 'Survey Date'], rows: [[1, g1.code, null, null], [2, g2.code, null, 'N/A']] },
+      { name: 'Optical fiber', headers: ['#', 'Site ID', 'Request Date'], rows: [[1, g1.code, null], [2, g2.code, 'Pending']] },
       { name: 'PR-PO', headers: ['#', 'Site ID', 'Scope', 'PR No.', 'PR Date', 'PO / WO No.', 'PO / WO Date', 'Order Status', 'Remark'], rows: [
         [1, p1.code, 'CW', 'PR-71', day('2026-01-05'), null, null, null, null],                         // no PO: Active
         [2, p1.code, 'Tower Erection', 'PR-72', day('2026-01-05'), 'PO-72', day('2026-01-20'), 'Pending', null],   // PO issued, not delivered: Active
-        [3, g1.code, 'GRID_POWER', 'GP-11', day('2026-01-07'), 'PO-G1', null, null, 'merged'],               // into the Grid power placeholder of g1
-        [4, g3.code, 'GRID_POWER', 'GP-33', day('2026-01-08'), null, null, null, null],                      // a Grid power row of its own
+        [3, g1.code, 'GRID_POWER', 'GP-11', day('2026-01-07'), 'PO-G1', null, null, 'merged'],               // into the GRID_POWER placeholder of g1
+        [4, g3.code, 'GRID_POWER', 'GP-33', day('2026-01-08'), null, null, null, null],                      // a GRID_POWER row of its own
       ] },
       { name: 'Acquisition', headers: ['#', 'Site ID', 'Candidate', 'Selected', 'Contract Sign-off Date', 'Title Verified'], rows: [
         [1, a1.code, 'A', 'No', day('2026-02-01'), 'N/A'],
@@ -385,7 +385,7 @@ describe('0144: the register sheets of the Master import', () => {
     const sub = await post(g.entry.api, 'grid_power', blank.id, 'submit', blank.version);
     expect(sub.status).toBe(422);
     expect(JSON.stringify(sub.body)).toContain('required');
-    expect(Grid power.pr_no).toBeTruthy();
+    expect(GRID_POWER.pr_no).toBeTruthy();
     const p = await regTeam(app, db, 'procurement', 'procurement', R);
     const res = await p.entry.api.call('post', '/registers/procurement/records', { site_id: p.site.id, data: { ...PROC, scope: 'GRID_POWER' } });
     expect(res.status).toBe(422);

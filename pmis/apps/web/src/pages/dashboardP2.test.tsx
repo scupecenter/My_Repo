@@ -84,7 +84,7 @@ describe('Dashboard P2 (owner answers of 2026-11-04)', () => {
     await signIn('pm');
     page();
     const chart = await screen.findByTestId('dash-delay-chart');
-    expect(chart).toHaveAccessibleName(/Grid power 30/);
+    expect(chart).toHaveAccessibleName(/GRID_POWER 30/);
     expect(chart).toHaveAccessibleName(/Unattributed \(suggested: A&T Global\) 190/);
     expect(chart).toHaveAccessibleName(/Unattributed \(suggested: CW contractor\) 98/);
     expect(screen.getByTestId('dash-delay-total')).toHaveTextContent('412 overdue working days in total: 7.28% attributed by approved periods, 92.72% unattributed.');

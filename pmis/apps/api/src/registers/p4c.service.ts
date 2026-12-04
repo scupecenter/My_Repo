@@ -31,7 +31,7 @@ export class P4cService {
   async setOpticalFiberPurchaseRequests(auth: AuthContext, id: string, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
     const version = parseIfMatch(ifMatch);
     const body = parse(linksSchema, raw);
-    await this.registers.get(auth, 'optical_fiber', id);   // 404 unless the caller may see the record in the Optical fiber module
+    await this.registers.get(auth, 'optical_fiber', id);   // 404 unless the caller may see the record in the OPTICAL_FIBER module
     await this.registers.call<unknown>(auth, Prisma.sql`SELECT optical_fiber_set_pr_links(${id}::uuid, ${version}::int, ${body.procurement_entity_ids}::uuid[]) AS r`);
     return this.registers.get(auth, 'optical_fiber', id);
   }
