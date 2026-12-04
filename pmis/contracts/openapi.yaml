@@ -27147,6 +27147,7 @@ components:
         - archive_required
         - archive_expired
         - cooloff_active
+        - duplicate_active_site
         - storage_not_supported
         - quarantine_unavailable
         - maintenance
