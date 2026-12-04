@@ -66,6 +66,17 @@ export class WarehouseController {
     return r;
   }
 
+  // Contract 0.15.1541: suppliers of an item (a preferred one and a list).
+  @Get("items/:itemId/suppliers")
+  itemSuppliers(@Param("itemId") itemId: string) {
+    return this.cfg.listItemSuppliers(itemId);
+  }
+
+  @Put("items/:itemId/suppliers/:partyId")
+  putItemSupplier(@Param("itemId") itemId: string, @Param("partyId") partyId: string, @Body() body: unknown) {
+    return this.cfg.putItemSupplier(itemId, partyId, body);
+  }
+
   // Contract 0.15.342: reorder limits and supplier returns (RMA).
   @Get("reorder-limits")
   reorderLimits(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
