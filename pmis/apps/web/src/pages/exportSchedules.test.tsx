@@ -20,7 +20,8 @@ describe('Settings, Scheduled export', () => {
     expect(screen.getByTestId(`es-due-${id}`)).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('es-new'));
     fireEvent.change(screen.getByTestId('es-name'), { target: { value: 'Monthly full' } });
-    fireEvent.change(screen.getByTestId('es-cadence'), { target: { value: 'monthly' } });
+    fireEvent.click(screen.getByTestId('es-cadence'));
+    fireEvent.click(await screen.findByTestId('es-cadence-opt-monthly'));
     fireEvent.click(screen.getByTestId('es-save'));
     expect(await screen.findByText('Monthly full')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId(`es-delete-${id}`));
