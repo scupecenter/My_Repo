@@ -84,3 +84,48 @@ describe('field list follow (4874)', () => {
     await db.query('ROLLBACK');
   });
 });
+
+describe('field lists in the one store (4880)', () => {
+  it('fold is gated, serves every reader by name, writes through the view, and unfolds exactly; the drop is gated and final', async () => {
+    const { makeAdmin } = await import('./helpers');
+    const admin = (await makeAdmin(db)).id;
+    await db.query('BEGIN');
+    try {
+      const fid = (await db.query(`INSERT INTO field_definitions (entity_type, code, label_en, data_type) VALUES ('site', 'u27_fold', 'U27 fold', 'list') RETURNING id`)).rows[0].id as string;
+      await db.query(`INSERT INTO field_list_values (field_id, code, label_en, sort_order) VALUES ($1, 'a', 'A', 1), ($1, 'b', 'B', 2)`, [fid]);
+      await db.query('SET LOCAL ROLE pmis_app');
+      await db.query(`SELECT set_config('app.user_id', $1, true)`, [admin]);
+      // gated: no copy yet, parity is not empty
+      await expect(db.query(`SAVEPOINT s1`).then(() => db.query(`SELECT field_lists_fold('test')`))).rejects.toBeTruthy();
+      await db.query(`ROLLBACK TO SAVEPOINT s1`);
+      await db.query(`SELECT field_lists_copy()`);
+      const total = await n(`SELECT count(*) AS n FROM field_list_values`);
+      const state = (await db.query(`SELECT field_lists_fold('test fold') AS s`)).rows[0].s;
+      expect(state.folded).toBe(true);
+      expect(await n(`SELECT count(*) AS n FROM field_list_values`)).toBe(total);
+      expect(await n(`SELECT count(*) AS n FROM field_lists_all WHERE source = 'field_list_values'`)).toBe(total);
+      // writes by name, as the API and admin_save_field do
+      await db.query(`INSERT INTO field_list_values (field_id, code, label_en, sort_order) VALUES ($1, 'c', 'C', 3)`, [fid]);
+      await db.query(`UPDATE field_list_values SET is_active = false, label_en = 'A2' WHERE field_id = $1 AND code = 'a'`, [fid]);
+      await expect(db.query(`SAVEPOINT s2`).then(() => db.query(`UPDATE field_list_values SET code = 'zz' WHERE field_id = $1 AND code = 'b'`, [fid]))).rejects.toBeTruthy();
+      await db.query(`ROLLBACK TO SAVEPOINT s2`);
+      expect(await n(`SELECT count(*) AS n FROM field_list_values`)).toBe(total + 1);
+      expect(await n(`SELECT count(*) AS n FROM list_values WHERE catalogue_code = 'FL' || replace('${fid}', '-', '') AND code = 'c'`)).toBe(1);
+      await expect(db.query(`SAVEPOINT s3`).then(() => db.query(`SELECT field_lists_uncopy()`))).rejects.toBeTruthy();
+      await db.query(`ROLLBACK TO SAVEPOINT s3`);
+      // exact undo
+      const back = (await db.query(`SELECT field_lists_unfold('test unfold') AS s`)).rows[0].s;
+      expect(back.folded).toBe(false);
+      expect(await n(`SELECT count(*) AS n FROM field_list_values WHERE field_id = '${fid}' AND code = 'c'`)).toBe(1);
+      expect(await n(`SELECT count(*) AS n FROM field_list_values WHERE field_id = '${fid}' AND code = 'a' AND NOT is_active AND label_en = 'A2'`)).toBe(1);
+      // the drop is final
+      await db.query(`SELECT field_lists_fold('again')`);
+      const gone = (await db.query(`SELECT field_lists_drop_retired('drop test') AS s`)).rows[0].s;
+      expect(gone.retired_table).toBe(false);
+      await expect(db.query(`SAVEPOINT s4`).then(() => db.query(`SELECT field_lists_unfold('no')`))).rejects.toBeTruthy();
+      await db.query(`ROLLBACK TO SAVEPOINT s4`);
+    } finally {
+      await db.query('ROLLBACK');
+    }
+  });
+});
