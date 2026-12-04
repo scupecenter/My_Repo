@@ -6424,6 +6424,7 @@
     "review_forbidden": "The review queue is for the people who manage the import mapping.",
     "review_kind": "Kind",
     "review_names": "Names, one per line",
+    "source_learned": "Learned",
     "review_stage": "Add to the queue",
     "review_staged": "{{staged}} added, {{known}} already known, {{waiting}} already waiting.",
     "review_done": "{{accepted}} accepted, {{rejected}} rejected, {{conflicts}} in conflict, {{failed}} not decided.",

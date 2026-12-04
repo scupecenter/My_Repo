@@ -4,6 +4,7 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.4158 (2026-12-04): data intake DI-4, learned mappings (restore #952; migration 4158, mirror `db/sql/4158_learned_mappings.sql`; builds on 1629). Additive. A name accepted in the review queue is kept as an entity alias with `source` `learned`, so the next file that writes it is known at once; `ImportAlias` gains the optional `source` (`manual` or `learned`). No permission change.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
@@ -30831,6 +30832,7 @@ components:
         status: { type: string, enum: [mapped, ambiguous, unmapped] }
         is_active: { type: boolean }
         note: { type: [string, 'null'] }
+        source: { type: string, enum: [manual, learned], description: '0.15.4158. learned: made by accepting the name in the review queue (DI-4).' }
         updated_at: { type: string, format: date-time }
     ImportAliasInput:
       type: object
