@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Switch } from '@/components/ui/Switch';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { DASH_NUMBER_FORMAT_SEED, type UiDashNumberFormat } from '@/api/dashNumberFormat';
@@ -28,14 +29,8 @@ export function DashNumberFormatSettings() {
   return (
     <section className="card space-y-3 p-4" data-testid="page-dnf">
       <div><h2 className="font-bold">{t('dnf.title')}</h2><p className="text-sm text-mute">{t('dnf.note')}</p></div>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" disabled={!can} data-testid="dnf-grouping" checked={v.grouping} onChange={(e) => setF({ ...v, grouping: e.target.checked })} />
-        {t('dnf.grouping')}
-      </label>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" disabled={!can} data-testid="dnf-arabic-digits" checked={v.arabic_digits} onChange={(e) => setF({ ...v, arabic_digits: e.target.checked })} />
-        {t('dnf.arabic_digits')}
-      </label>
+      <div className="flex items-center gap-2 text-sm"><Switch disabled={!can} data-testid="dnf-grouping" checked={v.grouping} onChange={(e) => setF({ ...v, grouping: e.target.checked })} label={t('dnf.grouping')} /></div>
+      <div className="flex items-center gap-2 text-sm"><Switch disabled={!can} data-testid="dnf-arabic-digits" checked={v.arabic_digits} onChange={(e) => setF({ ...v, arabic_digits: e.target.checked })} label={t('dnf.arabic_digits')} /></div>
       <FieldErr errs={errs} path="/sections/dash_number_format/grouping" />
       {can ? (
         <div className="flex gap-2">
