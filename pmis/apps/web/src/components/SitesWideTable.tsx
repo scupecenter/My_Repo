@@ -91,7 +91,7 @@ export function SitesWideTable({ pending, display, menu, rows, hasMore, loadingM
       columns={cols} rows={wide} cell={cell} display={display} busy={busy} height={height} sel={sel}
       totals={{ storeKey: `sites.${menu.key}`,
         numeric: (c) => wide.some((r) => !!r.cells?.[c.key] && inputOf(r.cells[c.key]!, r.values[c.key] ?? '') === 'number'),
-        value: (r, c) => { const v = r.values[c.key]; return v !== undefined && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : null; } }}
+        value: (r, c) => { const v = r.values[c.key]; return v != null && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : null; } }}
       onSave={(r, c, value) => onEdit({ row: r, ord: Number(c.key), target: r.cells![c.key]!, value })}
       picked={picked} onPick={onPick} onPickAll={onPickAll} hasMore={hasMore} loadingMore={loadingMore} onMore={onMore} moreTestid="site-master-more"
       loaded={loaded} filtered={filtered} onClear={onClear} emptyTestid="sites-empty" emptyTitle={t('sites.empty')} />
