@@ -46,7 +46,7 @@ export function IssueTaskMap() {
 <>
 <span className="font-mono">{r.task_code}</span> {r.name_en}
 </>) },
-    { id: 'stage', label: t('issueMap.col_stage'), w: 110, card: 'line', text: (r) => r.stage_code, cell: (r) => (
+    { id: 'stage', label: t('issueMap.col_stage'), w: 110, card: 'line', text: (r) => r.stage_code ?? '', cell: (r) => (
 <>
 {r.stage_code}
 </>) },

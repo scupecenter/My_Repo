@@ -94,7 +94,7 @@ export function MigrationLog() {
   const items = q.data?.items ?? [];
   if (q.isError || items.length === 0) return null;
   const mlCols: StdCol<(typeof items)[number]>[] = [
-    { id: 'site', label: t('wfe.site'), w: 120, pinned: true, card: 'title', text: (m) => m.site_code, cell: (m) => (
+    { id: 'site', label: t('wfe.site'), w: 120, pinned: true, card: 'title', text: (m) => m.site_code ?? '', cell: (m) => (
 <>
 {m.site_code}
 </>) },
