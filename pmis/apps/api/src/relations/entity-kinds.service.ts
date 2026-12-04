@@ -2,7 +2,6 @@ import { Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { AccessService } from "../access/access.service";
-import type { AuthContext } from "../auth/auth.types";
 import { parseIfMatch } from "../common/etag";
 import { parse } from "../common/zod";
 import { DbService } from "../db/db.service";
@@ -32,7 +31,7 @@ export class EntityKindsService {
     private readonly access: AccessService,
   ) {}
 
-  async list(_auth: AuthContext): Promise<{ items: KindJson[] }> {
+  async list(): Promise<{ items: KindJson[] }> {
     const r = await this.db.tx.$queryRaw<{ j: KindJson[] }[]>`SELECT entity_kinds_json() AS j`;
     return { items: r[0]?.j ?? [] };
   }

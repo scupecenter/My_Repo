@@ -6,6 +6,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { Auth, Public } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { UI_LOGO_MAX_BYTES, UiAssetDto, UiIdentityDto, UiIdentityService, UiPublicIdentityDto } from './ui-identity.service';
+import { downloadHeaders } from '../documents/naming';
 
 /** Contract `settings` (0.15.41, migration 0130): GET and PUT /settings/identity, the organization default UI design. */
 @Controller('settings/identity')
@@ -69,10 +70,8 @@ export class UiPublicController {
   @Get('logo/:purpose')
   async logo(@Param('purpose') purpose: string, @Req() req: Request, @Res() res: Response): Promise<void> {
     const a = await this.svc.publicLogo(purpose, req.ip ?? null);
-    res.setHeader('Content-Type', a.mime);
     res.setHeader('ETag', etagHeader(a.version));
-    res.setHeader('Cache-Control', 'public, max-age=30');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
+    downloadHeaders(res, { contentType: a.mime, inline: true, cacheControl: 'public, max-age=30' });
     if (a.mime === 'image/svg+xml') res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
     res.end(a.bytes);
   }
