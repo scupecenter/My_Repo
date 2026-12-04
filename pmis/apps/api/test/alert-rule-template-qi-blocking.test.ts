@@ -34,7 +34,7 @@ describe('alert rule template: quality result blocks the site (RG-QI)', () => {
   it('is offered with the two failing results, and saves as a rule through the normal create call', async () => {
     const list = await admin.api.call('get', PATH);
     expect(list.status).toBe(200);
-    const t = (list.body.templates as { id: string; kind: string; params: Record<string, unknown>; title_en: string; title_ar: string; body_en: string; body_ar: string; link: string; audience: object }[]).find((x) => x.id === 'qi-itp-blocking');
+    const t = (list.body.catalogue.templates as { id: string; kind: string; params: Record<string, unknown>; title_en: string; title_ar: string; body_en: string; body_ar: string; link: string; audience: object }[]).find((x) => x.id === 'qi-itp-blocking');
     expect(t).toBeDefined();
     expect(t!.kind).toBe('result_failed');
     expect(t!.params).toEqual({ register_key: 'quality', field_code: 'result', fail_values: ['Rejected', 'Fail'] });
