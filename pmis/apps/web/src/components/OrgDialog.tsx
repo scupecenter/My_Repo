@@ -6,6 +6,7 @@ import { errorCodes } from '@/lib/time';
 import { errText, FormDialog } from './FormDialog';
 import { PeoplePicker } from './PeoplePicker';
 import { useToast } from './Toast';
+import { Combobox } from '@/components/Combobox';
 
 /** Edit manager and department of one user (`PUT /users/{id}/org`; step-up is handled by the client). */
 export function OrgDialog({ user, onClose }: { user: UserDetail; onClose: () => void }) {
@@ -30,10 +31,8 @@ export function OrgDialog({ user, onClose }: { user: UserDetail; onClose: () => 
         <p className="mt-1 text-xs text-mute">{t('org.manager_hint')}</p>
       </div>
       <label className="block text-sm font-semibold">{t('org.department')}
-        <select className="input mt-1 font-normal" data-testid="org-department" value={dept} onChange={(e) => setDept(e.target.value)}>
-          <option value="">{t('org.no_department')}</option>
-          {list.map((d) => <option key={d.id} value={d.id}>{(ar && d.name_ar) || d.name_en}</option>)}
-        </select>
+        <Combobox testid="org-department" label={t('org.no_department')} placeholder={t('org.no_department')} emptyText={t('picker.none')} value={dept}
+            options={[{ id: '', label: t('org.no_department') }, ...list.map((d) => ({ id: d.id, label: (ar && d.name_ar) || d.name_en }))]} onChange={(id) => setDept(id)} />
       </label>
     </FormDialog>
   );

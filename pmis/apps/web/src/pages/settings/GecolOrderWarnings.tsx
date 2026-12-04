@@ -8,6 +8,7 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { QueryFallback } from '@/components/States';
 import { Switch } from '@/components/ui';
+import { Combobox } from '@/components/Combobox';
 
 /**
  * Settings, GECOL order warnings (contract 0.12.11, Q151). Each chain lists GECOL dates in their expected order; a later step dated before an earlier one
@@ -56,10 +57,8 @@ export function GecolOrderWarnings() {
       ))}
       <button type="button" className="btn" data-testid="gow-add-chain" disabled={cur.chains.length >= 10} onClick={() => setDraft({ ...cur, chains: [...cur.chains, []] })}><Plus size={14} />{t('gecolOrder.add_chain')}</button>
       <label className="block text-sm font-semibold">{t('gecolOrder.billing_after')}
-        <select className="input mt-1 font-normal" data-testid="gow-billing" value={cur.billing_after ?? ''} onChange={(e) => setDraft({ ...cur, billing_after: e.target.value || null })}>
-          <option value="">{t('gecolOrder.billing_none')}</option>
-          {fields.filter((f) => f.code !== 'billing_conversion_date').map((f) => <option key={f.code} value={f.code}>{label(f.code)}</option>)}
-        </select>
+        <Combobox testid="gow-billing" label={t('gecolOrder.billing_none')} placeholder={t('gecolOrder.billing_none')} emptyText={t('picker.none')} value={cur.billing_after ?? ''}
+            options={[{ id: '', label: t('gecolOrder.billing_none') }, ...fields.filter((f) => f.code !== 'billing_conversion_date').map((f) => ({ id: f.code, label: label(f.code) }))]} onChange={(id) => setDraft({ ...cur, billing_after: id || null })} />
       </label>
       <button className="btn btn-accent" data-testid="gow-save" disabled={!draft || cur.chains.some((c) => c.length < 2)} onClick={() => setOpen(true)}>{t('scopeMatch.save')}</button>
       <UnsavedGuard scope="settings" dirty={!!draft} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: q.data!.version, body: { ...cur, reason } }, { onSuccess: () => res(true), onError: () => res(false) }))} />
