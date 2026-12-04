@@ -4489,7 +4489,9 @@
       "late": "Late tasks",
       "progress": "Progress",
       "health": "Health",
-      "forecast": "Forecast"
+      "forecast": "Forecast",
+      "site_health": "Sites",
+      "site_health_hint": "The worst site health of the region (Settings > RAG thresholds)"
     },
     "snapshot_kind": {
       "weekly": "weekly",
@@ -6531,6 +6533,9 @@
     "m_avg_days_assigned_to_access": "Days from assignment to access"
   },
   "contractorPerf": {
+    "insufficient": "Too few records",
+    "level_ok": "Good",
+    "level_insufficient": "Not enough data",
     "none_hint": "Performance rows appear once contractors have contracts and activity.",
     "title": "Contractor performance",
     "note": "Worked out automatically from the delay days of the issues, the snags, the quality results, the Procurement orders and the contract end. Nothing is typed. The thresholds are set in Settings, Registers, Contractors.",
