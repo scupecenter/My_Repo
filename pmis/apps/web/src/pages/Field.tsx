@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useFieldPwaSettings, useFieldWorker, useOnline } from '@/api/fieldPwa';
 import { useMe } from '@/api/hooks';
+import { useMapSettings } from '@/api/mapSettings';
 import { api } from '@/api/client';
 import type { Snag } from '@/api/qc';
 import type { TaskSummary } from '@/api/types';
@@ -13,6 +14,9 @@ import { PageHeader } from '@/components/PageHeader';
 import { useToast } from '@/components/Toast';
 import { enqueue, indexedDbStore, labelOf, memoryStore, snapshotFresh, type FieldAction, type FieldStore } from '@/lib/fieldOutbox';
 import { apiSender, requeue, syncOutbox } from '@/lib/fieldSync';
+import { useWeatherForecast } from '@/api/weather';
+import { WeatherCredit } from '@/components/WeatherBadge';
+import { accessOf, daysOf } from '@/lib/weather';
 import { formatDistance, nearestFirst, type LatLon } from '@/lib/geoDistance';
 
 /**
@@ -50,11 +54,12 @@ const geo = (): Promise<{ lat: number; lon: number } | null> => new Promise((res
 });
 
 export function Field() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const toast = useToast();
   const qc = useQueryClient();
   const me = useMe(true).data;
   const cfg = useFieldPwaSettings();
+  const mapCfg = useMapSettings();
   const online = useOnline();
   useFieldWorker(cfg.enabled);
   const store = useMemo<FieldStore | null>(() => (me ? (typeof indexedDB === 'undefined' ? memoryStore() : indexedDbStore(me.user.id)) : null), [me]);
@@ -128,7 +133,10 @@ export function Field() {
     if (first && first.km !== null) setSiteId(first.id);
   };
   const snags = useKept<Snag[]>(store, `snags:${siteId ?? ''}`, cfg.cache_hours, cfg.enabled && !!siteId, async () => (await api.get<Page<Snag>>(`/sites/${siteId}/snags`, { query: { limit: 200 } })).items);
-
+  // N-078: the weather and access note of the chosen site (Settings > Screens > Map). The forecast is the server cache of the weather overlay
+  // (setting weather.config); the browser never calls a weather host. Nothing shows while that overlay is off.
+  const fc = useWeatherForecast(cfg.enabled && mapCfg.weather_mode === 'forecast');
+  const wxDays = siteId && fc.data ? daysOf(fc.data, siteId) : [];
   async function add(snag: Snag, kind: 'photo' | 'submit', file?: File, inApp = false) {
     if (!store) return;
     const pos = file ? await geo() : null;
@@ -209,6 +217,32 @@ export function Field() {
           </select>
           {showDistance && <button type="button" className="btn text-sm" data-testid="field-nearest" disabled={locating || !coords.data} title={t('field.nearest_note')} onClick={() => void findNearest()}><Navigation size={14} aria-hidden />{locating ? t('field.nearest_busy') : t('field.nearest')}</button>}
         </div>
+        {mapCfg.weather_mode === 'manual' && siteId && (i18n.language.startsWith('ar') ? mapCfg.weather_note_ar || mapCfg.weather_note_en : mapCfg.weather_note_en || mapCfg.weather_note_ar) && (
+          <div className="space-y-1 border-t border-line pt-2" data-testid="field-weather">
+            <h3 className="text-sm font-semibold">{t('field.weather_title')}</h3>
+            <p className="text-sm" data-testid="field-weather-manual">{i18n.language.startsWith('ar') ? mapCfg.weather_note_ar || mapCfg.weather_note_en : mapCfg.weather_note_en || mapCfg.weather_note_ar}</p>
+          </div>
+        )}
+        {mapCfg.weather_mode === 'forecast' && siteId && fc.data?.enabled && (
+          <div className="space-y-1 border-t border-line pt-2" data-testid="field-weather">
+            <h3 className="text-sm font-semibold">{t('field.weather_title')}</h3>
+            {fc.isError && <p role="alert" className="text-sm text-lateInk" data-testid="field-weather-failed">{t('field.weather_failed')}</p>}
+            {!fc.isError && wxDays.length === 0 && <p className="text-sm text-mute" data-testid="field-weather-none">{t('field.weather_none')}</p>}
+            {wxDays.length > 0 && (
+              <ul className="flex flex-wrap gap-2">
+                {wxDays.map((d) => { const a = accessOf(d, fc.data!.thresholds); return (
+                  <li key={d.date} className="chip bg-card text-ink" data-testid={`field-weather-day-${a}`}>
+                    <span className="font-semibold">{new Date(`${d.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}</span>{' '}
+                    <span dir="ltr">{d.tmin !== null ? Math.round(d.tmin) : '—'}–{d.tmax !== null ? Math.round(d.tmax) : '—'}°</span>
+                    {(d.rain_mm ?? 0) > 0 && <span dir="ltr"> {d.rain_mm} mm</span>}
+                    {' '}<span className={a === 'poor' ? 'text-lateInk' : 'text-ok'}>{t(`field.w_${a}`)}</span>
+                  </li>
+                ); })}
+              </ul>
+            )}
+            {fc.data.provider && <WeatherCredit provider={fc.data.provider} />}
+          </div>
+        )}
         {snags.isError && <p role="alert" className="text-lateInk">{t('field.no_data')}</p>}
         {snags.data && snags.data.data.filter((s) => s.state === 'open' || s.state === 'fix_submitted').map((s) => {
           const can = (s.allowed_actions ?? []).includes('upload') || (s.allowed_actions ?? []).includes('submit');
