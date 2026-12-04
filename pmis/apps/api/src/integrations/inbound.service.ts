@@ -69,6 +69,7 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
 
   // ------------------------------------------------------------------ admin doors
   /** GET /settings/integrations/inbound */
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   async overview(_auth: AuthContext) {
     await this.access.requireAdmin("admin.settings", "view");
     const r = await this.db.tx.$queryRaw<{ j: J }[]>`SELECT admin_inbound_overview() AS j`;
