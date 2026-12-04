@@ -1206,7 +1206,7 @@ export function Dashboard() {
       <div
         role="toolbar"
         aria-label={t("dash.filters.label")}
-        className={`card flex flex-wrap items-end gap-3 p-3 print:hidden ${barSticky ? "sticky top-14 z-20 shadow" : ""}`}
+        className={`card flex flex-wrap items-end gap-3 p-3 print:hidden ${barSticky ? "sm:sticky sm:top-14 sm:z-20 sm:shadow" : ""}`}
         data-testid="dash-filters"
         data-sticky={barSticky ? "true" : "false"}
       >

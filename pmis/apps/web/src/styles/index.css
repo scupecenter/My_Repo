@@ -223,3 +223,8 @@
 table th,table td{min-width:4.5rem;overflow-wrap:anywhere}
 table th[data-col='rowno'],table td[data-col='rowno']{min-width:0}
 .overflow-x-auto>table,.overflow-auto>table{min-width:100%}
+
+/* Phone layout (2026-12-04): on a touch screen the buttons, tabs and fields are at least 44px high, the size a finger hits reliably (the mouse sizes stay as they are). */
+@media (pointer: coarse) {
+  .btn, .input, [role='tab'] { min-height: 44px; }
+}
