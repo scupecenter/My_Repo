@@ -1,5 +1,4 @@
 import { Lock, LockOpen } from 'lucide-react';
-import { QueryFallback } from '@/components/States';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useRegisterStates, useSetRegisterState, type RegisterState } from '@/api/registerState';
