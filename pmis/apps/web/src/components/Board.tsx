@@ -1,4 +1,4 @@
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, Plus } from 'lucide-react';
 import { useState, type DragEvent, type ReactNode } from 'react';
 import type { CardSize } from '@/lib/tablePrefs';
 
@@ -22,11 +22,15 @@ export interface BoardCell<C> { cards: C[]; more?: ReactNode }
  * record (a site, a register record), so a card moves only through the record's own actions. The screen gives the columns, the lanes, the
  * cells and how a card is drawn.
  */
-export function BoardGrid<C>({ columns, lanes, showLanes, cell, card, cardKey, testid, empty, emptyTestid, label, total: totalIn, onDropTo, dropHint, size = 'md' }: {
+export function BoardGrid<C>({ columns, lanes, showLanes, cell, card, cardKey, testid, empty, emptyTestid, label, total: totalIn, onDropTo, dropHint, onAdd, canAdd, addLabel, size = 'md' }: {
   /** Optional: a card dropped on a cell (the column key, the lane key). Without it nothing can be dropped, as before. */
   onDropTo?: (column: string, lane: string, e: DragEvent) => void;
   /** Optional: while a card is over a cell, whether the drop would be taken ('ok') or refused ('no', with the reason shown in the cell). The cell is highlighted either way. */
   dropHint?: (column: string, lane: string) => { ok: boolean; reason?: string } | null;
+  /** Optional: an "add" button at the foot of every cell (the column key, the lane key) whose column `canAdd` accepts. */
+  onAdd?: (column: string, lane: string) => void;
+  canAdd?: (column: string) => boolean;
+  addLabel?: (column: BoardColumn) => string;
   /** V6: the card size (Display option of the screen, default comfortable) */
   size?: CardSize;
   columns: BoardColumn[];
@@ -77,6 +81,11 @@ export function BoardGrid<C>({ columns, lanes, showLanes, cell, card, cardKey, t
                     {x?.cards.map((k) => <li key={cardKey(k)}>{card(k)}</li>)}
                   </ul>
                   {x?.more}
+                  {onAdd && (canAdd?.(c.key) ?? true) && (
+                    <button type="button" className="mt-1 flex w-full items-center gap-1 rounded-md border border-dashed border-line px-2 py-1 text-xs text-mute hover:bg-hover" data-testid={`board-add-${c.key}-${l.key}`} onClick={() => onAdd(c.key, l.key)}>
+                      <Plus size={12} aria-hidden />{addLabel ? addLabel(c) : ''}
+                    </button>
+                  )}
                 </div>
               );
             })}
