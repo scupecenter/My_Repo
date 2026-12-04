@@ -28306,6 +28306,8 @@ export interface components {
             in_app_camera?: boolean;
             distance_m?: number | null;
             geofence_ok?: boolean | null;
+            /** @description MB-03: the device point of the photo is farther from the site than the geofence radius (setting qc.photo_geofence_m, default 300 m). The photo is accepted; the flag is for the reviewer. */
+            outside_geofence?: boolean;
             uploaded_by?: components["schemas"]["UserRef"];
             /** Format: date-time */
             uploaded_at?: string;

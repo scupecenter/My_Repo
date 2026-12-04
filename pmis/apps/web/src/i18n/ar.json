@@ -5534,6 +5534,8 @@
     "approved_by": "اعتمدها {{name}}",
     "self_blocked": "أنت من سجّل هذه الملاحظة أو اكتشفها أو أصلحها: يجب أن يغلقها معتمد آخر.",
     "votes": "الموافقات {{done}} من {{needed}} (كل الأعضاء)",
+    "outside_geofence": "خارج النطاق الجغرافي",
+    "outside_geofence_at": "على بعد {{m}} م من الموقع",
     "pending_evidence": "دليل معلّق (تاريخ مستقبلي)",
     "evidence_accept": "قبول كدليل",
     "evidence_reject": "رفض",

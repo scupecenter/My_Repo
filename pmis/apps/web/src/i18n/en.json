@@ -5502,6 +5502,8 @@
     "approved_by": "Approved by {{name}}",
     "self_blocked": "You raised, found or fixed this snag: another approver must close it.",
     "votes": "Approvals {{done}} of {{needed}} (all members)",
+    "outside_geofence": "Outside geofence",
+    "outside_geofence_at": "{{m}} m from the site",
     "pending_evidence": "Pending evidence (future date)",
     "evidence_accept": "Accept as proof",
     "evidence_reject": "Reject",

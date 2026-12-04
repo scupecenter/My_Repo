@@ -411,6 +411,8 @@ export class SnagsService {
             in_app_camera: p.captured_in_app,
             distance_m: p.distance_m === null ? null : Number(p.distance_m),
             geofence_ok: p.geofence_result === 'inside' ? true : p.geofence_result === 'outside' ? false : null,
+            // MB-03: accepted, flagged for the reviewer when the device point is farther from the site than the radius
+            outside_geofence: p.geofence_result === 'outside',
             ...(u ? { uploaded_by: u } : {}),
             uploaded_at: p.uploaded_at,
           };

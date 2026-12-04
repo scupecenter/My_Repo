@@ -97,6 +97,7 @@ function SnagCard({ snag, siteId }: { snag: Snag; siteId: string }) {
             {p.unknown_capture_date && <span className="chip bg-waitBg text-waitInk" data-testid={`snag-photo-unknown-${p.id}`}>{t('docs.unknown_capture')}</span>}
             {p.captured_at && <span className="text-xs text-mute">{t('docs.captured', { date: p.captured_at.slice(0, 10) })}</span>}
             {p.status === 'rejected' && <span className="chip bg-lateBg text-lateInk" data-testid={`snag-photo-rejected-${p.id}`}>{t('slotStatus.rejected')}{p.reject_reason ? `: ${p.reject_reason}` : ''}</span>}
+            {p.outside_geofence && <span className="chip bg-waitBg text-waitInk" data-testid={`snag-photo-outside-${p.id}`} title={p.distance_m != null ? t('snags.outside_geofence_at', { m: Math.round(p.distance_m) }) : undefined}>{t('snags.outside_geofence')}</span>}
             {p.status === 'pending_evidence' && <span className="chip bg-waitBg text-waitInk" data-testid={`snag-photo-pending-${p.id}`}>{t('snags.pending_evidence')}</span>}
             {p.status === 'pending_evidence' && can('decide_evidence') && (
               <>

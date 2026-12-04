@@ -37533,6 +37533,7 @@ components:
         in_app_camera: { type: boolean }
         distance_m: { type: [number, 'null'] }
         geofence_ok: { type: [boolean, 'null'] }
+        outside_geofence: { type: boolean, description: 'MB-03: the device point of the photo is farther from the site than the geofence radius (setting qc.photo_geofence_m, default 300 m). The photo is accepted; the flag is for the reviewer.' }
         uploaded_by: { $ref: '#/components/schemas/UserRef' }
         uploaded_at: { type: string, format: date-time }
     Snag:
