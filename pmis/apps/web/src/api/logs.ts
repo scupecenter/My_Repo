@@ -119,6 +119,8 @@ export function useEndSession() {
 }
 
 // ---------------------------------------------------------------- alerts, job runs, deployments, report
+/** N-095 (config diff): the audit rows of the settings (entity type setting), newest first, optionally one setting key. */
+export const useSettingChanges = (key: string) => usePaged<AuditRow>('setting-changes', '/audit-log', { entity_type: 'setting', entity_id: key.trim() || undefined });
 export const useJobRuns = (enabled = true) => usePaged<JobRun>('job-runs', '/admin/job-runs', {}, { enabled });
 export const useDeployments = (enabled = true) => usePaged<Deployment>('deployments', '/admin/deployments', {}, { enabled });
 export const useAlerts = (status: string) => usePaged<SecurityAlert>('security-alerts', '/admin/security-alerts', { status }, { limit: 50 });
@@ -155,7 +157,7 @@ export type AlertSettings = components['schemas']['SecurityAlertSettings'];
 export type AlertSettingsInput = components['schemas']['SecurityAlertSettingsInput'];
 export type Severity = components['schemas']['AlertSeverity'];
 export const SEVERITIES: Severity[] = ['info', 'low', 'medium', 'high', 'critical'];
-export const RULES_WITH_SEVERITY = ['failed_sign_ins', 'failed_sign_ins_ip', 'new_ip', 'large_export', 'admin_set_changed', 'alert_settings_weakened', 'malware_upload', 'break_glass_used', 'backup_missing'] as const;
+export const RULES_WITH_SEVERITY = ['failed_sign_ins', 'failed_sign_ins_ip', 'new_ip', 'large_export', 'admin_set_changed', 'alert_settings_weakened', 'malware_upload', 'break_glass_used', 'backup_missing', 'backup_late', 'job_failed'] as const;
 
 export const useMailStatus = () => useQuery({ queryKey: ['mail-status'], queryFn: () => api.get<MailStatus>('/admin/mail/status') });
 export const useMailOutbox = (status: string) => usePaged<MailOutboxItem>('mail-outbox', '/admin/mail/outbox', { status: status || undefined });

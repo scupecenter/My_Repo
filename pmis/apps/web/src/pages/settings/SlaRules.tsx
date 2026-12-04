@@ -27,6 +27,7 @@ import { FieldErr } from "./Calendar";
 import { SlaBulkAdmin } from "./SlaRuleAdmin";
 import { QueryFallback } from "@/components/States";
 import { DateInput } from '@/components/DateInput';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 const SCENARIOS: DeliveryScenario[] = [
   "new_build",
@@ -274,6 +275,11 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
 
   return (
     <section className="card space-y-3 p-4" data-testid="sla-editor">
+      {/* Decision 11: per-row edits not yet saved as the draft are asked about before the user leaves (Save asks for the reason) */}
+      <UnsavedGuard scope="settings" dirty={dirty && draft} needsReason label={t("slaSet.save_title")}
+        onSave={(reason) => new Promise<boolean>((res) => {
+          save.mutate({ etag, reason, rules: Object.values(edits) }, { onSuccess: () => { setEdits({}); res(true); }, onError: () => res(false) });
+        })} />
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="me-auto font-bold">
           v{set.version}{" "}
@@ -320,7 +326,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
           {t("slaSet.save_first")}
         </p>
       )}
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto" tabIndex={0}>
         <table className="w-full text-sm">
           <thead className="text-mute">
             <tr>
@@ -455,6 +461,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                       <input
                         type="checkbox"
                         data-testid={`sla-pending-${r.task_code}`}
+                        aria-label={`${r.task_code} ${t("sla.pending_confirmation")}`}
                         disabled={!draft}
                         checked={!!r.pending_confirmation}
                         onChange={(e) => upd(r, { pending_confirmation: e.target.checked })}
@@ -709,7 +716,7 @@ export function SlaRules() {
         <p className="text-sm text-mute">{t("slaSet.note")}</p>
       </section>
       {id && <Editor key={id} id={id} pin={() => setSel(id)} />}
-      <section className="card overflow-x-auto p-4">
+      <section className="card overflow-x-auto p-4" tabIndex={0} aria-label={t("rules.versions")}>
         <h2 className="mb-2 font-bold">{t("rules.versions")}</h2>
         <table className="w-full text-sm">
           <thead className="text-mute">

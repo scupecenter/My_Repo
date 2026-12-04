@@ -105,9 +105,9 @@ describe('Site Documents tab', () => {
     await u.click(screen.getByTestId('docs-filter-history'));
     // filters narrow the list
     await u.type(screen.getByTestId('docs-filter-doc'), 'ZZZ');
-    expect(await screen.findByTestId('docs-empty')).toBeInTheDocument();
+    expect(await screen.findByTestId('docs-table-empty')).toBeInTheDocument();
     await u.clear(screen.getByTestId('docs-filter-doc'));
-    await waitFor(() => expect(screen.queryByTestId('docs-empty')).toBeNull());
+    await waitFor(() => expect(screen.queryByTestId('docs-table-empty')).toBeNull());
     // tick a file, zip it
     const pick = (await screen.findAllByTestId(/^doc-pick-/))[0]!;
     await u.click(pick);
@@ -117,6 +117,9 @@ describe('Site Documents tab', () => {
     expect(await screen.findByText(/GSDN_Documents_\d{8}\.zip/)).toBeInTheDocument();
     // the whole site
     expect(screen.getByTestId('docs-zip-all')).toBeEnabled();
+    // the acceptance pack of the site (phase 4): one click, the same job
+    await u.click(screen.getByTestId('docs-zip-acceptance'));
+    await waitFor(() => expect(screen.getAllByText(/GSDN_Documents_\d{8}\.zip/).length).toBeGreaterThan(0));
   });
 });
 

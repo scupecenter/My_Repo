@@ -1,5 +1,6 @@
 // Synthetic state for phase 3b: calendar, rules, freeze, DLP, notification policy, retention, sessions, security log.
 import type { TableDisplaySetting } from '@/api/display';
+import type { ExpiryRadarSetting } from '@/api/expiryRadar';
 import type { UiFeaturesSetting } from '@/api/uiFeatures';
 import type {
   ActiveSession, ContractorRules, ContractorsCompletenessReport, DlpSettings, IdleTaskAlertSetting, LogRetention, NotificationPolicy, NotificationTypeDef, SecurityLogEntry, SlaRuleSet, SlaTaskRule,
@@ -80,7 +81,7 @@ export const MAIL_KIND_CATALOGUE = [
   'email_change_decided', 'email_change_requested', 'followed_change', 'gate_closed_again', 'holiday_tentative', 'import_batch', 'levels_converted', 'mention',
   'no_eligible_holder', 'order_team_mismatch', 'party_type_review', 'permit_transferred', 'phone_change_decided', 'phone_change_requested', 'site_draft_approved',
   'site_draft_assigned', 'site_draft_returned', 'site_region_moved', 'sla_negative_duration', 'snag_closed', 'snag_raised', 'team_safety_cert',
-  'expiry_radar', 'approval_digest', 'weekly_digest',
+  'expiry_radar', 'approval_digest', 'weekly_digest', 'structure_proposal', 'structure_decision',
 ].map((kind, i) => ({ kind, recommended: i < 6 }));
 
 export function initCfg() {
@@ -93,7 +94,7 @@ export function initCfg() {
     // 0.15.261: mail.policy (today's behaviour: on, internal only, no domain)
     mailPolicy: { enabled: true, mode: 'internal_only' as string, internal_domains: [] as string[], kinds: {} as Record<string, { enabled: boolean; mode: string }>, version: 0, updated_at: null as string | null, updated_by: null as string | null },
     // 0.14.6: imports.async_rows, the background threshold of batches (default 50, never changed in the seed)
-    imports: { async_rows: 50, version: 1, updated_at: null as string | null, updated_by: null as string | null },
+    imports: { async_rows: 50, upload_policy: 'enforce' as 'enforce' | 'accept_incomplete', policy_version: 1, policy_updated_at: null as string | null, policy_updated_by: null as string | null, version: 1, updated_at: null as string | null, updated_by: null as string | null },
     // 0.15.1: nav.layout, the shared order of the side menu (null: the default of the code)
     navLayout: { layout: null as unknown, version: 1, updated_at: null as string | null, updated_by: null as string | null },
     freeze: { active: true, starts_on: '2026-11-01', ends_on: '2027-01-31', lifted: false, lifted_at: null, lifted_by: null, lift_reason: null, blocked_operations: ['publishWorkflowVersion'], version: 1 },
@@ -101,6 +102,19 @@ export function initCfg() {
       { version: 2, cw_months: 3, te_months: 12, effective_from: '2026-09-01', reason: 'Contract terms', changed_by: ref('1001'), changed_at: '2026-09-01T08:00:00Z' },
       { version: 1, cw_months: 3, te_months: 12, effective_from: '2026-01-01', reason: 'Seed', changed_by: ref('1001'), changed_at: '2026-01-01T08:00:00Z' }] } as DlpSettings,
     idle: { enabled: true, working_days: 2, version: 1 } as IdleTaskAlertSetting,
+    // 0.15.640 (migration 0760): the expiry radar (the registers it watches, and the date fields that can be chosen)
+    expiryRadar: {
+      enabled: true, version: 1,
+      registers: [
+        { register_key: 'permits_hse', name_en: 'Permits & HSE', name_ar: 'التصاريح والسلامة', field: 'valid_to', field_label_en: 'Valid To', field_label_ar: 'ساري حتى', lead_days: [7, 14, 30] },
+        { register_key: 'acquisition', name_en: 'Acquisition', name_ar: 'الاستحواذ', field: 'lease_expiry_date', field_label_en: 'Lease Expiry Date', field_label_ar: null, lead_days: [7, 14, 30] },
+      ],
+      candidates: [
+        { register_key: 'permits_hse', name_en: 'Permits & HSE', name_ar: 'التصاريح والسلامة', fields: [{ code: 'valid_from', label_en: 'Valid From', label_ar: 'ساري من' }, { code: 'valid_to', label_en: 'Valid To', label_ar: 'ساري حتى' }] },
+        { register_key: 'acquisition', name_en: 'Acquisition', name_ar: 'الاستحواذ', fields: [{ code: 'lease_expiry_date', label_en: 'Lease Expiry Date', label_ar: null }] },
+        { register_key: 'tools_equipment', name_en: 'Tools & Equipment', name_ar: 'الأدوات والمعدات', fields: [{ code: 'next_due_date', label_en: 'Next Due Date', label_ar: 'تاريخ الاستحقاق القادم' }] },
+      ],
+    } as ExpiryRadarSetting,
     // 0.15.64 (W8): the defaults of the Display menu of the site-data tables (null until read, then the seed)
     tableDisplay: undefined as TableDisplaySetting | undefined,
     uiFeatures: undefined as UiFeaturesSetting | undefined,

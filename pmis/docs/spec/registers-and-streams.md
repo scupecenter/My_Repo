@@ -931,16 +931,16 @@ Gaps found while tracing (each one is a question):
   **Then** the site carries an On Hold overlay and its gates follow `rules.md` §2.3.
 
 **SR-05 Working inside a sub-section**
-- **Given** a CW Site Engineer in the Tripoli region
+- **Given** a CW Site Engineer in the Region A region
   **When** they open the CW sub-section
-  **Then** they can open and enter only the CW tasks of Tripoli sites that they hold in the Matrix.
+  **Then** they can open and enter only the CW tasks of Region A sites that they hold in the Matrix.
   **And** the Identity, Scope and other-stream fields are read-only (SR-R5; B3).
 - **Given** a bulk action (for example "set AY planned date") in the CW sub-section
   **When** it is applied to 20 selected sites
   **Then** each site's task gets its own entry and goes through its own approval (BP §07 bulk rules; WF-01).
 
 **SR-06 Stream KPIs**
-- **Given** the CW sub-section with Region = Zawia
+- **Given** the CW sub-section with Region = Region C
   **When** the KPI cards load
   **Then** PRE-CW, CW Completion, CW PAC, GECOL, HLC and Site RFI each show Scope, Done, Pending, Not Due and %, where Scope = Done + Pending + Not Due (D67).
   **And** Done counts approved values only.
@@ -992,9 +992,9 @@ Gaps found while tracing (each one is a question):
   **Then** all streams are processed in one batch with the same rules (TI-03).
 
 **SR-12 Visibility in streams**
-- **Given** a user limited to the CW module and the Benghazi region
+- **Given** a user limited to the CW module and the Region B region
   **When** they open the Site Master
-  **Then** only the CW stream filter value and the CW sub-section are offered, and only Benghazi sites are listed (B3).
+  **Then** only the CW stream filter value and the CW sub-section are offered, and only Region B sites are listed (B3).
 
 ### 5.2 Common register entry (RE)
 **RE-01 Manual create**
@@ -1208,3 +1208,9 @@ Gaps found while tracing (each one is a question):
 - `ProcurementRecord.scope` must accept "CW Dismantle" and "TE Dismantle" (§3.16). The Dismantle table, the O&M role, the handover engineer field and write-through edits are not in the schema or the contract yet.
 - ADR 0008 checks formats by magic bytes; its allow-list needs entries for the e-mail formats of §3.19 (.eml, .msg, .html/.htm, .mht/.mhtml).
 - No stream entity exists in the seed or the contract yet. The stream mapping needs a table versioned with `workflow_definitions` (SR-R1).
+
+## Upload limits shown first (N-038)
+
+The template upload dialog shows the largest file size and the most data rows before a file is chosen. The numbers come from `GET /import-batches/limits`, the same values the upload is checked against (the row limit is the existing setting `import.max_rows` in Settings > Security > Limits). If the numbers cannot be read, the dialog shows its earlier general wording. Nothing about the checks changes.
+
+القيود قبل الاختيار: يعرض مربع رفع القالب أكبر حجم للملف وأكثر عدد من صفوف البيانات قبل اختيار الملف، وتأتي الأرقام من `GET /import-batches/limits`، وهي نفسها المستخدمة في فحص الرفع (حد الصفوف هو الإعداد القائم `import.max_rows` في الإعدادات > الأمان > الحدود). تبقى الفحوص كما هي.

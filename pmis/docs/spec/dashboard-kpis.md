@@ -99,7 +99,7 @@ The dashboard finds each column by its three header rows, never by its position 
 |---|---|---|---|---|---|---|---|
 | OV-01 | Health pill | B-14 | Project Status SPI; site overdue | all | none | `GET /dashboard/health-index` (`score`, `band`) | Replaced by the health index (rules.md §9; DF-08). Band thresholds open (Q35) |
 | OV-02 | Lede text | On-Air done of app; RFI done; weighted Actual vs Planned; sites behind baseline; ECD at the On-Air rate | DP, BZ, Project Status | all | none | pipeline + project-status | Working days and the 6-week rate (DF-02, DF-04) |
-| OV-03 | Weighted physical progress (hero) | Project Status Actual, with the Planned tick and SPI (SPI ≥ 0.95 ok, ≥ 0.85 watch) | Project Status sheet | **ignores** site filters (LD note L841) | none | `GET /project-status` (`progress_pct`, activities, `weight_set`) | Computed by Workspace (rules.md §6). Planned and SPI show "not available" until plan dates are complete (DB-08). Region and site scopes exist (rules.md §6 site filter). Ends at HOTO (CLAUDE.md) |
+| OV-03 | Weighted physical progress (hero) | Project Status Actual, with the Planned tick and SPI (SPI ≥ 0.95 ok, ≥ 0.85 watch) | Project Status sheet | **ignores** site filters (LD note L841) | none | `GET /project-status` (`progress_pct`, activities, `weight_set`) | Computed by Workspace (rules.md §6). Planned and SPI show "not available" until plan dates are complete (DB-08). Cross-site figures apply the site-complexity coefficients of rules.md §6.2 (owner decision 2026-11-28; off when `dashboard.site_complexity_weighting` is false). Region and site scopes exist (rules.md §6 site filter). Ends at HOTO (CLAUDE.md) |
 | OV-04 | Site RFI | msAgg(j = RFI): done / app, bar, plan tick, delta, + period | BZ, BY | all | `ms` RFI done | `GET /dashboard/milestone-pipeline` node MS4 | The contract node lacks `plan` and `period` (G-D02) |
 | OV-05 | On-Air | msAgg(On-Air), as OV-04 | DP, DO | all | `ms` On-Air done | node MS6 | as OV-04 |
 | OV-06 | HOTO | msAgg(HOTO), as OV-04 (no period) | EY, EX | all | `ms` HOTO done | node MS9 | as OV-04 |
@@ -392,5 +392,10 @@ Open points: Q175 to Q187 in `open-questions.md`.
 | Q187 | Workbook: Project Overview, CW, TE, Late tasks, Delay attribution, Project Status items, Regions, About. | `DashboardService.export` |
 | D16 | `components[].draft` on every health factor not approved (all but D and I; setting `dashboard.health_approved_factors`). | `dash_core` |
 | Q116 | Previews of variant A (rings, default) and B (flat segmented track); setting `dashboard.pipeline_variant`. | `Pipeline.tsx`, `dash_set_pipeline_variant` |
+
+## 13. Short result cache (D62, performance)
+
+`GET /dashboard` reads `dash_overview` through a 30 second in-process cache keyed by the caller's regions, the filters, the view, the override flag and the site set; the
+figures can be up to 30 seconds old and `meta.as_of` says when they were read. Settings, goals, weights and the other configuration writes clear it at once. See `docs/ops/load-test.md`.
 
 Open points: Q340 to Q393 in `open-questions.md`.

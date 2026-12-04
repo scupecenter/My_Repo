@@ -2,12 +2,13 @@ import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import en from './en.json';
 import ar from './ar.json';
+import { withArabicPlurals } from './arPlurals';
 
 export type Locale = 'en' | 'ar';
 const saved = (): Locale => (localStorage.getItem('pmis.locale') === 'ar' ? 'ar' : 'en');
 
 void i18n.use(initReactI18next).init({
-  resources: { en: { translation: en }, ar: { translation: ar } },
+  resources: { en: { translation: en }, ar: { translation: withArabicPlurals(ar) } },
   lng: saved(), fallbackLng: 'en', interpolation: { escapeValue: false },
 });
 
@@ -18,11 +19,28 @@ export function applyLocale(l: Locale) {
   document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr';
   void i18n.changeLanguage(l);
 }
-export function applyTheme(t: 'light' | 'dark') {
-  localStorage.setItem('pmis.theme', t);
+/** N-009: "follow my device". A choice of this browser only (localStorage), so the saved light or dark of the profile is not touched; it follows prefers-color-scheme. */
+const FOLLOW_KEY = 'pmis.theme.system';
+const deviceDark = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches;
+export const themeFollowsDevice = (): boolean => localStorage.getItem(FOLLOW_KEY) === '1';
+const paint = (t: 'light' | 'dark') => {
   if (t === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
   else document.documentElement.removeAttribute('data-theme');
+};
+export function setThemeFollowsDevice(on: boolean) {
+  if (on) localStorage.setItem(FOLLOW_KEY, '1'); else localStorage.removeItem(FOLLOW_KEY);
+  if (on) { const t = deviceDark() ? 'dark' : 'light'; localStorage.setItem('pmis.theme', t); paint(t); }
+}
+/** An explicit light or dark choice (top-bar button, profile) ends the following. */
+export function applyTheme(t: 'light' | 'dark') {
+  localStorage.removeItem(FOLLOW_KEY);
+  localStorage.setItem('pmis.theme', t);
+  paint(t);
+}
+if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { if (themeFollowsDevice()) setThemeFollowsDevice(true); });
+  if (themeFollowsDevice()) setThemeFollowsDevice(true);
 }
 export const currentLocale = (): Locale => (i18n.language === 'ar' ? 'ar' : 'en');
-export const currentTheme = (): 'light' | 'dark' => (localStorage.getItem('pmis.theme') === 'dark' ? 'dark' : 'light');
+export const currentTheme = (): 'light' | 'dark' => (themeFollowsDevice() ? (deviceDark() ? 'dark' : 'light') : localStorage.getItem('pmis.theme') === 'dark' ? 'dark' : 'light');
 export default i18n;

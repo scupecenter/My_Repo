@@ -14,6 +14,8 @@ export type DemoAccount = keyof typeof DEMO;
 
 /** Local sign-in through the one box. */
 export async function login(page: Page, account: DemoAccount) {
+  // The "Review the change" step before a settings save is a personal option; the end-to-end flows save directly.
+  await page.addInitScript(() => { if (localStorage.getItem('pmis.settingsPreview') === null) localStorage.setItem('pmis.settingsPreview', 'off'); });
   await page.goto('/login');
   await page.getByTestId('login-identifier').fill(DEMO[account].id);
   await page.getByTestId('login-password').fill(DEMO[account].password);
@@ -49,4 +51,10 @@ export async function answerAnnouncements(page: Page, decision: 'agree' | 'disag
     await expect(page.getByTestId('ann-popup-title').filter({ hasText: title ?? '' })).toHaveCount(0);
     n += 1;
   }
+}
+
+/** P7: Sign out lives in the user menu (top bar, account chip). */
+export async function signOutViaMenu(page: Page) {
+  await page.getByTestId('topbar-user').click();
+  await page.getByTestId('user-menu-signout').click();
 }

@@ -1,6 +1,6 @@
 import * as Popover from '@radix-ui/react-popover';
 import { ChevronDown, ChevronRight, Download, FileText, Lock, Upload, UserX } from 'lucide-react';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { downloadTemplate, useUploadBatch } from '@/api/registers';
@@ -14,9 +14,10 @@ import { Holders } from './HolderChip';
 import { OverrideBadge } from './OverrideBadge';
 import { MoreMenu } from './PageHeader';
 import { EmptyState, NoResults } from './States';
-import { ActiveChips, BulkBar, ColumnMenu, DensityToggle, Empty, HEADER_H, HeaderRow, NotApplicable, pin, QuickFilter, SelectBox, totalWidth, tracks, Trunc, useTablePrefs } from './TableKit';
-import { DisplayMenu, displayAttrs, ROWNO_COL, RowNo, SearchBox, TableCount, TableToolbar, WRAP_EXTRA } from './TableStandard';
+import { ActiveChips, BulkBar, ColumnMenu, Empty, HEADER_H, HeaderRow, NotApplicable, pin, QuickFilter, SelectBox, totalWidth, tracks, Trunc, useTablePrefs } from './TableKit';
+import { displayAttrs, ROWNO_COL, RowNo, SearchBox, TableCount, TableToolbar, WRAP_EXTRA } from './TableStandard';
 import { SavedViews } from './SavedViews';
+import { LayoutPanel } from './LayoutPanel';
 import { UnifiedFilter } from './UnifiedFilter';
 import { decodeFilter, encodeFilter, type FilterTree } from '@/api/views';
 import { fmtDate } from '@/lib/time';
@@ -99,10 +100,10 @@ export function taskMatches(x: TaskSummary, q: string, name: string): boolean {
   return x.task_code.toLowerCase().includes(n) || name.toLowerCase().includes(n) || x.name_en.toLowerCase().includes(n);
 }
 
-export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, switcher, exporter }: {
+export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, layoutTestid, exporter }: {
   siteId: string; stages: SiteTasks['stages']; onOpen: (id: string) => void; selected?: string | null; onVisible?: (ids: string[]) => void;
-  /** W8: the layout switcher (List, Timeline) and Export current view of the site page, in the shared toolbar */
-  switcher?: ReactNode; exporter?: ReactNode;
+  /** W8: the layouts of the site page (List, Timeline) in the unified Layout panel (decision V1), and Export current view, in the shared toolbar */
+  views?: ComponentProps<typeof LayoutPanel>['views']; layoutTestid?: string; exporter?: ReactNode;
 }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
@@ -256,15 +257,13 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, switcher
     <div data-testid="task-grid-wrap">
       {/* W8 item 3: the shared table toolbar of the site-data screens; the quick filters of the loaded tasks stay in the row below */}
       <TableToolbar testid="task-grid-toolbar"
-        views={<SavedViews screen="site-tasks" value={{ tq, tf: qkey, tb: holder, ts: sortKey, ...(advTree ? { advanced: advTree } : {}) }} empty={TASK_VIEW_EMPTY} table={api2}
+        views={<SavedViews screen="site-tasks" sharedScreen value={{ tq, tf: qkey, tb: holder, ts: sortKey, ...(advTree ? { advanced: advTree } : {}) }} empty={TASK_VIEW_EMPTY} table={api2}
           onApply={(x) => { const r = x as Record<string, unknown>; setSp((p) => { const n = new URLSearchParams(p); for (const k of ['tq', 'tf', 'tb', 'ts'] as const) { const val = String(r[k] ?? ''); if (val) n.set(k, val); else n.delete(k); } const enc = encodeFilter(r.advanced as FilterTree | undefined); if (enc) n.set('tadv', enc); else n.delete('tadv'); return n; }, { replace: true }); }} />}
         search={<SearchBox testid="task-grid-search" value={tq} onChange={(x) => setParam('tq', x)} placeholder={t('tstd.search_tasks')} />}
         filter={<UnifiedFilter screen="site-tasks" value={advTree} onChange={(tree) => setParam('tadv', encodeFilter(tree))} onClearAll={clearAll} />}
         count={<TableCount testid="task-grid-count" noun="tasks" total={totalTasks} filtered={shownTasks.length} active={!!(tq || tadv || quick.length || holder)} selected={picked.size} onClear={clearAll} />}
-        switcher={switcher}
-        columns={<ColumnMenu api={api2} label={label} />}
-        density={<DensityToggle api={api2} />}
-        display={<DisplayMenu api={api2} />}
+        layout={<LayoutPanel testid={layoutTestid ?? 'task-grid-layout'} views={views} table={api2} />}
+        columns={<ColumnMenu density={false} api={api2} label={label} />}
         exporter={exporter}
         more={<MoreMenu items={[{ id: 'reset', label: t('table.reset'), testid: 'more-reset-cols', onSelect: api2.reset }]} />} />
       <div role="toolbar" aria-label={t('table.quick')} className="mb-2 flex flex-wrap items-center gap-2" data-testid="task-grid-tools">
@@ -289,15 +288,17 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, switcher
         <div ref={box} role="grid" tabIndex={0} aria-label={t('grid.title')} aria-rowcount={rows.length} aria-multiselectable data-testid="task-grid-body" className="relative overflow-auto outline-none focus-visible:ring-2 focus-visible:ring-accent" style={{ height: viewport }}
           onScroll={(e) => { v.onScroll(e); sessionStorage.setItem(`pmis.scroll.grid.${siteId}`, String(e.currentTarget.scrollTop)); }} onKeyDown={onKey}>
           <HeaderRow api={api2} label={label} testid="task-grid-head" select={{ checked: allPicked, indeterminate: picked.size > 0, onChange: () => setPicked(allPicked ? new Set() : new Set(allIds)), label: t('table.select_all'), testid: 'grid-select-all' }} />
-          <div className="relative" style={{ height: v.total, minWidth: W }}>
+          <div role="rowgroup" className="relative" style={{ height: v.total, minWidth: W }}>
             {rows.slice(v.start, v.end).map((r, k) => {
               const ix = v.start + k, pos = { insetBlockStart: ix * ROW, height: ROW };
               if (r.kind === 'stage') {
                 const open = !collapsed.has(r.code);
                 return (
                   <div key={r.code} role="row" aria-rowindex={ix + 1} data-testid={`grid-stage-${r.code}`} className={`absolute inset-x-0 flex items-center gap-2 border-b border-line bg-card2 px-3 font-semibold ${active.row === ix ? 'outline outline-2 -outline-offset-2 outline-accent' : ''}`} style={pos}>
-                    <button type="button" tabIndex={-1} aria-expanded={open} aria-label={r.name} onClick={() => setCollapsed((c) => { const n = new Set(c); if (open) n.add(r.code); else n.delete(r.code); return n; })}>{open ? <ChevronDown size={16} className="rtl:rotate-90" /> : <ChevronRight size={16} className="rtl:rotate-180" />}</button>
-                    {r.name} <span className="mono text-mute">{r.done}/{r.total}</span>
+                    <div role="gridcell" className="flex min-w-0 items-center gap-2">
+                      <button type="button" tabIndex={-1} aria-expanded={open} aria-label={r.name} onClick={() => setCollapsed((c) => { const n = new Set(c); if (open) n.add(r.code); else n.delete(r.code); return n; })}>{open ? <ChevronDown size={16} className="rtl:rotate-90" /> : <ChevronRight size={16} className="rtl:rotate-180" />}</button>
+                      {r.name} <span className="mono text-mute">{r.done}/{r.total}</span>
+                    </div>
                   </div>
                 );
               }
@@ -305,8 +306,8 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, switcher
               return (
                 <div key={task.id} role="row" aria-rowindex={ix + 1} aria-selected={on || cur} data-testid={`grid-row-${task.id}`} data-task={task.task_code} data-state={task.state} data-current={cur || undefined}
                   data-zebra={(rowNo.get(task.id) ?? 0) % 2 === 0 ? '1' : '0'} className={`absolute inset-x-0 grid items-center border-b border-line text-sm ${on ? 'bg-accentSoft' : active.row === ix ? 'bg-hover' : api2.display.zebra && (rowNo.get(task.id) ?? 0) % 2 === 0 ? 'bg-card2' : 'bg-card'} ${cur ? 'ring-2 ring-inset ring-accent' : ''}`} style={{ ...pos, gridTemplateColumns: tracks(cols, hasSel) }}>
-                  <div className="sticky start-0 z-10 flex justify-center bg-inherit"><SelectBox checked={on} onChange={() => flipPick(task.id)} label={t('table.select_row', { code: task.task_code })} testid={`grid-select-${task.id}`} /></div>
-                  {cols.map((c) => { const p = pin(c, hasSel, cols); return <div key={c.id} data-col={c.id} className={`min-w-0 px-2 ${p.className}`} style={p.style}>{c.id === 'rowno' ? <RowNo n={rowNo.get(task.id) ?? ix + 1} /> : cell(c.id, task, ix, name)}</div>; })}
+                  <div role="gridcell" className="sticky start-0 z-10 flex justify-center bg-inherit"><SelectBox checked={on} onChange={() => flipPick(task.id)} label={t('table.select_row', { code: task.task_code })} testid={`grid-select-${task.id}`} /></div>
+                  {cols.map((c) => { const p = pin(c, hasSel, cols); return <div key={c.id} role="gridcell" data-col={c.id} className={`min-w-0 px-2 ${p.className}`} style={p.style}>{c.id === 'rowno' ? <RowNo n={rowNo.get(task.id) ?? ix + 1} /> : cell(c.id, task, ix, name)}</div>; })}
                 </div>
               );
             })}
