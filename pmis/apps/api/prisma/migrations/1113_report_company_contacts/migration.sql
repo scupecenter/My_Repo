@@ -1,4 +1,4 @@
--- 1113_report_company_contacts (m166, contract 0.15.3012). Additive. Reports to company contacts: a guarded setting (off by default), a mail kind, and one send door.
+-- 1113_report_company_contacts (m166, contract 0.15.1113). Additive. Reports to company contacts: a guarded setting (off by default), a mail kind, and one send door.
 -- Mirror: db/sql/1113_report_company_contacts.sql (kept byte-identical).
 --
 --   1. Setting `reports.company_contacts` = {"version": 0, "enabled": false, "reports": ["company_score"]}. enabled false means nothing can be sent. `reports` are the report codes
@@ -14,7 +14,7 @@ SELECT set_config('app.region_ids', '*', true);
 
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('reports.company_contacts', '{"version": 0, "enabled": false, "reports": ["company_score"]}'::jsonb,
-        'Reports to company contacts: the switch (off by default) and the reports that may be sent (see migration 3012).', now())
+        'Reports to company contacts: the switch (off by default) and the reports that may be sent (see migration 1113).', now())
 ON CONFLICT (key) DO NOTHING;
 
 CREATE OR REPLACE FUNCTION report_contact_catalogue() RETURNS jsonb
@@ -79,7 +79,7 @@ BEGIN
   before := public.report_contacts_json() - 'catalogue' - 'updated_at' - 'updated_by';
   INSERT INTO public.settings (key, value, description, updated_by, updated_at)
   VALUES ('reports.company_contacts', jsonb_build_object('version', v + 1, 'enabled', p_config -> 'enabled', 'reports', p_config -> 'reports'),
-          'Reports to company contacts: the switch (off by default) and the reports that may be sent (see migration 3012).', public.app_actor(), now())
+          'Reports to company contacts: the switch (off by default) and the reports that may be sent (see migration 1113).', public.app_actor(), now())
   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at;
   after := public.report_contacts_json();
   PERFORM public.log_audit_write('report_contacts_update', 'setting', 'reports.company_contacts', before, after - 'catalogue' - 'updated_at' - 'updated_by', btrim(p_reason));

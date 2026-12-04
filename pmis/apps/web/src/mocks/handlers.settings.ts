@@ -1976,7 +1976,7 @@ export const settingsHandlers = [
     return HttpResponse.json({ kinds: m.kinds, unknown_kinds: [], catalogue: MAIL_KIND_CATALOGUE, version: m.version, updated_at: m.updated_at, updated_by: ref(m.updated_by!) }, tag(m.version));
   }),
 
-  // ------------------------------------------------------------------ 3012: reports to company contacts (off by default; System Admin saves the setting)
+  // ------------------------------------------------------------------ 1113: reports to company contacts (off by default; System Admin saves the setting)
   http.get(`${B}/settings/report-contacts`, () => {
     const g = needAdmin(); if (g) return g;
     return HttpResponse.json(rcJson(), tag(RC.version));

@@ -1,4 +1,4 @@
--- 3013 (contract 0.15.3013, m166 part 2): a file attached to a report mailed to a company contact, and the Settings options that govern it.
+-- 1114 (contract 0.15.1114, m166 part 2): a file attached to a report mailed to a company contact, and the Settings options that govern it.
 --   1. mail_attachments: one stored file per queued mail. The table has no grant for the application role: it is written only by report_contact_send below and read
 --      only by mail_attachment_of(), the worker's read. It is deleted with its mail (purge, cascade). Hard cap 10 MB.
 --   2. The setting reports.company_contacts gains text_enabled (default true), attachments_enabled (default false), allowed_types (default pdf), allow_upload (default false: the
@@ -20,12 +20,6 @@ CREATE TABLE IF NOT EXISTS mail_attachments (
   created_at  timestamptz NOT NULL DEFAULT clock_timestamp()
 );
 ALTER TABLE mail_attachments ENABLE ROW LEVEL SECURITY;
-ALTER TABLE mail_attachments FORCE ROW LEVEL SECURITY;
-DO $$ BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'mail_attachments' AND policyname = 'mail_attachments_door') THEN
-    CREATE POLICY mail_attachments_door ON mail_attachments FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
-  END IF;
-END $$;
 REVOKE ALL ON mail_attachments FROM PUBLIC;
 ALTER TABLE mail_attachments OWNER TO pmis_definer;
 GRANT SELECT, INSERT ON mail_attachments TO pmis_definer;
@@ -156,7 +150,7 @@ BEGIN
   before := public.report_contacts_json() - 'catalogue' - 'file_types' - 'updated_at' - 'updated_by';
   INSERT INTO public.settings (key, value, description, updated_by, updated_at)
   VALUES ('reports.company_contacts', cfg || jsonb_build_object('version', v + 1),
-          'Reports to company contacts: the switch (off by default), the reports that may be sent, the forms and the file options (see migrations 3012, 3013).', public.app_actor(), now())
+          'Reports to company contacts: the switch (off by default), the reports that may be sent, the forms and the file options (see migrations 1113, 1114).', public.app_actor(), now())
   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at;
   after := public.report_contacts_json();
   PERFORM public.log_audit_write('report_contacts_update', 'setting', 'reports.company_contacts', before, after - 'catalogue' - 'file_types' - 'updated_at' - 'updated_by', btrim(p_reason));
