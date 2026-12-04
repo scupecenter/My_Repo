@@ -27,7 +27,6 @@ export function StudioCard({ title, children, testid, aside }: { title: string; 
     </section>
   );
 }
-const lbl = 'block text-sm font-semibold';
 const field = 'input mt-1 min-h-11 font-normal';
 
 function Chip({ code, name, onClick, testid }: { code: string; name?: string; onClick?: () => void; testid: string }) {
