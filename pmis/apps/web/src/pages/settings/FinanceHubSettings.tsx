@@ -31,7 +31,9 @@ export function FinanceHubSettings() {
   const base: UiFinanceHub = { ...FINANCE_HUB_SEED, ...saved.finance_hub, widgets: { ...FINANCE_HUB_SEED.widgets, ...saved.finance_hub?.widgets } };
   const v = f ?? base;
   const setNum = (key: 'settle_warn_days', raw: string) => setF({ ...v, [key]: Number(raw) });
-  const setAging = (i: 0 | 1, raw: string) => { const a: [number, number] = [...v.aging_days] as [number, number]; a[i] = Number(raw); setF({ ...v, aging_days: a }); };
+  const setAging = (i: number, raw: string) => { const a = [...v.aging_days]; a[i] = Number(raw); setF({ ...v, aging_days: a }); };
+  const addBand = () => { const a = [...v.aging_days]; a.push(Math.min(365, (a[a.length - 1] ?? 30) + 30)); setF({ ...v, aging_days: a }); };
+  const dropBand = (i: number) => setF({ ...v, aging_days: v.aging_days.filter((_, j) => j !== i) });
   return (
     <div className="space-y-4" data-testid="page-fh-settings">
       <section className="card space-y-3 p-4">
@@ -50,10 +52,17 @@ export function FinanceHubSettings() {
           <PlainInput type="number" code="fh-settle-warn" value={String((v.settle_warn_days) ?? '')} onChange={(nv) => setNum('settle_warn_days', nv)} disabled={!can} extra={{ min: 1, max: 365, testid: "fh-settle-warn", className: "input w-24" }} />
         </label>
         <FieldErr errs={errs} path="/sections/finance_hub/settle_warn_days" />
-        <div className="flex items-center gap-2 text-sm">
+        <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="fh-aging-list">
           <span className="min-w-52">{t('fhs.aging_days')}</span>
           <PlainInput type="number" code="fh-aging-0" value={String((v.aging_days[0]) ?? '')} onChange={(nv) => setAging(0, nv)} disabled={!can} extra={{ min: 1, max: 365, testid: "fh-aging-0", className: "input w-24" }} />
           <PlainInput type="number" code="fh-aging-1" value={String((v.aging_days[1]) ?? '')} onChange={(nv) => setAging(1, nv)} disabled={!can} extra={{ min: 1, max: 365, testid: "fh-aging-1", className: "input w-24" }} />
+          {v.aging_days.map((d, i) => (
+            <span key={i} className="flex items-center gap-1">
+              <input type="number" min={1} max={365} disabled={!can} aria-label={t('fhs.aging_band', { n: i + 1 })} title={t('fhs.aging_band_hint')} data-testid={`fh-aging-${i}`} className="input w-24" value={d} onChange={(e) => setAging(i, e.target.value)} />
+              {can && v.aging_days.length > 2 && <button type="button" className="btn" aria-label={t('fhs.aging_drop')} title={t('fhs.aging_drop')} data-testid={`fh-aging-drop-${i}`} onClick={() => dropBand(i)}>×</button>}
+            </span>
+          ))}
+          {can && v.aging_days.length < 6 && <button type="button" className="btn" title={t('fhs.aging_add_hint')} data-testid="fh-aging-add" onClick={addBand}>{t('fhs.aging_add')}</button>}
         </div>
         <FieldErr errs={errs} path="/sections/finance_hub/aging_days" />
         <label className="flex items-center gap-2 text-sm">
