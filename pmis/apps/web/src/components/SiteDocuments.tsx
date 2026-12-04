@@ -1,11 +1,13 @@
 import { Archive, Download } from 'lucide-react';
 import { EntityRelatedButton } from './EntityRelated';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { downloadDocument, useDocuments, zipDownload, type DocFilters, type DocumentListItem } from '@/api/documents';
+import { useUiTree } from '@/api/uiTree';
 import type { PipelineNode } from '@/api/types';
 import { DocumentsGrid } from './DocumentsGrid';
+import { SideTree, type SideTreeNode } from './SideTree';
 import { StandardTable, type StdCol } from './StandardTable';
 import { useToast } from './Toast';
 import { SiteLifecycle } from '@/pages/library/Archive';
@@ -31,6 +33,30 @@ export function SiteDocuments({ siteId, stages }: { siteId: string; stages: Pipe
   };
   const q = useDocuments(filters);
   const rows = q.data ?? [];
+  // L-Tree batch 2 (spec docs/plans/specs/library-tree-view.md): the side tree document type > status, from the same /documents
+  // read without the type and status filters; a node sets the filters the tab already has. Only this site-level list has one
+  // (the per-record panels stay flat, per the spec).
+  const treeOn = useUiTree().site_documents;
+  const treeRows = useDocuments({ ...(f.all ? {} : { site_id: siteId }), include_superseded: f.history }).data ?? [];
+  const treeNodes = useMemo<SideTreeNode[]>(() => {
+    const docs = new Map<string, { label: string; statuses: Map<string, number>; n: number }>();
+    for (const r of treeRows) {
+      if (!docs.has(r.doc_code)) docs.set(r.doc_code, { label: `${r.doc_code} ${(i18n.language === 'ar' && r.doc_name_ar) || r.doc_name_en}`, statuses: new Map(), n: 0 });
+      const g = docs.get(r.doc_code)!;
+      g.n += 1; g.statuses.set(r.slot_status, (g.statuses.get(r.slot_status) ?? 0) + 1);
+    }
+    return [...docs.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([code, g]) => ({
+      id: `d:${code}`, label: g.label, count: g.n,
+      children: [...g.statuses.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([st, n]) => ({ id: `t:${code}:${st}`, label: t(`slotStatus.${st}`), count: n })),
+    }));
+  }, [treeRows, i18n.language, t]);
+  const treeSelected = f.doc_code && f.slot_status ? `t:${f.doc_code}:${f.slot_status}` : f.doc_code ? `d:${f.doc_code}` : null;
+  const onTreeSelect = (id: string | null) => {
+    if (id === null) { setF({ ...f, doc_code: '', slot_status: '' }); setPicked(new Set()); return; }
+    const [kind, code, st] = id.split(':');
+    if (kind === 'd') { setF({ ...f, doc_code: code!, slot_status: '' }); setPicked(new Set()); }
+    else if (kind === 't') { setF({ ...f, doc_code: code!, slot_status: st! }); setPicked(new Set()); }
+  };
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => { setF({ ...f, [k]: v }); setPicked(new Set()); };
   const fail = (e: unknown) => toast(e instanceof ApiError && e.status === 403 ? t('errors.forbidden') : e instanceof ApiError && e.code === 'validation_failed' ? t('docs.zip_empty') : t('docs.zip_failed'), 'err');
   const zip = (scope: Parameters<typeof zipDownload>[0]) => { setBusy(true); void zipDownload(scope).then((n) => toast(t('docs.zip_done', { name: n })), fail).finally(() => setBusy(false)); };
@@ -67,6 +93,9 @@ export function SiteDocuments({ siteId, stages }: { siteId: string; stages: Pipe
       {/* W5-5: the lifecycle of the site's documents (due, generated, signed and uploaded, in review, approved), the same rows as Library > Archive */}
       <SiteLifecycle siteId={siteId} />
       {viewToggle}
+      <div className="md:flex md:items-start">
+      {treeOn && <SideTree testid="site-docs-tree" storageKey="site-documents" nodes={treeNodes} selected={treeSelected} onSelect={onTreeSelect} defaultExpanded={f.doc_code ? [`d:${f.doc_code}`] : []} />}
+      <div className="min-w-0 flex-1">
       <div className="mb-3 flex flex-wrap items-end gap-2" data-testid="docs-filters">
         <label className="text-sm">{t('docs.f_stage')}
           <select className="input mt-1" data-testid="docs-filter-stage" value={f.stage_code} onChange={(e) => set('stage_code', e.target.value)}>
@@ -95,6 +124,8 @@ export function SiteDocuments({ siteId, stages }: { siteId: string; stages: Pipe
       <StandardTable screen={f.all ? 'site-documents-all' : 'site-documents'} testid="docs-table" cols={cols} rows={rows} rowId={(r) => r.file.id} rowTestId={(r) => `doc-row-${r.file.id}`}
         rowAttrs={(r) => ({ 'data-current': String(r.file.is_current) })} loading={q.isLoading} query={f.q} onQuery={(v) => set('q', v)} searchTestId="docs-filter-q"
         empty={t('docs.empty')} exportName="site-documents" noun="documents" />
+      </div>
+      </div>
     </section>
   );
 }
