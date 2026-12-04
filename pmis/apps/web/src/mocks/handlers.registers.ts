@@ -225,6 +225,9 @@ export const MOCK_COMPANIES = [
 const companyOf = (id: unknown) => { const c = MOCK_COMPANIES.find((x) => x.id === id); return c ? { id: c.id, name: c.name, type: c.type } : null; };
 
 export const registerHandlers = [
+  http.get(`${B}/registers/contractor-companies/:id/status`, ({ params }) => { const g = guard(); if (g) return g; return HttpResponse.json(params.id === '5b0c1d4e-0000-4000-8000-000000000001'
+    ? { status: 'Blacklisted', reason: 'Fake invoices', date: '2026-11-01', history: [{ version_no: 3, status: 'Blacklisted', reason: 'Fake invoices', date: '2026-11-01', approved_at: '2026-11-01T09:00:00.000Z', approved_by: 'Site PM' }] }
+    : { status: 'Active', reason: null, date: null, history: [] }); }),
   http.get(`${B}/registers/contractor-companies`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: MOCK_COMPANIES }); }),
   http.get(`${B}/registers`, () => {
     const g = guard(); if (g) return g;
