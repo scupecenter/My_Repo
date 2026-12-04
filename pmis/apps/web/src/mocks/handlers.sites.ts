@@ -46,7 +46,7 @@ function withRegisterFields(grid: SiteTasks, site: number): SiteTasks {
 const scopeCache = new Map<string, number>();
 
 export const siteHandlers = [
-  http.get(`${B}/regions`, () => (viewer() ? HttpResponse.json({ items: REGIONS.map(([en, ar], i) => ({ id: i + 1, code: en, name_en: en, name_ar: ar, visible: true })) }) : problem(401, 'unauthenticated', 'Sign in required'))),
+  http.get(`${B}/regions`, () => (viewer() ? HttpResponse.json({ items: REGIONS.map(([en, ar], i) => ({ id: i + 1, code: en, name_en: en, name_ar: ar, visible: true, site_count: 0 })) }) : problem(401, 'unauthenticated', 'Sign in required'))),
 
   http.get(`${B}/sites`, ({ request }) => {
     const g = guard(); if (g) return g;
@@ -98,6 +98,25 @@ export const siteHandlers = [
     if (view && !VIEWS.some((x) => x.code === view)) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/view', code: 'unknown_view' }] });
     if (stream && !STREAMS.some((x) => x.code === stream)) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/stream', code: 'unknown_stream' }] });
     return i >= 0 && i < SITE_COUNT ? HttpResponse.json(withRegisterFields(gridOf(i, stream ?? undefined, view ?? undefined), i)) : problem(404, 'not_found', 'Site not found');
+  }),
+
+  // 0.15.825 (B5): the weekly status draft of one site, read only
+  http.get(`${B}/sites/:id/weekly-status-draft`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const i = siteIndex(params.id as string);
+    if (i < 0 || i >= SITE_COUNT) return problem(404, 'not_found', 'Site not found');
+    const m = siteMeta(i);
+    return HttpResponse.json({
+      site: { id: m.id, site_code: m.code, name: m.name, name_ar: null, region_id: m.region_id },
+      week_start: '2026-11-22', week_end: '2026-11-28',
+      milestone_current: { code: 'MS2', name_en: 'Civil works', name_ar: 'الأعمال المدنية', stream_code: null },
+      milestone_next: { code: 'MS3', name_en: 'Telecom installation', name_ar: null, stream_code: null },
+      progress: { done_tasks: 5, total_tasks: 10, progress_pct: 50 },
+      open_issues: [{ id: '90000000-0000-4000-8000-000000000099', title: 'Power outage at the site', status: 'open', raised_date: '2026-11-20', age_days: 8, owner: null }],
+      stopped_at: null,
+      text_en: 'Weekly status\nSite: ' + m.code + '\nMilestone: Civil works\nProgress: 50%',
+      text_ar: 'الحالة الأسبوعية\nالموقع: ' + m.code,
+    });
   }),
 
   http.patch(`${B}/tasks/:id`, async ({ params, request }) => {
