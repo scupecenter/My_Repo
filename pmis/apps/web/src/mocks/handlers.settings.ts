@@ -697,17 +697,26 @@ export const settingsHandlers = [
   // ------------------------------------------------------------------ warehouse inbound shipment data (contract 0.15.3240)
   http.get(`${B}/warehouse/inbound/settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json(whiView(), tag(whiState.version)); }),
   http.put(`${B}/warehouse/inbound/settings`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
     const p = ver(request, whiState.version); if (p) return p;
     const b = (await request.json()) as { enabled?: boolean; required?: string[]; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'invalid' });
     if (!Array.isArray(b.required)) errs.push({ path: '/required', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
     whiState = { version: whiState.version + 1, enabled: b.enabled!, required: b.required! };
     return HttpResponse.json(whiView(), tag(whiState.version));
+  }),
   http.get(`${B}/warehouse/inbound/report`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ enabled: whiState.enabled, required: whiState.required, total: 0, incomplete: 0, items: [] }); }),
   http.get(`${B}/import-header-aliases`, ({ request }) => {
     const g = guard(); if (g) return g;
     const reg = new URL(request.url).searchParams.get('register');
     return HttpResponse.json({ items: headerAliases.filter((x) => !reg || x.register === reg), can_edit: isAdmin() });
+  }),
   http.put(`${B}/import-header-aliases`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
     const b = await body<{ register?: string; template_header?: string; alias?: string; is_active?: boolean; reason?: string }>(request);
     if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
     if (!(b.alias ?? '').trim() || !(b.register ?? '').trim() || !(b.template_header ?? '').trim()) return fields({ path: '/alias', code: 'required' });
@@ -715,6 +724,7 @@ export const settingsHandlers = [
     const i = headerAliases.findIndex((x) => x.register === row.register && x.alias === row.alias);
     if (i >= 0) headerAliases[i] = row; else headerAliases.push(row);
     return HttpResponse.json(row);
+  }),
   http.get(`${B}/settings/comment-threads`, () => { const g = guard(); if (g) return g; const j = { ...threadCfg, can_edit: isAdmin() }; return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/comment-threads`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
