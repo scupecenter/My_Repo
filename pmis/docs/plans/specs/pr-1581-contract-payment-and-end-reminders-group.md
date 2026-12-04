@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: Contract payment and end reminders, group membership end date (R13, R14, WH-15)
 - Base branch: `main`
-- Size: 16 files changed, 696 insertions(+), 7 deletions(-)
+- Size: 18 files changed, 768 insertions(+), 7 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
 - Migration: 1532_contract_payment_end_reminders.sql
 - Contract (`contracts/openapi.yaml`): changed
