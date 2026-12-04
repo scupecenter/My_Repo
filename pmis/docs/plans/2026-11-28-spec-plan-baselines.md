@@ -1,5 +1,7 @@
 # Spec: plan baselines, freeze and variance (contract 0.15.480, migration 0621)
 
+Status (checked against main 2026-12-04): appears built, 7 of 7 identifiers and paths it names exist in the code.
+
 Choices
 - The official baselines (`baseline_versions`, `baseline_entries`, approved versions) already drive the sites and the dashboard. They are not touched. A freeze is an independent copy (`plan_freezes`, `plan_freeze_rows`: site, region, milestone, date), so a later re-baseline cannot change what a freeze says. No foreign key to sites, so the rows never block a site change.
 - Freeze and hide: System Admin only (conservative; no new grant or role). Read: view on the dashboard module, rows limited to the caller's regions (`wf_actor_regions`), optional region filter.
