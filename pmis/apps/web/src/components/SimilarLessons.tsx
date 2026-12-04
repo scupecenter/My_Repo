@@ -3,7 +3,7 @@ import { ApiError } from '@/api/client';
 import { useSimilarLessons } from '@/api/p4c';
 
 /**
- * GR-10: the lessons learned on sites of the same site type, the lessons of this site first, shown beside the stages of a site. Read only; the list comes from the
+ * GR-10: the lessons learned on this site and on sites of the same site type or with the same contractor, the lessons of this site first, shown beside the stages of a site. Read only; the list comes from the
  * Lessons Learned register under the caller's own view right (a person without it sees nothing). Nothing is stored.
  */
 export function SimilarLessons({ siteId }: { siteId: string }) {
@@ -24,7 +24,7 @@ export function SimilarLessons({ siteId }: { siteId: string }) {
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-semibold">{l.title}</span>
               {l.category && <span className="chip">{l.category}</span>}
-              <span className="chip">{l.same_site ? t('site.lessons_this_site') : l.site_code}</span>
+              <span className="chip">{l.same_site ? t('site.lessons_this_site') : l.reason === 'contractor' ? t('site.lessons_contractor', { site: l.site_code }) : l.site_code}</span>
             </div>
             {l.lesson && <p>{l.lesson}</p>}
             {l.recommendation && <p className="text-mute">{t('site.lessons_recommendation')}: {l.recommendation}</p>}

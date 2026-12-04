@@ -9633,8 +9633,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The lessons learned on sites of the same site type (GR-10)
-         * @description GR-10 (migration 7111). The current, not voided Lessons Learned records of the sites with the same site type as `site_id`, the lessons of that site first, then the most recent. Read only; needs the Lessons Learned view right and the region rule (the database function runs as the caller). A site that is unknown, unreadable or without a site type gives an empty list.
+         * The lessons learned on this site and on sites of the same type or contractor (GR-10)
+         * @description GR-10 (migration 7111). The current, not voided Lessons Learned records of the site itself and of the sites with the same site type or a shared contractor (the party of an order of the site, `procurement_records.party_id`): the site's own first, then contractor matches, then site type, each by most recent. `reason` is `site`, `contractor` or `site_type`. Read only; needs the Lessons Learned view right and the region rule (the database function runs as the caller). A site that is unknown, unreadable or without a site type gives an empty list.
          */
         get: operations["listSimilarLessons"];
         put?: never;
@@ -48380,6 +48380,8 @@ export interface operations {
                             site_id?: string;
                             site_code?: string;
                             same_site?: boolean;
+                            /** @enum {string} */
+                            reason?: "site" | "contractor" | "site_type";
                             lesson_date?: string;
                             title?: string;
                             category?: string;

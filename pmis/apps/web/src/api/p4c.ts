@@ -150,7 +150,7 @@ export const useSiteRelations = (siteId: string, enabled = true) =>
   useQuery({ queryKey: ['site-relations', siteId], enabled, queryFn: () => api.get<SiteRelations>(`/registers/site-relations/${siteId}`) });
 
 /** GR-10: GET /registers/lessons-similar/{site_id}: the lessons of sites of the same site type, the site's own first. */
-export type SimilarLesson = { entity_id: string; record_id?: string; site_id?: string; site_code?: string; same_site?: boolean; lesson_date?: string; title?: string; category?: string; lesson?: string; recommendation?: string; applied_to?: string };
+export type SimilarLesson = { entity_id: string; record_id?: string; site_id?: string; site_code?: string; same_site?: boolean; reason?: 'site' | 'contractor' | 'site_type'; lesson_date?: string; title?: string; category?: string; lesson?: string; recommendation?: string; applied_to?: string };
 export const useSimilarLessons = (siteId: string, enabled = true) =>
   useQuery({ queryKey: ['lessons-similar', siteId], enabled, queryFn: () => api.get<{ items: SimilarLesson[] }>(`/registers/lessons-similar/${siteId}`, { query: { limit: '5' } }) });
 

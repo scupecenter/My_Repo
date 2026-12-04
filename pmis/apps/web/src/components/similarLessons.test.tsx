@@ -11,11 +11,11 @@ describe('SimilarLessons (GR-10)', () => {
     await signIn('pm');
     server.use(http.get(`${API_BASE}/registers/lessons-similar/s1`, () => HttpResponse.json({ items: [
       { entity_id: 'e1', same_site: true, title: 'Rebar delay', category: 'Schedule', lesson: 'Order rebar early.', recommendation: 'Order at gate 2.', applied_to: 'Checklist' },
-      { entity_id: 'e2', same_site: false, site_code: 'TRP-102', title: 'Crane access', lesson: 'Check the road.' }] })));
+      { entity_id: 'e2', same_site: false, site_code: 'TRP-102', reason: 'contractor', title: 'Crane access', lesson: 'Check the road.' }] })));
     renderApp(<SimilarLessons siteId="s1" />);
     expect(await screen.findByTestId('similar-lesson-e1')).toHaveTextContent('This site');
     expect(screen.getByTestId('similar-lesson-e1')).toHaveTextContent('Applied to: Checklist');
-    expect(screen.getByTestId('similar-lesson-e2')).toHaveTextContent('TRP-102');
+    expect(screen.getByTestId('similar-lesson-e2')).toHaveTextContent('TRP-102 (same contractor)');
   });
 
   it('shows nothing when there is no similar lesson', async () => {
