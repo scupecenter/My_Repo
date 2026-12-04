@@ -563,12 +563,12 @@ const dashView = () => ({
 });
 /** The weekday of the weekly dashboard snapshot (contract 0.15.430): the setting dashboard.snapshot_weekday, default 4 (Thursday), version 0 until the first save. */
 let fileSources = [
-  { source: 'document_file', name_en: 'Document file', name_ar: 'ملف مستند', owner_kind: 'document', module_key: 'sites', is_active: true, sort_order: 10, version: 1 },
-  { source: 'snag_photo', name_en: 'Snag photo', name_ar: 'صورة ملاحظة', owner_kind: 'snag', module_key: 'quality', is_active: true, sort_order: 20, version: 1 },
-  { source: 'company_document', name_en: 'Company document', name_ar: 'مستند شركة', owner_kind: 'company', module_key: 'contractors', is_active: true, sort_order: 30, version: 1 },
+  { source: 'document_file', name_en: 'Document file', name_ar: 'ملف مستند' as string | null, owner_kind: 'document', module_key: 'sites', is_active: true, sort_order: 10, version: 1 },
+  { source: 'snag_photo', name_en: 'Snag photo', name_ar: 'صورة ملاحظة' as string | null, owner_kind: 'snag', module_key: 'quality', is_active: true, sort_order: 20, version: 1 },
+  { source: 'company_document', name_en: 'Company document', name_ar: 'مستند شركة' as string | null, owner_kind: 'company', module_key: 'contractors', is_active: true, sort_order: 30, version: 1 },
 ];
 let linkTypes = [
-  { code: 'register_field', name_en: 'Register link field', name_ar: 'حقل ربط سجل', from_kind: 'register_record', to_kind: 'register_record', source: 'register_field', is_active: true, sort_order: 10, version: 1, link_count: 12 },
+  { code: 'register_field', name_en: 'Register link field', name_ar: 'حقل ربط سجل' as string | null, from_kind: 'register_record', to_kind: 'register_record', source: 'register_field', is_active: true, sort_order: 10, version: 1, link_count: 12 },
 ];
 let entityKinds: { kind: string; name_en: string; name_ar: string | null; module_key: string; has_related: boolean; is_active: boolean; sort_order: number; version: number; href_template: string }[] = [
   { kind: 'site', name_en: 'Site', name_ar: 'موقع', module_key: 'sites', has_related: true, is_active: true, sort_order: 10, version: 1, href_template: '/sites/{id}' },
