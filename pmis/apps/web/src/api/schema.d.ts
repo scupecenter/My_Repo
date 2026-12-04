@@ -17718,6 +17718,18 @@ export interface components {
             /** @description 0.3.1: null for a local account created without an employee ID. */
             employee_id: string | null;
         };
+        /** @description 0.15.1630. A `UserPickerItem` plus the person's department, so the assign and reassign lists can group by team. Only this list carries it; `GET /users/picker` is unchanged. */
+        EligibleUserItem: {
+            /** Format: uuid */
+            id: string;
+            display_name: string;
+            employee_id: string | null;
+            /** @description The department the person belongs to (Settings > Departments); null when none is set. */
+            department: {
+                name_en: string;
+                name_ar: string | null;
+            } | null;
+        };
         Problem: {
             /**
              * Format: uri-reference
@@ -41466,7 +41478,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PageEnvelope"] & {
-                        items?: components["schemas"]["UserPickerItem"][];
+                        items?: components["schemas"]["EligibleUserItem"][];
                     };
                 };
             };

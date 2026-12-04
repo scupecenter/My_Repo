@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useEligible, usePicker } from '@/api/admin';
-import type { UserPickerItem } from '@/api/types';
+import { useMe } from '@/api/hooks';
+import type { EligibleUserItem, UserPickerItem } from '@/api/types';
 import { Chooser, type ChooserOption } from '@/components/ui/Chooser';
 
 /**
@@ -11,15 +12,21 @@ import { Chooser, type ChooserOption } from '@/components/ui/Chooser';
 export function PeoplePicker({ value, onChange, single, blockId, blockHint, id = 'picker', eligible }: {
   value: UserPickerItem[]; onChange: (v: UserPickerItem[]) => void; single?: boolean; blockId?: string; blockHint?: string; id?: string; eligible?: { from?: string; task?: string; site?: string };
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const me = useMe(true).data?.user.id;
   const [q, setQ] = useState('');
   const own = usePicker(eligible ? '' : q);
   const el = useEligible(eligible?.from, q, !!eligible, eligible?.task, eligible?.site);
-  const found = (eligible ? el.data : own.data) ?? [];
+  const raw: (UserPickerItem & { department?: EligibleUserItem['department'] })[] = (eligible ? el.data : own.data) ?? [];
+  // Display order only: the signed-in person first (marked "(me)"); in the assign lists the rest sit under their department, in the server's name order within each.
+  const ar = i18n.language.startsWith('ar');
+  const team = (u: (typeof raw)[number]) => (u.department ? (ar && u.department.name_ar ? u.department.name_ar : u.department.name_en) : t('picker.no_team'));
+  const rest = raw.filter((u) => u.id !== me);
+  const found = [...raw.filter((u) => u.id === me), ...(eligible ? [...rest].sort((a, b) => Number(!a.department) - Number(!b.department) || team(a).localeCompare(team(b))) : rest)];
   const picked = new Set(value.map((v) => v.id));
   const byId = new Map<string, UserPickerItem>([...value, ...found].map((u) => [u.id, u]));
   const toOption = (u: UserPickerItem): ChooserOption => ({
-    id: u.id, label: u.display_name, hint: u.employee_id ?? undefined, search: u.employee_id ?? undefined,
+    id: u.id, label: u.id === me ? `${u.display_name} ${t('picker.me')}` : u.display_name, group: eligible && u.id !== me ? team(u) : undefined, hint: u.employee_id ?? undefined, search: u.employee_id ?? undefined,
     disabled: picked.has(u.id) || u.id === blockId, badge: u.id === blockId && blockHint ? <span className="text-xs text-lateInk">{blockHint}</span> : undefined,
   });
   const addable = found.filter((u) => !picked.has(u.id) && u.id !== blockId);

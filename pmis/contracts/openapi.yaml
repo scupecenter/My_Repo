@@ -275,6 +275,7 @@ info:
     - 0.15.583 (2026-11-28): login card display settings (migration 0658). Additive. `ui.login_page` (`LoginPage`, `LoginPageInput`, `LoginPagePublic`) gains render-only fields `show_remember`, `show_language_switch`, `show_theme_switch`, `show_help` and a welcome title and subtitle in English and Arabic; a PUT body without them keeps the stored values. No authentication, limit, session or permission change.
     - 0.15.824 (2026-11-28): site-complexity weighting of the Project Status figures (review item B9; migration 0593, mirror `db/sql/592_site_complexity_weighting.sql`). Additive. Each site carries a derived coefficient: its share of the weight in force (the weights of the items that have at least one applicable task on the site) against the project average, clamped to [0.25, 4]; a complex site counts more and a light one less in every cross-site figure (project, region, cluster, filter), while a site's own row is unchanged. `DashboardProjectStatus.site_complexity_weighting` says whether the weighting is on; the setting `dashboard.site_complexity_weighting` (default true) turns it off and restores the previous unweighted figures exactly. Saved snapshots keep the coefficients of their date. No new path, no manual entry: the coefficient is derived from the applicability and weights already in force.
     - 0.15.590 (2026-11-28): conditional formatting rules per view (decision 2026-11-28; migration 0670, mirror `db/sql/669_view_format_rules.sql`). Additive. `SavedViewColumns.rules` (at most 20) keeps the person's rules of a view: a condition on one column (`gt`, `gte`, `lt`, `lte`, `eq`, `ne`, `contains`, `empty`, `notempty`, `days_past`, `days_ahead`) and a tone (`red`, `amber`, `green`, `blue`, `grey`) for the cell or the whole row. Display only. `sv_strip` removes a rule on a column the reader may not see (a hidden register field) and counts it in `stripped_columns`, like the hidden columns of `order`, `hidden` and `width`. No new table, path, permission, role or visibility change.
+    - 0.15.4983 (2026-11-29): the department label in the assign and reassign lists. Additive, no migration, no new path. `GET /reassignments/eligible-users` items are `EligibleUserItem`: the existing `id`, `display_name`, `employee_id` plus `department` (`name_en`, `name_ar`, or null). Who is listed is unchanged. `GET /users/picker` is unchanged.
     - 0.15.730 (2026-11-28): guest access, part of the security section (migration 0872, mirror `db/sql/872_guest_access.sql`). Additive and off by default: nothing changes until a System Admin turns it on. A guest is a local account that only views the regions and modules chosen for it, until an end date; it is an ordinary user with the role GUEST and the profile guest_view, kept that way by database guards. New paths `GET`/`PUT /settings/guest-access`, `GET`/`POST /guests`, `POST /guests/{user_id}/expiry`, `POST /guests/{user_id}/end`; new error code `guest_read_only` (403: a guest session called a route outside its read-only list). No existing permission, role or default changes.
     - 0.15.882 (2026-11-29): F5, a Quality inspection can only name a snag of its own site (migration 0882, mirror `db/sql/882_quality_snag_site.sql`). No endpoint or schema change. A save of a Quality inspection that names a snag of another site answers 422 `validation_failed` on `/snag_id` (`snag_other_site`); rows that already disagree are left as they are. No grant, role, permission or default change.
     - 0.15.859 (2026-11-29): the relations map of a site (L8; migration 0859, mirror `db/sql/859_site_relations_map.sql`). Additive, read only. New `GET /registers/site-relations/{site_id}` (`getSiteRelations`): `nodes` (the enabled site registers with records the caller can see, with the count and whether they take part in a declared link) and `edges` (each active declared link whose source register has records at the site, with exact counts `rows`, `resolved` and `broken` over all the records of the site). No table, no grant, role or permission change; the register view and the region rule apply as for the lists.
@@ -9348,7 +9349,7 @@ paths:
                   properties:
                     items:
                       type: array
-                      items: {$ref: '#/components/schemas/UserPickerItem'}
+                      items: {$ref: '#/components/schemas/EligibleUserItem'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -26773,6 +26774,23 @@ components:
         id: { type: string, format: uuid }
         display_name: { type: string }
         employee_id: { type: [string, 'null'], pattern: '^[0-9]{4}$', description: '0.3.1: null for a local account created without an employee ID.' }
+    EligibleUserItem:
+      type: object
+      additionalProperties: false
+      required: [id, display_name, employee_id, department]
+      description: 0.15.4983. A `UserPickerItem` plus the person's department, so the assign and reassign lists can group by team. Only this list carries it; `GET /users/picker` is unchanged.
+      properties:
+        id: { type: string, format: uuid }
+        display_name: { type: string }
+        employee_id: { type: [string, 'null'], pattern: '^[0-9]{4}$' }
+        department:
+          type: [object, 'null']
+          additionalProperties: false
+          required: [name_en, name_ar]
+          description: The department the person belongs to (Settings > Departments); null when none is set.
+          properties:
+            name_en: { type: string }
+            name_ar: { type: [string, 'null'] }
     # ---------------------------------------------------------- common
     Problem:
       type: object
