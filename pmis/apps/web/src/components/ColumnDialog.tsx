@@ -144,15 +144,14 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
           <Select id="col-type" data-testid="col-type" className="input mt-1" value={type} disabled={locked} onChange={(e) => { setType(e.target.value as RegisterColumnType); setConfirm(false); }}>
             {[...new Set([...(edit && !COLUMN_TYPES.includes(column!.type) ? [column!.type] : []), ...COLUMN_TYPES])].map((x) => <option key={x} value={x}>{typeLabel(x)}</option>)}
           </Select></div>
-          </select></div>
         {canLink && (
           <div className="sm:col-span-2" data-testid="col-link-box">
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="col-link-on" checked={linkOn} disabled={type !== 'text'} onChange={(e) => { setLinkOn(e.target.checked); if (!e.target.checked) setLinkTo(''); }} />{t('regcols.link_on')}</label>
             {linkOn && (
-              <select className="input mt-1" data-testid="col-link-to" aria-label={t('regcols.link_target')} value={linkTo} onChange={(e) => setLinkTo(e.target.value)}>
+              <Select className="input mt-1" data-testid="col-link-to" aria-label={t('regcols.link_target')} value={linkTo} onChange={(e) => setLinkTo(e.target.value)}>
                 <option value="">{t('regcols.link_target')}</option>
                 {(regDefs.data ?? []).filter((d) => d.register_key !== registerKey).map((d) => <option key={d.register_key} value={d.register_key}>{(i18n.language === 'ar' && d.name_ar) || d.name_en}</option>)}
-              </select>
+              </Select>
             )}
             <p className="mt-1 text-xs text-mute">{t('regcols.link_note')}</p>
           </div>
@@ -187,7 +186,6 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
       {type === 'computed' && (
         <fieldset className="grid gap-2 rounded border border-line p-3 sm:grid-cols-3" data-testid="col-formula-box">
           <legend className="px-1 text-sm font-semibold">{t('regcols.formula')}</legend>
-          <Select className="input" aria-label={t('regcols.formula_op')} data-testid="col-formula-op" value={op} onChange={(e) => { setOp(e.target.value as typeof op); setFa(''); setFb(''); }}>
           <label className="flex items-center gap-2 text-sm sm:col-span-3"><input type="checkbox" data-testid="col-formula-expr-switch" checked={exprMode} onChange={(e) => setExprMode(e.target.checked)} />{t('regcols.formula_expr_switch')}</label>
           {exprMode && <>
             <input className="input mono sm:col-span-3" dir="ltr" data-testid="col-formula-expr" aria-label={t('regcols.formula_expr')} placeholder="(price*qty)-discount" value={exprText} onChange={(e) => setExprText(e.target.value)} />
@@ -196,7 +194,7 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
             </p>
           </>}
           {!exprMode && <>
-          <select className="input" aria-label={t('regcols.formula_op')} data-testid="col-formula-op" value={op} onChange={(e) => { setOp(e.target.value as typeof op); setFa(''); setFb(''); }}>
+          <Select className="input" aria-label={t('regcols.formula_op')} data-testid="col-formula-op" value={op} onChange={(e) => { setOp(e.target.value as typeof op); setFa(''); setFb(''); }}>
             {FORMULA_OPS.map((o) => <option key={o} value={o}>{t(`regcols.op_${o}`)}</option>)}
           </Select>
           <Select className="input" aria-label={t('regcols.formula_a')} data-testid="col-formula-a" value={fa} onChange={(e) => setFa(e.target.value)}>
@@ -205,7 +203,6 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
           <Select className="input" aria-label={t('regcols.formula_b')} data-testid="col-formula-b" value={fb} onChange={(e) => setFb(e.target.value)}>
             <option value="">{t('regcols.formula_b')}</option>{pickA.map((c) => <option key={c.code} value={c.code}>{c.label_en}</option>)}
           </Select>
-          </select>
           </>}
           <p className="text-xs text-mute sm:col-span-3">{t('regcols.computed_note')}</p>
         </fieldset>
