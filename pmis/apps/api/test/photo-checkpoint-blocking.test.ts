@@ -10,7 +10,7 @@ describe("N-100 photo checkpoint blocking migration", () => {
   it("patches an anchor that exists in the live definitions", () => {
     expect(readFileSync(join(dir, "0056_p6_documents_snags", "migration.sql"), "utf8")).toContain(marker);
     expect(readFileSync(join(dir, "0073_historical_load_waiver", "migration.sql"), "utf8")).toContain(marker);
-    expect(mig).toContain(marker);
+    expect(mig).toContain(marker.replace(/'/g, "''")); // the DO block holds the anchor SQL-escaped
   });
   it("is idempotent, additive and mirrored byte for byte", () => {
     expect(mig).toContain("position('doc_photo_block_unmet' IN def) = 0");

@@ -15,10 +15,10 @@ Settings > Data > Quality shows a read-only report of data that looks wrong and 
 
 ## Photo checkpoints that block a submit (N-100)
 
-- A photo document type can set `photo_rules.blocking` in Settings > Documents > Document types ("Block submit below the minimum photos"). It is off for every type.
-- When it is on, the type is mandatory and `min_count` is set, a slot with fewer current image files than `min_count` counts as missing in the list a task needs before it can be submitted. The usual "documents missing" refusal and its message apply, and the historical-load waiver still opens the task.
+- Uses the one switch: `photo_rules.blocks_send` (0.15.875), set in Settings > Documents > Document types ("Block sending until the photos are complete"). It is off for every type by default.
+- The send step already refuses a task below the minimum (0.15.875). Migration 0847 extends the same switch to the submit check itself: when the type is mandatory and `min_count` is set, a slot with fewer current image files than `min_count` also counts as missing in `wf_missing_slots` and `hw_missing_codes`. The usual "documents missing" refusal and its message apply, and the historical-load waiver still opens the task.
 - Migration 0847 patches `wf_missing_slots` and `hw_missing_codes` in place and adds the read-only function `doc_photo_block_unmet`. No table, so nothing is added to the data reset plan. No permission is widened, nothing is deleted or hidden.
 
 ## بالعربية
 
-يمكن لنوع مستند من نوع صور أن يفعّل `photo_rules.blocking` من الإعدادات > المستندات > أنواع المستندات («منع الإرسال عند عدم بلوغ الحد الأدنى للصور»). هو متوقف لكل الأنواع افتراضيًا. عند تفعيله على نوع إلزامي له حد أدنى، تُعدّ الخانة التي تنقصها صور حالية ناقصة في قائمة ما تحتاجه المهمة قبل إرسالها، فيظهر الرفض المعتاد «مستندات ناقصة». التحميل التاريخي يتجاوز ذلك كما كان. لا صلاحية ولا جدول جديد ولا حذف.
+يستخدم المفتاح الواحد الموجود `photo_rules.blocks_send` (الإعدادات > المستندات > أنواع المستندات، «منع الإرسال حتى تكتمل الصور»)، وهو متوقف لكل الأنواع افتراضيًا. خطوة الإرسال ترفض المهمة الناقصة أصلًا، والترحيل 0847 يمدّد المفتاح نفسه إلى فحص التسليم ذاته: عند تفعيله على نوع إلزامي له حد أدنى، تُعدّ الخانة التي تنقصها صور حالية ناقصة في قائمة ما تحتاجه المهمة قبل تسليمها، فيظهر الرفض المعتاد «مستندات ناقصة». التحميل التاريخي يتجاوز ذلك كما كان. لا صلاحية ولا جدول جديد ولا حذف.
