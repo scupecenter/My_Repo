@@ -51,7 +51,7 @@ describe('POST /ai/draft-text', () => {
     const r = await draft(aiUser, { site_id: site.id, instruction: 'Weekly report tone' });
     expect(r.status).toBe(200);
     expect(r.body).toMatchObject({ text: 'generated draft', sources: [{ entity: 'site', id: site.id }] });
-    expect(String((r.body as { sources: { display: string }[] }).sources[0].display)).toContain(site.site_code);
+    expect(String((r.body as { sources: { display: string }[] }).sources[0]?.display)).toContain(site.site_code);
     const calls = await q<{ feature: string; status: string }>(db, `SELECT feature, status FROM ai_calls WHERE feature = 'draft_text'`);
     expect(calls.length).toBeGreaterThan(0);
     expect(calls[0]).toMatchObject({ feature: 'draft_text', status: 'ok' });
