@@ -11,6 +11,7 @@ const B = API_BASE;
 const W = () => db().wh;
 const tag = (v: number) => ({ headers: { ETag: `"${v}"` } });
 const SEQ_EDITS = new Map<string, Record<string, unknown>>();
+const ITEM_SUP = new Map<string, Map<string, boolean>>();
 type MockStore = { id: string; code: string; name_en: string; name_ar: string | null; region_id: number; is_active: boolean; version: number };
 const STORES = new Map<string, MockStore>();
 function saveStore(id: string | null, b: Record<string, unknown>) {
@@ -219,6 +220,23 @@ export const warehouseHandlers = [
     const gaps = W().gaps.regions_without_wl_vendor.filter((r: number) => r !== id);
     W().gaps.regions_without_wl_vendor = b.wl_vendor ? gaps : [...gaps, id].sort();
     return HttpResponse.json({ region_id: id, wl_vendor: b.wl_vendor ?? null, version: (cur?.n ?? 0) + 1 });
+  }),
+  // Contract 0.15.1541: suppliers of an item.
+  http.get(`${B}/warehouse/items/:id/suppliers`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const rows = [...(ITEM_SUP.get(String(params.id)) ?? new Map()).entries()].map(([pid, preferred]) => ({ supplier_party_id: pid, supplier: RMA_SUPPLIERS.find((x) => x.id === pid)?.name ?? pid, is_preferred: preferred, is_active: true }));
+    return HttpResponse.json({ items: rows.sort((a, b) => Number(b.is_preferred) - Number(a.is_preferred)) });
+  }),
+  http.put(`${B}/warehouse/items/:id/suppliers/:pid`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!admin()) return problem(403, 'forbidden', 'Not allowed');
+    const b = (await request.json()) as { state?: string; reason?: string };
+    if (!b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required' }] });
+    const id = String(params.id), pid = String(params.pid), m = ITEM_SUP.get(id) ?? new Map<string, boolean>();
+    if (b.state === 'removed') m.delete(pid);
+    else { if (b.state === 'preferred') for (const k of m.keys()) m.set(k, false); m.set(pid, b.state === 'preferred'); }
+    ITEM_SUP.set(id, m);
+    return HttpResponse.json({ item_id: id, supplier_party_id: pid, state: b.state });
   }),
   // Contract 0.15.1540: stores of a region.
   http.get(`${B}/warehouse/stores`, ({ request }) => {
