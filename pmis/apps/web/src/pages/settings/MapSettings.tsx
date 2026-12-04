@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { QueryFallback } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { MAP_SEED, type UiMap } from '@/api/mapSettings';
@@ -8,6 +9,7 @@ import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { isSafeTileTemplate } from '@/lib/tileMap';
+import { CoordsCheck } from '@/components/CoordsCheck';
 import { FieldErr } from './Calendar';
 
 const ZOOMS: { key: 'min_zoom' | 'max_zoom' | 'default_zoom'; min: number; max: number }[] = [
@@ -29,7 +31,7 @@ export function MapSettings() {
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="map-settings-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
+  if (!q.data) return <QueryFallback queries={[q]} />;
   const saved = q.data.sections as Partial<UiFeatures>;
   const v: UiMap = f ?? { ...MAP_SEED, ...saved.map };
   const urlBad = !isSafeTileTemplate(v.tile_url);
@@ -38,6 +40,7 @@ export function MapSettings() {
   const zoomBad = v.max_zoom < v.min_zoom;
   return (
     <div className="space-y-4" data-testid="page-map-settings">
+      <CoordsCheck />
       <section className="card space-y-3 p-4">
         <div><h2 className="font-bold">{t('maps.title')}</h2><p className="text-sm text-mute">{t('maps.note')}</p></div>
         <label className="flex items-center gap-2 text-sm">
