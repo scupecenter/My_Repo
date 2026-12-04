@@ -85,6 +85,16 @@ export function outcomeOfError(e: unknown): SendOutcome {
   return { kind: 'retry' };
 }
 
+
+/** ENG-6 (contract 0.15.1448): a warehouse delivery or return note, sent once with its action id as Idempotency-Key. */
+registerFieldSender('wh_movement', async (a) => {
+  if (!a.movement) return { kind: 'skip', note: 'no note' };
+  const { record_type, site_id, reason, remark, lines } = a.movement;
+  await api.post('/warehouse/movements', { body: { record_type, site_id, ...(reason ? { reason } : {}), ...(remark ? { remark } : {}), lines: lines.map((l) => ({ item_id: l.item_id, qty: l.qty })) }, idempotencyKey: a.id });
+  return { kind: 'ok' };
+});
+
+
 export const apiSender: Sender = async (a) => {
   if (!SNAG_KINDS.includes(a.kind)) {
     const send = SENDERS.get(a.kind);
@@ -101,12 +111,6 @@ export const apiSender: Sender = async (a) => {
       if (a.lat != null && a.lon != null) { f.append('device_lat', String(a.lat)); f.append('device_lon', String(a.lon)); }
       if (a.inAppCamera) f.append('in_app_camera', 'true');
       await api.post(`/snags/${a.snagId}/photos`, { body: f, idempotencyKey: a.id });
-      return { kind: 'ok' };
-    }
-    if (a.kind === 'wh_movement') {
-      if (!a.movement) return { kind: 'skip', note: 'no note' };
-      const { record_type, site_id, reason, remark, lines } = a.movement;
-      await api.post('/warehouse/movements', { body: { record_type, site_id, ...(reason ? { reason } : {}), ...(remark ? { remark } : {}), lines: lines.map((l) => ({ item_id: l.item_id, qty: l.qty })) }, idempotencyKey: a.id });
       return { kind: 'ok' };
     }
     const snag = await api.get<{ state: string; version: number }>(`/snags/${a.snagId}`);
