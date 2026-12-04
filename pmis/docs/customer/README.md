@@ -27,7 +27,7 @@
 | مرجع الشيفرة للمطوّرين (يُولَّد من الشيفرة) | من P1 | Developer code reference (generated from code) | from P1 |
 | دليل التشغيل (Runbook) | P3 | Operations runbook | P3 |
 
-المصادر: `CLAUDE.md`، `CHANGELOG.md`، `docs/adr/`، `docs/spec/`، `db/erd.md`، `contracts/openapi.yaml`، `HANDOVER.md`. الإضافات المقترحة غير المؤكدة مكتوبة فيها «يُؤكَّد لاحقاً».
+المصادر: `owner-answers-2026-11-04.md`، `CHANGELOG.md`، `docs/adr/`، `docs/spec/`، `db/erd.md`، `contracts/openapi.yaml`، `HANDOVER.md`. الإضافات المقترحة غير المؤكدة مكتوبة فيها «يُؤكَّد لاحقاً».
 | [link-triggers.md](link-triggers.md) | A register change proposes a new version of a linked record, applied by its holder |
 | [approver-standin-prompt.md](approver-standin-prompt.md) | A note on Approvals asking to name a stand-in when approvals are waiting |
 | [acquisition-site-location.md](acquisition-site-location.md) | Proposing a site location from the selected acquisition candidate |

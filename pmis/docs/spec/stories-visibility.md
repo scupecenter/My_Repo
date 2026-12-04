@@ -1,6 +1,6 @@
 # Stories: visibility
 
-Sources: CLAUDE.md, "Workflow rules" (visibility) and the default stack line "row-level region filter".
+Sources: owner-answers-2026-11-04.md, "Workflow rules" (visibility) and the default stack line "row-level region filter".
 
 ## VI-01 Default is everything
 - **Given** an active user with no restrictions
@@ -23,7 +23,7 @@ Sources: CLAUDE.md, "Workflow rules" (visibility) and the default stack line "ro
   **And** API calls to any other module return 403.
 
 ## VI-03b Visibility from several assignments
-Source: CLAUDE.md, "Role assignment is many-to-many"; AU-10.
+Source: owner-answers-2026-11-04.md, "Role assignment is many-to-many"; AU-10.
 - **Given** a user with two active rows: Region A for all modules, and Region B for Warehouse only
   **When** they open the Warehouse module
   **Then** they see Region A and Region B sites.

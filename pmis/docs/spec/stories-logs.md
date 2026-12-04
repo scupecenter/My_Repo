@@ -1,6 +1,6 @@
 # Stories: Audit Log and System Log
 
-Sources: CLAUDE.md, "Workflow rules" and "Non-functional requirements".
+Sources: owner-answers-2026-11-04.md, "Workflow rules" and "Non-functional requirements".
 
 ## LG-01 Audit every user action
 - **Given** any user action: create, update, submit, review, approve, reject, claim, comment, override, download, export, setting change, matrix change, delegation, login or logout

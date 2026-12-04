@@ -12,14 +12,14 @@
 
 | الطبقة | الاختيار | المصدر |
 |---|---|---|
-| الواجهة | React 18 وTypeScript وVite وTailwind (Radix/shadcn) وTanStack Query وTable وreact-i18next (عربي/إنجليزي، RTL) وECharts | CLAUDE.md، ADR 0001 |
+| الواجهة | React 18 وTypeScript وVite وTailwind (Radix/shadcn) وTanStack Query وTable وreact-i18next (عربي/إنجليزي، RTL) وECharts | owner-answers-2026-11-04.md، ADR 0001 |
 | الخادم | NestJS (TypeScript) على Node.js 22 LTS، وواجهة REST بصيغة JSON على المسار `/api/v1` | ADR 0001 |
 | قاعدة البيانات | PostgreSQL 16 عبر Prisma، وما لا يعبّر عنه Prisma (أمان الصفوف، المحفزات، الدوال) بـSQL خام | ADR 0001 |
 | المهام الخلفية | BullMQ على Redis 7 (تصدير zip، استيراد الملفات، الإشعارات، المهام الليلية) | ADR 0001 |
 | الملفات | MinIO (متوافق مع S3) داخل الشركة | ADR 0008 |
-| الدخول | MSAL / Entra ID OIDC | CLAUDE.md |
-| الاختبار | Vitest وSupertest وPlaywright | CLAUDE.md |
-| النشر | **Docker Compose على الخادم الداخلي**، **بلا خدمات سحابية** | CLAUDE.md، ADR 0001 |
+| الدخول | MSAL / Entra ID OIDC | owner-answers-2026-11-04.md |
+| الاختبار | Vitest وSupertest وPlaywright | owner-answers-2026-11-04.md |
+| النشر | **Docker Compose على الخادم الداخلي**، **بلا خدمات سحابية** | owner-answers-2026-11-04.md، ADR 0001 |
 
 **الحاويات (Services):** `proxy` (TLS من جهة الشهادات الداخلية) و`web` (ملفات ثابتة) و`api` و`worker` و`postgres` و`redis` و`minio`. الـ`api` والـ`worker` صورة واحدة بنقطتي دخول. يستقبل **الخادم الاحتياطي** بث WAL وتكرار MinIO. (ADR 0001)
 
@@ -45,7 +45,7 @@ flowchart LR
   DB -. نسخة ليلية مشفرة .-> OB[(نسخة في مبنى آخر)]
 ```
 
-الخطوط المتقطعة هي النسخ الاحتياطي والتكرار (ADR 0001، ADR 0008، CLAUDE.md).
+الخطوط المتقطعة هي النسخ الاحتياطي والتكرار (ADR 0001، ADR 0008، owner-answers-2026-11-04.md).
 
 ## 3. تدفق الدخول
 
@@ -128,12 +128,12 @@ sequenceDiagram
 
 | البند | القيمة | المصدر |
 |---|---|---|
-| RPO | 15 دقيقة (أرشفة WAL كل 15 دقيقة + نسخة كاملة ليلية) | CLAUDE.md |
-| RTO | 4 ساعات في أوقات العمل، خادم احتياطي، وتجربة استعادة **كل ربع سنة** | CLAUDE.md |
-| الاحتفاظ | 14 يومية و8 أسبوعية و12 شهرية، ونسخة في مبنى آخر | CLAUDE.md |
-| التشفير | نسخ مشفرة؛ تشفير MinIO بمفتاح KES على الخادم نفسه ونسخة مفتاح غير متصلة | CLAUDE.md، ADR 0008 |
+| RPO | 15 دقيقة (أرشفة WAL كل 15 دقيقة + نسخة كاملة ليلية) | owner-answers-2026-11-04.md |
+| RTO | 4 ساعات في أوقات العمل، خادم احتياطي، وتجربة استعادة **كل ربع سنة** | owner-answers-2026-11-04.md |
+| الاحتفاظ | 14 يومية و8 أسبوعية و12 شهرية، ونسخة في مبنى آخر | owner-answers-2026-11-04.md |
+| التشفير | نسخ مشفرة؛ تشفير MinIO بمفتاح KES على الخادم نفسه ونسخة مفتاح غير متصلة | owner-answers-2026-11-04.md، ADR 0008 |
 | الملفات | تكرار MinIO للاحتياطي + نسخة ليلية مشفرة للمبنى الآخر | ADR 0008 |
-| بيانات المشروع | عمر المشروع + 10 سنوات (افتراض يُؤكَّد لاحقاً مع العقد وسياسة الأمن) | CLAUDE.md |
+| بيانات المشروع | عمر المشروع + 10 سنوات (افتراض يُؤكَّد لاحقاً مع العقد وسياسة الأمن) | owner-answers-2026-11-04.md |
 
 سكربتات النسخ والاستعادة ودليل التشغيل **لم تُكتب بعد** (دليل التشغيل مخطط في P3).
 
@@ -148,14 +148,14 @@ sequenceDiagram
 
 ## 9. ما يجب أن توفره IT
 
-(HANDOVER.md، ADR 0001/0002/0008، ORCHESTRATION.md)
+(HANDOVER.md، ADR 0001/0002/0008)
 1. **خادم داخلي** للتشغيل **وخادم احتياطي**، ونطاق داخلي (مثل `pmis.aljeel.internal` في العقد) وشهادة TLS من جهة الشهادات الداخلية.
 2. **تسجيل تطبيق Entra** وتسليم tenant/client ID والسر؛ وعند الجاهزية تحديد سياق مصادقة Conditional Access للتحقق الإضافي، وتأكيد هل يُصدر المستأجر `auth_time`، وتفعيل MFA حين يُقرَّر.
 3. **ترحيل البريد (SMTP)** من Exchange.
 4. **النسخ الاحتياطي:** مساحة وجدولة (WAL كل 15 دقيقة + ليلي)، ونسخة في مبنى آخر، وتجربة استعادة ربع سنوية.
 5. **سياسة الأمن:** تأكيد مدة الاحتفاظ ببيانات المشروع، وقرار ماسح الفيروسات، وحفظ مفاتيح التشفير والتوقيع (تُدوَّر سنوياً) خارج الخادم.
 6. **حساب طوارئ** وشبكة داخلية محددة (`internal_cidrs`) لاستخدامه.
-7. مقاييس الحجم المستهدفة للتخطيط: 1000 موقع و100 مستخدم متزامن وصفحات أقل من ثانيتين. (CLAUDE.md)
+7. مقاييس الحجم المستهدفة للتخطيط: 1000 موقع و100 مستخدم متزامن وصفحات أقل من ثانيتين. (owner-answers-2026-11-04.md)
 
 *تفاصيل مواصفات الخادم (المعالج، الذاكرة، التخزين) غير محددة في المصادر؛ **تُؤكَّد لاحقاً**.*
 
@@ -167,14 +167,14 @@ sequenceDiagram
 
 | Layer | Choice | Source |
 |---|---|---|
-| Web | React 18, TypeScript, Vite, Tailwind (Radix/shadcn), TanStack Query and Table, react-i18next (EN/AR, RTL), ECharts | CLAUDE.md, ADR 0001 |
+| Web | React 18, TypeScript, Vite, Tailwind (Radix/shadcn), TanStack Query and Table, react-i18next (EN/AR, RTL), ECharts | owner-answers-2026-11-04.md, ADR 0001 |
 | API | NestJS (TypeScript) on Node.js 22 LTS; REST over JSON under `/api/v1` | ADR 0001 |
 | Database | PostgreSQL 16 through Prisma; what Prisma cannot express (row-level security, triggers, functions) is raw SQL | ADR 0001 |
 | Background jobs | BullMQ on Redis 7 (zip export, file import, notifications, nightly jobs) | ADR 0001 |
 | Files | MinIO (S3-compatible), on premises | ADR 0008 |
-| Sign-in | MSAL / Entra ID OIDC | CLAUDE.md |
-| Tests | Vitest, Supertest, Playwright | CLAUDE.md |
-| Deployment | **Docker Compose on the internal server**, **no cloud services** | CLAUDE.md, ADR 0001 |
+| Sign-in | MSAL / Entra ID OIDC | owner-answers-2026-11-04.md |
+| Tests | Vitest, Supertest, Playwright | owner-answers-2026-11-04.md |
+| Deployment | **Docker Compose on the internal server**, **no cloud services** | owner-answers-2026-11-04.md, ADR 0001 |
 
 **Services:** `proxy` (TLS from the internal CA), `web` (static files), `api`, `worker`, `postgres`, `redis`, `minio`. The `api` and `worker` are one image with two entry points. The **standby server** receives WAL streaming and MinIO replication. (ADR 0001)
 
@@ -200,7 +200,7 @@ flowchart LR
   DB -. nightly encrypted copy .-> OB[(Copy in another building)]
 ```
 
-Dotted lines are backup and replication (ADR 0001, ADR 0008, CLAUDE.md).
+Dotted lines are backup and replication (ADR 0001, ADR 0008, owner-answers-2026-11-04.md).
 
 ## 3. Authentication flow
 
@@ -244,7 +244,7 @@ sequenceDiagram
 - **What can they do?** A permission grid (view, create, edit, delete, approve, export, import, download documents, audit log, administer) applied per module and region; then **Matrix eligibility** for workflow actions; then **field** rules (hidden or read-only). (ADR 0003)
 - **RLS = row-level security in PostgreSQL:** the server sets the allowed regions for each transaction and the database itself returns only permitted rows, failing "closed" (no rows) if nothing is set. It is a second layer protecting against a bug in the server logic. (ADR 0003; erd.md)
 - **Identity writes** (users, assignments, groups, delegations, permission profiles) are never written directly; they go through database functions that check: no self-granting, nothing wider than the actor's own rights, no re-delegation, at least one active admin always, and they write the audit row in the same transaction. (ADR 0003 §7)
-- **Known limit:** today the server states the actor's identity through a session setting; this layer protects against server bugs and direct table writes, but not against SQL injection or a fully compromised server. The approved fix (an HMAC-signed session context) is **implemented in P1 before the pilot**; the pilot does not start before it, and data is synthetic until then. (ADR 0003 §6)
+- **Known limit:** today the server states the actor's identity through a session setting; this layer protects against server bugs and direct table writes, but not against SQL injection or a fully compromised server. The approved fix (an HMAC-signed session context) is **implemented in P1**; data is synthetic until go-live. (ADR 0003 §6)
 - **Pending implementation:** per-module region sets (B3) are decided in the design but not yet implemented in the database (today it uses one region union per user). (CHANGELOG)
 
 ## 5. Main data entities (141 Prisma models on 2026-11-28; the main ones are described here)
@@ -283,12 +283,12 @@ Source: `db/erd.md` and Prisma. Field names are snake_case and shared with the M
 
 | Item | Value | Source |
 |---|---|---|
-| RPO | 15 minutes (WAL archiving every 15 min plus a nightly full backup) | CLAUDE.md |
-| RTO | 4 hours in working hours, standby server, and a restore drill **every quarter** | CLAUDE.md |
-| Retention | 14 daily, 8 weekly, 12 monthly, plus a copy in another building | CLAUDE.md |
-| Encryption | Encrypted backups; MinIO encryption with a KES key on the same server and an offline key backup | CLAUDE.md, ADR 0008 |
+| RPO | 15 minutes (WAL archiving every 15 min plus a nightly full backup) | owner-answers-2026-11-04.md |
+| RTO | 4 hours in working hours, standby server, and a restore drill **every quarter** | owner-answers-2026-11-04.md |
+| Retention | 14 daily, 8 weekly, 12 monthly, plus a copy in another building | owner-answers-2026-11-04.md |
+| Encryption | Encrypted backups; MinIO encryption with a KES key on the same server and an offline key backup | owner-answers-2026-11-04.md, ADR 0008 |
 | Files | MinIO replication to the standby plus a nightly encrypted copy to the other building | ADR 0008 |
-| Project data | Life of the project plus 10 years (assumption, to be confirmed against the contract and security policy) | CLAUDE.md |
+| Project data | Life of the project plus 10 years (assumption, to be confirmed against the contract and security policy) | owner-answers-2026-11-04.md |
 
 Backup and restore scripts and the operations runbook are **not written yet** (the runbook is planned for P3).
 
@@ -303,13 +303,13 @@ Backup and restore scripts and the operations runbook are **not written yet** (t
 
 ## 9. What IT must provide
 
-(HANDOVER.md, ADR 0001/0002/0008, ORCHESTRATION.md)
+(HANDOVER.md, ADR 0001/0002/0008)
 1. **An internal production server and a standby server**, an internal domain (the contract uses `pmis.aljeel.internal`), and a TLS certificate from the internal CA.
 2. **The Entra app registration** with tenant/client ID and secret; when ready, a Conditional Access authentication context for step-up, confirmation of whether the tenant emits `auth_time`, and MFA enabled when decided.
 3. **A mail relay (SMTP)** from Exchange.
 4. **Backups:** storage and schedule (WAL every 15 minutes plus nightly), a copy in another building, and a quarterly restore drill.
 5. **Security policy:** confirm retention of project data, the antivirus-scan decision, and keep the encryption and signing keys (rotated yearly) off the server.
 6. **A break-glass account** and a defined internal network range (`internal_cidrs`) for its use.
-7. Sizing targets for planning: 1000 sites, 100 concurrent users, pages under 2 seconds. (CLAUDE.md)
+7. Sizing targets for planning: 1000 sites, 100 concurrent users, pages under 2 seconds. (owner-answers-2026-11-04.md)
 
 *Server specifications (CPU, memory, storage) are not defined in the sources and are **to be confirmed**.*

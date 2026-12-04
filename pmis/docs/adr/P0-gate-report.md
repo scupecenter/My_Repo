@@ -3,7 +3,7 @@
 - Date: 2026-10-25
 - Author: tech-lead
 - For: the product owner
-- Decision asked: approve the spec, the ERD and the key prototype screens (ORCHESTRATION.md, P0 gate), and answer the questions in section 4.
+- Decision asked: approve the spec, the ERD and the key prototype screens (P0 gate), and answer the questions in section 4.
 
 ## 1. What P0 delivered
 
@@ -36,22 +36,22 @@
 | I-07 | When the number of approval levels is frozen. The schema says "at creation". MX-05 says tasks *submitted* after the change use the new count. | Freeze it at the first submission (ADR 0004 §3). **Owner: confirm.** | database-engineer, backend |
 | I-08 | Duplicate matrix cells are possible. The uniqueness rule does not treat empty task or region as equal (PostgreSQL treats NULLs as distinct). | Use `NULLS NOT DISTINCT` on the unique index. | database-engineer |
 | I-09 | Q18 says one active row per person and role. The database only blocks two rows that start at the same moment. | Add an exclusion constraint on overlapping validity periods. | database-engineer |
-| I-10 | TI-02 assumes a 14-day grace period for old template versions. CLAUDE.md now says old versions are rejected. TI-03 says an added column must not break the Master upload, but issued templates are checked by header checksum. | No grace period. The checksum is strict for issued templates. Only the legacy Master path uses a "required columns present" check (ADR 0005). | domain-analyst (story text) |
+| I-10 | TI-02 assumes a 14-day grace period for old template versions. owner-answers-2026-11-04.md now says old versions are rejected. TI-03 says an added column must not break the Master upload, but issued templates are checked by header checksum. | No grace period. The checksum is strict for issued templates. Only the legacy Master path uses a "required columns present" check (ADR 0005). | domain-analyst (story text) |
 | I-11 | Template IDs and versions. The spec uses `TPL-USERS`, the prototype `TPL-ROLES`. Versions are "v1.0" strings in the prototype and whole numbers in the schema. | Use `TPL-ROLES`. Versions are whole numbers, shown as "v3". | domain-analyst, ux-designer |
 | I-12 | Employee ID check. The prototype login shows "ID not found, contact a System Admin", which implies a list of real IDs. The spec only checks 4 digits and uniqueness. | Check format and uniqueness only, unless HR can supply a list (question B13). | ux-designer |
 | I-13 | User status words. AU-09 says "Inactive". The schema has `suspended` and `disabled`. | "Inactive" = `disabled` (permanent). `suspended` = temporary. Update the stories. | domain-analyst |
 | I-14 | Team (CW/TE/both). AU-03 and the prototype show team on the person. The schema stores it on each assignment row. | Keep it per assignment. The person page shows the combination (ADR 0003 §9). **Owner: confirm.** | ux-designer |
 | I-15 | Change Control types. rules.md uses Cancellation, Relocation and Baseline Re-plan. The schema's `ChangeKind` lacks them. | Add the three values. | database-engineer |
 | I-16 | Region names on import. The Master stores "Tripoli Area", but `mapping.csv` matches the region code exactly (Q10). | Strip " Area" in the mapping transform. | database-engineer |
-| I-17 | Sub-roles. CLAUDE.md says 9 but lists 10 names. | Seed all 10. Roles are now admin-defined, so the count no longer matters. | (none, closed) |
+| I-17 | Sub-roles. owner-answers-2026-11-04.md says 9 but lists 10 names. | Seed all 10. Roles are now admin-defined, so the count no longer matters. | (none, closed) |
 | I-18 | ERD text is out of date: "weekend is code, not data" (it is data now), `app.allow_sla_repoint` (replaced by `admin_repoint_sla`), and "milestones are fixed" (changed by the 2026-10-25 decision). | Refresh `db/erd.md` with the workflow-version rework. | database-engineer |
 | I-19 | The audit log cannot store a bulk-action id, a batch id, a "privileged" flag, step-up or MFA (needed by LG-01, LG-05, AU-11 and the prototype's MFA chip). | Add these columns plus a tamper-evident hash chain (ADR 0006). | database-engineer |
 | I-20 | Document Library publish to "new tasks only / also open tasks". Slots point at the document type, not at a frozen version of it, so a publish would silently change open tasks. | Add versions of document types and point slots at a version (ADR 0007 §4). | database-engineer |
 | I-21 | A custom field of type "file" accepts any text. | Store a file id and check that it exists (ADR 0008 §8). | database-engineer |
 | I-22 | A required custom field on tasks would block creating a *locked* task, because the trigger checks it on insert. | For tasks, "required" means required to submit (ADR 0009 §2). | database-engineer |
 | I-23 | Default approver in the matrix seed. The seed plan sets the Project Manager as approver for every stage. MX-01 says the stage's main role approves, and the Project Manager approves only Final Closure. | Follow MX-01. **Owner: confirm** (question B2). | database-engineer |
-| I-24 | Warehouse item master data. CLAUDE.md wants categories, need rules, deactivation and versions. The table has none of these. | Add them (ADR 0009 §6). This is needed for P2, not P1. | database-engineer |
-| I-25 | Roles. CLAUDE.md now wants description, parent, default profile, default regions and modules, and "may hold matrix levels". The schema has fixed role and sub-role tables without them. | ADR 0009 §5. | database-engineer |
+| I-24 | Warehouse item master data. owner-answers-2026-11-04.md wants categories, need rules, deactivation and versions. The table has none of these. | Add them (ADR 0009 §6). This is needed for P2, not P1. | database-engineer |
+| I-25 | Roles. owner-answers-2026-11-04.md now wants description, parent, default profile, default regions and modules, and "may hold matrix levels". The schema has fixed role and sub-role tables without them. | ADR 0009 §5. | database-engineer |
 | I-26 | Milestones and gates. Migration 0007 makes them unchangeable, but the 2026-10-25 decision makes them configurable through workflow versions. | ADR 0010 replaces those triggers. The database agent is already reworking this. | database-engineer |
 | I-27 | The admin database functions (region transfer, SLA re-point, add task to open sites) accept any session marked "all regions", so a delegate's limits were checked only in the API. | They now go through `app_actor_is_admin(action)` (ADR 0003 §7). The database agent is implementing this. | database-engineer |
 
@@ -64,7 +64,7 @@ The security review found that the application could write the user, role, group
   - refuse re-delegation;
   - always keep at least one active admin (ADR 0003 §7).
 - **Remaining limit.** The database still learns *who* is acting from a setting the application sends (`app.user_id`). This protects against application bugs, but not against an attacker who can run SQL through the application.
-- **Plan.** In P1, before the Tripoli pilot, we replace that setting with a signed, verified session context (ADR 0003 §6). It costs about 3 agent-days and adds well under 1 ms per request.
+- **Plan.** In P1 we replace that setting with a signed, verified session context (ADR 0003 §6). It costs about 3 agent-days and adds well under 1 ms per request.
 - **Until then.** Only synthetic data is used.
 
 ## 4. Open questions that block P1, ranked
@@ -72,17 +72,17 @@ The security review found that the application could write the user, role, group
 | Rank | Question | Why it blocks | Proposed default |
 |---|---|---|---|
 | B1 | **Entra ID app registration** (tenant id, redirect URIs, MFA via Conditional Access). Does the tenant send `auth_time` on re-sign-in, and will IT define an authentication context for step-up? | Nobody can sign in without it. It needs the M365 admin. | Use a mock sign-in provider in development. Step-up is checked with `auth_time`, falling back to a forced re-login. |
-| B2 | **Default approver per stage**: the stage's main role (MX-01) or the Project Manager everywhere (seed plan)? | The engine tests and the pilot need a matrix. | MX-01: the stage main role approves; the Project Manager approves Final Closure. |
+| B2 | **Default approver per stage**: the stage's main role (MX-01) or the Project Manager everywhere (seed plan)? | The engine tests need a matrix. | MX-01: the stage main role approves; the Project Manager approves Final Closure. |
 | B3 | **Visibility across roles**: a person's rights are the union of their roles, each limited to its own regions and modules (ADR 0003 §1, §3). And team (CW/TE) is stored per assignment. | Users & Roles, the visibility filter and its E2E test. | As written in ADR 0003. |
 | B4 | **Who can read the Audit Log**: System Admins and the Project Manager only? | Audit Log screen and permissions seed. | Yes, configurable as a permission. |
 | B5 | **Self-skip all the way to final approval.** If one person holds Entry, Review and Approve, their submit becomes the final approval (with step-up), and it is flagged "self-approval" in KPIs. Allowed? | Core engine rule. | Allowed, flagged, and shown in advance on the matrix. |
 | B6 | **Rejection when the previous level was skipped**: return to the person who actually acted (ADR 0004 §6b)? | Core engine rule. | Yes. |
 | B7 | **Approval-level changes** apply to tasks not yet submitted (I-07)? | Core engine rule. | Yes. |
-| B8 | **Admin-added task "counts toward milestone"**: the milestone waits for it, and its date can become later than the Master's (ADR 0009 §3c). | Milestone calculation. It affects the parallel-run match. | Yes, with a warning during the parallel run. |
-| B9 | **Freeze structural workflow changes during the pilot and the parallel-run month?** | Acceptance requires 100% milestone match, which cannot hold for sites on a changed workflow. | Freeze them. Light changes stay allowed, with the warning. |
+| B8 | **Admin-added task "counts toward milestone"**: the milestone waits for it, and its date can become later than the Master's (ADR 0009 §3c). | Milestone calculation. It affects the Master comparison. | Yes, with a warning. |
+| B9 | **Freeze structural workflow changes in a set window?** | Acceptance requires 100% milestone match, which cannot hold for sites on a changed workflow. | Freeze them while the window is set (off by default). Light changes stay allowed, with the warning. |
 | B10 | **Tasks with no eligible holder** go to System Admins with an alert (MX-03). Under "all members must approve", one rejection rejects (WF-05). | Engine edge cases. | Yes to both. |
 | B11 | **Matrix rows for registers and Dismantle** (I-05): should register records follow their own Entry/Review/Approve rows? | The matrix screen layout in P1; register approvals in P2. | Yes, one row per register and one for Dismantle. |
-| B12 | Q4 **holidays 2026–2027**. The table is empty, so SLAs ignore holidays. | Needed before the pilot, not for development. | A banner shows "holiday table empty" until it is filled. |
+| B12 | Q4 **holidays 2026–2027**. The table is empty, so SLAs ignore holidays. | Needed for exact SLA, not for development. | A banner shows "holiday table empty" until it is filled. |
 | B13 | Is there an **HR list of employee IDs** we can check against at first sign-in? | Login error wording (I-12). | No list: format and uniqueness only. |
 
 Not blocking P1, but needed before P2: Q1 (legacy Master import path, ADR 0005 §6), Q8 (role-name mapping), Q6 (IP-Router-Only warehouse need), Q3 and Q15 (Swap scenario rules), Q11 (which issue goes to the Master export), Q12 (Meetings fields), Q16 (health index and Final Closure KPI formulas).
@@ -91,7 +91,7 @@ Not blocking P1, but needed before P2: Q1 (legacy Master import path, ADR 0005 �
 
 | # | Risk | Mitigation |
 |---|---|---|
-| R-01 | **Parallel run and acceptance.** A site on a changed workflow cannot match the live Master 100%, and acceptance requires that. | Freeze structural changes until the Master is retired (B9). The Master export marks "expected difference (workflow vN)". Explicit typed confirmation during the parallel month. |
+| R-01 | **Workflow change and acceptance.** A site on a changed workflow cannot match the live Master 100%, and acceptance requires that. | Freeze structural changes while the window is set (B9). The Master export marks "expected difference (workflow vN)". Explicit typed confirmation while the window is set. |
 | R-02 | **Removing or reordering a seeded milestone** breaks rules built on it: Site RFI (MS4) starts the TE Access SLA; KPI Acceptance is per cluster; Project Status ends at HOTO; Final Closure has its own KPI. | Publishing is refused while any SLA start event, weight item, gate condition or KPI still refers to a removed code. The seeded ten keep their Master formulas. |
 | R-03 | **KPIs mix versions.** Totals, trends and comparisons can shift when sites migrate, because a node that is missing in a version leaves the denominator. | Group by stable codes only. "Versions in scope" is shown on every tile. Weekly snapshots store the version. Migrations are listed on trend charts. |
 | R-04 | **Migrating work in progress.** Tasks that change stage change their matrix holders and their SLA chain mid-flight. | Sites with tasks in review or approval that would move are skipped and listed. The preview shows every date change. A migration can be reverted until the next approval. |
@@ -171,7 +171,7 @@ Workflow drafts, structural publish and site migration are already in the contra
 | P1-QA-01 | P1 test plan and synthetic fixtures | The plan maps every P1 story to a test. Only fictional data is used. |
 | P1-QA-02 | Database security suite run as `pmis_app`: RLS, forged settings, self-escalation, last admin | All negative cases fail as expected. The suite runs in CI. |
 | P1-QA-03 | Contract conformance: API responses validated against `openapi.yaml` | Any drift fails CI. |
-| P1-QA-04 | **Gate E2E:** submit → review → approve → next task opens; rejection back one level with a note; self-skip; group claim; visibility filter (region and module); step-up on final approval | All pass on Compose in EN and AR. This is the P1 gate criterion from ORCHESTRATION.md. |
+| P1-QA-04 | **Gate E2E:** submit → review → approve → next task opens; rejection back one level with a note; self-skip; group claim; visibility filter (region and module); step-up on final approval | All pass on Compose in EN and AR. This is the P1 gate criterion from the phase plan. |
 | P1-QA-05 | Performance smoke test: 1000 sites, 100 virtual users, mixed workflow versions | Pages respond in under 2 s at p95 (report attached). |
 
 ### Order of work

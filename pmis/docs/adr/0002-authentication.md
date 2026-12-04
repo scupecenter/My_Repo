@@ -1,7 +1,7 @@
 # ADR 0002: Authentication
 
 - Status: Accepted (tech-lead), 2026-10-24. Items 6 and 7 need confirmation from the M365 admin (spike P1-BE-01).
-- Related: CLAUDE.md "Two-factor authentication", "Users & Roles screen"; stories AU-01, AU-02, AU-07, AU-08, AU-09.
+- Related: owner-answers-2026-11-04.md "Two-factor authentication", "Users & Roles screen"; stories AU-01, AU-02, AU-07, AU-08, AU-09.
 
 ## Context
 - Only Company employees sign in, through Microsoft 365 (Entra ID). External parties never sign in.
@@ -67,5 +67,5 @@
 - The web app needs no token handling. CSRF protection is mandatory and is tested.
 - Redis becomes part of the authentication path. If Redis is lost, everyone is signed out, but no data is lost. Redis persistence is AOF.
 - Step-up costs one full Entra round trip. A 5-minute window keeps bulk approval usable.
-- The Entra app registration (redirect URIs `/api/v1/auth/callback` and `/api/v1/auth/step-up/callback`, and the `openid profile email` scopes) must be done by the M365 admin (ORCHESTRATION.md, "needs humans").
+- The Entra app registration (redirect URIs `/api/v1/auth/callback` and `/api/v1/auth/step-up/callback`, and the `openid profile email` scopes) must be done by the M365 admin.
 - Without an HR directory, a typo in an employee ID is caught only by the admin at assignment time.

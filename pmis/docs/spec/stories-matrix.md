@@ -1,6 +1,6 @@
 # Stories: Responsibility Matrix
 
-Sources: CLAUDE.md "Workflow rules" and "Groups"; BP §14. The seed comes from the `entry_role` column of `task-catalogue.csv`, plus the stage owners in BP §03.
+Sources: owner-answers-2026-11-04.md "Workflow rules" and "Groups"; BP §14. The seed comes from the `entry_role` column of `task-catalogue.csv`, plus the stage owners in BP §03.
 
 ## MX-01 Matrix per stage
 - **Given** the Matrix screen
@@ -23,7 +23,7 @@ Sources: CLAUDE.md "Workflow rules" and "Groups"; BP §14. The seed comes from t
   **Then** the save is refused, because every active level needs a holder.
 
 ## MX-02b A role in a cell resolves through assignment rows
-Source: CLAUDE.md, "Role assignment is many-to-many"; AU-10.
+Source: owner-answers-2026-11-04.md, "Role assignment is many-to-many"; AU-10.
 - **Given** a Review cell that holds the role "CW Team Lead"
   **When** a task reaches Review
   **Then** the holders are the users with an *active* assignment row for that role. The row must have a permission level of review or higher, must include the task's module, and must include the site's region.

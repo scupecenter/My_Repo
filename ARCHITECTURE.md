@@ -35,7 +35,7 @@ Dotted lines are backup and replication. The deployment details are in [`pmis/do
 | Jobs | `pmis/apps/api/src/jobs` and per-module processors | Queues on Redis: mail, exports, thumbnails, scans, schedules. | A job never runs with more rights than the user that caused it. |
 | Operations | `pmis/infra`, `pmis/tools/install` | CI notes, backups, restore drills, installer and update scripts. | Nobody deploys without the owner's permission. |
 
-Design principles: contract first, authorization enforced in the database, immutable history, configuration over code, additive migrations only, nothing deleted. The binding rules are in [`pmis/CLAUDE.md`](pmis/CLAUDE.md); a decision there changes only through an ADR in [`pmis/docs/adr`](pmis/docs/adr).
+Design principles: contract first, authorization enforced in the database, immutable history, configuration over code, additive migrations only, nothing deleted. The binding rules are in [`pmis/owner-answers-2026-11-04.md`](pmis/owner-answers-2026-11-04.md); a decision there changes only through an ADR in [`pmis/docs/adr`](pmis/docs/adr).
 
 ## 3. How a request is handled
 
@@ -115,16 +115,16 @@ Every pull request runs: API typecheck, lint, build and tests on PostgreSQL 16; 
 
 ## 8. Numbers and how to recount them
 
-| Fact | Value on 2026-11-28 | Recount |
+| Fact | Value on 2026-12-04 | Recount |
 |---|---|---|
-| Prisma migrations | 308 folders, highest `0780` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
-| SQL mirrors | 306 files, highest `779` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
-| Prisma models and enums | 141 and 34 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
-| API paths and operations | 594 and 754 | `grep -cE '^  /[a-z]' pmis/contracts/openapi.yaml` |
-| API module folders | 61 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
-| Web pages | 206 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
-| API test files | 251 | `ls pmis/apps/api/test \| grep -c 'test.ts'` |
-| Web test files | 267 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
+| Prisma migrations | 462 folders, highest `2772` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
+| SQL mirrors | 460 files, highest `2772` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
+| Prisma models and enums | 144 and 34 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
+| API paths and operations | 748 and 958 | `grep -cE '^  /[a-z]' pmis/contracts/openapi.yaml` |
+| API module folders | 69 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
+| Web pages | 304 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
+| API test files | 349 | `ls pmis/apps/api/test \| grep -c 'test.ts'` |
+| Web test files | 439 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
 
 The contract version is the `version:` line (line 4) of `pmis/contracts/openapi.yaml`. Each change adds a line to the Versions list inside it; the highest number in that list is the current contract.
 
