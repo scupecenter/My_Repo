@@ -87,10 +87,8 @@ export function ExportSchedulesScreen() {
             {f.cadence === 'weekly' && <select className="input" value={f.weekday} onChange={(e) => setF({ ...f, weekday: Number(e.target.value) })} data-testid="es-weekday">{[0, 1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{wd(n)}</option>)}</select>}
             {f.cadence === 'monthly' && <input className="input w-20" type="number" min={1} max={28} value={f.day_of_month} onChange={(e) => setF({ ...f, day_of_month: Number(e.target.value) })} data-testid="es-dom" />}
           </label>
-          <label className="flex items-center gap-2" title={t('exportSchedules.pack_hint')}>
-            <input type="checkbox" checked={f.spec?.pack === 'weekly'} data-testid="es-pack"
-              onChange={(e) => setF({ ...f, spec: e.target.checked ? { pack: 'weekly', format: f.spec?.format ?? 'xlsx' } : {} })} />{t('exportSchedules.pack')}
-          </label>
+          <div className="flex items-center gap-2" title={t('exportSchedules.pack_hint')}><Switch checked={f.spec?.pack === 'weekly'} data-testid="es-pack"
+              onChange={(e) => setF({ ...f, spec: e.target.checked ? { pack: 'weekly', format: f.spec?.format ?? 'xlsx' } : {} })} label={t('exportSchedules.pack')} /></div>
           {f.spec?.pack === 'weekly' && (
             <label className="flex items-center gap-2" title={t('exportSchedules.pack_format_hint')}>{t('exportSchedules.pack_format')}
               <select className="input" value={f.spec.format ?? 'xlsx'} data-testid="es-pack-format" onChange={(e) => setF({ ...f, spec: { pack: 'weekly', format: e.target.value === 'pdf' ? 'pdf' : 'xlsx' } })}>

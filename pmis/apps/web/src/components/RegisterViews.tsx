@@ -1,4 +1,5 @@
 import { hasRiskMatrix } from '@/components/RegisterRiskMatrix';
+import { Switch } from '@/components/ui/Switch';
 import { Lock, PanelRightOpen, CalendarRange } from 'lucide-react';
 import { useMemo, useState, type DragEvent, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -476,11 +477,8 @@ export function RegisterTimeline({ def, records, onOpen, partial }: {
           const on = chosen.includes(f.code);
           const i = chosen.indexOf(f.code);
           return (
-            <label key={f.code} className="inline-flex items-center gap-1.5 text-xs">
-              <input type="checkbox" checked={on} disabled={!on && chosen.length >= TL_MAX} onChange={() => toggle(f.code)} data-testid={`timeline-col-${f.code}`} className="accent-[var(--accent)]" />
-              {on && <span aria-hidden className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: tones[i % tones.length] }} />}
-              {fieldLabel(f, i18n.language)}
-            </label>
+            <div key={f.code} className="inline-flex items-center gap-1.5 text-xs"><Switch checked={on} disabled={!on && chosen.length >= TL_MAX} onChange={() => toggle(f.code)} data-testid={`timeline-col-${f.code}`} label={<>{on && <span aria-hidden className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: tones[i % tones.length] }} />}
+              {fieldLabel(f, i18n.language)}</>} /></div>
           );
         })}
         {!dates.length && <span className="text-sm text-mute">{t('timeline.no_columns')}</span>}
