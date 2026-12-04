@@ -6,7 +6,7 @@ import type { LoginPageInput, CapacityPlan, CapacityPlanSettings, OpsLimits, Tra
   AccessExplanation, AccessReview, ViewLogSettings, ViewLog,
 } from './types';
 
-import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess } from './types';
+import type { DuplicateRowsSettings, MaintenanceWindow, SecurityPagesAccess, SecurityRoleAccess } from './types';
 
 const refresh = (qc: QueryClient, ...ks: string[]) => ks.forEach((k) => void qc.invalidateQueries({ queryKey: [k] }));
 type Snap = { rollback: () => void };
@@ -145,6 +145,14 @@ export const useSetSecurityLocks = () => {
   const qc = useQueryClient();
   return useMutation<SecurityLocks, ApiError, { version: number; block_public_sharing: boolean; disable_export: boolean; reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/security-locks', { version, body }), onSettled: () => refresh(qc, 'security-locks'),
+  });
+};
+/** 0.15.894 (migration 0894, N-108 announce part): the scheduled maintenance window. Every signed-in user reads it (the banner); a System Admin sets it with a reason and a step-up, optionally announcing it to everyone. */
+export const useMaintenanceWindow = () => useQuery({ queryKey: ['maintenance-window'], queryFn: () => api.get<MaintenanceWindow>('/settings/maintenance-window'), staleTime: 60_000 });
+export const useSetMaintenanceWindow = () => {
+  const qc = useQueryClient();
+  return useMutation<MaintenanceWindow, ApiError, { version: number; starts_at: string | null; ends_at: string | null; text_en: string; text_ar: string; announce: boolean; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/maintenance-window', { version, body }), onSettled: () => refresh(qc, 'maintenance-window'),
   });
 };
 /** 0.15.893 (migration 0893, N-050): may the signed-in user open the security settings pages, and the per-role allowlist a System Admin manages. */
