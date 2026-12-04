@@ -96,7 +96,7 @@ export function SupplierReturns() {
   const [step, setStep] = useState<{ rma: Rma; to: 'replaced' | 'credited' | 'rejected' | 'closed' } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const items = (stock.data?.items ?? []).filter((s) => (s.quarantine ?? 0) > 0);
-  const ok = f.item_id !== '' && Number(f.qty) > 0 && f.supplier.trim() !== '';
+  const ok = f.item_id !== '' && Number(f.qty) > 0 && (f.supplier.trim() !== '' || f.party !== '');
   const rmaCols: StdCol<Rma>[] = [
     { id: 'no', label: t('wh.rma_no'), w: 120, card: 'title', cell: (r) => <span className="mono font-bold">{r.rma_no}</span>, text: (r) => r.rma_no },
     { id: 'code', label: t('wh.code'), w: 240, cell: (r) => <><b className="mono">{r.item_code}</b> {r.item_name}</>, text: (r) => `${r.item_code} ${r.item_name}` },
@@ -106,7 +106,6 @@ export function SupplierReturns() {
     { id: 'sent', label: t('wh.rma_sent_on'), w: 120, cell: (r) => r.sent_on, text: (r) => r.sent_on ?? '' },
     { id: 'act', label: '', w: 260, action: true, cell: (r) => <>{can && (NEXT[r.status] ?? []).map((to) => <button key={to} className="btn ms-1" data-testid={`wh-rma-${r.rma_no}-${to}`} onClick={() => { setStep({ rma: r, to }); setErr(null); }}>{t(`wh.rma_to_${to}`)}</button>)}</>, text: () => '' },
   ];
-  const ok = f.item_id !== '' && Number(f.qty) > 0 && (f.supplier.trim() !== '' || f.party !== '');
   return (
     <div data-testid="wh-rma">
       <p className="mb-2 text-sm text-mute">{t('wh.rma_note')}</p>
