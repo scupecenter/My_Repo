@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: R-3 5a: warehouse receipt names its supplier invoice by declared link (stacked on #1952)
 - Base branch: `feat/wh-p1-shipment-fields`
-- Size: 9 files changed, 332 insertions(+), 6 deletions(-)
+- Size: 11 files changed, 399 insertions(+), 6 deletions(-)
 - Class: Behavior-changing: touches apps/api, contracts, db
 - Migration: 3700_r3w_warehouse_invoice_link.sql
 - Contract (`contracts/openapi.yaml`): changed
