@@ -35,7 +35,7 @@ Dotted lines are backup and replication. The deployment details are in [`pmis/do
 | Jobs | `pmis/apps/api/src/jobs` and per-module processors | Queues on Redis: mail, exports, thumbnails, scans, schedules. | A job never runs with more rights than the user that caused it. |
 | Operations | `pmis/infra`, `pmis/tools/install` | CI notes, backups, restore drills, installer and update scripts. | Nobody deploys without the owner's permission. |
 
-Design principles: contract first, authorization enforced in the database, immutable history, configuration over code, additive migrations only, nothing deleted. The binding rules are in [`pmis/owner-answers-2026-11-04.md`](pmis/owner-answers-2026-11-04.md); a decision there changes only through an ADR in [`pmis/docs/adr`](pmis/docs/adr).
+Design principles: contract first, authorization enforced in the database, immutable history, configuration over code, additive migrations only, nothing deleted. The binding rules are in [`pmis/docs/spec/owner-answers-2026-11-04.md`](pmis/docs/spec/owner-answers-2026-11-04.md); a decision there changes only through an ADR in [`pmis/docs/adr`](pmis/docs/adr).
 
 ## 3. How a request is handled
 
