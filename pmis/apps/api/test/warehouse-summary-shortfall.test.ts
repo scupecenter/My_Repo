@@ -49,4 +49,24 @@ describe('Warehouse stock summary: Need and Shortfall', () => {
     }
     expect((await admin.api.call('get', '/warehouse/stock?need_days=30')).status).toBe(200);
   });
+
+  it('the Settings door: read, save with a reason and If-Match, audited with before and after, refused outside 1 to 365', async () => {
+    const cur = await admin.api.call('get', '/warehouse/summary-settings');
+    expect(cur.status).toBe(200);
+    expect(cur.body.need_days).toBe(90);
+    const noReason = await admin.api.call('put', '/warehouse/summary-settings', { need_days: 30 });
+    expect(noReason.status).toBe(422);
+    for (const bad of [0, 366, 1.5]) expect((await admin.api.call('put', '/warehouse/summary-settings', { need_days: bad, reason: 'bad window test' })).status, String(bad)).toBe(422);
+    const stale = await admin.api.call('put', '/warehouse/summary-settings', { need_days: 30, reason: 'stale test' }, { 'If-Match': '"99"' });
+    expect(stale.status).toBe(412);
+    const saved = await admin.api.call('put', '/warehouse/summary-settings', { need_days: 30, reason: 'Shorter planning window' }, { 'If-Match': `"${cur.body.version}"` });
+    expect(saved.status).toBe(200);
+    expect(saved.body.need_days).toBe(30);
+    const rows = await db.query(`SELECT before, after, reason FROM audit_log WHERE action = 'wh_summary_need_days_update' ORDER BY id DESC LIMIT 1`);
+    expect(rows.rows[0]).toMatchObject({ before: { need_days: 90 }, after: { need_days: 30 }, reason: 'Shorter planning window' });
+    // the stock summary now reads the saved window; put the default back
+    expect((await admin.api.call('get', '/warehouse/stock?limit=5')).status).toBe(200);
+    const back = await admin.api.call('put', '/warehouse/summary-settings', { need_days: 90, reason: 'Back to the default window' });
+    expect(back.status).toBe(200);
+  });
 });

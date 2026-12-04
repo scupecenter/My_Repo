@@ -13277,6 +13277,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/warehouse/summary-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The window of the Need and Shortfall columns of the stock summary (RG-WH, migration 2908) */
+        get: operations["getWarehouseSummarySettings"];
+        /** Set the window of the Need and Shortfall columns (System Admin or a delegate of warehouse.items.edit for all regions) */
+        put: operations["putWarehouseSummarySettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/warehouse/reorder-limits": {
         parameters: {
             query?: never;
@@ -54751,6 +54769,76 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getWarehouseSummarySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The window in days (1 to 365, default 90) with its version (seconds of the last change, 0 when never changed). */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        need_days: number;
+                        version: number;
+                        /** Format: date-time */
+                        updated_at?: string | null;
+                        /** Format: uuid */
+                        updated_by?: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putWarehouseSummarySettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & {
+                    need_days: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        need_days: number;
+                        version: number;
+                        /** Format: date-time */
+                        updated_at?: string | null;
+                        /** Format: uuid */
+                        updated_by?: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
         };

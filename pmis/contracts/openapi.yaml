@@ -20418,6 +20418,69 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/summary-settings:
+    get:
+      tags: [warehouse]
+      operationId: getWarehouseSummarySettings
+      summary: The window of the Need and Shortfall columns of the stock summary (RG-WH, migration 2908)
+      responses:
+        '200':
+          description: The window in days (1 to 365, default 90) with its version (seconds of the last change, 0 when never changed).
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [need_days, version]
+                properties:
+                  need_days: {type: integer, minimum: 1, maximum: 365}
+                  version: {type: integer}
+                  updated_at: {type: [string, 'null'], format: date-time}
+                  updated_by: {type: [string, 'null'], format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [warehouse]
+      operationId: putWarehouseSummarySettings
+      summary: Set the window of the Need and Shortfall columns (System Admin or a delegate of warehouse.items.edit for all regions)
+      description: '`If-Match` is optional; when it is sent, a stale version answers 412. A reason is required; the change is audited (`wh_summary_need_days_update`) with before and after.'
+      x-db-path: admin_save_wh_summary_need_days
+      parameters:
+      - name: If-Match
+        in: header
+        required: false
+        schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                required: [need_days]
+                properties:
+                  need_days: {type: integer, minimum: 1, maximum: 365}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [need_days, version]
+                properties:
+                  need_days: {type: integer, minimum: 1, maximum: 365}
+                  version: {type: integer}
+                  updated_at: {type: [string, 'null'], format: date-time}
+                  updated_by: {type: [string, 'null'], format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /warehouse/reorder-limits:
     get:
       tags: [warehouse]
