@@ -70,8 +70,8 @@ describe('the shared panel', () => {
       ?? await api.post<{ id: string; event: string }>('/documents/signoffs', { body: { doc_kind: 'file', doc_ref: REF, level: 1 } }).then((r) => ({ ...r, event: 'sign', revoked: false }));
     renderApp(<SignoffPanel kind="file" docRef={REF} testid="sp" />);
     expect(await screen.findByTestId('sp')).toBeInTheDocument();
-    expect(await screen.findByTestId(`sp-row-${l1.id}`)).toBeInTheDocument();
-    expect(screen.getByTestId(`sp-copy-${l1.id}`)).toHaveAttribute('aria-label');
+    expect(await screen.findByTestId(`sp-row-${l1?.id}`)).toBeInTheDocument();
+    expect(screen.getByTestId(`sp-copy-${l1?.id}`)).toHaveAttribute('aria-label');
     expect(screen.queryByTestId('sp-sign')).not.toBeInTheDocument(); // level 2 needs another person
   });
 
