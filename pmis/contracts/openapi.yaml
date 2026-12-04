@@ -4,7 +4,7 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
-    - 0.15.1662 (2026-12-03): physical re-pointing of links that name a merged duplicate (R3-18, migration 1662, mirror `db/sql/1254_link_repoint.sql`). Additive. Four admin endpoints under `/settings/register-links/repoint` (preview, apply, restore, log; System Admin or an all-regions delegate of `settings`, reason, audited). New table `link_repoint_log` (no grant for the runtime role; written only by the definer doors). Only the link field of the current version of a record is rewritten; each change is logged and can be restored. No role, permission key or existing grant changes.
+    - 0.15.5062 (2026-12-03): physical re-pointing of links that name a merged duplicate (R3-18, migration 1662, mirror `db/sql/1254_link_repoint.sql`). Additive. Four admin endpoints under `/settings/register-links/repoint` (preview, apply, restore, log; System Admin or an all-regions delegate of `settings`, reason, audited). New table `link_repoint_log` (no grant for the runtime role; written only by the definer doors). Only the link field of the current version of a record is rewritten; each change is logged and can be restored. No role, permission key or existing grant changes.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
@@ -8205,7 +8205,7 @@ paths:
       summary: Dry run, which links still name a merged duplicate
       x-db-path: admin_link_repoint_preview
       description: |
-        0.15.1662 (migration 1662). System Admin or an all-regions delegate of `settings`. Writes nothing. Lists the current versions of records whose declared link field holds the merged duplicate, and the live survivor the chain leads to (`ok` false and `code` no_survivor when there is none).
+        0.15.5062 (migration 1662). System Admin or an all-regions delegate of `settings`. Writes nothing. Lists the current versions of records whose declared link field holds the merged duplicate, and the live survivor the chain leads to (`ok` false and `code` no_survivor when there is none).
       parameters:
         - { name: register, in: query, required: true, schema: { type: string } }
         - { name: duplicate, in: query, required: true, schema: { type: string, format: uuid } }
@@ -8225,7 +8225,7 @@ paths:
       summary: Re-point the links of a merged duplicate to its survivor
       x-db-path: admin_link_repoint_apply
       description: |
-        0.15.1662 (migration 1662). System Admin or an all-regions delegate of `settings`, with a reason, audited. `expected` is the count the preview showed (412 when it changed). Only the link field of the current version of each record is rewritten (version + 1); each change is written to the restore log.
+        0.15.5062 (migration 1662). System Admin or an all-regions delegate of `settings`, with a reason, audited. `expected` is the count the preview showed (412 when it changed). Only the link field of the current version of each record is rewritten (version + 1); each change is written to the restore log.
       requestBody:
         required: true
         content:
@@ -8256,7 +8256,7 @@ paths:
       summary: Put the old links of a batch back
       x-db-path: admin_link_repoint_restore
       description: |
-        0.15.1662 (migration 1662). System Admin or an all-regions delegate of `settings`, with a reason, audited. Per change: the old value goes back only where the field still holds the new target; anything changed since is skipped and counted.
+        0.15.5062 (migration 1662). System Admin or an all-regions delegate of `settings`, with a reason, audited. Per change: the old value goes back only where the field still holds the new target; anything changed since is skipped and counted.
       requestBody:
         required: true
         content:
@@ -8285,7 +8285,7 @@ paths:
       summary: The re-pointing batches
       x-db-path: admin_link_repoint_log
       description: |
-        0.15.1662 (migration 1662). System Admin or an all-regions delegate of `settings`. One row per batch, newest first.
+        0.15.5062 (migration 1662). System Admin or an all-regions delegate of `settings`. One row per batch, newest first.
       parameters:
         - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
       responses:
