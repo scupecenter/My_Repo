@@ -1,3 +1,4 @@
+import { cleanRules, type FormatRule } from './condFormat';
 import { loadPref, savePref } from './localPref';
 
 /** A column of a list screen. `forbidden` = hidden by permission: never shown, never offered, never stored as visible (plan G1/G11). */
@@ -6,10 +7,13 @@ export type Density = 'comfortable' | 'normal' | 'compact';
 export const DENSITIES: Density[] = ['compact', 'normal', 'comfortable'];
 export const isDensity = (d: unknown): d is Density => d === 'comfortable' || d === 'normal' || d === 'compact';
 /** W8 item 4: the Display menu of a site-data table (the density is the column prefs' own). */
-export type DisplayOpts = { size: 'sm' | 'md' | 'lg'; align: 'start' | 'center'; wrap: boolean; zebra: boolean; /** Item 9: the count and the status distribution bar on the header of every group of a grouped table */ groupbar: boolean; /** Decision V8 (0.15.573): the list-value colours of item 15 (#321) in this screen's cells; on by default */ colors: boolean };
+/** Decision V6 (0.15.574): the card size of the board views, a personal Display option per screen. */
+export type CardSize = 'sm' | 'md' | 'lg';
+export const CARD_SIZES: readonly CardSize[] = ['sm', 'md', 'lg'];
+export type DisplayOpts = { size: 'sm' | 'md' | 'lg'; align: 'start' | 'center'; wrap: boolean; zebra: boolean; /** Item 9: the count and the status distribution bar on the header of every group of a grouped table */ groupbar: boolean; /** Decision V8 (0.15.573): the list-value colours of item 15 (#321) in this screen's cells; on by default */ colors: boolean; /** N-054: range copy, paste and fill-down on the Site Master grid */ rangeedit: boolean; /** V6: card size of the board (compact/comfortable/large), shown in the Layout panel while the board is on */ card: CardSize };
 export type Display = DisplayOpts & { density: Density };
 /** The look before W8, used until Settings > Display answers (and when it cannot be read). */
-export const DISPLAY_SEED: Display = { size: 'md', align: 'start', density: 'comfortable', wrap: false, zebra: true, groupbar: true, colors: true };
+export const DISPLAY_SEED: Display = { size: 'md', align: 'start', density: 'comfortable', wrap: false, zebra: true, groupbar: true, rangeedit: true, colors: true, card: 'md' };
 /** Only the known Display keys with a valid value (a stored or saved value from an older build is dropped, never trusted). */
 export function cleanDisplay(d: unknown): Partial<DisplayOpts> | undefined {
   if (!d || typeof d !== 'object') return undefined;
@@ -19,11 +23,13 @@ export function cleanDisplay(d: unknown): Partial<DisplayOpts> | undefined {
   if (typeof x.wrap === 'boolean') out.wrap = x.wrap;
   if (typeof x.zebra === 'boolean') out.zebra = x.zebra;
   if (typeof x.groupbar === 'boolean') out.groupbar = x.groupbar;
+  if (typeof x.rangeedit === 'boolean') out.rangeedit = x.rangeedit;
   if (typeof x.colors === 'boolean') out.colors = x.colors;
+  if (x.card === 'sm' || x.card === 'md' || x.card === 'lg') out.card = x.card;
   return Object.keys(out).length ? out : undefined;
 }
 /** `density` and `display` are the user's own choices; unset = the defaults of Settings > Display. */
-export type Prefs = { order: string[]; hidden: string[]; width: Record<string, number>; density?: Density; display?: Partial<DisplayOpts>; /** the person turned the frozen first columns off (Display menu): they scroll, move and hide like the others */ unpinned?: boolean };
+export type Prefs = { order: string[]; hidden: string[]; width: Record<string, number>; density?: Density; display?: Partial<DisplayOpts>; /** the person turned the frozen first columns off (Display menu): they scroll, move and hide like the others */ unpinned?: boolean; /** the person's own conditional formatting rules (decision 2026-11-28) */ rules?: FormatRule[] };
 
 export const EMPTY_PREFS: Prefs = { order: [], hidden: [], width: {} };
 export const prefsKey = (screen: string, user: string) => `pmis.table.${screen}.${user}`;
@@ -32,7 +38,7 @@ export const prefsKey = (screen: string, user: string) => `pmis.table.${screen}.
 export function reconcile(p: Prefs, defs: ColDef[]): Prefs {
   const ok = new Set(defs.filter((d) => !d.forbidden).map((d) => d.id));
   const order = [...p.order.filter((id) => ok.has(id)), ...defs.filter((d) => ok.has(d.id) && !p.order.includes(d.id)).map((d) => d.id)];
-  return { order, hidden: p.hidden.filter((id) => ok.has(id)), width: Object.fromEntries(Object.entries(p.width).filter(([id]) => ok.has(id))), ...(isDensity(p.density) ? { density: p.density } : {}), ...(cleanDisplay(p.display) ? { display: cleanDisplay(p.display) } : {}), ...(p.unpinned === true ? { unpinned: true } : {}) };
+  return { order, hidden: p.hidden.filter((id) => ok.has(id)), width: Object.fromEntries(Object.entries(p.width).filter(([id]) => ok.has(id))), ...(isDensity(p.density) ? { density: p.density } : {}), ...(cleanDisplay(p.display) ? { display: cleanDisplay(p.display) } : {}), ...(p.unpinned === true ? { unpinned: true } : {}), ...(cleanRules(p.rules) ? { rules: cleanRules(p.rules) } : {}) };
 }
 
 /** Visible columns in order; pinned (identity) columns always come first and cannot be hidden. */

@@ -4,9 +4,10 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNod
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useMe } from '@/api/hooks';
-import { DENSITIES } from '@/lib/tablePrefs';
+import { DENSITIES, CARD_SIZES, type CardSize } from '@/lib/tablePrefs';
 import type { TableApi } from './TableKit';
 import { canEditDisplayDefaults } from './TableStandard';
+import { FormatRulesEditor, type FormatCol } from './FormatRulesEditor';
 import { Tip } from './Tip';
 
 export type ViewOption = { id: string; label: string; hint?: string; icon: ReactNode; testid: string };
@@ -24,7 +25,7 @@ export type ViewOption = { id: string; label: string; hint?: string; icon: React
  * The keyboard model is the one the view menu had: Enter or Space opens, the arrows, Home and End move over the view items, Enter picks, Escape
  * closes and the focus returns to the button. Every view item keeps the test id its layout button had.
  */
-export function LayoutPanel({ testid, views, options, table, grouped }: {
+export function LayoutPanel({ testid, views, options, table, grouped, cards, ranged, formatCols }: {
   testid: string;
   /** the layouts of the screen (list, wide table, grid, board, timeline, map) */
   views?: { value: string; options: ViewOption[]; onChange: (id: string) => void };
@@ -34,6 +35,12 @@ export function LayoutPanel({ testid, views, options, table, grouped }: {
   table?: TableApi;
   /** the table has group header rows: the Display section then offers the group summary (count and status bar) */
   grouped?: boolean;
+  /** the screen shows the Site Master grid: the Display section then offers range copy, paste and fill-down */
+  ranged?: boolean;
+  /** Decision V6 (0.15.574): the card size of the board view, in the options section while the board is on */
+  cards?: { value: CardSize; onChange: (v: CardSize) => void };
+  /** the columns a conditional formatting rule can look at; the Formatting section shows only when it is passed */
+  formatCols?: FormatCol[];
 }) {
   const { t } = useTranslation();
   const me = useMe(true).data;
@@ -92,10 +99,21 @@ export function LayoutPanel({ testid, views, options, table, grouped }: {
               ))}
             </div>
           )}
-          {options && (
+          {(options || cards) && (
             <div className="space-y-2 border-t border-line pt-2" data-testid={`${testid}-options`}>
               <div className="text-xs font-semibold text-mute">{t('layout.options')}</div>
               {options}
+              {cards && (
+                <div className="space-y-1" role="radiogroup" aria-label={t('tstd.display_card')}>
+                  <div className="text-xs font-semibold text-mute">{t('tstd.display_card')}</div>
+                  <div className="flex flex-wrap gap-1">
+                    {CARD_SIZES.map((v) => (
+                      <button key={v} type="button" role="radio" aria-checked={cards.value === v} data-testid={`display-card-${v}`} onClick={() => cards.onChange(v)}
+                        className={`btn px-2 py-1 text-xs ${cards.value === v ? 'bg-accentSoft text-accentText' : ''}`}>{t(`tstd.size_${v}`)}</button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
           {table && (
@@ -108,6 +126,7 @@ export function LayoutPanel({ testid, views, options, table, grouped }: {
               <label className="flex items-center gap-2"><input type="checkbox" data-testid="display-pin" checked={!table.prefs.unpinned} onChange={(e) => table.setPinned(e.target.checked)} />{t('tstd.display_pin')}</label>
               <label className="flex items-center gap-2"><input type="checkbox" data-testid="display-zebra" checked={table.display.zebra} onChange={(e) => table.setDisplay({ zebra: e.target.checked })} />{t('tstd.display_zebra')}</label>
               {grouped && <label className="flex items-center gap-2"><input type="checkbox" data-testid="display-groupbar" checked={table.display.groupbar} onChange={(e) => table.setDisplay({ groupbar: e.target.checked })} />{t('tstd.display_groupbar')}</label>}
+              {ranged && <label className="flex items-center gap-2"><input type="checkbox" data-testid="display-rangeedit" checked={table.display.rangeedit} onChange={(e) => table.setDisplay({ rangeedit: e.target.checked })} />{t('tstd.display_rangeedit')}</label>}
               <label className="flex items-center gap-2"><input type="checkbox" data-testid="display-colors" checked={table.display.colors} onChange={(e) => table.setDisplay({ colors: e.target.checked })} />{t('tstd.display_colors')}</label>
               <div className="flex items-center gap-2 border-t border-line pt-2">
                 <button type="button" className="btn px-2 py-1 text-xs" data-testid="display-reset" onClick={table.resetDisplay}>{t('tstd.display_reset')}</button>
@@ -115,6 +134,7 @@ export function LayoutPanel({ testid, views, options, table, grouped }: {
               </div>
             </div>
           )}
+          {table && formatCols && formatCols.length > 0 && <FormatRulesEditor testid={`${testid}-format`} rules={table.rules ?? []} cols={formatCols} onChange={table.setRules} />}
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>

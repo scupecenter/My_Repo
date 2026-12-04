@@ -7,6 +7,7 @@ import type { Page, RegisterField, SiteListItem } from '@/api/types';
 import { DATE_MAX, DATE_MIN, type FieldIssue } from '@/lib/registerForms';
 import { ChildListInput, FileFieldInput, MultiSiteInput, MultiUserInput, showTyped, type FieldCtx } from './RegisterFieldTypes';
 import { DateInput } from '@/components/DateInput';
+import { ScanButton } from './ScanButton';
 
 export const fieldLabel = (f: RegisterField, lang: string) => (lang === 'ar' && f.label_ar) || f.label_en;
 
@@ -97,6 +98,14 @@ export function FieldInput({ field, value, onChange, disabled, invalid, ctx }: {
       // the item code; the server keeps the item's id (RegisterRecord.refs gives the name back)
       return <input className="input mono" placeholder={t('fieldTypes.item_code')} value={typeof value === 'string' ? (ctx?.refs?.warehouse_items?.[value]?.item_code ?? value) : ''} onChange={(e) => onChange(e.target.value)} {...common} />;
     default:
+      if (field.scan && !ro) {
+        return (
+          <div className="flex items-center gap-2">
+            <input className="input flex-1" dir="ltr" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common} />
+            <ScanButton testId={`${id}-scan`} onScan={(v) => onChange(v)} />
+          </div>
+        );
+      }
       return <input className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common} />;
   }
 }
@@ -106,6 +115,7 @@ export function showValue(f: RegisterField, v: unknown, lang: string, t: ReturnT
   if (v === undefined || v === null || v === '') return '—';
   const typed = showTyped(f, v, lang, t, ctx);
   if (typed !== null) return typed;
+  if (f.code === 'risk_level' && typeof v === 'string') return t(`registers.risk_level_${v}`, { defaultValue: v });
   if (f.type === 'yes_no') return v ? t('common.yes') : t('common.no');
   if (f.type === 'user') return typeof v === 'string' ? (ctx?.refs?.users?.[v]?.display_name ?? v) : ((v as Person).display_name ?? '—');
   if (f.type === 'list' || f.type === 'external_party') { const o = f.options?.find((x) => x.value === v); return o ? ((lang === 'ar' && o.label_ar) || o.label_en) : String(v); }

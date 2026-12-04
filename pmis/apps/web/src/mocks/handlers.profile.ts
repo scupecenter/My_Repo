@@ -126,23 +126,24 @@ const NP_TYPES = [
   { code: 'approval_due', label_en: 'Approval waiting', label_ar: 'اعتماد بانتظار الإجراء', kind: 'approval_due', category: 'approvals', mandatory: false },
   { code: 'security_alert', label_en: 'Security alert', label_ar: 'تنبيه أمني', kind: 'security_alert', category: 'security', mandatory: true },
 ];
-const npState = { version: 0, types: {} as Record<string, { in_app: boolean; email: boolean }>, dnd: { enabled: false, start: 1320, end: 420, days: [0, 1, 2, 3, 4, 5, 6], timezone: null as string | null }, snooze_until: null as string | null,
+const npState = { version: 0, digest_frequency: 'default' as string, types: {} as Record<string, { in_app: boolean; email: boolean }>, dnd: { enabled: false, start: 1320, end: 420, days: [0, 1, 2, 3, 4, 5, 6], timezone: null as string | null }, snooze_until: null as string | null,
   org: { allow_personal: true, allow_dnd: true, dedupe_minutes: 10, decision_retention_days: 30, version: 0 }, decisions: [] as { id: number; kind: string; channel: string; reason: string; title: string | null; link: string | null; created_at: string }[] };
 const npBody = () => ({
-  version: npState.version,
+  version: npState.version, digest_frequency: npState.digest_frequency,
   types: NP_TYPES.map((x) => ({ ...x, in_app: x.mandatory ? true : (npState.types[x.code]?.in_app ?? true), email: x.mandatory ? true : (npState.types[x.code]?.email ?? true) })),
   dnd: { ...npState.dnd, effective_timezone: 'Africa/Tripoli' },
   snooze_until: npState.snooze_until, quiet_now: !!npState.snooze_until && new Date(npState.snooze_until) > new Date(),
   org: { allow_personal: npState.org.allow_personal, allow_dnd: npState.org.allow_dnd, dedupe_minutes: npState.org.dedupe_minutes },
 });
 let npLastTest = 0;
+let escState: { version: number; steps: { kind: string; after_hours: number; to_manager?: boolean; to_role?: string; max_steps?: number }[] } = { version: 0, steps: [] };
 const npHandlers = [
   http.get(`${B}/me/notification-prefs`, () => { const g = guard(); if (g) return g; return HttpResponse.json(npBody()); }),
   http.put(`${B}/me/notification-prefs`, async ({ request }) => {
     const g = guard(); if (g) return g;
     if (!npState.org.allow_personal) return problem(403, 'field_read_only', 'Switched off');
     if (request.headers.get('if-match') !== `"${npState.version}"`) return problem(412, 'precondition_failed', 'Changed since read');
-    const b = (await request.json()) as { types?: Record<string, { in_app?: boolean; email?: boolean }>; dnd?: Partial<typeof npState.dnd> };
+    const b = (await request.json()) as { digest_frequency?: string; types?: Record<string, { in_app?: boolean; email?: boolean }>; dnd?: Partial<typeof npState.dnd> };
     if (b.types) {
       npState.types = {};
       for (const [k, v] of Object.entries(b.types)) {
@@ -151,6 +152,7 @@ const npHandlers = [
         if (!t.mandatory && (v.in_app === false || v.email === false)) npState.types[k] = { in_app: v.in_app ?? true, email: v.email ?? true };
       }
     }
+    if (b.digest_frequency) npState.digest_frequency = b.digest_frequency;
     if (b.dnd) npState.dnd = { ...npState.dnd, ...b.dnd } as typeof npState.dnd;
     npState.version += 1;
     return HttpResponse.json(npBody());
@@ -176,12 +178,25 @@ const npHandlers = [
     npState.org = { ...npState.org, ...b, version: npState.org.version + 1 } as typeof npState.org;
     return HttpResponse.json(npState.org);
   }),
+  http.get(`${B}/admin/notification-escalation`, () => { const g = guard(); if (g) return g; return HttpResponse.json(escState); }),
+  http.put(`${B}/admin/notification-escalation`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (request.headers.get('if-match') !== `"${escState.version}"`) return problem(412, 'precondition_failed', 'Changed since read');
+    const b = (await request.json()) as { steps: { kind: string; after_hours: number; to_manager?: boolean; to_role?: string; max_steps?: number }[] };
+    escState = { version: escState.version + 1, steps: b.steps.map((x) => (x.to_role ? { kind: x.kind, after_hours: x.after_hours, to_role: x.to_role, max_steps: 1 } : { kind: x.kind, after_hours: x.after_hours, to_manager: true, max_steps: x.max_steps ?? 1 })) };
+    return HttpResponse.json(escState);
+  }),
 ];
+/** D4: the mock feed of the signed-in person (one link at a time, like the real one). */
+const FEED: { token: string | null; at: string; n: number } = { token: null, at: '', n: 0 };
 export const profileHandlers = [
   ...npHandlers,
   http.get(`${B}/me/sessions`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: MY_SESSIONS }); }),
   http.post(`${B}/me/sessions/revoke-others`, () => { const g = guard(); if (g) return g; const n = MY_SESSIONS.filter((s) => !s.is_current).length; MY_SESSIONS = MY_SESSIONS.filter((s) => s.is_current); return HttpResponse.json({ revoked_count: n }); }),
   http.post(`${B}/me/sessions/:id/revoke`, ({ params }) => { const g = guard(); if (g) return g; MY_SESSIONS = MY_SESSIONS.filter((s) => s.session_id !== params.id || s.is_current); return HttpResponse.json({ revoked_count: 1 }); }),
+  http.get(`${B}/me/calendar-feed`, () => { const g = guard(); if (g) return g; return HttpResponse.json(FEED.token ? { enabled: true, created_at: FEED.at, rotated_at: null, last_read_at: null, read_count: 0 } : { enabled: false }); }),
+  http.post(`${B}/me/calendar-feed`, () => { const g = guard(); if (g) return g; const rotated = FEED.token !== null; FEED.token = `mockfeedtoken${(FEED.n += 1)}`.padEnd(43, 'x'); FEED.at = new Date().toISOString(); return HttpResponse.json({ enabled: true, rotated, path: `/me/calendar-feed/${FEED.token}.ics` }); }),
+  http.delete(`${B}/me/calendar-feed`, () => { const g = guard(); if (g) return g; const removed = FEED.token ? 1 : 0; FEED.token = null; return HttpResponse.json({ enabled: false, removed }); }),
   http.get(`${B}/me/push`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ enabled: false, public_key: null, count: 0, this_browser: false }); }),
   http.get(`${B}/me/profile`, () => { const g = guard(); if (g) return g; return withEtag(profileBody()); }),
 
