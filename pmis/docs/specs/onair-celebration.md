@@ -1,6 +1,6 @@
 # On-Air celebration
 
-Status (checked against main 2026-12-04): not determined. This file names no identifier or path that can be checked in code; read it as a record of the decision or analysis.
+Status (checked against main 2026-12-04): built, code found: `apps/web/src/components/OnAirCelebration.tsx`.
 
 A short celebration on the site screen when the site that is open reaches On-Air (the On-Air milestone turns done while the screen is open).
 

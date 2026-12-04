@@ -1,6 +1,6 @@
 # Spec: critical path on the Gantt (web only, stacked on the Gantt dependencies PR)
 
-Status (checked against main 2026-12-04): not determined. It names too few identifiers or paths to check in code (only 1 or 2, found); read the code for the current behavior.
+Status (checked against main 2026-12-04): built, code found: `criticalPath` in `apps/web/src/lib/gantt.ts`.
 
 Choices
 - The model of the Gantt is a chain: each stage or gate waits for the one before it (finish to start). In a chain nothing has slack, so the critical path is every dated stage that is still open; a stage with an actual date cannot move the finish. This is stated in the screen, not hidden.

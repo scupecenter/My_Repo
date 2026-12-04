@@ -1,6 +1,6 @@
 # Dashboard empty state (DB-P13)
 
-Status (checked against main 2026-12-04): not determined. It names too few identifiers or paths to check in code (only 1 or 2, found); read the code for the current behavior.
+Status (checked against main 2026-12-04): built, code found: migration 1072, `apps/web/src/api/dashEmptyState.ts`, `apps/web/e2e/dash-empty-state.spec.ts`.
 
 - `na()` in `lib/dashFormat.ts` returns the dash until the setting supplies a word; the Dashboard sets it from the saved setting.
 - `Kpi` mutes the figure and adds the hint when it shows the word.

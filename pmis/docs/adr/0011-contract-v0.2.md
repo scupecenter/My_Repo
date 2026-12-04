@@ -1,6 +1,7 @@
 # ADR 0011: Contract v0.2 (additive extension for the web mock phase)
 
 - Status: Proposed. Needs a read-through by the developer and the product owner's answers to the open points below.
+- Update 2026-12-04 (checked against main): superseded as a version label: the contract has moved far past 0.2 (`contracts/openapi.yaml` is at 0.15.x). Keep this record for the decisions it made; the file `contracts/openapi.yaml` is the current contract.
 - Related: `contracts/openapi.yaml` 0.2.1; ADR 0001 §6 (contract versioning), 0002 §9b, 0003, 0004, 0005, 0007, 0009, 0010; `docs/spec/staff-registry.md`; CLAUDE.md decisions B9, B11, B12, B12b.
 
 ## Context

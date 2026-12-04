@@ -1,5 +1,7 @@
 # Empty map screens (SUP-15, DS-8 broken-check)
 
+Status (checked against main 2026-12-04): not confirmed. No code or test with a matching name was found; read the code for the current behavior.
+
 Review item 1.5: check what the map screens show when there is nothing to draw.
 
 ## Check

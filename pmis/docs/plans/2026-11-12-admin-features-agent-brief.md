@@ -1,6 +1,6 @@
 # Shared brief for the 5 feature agents (Workspace, repo /home/claude/my_repo, project in pmis/)
 
-Status (checked against main 2026-12-04): not determined. This file names no identifier or path that can be checked in code; read it as a record of the decision or analysis.
+Status (checked against main 2026-12-04): historical record (brief, review or proposal for a point in time). It makes no build claim to check; the code is the current truth.
 
 Read narrowly: pmis/CLAUDE.md (binding rules), the code you touch. Do not read whole blueprints.
 

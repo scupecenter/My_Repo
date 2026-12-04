@@ -1,6 +1,6 @@
 # Table link sources: tasks and gates (LS-1 items 8, 9)
 
-Status (checked against main 2026-12-04): not determined. It names too few identifiers or paths to check in code (only 1 or 2, found); read the code for the current behavior.
+Status (checked against main 2026-12-04): built, code found: `db/sql/1089_table_link_sources_more.sql`.
 
 Migration 1089 (mirror `db/sql/1089_table_link_sources_more.sql`). Additive: two sources in the table link picker (1088), three `register_table_links` rows and one optional field. No table, no grant to a role, no permission change.
 

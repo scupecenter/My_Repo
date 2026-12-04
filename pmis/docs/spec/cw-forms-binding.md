@@ -1,5 +1,7 @@
 # CW forms: data bindings (DN, RN, PAC, FAC, snag list)
 
+Status (checked against main 2026-12-04): not confirmed. No code or test with a matching name was found; read the code for the current behavior.
+
 Sources:
 - The owner's approved CW forms: `design/forms/source/GSDN_CW_DN.html`, `GSDN_CW_RN.html`, `GSDN_CW_PAC.html`, `GSDN_CW_FAC.html`. They are cited as "DN form", "RN form" and so on, with the section number printed on the form.
 - CLAUDE.md "Generated documents" and "Defects Liability Period". These are cited as CLAUDE.md.

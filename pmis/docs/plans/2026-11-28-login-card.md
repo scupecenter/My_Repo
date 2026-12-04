@@ -1,6 +1,6 @@
 # Login card display settings (Item 13)
 
-Status (checked against main 2026-12-04): not determined. This file names no identifier or path that can be checked in code; read it as a record of the decision or analysis.
+Status (checked against main 2026-12-04): built, code found: `db/sql/657_login_card_display.sql`, `apps/web/e2e/login-card.spec.ts`.
 
 Item 13 (modern login card) was built by #270 (card, language and theme switch, show/hide password, caps-lock hint, remember id, animation, announcement, default locale, support links, logo from identity settings). This PR adds the missing admin control, render only:
 

@@ -1,6 +1,6 @@
 # Media notices
 
-Status (checked against main 2026-12-04): not determined. It names too few identifiers or paths to check in code (only 1 or 2, found); read the code for the current behavior.
+Status (checked against main 2026-12-04): partly verified: `followed_change` and `min_files` exist in code. Read the code for the rest.
 
 Built in this PR. Design and rules: `docs/spec/media-gallery.md`, section "Notices".
 

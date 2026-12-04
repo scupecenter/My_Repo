@@ -1,6 +1,6 @@
 # Permission profile grid helpers (N-043)
 
-Status (checked against main 2026-12-04): not determined. This file names no identifier or path that can be checked in code; read it as a record of the decision or analysis.
+Status (checked against main 2026-12-04): built, code found: `apps/web/src/lib/profileGrid.ts`.
 
 The profile editor gets five helpers around the module x action grid. They only change which boxes are ticked before the save; the saved body and the rules of the save are the same as before.
 

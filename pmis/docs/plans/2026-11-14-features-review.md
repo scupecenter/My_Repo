@@ -1,6 +1,6 @@
 # مراجعة مقترحات Workspace على الكود الحالي
 
-Status (checked against main 2026-12-04): not determined. This file names no identifier or path that can be checked in code; read it as a record of the decision or analysis.
+Status (checked against main 2026-12-04): historical record (brief, review or proposal for a point in time). It makes no build claim to check; the code is the current truth.
 
 التاريخ: 2026-11-14
 المرجع: الفرع main عند 4e4aa39 (PR #131 مدمج)

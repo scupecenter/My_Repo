@@ -1,6 +1,6 @@
 # Owner company links, risk owner user and affected sites picker (LS-1 item 1)
 
-Status (checked against main 2026-12-04): not determined. It names too few identifiers or paths to check in code (only 1 or 2, found); read the code for the current behavior.
+Status (checked against main 2026-12-04): built, code found: `db/sql/1087_owner_company_links.sql`.
 
 Migration 1087 (mirror `db/sql/1087_owner_company_links.sql`). Additive: optional fields and `register_links` rows only. No table, no grant, no permission change.
 

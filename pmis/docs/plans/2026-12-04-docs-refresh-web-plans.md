@@ -1,6 +1,6 @@
 # Plan: docs refresh for apps/web, docs/plans and docs/specs
 
-Status (checked against main 2026-12-04): not determined. This file names no identifier or path that can be checked in code; read it as a record of the decision or analysis.
+Status: built in this PR (comments and Markdown only).
 
 Spec: `docs/plans/specs/docs-refresh-web-plans.md`.
 

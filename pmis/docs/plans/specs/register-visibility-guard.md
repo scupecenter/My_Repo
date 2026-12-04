@@ -1,6 +1,6 @@
 # Register read-visibility guard (LH-6)
 
-Status (checked against main 2026-12-04): not determined. This file names no identifier or path that can be checked in code; read it as a record of the decision or analysis.
+Status (checked against main 2026-12-04): a visibility guard exists in `apps/api/src/site-master/site-master.service.ts` and `apps/web/src/visibilityGuard.test.ts`. Whether every register is covered was not checked.
 
 Order: (1) this guard, report only; (2) the list of differences goes to review; (3) the visibility change itself, only after the list is reviewed. This PR is step 1.
 

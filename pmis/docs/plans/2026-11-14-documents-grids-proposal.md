@@ -1,6 +1,6 @@
 # مقترح: قسم المستندات، التوليد التلقائي للوثائق، الجداول الشبيهة بالإكسل، وأنواع البيانات
 
-Status (checked against main 2026-12-04): not determined. This file names no identifier or path that can be checked in code; read it as a record of the decision or analysis.
+Status (checked against main 2026-12-04): the `/document-library` route named here exists in the code. Proposal text; read the code for what was built.
 
 طلب المالك 2026-11-14. الحالة: مقترح معتمد افتراضياً للتنفيذ على مراحل، ويمكن للمالك تعديل أي بند.
 

@@ -1,6 +1,6 @@
 # Rule log and dry run
 
-Status (checked against main 2026-12-04): not determined. It names too few identifiers or paths to check in code (only 1 or 2, found); read the code for the current behavior.
+Status (checked against main 2026-12-04): built, code found: `db/sql/1478_rule_dry_run.sql` and the `/settings/alert-rules/{id}/dry-run` route.
 
 Migration 1478 (mirror `db/sql/1478_rule_dry_run.sql`), API 0.15.1478. Additive, read only for the data.
 

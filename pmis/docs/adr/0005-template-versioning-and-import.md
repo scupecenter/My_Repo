@@ -1,6 +1,7 @@
 # ADR 0005: Template versioning and import
 
 - Status: Proposed. Item 6 (legacy Master path) depends on the owner's answer to open question Q1.
+- Update 2026-12-04 (checked against main): built: `template_versions`, `import_batches` and the hidden `_tpl` sheet check exist in code. Item 6 (legacy Master path) was not re-checked.
 - Related: CLAUDE.md "Approved templates only", data entry, "Custom fields" (templates regenerate); stories TI-01..TI-08; schema `template_definitions`, `template_versions`, `import_batches`, `import_batch_rows`; `tools/master-import/mapping.csv`.
 
 ## Context

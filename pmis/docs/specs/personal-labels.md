@@ -1,6 +1,6 @@
 # Personal coloured labels
 
-Status (checked against main 2026-12-04): not determined. It names too few identifiers or paths to check in code (only 1 or 2, found); read the code for the current behavior.
+Status (checked against main 2026-12-04): built, code found: `db/sql/739_personal_labels.sql`, route `/my-labels`.
 
 A person makes their own coloured labels and puts them on sites and register records.
 

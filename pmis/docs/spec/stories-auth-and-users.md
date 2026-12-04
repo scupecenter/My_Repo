@@ -1,5 +1,7 @@
 # Stories: authentication, users, groups and administration
 
+Status (checked against main 2026-12-04): a requirements or decisions record (rules, stories, questions, answers). It has no single piece of code to check; the code and the tests are the current truth.
+
 Every story in this file comes from CLAUDE.md, under "Decisions agreed" and "Roles, groups and administration", unless another source is cited.
 
 ## AU-01 First sign-in with Microsoft 365

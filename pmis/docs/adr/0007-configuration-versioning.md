@@ -1,6 +1,7 @@
 # ADR 0007: Configuration versioning and snapshot-on-open
 
 - Status: Proposed. Item 4 (Document Library versions) is a request to database-engineer.
+- Update 2026-12-04 (checked against main): built in part: versioned configuration tables exist in code (for example `workflow_versions`). Item 4 (Document Library versions) was not re-checked.
 - Related: CLAUDE.md "SLA is fully editable", "Project Status weights are editable", "Document Library", "Configuration owned by the System Admin"; ADR 0009 (fields and task definitions); ADR 0010 (workflow definition); migrations 0005 (SLA, `admin_repoint_sla`), 0006 (weights) and 0007 (`config_touch`).
 
 ## Context

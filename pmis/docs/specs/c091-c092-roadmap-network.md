@@ -1,6 +1,6 @@
 # C-091 roadmap and C-092 dependency network (read only)
 
-Status (checked against main 2026-12-04): not determined. It names too few identifiers or paths to check in code (only 1 or 2, found); read the code for the current behavior.
+Status (checked against main 2026-12-04): built in part: `buildGantt` and `phase_scope` exist in code. Read-only analysis document.
 
 No migration, no new API, no new table. Web only. Read only first.
 

@@ -1,5 +1,7 @@
 # Stories: Audit Log and System Log
 
+Status (checked against main 2026-12-04): a requirements or decisions record (rules, stories, questions, answers). It has no single piece of code to check; the code and the tests are the current truth.
+
 Sources: CLAUDE.md, "Workflow rules" and "Non-functional requirements".
 
 ## LG-01 Audit every user action

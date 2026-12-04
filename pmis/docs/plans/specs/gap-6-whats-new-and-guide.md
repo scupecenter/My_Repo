@@ -1,6 +1,6 @@
 # Gap 6: What's new page and short guide (Telecom Site Delivery Workspace)
 
-Status (checked against main 2026-12-04): not determined. It names too few identifiers or paths to check in code (only 1 or 2, found); read the code for the current behavior.
+Status (checked against main 2026-12-04): built, code found: `apps/web/src/content/whatsNew.ts`, route `/whats-new`, `/guide`.
 
 Two read-only screens in the user menu, no migration and no API:
 

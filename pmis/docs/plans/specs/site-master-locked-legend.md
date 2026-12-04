@@ -1,6 +1,6 @@
 # Site Master: legend for the Locked column (N-005)
 
-Status (checked against main 2026-12-04): not determined. This file names no identifier or path that can be checked in code; read it as a record of the decision or analysis.
+Status (checked against main 2026-12-04): not confirmed: no legend component for the Locked column was found by name in the code.
 
 Problem: the Locks column of the Site Master list shows "Locked" or "Open" with no explanation.
 

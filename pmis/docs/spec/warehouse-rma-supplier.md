@@ -1,5 +1,7 @@
 # RMA supplier link and movement prefill (WH-11)
 
+Status (checked against main 2026-12-04): not confirmed. No code or test with a matching name was found; read the code for the current behavior.
+
 Migration 1517 (mirror `db/sql/1517_wh_rma_supplier_party.sql`), API 0.15.1517. Additive.
 
 ## What

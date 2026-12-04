@@ -1,6 +1,6 @@
 # Gap 2 and extra 7: search coverage and link-aware search (Telecom Site Delivery Workspace)
 
-Status (checked against main 2026-12-04): not determined. It names too few identifiers or paths to check in code (only 1 or 2, found); read the code for the current behavior.
+Status (checked against main 2026-12-04): built, code found: `registerReach` in `apps/api/src/search/search.service.ts`, `apps/web/src/api/search.ts`.
 
 Read only, no migration. `GET /search` (Ctrl+K) gains four groups and one change:
 

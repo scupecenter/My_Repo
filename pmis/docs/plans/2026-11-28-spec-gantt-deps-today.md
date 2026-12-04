@@ -1,6 +1,6 @@
 # Site timeline: dependencies and a today line
 
-Status (checked against main 2026-12-04): not determined. This file names no identifier or path that can be checked in code; read it as a record of the decision or analysis.
+Status (checked against main 2026-12-04): built, code found: `apps/web/src/lib/gantt.ts`, `apps/web/src/components/SiteGantt.test.tsx`.
 
 The read-only stage timeline on the site page (SiteGantt) gains two things. It stays read-only: no drag, no date edit.
 

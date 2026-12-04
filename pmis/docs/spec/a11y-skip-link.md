@@ -1,5 +1,7 @@
 # Skip link and screen-reader announcements (N-069)
 
+Status (checked against main 2026-12-04): not confirmed. No code or test with a matching name was found; read the code for the current behavior.
+
 - A skip-to-content link is the first focusable element of the shell. It is hidden until focused, then moves focus to `main#main-content`.
 - A polite live region announces each route change ("Page loaded: path").
 - Bulk results already use `role=status` regions (SitesBulkEdit, toasts, bell).
