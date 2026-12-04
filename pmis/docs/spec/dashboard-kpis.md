@@ -161,7 +161,7 @@ The config is at LD L917–L930.
     - D67 sets CW 17 steps, TE 22 and Post-HOTO 3 (DF-16).
     - Done means approved (DF-01).
     - The `Scope = Done + Pending + Not Due` check applies (DB-01).
-    - No endpoint (G-D12).
+    - No endpoint (G-D12). Built as the card `checkpoints` from the pipeline the dashboard loads, with the wording mapping in dashboard-card-registry.md (migration 7206).
 - **SC-14, Regions heat:** OV-14 limited to the section milestones (G-D06).
 
 ### 4.3 Tab 3, Schedule (LD L1041)

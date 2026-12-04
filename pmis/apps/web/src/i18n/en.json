@@ -4064,6 +4064,24 @@
     "reset": "Reset view"
   },
   "dash": {
+    "checkpoints": {
+      "title": "Detailed checkpoints",
+      "empty": "No milestones apply in this scope.",
+      "step": "Step",
+      "applicable": "Applicable",
+      "done": "Done",
+      "in_work": "In work",
+      "waiting": "Waiting",
+      "blocked": "Blocked",
+      "pct": "% done",
+      "unknown": "n/a",
+      "hint_applicable": "Sites where the step applies. Applicable = Done + In work + Waiting + Blocked.",
+      "hint_done": "Sites where the step is approved.",
+      "hint_in_work": "Sites where the step has started and is not approved yet.",
+      "hint_waiting": "Sites where the step has not started, so it waits for its predecessor or gate.",
+      "hint_blocked": "Sites where the step is blocked. Not available for dates before blocked history was kept.",
+      "hint_pct": "Done divided by Applicable."
+    },
     "burnup": {
       "title": "RFI and On-Air against baseline",
       "empty": "No RFI or On-Air milestones in this scope.",
