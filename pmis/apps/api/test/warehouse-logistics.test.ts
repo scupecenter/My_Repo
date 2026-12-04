@@ -121,8 +121,8 @@ describe("WH-10 field note links, last line and RMA order/region prefill (migrat
     const probe = (await db.query(`INSERT INTO warehouse_items (item_code, item_group, name, unit) VALUES ($1, 'WL', 'Order prefill probe', 'pcs') RETURNING id`, [`FO-${randomBytes(3).toString("hex").toUpperCase()}`])).rows[0];
     const sup = (await db.query(`INSERT INTO external_parties (name, type) VALUES ('Order Supplier ' || gen_random_uuid()::text, 'supplier') RETURNING id::text AS id, name`)).rows[0];
     const order = (await db.query(
-      `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, levels_required, data, custom, created_by, level_opened_at, external_party_id)
-       VALUES (gen_random_uuid(), 'procurement', 'po', $1, 1, 1, '{}'::jsonb, '{}'::jsonb, $2, now(), $3) RETURNING entity_id::text AS entity_id`,
+      `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, levels_required, data, custom, created_by, level_opened_at, external_party_id, state)
+       VALUES (gen_random_uuid(), 'procurement', 'po', $1, 1, 1, '{}'::jsonb, '{}'::jsonb, $2, now(), $3, 'approved') RETURNING entity_id::text AS entity_id`,
       [site.id, admin.user.id, sup.id])).rows[0];
     const ent = (await db.query(
       `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, levels_required, data, custom, created_by, level_opened_at)
