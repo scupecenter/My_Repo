@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { Button } from '@/components/ui';
 import { useStartChecklist } from '@/api/settings';
 import { QueryFallback } from '@/components/States';
 
@@ -24,7 +24,7 @@ export function StartChecklist() {
             <span className="chip" data-testid={`sc-state-${i.key}`}>{t(i.done ? 'settings.startChecklist_done' : 'settings.startChecklist_todo')}</span>
             <span className="min-w-0 flex-1 text-sm">{t(`settings.startChecklist_step_${i.key}`)}</span>
             <span className="text-xs text-mute">{t('settings.startChecklist_count', { count: i.count })}</span>
-            <Link className="btn px-2 py-0.5 text-xs" to={i.link} data-testid={`sc-open-${i.key}`}>{t('settings.startChecklist_open')}</Link>
+            <Button size="sm" className="!py-0.5" to={i.link} data-testid={`sc-open-${i.key}`}>{t('settings.startChecklist_open')}</Button>
           </li>
         ))}
       </ul>
