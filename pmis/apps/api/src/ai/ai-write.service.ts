@@ -44,7 +44,7 @@ const decideBody = z.object({ reason: z.string().trim().max(1000).optional() }).
 /** What the model may return, per scope: a closed list of kinds. Nothing here reaches permissions, roles, settings, security or locks. */
 const key = z.string().min(1).max(80).regex(/^[a-z0-9_.-]+$/);
 const proposals = {
-  draft_records: z.object({ kind: z.literal("record_create"), register_key: key, body: z.record(z.unknown()) }).strict(),
+  draft_records: z.object({ kind: z.literal("record_create"), register_key: key, body: z.record(z.string(), z.unknown()) }).strict(),
   comments: z.union([
     z.object({ kind: z.literal("comment_record"), register_key: key, record_id: z.string().uuid(), text: z.string().min(1).max(4000) }).strict(),
     z.object({ kind: z.literal("comment_task"), task_id: z.string().uuid(), text: z.string().min(1).max(4000) }).strict(),
