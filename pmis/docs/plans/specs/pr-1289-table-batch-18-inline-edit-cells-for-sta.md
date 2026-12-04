@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: Table batch 18: inline-edit cells for StandardTable (TA-9), company document types, task source rules
 - Base branch: `feat/table-batch-17`
-- Size: 118 files changed, 3740 insertions(+), 176 deletions(-)
+- Size: 120 files changed, 3964 insertions(+), 176 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
 - Migration: 1020_finance_aging_bands.sql, 1494_site_compare.sql, 1621_header_aliases.sql, 2771_file_limits.sql, 2772_job_hours.sql
 - Contract (`contracts/openapi.yaml`): changed
