@@ -68,6 +68,10 @@ const TEMPLATES = [
   { id: 'links-orphans', kind: 'link_orphans', params: { min_rows: 1 }, audience: { type: 'system_admin' }, link: '/admin/settings/alerts/rules',
     title_en: 'Broken register links: {{register}}', title_ar: 'روابط سجلات مكسورة: {{register}}',
     body_en: '{{count}} row(s) of {{register}} point to a record that no longer exists ({{field}}).', body_ar: '{{count}} صف في {{register}} يشير إلى سجل غير موجود ({{field}}).' },
+  // RG-QI (D33): ITP Ready and Blocking are calculated; a quality row (QC, snag, ITP or NCR) whose Result is Rejected or Fail blocks the readiness and closure of its site. One notice per row, once.
+  { id: 'qi-itp-blocking', kind: 'result_failed', params: { register_key: 'quality', field_code: 'result', fail_values: ['Rejected', 'Fail'] }, audience: { type: 'system_admin' }, link: '/registers/quality',
+    title_en: 'Quality result blocks the site: {{record}}', title_ar: 'نتيجة جودة تمنع الموقع: {{record}}',
+    body_en: '{{record}} has the result {{result}}, so it blocks the site readiness and closure (RG-QI, D33). Fix the row or close its cause.', body_ar: '{{record}} نتيجته {{result}} فيمنع جاهزية الموقع وإغلاقه (RG-QI، D33). صحّح السجل أو أغلق سببه.' },
 ] as const;
 
 @Injectable()
