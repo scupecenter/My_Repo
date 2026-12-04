@@ -22,6 +22,7 @@ import {
   activeCount, applyFilters, buildMapOption, categories, categoryOf, categoryToken, facet, filterParams, lightOf, LIST_KEYS, marks, readFilters, token,
   type ListKey, type MapFilters, type OuterScope, type SiteMapGroup, type SiteMapItem,
 } from '@/lib/siteMap';
+import { QueryFallback } from './States';
 
 // 0.15.849 (B-025): the statuses come from the fixed-code list SiteStatus (Settings > Registers > Lists); this row is the fallback until it loads.
 const STATUSES_FALLBACK = ['not_started', 'in_progress', 'on_hold', 'completed', 'cancelled'];
@@ -333,7 +334,7 @@ function SiteCard({ item, id, streamName, msName, regionName, onAddStop, inRoute
         {row('progress', t('siteMap.task_progress'), item.task_progress_pct === null ? '—' : `${item.task_progress_pct}%`)}
       </dl>
       <h3 className="mb-1 mt-3 font-semibold">{t('siteMap.reached')}</h3>
-      {site.isLoading ? <p className="text-sm text-mute">{t('common.loading')}</p> : reached.length ? (
+      {site.isLoading ? <QueryFallback queries={[site]} /> : reached.length ? (
         <ul className="text-sm" data-testid="card-reached">
           {reached.map((n) => <li key={n.code} className="flex justify-between border-b border-line py-0.5"><span>{(i18n.language === 'ar' && n.name_ar) || n.name_en}</span><span className="mono">{n.actual_date}</span></li>)}
         </ul>
