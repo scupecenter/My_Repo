@@ -19,11 +19,6 @@
       "settlement": "Settlement"
     }
   },
-  "whatsnew": {
-    "title": "New:",
-    "dismiss": "Got it",
-    "register_traits": "drag a card on the board to change its status, press Space on a row or card for a quick preview, and use the arrow next to New to import rows from the template."
-  },
   "taskSrc": {
     "title": "Task source rules",
     "note": "Which register record gives a task its date. A rule says: a record of this register that matches the condition (for example Order Status is Delivered) is the source of this task and gives it the date of the chosen field. The workflow is unchanged: a record is linked to the task when it is submitted, only while the task is open, and its final approval gives the task the date and approves it. An approved task is never reopened or re-dated. A rule is hidden, never deleted. Nothing new happens until you add a rule here.",
@@ -246,9 +241,9 @@
     "widget_quick_links": "Quick links",
     "widget_templates": "Templates",
     "thresholds_title": "Thresholds",
-    "thresholds_note": "When a disbursed, unsettled advance warns, and the day bounds of the open-invoice aging bands.",
+    "thresholds_note": "When a disbursed, unsettled advance warns, and the two aging bounds of the open-invoice buckets.",
     "settle_warn_days": "Advance warning after (days)",
-    "aging_days": "Invoice aging bounds (days, 2 to 6)",
+    "aging_days": "Invoice aging bounds (days)",
     "widget_controls": "Finance controls",
     "match_tolerance": "3-way match tolerance (%)",
     "block_payment": "Block saving an invoice as Paid while its 3-way match is flagged",
@@ -8488,7 +8483,7 @@
     "rule_files": "The files of the deleted rows are moved to a quarantine folder inside the document store, never deleted.",
     "rule_expiry": "A request expires after {{minutes}} minutes; either admin can cancel it.",
     "admin_only": "Only a System Admin acting without delegation can see this screen.",
-    "single_admin": "There is only one active System Admin. The reset needs a second System Admin to approve it; with one admin, the reset is done on the server with the operator script (tools/data-reset/reset-project-data.sh).",
+    "single_admin": "There is only one active System Admin. The reset needs a second System Admin to approve it; with one admin, the reset is done on the server with the operator script (infra/scripts/reset-project-data.sh).",
     "storage_s3": "The documents are stored in S3/MinIO: this screen moves files on local disk only, so the run is refused. Use the operator procedure in docs/ops/data-reset.md.",
     "script_running": "The operator script is running a reset on the server.",
     "backup": "Database backup",
@@ -9334,7 +9329,7 @@
   "slaTasks": {
     "title": "Tasks and their SLA",
     "note": "Every active task of the workflow in force and of the open draft is listed here. A task has an SLA, or it was explicitly marked as having none, or it is not decided yet. Nothing is decided for you.",
-    "banner_undecided": "{{n}} tasks are waiting for an SLA choice. You can set one below, or mark a task as having no SLA, whenever you are ready.",
+    "banner_undecided": "{{n}} tasks are not decided yet: set an SLA for them or mark them as having no SLA.",
     "banner_ok": "Every task has an SLA or an explicit \"no SLA\".",
     "filter": "Show",
     "f_all": "All tasks",
@@ -9762,6 +9757,10 @@
     "reset_note": "Resets the layout, panel, background and frozen notice to the defaults. Images are kept but no longer shown unless you pick Images again. The change is audited with your reason."
   },
   "ui": {
+    "recent": "Recent",
+    "create_new": "Create \"{{name}}\"",
+    "fewer": "Show fewer",
+    "saved": "Saved",
     "my_day_title": "\"My day\" strip",
     "my_day_note": "The strip at the top of My Work: late, due today, awaiting my approval, and the sites I follow that changed in the last days.",
     "my_day_enabled": "Show the strip",
@@ -9888,11 +9887,7 @@
     "cf_vehicle_due": "Vehicle inspection and insurance due",
     "cf_vehicle_due_hint": "A line on the inspection and insurance expiry dates of the vehicles in your bookings.",
     "cf_pm_due": "Preventive maintenance due",
-    "cf_pm_due_hint": "A line on the next due date of the preventive maintenance schedules whose last record you created.",
-    "recent": "Recent",
-    "create_new": "Create \"{{name}}\"",
-    "fewer": "Show fewer",
-    "saved": "Saved"
+    "cf_pm_due_hint": "A line on the next due date of the preventive maintenance schedules whose last record you created."
   },
   "scan": {
     "button": "Scan",
@@ -10693,6 +10688,11 @@
     "items_note": "The checklist items of a company: label and the company types each applies to (empty until you set it). An item is hidden, never deleted.",
     "applies_to": "Applies to"
   },
+  "whatsnew": {
+    "title": "New:",
+    "dismiss": "Got it",
+    "register_traits": "drag a card on the board to change its status, press Space on a row or card for a quick preview, and use the arrow next to New to import rows from the template."
+  },
   "whatsNewPage": {
     "title": "What's new",
     "note": "What changed in the Telecom Site Delivery Workspace, newest first.",
@@ -10807,7 +10807,7 @@
   },
   "training": {
     "label": "Training mode",
-    "default": "A training session is in progress. Follow your trainer's instructions. This is the live system: what you save is real data.",
+    "default": "This is a training session. Nothing here is a real decision.",
     "title": "Training mode",
     "note": "Shows a Training mode banner at the top of every screen. It only shows a banner: no data is separated, and mail, notifications and permissions do not change.",
     "on": "Show the training mode banner",
