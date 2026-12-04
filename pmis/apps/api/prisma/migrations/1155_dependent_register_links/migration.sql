@@ -1,5 +1,5 @@
 -- 1155_dependent_register_links: declares the register links whose target register was not installed yet when the source register's migration ran.
--- Mirror: db/sql/1154_dependent_register_links.sql (kept identical).
+-- Mirror: db/sql/1155_dependent_register_links.sql (kept identical).
 -- Additive and safe to repeat. Each link is declared only when its source field and its target register both exist and the link is not declared yet;
 -- enforce = false, like the other new links (switch on in Settings > Register links after the orphan check). No permission or security logic.
 -- Rollout (decRC-1): applies to the five links of the build list that depend on a register built in the same batch:

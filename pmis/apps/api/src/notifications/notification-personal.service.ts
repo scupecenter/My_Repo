@@ -38,6 +38,25 @@ const orgSchema = z
   })
   .strict();
 
+const escSchema = z
+  .object({
+    steps: z
+      .array(
+        z
+          .object({
+            kind: z.string().regex(/^[a-z][a-z0-9_]{0,60}$/),
+            after_hours: z.number().int().min(1).max(720),
+            to_manager: z.boolean().optional(),
+            to_role: z.string().min(1).max(80).optional(),
+            max_steps: z.number().int().min(1).max(5).optional(),
+          })
+          .strict(),
+      )
+      .max(20),
+    reason: z.string().min(3).max(500),
+  })
+  .strict();
+
 /** Personal notification choices, snooze, test notice and decisions (contract 0.15.531, migration 0583). The database decides; every door works on the caller's own row. */
 @Injectable()
 export class NotificationPersonalService {
@@ -97,5 +116,16 @@ export class NotificationPersonalService {
     void _auth; // the request context already carries the caller; kept for a uniform service signature
     const { reason, ...cfg } = parse(orgSchema, raw);
     return this.run<Json>(Prisma.sql`SELECT notif_personal_set(${JSON.stringify(cfg)}::jsonb, ${version}::integer, ${reason}::text) AS r`);
+  }
+
+  escalation(_auth: AuthContext): Promise<Json> {
+    void _auth; // the request context already carries the caller; kept for a uniform service signature
+    return this.run<Json>(Prisma.sql`SELECT notif_escalation_get() AS r`);
+  }
+
+  saveEscalation(_auth: AuthContext, version: number | null, raw: unknown): Promise<Json> {
+    void _auth; // the request context already carries the caller; kept for a uniform service signature
+    const { steps, reason } = parse(escSchema, raw);
+    return this.run<Json>(Prisma.sql`SELECT notif_escalation_set(${JSON.stringify(steps)}::jsonb, ${version}::integer, ${reason}::text) AS r`);
   }
 }
