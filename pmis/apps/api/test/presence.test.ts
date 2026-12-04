@@ -67,11 +67,6 @@ describe('edit presence (0.15.246, item 17)', () => {
     expect((await ben.api.call('get', `/presence/editing?kind=task&entity_id=${TASK}`)).body.editors).toEqual([]);
   });
 });
-import type { NestExpressApplication } from '@nestjs/platform-express';
-import type { Client as PgClient } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { startApp, superDb } from './helpers';
-import { actor } from './wf-helpers';
 
 /** Item 17 (migration 0345, contract 0.15.246): the soft "… is editing this record" notice. Advisory only; no permission is involved. */
 let app: NestExpressApplication;
