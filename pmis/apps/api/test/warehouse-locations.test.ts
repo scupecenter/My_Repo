@@ -79,10 +79,10 @@ describe('warehouse locations', () => {
     expect(put.status).toBe(200);
     expect(put.body).toMatchObject({ location_id: bin.id, bin_location: 'A1/R2/B3' });
     const bl = await admin.api.call('get', `/warehouse/bins?item_id=${item}`);
-    expect((bl.body as { items: { location_path: string }[] }).items[0].location_path).toBe('A1/R2/B3');
+    expect((bl.body as { items: { location_path: string }[] }).items[0]?.location_path).toBe('A1/R2/B3');
     const po = await admin.api.call('post', '/warehouse/pick-order', { site_id: siteId, item_ids: [item] });
     expect(po.status).toBe(200);
-    expect((po.body as { items: { location_path: string }[] }).items[0].location_path).toBe('A1/R2/B3');
+    expect((po.body as { items: { location_path: string }[] }).items[0]?.location_path).toBe('A1/R2/B3');
     expect((await admin.api.call('delete', `/warehouse/locations/${bin.id}`, R)).status).toBe(409);
     expect((await admin.api.call('put', `/warehouse/bins/${item}/${siteId}/location`, { location_id: null, ...R })).status).toBe(200);
     expect((await admin.api.call('delete', `/warehouse/locations/${bin.id}`, R)).status).toBe(200);
