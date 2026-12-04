@@ -135,6 +135,9 @@ BEGIN
   GRANT SELECT, INSERT, UPDATE, DELETE ON site_weather TO pmis_definer;
 END $$;
 
+-- The reset role deletes site_weather with the sites part (the privilege check of data_reset_core refuses the plan without it).
+GRANT SELECT, DELETE ON public.site_weather TO pmis_reset_owner;
+
 -- Data reset coverage (0152): site_weather is only a cache of the forecast of a site, so it goes with the sites part (DELETE).
 -- data_reset_plan() and the delete order of data_reset_core are patched in place (0361/0621 patterns), never redefined. Idempotent.
 DO $$
