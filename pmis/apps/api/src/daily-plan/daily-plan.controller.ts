@@ -20,6 +20,13 @@ export class DailyPlanController {
     return this.svc.day(q);
   }
 
+  /** The Create-plan candidates of a region: every site that needs action, why it is listed, and the caller's discipline default view
+      (0.15.805, migration 0826). */
+  @Get('needs-action')
+  needsAction(@Query() q: Record<string, unknown>) {
+    return this.svc.needsAction(q);
+  }
+
   @ExportAction()
   @Get('export')
   async export(@Query() q: Record<string, unknown>, @Res({ passthrough: true }) res: Response): Promise<StreamableFile> {

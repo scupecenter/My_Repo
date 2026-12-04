@@ -36,12 +36,13 @@ let cfg: DailyPlanSettings = {
   columns: { progress: [...OWNER_COLUMNS.progress], tomorrow: [...OWNER_COLUMNS.tomorrow] }, default_region_scope: 'mine', auto_lock_time: null, reminder_hour: null, version: 0,
   known_columns: ['no', 'site_code', 'site_name', 'tower_owner', 'owner_id', 'latitude', 'longitude', 'region', 'site_type', 'sow', 'contractor', 'aat_se', 'access_valid', 'planned_work', 'actual_work', 'reason', 'remark'],
   default_columns: { progress: [...OWNER_COLUMNS.progress], tomorrow: [...OWNER_COLUMNS.tomorrow] },
+  discipline_view: { enabled: true },
 };
 /** Test hook: back to the seed. */
 export function resetDailyPlanMock(): void {
   plans.clear();
   triages.clear();
-  cfg = { ...cfg, columns: { progress: [...OWNER_COLUMNS.progress], tomorrow: [...OWNER_COLUMNS.tomorrow] }, default_region_scope: 'mine', auto_lock_time: null, reminder_hour: null, version: 0 };
+  cfg = { ...cfg, columns: { progress: [...OWNER_COLUMNS.progress], tomorrow: [...OWNER_COLUMNS.tomorrow] }, default_region_scope: 'mine', auto_lock_time: null, reminder_hour: null, version: 0, discipline_view: { enabled: true } };
 }
 
 const key = (date: string, region: number) => `${date}|${region}`;

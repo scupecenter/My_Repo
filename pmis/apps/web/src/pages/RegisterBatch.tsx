@@ -145,6 +145,7 @@ export function RegisterBatch() {
   const pickable = shown.filter(selectable);
   const picks = [...picked].filter((id) => all.some((r) => r.id === id && selectable(r)));
   const toggle = (id: string) => setPicked((p0) => { const n = new Set(p0); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const validOpen = all.filter(selectable);
   const allPicked = pickable.length > 0 && pickable.every((r) => picked.has(r.id));
   const report = () => { setReportBusy(true); downloadErrorReport(batchId).catch(fail).finally(() => setReportBusy(false)); };
   const clearFilters = () => { setShow('all'); setQuery(''); };
@@ -227,6 +228,13 @@ export function RegisterBatch() {
           {b.status === 'rejected' && <p className="mb-3 rounded-md bg-lateBg p-3 text-lateInk" data-testid="batch-rejected">{t('batch.rejected')}{b.note ? ` ${b.note}` : ''}</p>}
           {b.status === 'discarded' && <p className="mb-3 rounded-md bg-card2 p-3 text-mute" data-testid="batch-discarded">{t('batch.discarded')}</p>}
           <BatchToolbar show={show} onShow={setShow} counts={tabCounts} query={query} onQuery={setQuery} sort={sort} onSort={setSort} onReport={report} reportBusy={reportBusy} reportable={invalidN > 0} />
+          {!picks.length && invalidN > 0 && validOpen.length > 0 && (
+            <div className="mb-3 flex flex-wrap items-center gap-2 rounded-md bg-card2 p-2 text-sm" data-testid="batch-partial">
+              <span className="flex-1">{t('batchReview.partial_note', { valid: validOpen.length, invalid: invalidN })}</span>
+              <button type="button" className="btn btn-primary" data-testid="batch-accept-valid" disabled={decide.isPending}
+                onClick={() => act(b, { action: 'approve', scope: 'rows', rows: validOpen.map((r) => ({ row_id: r.id, decision: 'approved' as const })) }, t('approvals.done'))}><Check size={14} aria-hidden />{t('batchReview.accept_valid', { count: validOpen.length })}</button>
+            </div>
+          )}
           <SelectionBar count={picks.length} busy={decide.isPending}
             onClear={() => setPicked(new Set())}
             onApprove={() => { const ids = picks; setPicked(new Set()); act(b, { action: 'approve', scope: 'rows', rows: ids.map((row_id) => ({ row_id, decision: 'approved' as const })) }, t('approvals.done')); }}

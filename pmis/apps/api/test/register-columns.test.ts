@@ -132,6 +132,22 @@ describe('an auto-number column', () => {
   });
 });
 
+describe('a currency code', () => {
+  it('is kept on a currency column and refused elsewhere', async () => {
+    expect((await add({ code: 'cc_bad', label_en: 'Bad', field_type: 'currency', currency: 'usd' })).status).toBe(422);
+    expect((await add({ code: 'cc_num', label_en: 'Num', field_type: 'number', currency: 'USD' })).status).toBe(422);
+    const r = await add({ code: 'cc_amt', label_en: 'Amount', field_type: 'currency', currency: 'LYD' });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    expect(await field('cc_amt')).toMatchObject({ type: 'currency', currency: 'LYD' });
+    const ch = await admin.api.call('patch', `${F}/cc_amt`, { reason: REASON, currency: 'EUR' });
+    expect(ch.status, JSON.stringify(ch.body)).toBe(200);
+    expect(await field('cc_amt')).toMatchObject({ currency: 'EUR' });
+    const clr = await admin.api.call('patch', `${F}/cc_amt`, { reason: REASON, currency: null });
+    expect(clr.status).toBe(200);
+    expect((await field('cc_amt'))?.currency).toBeUndefined();
+  });
+});
+
 describe('a computed column with an expression', () => {
   it('fills from a formula tree and refuses a bad one', async () => {
     expect((await add({ code: 'x_p', label_en: 'Price X', field_type: 'number' })).status).toBe(201);
