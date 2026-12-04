@@ -72,3 +72,8 @@ Per channel `max_attempts` and `backoff_minutes`. A delivery ends `sent` (with t
 - The number is read inside the database door at send time and is never put in the payload, the audit row, the list of deliveries or any API answer.
 - Migration 4039 (additive only), contract 0.15.4039, tests for: off by default, opt-out, no phone, quiet time, number absent from every answer.
 - Order: spec (this section), migration and API with tests, then My Notifications opt-out and the Settings switch (batch 3).
+
+## Status of batch 3 (web), built 4 Dec 2026
+- Settings > Alerts > Outbound: the Channels card (one row per channel with on or off, key saved or missing, queued, held, sent and failed in 24 h, the last error), the setup dialog (switch, sender, write-only key with remove, send-to-recipient for whatsapp and sms, attempts 1 to 8, backoff, default text and one text per kind, preview cut to the channel limit), destination form with all six kinds, a Send a test action per channel destination, the delivery log with channel, held state, last error and a Try again action for dead rows (reason, audited).
+- Profile > My notifications: the "My phone" opt-out for WhatsApp and SMS, shown only when the organisation sends to the recipient on that channel; saved with the person's own preferences.
+- Mocks, i18n (en and ar) and tests cover all of it. No new permission, role, table or endpoint beyond batches 2 and 3 above.
