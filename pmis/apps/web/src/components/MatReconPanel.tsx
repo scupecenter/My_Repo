@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { useMatReconSite } from '@/api/matRecon';
-import type { RegisterRecord } from '@/api/registers';
+import type { RegisterRecord } from '@/api/types';
 
 const num = (n: number | null): string => (n === null ? '—' : n.toLocaleString(undefined, { maximumFractionDigits: 3 }));
 const asNum = (v: unknown): number | null => (typeof v === 'number' ? v : typeof v === 'string' && /^-?[0-9]+([.][0-9]+)?$/.test(v.trim()) ? Number(v) : null);
