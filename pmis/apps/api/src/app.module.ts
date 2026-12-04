@@ -350,6 +350,7 @@ StartChecklistController,
 LinkTriggersController,
 GuestAccessController,
       CapacityController,
+      P4cController,
       PartialCreditController, // 0.15.269 progress standards
       DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
       IssuesTrendController, // 0.15.869 (own line)
@@ -414,6 +415,7 @@ StartChecklistService,
 LinkTriggersService,
 GuestAccessService,
       CapacityService,
+      P4cService, UploadInterceptor,
       PartialCreditService, // 0.15.269 progress standards
       TaskChecklistService, // 0.15.887 (own line)
       MediaExportService, // media export (own line)
