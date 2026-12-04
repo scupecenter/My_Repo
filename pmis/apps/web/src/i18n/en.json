@@ -2825,7 +2825,7 @@
     "duplicate": "This site already has a row in this register. A new request is a new version of that row.",
     "not_found": "This record or register was not found.",
     "too_large": "The file is too large.",
-    "freeze_active": "Structural changes are frozen during the pilot.",
+    "freeze_active": "Structural changes are frozen while the freeze window is active.",
     "unknown_site": "Site not in the Site Master.",
     "template_unknown": "This file is not an approved template.",
     "template_tpl_missing": "This file is not an approved template: it has no template ID. Download the template and use that file.",
@@ -8021,7 +8021,7 @@
       "has_active_tasks": "Active tasks are in an inactive milestone: move or deactivate them first.",
       "unknown_stage": "The milestone does not exist or is inactive.",
       "too_many_rows": "Too many rows.",
-      "master_impact_unconfirmed": "The parallel run is on: confirm the Master impact.",
+      "master_impact_unconfirmed": "The freeze window is active: confirm the Master impact.",
       "workflow_invalid": "The version cannot be published:"
     }
   },
@@ -8784,6 +8784,20 @@
     "sla_none_reason": "Why has it no SLA? (short reason)",
     "sla_undecided_warning": "These tasks have no SLA decision yet: {{codes}}. You can still publish; set an SLA or mark them as having none in Settings > SLA."
   },
+  "issueStopped": {
+    "title_one": "1 site is stopped",
+    "title_other": "{{count}} sites are stopped",
+    "uplink_count_one": "1 waits for an uplink site",
+    "uplink_count_other": "{{count}} wait for an uplink site",
+    "note": "Computed from the live data, never stored. A line closes by itself when its cause is gone: the task is done, or the uplink site is On-Air.",
+    "why_late": "A task is late",
+    "why_rejected": "A task was rejected",
+    "why_suspended": "A task is suspended",
+    "why_uplink_not_ready": "Uplink site not ready",
+    "uplink_of": "Uplink {{site}} is not On-Air",
+    "more_one": "1 more not shown.",
+    "more_other": "{{count}} more not shown."
+  },
   "pm": {
     "due_title": "Maintenance due",
     "manage": "Manage schedules",
@@ -9536,6 +9550,12 @@
     "tab_media": "Media"
   },
   "ft": {
+    "pac_source": "CW PAC quantities",
+    "pac_source_as_built": "The CW PAC form takes the As-Built quantity of the site when it has one, otherwise delivery notes minus return notes.",
+    "pac_source_net": "The CW PAC form takes delivery notes minus return notes only.",
+    "pac_source_edit": "Change",
+    "pac_opt_as_built": "As-Built quantity first",
+    "pac_opt_net": "Delivery minus return only",
     "cl_title": "Build a checklist",
     "cl_note": "A checklist for a stage or a visit type is a form template: write the items, build the file, then set the code, the task code that triggers it and the numbering below, and upload. It is versioned and approved like any form.",
     "cl_name": "Checklist title",
