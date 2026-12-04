@@ -308,6 +308,7 @@ export type ApiToken = S['ApiToken'];
 
 export type SiteStageTimes = S['SiteStageTimes'];
 export type StageTimesReport = S['StageTimesReport'];
+<<<<<<< HEAD
 
 /** 0.15.1661 (migration 1661): the AI configuration of Settings > AI. access off by default (no read, no write); the keys are never returned. */
 export type AiProviderKind = 'local' | 'external';
@@ -345,3 +346,4 @@ export interface AiCallRow {
   user: { id: string; display_name: string; employee_id: string | null } | null;
   prompt_text: string | null; response_text: string | null;
 }
+export type SiteCompare = S['SiteCompare'];
