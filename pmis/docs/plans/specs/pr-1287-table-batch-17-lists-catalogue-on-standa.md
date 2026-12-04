@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: Table batch 17: lists catalogue on StandardTable
 - Base branch: `feat/table-batch-16`
-- Size: 112 files changed, 3671 insertions(+), 215 deletions(-)
+- Size: 114 files changed, 3897 insertions(+), 215 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
 - Migration: 1020_finance_aging_bands.sql, 1494_site_compare.sql, 1621_header_aliases.sql, 2771_file_limits.sql, 2772_job_hours.sql
 - Contract (`contracts/openapi.yaml`): changed
