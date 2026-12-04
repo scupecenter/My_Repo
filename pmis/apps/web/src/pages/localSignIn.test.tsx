@@ -451,6 +451,7 @@ describe('hybrid mode list', () => {
       'GET /settings/notification-policy',
       'PUT /settings/notification-policy', 'POST /settings/holidays/import', 'GET /daily-plans', 'GET /daily-plans/needs-action',
       'GET /daily-plans/export', 'POST /daily-plans/import', 'GET /daily-plans/:date/regions/:regionId/history',
+      'GET /warehouse/materials-flow', 'GET /warehouse/rma/suppliers', 'GET /warehouse/rma/prefill', 'GET /dashboard/flow', 'GET /settings/dashboard/flow', 'PUT /settings/dashboard/flow', 'GET /dashboard/on-air-board',
       'GET /daily-plans/:date/regions/:regionId/triage', 'POST /daily-plans/:date/regions/:regionId/claim',
       'DELETE /daily-plans/:date/regions/:regionId/claim', 'POST /daily-plans/:date/regions/:regionId/triage', 'GET /warehouse/items/:id/history',
       'POST /daily-plans/:date/regions/:regionId/sites', 'PATCH /daily-plans/:date/regions/:regionId/sites/:siteId',
