@@ -44,7 +44,7 @@ import { useWarrantyMonthsFor } from '@/api/warrantyMonths';
 import { RecordTemplateBar } from './RecordTemplateBar';
 import { RejectDialog } from './RejectDialog';
 import { useToast } from './Toast';
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 export const STATE_TONE: Record<string, string> = { entry: 'bg-lockBg text-lockInk', in_review: 'bg-waitBg text-waitInk', in_approval: 'bg-openBg text-openInk', approved: 'bg-doneBg text-doneInk', voided: 'bg-lateBg text-lateInk' };
 /** 0.15.240: the intake-triage states of a record of a triage-enabled register (Issue Log, Change Control). */
@@ -468,8 +468,8 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
                   return (
                     <div key={f.code} className={(f.type === 'text' && f.code === 'remark') || ['child_list', 'multi_user', 'multi_site'].includes(f.type) ? 'col-span-2' : ''}>
                       <div className="flex items-center gap-1"><label htmlFor={`reg-field-${f.code}`} className="text-sm text-mute">{fieldLabel(f, lang)}{f.required && <RequiredMark />}</label>
-                        {!record && prefilled.has(f.code) && <span className="chip bg-card2 text-[10px] text-mute" data-testid={`reg-prefilled-${f.code}`} title={t('registers.prefilled_hint')}>{t('registers.prefilled')}</span>}
-                        {f.list?.status === 'pending' && <span className="chip bg-waitBg text-[10px] text-waitInk" data-testid={`reg-list-pending-${f.code}`} title={t('lists.pending_hint')}>{t('lists.pending')}</span>}
+                        {!record && prefilled.has(f.code) && <StatusChip tone="mute" className="text-[10px]" data-testid={`reg-prefilled-${f.code}`} title={t('registers.prefilled_hint')}>{t('registers.prefilled')}</StatusChip>}
+                        {f.list?.status === 'pending' && <StatusChip tone="wait" className="text-[10px]" data-testid={`reg-list-pending-${f.code}`} title={t('lists.pending_hint')}>{t('lists.pending')}</StatusChip>}
                         {record && <FieldHistory entityType="register_record" entityId={record.entity_id} field={f.code} label={fieldLabel(f, lang)} onRestore={editable && ['text', 'number', 'date', 'yes_no'].includes(f.type) ? (v) => set(f.code, v) : undefined} />}</div>
                       {rk === 'car_dispatcher' && f.code === 'vehicle_id'
                         ? <VehiclePicker value={data.vehicle_id} onChange={(v) => set('vehicle_id', v)} from={data.from_date as string} to={data.to_date as string} vehicleType={data.required_type as string} bookingId={record?.id} disabled={!editable} invalid={!!show} />
@@ -493,7 +493,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
                         : f.type === 'child_list' ? <FieldInput field={f} value={data[f.code]} onChange={() => undefined} disabled ctx={ctx} />
                         : <div className="font-semibold whitespace-pre-line" data-testid={`reg-view-${f.code}`}>{showValue(f, data[f.code], lang, t, ctx)}</div>}
                       {editable && DUPLICATE_WARNED_FIELDS[key]?.includes(f.code) && <DuplicateNumberNote registerKey={key} field={f.code} value={data[f.code]} entityId={record?.entity_id} />}
-                      {f.code === 'has_expiry' && data.has_expiry === false && <span className="chip mt-1 bg-doneBg text-doneInk" data-testid="reg-permanent">{t('registers.permanent')}</span>}
+                      {f.code === 'has_expiry' && data.has_expiry === false && <StatusChip tone="done" className="mt-1" data-testid="reg-permanent">{t('registers.permanent')}</StatusChip>}
                       {show && <p id={`reg-field-${f.code}-error`} role="alert" data-testid={`reg-error-${f.code}`} className="text-sm text-lateInk">{issueText(t, fieldLabel(f, lang), iss, labelOf)}</p>}
                     </div>
                   );
@@ -560,7 +560,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
           <section {...panelProps('history', tab)}>
             <h3 id="rg-history" className="mb-1 flex items-center gap-1 font-semibold"><Clock size={14} />{t('drawer.history')}</h3>
             <ol data-testid="reg-history" className="space-y-1 text-sm">
-              {hist.data?.items.map((x) => <li key={x.id} data-previous-path={x.previous_path ? 'true' : undefined}>{t(`step.${x.action}`, { defaultValue: x.action })} · L{x.level} · {x.acted_by?.display_name}{x.self_approval ? ` · ${t('drawer.self_approval')}` : ''}{x.note ? ` — ${x.note}` : ''}{x.previous_path && <span className="chip ms-2 bg-lockBg text-lockInk" data-testid="history-previous-path">{t('drawer.previous_path')}</span>}</li>)}
+              {hist.data?.items.map((x) => <li key={x.id} data-previous-path={x.previous_path ? 'true' : undefined}>{t(`step.${x.action}`, { defaultValue: x.action })} · L{x.level} · {x.acted_by?.display_name}{x.self_approval ? ` · ${t('drawer.self_approval')}` : ''}{x.note ? ` — ${x.note}` : ''}{x.previous_path && <StatusChip tone="lock" className="ms-2" data-testid="history-previous-path">{t('drawer.previous_path')}</StatusChip>}</li>)}
               {hist.isSuccess && !hist.data.items.length && <li className="text-mute">{t('drawer.no_history')}</li>}
               {hist.isError && <li className="text-mute">{t('registers.history_soon')}</li>}
             </ol>

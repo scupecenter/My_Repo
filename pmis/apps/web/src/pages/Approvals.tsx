@@ -1,6 +1,6 @@
 import { Check, Clock, Undo2 } from 'lucide-react';
 import { useState } from 'react';
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { useApprovals, useBulk, useDecide, useMe } from '@/api/hooks';
@@ -180,7 +180,7 @@ function Detail({ item, onAct, onReject, busy }: { item: ApprovalItem; onAct: (i
     <div>
       <div className="flex items-center justify-between border-b border-line p-4">
         <b><span className="mono">{tk.site_code}</span> · {tk.task_code} {tk.name_en}</b>
-        <span className="chip bg-waitBg text-waitInk"><Clock size={12} className="me-1" />{item.level_kind === 'approve' ? t('approvals.awaiting') : t('approvals.in_review')}</span>
+        <StatusChip tone="wait"><Clock size={12} className="me-1" />{item.level_kind === 'approve' ? t('approvals.awaiting') : t('approvals.in_review')}</StatusChip>
       </div>
       <dl className="grid grid-cols-2 gap-4 p-4 text-sm">
         <div><dt className="text-mute">{t('approvals.entered_by')}</dt><dd className="font-semibold">{item.submitted_by && <PersonTag name={item.submitted_by.display_name} employeeId={item.submitted_by.employee_id} />}</dd></div>
@@ -190,7 +190,7 @@ function Detail({ item, onAct, onReject, busy }: { item: ApprovalItem; onAct: (i
       </dl>
       <div className="px-4 pb-2 text-sm">
         <div className="font-semibold">{t('approvals.documents', { count: item.documents_summary?.length ?? tk.slots_filled ?? 0 })}</div>
-        <ul data-testid="approval-docs">{item.documents_summary?.map((s) => <li key={s.slot_id} className="mono py-1">{s.name} <span className="chip bg-waitBg text-waitInk">{s.status}</span> <span className="text-mute">×{s.file_count}</span></li>)}</ul>
+        <ul data-testid="approval-docs">{item.documents_summary?.map((s) => <li key={s.slot_id} className="mono py-1">{s.name} <StatusChip tone="wait">{s.status}</StatusChip> <span className="text-mute">×{s.file_count}</span></li>)}</ul>
       </div>
       <div className="flex gap-2 p-4">
         <Button className="ms-auto" priority="danger" data-testid="approval-reject" onClick={onReject} disabled={busy}><Undo2 size={16} />{t('approvals.reject')}</Button>

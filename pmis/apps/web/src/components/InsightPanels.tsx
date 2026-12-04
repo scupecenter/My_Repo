@@ -6,6 +6,7 @@ import { fmtDateTime } from '@/lib/time';
 import { fmtDuration } from '@/lib/x';
 import { ErrorState, LoadingSkeleton } from './States';
 import { PersonTag } from './PersonTag';
+import { StatusChip } from '@/components/ui';
 
 /** The unit words of `fmtDuration` in the language of the screen. */
 export function useDurationUnits() {
@@ -68,7 +69,7 @@ export function BlockedByPanel({ taskId, siteId }: { taskId: string; siteId: str
       <ol className="space-y-1 text-sm">
         {q.data.items.map((i, n) => (
           <li key={n} data-kind={i.kind} className="flex flex-wrap items-baseline gap-2">
-            <span className="chip bg-lockBg text-lockInk">{t(`blocked.kind_${i.kind}`, { defaultValue: t('blocked.kind_other') })}</span>
+            <StatusChip tone="lock">{t(`blocked.kind_${i.kind}`, { defaultValue: t('blocked.kind_other') })}</StatusChip>
             <span>{i.message}</span>
             {i.task && <Link className="font-semibold text-link underline" data-testid={`blocked-task-${i.task.task_code}`} to={`/sites/${siteId}?task=${i.task.id}`}>{i.task.task_code} · {t(`taskState.${i.task.state}`, { defaultValue: i.task.state })}</Link>}
           </li>

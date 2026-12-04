@@ -10,7 +10,7 @@ import { InlinePanel } from '@/components/InlinePanel';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { DateInput } from '@/components/DateInput';
-import { Button, Switch } from '@/components/ui';
+import { Button, StatusChip, Switch } from '@/components/ui';
 
 export const FieldErr = ({ errs, path }: { errs: Record<string, string>; path: string }) => {
   const { t } = useTranslation();
@@ -192,7 +192,7 @@ export function Calendar() {
                   ? <InlineCell value={h.name_ar} dir="rtl" label={t('cal.name_ar')} testid={`holiday-cell-name-${h.date}`} onCommit={(v) => saveHoliday(h, { name_ar: v })} />
                   : <InlineCell value={h.name_en} label={t('cal.name_en')} testid={`holiday-cell-name-${h.date}`} onCommit={(v) => v.trim() ? saveHoliday(h, { name_en: v }) : Promise.reject(new Error(t('cal.inline_need_name')))} />}</td>
                 <td className="p-2"><InlineCell kind="select" value={h.kind} display={t(`cal.kind_${h.kind}`)} options={['national', 'religious'].map((k) => ({ value: k, label: t(`cal.kind_${k}`) }))} label={t('cal.kind')} testid={`holiday-cell-kind-${h.date}`} onCommit={(v) => saveHoliday(h, { kind: v })} /></td>
-                <td className="p-2">{h.tentative ? <span className="chip bg-waitBg text-waitInk" data-testid={`holiday-tentative-${h.date}`}>{t('cal.tentative')}</span> : <span className="chip bg-doneBg text-doneInk">{t('cal.confirmed')}</span>}</td>
+                <td className="p-2">{h.tentative ? <StatusChip tone="wait" data-testid={`holiday-tentative-${h.date}`}>{t('cal.tentative')}</StatusChip> : <StatusChip tone="done">{t('cal.confirmed')}</StatusChip>}</td>
                 <td className="p-2 text-end"><span className="inline-flex gap-1">
                   {h.tentative && <Button data-testid={`holiday-confirm-${h.date}`} onClick={() => { setConfirmDate(''); setDlg({ kind: 'confirm', h }); }}><CalendarCheck size={14} />{t('cal.confirm')}</Button>}
                   <Button aria-label={t('common.edit')} data-testid={`holiday-edit-${h.date}`} onClick={() => setDlg({ kind: 'edit', h })}><Pencil size={14} /></Button>

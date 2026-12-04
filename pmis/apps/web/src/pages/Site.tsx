@@ -49,7 +49,7 @@ import { useTablePrefs } from '@/components/TableKit';
 import { loadPref, savePref } from '@/lib/localPref';
 import { phaseEmpty, phaseFromUrl, phaseQuery, sitePhases, type SitePhase } from '@/lib/sitePhases';
 import { statusOf } from '@/lib/streams';
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 const TONE: Record<string, string> = { completed: 'bg-doneBg text-doneInk', in_progress: 'bg-openBg text-openInk', on_hold: 'bg-waitBg text-waitInk', not_started: 'bg-lockBg text-lockInk', cancelled: 'bg-lateBg text-lateInk' };
 const STREAM_TONE: Record<string, string> = { done: 'bg-doneBg text-doneInk', in_progress: 'bg-openBg text-openInk', not_started: 'bg-lockBg text-lockInk', na: 'bg-lockBg text-lockInk' };
@@ -136,7 +136,7 @@ export function Site() {
               <p className="text-mute" data-testid="site-meta">{(i18n.language === 'ar' && region?.name_ar) || region?.name_en} · {s.delivery_scenario ? t(`scenario.${s.delivery_scenario}`) : ''}{s.cluster_code ? ` · ${s.cluster_code}` : ''}</p>
             </div>
             {/* 0.15.4 (migration 0085): the workflow locks of the site (chip and, for an authorized user, the switch) and its data gaps */}
-            {!validCoords(s.latitude, s.longitude) && s.overall_status !== 'cancelled' && <span className="chip bg-lateBg text-lateInk" title={t('site.no_coords_hint')} data-testid="site-no-coords"><MapPinOff size={14} aria-hidden /> {t('site.no_coords')}</span>}
+            {!validCoords(s.latitude, s.longitude) && s.overall_status !== 'cancelled' && <StatusChip tone="late" title={t('site.no_coords_hint')} data-testid="site-no-coords"><MapPinOff size={14} aria-hidden /> {t('site.no_coords')}</StatusChip>}
             <LocksChip siteId={s.id} locked={s.workflow_locks !== false} canManage={!!s.workflow_locks_info?.can_manage} />
             <DataGapsChip count={s.data_gaps ?? 0} items={s.data_gap_items} />
             <SiteNewRecord siteId={s.id} siteCode={s.site_code} />
@@ -176,7 +176,7 @@ export function Site() {
               <span className={`chip ${STREAM_TONE[st.state]}`}>{t(`streamState.${st.state}`)}</span>
               {st.current_stage && <span>{t('sites.current_stage')}: <b>{t(`stage.${st.current_stage}`, { defaultValue: st.current_stage })}</b></span>}
               <span className="mono">{t('site.stream_summary', { done: st.done_tasks, total: st.total_tasks })}</span>
-              {st.late_count > 0 && <span className="chip bg-lateBg text-lateInk">{t('site.late_n', { count: st.late_count })}</span>}
+              {st.late_count > 0 && <StatusChip tone="late">{t('site.late_n', { count: st.late_count })}</StatusChip>}
               {st.milestone_date && <span className="mono">{t('site.milestone_date', { date: st.milestone_date })}</span>}
             </div>
           )}

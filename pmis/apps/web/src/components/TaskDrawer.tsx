@@ -29,7 +29,7 @@ import { RejectDialog } from './RejectDialog';
 import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
 import { LabelPicker } from './LabelPicker';
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 function Comments({ task }: { task: TaskDetail }) {
   const { t } = useTranslation();
@@ -51,7 +51,7 @@ function History({ task }: { task: TaskDetail }) {
     <section aria-labelledby="dr-history">
       <h3 id="dr-history" className="mb-1 flex items-center gap-1 font-semibold"><Clock size={14} />{t('drawer.history')}</h3>
       <ol data-testid="history-list" className="space-y-1 text-sm">
-        {h.data?.items.map((x) => <li key={x.id} data-previous-path={x.previous_path ? 'true' : undefined}>{t(`step.${x.action}`)} · L{x.level} · {x.acted_by?.display_name}{x.self_approval ? ` · ${t('drawer.self_approval')}` : ''}{x.note ? ` — ${x.note}` : ''}{x.previous_path && <span className="chip ms-2 bg-lockBg text-lockInk" data-testid="history-previous-path">{t('drawer.previous_path')}</span>}</li>)}
+        {h.data?.items.map((x) => <li key={x.id} data-previous-path={x.previous_path ? 'true' : undefined}>{t(`step.${x.action}`)} · L{x.level} · {x.acted_by?.display_name}{x.self_approval ? ` · ${t('drawer.self_approval')}` : ''}{x.note ? ` — ${x.note}` : ''}{x.previous_path && <StatusChip tone="lock" className="ms-2" data-testid="history-previous-path">{t('drawer.previous_path')}</StatusChip>}</li>)}
         {h.isSuccess && !h.data.items.length && <li className="text-mute">{t('drawer.no_history')}</li>}
       </ol>
       <ChangeDiff entityType="task" entityId={task.id} />
@@ -161,10 +161,10 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
           <div><span className="text-mute">{t('grid.sla')}</span>{task.sla?.measured === false
             ? <div className="font-semibold" data-testid="drawer-sla-not-measured">{t('sla.not_measured')}</div>
             : <div className="font-semibold">{task.sla?.min_wd ?? '–'}–{task.sla?.max_wd ?? '–'} {t('approvals.wd')} <span className={`chip ${task.sla?.colour === 'red' ? 'bg-lateBg text-lateInk' : 'bg-doneBg text-doneInk'}`}>{task.sla?.elapsed_wd ?? 0}</span>
-              {task.sla?.pending_confirmation && <span className="chip ms-1 bg-waitBg text-waitInk" data-testid="drawer-sla-pending">{t('sla.pending_confirmation')}</span>}
+              {task.sla?.pending_confirmation && <StatusChip tone="wait" className="ms-1" data-testid="drawer-sla-pending">{t('sla.pending_confirmation')}</StatusChip>}
               <span className="ms-1"><SlaOverrun task={task} testid="drawer-overrun" /></span></div>}</div>
           {task.sla?.due_date && <div><span className="text-mute">{t('sla.due_date')}</span><div className="mono font-semibold" data-testid="drawer-due-date">{task.sla.due_date}
-            {task.sla.due_date_tentative && <span className="chip ms-1 bg-waitBg text-waitInk" data-testid="drawer-due-tentative" title={t('sla.tentative_title', { dates: (task.sla.tentative_holidays ?? []).join(', ') })}>{t('sla.tentative_date')}</span>}</div></div>}
+            {task.sla.due_date_tentative && <StatusChip tone="wait" className="ms-1" data-testid="drawer-due-tentative" title={t('sla.tentative_title', { dates: (task.sla.tentative_holidays ?? []).join(', ') })}>{t('sla.tentative_date')}</StatusChip>}</div></div>}
           {task.task_code === 'B6' && (
             /* 0.12.0 (Q13): the Layout Submitted Date, its own field (never taken from another date) */
             <div>

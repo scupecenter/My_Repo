@@ -4,7 +4,7 @@ import { relatedPage, useRelatedRecords } from '@/api/p4c';
 import { useRegisterLinkCatalogue } from '@/api/registerLinks';
 import { useState } from 'react';
 import type { components } from '@/api/schema';
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 type Group = components['schemas']['RelatedRecordGroup'];
 type Item = Group['items'][number];
@@ -41,13 +41,13 @@ export function RelatedRecords({ registerKey, entityId, siteId, siteCode }: { re
           const left = g.total - items.length;
           return (
           <li key={gk} data-testid={`reg-related-${g.direction}-${g.register_key}`}>
-            <div className="text-mute">{t(`related.${g.direction}`)} {t(`related.register.${g.register_key}`, { defaultValue: g.register_key })} <span className="chip bg-card2 text-mute" data-testid={`reg-related-count-${g.direction}-${g.register_key}`}>{g.capped ? `${g.total}+` : g.total}</span></div>
+            <div className="text-mute">{t(`related.${g.direction}`)} {t(`related.register.${g.register_key}`, { defaultValue: g.register_key })} <StatusChip tone="mute" data-testid={`reg-related-count-${g.direction}-${g.register_key}`}>{g.capped ? `${g.total}+` : g.total}</StatusChip></div>
             <ul className="ms-3 space-y-1">
               {items.map((i) => (
                 <li key={i.record_id} className="flex flex-wrap gap-x-3">
                   <Link className="mono underline" to={`/registers/${g.register_key}?record=${i.record_id}`}>{i.title}</Link>
                   <span className="text-mute">{t(`regState.${i.state}`, { defaultValue: i.state })}</span>
-                  {g.register_key === 'change_control' && g.direction === 'from' && ['entry', 'in_review', 'in_approval'].includes(i.state) && <span className="chip bg-waitBg text-waitInk" data-testid="reg-change-pending">{t('related.change_pending')}</span>}
+                  {g.register_key === 'change_control' && g.direction === 'from' && ['entry', 'in_review', 'in_approval'].includes(i.state) && <StatusChip tone="wait" data-testid="reg-change-pending">{t('related.change_pending')}</StatusChip>}
                 </li>
               ))}
             </ul>

@@ -5,6 +5,7 @@ import { useAway } from '@/api/availability';
 import { useStaffCard } from '@/api/hooks';
 import type { UserAccountStatus } from '@/api/types';
 import { Avatar } from './Avatar';
+import { StatusChip } from '@/components/ui';
 
 /** Name with the 4-digit employee ID beside it; hover or focus the ID for the registry card (visibility applied server-side). */
 export function PersonTag({ name, employeeId, status }: { name: string; employeeId?: string | null; status?: UserAccountStatus }) {
@@ -23,7 +24,7 @@ export function PersonTag({ name, employeeId, status }: { name: string; employee
 export function AccountBadge({ status, employeeId }: { status?: UserAccountStatus; employeeId: string }) {
   const { t } = useTranslation();
   if (!status || status === 'active') return null;
-  return <span className="chip bg-lockBg text-lockInk" data-testid={`holder-status-${employeeId}`}>{t(`holderStatus.${status}`)}</span>;
+  return <StatusChip tone="lock" data-testid={`holder-status-${employeeId}`}>{t(`holderStatus.${status}`)}</StatusChip>;
 }
 
 /** Item 19: a small "On leave" chip beside the ID of a person who is away today. It reads only the absences the viewer may already read, and a Settings switch hides it. */
@@ -31,7 +32,7 @@ export function AvailabilityBadge({ employeeId }: { employeeId: string }) {
   const { t } = useTranslation();
   const kind = useAway(employeeId);
   if (!kind) return null;
-  return <span className="chip bg-waitBg text-waitInk" data-testid={`away-${employeeId}`} title={t('availability.title')}>{t('availability.away', { kind: t(`absence.kind_${kind}`) })}</span>;
+  return <StatusChip tone="wait" data-testid={`away-${employeeId}`} title={t('availability.title')}>{t('availability.away', { kind: t(`absence.kind_${kind}`) })}</StatusChip>;
 }
 
 export function IdBadge({ employeeId }: { employeeId: string }) {
@@ -67,7 +68,7 @@ function CardBody({ employeeId, open }: { employeeId: string; open: boolean }) {
     <div className="space-y-1">
       <div className="flex items-center gap-2 font-bold">
         {i18n.language === 'ar' ? c.name_ar : c.name_en} <span className="mono text-xs text-mute">{c.employee_id}</span>
-        {c.status === 'inactive' && <span className="chip bg-lockBg text-lockInk">{t('card.inactive')}</span>}
+        {c.status === 'inactive' && <StatusChip tone="lock">{t('card.inactive')}</StatusChip>}
       </div>
       <Row id="position" k={t('card.position')} v={c.position} />
       <Row id="region" k={t('card.region')} v={c.region} />

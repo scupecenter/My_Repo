@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { ApiError } from '@/api/client';
 import { useSiteLinked } from '@/api/p4c';
+import { StatusChip } from '@/components/ui';
 
 /**
  * D60 phase 3: the Linked records tab of the Site page. For every register that has records at this site (and that the caller may see): the count, the latest
@@ -27,7 +28,7 @@ export function SiteLinkedRecords({ siteId }: { siteId: string }) {
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="font-semibold">{name(r)}</h3>
             <span className="chip" data-testid={`site-linked-count-${r.register_key}`}>{r.count}</span>
-            {!r.linked && <span className="chip bg-lateBg text-lateInk" data-testid={`site-linked-orphan-${r.register_key}`}>{t('site.linked_no_links')}</span>}
+            {!r.linked && <StatusChip tone="late" data-testid={`site-linked-orphan-${r.register_key}`}>{t('site.linked_no_links')}</StatusChip>}
             <Link className="ms-auto text-sm text-accentText underline" to={`/registers/${r.register_key}`}>{t('site.linked_open')}</Link>
           </div>
           <ul className="space-y-1 text-sm">

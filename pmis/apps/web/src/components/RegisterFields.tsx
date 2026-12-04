@@ -9,7 +9,7 @@ import { DATE_MAX, DATE_MIN, type FieldIssue } from '@/lib/registerForms';
 import { ChildListInput, FileFieldInput, MultiSiteInput, MultiUserInput, showTyped, type FieldCtx } from './RegisterFieldTypes';
 import { DateInput } from '@/components/DateInput';
 import { ScanButton } from './ScanButton';
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 export const fieldLabel = (f: RegisterField, lang: string) => (lang === 'ar' && f.label_ar) || f.label_en;
 
@@ -25,7 +25,7 @@ function UserField({ id, value, onChange, disabled }: { id: string; value: Perso
   const [q, setQ] = useState('');
   const res = usePicker(q);
   if (value) return (
-    <span className="flex items-center gap-2" data-testid={`${id}-chosen`}><span className="chip bg-openBg text-openInk">{value.display_name}{value.employee_id && <span className="mono ms-1 text-xs">{value.employee_id}</span>}</span>
+    <span className="flex items-center gap-2" data-testid={`${id}-chosen`}><StatusChip tone="open">{value.display_name}{value.employee_id && <span className="mono ms-1 text-xs">{value.employee_id}</span>}</StatusChip>
       {!disabled && <Button className="px-2 py-0.5 text-xs" onClick={() => onChange(null)}>{t('common.clear')}</Button>}</span>
   );
   return (
@@ -139,8 +139,8 @@ export function SiteCodeField({ id, value, onChange, multi, naOption, selfCode, 
       {codes.length > 0 && (
         <span className="flex flex-wrap items-center gap-1">
           {codes.map((c) => (
-            <span key={c} className="chip bg-openBg text-openInk" data-testid={`${id}-chosen-${c}`}><b className="mono">{c}</b>
-              {!disabled && <button type="button" className="ms-1 text-xs" aria-label={t('common.clear')} data-testid={`${id}-remove-${c}`} onClick={() => set(codes.filter((x) => x !== c))}>×</button>}</span>
+            <StatusChip key={c} tone="open" data-testid={`${id}-chosen-${c}`}><b className="mono">{c}</b>
+              {!disabled && <button type="button" className="ms-1 text-xs" aria-label={t('common.clear')} data-testid={`${id}-remove-${c}`} onClick={() => set(codes.filter((x) => x !== c))}>×</button>}</StatusChip>
           ))}
         </span>
       )}

@@ -3,6 +3,7 @@ import { useEffect, useId, useState, type ClipboardEvent, type KeyboardEvent, ty
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { SEARCH_GROUP_ORDER, useGlobalSearch, useSiteIdLookup, type SearchHit } from '@/api/search';
+import { StatusChip } from '@/components/ui';
 
 const MAX_IDS = 500;
 /** A Site ID token: letters or digits with - . _ / inside, and at least one digit. */
@@ -113,7 +114,7 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
       if (!group || group.items.length === 0) continue;
       sections.push({
         key: type,
-        heading: <>{t(`palette.group.${type}`)}{group.truncated ? ` (${group.total})` : ''}{group.fuzzy ? <span className="ms-1 chip bg-waitBg text-waitInk" data-testid={`palette-fuzzy-${type}`}>{t('palette.fuzzy')}</span> : ''}</>,
+        heading: <>{t(`palette.group.${type}`)}{group.truncated ? ` (${group.total})` : ''}{group.fuzzy ? <StatusChip tone="wait" className="ms-1" data-testid={`palette-fuzzy-${type}`}>{t('palette.fuzzy')}</StatusChip> : ''}</>,
         options: group.items.map((h) => hitOption(h, type, go)),
       });
     }

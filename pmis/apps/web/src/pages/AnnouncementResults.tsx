@@ -7,7 +7,7 @@ import { errText } from '@/components/FormDialog';
 import { PersonTag } from '@/components/PersonTag';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 const TONE: Record<string, string> = { agree: 'bg-doneBg text-doneInk', disagree: 'bg-lateBg text-lateInk', pending: 'bg-waitBg text-waitInk' };
 
@@ -44,7 +44,7 @@ export function AnnouncementResults() {
       </div>
       <div className="card whitespace-pre-wrap break-words p-4" dir="auto" data-testid="ann-detail-body">{d.body}</div>
       <section><h2 className="mb-1 text-sm font-semibold text-mute">{t('ann.audience')}</h2>
-        <div className="flex flex-wrap gap-1" data-testid="ann-audience">{chips.map((c) => <span key={c.key} className="chip bg-openBg text-openInk">{c.label}</span>)}</div></section>
+        <div className="flex flex-wrap gap-1" data-testid="ann-audience">{chips.map((c) => <StatusChip key={c.key} tone="open">{c.label}</StatusChip>)}</div></section>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {stat('recipients', d.recipient_count)}{stat('agree', d.agree_count)}{stat('disagree', d.disagree_count)}{stat('pending', d.pending_count)}
       </div>

@@ -7,7 +7,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
-import { Button, Switch } from '@/components/ui';
+import { Button, StatusChip, Switch } from '@/components/ui';
 
 type Draft = Omit<DataQualityInput, 'reason'>;
 const cell = (v: unknown): string => (Array.isArray(v) ? v.join(', ') : v === null || v === undefined ? '' : String(v));
@@ -75,7 +75,7 @@ export function DataQualityScreen() {
           : rep.data.checks.length === 0 ? <p className="text-sm text-mute">{t('dq.none_on')}</p>
           : rep.data.checks.map((c) => (
             <div key={c.check} data-testid={`dq-result-${c.check}`}>
-              <h3 className="text-sm font-semibold">{t(`dq.check_${c.check}`)} <span className="chip bg-accentSoft text-accentText" data-testid={`dq-count-${c.check}`}>{c.count}</span></h3>
+              <h3 className="text-sm font-semibold">{t(`dq.check_${c.check}`)} <StatusChip tone="accent" data-testid={`dq-count-${c.check}`}>{c.count}</StatusChip></h3>
               <p className="text-xs text-mute">{t(`dq.check_${c.check}_help`)}</p>
               {c.count === 0 ? <p className="text-sm text-mute">{t('dq.clean')}</p> : (
                 <div className="overflow-x-auto"><table className="mt-1 w-full text-sm"><tbody>
