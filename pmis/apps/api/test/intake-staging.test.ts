@@ -53,6 +53,7 @@ describe('data intake review queue', () => {
     const row = (await q<{ status: string; target_id: string; decided_by: string }>(db, `SELECT status, target_id, decided_by FROM intake_staged WHERE id = $1`, [byValue(writtenSame).id]))[0]!;
     expect(row).toMatchObject({ status: 'accepted', target_id: site.id });
     expect((await q<{ r: { status: string; target_id: string } }>(db, `SELECT entity_alias_resolve('site', $1) AS r`, [writtenSame]))[0]!.r).toMatchObject({ status: 'mapped', target_id: site.id });
+
     // DI-4: the accepted name is kept as a learned alias; saved again by a person it is manual
     const learned = await admin.api.call('get', '/import-aliases?kind=site');
     expect(learned.body.items.find((x: { target: string }) => x.target === site.code)).toMatchObject({ source: 'learned' });
