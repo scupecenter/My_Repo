@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Field } from '@/components/ui';
+import { Field, OptionRow} from '@/components/ui';
 import { useTranslation } from 'react-i18next';
 import { useRegions, useSites, useStreams } from '@/api/sites';
 import { LocksDialog } from '@/components/WorkflowLocks';
@@ -95,8 +95,8 @@ export function SiteLocksShortcut({ onClose }: { onClose: () => void }) {
       <Field label={t('wfe.sitelocks.stream')}><select className="input mt-1 font-normal" data-testid="wfe-sitelocks-stream" value={stream} onChange={(e) => { setStream(e.target.value); setGo(false); }}>
           <option value="">{t('wfe.sitelocks.all')}</option>{streams.map((s) => <option key={s.code} value={s.code}>{ar && s.name_ar ? s.name_ar : s.name_en}</option>)}</select></Field>
       <fieldset className="text-sm"><legend className="font-semibold">{t('wfe.sitelocks.action')}</legend>
-        <label className="me-4"><input type="radio" name="wfe-sl" checked={!locked} onChange={() => setLocked(false)} data-testid="wfe-sitelocks-open" /> {t('locks.open')}</label>
-        <label><input type="radio" name="wfe-sl" checked={locked} onChange={() => setLocked(true)} data-testid="wfe-sitelocks-lock" /> {t('locks.lock')}</label></fieldset>
+        <OptionRow className="me-4" control={ <input type="radio" name="wfe-sl" checked={!locked} onChange={() => setLocked(false)} data-testid="wfe-sitelocks-open" /> } label={<> {t('locks.open')} </>} />
+        <OptionRow control={ <input type="radio" name="wfe-sl" checked={locked} onChange={() => setLocked(true)} data-testid="wfe-sitelocks-lock" /> } label={<> {t('locks.lock')} </>} /></fieldset>
     </FormDialog>
   );
 }

@@ -9,7 +9,7 @@ import { MenuPicker } from './StudioColumns';
 import { StudioCard } from './StudioForms';
 import type { StudioSel } from './studioModel';
 import { nextColumnLetter } from './studioModel';
-import { Field } from '@/components/ui';
+import { Field, OptionRow} from '@/components/ui';
 
 const lbl = 'block text-sm font-semibold';
 const field = 'input mt-1 min-h-11 font-normal';
@@ -74,9 +74,9 @@ export function AddColumn({ c, presetTask, onClose, onAdded }: { c: Ctx; presetT
       {q.isError && <p role="alert" className="text-sm text-lateInk" data-testid="studio-add-column-error">{t('studio.columns.no_access')}</p>}
       <StudioCard title={`1. ${t('studio.columns.step_place')}`} testid="studio-step-col-place">
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className={`${lbl} sm:col-span-2`}>{t('studio.columns.after')}
+          <Field label={t('studio.columns.after')} className="sm:col-span-2">
             <select className={field} data-testid="studio-add-col-after" value={afterOrd} onChange={(e) => { setAfterPick(Number(e.target.value)); setBandPick(null); setGroupPick(null); }}>
-              {items.filter((x) => x.is_active).map((x) => <option key={x.ord} value={x.ord}>{x.letter} {x.header}</option>)}</select></label>
+              {items.filter((x) => x.is_active).map((x) => <option key={x.ord} value={x.ord}>{x.letter} {x.header}</option>)}</select></Field>
           <Field label={t('studio.columns.band')}><input className={field} list="studio-col-bands" data-testid="studio-add-col-band" value={band} onChange={(e) => { setBandPick(e.target.value); setGroupPick(''); }} /></Field><datalist id="studio-col-bands">{bands.filter((b) => b.name).map((b) => <option key={b.name} value={b.name ?? ''} />)}</datalist>
           <Field label={t('studio.columns.group')}><input className={field} list="studio-col-groups" data-testid="studio-add-col-group" value={group} placeholder={t('studio.columns.group_none')} onChange={(e) => setGroupPick(e.target.value)} /></Field><datalist id="studio-col-groups">{groupsOfBand.map((g) => <option key={g} value={g} />)}</datalist>
         </div>
@@ -99,7 +99,7 @@ export function AddColumn({ c, presetTask, onClose, onAdded }: { c: Ctx; presetT
 
       <StudioCard title={`3. ${t('studio.columns.step_source')}`} testid="studio-step-col-source">
         <div role="radiogroup" aria-label={t('studio.columns.step_source')} className="flex flex-wrap gap-4">
-          {(['task', 'field'] as const).map((k) => <label key={k} className="flex min-h-11 items-center gap-2 text-sm"><input type="radio" name="studio-col-src" className="h-5 w-5" data-testid={`studio-add-col-src-${k}`} checked={src === k} onChange={() => setSrc(k)} />{t(`studio.columns.src_${k}`)}</label>)}
+          {(['task', 'field'] as const).map((k) => <OptionRow key={k} control={ <input type="radio" name="studio-col-src" className="h-5 w-5" data-testid={`studio-add-col-src-${k}`} checked={src === k} onChange={() => setSrc(k)} /> } label={<> {t(`studio.columns.src_${k}`)} </>} />)}
         </div>
         {src === 'task' ? (
           <div className="grid gap-3 sm:grid-cols-2">

@@ -9,7 +9,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { PeoplePicker } from '@/components/PeoplePicker';
 import { useToast } from '@/components/Toast';
 import { QueryFallback } from '@/components/States';
-import { Field, Switch } from '@/components/ui';
+import { Field, Switch, OptionRow} from '@/components/ui';
 
 type F = 'email' | 'phone';
 
@@ -56,7 +56,7 @@ export function StaffVisibility() {
       <section className="card space-y-2 p-4" data-testid="sv-hide">
         <h2 className="font-bold">{t('sv.hide_one')}</h2>
         <Field label={t('sv.employee_id')} className="max-w-48"><input className="input mono mt-1 font-normal" inputMode="numeric" maxLength={4} data-testid="sv-hide-emp" value={emp} onChange={(e) => setEmp(e.target.value)} /></Field>
-        <div className="flex gap-3 text-sm">{(['email', 'phone'] as const).map((f) => <label key={f} className="flex items-center gap-1"><input type="checkbox" data-testid={`sv-hide-${f}`} checked={hidden.includes(f)} onChange={(e) => setHidden(e.target.checked ? [...hidden, f] : hidden.filter((x) => x !== f))} />{t(`card.${f}`)}</label>)}</div>
+        <div className="flex gap-3 text-sm">{(['email', 'phone'] as const).map((f) => <OptionRow key={f} control={ <input type="checkbox" data-testid={`sv-hide-${f}`} checked={hidden.includes(f)} onChange={(e) => setHidden(e.target.checked ? [...hidden, f] : hidden.filter((x) => x !== f))} /> } label={<> {t(`card.${f}`)} </>} />)}</div>
         <button className="btn" data-testid="sv-hide-save" disabled={!/^\d{4}$/.test(emp)} onClick={() => setHOpen(true)}>{t('common.save')}</button>
       </section>
       <UnsavedGuard scope="settings" dirty={!!draft} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ version: q.data.version, fields: d, reason }, { onSuccess: () => res(true), onError: () => res(false) }))} />

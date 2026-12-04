@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Field } from '@/components/ui';
+import { Field, OptionRow} from '@/components/ui';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { useMigrateSites, usePreviewMigration, type SlaWeightItem, type WorkflowVersion } from '@/api/workflowEditor';
@@ -123,10 +123,10 @@ export function StudioReview({ c, parent, parentSw, draftSw, frozen, onBack, onP
       </StudioCard>
 
       <StudioCard title={t('studio.options_title')} testid="studio-review-options">
-        <label className="flex min-h-11 items-start gap-2 text-sm opacity-60"><input type="checkbox" className="mt-1 h-5 w-5" disabled data-testid="studio-opt-sla" /><span>{t('studio.opt_sla')}<span className="block text-xs text-mute">{t('studio.opt_sla_note')}</span></span></label>
+        <OptionRow control={ <input type="checkbox" className="mt-1 h-5 w-5" disabled data-testid="studio-opt-sla" /> } label={<> <span>{t('studio.opt_sla')}<span className="block text-xs text-mute">{t('studio.opt_sla_note')}</span></span> </>} />
         <fieldset className="space-y-1"><legend className="text-sm font-semibold">{t('studio.open_sites')}</legend>
           {(['new_only', 'migrate_all', 'later'] as const).map((k) => (
-            <label key={k} className="flex min-h-11 items-center gap-2 text-sm"><input type="radio" name="studio-open-sites" className="h-5 w-5" data-testid={`studio-opt-${k}`} checked={opt === k} onChange={() => setOpt(k)} />{t(`studio.open_${k}`)}</label>))}
+            <OptionRow key={k} control={ <input type="radio" name="studio-open-sites" className="h-5 w-5" data-testid={`studio-opt-${k}`} checked={opt === k} onChange={() => setOpt(k)} /> } label={<> {t(`studio.open_${k}`)} </>} />))}
         </fieldset>
       </StudioCard>
 
