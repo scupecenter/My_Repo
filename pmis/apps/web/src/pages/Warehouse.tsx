@@ -14,7 +14,7 @@ import { nearestFirst, type LatLon } from '@/lib/geoDistance';
 import { useQuery } from '@tanstack/react-query';
 import { useMe } from '@/api/hooks';
 import { useRegisterRecord, useUpdateRecord } from '@/api/registers';
-import { useRegions, useSites, useSiteTasks } from '@/api/sites';
+import { useRegions, useSites, useSiteTasks, type SiteFilters } from '@/api/sites';
 import type { StockLevel, StockMovement, WarehouseItem } from '@/api/types';
 import { useItemColumns, type ItemColumn } from '@/api/warehouseColumns';
 import { HistoryPanel } from '@/components/RecordTools';
@@ -348,7 +348,7 @@ function NewSiteDocument({ onClose }: { onClose: () => void }) {
   const [lines, setLines] = useState<{ item_id: string; qty: string }[]>([{ item_id: '', qty: '' }]);
   const [err, setErr] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
-  const sitesQ = useSites({}, true);
+  const sitesQ = useSites({} as SiteFilters, true);
   const sites = useMemo(() => (sitesQ.data?.pages ?? []).flatMap((p) => p.items).map((s) => ({ id: s.id, code: s.site_code })).sort((a, b) => a.code.localeCompare(b.code)), [sitesQ.data]);
   const orders = useWarehouseOrders(siteId || undefined, !!siteId).data ?? [];
   const tasksQ = useSiteTasks(siteId, null, !!siteId);
