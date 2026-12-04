@@ -38,6 +38,7 @@ export function ExportSchedulesScreen() {
     save.mutate(body, { onSuccess: () => { toast(t('exportSchedules.saved')); setF(null); } });
   };
   const chosen = new Set(f?.spec?.parts ?? []);
+  const contentOf = (s: (typeof q.data)[number]) => (s.spec.pack === 'weekly' ? t(s.spec.format === 'pdf' ? 'exportSchedules.pack_pdf' : 'exportSchedules.pack_xlsx') : s.spec.view ? t('exportSchedules.one_view') : s.spec.parts?.length ? s.spec.parts.map(partName).join(', ') : t('exportSchedules.whole'));
   const esCols: StdCol<(typeof q.data)[number]>[] = [
     { id: 'name', label: t('exportSchedules.name'), w: 200, pinned: true, card: 'title', text: (s) => s.name + (s.enabled ? '' : ` (${t('exportSchedules.paused')})`), cell: (s) => (
       <>{s.name}{!s.enabled && <span className="ms-1 text-mute">({t('exportSchedules.paused')})</span>}</>
