@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: LH-11 (R3-26, re-land of #961): link guards against self, duplicate and loop links (migration 1673)
 - Base branch: `feat/fr2-record-links-v2`
-- Size: 14 files changed, 385 insertions(+), 7 deletions(-)
+- Size: 16 files changed, 461 insertions(+), 7 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
 - Migration: 1673_link_guards.sql
 - Contract (`contracts/openapi.yaml`): changed
