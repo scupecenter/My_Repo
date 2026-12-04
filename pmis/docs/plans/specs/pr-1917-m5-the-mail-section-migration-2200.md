@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: M5: the Mail section (migration 2200)
 - Base branch: `main`
-- Size: 34 files changed, 5089 insertions(+), 375 deletions(-)
+- Size: 36 files changed, 5225 insertions(+), 375 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
 - Migration: 2200_mail_section.sql
 - Contract (`contracts/openapi.yaml`): changed
