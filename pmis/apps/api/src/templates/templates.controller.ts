@@ -10,7 +10,8 @@ import { problems } from '../common/problem';
 import { SiteLocksService } from '../sites/site-locks.service';
 import { ImportService } from './import.service';
 import { TemplatesService, XLSX_MIME } from './templates.service';
-import { UploadInterceptor, type UploadedFile } from './upload.interceptor';
+import { importMaxBytes, importMaxRows, UploadInterceptor, type UploadedFile } from './upload.interceptor';
+import { downloadHeaders } from '../documents/naming';
 
 /** 0074: a batch handed to the background run (status `processing`) answers 202 Accepted; every other send or decision answers 200. */
 function accepted(res: Response, dto: Record<string, unknown>): Record<string, unknown> {
@@ -30,6 +31,14 @@ export class TemplatesController {
     return this.templates.list(auth);
   }
 
+  @Get(':templateId/changes')
+  changes(@Auth() auth: AuthContext, @Param('templateId') templateId: string, @Query('from') from?: string, @Query('to') to?: string) {
+    if (!/^TPL-[A-Z0-9_-]{2,40}$/.test(templateId)) throw problems.notFound('This template does not exist.');
+    const n = (v?: string): number | null => (v !== undefined && /^[1-9][0-9]{0,5}$/.test(v) ? Number(v) : null);
+    if ((from !== undefined && n(from) === null) || (to !== undefined && n(to) === null)) throw problems.validation([{ path: '/from', code: 'invalid', message: 'from and to are version numbers.' }]);
+    return this.templates.changes(auth, templateId, n(from), n(to));
+  }
+
   @ExportAction({ category: 'templates' })
   @Get(':templateId/download')
   async download(
@@ -37,10 +46,7 @@ export class TemplatesController {
   ): Promise<StreamableFile> {
     if (!/^TPL-[A-Z0-9_-]{2,40}$/.test(templateId)) throw problems.notFound('This template does not exist.');
     const { buffer, fileName } = await this.templates.download(auth, templateId, auth.ip ?? req.ip ?? null, q);
-    res.setHeader('Content-Type', XLSX_MIME);
-    res.setHeader('Content-Disposition', `attachment; filename="${fileName.replace(/[^A-Za-z0-9._-]/g, '_')}"`);
-    res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
+    downloadHeaders(res, { name: fileName, contentType: XLSX_MIME });
     return new StreamableFile(buffer);
   }
 }
@@ -57,6 +63,12 @@ export class ImportBatchesController {
   @Get()
   list(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
     return this.imports.list(auth, q);
+  }
+
+  /** N-038: the size and row limits a template upload is checked against, so the dialog can show them before the file is chosen. */
+  @Get('limits')
+  limits() {
+    return { max_bytes: importMaxBytes(), max_rows: importMaxRows() };
   }
 
   @Post()
@@ -84,10 +96,7 @@ export class ImportBatchesController {
   @Get(':id/error-report')
   async errorReport(@Auth() auth: AuthContext, @Param('id') id: string, @Res({ passthrough: true }) res: Response): Promise<StreamableFile> {
     const { buffer, fileName } = await this.imports.errorReport(auth, id);
-    res.setHeader('Content-Type', XLSX_MIME);
-    res.setHeader('Content-Disposition', `attachment; filename="${fileName.replace(/[^A-Za-z0-9._-]/g, '_')}"`);
-    res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
+    downloadHeaders(res, { name: fileName, contentType: XLSX_MIME });
     return new StreamableFile(buffer);
   }
 
@@ -107,6 +116,17 @@ export class ImportBatchesController {
   @HttpCode(200)
   async submit(@Auth() auth: AuthContext, @Param('id') id: string, @Headers('if-match') ifMatch: string | undefined, @Res({ passthrough: true }) res: Response) {
     const dto = await this.imports.submit(auth, id, ifMatch);
+    return accepted(res, dto);
+  }
+
+  /** FR-9 (migration 1098): undo an applied register batch — the declared door of the contract (0.7.0), with a step-up; the loop of the one import pipeline closes. */
+  @Post(':id/undo')
+  @HttpCode(200)
+  async undo(
+    @Auth() auth: AuthContext, @Param('id') id: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown,
+    @Headers('idempotency-key') key: string | undefined, @Res({ passthrough: true }) res: Response,
+  ) {
+    const dto = await this.idem.run(auth.user.id, `undoImportBatch:${id}`, key, body, () => this.imports.revert(auth, id, ifMatch, body));
     return accepted(res, dto);
   }
 

@@ -4,14 +4,15 @@ import { HttpException } from '@nestjs/common';
 export type ErrorCode =
   | 'validation_failed' | 'unauthenticated' | 'mfa_required' | 'step_up_required' | 'pending_assignment'
   | 'module_forbidden' | 'action_forbidden' | 'field_read_only' | 'not_eligible_holder' | 'self_beneficiary'
-  | 'delegate_forbidden' | 'last_admin' | 'not_found' | 'already_claimed' | 'already_assigned'
+  | 'delegate_forbidden' | 'guest_read_only' | 'last_admin' | 'not_found' | 'already_claimed' | 'already_assigned'
   | 'invalid_transition' | 'note_required' | 'role_in_use' | 'precondition_failed' | 'precondition_required' | 'duplicate' | 'rate_limited'
   | 'account_locked' | 'invalid_credentials' | 'invalid_code' | 'invalid_enrol_code' | 'enrol_code_expired' | 'password_change_required' | 'weak_password' | 'internal_error'
   | 'mandatory_slots_missing' | 'mandatory_fields_missing' | 'open_snags' | 'empty_cell' | 'insufficient_stock' | 'item_in_use' | 'template_rejected'
   | 'file_too_large' | 'file_rejected' | 'malware_scan_unavailable' | 'export_expired' | 'team_scope_mismatch' | 'two_factor_enforced'
   | 'scope_scenario_conflict' | 'override_not_revertible'
+  | 'gone' | 'conflict'
   | 'too_many_rows' | 'integrity_too_large' | 'mail_not_configured'
-  | 'self_approval_forbidden' | 'document_rule_pending' | 'file_pending_scan'
+  | 'self_approval_forbidden' | 'document_rule_pending' | 'file_pending_scan' | 'procurement_pending' | 'permit_missing'
   | 'list_not_configured' | 'confirmation_mismatch'
   | 'email_not_verified'
   | 'batch_processing' | 'vehicle_already_reserved' | 'upload_processing'
@@ -21,7 +22,9 @@ export type ErrorCode =
   // 0146 (0.15.62): the project data reset in Settings
   | 'single_admin' | 'backup_missing' | 'request_expired' | 'reset_running' | 'plan_incomplete' | 'storage_not_supported' | 'quarantine_unavailable' | 'maintenance'
   // 0396 (0.15.292): the Media gallery thumbnails
-  | 'thumbnail_unsupported' | 'thumbnails_unavailable';
+  | 'thumbnail_unsupported' | 'thumbnails_unavailable'
+  // 0371 (0.15.266): the archive before a project data reset
+  | 'archive_required' | 'archive_expired' | 'cooloff_active';
 
 export interface FieldError {
   path: string;
@@ -39,6 +42,7 @@ const TITLES: Record<string, string> = {
   action_forbidden: 'Action not allowed',
   self_beneficiary: 'You cannot do this to your own account',
   delegate_forbidden: 'Not allowed for a delegate',
+  guest_read_only: 'A guest account can only view',
   last_admin: 'At least one active System Admin must remain',
   not_found: 'Not found',
   already_assigned: 'Already assigned',
@@ -53,6 +57,8 @@ const TITLES: Record<string, string> = {
   override_not_revertible: 'This override can no longer be reverted',
   self_approval_forbidden: 'You may not approve this yourself',
   document_rule_pending: 'A document rule cannot be decided yet',
+  procurement_pending: 'Procurement at this site is not approved yet',
+  permit_missing: 'The site has no registered access permit or permit request yet',
   file_pending_scan: 'The file waits for the virus scan',
   list_not_configured: 'A critical list has no value yet',
   confirmation_mismatch: 'The typed confirmation does not match',
@@ -103,6 +109,9 @@ const TITLES: Record<string, string> = {
   request_expired: 'The request expired',
   reset_running: 'A reset is running',
   plan_incomplete: 'The reset plan does not cover every table',
+  archive_required: 'The archive of this reset is not ready',
+  archive_expired: 'The archive is no longer kept',
+  cooloff_active: 'The waiting period is not over',
   storage_not_supported: 'The document store is not supported here',
   quarantine_unavailable: 'The quarantine directory cannot be made',
   maintenance: 'A project data reset is running',

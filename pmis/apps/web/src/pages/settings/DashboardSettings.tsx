@@ -1,4 +1,7 @@
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Columns2, Square } from "lucide-react";
+import { TargetPolicyPanel } from "./TargetPolicyPanel";
+import { useDashboardTargetPolicy } from "@/api/settings";
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -8,10 +11,22 @@ import {
   type DashboardSettingsInput,
   type DashboardTab,
 } from "@/api/dashboardSettings";
+import { usePartialCredit, useSetPartialCredit } from "@/api/partialCredit";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
-import { moveRow, tabRows, toLayout, type CardRow } from "../dashboardLayout";
+import { moveRow, setSection, tabRows, toggleWidth, toLayout, type CardRow } from "../dashboardLayout";
 import { QueryFallback } from '@/components/States';
+import { FinanceReadersPanel } from "./FinanceReadersPanel";
+import { ProgressRag } from "./ProgressRag";
+import { SettingsChangeLog } from "./SettingsChangeLog";
+import { CurveSource } from "./CurveSource";
+import { ForecastMethod } from "./ForecastMethod";
+import { ForecastWindow } from "./ForecastWindow";
+import { SnapshotSchedule } from "./SnapshotSchedule";
+import { TabActivities } from "./TabActivities";
+import { HealthBands } from "./HealthBands";
+import { CustomWidgets } from "./CustomWidgets";
+import { ShareLinksCard } from '@/components/DashboardShare';
 
 const TABS: DashboardTab[] = ["pmo", "cw", "te"];
 type Thresholds = DashboardSettingsInput["thresholds"];
@@ -46,10 +61,12 @@ export function DashboardSettings() {
   const toast = useToast();
   const q = useDashboardSettings();
   const set = useSetDashboardSettings();
+  const policy = useDashboardTargetPolicy();
   const [draft, setDraft] = useState<ReturnType<typeof fromSettings> | null>(
     null,
   );
   const [open, setOpen] = useState(false);
+  const [addCustom, setAddCustom] = useState(false);
   const label = (x: { label_en: string; label_ar: string }) =>
     (i18n.language === "ar" && x.label_ar) || x.label_en;
 
@@ -94,6 +111,7 @@ export function DashboardSettings() {
   });
 
   return (
+    <>
     <section
       className="card space-y-4 p-4"
       data-testid="page-dashboard-settings"
@@ -105,36 +123,53 @@ export function DashboardSettings() {
         {draft && <span className="chip ms-2">{t("scopeMatch.unsaved")}</span>}
       </p>
 
-      <fieldset
-        className="space-y-2 rounded-md border border-line p-3"
-        data-testid="dsettings-targets"
-      >
-        <legend className="px-1 text-sm font-semibold">
-          {t("dashSettings.targets")}
-        </legend>
-        <label className="block text-sm">
-          {t("dashSettings.sites_per_batch")}
-          <input
-            type="number"
-            min={0}
-            className="input mt-1 w-32"
-            data-testid="dsettings-sites-per-batch"
-            value={cur.targets.sites_per_batch ?? ""}
-            onChange={(e) => setTarget("sites_per_batch", e.target.value)}
-          />
-        </label>
-        <label className="block text-sm">
-          {t("dashSettings.monthly_on_air")}
-          <input
-            type="number"
-            min={0}
-            className="input mt-1 w-32"
-            data-testid="dsettings-monthly-on-air"
-            value={cur.targets.monthly_on_air ?? ""}
-            onChange={(e) => setTarget("monthly_on_air", e.target.value)}
-          />
-        </label>
-      </fieldset>
+      <TargetPolicyPanel />
+
+      {policy.data?.manual_override ? (
+        <fieldset
+          className="space-y-2 rounded-md border border-line p-3"
+          data-testid="dsettings-targets"
+        >
+          <legend className="px-1 text-sm font-semibold">
+            {t("dashSettings.targets")}
+          </legend>
+          <label className="block text-sm">
+            {t("dashSettings.sites_per_batch")}
+            <input
+              type="number"
+              min={0}
+              className="input mt-1 w-32"
+              data-testid="dsettings-sites-per-batch"
+              value={cur.targets.sites_per_batch ?? ""}
+              onChange={(e) => setTarget("sites_per_batch", e.target.value)}
+            />
+          </label>
+          <label className="block text-sm">
+            {t("dashSettings.monthly_on_air")}
+            <input
+              type="number"
+              min={0}
+              className="input mt-1 w-32"
+              data-testid="dsettings-monthly-on-air"
+              value={cur.targets.monthly_on_air ?? ""}
+              onChange={(e) => setTarget("monthly_on_air", e.target.value)}
+            />
+          </label>
+        </fieldset>
+      ) : (
+        <p className="rounded-md border border-line p-3 text-sm text-mute" data-testid="dsettings-targets-derived">
+          {t("dashSettings.targets_derived")}
+        </p>
+      )}
+
+      <SnapshotSchedule />
+      <TabActivities />
+      <ProgressRag />
+      <CurveSource />
+      <ForecastMethod />
+      <ForecastWindow />
+      <HealthBands />
+      <SettingsChangeLog scope="dashboard" />
 
       <fieldset
         className="space-y-2 rounded-md border border-line p-3"
@@ -271,13 +306,65 @@ export function DashboardSettings() {
                   >
                     <ArrowDown size={14} />
                   </button>
+                  {/* DB-R: the default width, left/right arrows of a half card and the heading above it, for everyone who has no layout of their own */}
+                  {r.half && (
+                    <>
+                      <button type="button" className="btn btn-ghost p-1" disabled={i === 0} title={t("dashWidgets.left_hint")} aria-label={t("dashWidgets.left", { name: label(cardsOf[r.code]!) })} data-testid={`dsettings-left-${tab}-${r.code}`} onClick={() => setTab(tab, moveRow(rows, i, -1))}>
+                        <ArrowLeft size={14} className="rtl:hidden" />
+                        <ArrowRight size={14} className="hidden rtl:block" />
+                      </button>
+                      <button type="button" className="btn btn-ghost p-1" disabled={i === rows.length - 1} title={t("dashWidgets.right_hint")} aria-label={t("dashWidgets.right", { name: label(cardsOf[r.code]!) })} data-testid={`dsettings-right-${tab}-${r.code}`} onClick={() => setTab(tab, moveRow(rows, i, 1))}>
+                        <ArrowRight size={14} className="rtl:hidden" />
+                        <ArrowLeft size={14} className="hidden rtl:block" />
+                      </button>
+                    </>
+                  )}
+                  <button type="button" className="btn btn-ghost p-1" aria-pressed={!!r.half} title={r.half ? t("dashWidgets.width_full_hint") : t("dashWidgets.width_half_hint")} aria-label={t("dashWidgets.width", { name: label(cardsOf[r.code]!) })} data-testid={`dsettings-width-${tab}-${r.code}`} onClick={() => setTab(tab, toggleWidth(rows, r.code))}>
+                    {r.half ? <Columns2 size={14} /> : <Square size={14} />}
+                  </button>
+                  <input
+                    type="text"
+                    className="input w-40"
+                    maxLength={60}
+                    value={r.section ?? ""}
+                    placeholder={t("dashWidgets.section_placeholder")}
+                    title={t("dashWidgets.section_hint")}
+                    aria-label={t("dashWidgets.section", { name: label(cardsOf[r.code]!) })}
+                    data-testid={`dsettings-section-${tab}-${r.code}`}
+                    onChange={(e) => setTab(tab, setSection(rows, r.code, e.target.value))}
+                  />
                 </li>
               ))}
             </ol>
+            {/* Add widget: a card of the catalogue that this tab hides, or a new custom metric (contract 0.15.594) */}
+            <label className="flex flex-wrap items-center gap-2 text-sm" title={t("dashSettings.add_widget_hint")}>
+              {t("dashSettings.add_widget")}
+              <select
+                className="input w-auto"
+                data-testid={`dsettings-add-${tab}`}
+                value=""
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (v === "__custom") setAddCustom(true);
+                  else if (v) {
+                    const row = rows.find((x) => x.code === v)!;
+                    setTab(tab, [...rows.filter((x) => x.shown), { ...row, shown: true }, ...rows.filter((x) => !x.shown && x.code !== v)]);
+                  }
+                }}
+              >
+                <option value="">{t("dashSettings.add_widget_pick")}</option>
+                {rows.filter((x) => !x.shown).map((x) => (
+                  <option key={x.code} value={x.code}>{label(cardsOf[x.code]!)}</option>
+                ))}
+                <option value="__custom">{t("customWidgets.new")}</option>
+              </select>
+            </label>
           </fieldset>
         );
       })}
+      <CustomWidgets addOpen={addCustom} onAddClose={() => setAddCustom(false)} />
 
+      <FinanceReadersPanel />
       {invalid && (
         <p
           role="alert"
@@ -287,6 +374,7 @@ export function DashboardSettings() {
           {t("dashSettings.invalid")}
         </p>
       )}
+      <UnsavedGuard scope="settings" dirty={!!draft && !invalid} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: s.version, body: { ...toInput(cur), reason } }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
       <button
         className="btn btn-accent"
         data-testid="dsettings-save"
@@ -311,6 +399,58 @@ export function DashboardSettings() {
                   toast(t("settings.audited"));
                   setOpen(false);
                   setDraft(null);
+                },
+              },
+            )
+          }
+        />
+      )}
+    </section>
+    <PartialCreditCard />
+      <ShareLinksCard />
+    </>
+  );
+}
+
+/** Migration 0543: the partial-credit switch of the progress calculation (off by default). A separate setting with its own audited save. */
+function PartialCreditCard() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = usePartialCredit();
+  const set = useSetPartialCredit();
+  const [open, setOpen] = useState(false);
+  if (!q.data)
+    return (
+      <section className="card p-4" data-testid="partial-credit-card">
+        <QueryFallback queries={[q]} testid="partial-credit-loading" />
+      </section>
+    );
+  const s = q.data;
+  return (
+    <section className="card space-y-2 p-4" data-testid="partial-credit-card">
+      <h2 className="font-bold">{t("dashSettings.partial_credit_title")}</h2>
+      <p className="text-sm text-mute">{t("dashSettings.partial_credit_note")}</p>
+      <p className="text-sm" data-testid="partial-credit-state">
+        {s.enabled ? t("dashSettings.partial_credit_on") : t("dashSettings.partial_credit_off")}
+      </p>
+      <button className="btn" data-testid="partial-credit-change" onClick={() => setOpen(true)}>
+        {s.enabled ? t("dashSettings.partial_credit_turn_off") : t("dashSettings.partial_credit_turn_on")}
+      </button>
+      {open && (
+        <FormDialog
+          open
+          onClose={() => setOpen(false)}
+          testid="partial-credit-dialog"
+          title={t("dashSettings.partial_credit_title")}
+          busy={set.isPending}
+          error={set.isError ? errText(set.error, t) : null}
+          onSubmit={(reason) =>
+            set.mutate(
+              { version: s.version, body: { enabled: !s.enabled, reason } },
+              {
+                onSuccess: () => {
+                  toast(t("settings.audited"));
+                  setOpen(false);
                 },
               },
             )

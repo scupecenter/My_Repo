@@ -18,7 +18,11 @@ import { tripoliToday } from "@/lib/today";
 import { sumOf, weightIssues } from "@/lib/weights";
 import { FieldErr } from "./Calendar";
 import { QueryError, QueryFallback } from "@/components/States";
+import { MissingArabicHint } from '@/components/MissingArabicHint';
 import { DateInput } from '@/components/DateInput';
+import { MeasureRuleEditor } from "./MeasureRuleEditor";
+import { ruleErrors } from "@/lib/measureRule";
+import { diffWeightSets } from "@/lib/weightDiff";
 
 const CODES: WeightSetCode[] = [
   "project_status",
@@ -56,6 +60,11 @@ function Preview({ id, onClose }: { id: string; onClose: () => void }) {
     run();
   }, [run]);
   const p = prev.data;
+  const draftQ = useWeightSet(id),
+    listQ = useWeightSetList();
+  const draftSet = draftQ.data?.data;
+  const active = draftSet ? listQ.data?.find((w) => w.code === draftSet.code && w.is_active) : undefined;
+  const diff = draftSet && active ? diffWeightSets(active.activities, draftSet.activities) : null;
   return (
     <FormDialog inline
       open
@@ -106,6 +115,35 @@ function Preview({ id, onClose }: { id: string; onClose: () => void }) {
                 next: p.progress_new_pct ?? "-",
               })}
             </p>
+          )}
+          {diff && (
+            <div className="space-y-1" data-testid="weights-preview-diff">
+              <h3 className="font-semibold">{t("wtSet.diffTitle")}</h3>
+              {diff.length === 0 ? (
+                <p className="text-mute" data-testid="weights-preview-diff-empty">
+                  {t("wtSet.diffNone")}
+                </p>
+              ) : (
+                <ul aria-label={t("wtSet.diffTitle")} className="space-y-1">
+                  {diff.map((d) => (
+                    <li
+                      key={`${d.level}-${d.activity}-${d.code}-${d.kind}`}
+                      data-testid={`weights-diff-${d.kind}-${d.code}`}
+                      data-kind={d.kind}
+                      className={d.level === "item" ? "ms-4" : "font-medium"}
+                    >
+                      <span className="chip">{t(`wtSet.diff_${d.kind}`)}</span>{" "}
+                      <span className="mono" dir="ltr">{d.code}</span> {d.name}
+                      {d.fields.map((f) => (
+                        <span key={f.field} className="block text-xs text-mute">
+                          {t(`wtSet.diffField_${f.field}`)}: <span dir="ltr">{f.before || "-"} → {f.after || "-"}</span>
+                        </span>
+                      ))}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           )}
         </div>
       )}
@@ -212,7 +250,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
     (a) =>
       !okWeight(a.weight) ||
       !a.name_en.trim() ||
-      a.items.some((i) => !okWeight(i.weight) || !i.name_en.trim()),
+      a.items.some((i) => !okWeight(i.weight) || !i.name_en.trim() || ruleErrors(i.measure_rule).some((e) => e !== 'unknown_task' && e !== 'legacy')),
   );
   const setAct = (ai: number, patch: Partial<Act>) =>
     setActs(view.map((a, k) => (k === ai ? { ...a, ...patch } : a)));
@@ -353,14 +391,17 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                       value={a.name_en}
                       onChange={(e) => setAct(ai, { name_en: e.target.value })}
                     />
-                    <input
-                      className="input min-w-40 flex-1"
-                      dir="rtl"
-                      aria-label={t("wtSet.name_ar")}
-                      data-testid={`weights-name-ar-${a.code}`}
-                      value={a.name_ar ?? ""}
-                      onChange={(e) => setAct(ai, { name_ar: e.target.value })}
-                    />
+                    <span className="min-w-40 flex-1">
+                      <input
+                        className="input w-full"
+                        dir="rtl"
+                        aria-label={t("wtSet.name_ar")}
+                        data-testid={`weights-name-ar-${a.code}`}
+                        value={a.name_ar ?? ""}
+                        onChange={(e) => setAct(ai, { name_ar: e.target.value })}
+                      />
+                      <MissingArabicHint en={a.name_en} ar={a.name_ar} testid={`weights-name-ar-warn-${a.code}`} />
+                    </span>
                     <input
                       type="number"
                       min={0}
@@ -404,16 +445,19 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                               setItem(ai, ii, { name_en: e.target.value })
                             }
                           />
-                          <input
-                            className="input min-w-32 flex-1"
-                            dir="rtl"
-                            aria-label={t("wtSet.name_ar")}
-                            data-testid={`weights-item-name-ar-${it.code}`}
-                            value={it.name_ar ?? ""}
-                            onChange={(e) =>
-                              setItem(ai, ii, { name_ar: e.target.value })
-                            }
-                          />
+                          <span className="min-w-32 flex-1">
+                            <input
+                              className="input w-full"
+                              dir="rtl"
+                              aria-label={t("wtSet.name_ar")}
+                              data-testid={`weights-item-name-ar-${it.code}`}
+                              value={it.name_ar ?? ""}
+                              onChange={(e) =>
+                                setItem(ai, ii, { name_ar: e.target.value })
+                              }
+                            />
+                            <MissingArabicHint en={it.name_en} ar={it.name_ar} testid={`weights-item-name-ar-warn-${it.code}`} />
+                          </span>
                           <input
                             className="input w-24"
                             aria-label={t("wtSet.unit")}
@@ -424,15 +468,10 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                               setItem(ai, ii, { unit: e.target.value })
                             }
                           />
-                          <input
-                            className="input min-w-40 flex-1"
-                            aria-label={t("wtSet.measure")}
-                            placeholder={t("wtSet.measure")}
-                            data-testid={`weights-item-measure-${it.code}`}
-                            value={it.measure_rule ?? ""}
-                            onChange={(e) =>
-                              setItem(ai, ii, { measure_rule: e.target.value })
-                            }
+                          <MeasureRuleEditor
+                            code={it.code}
+                            value={it.measure_rule}
+                            onChange={(text) => setItem(ai, ii, { measure_rule: text })}
                           />
                           <input
                             type="number"
@@ -623,7 +662,7 @@ export function WeightSets() {
         <p className="text-sm text-mute">{t("wtSet.note")}</p>
       </section>
       {id && <Editor key={id} id={id} pin={() => setSel(id)} />}
-      <section className="card overflow-x-auto p-4">
+      <section className="card overflow-x-auto p-4" tabIndex={0} aria-label={t("rules.versions")}>
         <h2 className="mb-2 font-bold">{t("rules.versions")}</h2>
         <table className="w-full text-sm">
           <thead className="text-mute">

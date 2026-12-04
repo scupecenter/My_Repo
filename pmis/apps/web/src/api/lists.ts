@@ -6,6 +6,17 @@ import type { LegacyConversionInput, LegacyConversionProposal, ListCatalogue, Li
 export const useListCatalogues = (includeInactive = true) =>
   useQuery({ queryKey: ['list-catalogues', includeInactive], queryFn: () => api.get<{ items: ListCatalogue[] }>('/list-catalogues', { query: { include_inactive: includeInactive } }).then((r) => r.items) });
 
+/** One catalogue with its values (0.15.849, B-025: the fixed-code lists SiteStatus and AbsenceKind that replaced hardcoded rows). */
+export const useListCatalogue = (code: string) =>
+  useQuery({ queryKey: ['list-catalogues', 'one', code], queryFn: () => api.get<ListCatalogue>(`/list-catalogues/${code}`) });
+
+/** The active values of a fixed-code list as bare codes, ordered; the fallback stands until the catalogue loads. */
+export function useFixedListCodes(code: string, fallback: readonly string[]): string[] {
+  const q = useListCatalogue(code);
+  const values = q.data?.values?.filter((v) => v.is_active).map((v) => v.code) ?? [];
+  return values.length ? values : [...fallback];
+}
+
 function useListWrite<V>(fn: (v: V) => Promise<ListCatalogue>) {
   const qc = useQueryClient();
   return useMutation<ListCatalogue, ApiError, V>({
@@ -27,7 +38,7 @@ export const useDeleteListValue = () =>
 /** F17 follow-up: the values of one list from the approved TPL-LISTVALUES file. Every row applies or none does (the server answers 422 with the rows). */
 export const useImportListValues = () => {
   const qc = useQueryClient();
-  return useMutation<ListCatalogue & { imported?: number }, ApiError, { code: string; file: File; reason: string }>({
+  return useMutation<ListCatalogue & { imported?: number; created?: number; updated?: number; unchanged?: number }, ApiError, { code: string; file: File; reason: string }>({
     mutationFn: ({ code, file, reason }) => {
       const body = new FormData();
       body.append('file', file);
