@@ -128,6 +128,17 @@
     "missing": "The map tiles could not be loaded. Check the tile address and that the tiles are installed on the server."
   },
   "maps": {
+    "coords_title": "Site coordinates check",
+    "coords_note": "Every site needs valid coordinates inside the country to appear on the map. Fix the sites below on their page.",
+    "coords_ok": "{{ok}} of {{total}} sites have coordinates",
+    "coords_ok_hint": "Live sites whose coordinates are valid and drawn on the map",
+    "coords_missing_one": "{{count}} site without valid coordinates",
+    "coords_missing_other": "{{count}} sites without valid coordinates",
+    "coords_missing_hint": "Empty, zero or outside the country: not drawn on the map",
+    "coords_all_good": "All live sites have valid coordinates.",
+    "coords_more_one": "and {{count}} more site",
+    "coords_more_other": "and {{count}} more sites",
+    "coords_error": "The coordinates check could not be loaded.",
     "title": "Map",
     "note": "The site map on real map tiles. Off by default. The tiles come from your own server, so no other website is contacted. When this is off or the address is empty, the outline map is shown.",
     "enabled": "Show the site map on map tiles",
@@ -225,6 +236,11 @@
     "no_coords_site": "This site has no coordinates"
   },
   "fhs": {
+    "aging_band": "Aging bound {{n}} (days)",
+    "aging_band_hint": "Open invoices received up to this many days ago fall in this band. Bounds must go up.",
+    "aging_drop": "Remove this bound",
+    "aging_add": "Add a bound",
+    "aging_add_hint": "Add one more aging band (up to 6 bounds)",
     "widget_controls": "Finance controls",
     "match_tolerance": "3-way match tolerance (%)",
     "block_payment": "Block saving an invoice as Paid while its 3-way match is flagged",
@@ -358,6 +374,13 @@
     "add_party": "Add a contractor"
   },
   "fhub": {
+    "ev_progress": "Progress",
+    "ev_ev": "Earned",
+    "ev_cpi": "CPI",
+    "ev_eac": "EAC",
+    "ev_hint": "Earned value = planned x progress. Progress of a site = approved share of its milestone-counting tasks. Contractor lines have no progress.",
+    "cpi_hint": "Cost performance index = earned / actual. Below 1.00 the work costs more than it earns.",
+    "eac_hint": "Estimate at completion = planned / CPI. In red when above the planned amount.",
     "ctl_title": "Finance controls",
     "ctl_note": "Derived from the registers, nothing is blocked. Match tolerance {{pct}}%, advances overdue after {{days}} days.",
     "ctl_match": "Orders outside the 3-way match",
@@ -609,6 +632,7 @@
     "appearance": "Appearance"
   },
   "palette": {
+    "fuzzy": "similar",
     "title": "Go to",
     "placeholder": "Search sites, records, documents, people, or type a page name. Paste Site IDs to check a list",
     "empty": "No match",
@@ -1074,6 +1098,8 @@
     "awaiting_confirmation": "Awaiting"
   },
   "site": {
+    "no_coords": "No coordinates",
+    "no_coords_hint": "This site has no valid coordinates, so it is not drawn on the map. Add them in the site details.",
     "not_found": "This site does not exist or is outside your regions.",
     "cluster": "Cluster {{code}}: {{at}} of {{total}} sites at TE PAC (information only)",
     "tasks": "Tasks",
@@ -1155,6 +1181,7 @@
     "new_version_note": "Saving creates a new version"
   },
   "comment": {
+    "reply_cancel": "Cancel reply",
     "reply": "Reply",
     "reply_tip": "Answer this comment (one level of replies)",
     "reply_label": "Your reply",
@@ -1311,6 +1338,10 @@
     "everything": "Everything (System Admin)"
   },
   "unopenable": {
+    "grant": "Grant View",
+    "grant_title": "Grant View on {{module}}",
+    "grant_note": "Adds View on \"{{module}}\" to the profile \"{{profile}}\". Everyone who holds that profile gets it. Nothing else changes.",
+    "granted": "View added to the profile.",
     "title": "{{n}} modules have no profile with View yet, so only a System Admin can open them.",
     "suggest": "profile \"{{name}}\" already has other rights here.",
     "open": "Open profiles"
@@ -1704,6 +1735,8 @@
     "6": "Saturday"
   },
   "settings": {
+    "section_data_schedules": "Schedules",
+    "section_data_file-limits": "Files and exports limits",
     "mode_show_advanced": "Show advanced tabs",
     "mode_hide_advanced": "Hide advanced tabs",
     "mode_locked": "Your administrator locked personal choices, so the mode was not changed.",
@@ -1927,6 +1960,10 @@
     "in_the_future": "The cutoff date cannot be in the future."
   },
   "accessReq": {
+    "grant": "Grant View",
+    "grant_title": "Grant View to {{name}}",
+    "grant_note": "Adds View on \"{{module}}\" to the profile \"{{profile}}\" that this person already holds. Everyone who holds that profile gets it too. Nothing else changes.",
+    "grant_unresolved": "This request names no module, or the person holds no single active profile. Use Approve and choose the profile.",
     "title": "{{n}} open access requests",
     "approve": "Approve",
     "decline": "Decline",
@@ -2753,6 +2790,7 @@
     "grid": "Grid"
   },
   "registers": {
+    "link_banner": "Opened from {{label}}: the link to that record is filled in. Nothing is saved yet. Check the form, then save or submit.",
     "duplicate_number": "Another record of this register already has this number ({{count}}). You can still save.",
     "duplicate": "Duplicate",
     "duplicate_hint": "Start a new record filled from this one. Nothing is saved until you save or submit.",
@@ -3329,6 +3367,27 @@
     "none": "No column is locked."
   },
   "wh": {
+    "rma_supplier_party": "Supplier party",
+    "rma_supplier_party_hint": "Optional. Pick a supplier from the parties list; the supplier text below is filled with its name when empty. The text stays editable.",
+    "tab_flow": "Materials flow",
+    "flow_note": "Per item: the BOQ, what was received, issued, returned and installed, and where a step is higher than the one before it. Derived from posted movements, nothing is blocked.",
+    "flow_item": "Item",
+    "flow_boq": "BOQ",
+    "flow_ordered": "Ordered",
+    "flow_received_over_ordered": "received more than ordered",
+    "flow_received_short": "received less than ordered",
+    "flow_received": "Received",
+    "flow_issued": "Issued",
+    "flow_returned": "Returned",
+    "flow_installed": "Installed",
+    "flow_on_site": "On sites",
+    "flow_flagged": "Items with a difference",
+    "flow_none": "No movements or BOQ lines yet.",
+    "flow_no_installed": "The Installed column is empty: the Site Material Reconciliation register is not installed or not visible to you.",
+    "flow_received_over_boq": "received more than the BOQ",
+    "flow_issued_over_received": "issued more than received",
+    "flow_installed_over_issued": "installed more than issued",
+    "flow_not_installed": "issued to sites, not yet installed",
     "tab_gate": "Gate log",
     "tab_demand": "Demand",
     "gate_note": "Every time a posted delivery or return note passes the gate of its site, it is logged here.",
@@ -4878,7 +4937,12 @@
     "pins": {
       "title": "Pinned views",
       "hint": "Your pinned views; the counter is what you may see there.",
-      "empty": "No pinned views yet. Pin a view from its screen with the pin button."
+      "empty": "No pinned views yet. Pin a view from its screen with the pin button.",
+      "pin_card": "Pin card",
+      "unpin_card": "Unpin card",
+      "cards_title": "Pinned cards",
+      "cards_hint": "Your pinned dashboard cards; order and unpin them here.",
+      "cards_empty": "No pinned cards yet. Pin a card with its star button."
     },
     "region_health": {
       "style": "Style",
@@ -5217,6 +5281,8 @@
         "rounded": "Rounded"
       },
       "motion": {
+    "onair_board_label": "Show the On-Air board of the regions on the dashboard",
+    "onair_board_note": "Which region took the most sites On-Air this month, and the months in a row each region has taken at least one. Read only; saved in this browser.",
         "full": "Full",
         "reduced": "Reduced"
       },
@@ -6288,6 +6354,7 @@
     "sites_count_other": "{{count}} sites"
   },
   "lists": {
+    "regions_note": "Regions are added, renamed (English and Arabic), reordered and hidden here. A region in use by users, roles, sites, plans or vendors can be renamed but not hidden, and no region is deleted. Permissions keep reading the same region ids.",
     "colour": "Colour",
     "colour_hint": "Colour (#RRGGBB, optional)",
     "default": "Default",
@@ -9192,6 +9259,32 @@
     "why_in_record": "Edit this field in the record"
   },
   "dr": {
+    "by_part": "Choose by part (advanced)",
+    "cats_title": "Quick choice by category",
+    "cat_registers": "Registers",
+    "cat_registers_n_one": "{{count}} chosen",
+    "cat_registers_n_other": "{{count}} chosen",
+    "cat_registers_hint": "Tick one or more registers (Site Master, GECOL, HLC, Deliverables and the others). Registers that depend on a chosen one are added and shown.",
+    "cat_daily_status": "Daily Plan and Status Updates",
+    "cat_daily_status_hint": "The Daily Plan and the Project Status and KPI snapshots. The append-only status log is kept.",
+    "cat_media_documents": "Media and Documents",
+    "cat_media_documents_hint": "Generated documents and uploaded files. Files are moved to the quarantine folder, not erased.",
+    "cat_invoices_payments": "Invoices and payments",
+    "cat_invoices_payments_hint": "The Invoices register with its payment references.",
+    "cat_alerts_notifications": "Alerts and notification log",
+    "cat_alerts_notifications_hint": "Notifications in the inbox and follows.",
+    "cat_other": "Other parts",
+    "cat_all": "Select all categories (not the audit log)",
+    "cat_audit": "Audit log",
+    "cat_audit_locked": "Never deleted by a reset. The audit log and the security log are kept as tamper-proof evidence, and every reset is recorded in them (who, when, what).",
+    "confirm_title": "Confirm the reset",
+    "confirm_permanent": "This is permanent. Deleted rows cannot be brought back from the application, only from a backup or an archive.",
+    "confirm_everything": "Everything (as today): all project data.",
+    "confirm_kept": "Never deleted by this: users, roles and permissions, settings, and the audit log. A second System Admin still has to approve the request.",
+    "confirm_go": "Yes, request the reset",
+    "result_done_title": "Reset completed",
+    "result_done_total": "{{count}} rows deleted in total.",
+    "result_done_kept": "Users, roles, permissions, settings and the audit log were not touched. The reset is recorded in the audit log.",
     "cooloff_label": "Waiting period after approval",
     "cooloff_now": "Immediately",
     "cooloff_custom": "Custom",
@@ -9955,6 +10048,15 @@
     "docs": "{{n}} documents missing"
   },
   "gantt": {
+    "whatif": "What if",
+    "whatif_tip": "Move a stage by some days to see the effect on the finish date. A picture only: nothing is saved and no date changes.",
+    "whatif_stage": "Stage",
+    "whatif_days": "Move by (days)",
+    "whatif_reset": "Reset",
+    "whatif_result": "{{count}} stage(s) move; the finish moves {{shift}} day(s) to {{date}}.",
+    "whatif_conflicts": "{{count}} stage(s) would be dated before the one they wait for.",
+    "whatif_note": "Not saved.",
+    "whatif_ghost": "Where this stage would be",
     "title": "Timeline (read only)",
     "legend": "Hollow grey: baseline. Outlined: planned. Filled: actual. A thin line joins each stage to the one it waits for (red when it is dated earlier). The vertical line is today. Dates change only through the normal change flow.",
     "baseline": "Baseline",
@@ -10257,7 +10359,9 @@
     "celebrate_label": "Celebrate when a site reaches On-Air",
     "celebrate_note": "A short celebration on the screen when the site you have open reaches On-Air. It never plays on first load. With reduced motion only the message shows. Saved in this browser.",
     "swipe_label": "Swipe on cards (phones and tablets)",
-    "swipe_note": "Swipe a board card toward the end of the line to run its main action, toward the start to open its menu. Touch screens only; saved in this browser."
+    "swipe_note": "Swipe a board card toward the end of the line to run its main action, toward the start to open its menu. Touch screens only; saved in this browser.",
+    "onair_board_label": "Show the On-Air board of the regions on the dashboard",
+    "onair_board_note": "Which region took the most sites On-Air this month, and the months in a row each region has taken at least one. Read only; saved in this browser."
   },
   "celebrate": {
     "message": "Site {{code}} is On-Air"
@@ -10534,6 +10638,27 @@
     "reset_note": "Resets the layout, panel, background and frozen notice to the defaults. Images are kept but no longer shown unless you pick Images again. The change is audited with your reason."
   },
   "ui": {
+    "gadgets_title": "Navigation gadgets",
+    "gadgets_note": "Small helpers on every page. These switches are for this browser only and change nothing for other people.",
+    "gadgets_bar": "Quick toggles",
+    "gadget_back_to_top": "Back to top",
+    "gadget_back_to_top_hint": "Shows a button after you scroll down that takes you to the top of the page.",
+    "gadget_focus_mode": "Focus mode",
+    "gadget_focus_mode_hint": "Lets you hide the menu and the top bar to see the page alone. Esc brings them back.",
+    "gadget_quick_bar": "Quick-toggle bar",
+    "gadget_quick_bar_hint": "Keeps the toggles (focus mode, collapse all, expand all) always in view at the bottom corner.",
+    "gadget_collapse_all": "Collapse or expand all",
+    "gadget_collapse_all_hint": "Adds buttons that close or open every collapsible section on the page at once.",
+    "gadget_focus_on": "Focus mode: hide menu and top bar",
+    "gadget_focus_off": "Leave focus mode (Esc)",
+    "gadget_collapse": "Collapse all sections",
+    "gadget_expand": "Expand all sections",
+    "gadget_top": "Back to top",
+    "ff_title": "Phone layout",
+    "ff_note": "For site teams on a phone. Each switch is off until you turn it on, and only changes the layout on small screens.",
+    "ff_tab_bar": "Bottom tab bar (My Work, Approvals, Inbox, Sites and More)",
+    "ff_pull_refresh": "Pull down to refresh the page",
+    "ff_one_hand": "Put the + shortcuts in the middle of the bar (needs the tab bar)",
     "recent": "Recent",
     "create_new": "Create \"{{name}}\"",
     "fewer": "Show fewer",
@@ -10654,6 +10779,7 @@
     "keyboard": "The camera image is read on this device and is not stored or sent."
   },
   "related": {
+    "new_linked": "New {{register}} linked to this record",
     "open": "Related",
     "empty": "Nothing is linked to this record.",
     "error": "Related records could not be loaded.",
