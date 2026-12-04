@@ -1,3 +1,4 @@
+import { useSettingsPageBar } from './SettingsShell';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
@@ -21,6 +22,8 @@ export function DashEmptyStateSettings() {
   const [open, setOpen] = useState(false);
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the card keeps its own Save button
+  const inShell = useSettingsPageBar({ id: 'des', dirty: f !== null, saveDisabled: false, enabled: can, saveTestId: 'des-save', onSave: () => setOpen(true), onDiscard: () => setF(null) });
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="des-error">{errText(q.error, t)}</p>;
   if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
   const saved = q.data.sections as unknown as { dash_empty_state?: Partial<UiDashEmptyState> };
@@ -39,8 +42,8 @@ export function DashEmptyStateSettings() {
       <FieldErr errs={errs} path="/sections/dash_empty_state/na_label" />
       {can ? (
         <div className="flex gap-2">
-          <button type="button" className="btn btn-accent" data-testid="des-save" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</button>
-          <button type="button" className="btn" data-testid="des-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</button>
+          {inShell ? null : <button type="button" className="btn btn-accent" data-testid="des-save" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+          {inShell ? null : <button type="button" className="btn" data-testid="des-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</button>}
         </div>
       ) : <p className="text-sm text-mute" data-testid="des-read-only">{t('tstd.settings_read_only')}</p>}
       {open && (
