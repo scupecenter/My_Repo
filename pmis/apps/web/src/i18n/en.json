@@ -1455,6 +1455,7 @@
     "removed": "Member removed."
   },
   "deleg": {
+    "modules_unsupported": "Limiting a delegation to modules is not available yet. Choose rights and regions instead.",
     "title": "Delegation",
     "subtitle": "Give another person part or all of your admin rights, for a period or until revoked.",
     "grant": "Grant delegation",
