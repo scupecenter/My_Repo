@@ -1,0 +1,89 @@
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as PgClient } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { q } from './calc-helpers';
+import { startApp, superDb } from './helpers';
+import { G } from './reg-helpers';
+import { actor, makeSite, plainAdmin } from './wf-helpers';
+
+/** Migration 1629 (data intake DI-3): staging and the review queue. Accepting writes an alias and the decision only; there is no automatic acceptance. */
+let app: NestExpressApplication;
+let db: PgClient;
+beforeAll(async () => {
+  app = await startApp();
+  db = await superDb();
+});
+afterAll(async () => {
+  await db.end();
+  await app.close();
+});
+
+describe('data intake review queue', () => {
+  it('stages names, pre-selects a match, accepts with one click, and writes only an alias and the decision', async () => {
+    const admin = await plainAdmin(app, db);
+    const site = await makeSite(db, 3, { prefix: 'DI3' });
+    const tag = Date.now();
+    await db.query(`UPDATE sites SET name = $2 WHERE id = $1`, [site.id, `Hilltop Relay ${tag}`]);
+    const writtenSame = `hilltop-relay ${tag}`;
+    const writtenOdd = `Hilltop Relay Stn ${tag}`;
+    const unknown = `zzqx nothing ${tag}`;
+
+    const bad = await admin.api.call('post', '/import-intake/stage', { kind: 'site', values: [] });
+    expect(bad.status).toBe(422);
+    const st = await admin.api.call('post', '/import-intake/stage', { kind: 'site', batch: `t${tag}`, values: [writtenSame, { value: writtenOdd, source: 'plan.xlsx' }, unknown, site.code, writtenSame] });
+    expect(st.status).toBe(200);
+    expect(st.body).toMatchObject({ staged: 3, already_known: 1, already_waiting: 1 });
+
+    const queue = await admin.api.call('get', `/import-intake?batch=t${tag}`);
+    expect(queue.body.items).toHaveLength(3);
+    const byValue = (v: string) => queue.body.items.find((x: { value: string }) => x.value === v);
+    expect(byValue(writtenSame)).toMatchObject({ decision: 'match', preselected: true, status: 'pending' });
+    expect(byValue(unknown)).toMatchObject({ preselected: false, decision: 'none' });
+    expect(byValue(writtenOdd).preselected).toBe(false);
+    expect(queue.body.items[0].value).toBe(writtenSame);
+
+    // another record chosen for several rows is refused; accepting a row with no candidate fails without changing it
+    expect((await admin.api.call('post', '/import-intake/decide', { action: 'accept', ids: [byValue(unknown).id, byValue(writtenOdd).id], target: site.code, reason: 'two rows' })).status).toBe(422);
+    const noCand = await admin.api.call('post', '/import-intake/decide', { action: 'accept', ids: [byValue(unknown).id], reason: 'no candidate here' });
+    expect(noCand.body).toMatchObject({ accepted: 0, failed: [{ reason: 'no_candidate' }] });
+    expect((await admin.api.call('post', '/import-intake/decide', { action: 'accept', batch: `t${tag}`, reason: '' })).status).toBe(422);
+
+    const one = await admin.api.call('post', '/import-intake/decide', { action: 'accept', batch: `t${tag}`, reason: 'pre-selected rows checked' });
+    expect(one.body).toMatchObject({ accepted: 1, rejected: 0, conflicts: 0, failed: [] });
+    const row = (await q<{ status: string; target_id: string; decided_by: string }>(db, `SELECT status, target_id, decided_by FROM intake_staged WHERE id = $1`, [byValue(writtenSame).id]))[0]!;
+    expect(row).toMatchObject({ status: 'accepted', target_id: site.id });
+    expect((await q<{ r: { status: string; target_id: string } }>(db, `SELECT entity_alias_resolve('site', $1) AS r`, [writtenSame]))[0]!.r).toMatchObject({ status: 'mapped', target_id: site.id });
+    expect(await q(db, `SELECT 1 FROM audit_log WHERE action = 'intake.accept' AND entity_id = $1`, [byValue(writtenSame).id])).toHaveLength(1);
+    expect((await q<{ name: string }>(db, `SELECT name FROM sites WHERE id = $1`, [site.id]))[0]!.name).toBe(`Hilltop Relay ${tag}`);
+
+    // a review row accepted with the record chosen by hand, and one rejected: no alias for the rejected one
+    const hand = await admin.api.call('post', '/import-intake/decide', { action: 'accept', ids: [byValue(writtenOdd).id], target: site.code, reason: 'same site, abbreviated' });
+    expect(hand.body).toMatchObject({ accepted: 1 });
+    const rej = await admin.api.call('post', '/import-intake/decide', { action: 'reject', ids: [byValue(unknown).id], reason: 'not a site' });
+    expect(rej.body).toMatchObject({ rejected: 1 });
+    expect(await q(db, `SELECT 1 FROM entity_aliases WHERE kind = 'site' AND alias = alias_norm($1)`, [unknown])).toHaveLength(0);
+    const done = await admin.api.call('get', `/import-intake?status=accepted&batch=t${tag}`);
+    expect(done.body.items).toHaveLength(2);
+    expect(done.body.counts.accepted).toBeGreaterThanOrEqual(2);
+    expect((await admin.api.call('get', '/import-intake?status=nonsense')).status).toBe(422);
+  });
+
+  it('marks a row conflict when its name already means another record, and keeps the queue for holders of the right only', async () => {
+    const admin = await plainAdmin(app, db);
+    const a = await makeSite(db, 3, { prefix: 'DI3A' });
+    const b = await makeSite(db, 3, { prefix: 'DI3B' });
+    const written = `Shared Name ${Date.now()}`;
+    await admin.api.call('put', '/import-aliases', { kind: 'site', alias: written, target: a.code, reason: 'first meaning' });
+    await db.query(`INSERT INTO intake_staged (batch, kind, value, value_norm, decision, top_score, candidates, preselected)
+                    VALUES ('conflict', 'site', $1, alias_norm($1), 'review', 70, $2::jsonb, false)`, [written, JSON.stringify([{ target_id: b.id, code: b.code, label: 'x', score: 70, reason: 'similar' }])]);
+    const id = (await q<{ id: string }>(db, `SELECT id FROM intake_staged WHERE batch = 'conflict' AND value = $1`, [written]))[0]!.id;
+    const r = await admin.api.call('post', '/import-intake/decide', { action: 'accept', ids: [id], reason: 'try the other record' });
+    expect(r.body).toMatchObject({ accepted: 0, conflicts: 1 });
+    expect((await q<{ r: { target_id: string } }>(db, `SELECT entity_alias_resolve('site', $1) AS r`, [written]))[0]!.r.target_id).toBe(a.id);
+
+    const viewer = await actor(app, db, { grants: G('templates', 'view'), regions: null, modules: null });
+    expect((await viewer.api.call('get', '/import-intake')).status).toBe(403);
+    expect((await viewer.api.call('post', '/import-intake/stage', { kind: 'site', values: ['x'] })).status).toBe(403);
+    expect((await viewer.api.call('post', '/import-intake/decide', { action: 'reject', ids: [id], reason: 'not mine' })).status).toBe(403);
+  });
+});
