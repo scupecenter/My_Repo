@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { DQ_CHECKS, DQ_FIELDS, useDataQualityReport, useDataQualitySettings, useSetDataQualitySettings, type DataQualityInput } from '@/api/dataQuality';
 import { useRegions } from '@/api/sites';
 import { errText, FormDialog } from '@/components/FormDialog';
-import { QueryFallback } from '@/components/States';
+import { QueryFallback, EmptyState } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { Switch } from '@/components/ui';
@@ -72,7 +72,7 @@ export function DataQualityScreen() {
         </div>
         {!cur.enabled ? <p className="text-sm text-mute" data-testid="dq-off">{t('dq.off')}</p>
           : !rep.data ? <QueryFallback queries={[rep]} testid="dq-report-loading" />
-          : rep.data.checks.length === 0 ? <p className="text-sm text-mute">{t('dq.none_on')}</p>
+          : rep.data.checks.length === 0 ? <EmptyState title={t('dq.none_on')} testid="dq-empty" />
           : rep.data.checks.map((c) => (
             <div key={c.check} data-testid={`dq-result-${c.check}`}>
               <h3 className="text-sm font-semibold">{t(`dq.check_${c.check}`)} <span className="chip bg-accentSoft text-accentText" data-testid={`dq-count-${c.check}`}>{c.count}</span></h3>

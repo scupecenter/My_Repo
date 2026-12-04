@@ -11,7 +11,7 @@ import {
 import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
-import { Switch } from '@/components/ui';
+import { Switch, Field } from '@/components/ui';
 
 type Dlg =
   | { t: "enabled"; value: boolean }
@@ -198,21 +198,12 @@ export function OutboundSettings() {
           }
         >
           <div className="space-y-2">
-            <label className="block text-sm">
-              {t("outbound.kind")}
-              <select className="input mt-1 w-48" data-testid="outbound-kind" value={kind} disabled={!!dlg.dest} onChange={(e) => setKind(e.target.value === "email" ? "email" : "webhook")}>
+            <Field label={t("outbound.kind")}><select className="input mt-1 w-48" data-testid="outbound-kind" value={kind} disabled={!!dlg.dest} onChange={(e) => setKind(e.target.value === "email" ? "email" : "webhook")}>
                 <option value="webhook">{t("outbound.kind_webhook")}</option>
                 <option value="email">{t("outbound.kind_email")}</option>
-              </select>
-            </label>
-            <label className="block text-sm">
-              {t("outbound.label")}
-              <input className="input mt-1 w-full" data-testid="outbound-label" value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} />
-            </label>
-            <label className="block text-sm">
-              {kind === "webhook" ? t("outbound.url") : t("outbound.address")}
-              <input className="input mt-1 w-full" dir="ltr" data-testid="outbound-target" value={target} maxLength={500} onChange={(e) => setTarget(e.target.value)} />
-            </label>
+              </select></Field>
+            <Field label={t("outbound.label")}><input className="input mt-1 w-full" data-testid="outbound-label" value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} /></Field>
+            <Field label={kind === "webhook" ? t("outbound.url") : t("outbound.address")}><input className="input mt-1 w-full" dir="ltr" data-testid="outbound-target" value={target} maxLength={500} onChange={(e) => setTarget(e.target.value)} /></Field>
             {kind === "webhook" && (
               <label className="block text-sm">
                 {t("outbound.secret")}

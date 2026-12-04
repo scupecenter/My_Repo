@@ -1,4 +1,5 @@
 import { Plus, Trash2 } from "lucide-react";
+import { Field } from '@/components/ui';
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/api/client";
@@ -759,9 +760,7 @@ export function WeightSets() {
             )
           }
         >
-          <label className="block text-sm font-semibold">
-            {t("wtSet.base")}
-            <select
+          <Field label={t("wtSet.base")}><select
               className="input mt-1 font-normal"
               data-testid="weights-base"
               value={base}
@@ -775,8 +774,7 @@ export function WeightSets() {
                     v{w.version} · {w.effective_from}
                   </option>
                 ))}
-            </select>
-          </label>
+            </select></Field>
         </FormDialog>
       )}
     </div>

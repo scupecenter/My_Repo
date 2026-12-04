@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Field } from '@/components/ui';
 import { useTranslation } from 'react-i18next';
 import { useRegions, useSites, useStreams } from '@/api/sites';
 import { LocksDialog } from '@/components/WorkflowLocks';
@@ -40,9 +41,9 @@ export function DuplicateDialog({ source, onClose, onSubmit, busy, error }: { so
   const [ar, setAr] = useState(source.name_ar ?? '');
   return (
     <FormDialog open onClose={onClose} testid="wfe-dup-dialog" title={`${t('wfe.duplicate')}: ${source.task_code}`} busy={busy} error={error} disabled={!code.trim() || !en.trim()} onSubmit={(r) => onSubmit({ code: code.trim().toUpperCase(), name_en: en.trim(), name_ar: ar.trim() }, r)}>
-      <label className="block text-sm font-semibold">{t('wfe.code')}<input className="input mt-1 font-normal" dir="ltr" data-testid="wfe-dup-code" value={code} onChange={(e) => setCode(e.target.value)} /></label>
-      <label className="block text-sm font-semibold">{t('wfe.name_en')}<input className="input mt-1 font-normal" dir="ltr" data-testid="wfe-dup-en" value={en} onChange={(e) => setEn(e.target.value)} /></label>
-      <label className="block text-sm font-semibold">{t('wfe.name_ar')}<input className="input mt-1 font-normal" dir="rtl" data-testid="wfe-dup-ar" value={ar} onChange={(e) => setAr(e.target.value)} /></label>
+      <Field label={t('wfe.code')}><input className="input mt-1 font-normal" dir="ltr" data-testid="wfe-dup-code" value={code} onChange={(e) => setCode(e.target.value)} /></Field>
+      <Field label={t('wfe.name_en')}><input className="input mt-1 font-normal" dir="ltr" data-testid="wfe-dup-en" value={en} onChange={(e) => setEn(e.target.value)} /></Field>
+      <Field label={t('wfe.name_ar')}><input className="input mt-1 font-normal" dir="rtl" data-testid="wfe-dup-ar" value={ar} onChange={(e) => setAr(e.target.value)} /></Field>
     </FormDialog>
   );
 }
@@ -89,12 +90,10 @@ export function SiteLocksShortcut({ onClose }: { onClose: () => void }) {
     <FormDialog open onClose={onClose} testid="wfe-sitelocks" title={t('wfe.sitelocks.title')} withReason={false} submitLabel={t('wfe.sitelocks.find')} busy={go && (q.isFetching || q.hasNextPage)} disabled={go && q.isFetching}
       error={go && q.data && ids.length === 0 ? t('wfe.sitelocks.none') : null} onSubmit={() => setGo(true)}>
       <p className="text-sm text-mute">{t('wfe.sitelocks.hint')}</p>
-      <label className="block text-sm font-semibold">{t('wfe.sitelocks.region')}
-        <select className="input mt-1 font-normal" data-testid="wfe-sitelocks-region" value={region} onChange={(e) => { setRegion(e.target.value); setGo(false); }}>
-          <option value="">{t('wfe.sitelocks.all')}</option>{regions.map((r) => <option key={r.id} value={String(r.id)}>{ar && r.name_ar ? r.name_ar : r.name_en}</option>)}</select></label>
-      <label className="block text-sm font-semibold">{t('wfe.sitelocks.stream')}
-        <select className="input mt-1 font-normal" data-testid="wfe-sitelocks-stream" value={stream} onChange={(e) => { setStream(e.target.value); setGo(false); }}>
-          <option value="">{t('wfe.sitelocks.all')}</option>{streams.map((s) => <option key={s.code} value={s.code}>{ar && s.name_ar ? s.name_ar : s.name_en}</option>)}</select></label>
+      <Field label={t('wfe.sitelocks.region')}><select className="input mt-1 font-normal" data-testid="wfe-sitelocks-region" value={region} onChange={(e) => { setRegion(e.target.value); setGo(false); }}>
+          <option value="">{t('wfe.sitelocks.all')}</option>{regions.map((r) => <option key={r.id} value={String(r.id)}>{ar && r.name_ar ? r.name_ar : r.name_en}</option>)}</select></Field>
+      <Field label={t('wfe.sitelocks.stream')}><select className="input mt-1 font-normal" data-testid="wfe-sitelocks-stream" value={stream} onChange={(e) => { setStream(e.target.value); setGo(false); }}>
+          <option value="">{t('wfe.sitelocks.all')}</option>{streams.map((s) => <option key={s.code} value={s.code}>{ar && s.name_ar ? s.name_ar : s.name_en}</option>)}</select></Field>
       <fieldset className="text-sm"><legend className="font-semibold">{t('wfe.sitelocks.action')}</legend>
         <label className="me-4"><input type="radio" name="wfe-sl" checked={!locked} onChange={() => setLocked(false)} data-testid="wfe-sitelocks-open" /> {t('locks.open')}</label>
         <label><input type="radio" name="wfe-sl" checked={locked} onChange={() => setLocked(true)} data-testid="wfe-sitelocks-lock" /> {t('locks.lock')}</label></fieldset>

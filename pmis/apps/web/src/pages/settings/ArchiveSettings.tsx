@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { ApiError } from '@/api/client';
 import { ARCHIVE_COLUMNS, useArchive, useArchiveSetting, useSaveArchiveSetting } from '@/api/library';
 import { FormDialog } from '@/components/FormDialog';
-import { QueryFallback } from '@/components/States';
+import { QueryFallback, EmptyState } from '@/components/States';
 import { DocumentMarksSettings } from './DocumentMarksSettings';
 import { useToast } from '@/components/Toast';
 
@@ -36,7 +36,7 @@ export function ArchiveSettings() {
     <div className="space-y-4" data-testid="settings-library-archive">
       <div><h2 className="font-bold">{t('as.title')}</h2><p className="text-sm text-mute">{t('as.note')}</p></div>
       <fieldset className="card p-3"><legend className="px-1 font-semibold">{t('as.cards')}</legend>
-        {!d.order.length ? <p className="text-sm text-mute">{t('as.no_cards')}</p> : (
+        {!d.order.length ? <EmptyState title={t('as.no_cards')} testid="as-empty" /> : (
           <ol className="space-y-1">
             {d.order.map((code, i) => (
               <li key={code} className="flex items-center gap-2 text-sm" data-testid={`as-card-${code}`}>

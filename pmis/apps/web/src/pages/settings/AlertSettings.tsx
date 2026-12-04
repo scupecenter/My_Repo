@@ -1,4 +1,5 @@
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { Field } from '@/components/ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RULES_WITH_SEVERITY, SEVERITIES, useAlertSettings, useSetAlertSettings, type AlertSettings, type Severity } from '@/api/logs';
@@ -45,10 +46,9 @@ export function AlertSettingsPanel() {
           </label>))}
       </div>
       <p className="text-xs text-mute">{t('rules.mandatory')}</p>
-      <label className="block text-sm font-semibold">{t('rules.floor')}
-        <select className="input mt-1 w-48 font-normal" data-testid="rules-floor" value={v.floor} onChange={(e) => setEdit({ ...v, floor: e.target.value as Severity })}>
+      <Field label={t('rules.floor')}><select className="input mt-1 w-48 font-normal" data-testid="rules-floor" value={v.floor} onChange={(e) => setEdit({ ...v, floor: e.target.value as Severity })}>
           {SEVERITIES.map((s) => <option key={s} value={s}>{t(`logs.sev_${s}`)}</option>)}
-        </select></label>
+        </select></Field>
       <label className="block text-sm font-semibold">{t('rules.networks')}
         <textarea className="input mono mt-1 min-h-16 font-normal" dir="ltr" data-testid="rules-networks" value={v.nets} placeholder="10.20.0.0/16" onChange={(e) => setEdit({ ...v, nets: e.target.value })} />
         <span className="text-xs font-normal text-mute">{t('rules.networks_hint')}</span></label>
