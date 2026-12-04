@@ -167,7 +167,6 @@ function ShellFrame() {
   // Document templates: the same condition as the Templates tab of the Library (the server's can_configure)
   const libTemplates = useLibraryForms().data?.can_configure === true;
   const sideItems = visibleNavItems(me.data).filter((n) => (n.key !== 'field' || fieldOn) && (n.key !== 'library.templates' || libTemplates));
-  const sideItems = visibleNavItems(me.data).filter((n) => n.key !== 'field' || fieldOn);
   const ff = useUiFeatures().field_first;
   // the Field page has its own bottom tabs (tasks, snags, queue), so the shell bar steps aside there instead of stacking on it
   const barOn = !!ff?.tab_bar && loc.pathname !== '/field' && !loc.pathname.startsWith('/field/');
