@@ -89,6 +89,7 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 | Invoices | Contractor company | register link | `supplier_party_id` | optional, checked against active `external_parties` (0407); fills `supplier` when empty; picker `invoices/supplier-options` |
 | Dashboard comparison card (regions and contractors, item 10) | Dashboard regions, contractor scorecard | read only, computed from the sections already loaded | `ops_compare` card code in the dashboard catalogue (0810) | follows the dashboard view and the contractors view; no setting of its own |
 | Invoice ages in the financial summary | Invoices register (`invoice_date`, `due_date`, state) | read only, derived | none (no migration) | same readers as the financial summary |
+| Finance hub invoice aging bands | `ui.features` section `finance_hub`, key `aging_days` (2 to 6 ascending day bounds) | Settings > Screens > Finance hub | 1020 | one count per band, read by `GET /finance-hub/summary` and the hub card; same guarded setting, no new permission |
 | Invoices | Procurement record | register link | `procurement_record_id` | checked in entry (0407); PR No. and PO / WO No. read from the order (`order_pr_no`, `order_po_wo_no`, 0430); required when Settings > Register rules says so (`order_required`); picker `invoices/order-options`; listed in `record_related` |
 | Invoices | Contractor company | register link | `supplier_party_id` | optional, checked against active `external_parties` (0407); fills `supplier` when empty; required when Settings > Register rules says so (`supplier_required`, 0430); picker `invoices/supplier-options` |
 | HLC record | Procurement record | register link, listed in `record_related` (0407) | `procurement_record_id` (id of the Procurement version row) | derived |
@@ -342,3 +343,5 @@ Access requests: `access_requests` rows are written and read only by three datab
 ## Contacts merge (FINAL-R4, migration 1141)
 One contacts register stays: `site_contacts` (1140). `stakeholder_directory` (1142) is hidden; the Stakeholder fields of Permits & HSE and Issue Log point at `site_contacts` (`register_links`, check off).
 R3-C (3720): the lease Stakeholder field points at `site_contacts`; `acquisition.lease_record_id` links to `site_leases` (dates read from the lease); `acquisition.owner_contact_record_id` and `rf_design.site_owner_contact_record_id` link to `site_contacts` (declared links, check off).
+## Contacts merge (FINAL-R4, migration 1095)
+One contacts register stays: `site_contacts` (0551). `stakeholder_directory` (1134) is hidden; the Stakeholder fields of Permits & HSE and Issue Log point at `site_contacts` (`register_links`, check off).
