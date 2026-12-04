@@ -20,8 +20,8 @@ describe('penaltyOf', () => {
   });
 });
 
-/** Migration 0671: the setting function is changed in place and takes the optional penalty object. */
-describe('admin_set_contractor_perf_thresholds (0671)', () => {
+/** Migration 6006: the setting function is changed in place and takes the optional penalty object. */
+describe('admin_set_contractor_perf_thresholds (6006)', () => {
   let db: PgClient;
   beforeAll(async () => { db = await superDb(); });
   afterAll(async () => { await db.end(); });

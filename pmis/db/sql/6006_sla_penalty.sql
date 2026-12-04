@@ -63,4 +63,4 @@ END $mig$;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('sla_penalty_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'contractors.performance', 'key', 'penalty'),
-        'SLA penalty calculator: the daily rate is part of the contractor performance setting (migration 0671, contract 0.15.591).');
+        'SLA penalty calculator: the daily rate is part of the contractor performance setting (migration 6006, contract 0.15.591).');
