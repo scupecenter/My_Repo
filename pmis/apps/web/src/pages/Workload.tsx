@@ -1,3 +1,4 @@
+import { StageTimesRanking } from '@/components/StageTimes';
 import { UserRoundCog } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +9,7 @@ import { useRegisterDefs } from '@/api/registers';
 import type { UserRef } from '@/api/types';
 import { useStateDurations, useTimeReport, useWorkload } from '@/api/x';
 import { useDurationUnits } from '@/components/InsightPanels';
+import { PlanBaselines } from '@/components/PlanBaselines';
 import { PageHeader, Toolbar } from '@/components/PageHeader';
 import { PersonTag } from '@/components/PersonTag';
 import { EmptyState, ErrorState, LoadingSkeleton, NoPermission } from '@/components/States';
@@ -155,7 +157,9 @@ export function Workload() {
       <Toolbar filters={<RegionSelect value={region} onChange={setRegion} />} />
       <WorkloadTable region={region} lead={canReassign(me.data)} />
       <TimeReport region={region} />
+      <StageTimesRanking region={region} />
       <StateDurations region={region} />
+      <PlanBaselines region={region} />
     </div>
   );
 }
