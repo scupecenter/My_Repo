@@ -207,7 +207,7 @@ describe('Dashboard', () => {
     await userEvent.keyboard('{Escape}');
     expect(screen.getByTestId('dash-snapshot-kind-2026-10-31')).toHaveTextContent('نهاية الشهر');
     expect(screen.getByTestId('dash-kpi-rfi')).toHaveTextContent('جاهزية الموقع للتركيب');
-    expect(screen.getByTestId('dash-region-1')).toHaveTextContent('طرابلس');
+    expect(screen.getByTestId('dash-region-1')).toHaveTextContent('منطقة 1');
     expect(screen.getByTestId('dash-stream-DISMANTLE')).toHaveTextContent('الفك');
     expect(screen.getByTestId('dash-basis')).toHaveTextContent('مباشر');
   });
