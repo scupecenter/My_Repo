@@ -72,9 +72,9 @@ function Confirmation() {
         </ul>
       )}
       {c.can_edit && (
-        <button className={`btn ${next ? 'btn-accent' : ''}`} data-testid={next ? 'cal-confirm-official' : 'cal-unconfirm-official'} disabled={next && c.blockers.length > 0} onClick={() => setOpen(true)}>
+        <Button priority={next ? 'accent' : 'secondary'} data-testid={next ? 'cal-confirm-official' : 'cal-unconfirm-official'} disabled={next && c.blockers.length > 0} onClick={() => setOpen(true)}>
           <CalendarCheck size={14} />{t(next ? 'cal.official_confirm' : 'cal.official_unconfirm')}
-        </button>
+        </Button>
       )}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="cal-official-dialog" title={t(next ? 'cal.official_confirm_title' : 'cal.official_unconfirm_title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}

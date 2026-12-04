@@ -820,16 +820,15 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
           data-testid="register-tabs"
         >
           {tabDefs.map((x) => (
-            <button
+            <Button
               key={x.value}
-              type="button"
-              className={`btn ${tab === x.value ? "btn-accent" : ""}`}
+              priority={tab === x.value ? "accent" : "secondary"}
               aria-pressed={tab === x.value}
               data-testid={`register-tab-${x.value || "all"}`}
               onClick={() => set("record_type")(x.value)}
             >
               {x.label}
-            </button>
+            </Button>
           ))}
         </div>
       )}

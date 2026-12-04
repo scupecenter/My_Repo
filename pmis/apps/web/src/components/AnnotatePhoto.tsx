@@ -97,8 +97,8 @@ export function AnnotatePhoto({ file, onUse, onCancel, testid }: { file: File; o
     <div className="motion-panel card fixed inset-x-0 top-[4vh] z-[70] mx-auto max-h-[90vh] w-[min(920px,94vw)] space-y-3 overflow-y-auto p-4" role="dialog" aria-modal="true" data-testid={testid}>
       <div className="flex flex-wrap items-center gap-2">
         <b className="me-auto">{t('capture.annotate_title')}</b>
-        <button type="button" className={`btn text-sm ${tool === 'arrow' ? 'btn-accent' : ''}`} data-testid={`${testid}-arrow`} onClick={() => setTool('arrow')}><MoveUpRight size={14} />{t('capture.arrow')}</button>
-        <button type="button" className={`btn text-sm ${tool === 'circle' ? 'btn-accent' : ''}`} data-testid={`${testid}-circle`} onClick={() => setTool('circle')}><Circle size={14} />{t('capture.circle')}</button>
+        <Button className="text-sm" priority={tool === 'arrow' ? 'accent' : 'secondary'} data-testid={`${testid}-arrow`} onClick={() => setTool('arrow')}><MoveUpRight size={14} />{t('capture.arrow')}</Button>
+        <Button className="text-sm" priority={tool === 'circle' ? 'accent' : 'secondary'} data-testid={`${testid}-circle`} onClick={() => setTool('circle')}><Circle size={14} />{t('capture.circle')}</Button>
         <Button className="text-sm" data-testid={`${testid}-undo`} disabled={!shapes.length} onClick={() => setShapes((ss) => ss.slice(0, -1))}><Undo2 size={14} />{t('capture.undo')}</Button>
         <Button className="text-sm" data-testid={`${testid}-clear`} disabled={!shapes.length} onClick={() => setShapes([])}><Trash2 size={14} />{t('capture.clear')}</Button>
       </div>
