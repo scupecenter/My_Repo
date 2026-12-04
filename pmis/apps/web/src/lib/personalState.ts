@@ -29,17 +29,22 @@ export function usePersonalState<T>(key: string, fallback: T, opts: { enabled?: 
   }, [serverEntry, key]);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
-  const push = useCallback(async (v: unknown, retry = true): Promise<void> => {
-    try {
-      const r = await api.put<StateEntry>(`/me/state/${key}`, { body: { value: v, version: version.current } });
-      version.current = r.version; dirty.current = false;
-      qc.setQueryData<Record<string, StateEntry>>(QK, (old) => ({ ...(old ?? {}), [key]: { value: v, version: r.version } }));
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 412 && retry) {
-        try { const cur = await api.get<StateEntry>(`/me/state/${key}`); version.current = cur.version; } catch { version.current = 0; }
-        return push(v, false);
+  const push = useCallback(async (v: unknown): Promise<void> => {
+    const put = async (): Promise<boolean> => {
+      try {
+        const r = await api.put<StateEntry>(`/me/state/${key}`, { body: { value: v, version: version.current } });
+        version.current = r.version; dirty.current = false;
+        qc.setQueryData<Record<string, StateEntry>>(QK, (old) => ({ ...(old ?? {}), [key]: { value: v, version: r.version } }));
+        return true;
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 412) return false;
+        /* offline, signed out or refused: the local value stays */
+        return true;
       }
-      /* offline, signed out or refused: the local value stays */
+    };
+    if (!(await put())) {
+      try { const cur = await api.get<StateEntry>(`/me/state/${key}`); version.current = cur.version; } catch { version.current = 0; }
+      await put();
     }
   }, [key, qc]);
 
