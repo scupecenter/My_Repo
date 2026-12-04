@@ -64,6 +64,12 @@ export function TemplatesPage() {
         </span>} />
       <Tabs label={t('tpl.title')} testid="tpl-tabs" className="mb-4" value={tab} onChange={(k) => set('tab', k === 'templates' ? '' : k)}
         tabs={(['templates', 'exports'] as const).map((k) => ({ key: k, label: t(`tpl.tab_${k}`), testid: `tpl-tab-${k}` }))} />
+      <div role="tablist" aria-label={t('tpl.title')} className="mb-4 flex gap-1 border-b border-line overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap" data-testid="tpl-tabs">
+        {(['templates', 'exports'] as const).map((k) => (
+          <button key={k} role="tab" type="button" aria-selected={tab === k} data-testid={`tpl-tab-${k}`} className={`px-3 py-2 text-sm font-semibold ${tab === k ? 'border-b-2 border-accent text-ink' : 'text-mute'}`}
+            onClick={() => set('tab', k === 'templates' ? '' : k)}>{t(`tpl.tab_${k}`)}</button>
+        ))}
+      </div>
       {tab === 'templates' && <section aria-labelledby="tpl-cat" className="mb-6">
         <h2 id="tpl-cat" className="mb-2 text-lg font-bold">{t('tpl.catalogue')}</h2>
         <div className="card overflow-x-auto">
