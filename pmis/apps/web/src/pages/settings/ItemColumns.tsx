@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { InlineCell } from '@/components/InlineCell';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { type ItemColumn, useItemColumns, useSaveItemColumn } from '@/api/warehouseColumns';
 import { useAsk } from './studio/studioCtx';
 
@@ -28,6 +29,23 @@ export function ItemColumns() {
   const run = (col: ItemColumn | undefined, body: Record<string, unknown>, title: string) =>
     askReason({ title, run: (reason, cb) => save.mutate({ col, body: { ...body, reason } as never }, { onError: cb.onError, onSuccess: () => { if (!col) setF(EMPTY); cb.onSuccess(); } }) });
   const ok = /^[a-z][a-z0-9_]{1,40}$/.test(f.code) && f.label_en.trim() !== '';
+  const icols: StdCol<ItemColumn>[] = [
+    { id: 'code', label: t('itemcols.code'), w: 140, pinned: true, card: 'title', text: (c) => c.code, cell: (c) => <span className="mono" dir="ltr">{c.code}</span> },
+    { id: 'name', label: t('itemcols.name'), w: 260, card: 'line', edit: true, text: (c) => (ar && c.label_ar) || c.label_en, cell: (c) => ar && c.label_ar
+      ? <InlineCell value={c.label_ar} dir="rtl" label={t('itemcols.name_ar')} testid={`item-col-cell-name-${c.code}`} onCommit={(v) => saveName(c, { label_ar: v.trim() || null })} />
+      : <InlineCell value={c.label_en} label={t('itemcols.name_en')} testid={`item-col-cell-name-${c.code}`} onCommit={(v) => v.trim() ? saveName(c, { label_en: v.trim() }) : Promise.reject(new Error(t('itemcols.inline_need_name')))} /> },
+    { id: 'type', label: t('itemcols.type'), w: 130, card: 'line', text: (c) => t(`itemcols.type_${c.data_type}`), cell: (c) => <>{t(`itemcols.type_${c.data_type}`)}</> },
+    { id: 'state', label: t('itemcols.state'), w: 110, card: 'status', text: (c) => t(c.is_active ? 'regcols.active' : 'regcols.inactive'), cell: (c) => <>{t(c.is_active ? 'regcols.active' : 'regcols.inactive')}</> },
+    { id: 'actions', label: '', w: 240, action: true, card: 'line', text: () => '', cell: (c) => { const i = cols.findIndex((x) => x.code === c.code); return (
+      <span className="whitespace-nowrap">
+        <button className="btn" disabled={i === 0} aria-label={t('itemcols.up')} data-testid={`item-col-up-${c.code}`}
+          onClick={() => run(c, { sort_order: Math.max(0, cols[i - 1]!.sort_order - 1) }, t('itemcols.move'))}>↑</button>{' '}
+        <button className="btn" disabled={i === cols.length - 1} aria-label={t('itemcols.down')} data-testid={`item-col-down-${c.code}`}
+          onClick={() => run(c, { sort_order: cols[i + 1]!.sort_order + 1 }, t('itemcols.move'))}>↓</button>{' '}
+        <button className="btn" data-testid={`item-col-toggle-${c.code}`}
+          onClick={() => run(c, { is_active: !c.is_active }, t(c.is_active ? 'itemcols.hide' : 'itemcols.show'))}>{t(c.is_active ? 'itemcols.hide' : 'itemcols.show')}</button>
+      </span>); } },
+  ];
   return (
     <div className="space-y-2" data-testid="item-columns">
       <p className="text-sm text-mute">{t('itemcols.note')}</p>
@@ -39,30 +57,7 @@ export function ItemColumns() {
             <label className="flex-1">{t('itemcols.inline_reason')}<input className="input w-full" data-testid="item-col-inline-reason" value={inReason} onChange={(e) => setInReason(e.target.value)} /></label>
             <p className="text-xs text-mute">{t('itemcols.inline_hint')}</p>
           </div>
-          <table className="w-full text-sm" data-testid="item-columns-table" aria-label={t('itemcols.title')}>
-            <thead className="text-mute"><tr>{(['code', 'name', 'type', 'state'] as const).map((k) => <th key={k} scope="col" className="p-2 text-start">{t(`itemcols.${k}`)}</th>)}<th className="p-2" /></tr></thead>
-            <tbody>
-              {cols.map((c, i) => (
-                <tr key={c.code} className={`border-t border-line ${c.is_active ? '' : 'opacity-60'}`} data-testid={`item-col-${c.code}`}>
-                  <td className="mono p-2" dir="ltr">{c.code}</td>
-                  <td className="p-2">{ar && c.label_ar
-                    ? <InlineCell value={c.label_ar} dir="rtl" label={t('itemcols.name_ar')} testid={`item-col-cell-name-${c.code}`} onCommit={(v) => saveName(c, { label_ar: v.trim() || null })} />
-                    : <InlineCell value={c.label_en} label={t('itemcols.name_en')} testid={`item-col-cell-name-${c.code}`} onCommit={(v) => v.trim() ? saveName(c, { label_en: v.trim() }) : Promise.reject(new Error(t('itemcols.inline_need_name')))} />}</td>
-                  <td className="p-2">{t(`itemcols.type_${c.data_type}`)}</td>
-                  <td className="p-2">{t(c.is_active ? 'regcols.active' : 'regcols.inactive')}</td>
-                  <td className="p-2 text-end whitespace-nowrap">
-                    <button className="btn" disabled={i === 0} aria-label={t('itemcols.up')} data-testid={`item-col-up-${c.code}`}
-                      onClick={() => run(c, { sort_order: Math.max(0, cols[i - 1]!.sort_order - 1) }, t('itemcols.move'))}>↑</button>{' '}
-                    <button className="btn" disabled={i === cols.length - 1} aria-label={t('itemcols.down')} data-testid={`item-col-down-${c.code}`}
-                      onClick={() => run(c, { sort_order: cols[i + 1]!.sort_order + 1 }, t('itemcols.move'))}>↓</button>{' '}
-                    <button className="btn" data-testid={`item-col-toggle-${c.code}`}
-                      onClick={() => run(c, { is_active: !c.is_active }, t(c.is_active ? 'itemcols.hide' : 'itemcols.show'))}>{t(c.is_active ? 'itemcols.hide' : 'itemcols.show')}</button>
-                  </td>
-                </tr>
-              ))}
-              {!cols.length && <tr><td colSpan={5} className="p-3 text-mute" data-testid="item-columns-empty">{t('itemcols.empty')}</td></tr>}
-            </tbody>
-          </table>
+          <StandardTable<ItemColumn> screen="item-columns" testid="item-columns-table" cols={icols} rows={cols} rowId={(c) => c.code} rowTestId={(c) => `item-col-${c.code}`} rowAttrs={(c) => ({ 'data-active': String(c.is_active) })} noun="items" exportName="item-columns" empty={t('itemcols.empty')} />
         </div>
       )}
       {q.data && (
