@@ -6,6 +6,7 @@ import { useWorkflowVersions } from "@/api/workflowEditor";
 import type { WorkflowVersion } from "@/api/types";
 import { errText } from "@/components/FormDialog";
 import { InlineCell } from "@/components/InlineCell";
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /** F14: bulk SLA admin, a section of the Settings > SLA rules tab (owner rule: no setting twice). Lists the SLA rules of the current rule set, filters them, and bulk-edits the selected tasks.
  *  Writes go to the DRAFT workflow version through the editor door (one PUT per task, each with the version ETag in If-Match). */
@@ -190,12 +191,7 @@ export function SlaBulkAdmin() {
       <div className="flex flex-wrap items-end gap-2">
         <label className="text-sm">
           {t("sla_admin.filter_task")}
-          <input
-            className="input"
-            data-testid="sla-admin-text"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-          />
+          <PlainInput type="text" code="sla-admin-text" value={text} onChange={(nv) => setText(nv)} extra={{ className: "input", testid: "sla-admin-text" }} />
         </label>
         <label className="text-sm">
           {t("sla_admin.col_unit")}
@@ -233,7 +229,7 @@ export function SlaBulkAdmin() {
       <div className="flex flex-wrap items-end gap-2 text-sm" data-testid="sla-inline-bar">
         <label className="flex-1">
           {t("sla_admin.inline_reason")}
-          <input className="input w-full" data-testid="sla-inline-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
+          <PlainInput type="text" code="sla-inline-reason" value={reason} onChange={(nv) => setReason(nv)} extra={{ className: "input w-full", testid: "sla-inline-reason" }} />
         </label>
         <p className="text-xs text-mute">{t(draft ? "sla_admin.inline_hint" : "sla_admin.no_draft")}</p>
       </div>
@@ -271,12 +267,7 @@ export function SlaBulkAdmin() {
                 className="border-t"
               >
                 <td className="p-2">
-                  <input
-                    type="checkbox"
-                    aria-label={r.task_code}
-                    checked={picked.has(r.task_code)}
-                    onChange={() => toggle(r.task_code)}
-                  />
+                  <PlainInput type="yes_no" code="field" value={(picked.has(r.task_code)) ? 'true' : ''} onChange={() => toggle(r.task_code)} extra={{ 'aria-label': r.task_code }} />
                 </td>
                 <td className="mono p-2 text-xs">{r.task_code}</td>
                 <td className="p-2"><InlineCell kind="number" min={0} max={365} value={r.min_working_days} label={t("sla_admin.col_min")} testid={`sla-cell-min-${r.task_code}`} disabled={!draft} onCommit={(v) => saveCell(r, { min_working_days: num(v) })} /></td>
@@ -323,15 +314,7 @@ export function SlaBulkAdmin() {
           </label>
           <label>
             {t("sla_admin.col_warning")}
-            <input
-              className="input w-20"
-              type="number"
-              min={0}
-              max={100}
-              data-testid="sla-bulk-warn"
-              value={bulkWarn}
-              onChange={(e) => setBulkWarn(e.target.value)}
-            />
+            <PlainInput type="number" code="sla-bulk-warn" value={String((bulkWarn) ?? '')} onChange={(nv) => setBulkWarn(nv)} extra={{ className: "input w-20", min: 0, max: 100, testid: "sla-bulk-warn" }} />
           </label>
           <label>
             {t("sla_admin.col_pause")}
@@ -350,12 +333,7 @@ export function SlaBulkAdmin() {
           </label>
           <label className="flex-1">
             {t("sla_admin.reason")}
-            <input
-              className="input w-full"
-              data-testid="sla-bulk-reason"
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-            />
+            <PlainInput type="text" code="sla-bulk-reason" value={reason} onChange={(nv) => setReason(nv)} extra={{ className: "input w-full", testid: "sla-bulk-reason" }} />
           </label>
           <button
             type="button"

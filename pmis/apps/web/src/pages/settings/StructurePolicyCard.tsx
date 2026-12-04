@@ -5,6 +5,7 @@ import { useSetStructurePolicy, useStructurePolicy, type StructurePolicy } from 
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 type Draft = Partial<Pick<StructurePolicy, 'who_proposes' | 'who_approves' | 'two_person' | 'max_items' | 'notify_approvers' | 'notify_proposer'>>;
 
@@ -39,11 +40,10 @@ export function StructurePolicyCard() {
         <label className="flex items-center justify-between gap-2 text-sm" htmlFor="structp-who_approves">{t('structp.who_approves')}{sel('who_approves', ['admins', 'fields_editors'])}</label>
         <label className="flex items-center justify-between gap-2 text-sm" htmlFor="structp-two_person">{t('structp.two_person')}{sel('two_person', ['risky_only', 'always'])}</label>
         <label className="flex items-center justify-between gap-2 text-sm" htmlFor="structp-max">{t('structp.max_items')}
-          <input id="structp-max" className="input w-24" type="number" min={1} max={500} dir="ltr" data-testid="structp-max" value={String(v.max_items)} disabled={!cur.can_edit} aria-invalid={invalid}
-            onChange={(e) => setD({ ...d, max_items: Number(e.target.value) })} />
+          <PlainInput type="number" code="structp-max" value={String(v.max_items)} onChange={(nv) => setD({ ...d, max_items: Number(nv) })} disabled={!cur.can_edit} extra={{ id: "structp-max", className: "input w-24", min: 1, max: 500, dir: "ltr", testid: "structp-max", 'aria-invalid': invalid }} />
         </label>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="structp-notify_approvers" checked={v.notify_approvers} disabled={!cur.can_edit} onChange={(e) => setD({ ...d, notify_approvers: e.target.checked })} />{t('structp.notify_approvers')}</label>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="structp-notify_proposer" checked={v.notify_proposer} disabled={!cur.can_edit} onChange={(e) => setD({ ...d, notify_proposer: e.target.checked })} />{t('structp.notify_proposer')}</label>
+        <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="structp-notify_approvers" value={(v.notify_approvers) ? 'true' : ''} onChange={(nv) => setD({ ...d, notify_approvers: (nv === 'true') })} disabled={!cur.can_edit} extra={{ testid: "structp-notify_approvers" }} />{t('structp.notify_approvers')}</label>
+        <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="structp-notify_proposer" value={(v.notify_proposer) ? 'true' : ''} onChange={(nv) => setD({ ...d, notify_proposer: (nv === 'true') })} disabled={!cur.can_edit} extra={{ testid: "structp-notify_proposer" }} />{t('structp.notify_proposer')}</label>
       </div>
       <p className="text-xs text-mute">{t('structp.always_note')}</p>
       {invalid && <p role="alert" className="text-sm text-lateInk">{t('importsSettings.range', { min: 1, max: 500 })}</p>}
