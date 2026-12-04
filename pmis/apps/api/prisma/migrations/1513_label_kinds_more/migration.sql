@@ -30,7 +30,7 @@ BEGIN
     final := ARRAY(SELECT x FROM unnest(canon) AS x WHERE x = ANY (coalesce(have, '{}'::text[]) || ARRAY['snag','company','warehouse_item']));
     EXECUTE format('ALTER TABLE public.user_label_links DROP CONSTRAINT %I', c.conname);
     EXECUTE format('ALTER TABLE public.user_label_links ADD CONSTRAINT user_label_links_kind_check CHECK (kind IN (%s))',
-      (SELECT string_agg(quote_literal(x), ',' FROM unnest(final) AS x)));
+      (SELECT string_agg(quote_literal(x), ',') FROM unnest(final) AS x));
   END LOOP;
 END $$;
 
