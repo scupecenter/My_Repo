@@ -39,7 +39,7 @@ export interface paths {
         };
         /**
          * The status of one company with its reason, date and status history
-         * @description K2b (migration 0775). Read only. Needs view on Procurement, GECOL, HLC or Contractors. `status` is the company status of its current approved record (null when the company has no record); `reason` and `date` are required there for Suspended and Blacklisted. `history` lists the approved versions where the status changed, with the approving person. Used for the warning beside the company of an order.
+         * @description K2b (migration 6009). Read only. Needs view on Procurement, GECOL, HLC or Contractors. `status` is the company status of its current approved record (null when the company has no record); `reason` and `date` are required there for Suspended and Blacklisted. `history` lists the approved versions where the status changed, with the approving person. Used for the warning beside the company of an order.
          */
         get: operations["getContractorCompanyStatus"];
         put?: never;

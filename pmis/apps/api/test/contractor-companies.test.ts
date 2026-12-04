@@ -46,7 +46,7 @@ describe('contractor companies', () => {
   });
 });
 
-describe('company status (K2b, migration 0775)', () => {
+describe('company status (K2b, migration 6009)', () => {
   it('refuses a caller without view, 404 for an unknown company, and returns the status and reason of a company record', async () => {
     const a = await actor(app, db, { grants: [['sites', 'view']] });
     expect((await a.api.call('get', '/registers/contractor-companies/00000000-0000-4000-8000-000000000001/status')).status).toBe(403);

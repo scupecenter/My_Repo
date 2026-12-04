@@ -1,6 +1,6 @@
 # Spec: company status details, order warning and order value (K2b, automation 2, gap 5)
 
-Status: DRAFT (spec and first code). Approved by the owner (relayed by Main 2026-11-28 15:32: "build now, nothing dropped"). Source of the requirement text: docs/plans/2026-11-28-companies-report-center-automation.md (K2b, automation item 2, gap review item 5). Migration 0775 (mirror db/sql/774) and the first code are in this PR.
+Status: DRAFT (spec and first code). Approved by the owner (relayed by Main 2026-11-28 15:32: "build now, nothing dropped"). Source of the requirement text: docs/plans/2026-11-28-companies-report-center-automation.md (K2b, automation item 2, gap review item 5). Migration 6009 (mirror db/sql/774) and the first code are in this PR.
 
 ## Requirement (as written in the plan)
 K2b: reason, date and approver for suspend and blacklist (additive fields); a warning when a purchase request or order picks such a company; duplicate check; order value field; status history line. Blocking on new orders already exists (a suspended or blacklisted company deactivates its party, Q294) and is not rebuilt.

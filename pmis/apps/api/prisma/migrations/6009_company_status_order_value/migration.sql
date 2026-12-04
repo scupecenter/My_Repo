@@ -1,4 +1,4 @@
--- 0775 (spec: docs/plans/specs/k2b-company-status-orders.md): company status details, status history and the order value.
+-- 6009 (spec: docs/plans/specs/k2b-company-status-orders.md): company status details, status history and the order value.
 -- Additive only: new register fields (optional), a validation block patched in place, one read function. No permission, role, grant or default change.
 --   * contractors: status_reason (text), status_date (date). Required (checked at submit) only when company_status is Suspended or Blacklisted.
 --   * procurement: po_value (number) and po_currency (list, new PoCurrency catalogue: LYD, USD, EUR), optional.
@@ -6,7 +6,7 @@
 --     version's approved_by, so no typed approver field exists).
 
 INSERT INTO list_catalogues (code, name_en, name_ar, critical, status, allow_other, description) VALUES
-  ('PoCurrency', 'Order currency', 'عملة أمر الشراء', false, 'pending', false, 'Currency of a procurement order value (0775).')
+  ('PoCurrency', 'Order currency', 'عملة أمر الشراء', false, 'pending', false, 'Currency of a procurement order value (6009).')
 ON CONFLICT (code) DO NOTHING;
 INSERT INTO list_values (catalogue_code, code, label_en, label_ar, sort_order)
 SELECT 'PoCurrency', v.code, v.en, v.ar, v.ord FROM (VALUES

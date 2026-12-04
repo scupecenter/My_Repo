@@ -257,7 +257,7 @@ export class RegistersService {
   }
 
   /**
-   * K2b (migration 0775): the status of one company with its reason, date and the status history (approver = the approving person of the version).
+   * K2b (migration 6009): the status of one company with its reason, date and the status history (approver = the approving person of the version).
    * Read only, for the warning on a Procurement order. Same access as the company list above.
    */
   async companyStatus(auth: AuthContext, id: string): Promise<{ status: string | null; reason: string | null; date: string | null; history: unknown[] }> {
