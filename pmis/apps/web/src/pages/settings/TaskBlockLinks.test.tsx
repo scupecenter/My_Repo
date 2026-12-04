@@ -24,7 +24,7 @@ describe('Task block rules (0.15.4099)', () => {
     expect((row.querySelector('input[type="checkbox"]') as HTMLInputElement).checked).toBe(false);
   });
   it('has the English and Arabic text', () => {
-    for (const d of [en, ar] as Record<string, any>[]) {
+    for (const d of [en, ar] as unknown as { taskBlockLinks: Record<string, unknown>; blocked: Record<string, unknown> }[]) {
       expect(d.taskBlockLinks.title).toBeTruthy();
       expect(d.taskBlockLinks.add).toBeTruthy();
       expect(d.blocked.kind_linked_register_pending).toBeTruthy();
