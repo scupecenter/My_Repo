@@ -28019,9 +28019,21 @@ components:
         code: { type: string, pattern: '^[A-Z][A-Z0-9_]{1,40}$' }
         name_en: { type: string, minLength: 2 }
         name_ar: { type: string }
+        description_en: { type: string }
+        description_ar: { type: string }
         parent_role_id: { type: 'null', deprecated: true, description: 'Deprecated in 0.4.2 (roles are flat). Accepted only as null so older clients keep working; any other value is refused with 422.' }
         default_profile_id: { type: [string, 'null'], format: uuid }
+        default_region_ids:
+          oneOf:
+            - type: string
+              const: all
+            - type: array
               items: { $ref: '#/components/schemas/RegionId' }
+        default_module_keys:
+          oneOf:
+            - type: string
+              const: all
+            - type: array
               items: { $ref: '#/components/schemas/ModuleKey' }
         can_hold_matrix_levels: { type: boolean }
         reason: { $ref: '#/components/schemas/Reason' }
