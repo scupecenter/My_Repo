@@ -1,6 +1,6 @@
 import { FileDown, FileSpreadsheet, FileUp } from 'lucide-react';
 import { useDownloadGate } from '@/lib/downloadGate';
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMe } from '@/api/hooks';
@@ -8,7 +8,6 @@ import { isAdmin } from '@/lib/perm';
 import { downloadTemplate, useBatches, useTemplates } from '@/api/registers';
 import { batchPath, type ImportBatch, type Template } from '@/api/types';
 import { PageHeader } from '@/components/PageHeader';
-import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { WhatChangedButton } from '@/components/TemplateChanges';
 import { ExportLog } from '@/components/ExportLog';
 import { TemplateUploadDialog } from '@/components/TemplateUploadDialog';
