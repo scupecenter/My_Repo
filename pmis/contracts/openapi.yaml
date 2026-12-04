@@ -5205,6 +5205,7 @@ paths:
               properties:
                 file: { type: string, contentMediaType: application/octet-stream }
                 replaces_file_group_id: { type: string, format: uuid, description: 'Set to upload a new version of an existing file.' }
+                stamp: { type: string, description: 'MB-02: JSON of the photo stamp, for photo slots (see the snag photo upload).' }
       responses:
         '201':
           description: Stored.
@@ -5278,6 +5279,7 @@ paths:
               required: [file, site_id, region_id, date]
               properties:
                 file: { type: string, contentMediaType: application/octet-stream }
+                stamp: { type: string, description: 'MB-02: JSON of the photo stamp, stored with the photo and drawn on the image.' }
                 site_id: { type: string, format: uuid }
                 region_id: { type: integer }
                 date: { type: string, format: date }
@@ -5347,6 +5349,7 @@ paths:
               required: [file, site_id, update_id]
               properties:
                 file: { type: string, contentMediaType: application/octet-stream }
+                stamp: { type: string, description: 'MB-02: JSON of the photo stamp, stored with the photo and drawn on the image.' }
                 site_id: { type: string, format: uuid }
                 update_id: { type: string, format: uuid }
                 replaces_file_group_id: { type: string, format: uuid }
@@ -21854,6 +21857,7 @@ paths:
                 device_lat: {type: number}
                 device_lon: {type: number}
                 in_app_camera: {type: boolean}
+                stamp: {type: string, description: 'MB-02: JSON of the photo stamp (site_id, site_name, address, site_lat, site_lon, device_lat, device_lon, captured_at, engineer, task). Stored with the photo and drawn on the bottom of the image.'}
       responses:
         '201':
           description: Stored.
@@ -28504,6 +28508,7 @@ components:
       properties:
         capture_date: { type: [string, 'null'], format: date-time, description: 'Photos: the EXIF capture date; null when the file has none.' }
         unknown_capture_date: { type: boolean, description: 'A photo without an EXIF date: accepted and flagged for the reviewer.' }
+        stamp: { type: object, additionalProperties: true, description: 'MB-02: the stamp of the in-app camera stored with the photo, plus burned_in.' }
         superseded_by: { type: [string, 'null'], format: uuid, description: 'The file that replaced this version; null for the current version (and for a withdrawn file).' }
         id: { type: string, format: uuid }
         file_group_id: { type: string, format: uuid }
@@ -37150,6 +37155,7 @@ components:
         captured_at: { type: [string, 'null'], format: date-time }
         unknown_capture_date: { type: boolean, description: 'No EXIF date: accepted with a flag for the reviewer.' }
         in_app_camera: { type: boolean }
+        stamp: { type: object, additionalProperties: true, description: 'MB-02: the stamp stored with the photo, plus burned_in (true when it was drawn on the image).' }
         distance_m: { type: [number, 'null'] }
         geofence_ok: { type: [boolean, 'null'], description: 'MB-03: inside the geofence, outside (flag for the reviewer), or null when the photo or the site has no point.' }
         geofence_radius_m: { type: integer, description: 'The radius in force when the photo was uploaded.' }

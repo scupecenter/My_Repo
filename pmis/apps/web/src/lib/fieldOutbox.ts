@@ -38,6 +38,8 @@ export interface FieldAction {
   lat?: number | null;
   lon?: number | null;
   inAppCamera?: boolean;
+  /** MB-02: the stamp of the camera (site, registered point, device point, time, engineer, task); the server stores it and draws it on the photo. */
+  stamp?: Record<string, string | number | null>;
 }
 
 /** The group an action is ordered and blocked by. */
