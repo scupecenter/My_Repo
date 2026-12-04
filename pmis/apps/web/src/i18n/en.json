@@ -4644,7 +4644,9 @@
       "late": "Late tasks",
       "progress": "Progress",
       "health": "Health",
-      "forecast": "Forecast"
+      "forecast": "Forecast",
+      "site_health": "Sites",
+      "site_health_hint": "The worst site health of the region (Settings > RAG thresholds)"
     },
     "snapshot_kind": {
       "weekly": "weekly",
