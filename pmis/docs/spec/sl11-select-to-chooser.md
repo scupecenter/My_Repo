@@ -6,3 +6,8 @@
 - Left: the other native selects in `pages/settings` (127), then the rest of the screens. Each batch: convert, fix the tests that use `selectOptions` on those test ids (a Chooser is a combobox: click, then click `<testid>-opt-<value>`), lower the baseline.
 - No API, migration, permission or security change.
 Assumptions: no SL-11 select spec text exists; the target is "data-driven native selects become Chooser" as the DS-4 and E14 handover notes say. Short fixed lists (2 to 4 choices) may stay native; that rule is not decided here.
+
+## Batch 2 (components, 10 selects)
+- `RAW_SELECT_BASELINE_COMPONENTS` (90 before, 80 after) and `RAW_SELECT_BASELINE_PAGES` (75, not started) added to `lib/selectMetric.test.ts`. The tests that used `selectOptions` use `test/chooser.ts` `pickChoice(testid, value, scope?)`.
+- Converted: DashboardShare (days), SitesBulkEdit (field, value), CompanyOnboarding (status), EntityLocks (column), RecordTemplateBar (start from, grouped), DelayPeriods (external party in the decision box), SiteIdentity (region), AdminTaskOverride (date field), BatchReview (sort).
+- Left native on purpose: WideTable (inline cell editor commits on blur and key handling), SiteTaskField and SiteGateField (id, aria-invalid and form label binding that ChooserSelect does not carry), DelayPeriods `delayp-party` (native `required` validation).
