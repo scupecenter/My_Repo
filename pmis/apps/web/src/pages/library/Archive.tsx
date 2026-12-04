@@ -14,6 +14,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { LayoutPanel } from '@/components/LayoutPanel';
 import { SavedViews } from '@/components/SavedViews';
 import { SideTree, type SideTreeNode } from '@/components/SideTree';
+import { useUiTree } from '@/api/uiTree';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { ColumnMenu, Empty, HeaderRow, pin, rowPad, totalWidth, tracks, Trunc, useTablePrefs, type TableApi } from '@/components/TableKit';
 import { displayAttrs, PastedChip, ROWNO_COL, RowNo, SearchBox, ShownFooter, TableCount, TableToolbar, toCsv } from '@/components/TableStandard';
@@ -199,7 +200,8 @@ export function ArchiveList() {
   const navigate = useNavigate();
   const ar = i18n.language === 'ar';
   // L-Tree batch 1: the side tree, built from the archive cards and all rows of this document type (the payloads the page already reads).
-  const treeRows = useQuery({ queryKey: ['library-tree-rows', docCode], queryFn: () => allArchiveRows({ doc_code: docCode }) });
+  const treeOn = useUiTree().archive;
+  const treeRows = useQuery({ queryKey: ['library-tree-rows', docCode], enabled: treeOn, queryFn: () => allArchiveRows({ doc_code: docCode }) });
   const regionCond = advTree?.items.find((c) => 'field' in c && c.field === 'region_id');
   const treeNodes = useMemo<SideTreeNode[]>(() => {
     const regs = new Map<string, { label: string; sites: Map<string, { code: string; n: number }> }>();
@@ -270,7 +272,7 @@ export function ArchiveList() {
     <div data-testid="page-library-archive-list" data-doc={docCode}>
       <PageHeader title={title} subtitle={t('lib.lifecycle_note')} context={<Link to="/library/archive" className="btn ms-auto px-2 py-1 text-xs" data-testid="lib-back"><ArrowLeft size={14} className="rtl:rotate-180" />{t('lib.back')}</Link>} />
       <div className="md:flex md:items-start">
-      <SideTree testid="lib-tree" storageKey="library-archive" nodes={treeNodes} selected={treeSelected} onSelect={onTreeSelect} defaultExpanded={[`d:${docCode}`]} />
+      {treeOn && <SideTree testid="lib-tree" storageKey="library-archive" nodes={treeNodes} selected={treeSelected} onSelect={onTreeSelect} defaultExpanded={[`d:${docCode}`]} />}
       <div className="min-w-0 flex-1">
       <TableToolbar testid="lib-archive-toolbar"
         views={<SavedViews screen="library-archive" sharedScreen value={{ q, superseded: superseded ? 'true' : '', ...(advTree ? { advanced: advTree } : {}) }} empty={EMPTY} table={tbl}

@@ -23,6 +23,8 @@ export const UI_FEATURES_SEED: UiFeatures = {
   dash_default_filter: { enabled: false, banner: true },
   dash_compare_all: { all_cards: false, remember: false },
   dash_keyboard: { card_keys: false, still: false },
+  // 0.15.1371 (L-Tree batch 1c): the per-screen switch of the Library side tree; on everywhere it exists.
+  tree: { archive: true, media: true, forms: true, site_documents: true },
   dash_print: { filter_header: false, card_csv: false },
   calendar_feed: { dlp_end: false, tool_calibration: false, meeting: false, field_trip: false, vehicle_due: false, pm_due: false },
   derived_dates: { warranty_end: false, equipment_next_due: false, equipment_interval_months: 12, template_tokens: false },

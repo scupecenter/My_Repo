@@ -3045,6 +3045,14 @@
     "all_cards": "Show the change against that period on every headline card (milestones, On-Air, Final Closure, sites total, blocked gates)",
     "remember": "Remember each person's chosen period for the next visit"
   },
+  "utree": {
+    "title": "Library side tree",
+    "note": "The optional File Explorer tree on the Library screens, one switch per screen. The tree shows only rows the caller may already read; it never changes what anyone can see. A user can also collapse the panel, and that choice is remembered. Saved with a reason and recorded in the settings history.",
+    "archive": "Archive: document type, then region, then site",
+    "media": "Media: site, then year, then month",
+    "forms": "Forms: stream, then form",
+    "site_documents": "Site documents: document type, then status"
+  },
   "dkb": {
     "title": "Dashboard keyboard and motion",
     "note": "Keyboard use and motion on the dashboard. Reduced motion (your device or Settings > Screens > Motion) is always respected, whatever is chosen here. Both options are off by default. Saved with a reason and recorded in the settings history.",
