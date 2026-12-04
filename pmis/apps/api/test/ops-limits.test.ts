@@ -139,3 +139,22 @@ describe('sign-in rate limits (migration 0563)', () => {
     expect(loginLimits().perIp).toBe(10);
   });
 });
+
+describe('rate.public_per_minute (migration 4876)', () => {
+  it('is in the catalogue as 120 (10 to 6000), is range-checked, and limit() follows a saved value', async () => {
+    await reset();
+    const r = await read(admin);
+    const item = (r.body.items as { key: string; value: number; default: number; min: number; max: number; is_default: boolean }[]).find((i) => i.key === 'rate.public_per_minute');
+    expect(item).toMatchObject({ value: 120, default: 120, min: 10, max: 6000, is_default: true });
+    expect(limit('rate.public_per_minute')).toBe(120);
+    const tag = etag(r);
+    expect((await put(admin, { values: { 'rate.public_per_minute': 9 }, reason: REASON }, tag)).status).toBe(422);
+    expect((await put(admin, { values: { 'rate.public_per_minute': 6001 }, reason: REASON }, tag)).status).toBe(422);
+    expect((await put(admin, { values: { 'rate.public_per_minute': 11 }, reason: REASON }, tag)).status).toBe(200);
+    await app.get(OpsLimitsService).refresh();
+    expect(limit('rate.public_per_minute')).toBe(11);
+    await reset();
+    resetLimits();
+    expect(limit('rate.public_per_minute')).toBe(120);
+  });
+});
