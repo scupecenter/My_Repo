@@ -1,5 +1,8 @@
 # Stories: Document Library, uploads, QC photos, downloads and versions
 
+Sources: owner-answers-2026-11-04.md, "Documents and QC"; BP §05.
+Status (checked against main 2026-12-04): a requirements or decisions record (rules, stories, questions, answers). It has no single piece of code to check; the code and the tests are the current truth.
+
 Sources: CLAUDE.md, "Documents and QC"; BP §05.
 The seed document names are in the `documents` column of `task-catalogue.csv`. In stages 4–10 they are marked (TBD).
 
@@ -28,7 +31,7 @@ The seed document names are in the `documents` column of `task-catalogue.csv`. I
 ## DL-03 Seed content
 - **Given** a fresh installation
   **When** the seed runs
-  **Then** stages 1–3 receive the agreed documents (CLAUDE.md).
+  **Then** stages 1–3 receive the agreed documents (owner-answers-2026-11-04.md).
   **And** the documents for stages 4–10 are created as drafts with the status "To review by product owner".
   - ASSUMPTION: the drafts are not mandatory until they are published.
 
@@ -67,7 +70,7 @@ The seed document names are in the `documents` column of `task-catalogue.csv`. I
 - **Given** a site with 3 open snags
   **When** a user tries to submit or approve CW PAC (B13) or TE PAC (D16)
   **Then** the action is blocked with the lock reason "3 open snags".
-- ASSUMPTION: TE PAC follows the same rule. CLAUDE.md gives CW PAC as the example.
+- ASSUMPTION: TE PAC follows the same rule. owner-answers-2026-11-04.md gives CW PAC as the example.
 
 ## DL-08 Downloads and naming
 - **Given** an approved document
