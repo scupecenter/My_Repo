@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: VIS-1: Site Engineer sees only assigned sites (per-role site scope)
 - Base branch: `main`
-- Size: 15 files changed, 727 insertions(+), 3 deletions(-)
+- Size: 17 files changed, 816 insertions(+), 3 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, db
 - Migration: 1482_site_scope.sql
 - Contract (`contracts/openapi.yaml`): unchanged
