@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import { pickChoice } from '@/test/chooser';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -37,7 +38,7 @@ describe('bulk assign by role', () => {
     expect(within(dlg).getByTestId('assign-preview-skipped')).toBeInTheDocument();
     expect(Number(/\d+/.exec(done.textContent ?? '')?.[0])).toBeGreaterThan(0);
     // changing the selection makes the preview stale
-    await u.selectOptions(within(dlg).getByTestId('assign-level'), 'approve');
+    await pickChoice('assign-level', 'approve', dlg);
     expect(within(dlg).queryByTestId('assign-preview-panel')).toBeNull();
     expect(within(dlg).getByTestId('assign-dialog-submit')).toBeDisabled();
     await u.click(within(dlg).getByTestId('assign-preview'));

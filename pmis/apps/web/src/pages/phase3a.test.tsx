@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import { pickChoiceAt } from '@/test/chooser';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
@@ -56,8 +57,7 @@ describe('assignment edit', () => {
     await u.click(screen.getByTestId('users-assign'));
     const dlg = await screen.findByTestId('assign-dialog');
     await u.click(within(dlg).getByTestId('assign-mode-role'));
-    await waitFor(() => expect(within(dlg).getByTestId('assign-role-select').querySelectorAll('option').length).toBeGreaterThan(3));
-    await u.selectOptions(within(dlg).getByTestId('assign-role-select'), (within(dlg).getByTestId('assign-role-select').querySelectorAll('option')[3] as HTMLOptionElement).value);
+    await pickChoiceAt('assign-role-select', 3, dlg);
     await u.type(within(dlg).getByTestId('assign-people-search'), 'Demo');
     await u.click(await within(dlg).findByTestId('assign-people-opt-1211'));
     // Confirm stays off until a preview of the same selection has run.

@@ -1,4 +1,5 @@
 import { cleanup, screen, waitFor } from '@testing-library/react';
+import { pickChoiceByName } from '@/test/chooser';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -26,7 +27,7 @@ async function raise(title: string): Promise<string> {
   const u = userEvent.setup();
   await u.click(await screen.findByTestId('snag-raise'));
   await u.type(await screen.findByTestId('snag-raise-title'), title);
-  await u.selectOptions(screen.getByTestId('snag-raise-severity'), await screen.findByRole('option', { name: 'Minor' }));
+  await pickChoiceByName('snag-raise-severity', 'Minor');
   await u.click(screen.getByTestId('snag-raise-send'));
   const card = (await screen.findAllByTestId(/^snag-[0-9a-f-]{36}$/))[0]!;
   return card.dataset.testid!.replace('snag-', '');
@@ -85,6 +86,7 @@ describe('P6: QC snags', () => {
     renderApp(<SiteAt />, { route: `/sites/${SITE}?tab=snags`, locale: 'ar' });
     const u = userEvent.setup();
     await u.click(await screen.findByTestId('snag-raise'));
+    await u.click(await screen.findByTestId('snag-raise-severity')); // a chooser lists its options when opened
     expect(await screen.findByRole('option', { name: 'رئيسية' })).toBeInTheDocument();
     expect(screen.getByText('الخطورة')).toBeInTheDocument();
   });
