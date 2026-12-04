@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: docs(e2e): customer doc and e2e spec for time tracking (follow-up to #1541)
 - Base branch: `eng12`
-- Size: 5 files changed, 39 insertions(+), 8 deletions(-)
+- Size: 7 files changed, 98 insertions(+), 8 deletions(-)
 - Class: No runtime change beyond strings and docs.
 - Migration: none
 - Contract (`contracts/openapi.yaml`): unchanged
