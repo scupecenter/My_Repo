@@ -8837,6 +8837,8 @@
     "cadence_weekly": "Every week"
   },
   "tstd": {
+    "show_cards": "Show as cards",
+    "show_full": "Show the full table",
     "summary": "Summary",
     "aggregate": "Aggregate for this column",
     "agg_sum": "Sum",
