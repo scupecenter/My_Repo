@@ -25,7 +25,7 @@ export const useMe = (enabled: boolean) => useQuery({ queryKey: ['me'], enabled,
 
 /** The screens read a counted list as one { items, counts, search } object; the pages underneath drive the Load more control. */
 type CountedData<T> = { items: T[]; counts?: ListCounts; search?: PastedSearchResult };
-type CountedList<T> = ReturnType<typeof useCursorList<T, CountedPage<T>>> & { data?: CountedData<T> };
+type CountedList<T> = Omit<ReturnType<typeof useCursorList<T, CountedPage<T>>>, 'data'> & { data?: CountedData<T> };
 
 const counted = <T,>(l: ReturnType<typeof useCursorList<T, CountedPage<T>>>): CountedList<T> => {
   // eslint-disable-next-line react-hooks/rules-of-hooks -- one wrapper, always called
