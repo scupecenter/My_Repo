@@ -1,0 +1,21 @@
+[
+  "contractors/contractors.service.ts#gecolHlcCounts",
+  "custom-registers/custom-registers.service.ts#read",
+  "dashboard/dashboard-extras.service.ts#counterSources",
+  "dashboard/dashboard-extras.service.ts#kpiValuesForJob",
+  "documents/documents.service.ts#recordOwner",
+  "documents/documents.service.ts#syncRecordById",
+  "finance-hub/finance-controls.service.ts#custody",
+  "finance-hub/finance-controls.service.ts#duplicates",
+  "finance-hub/finance-controls.service.ts#match",
+  "logs/logs.service.ts#fieldDtos",
+  "logs/logs.service.ts#visibleChanges",
+  "qc/snags.service.ts#(top level)",
+  "registers/registers.service.ts#baseSelect",
+  "registers/registers.service.ts#comments",
+  "registers/registers.service.ts#dtos",
+  "relations/entity-related.service.ts#read",
+  "views/filter-catalog.service.ts#sites",
+  "warehouse/materials-flow.service.ts#flow",
+  "warehouse/warehouse.service.ts#(top level)"
+]
