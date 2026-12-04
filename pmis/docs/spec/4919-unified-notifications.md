@@ -1,4 +1,4 @@
-# feat(notifications): one shared notification engine (ENG-24, 3030, contract TBD)
+# feat(notifications): one shared notification engine (ENG-24, 4919, contract TBD)
 
 Status: DRAFT (audit + interface published; implementation waves land on this branch). Product: Telecom Site Delivery Workspace.
 
@@ -52,7 +52,7 @@ NotificationPanel (bell), NotificationPrefsSection, NotificationEscalationCard, 
   - `notify_admin_ids() RETURNS SETOF uuid`: the one canonical system-admin resolution (active, not break-glass, not deleted). Callers whose current query omits the deleted_at filter keep their own query while OFF and get the canonical set while ON; the difference (deleted admins stop being notified) is documented here and in the PR.
   - `notify()` (1097) re-implemented as a thin wrapper over `notify_emit` (its event-kind validation and task link kept), so exactly one engine remains.
 - Module ON adds exactly one rule, and it never drops a message (owner decision 2026-12-02): a kind missing from `notif_catalogue()` is logged loudly (System Log, level error) AND still delivered; the catalogue is completed for the existing kinds in the producer waves. Every emit carries the module/region/task columns its producer supplied (no widening of who sees what).
-- Producers are re-emitted with their INSERT replaced by `notify_emit` parameter-mapped to the identical rows (waves: W1 engine+setting 3030; W2 registers/workflow/qc; W3 media/expiry/template/digests; W4 the 38 inline doors; W5 Settings UI + contract + tests + docs). Each wave carries old-vs-new SQL equality tests (fixtures: same inputs, same notifications rows).
+- Producers are re-emitted with their INSERT replaced by `notify_emit` parameter-mapped to the identical rows (waves: W1 engine+setting 4919; W2 registers/workflow/qc; W3 media/expiry/template/digests; W4 the 38 inline doors; W5 Settings UI + contract + tests + docs). Each wave carries old-vs-new SQL equality tests (fixtures: same inputs, same notifications rows).
 - Nothing is dropped: every suppression (HDA quiet, seeding, historical), every dedupe variant, every localized string, every fallback (admins when nobody holds a level) is carried over as listed in table B.
 - No new table, no new permission key, no grant widening. `notify_emit`/`notify_one` are internal (owned by `pmis_definer`, not granted to `pmis_app`); producers and the setting doors keep their current grants.
 - The identity writers (`idm_*`, owner `pmis_identity_owner`) call the engine from the W4 door patches, so `pmis_identity_owner` holds EXECUTE on `notify_emit` and `notify_one` (the same pattern as `log_setting` and `wf_err` in 044/054). `pmis_app` still has neither. Without it the two-factor, email-change and phone-change doors answered `permission denied for function notify_emit`.

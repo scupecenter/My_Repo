@@ -4,7 +4,7 @@
 --   * Setting notifications.module = {"version": 0, "enabled": false}, guarded like every guarded key; changed only through
 --     admin_set_notifications_module (System Admin, reason, step-up, If-Match, audit). OFF by default; while OFF every
 --     current path behaves exactly as before.
---   * The engine (audit: docs/spec/3030-unified-notifications.md): notify_emit (multi-recipient write with the five dedupe
+--   * The engine (audit: docs/spec/4919-unified-notifications.md): notify_emit (multi-recipient write with the five dedupe
 --     modes the producers use today: none, title, title_window, task, module), notify_one (single recipient, returns the
 --     notification id or NULL when the user gate blocks the row, for the mail dedupe key of me_notify_admins) and
 --     notify_admin_ids (the one canonical system-admin set: active, not break-glass, not deleted). notify() (1097) is
