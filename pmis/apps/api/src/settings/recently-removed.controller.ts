@@ -1,5 +1,5 @@
 import { Controller, Get } from '@nestjs/common';
-import { Auth } from '../auth/auth.decorator';
+import { Auth } from '../auth/decorators';
 import type { AuthContext } from '../auth/auth.types';
 import { RecentlyRemovedService } from './recently-removed.service';
 
