@@ -38,6 +38,9 @@ export function seedLists(): ListCatalogue[] {
       [val('CRITICAL', ++seq, { label_en: 'Critical', label_ar: 'حرجة' }), val('MAJOR', ++seq, { label_en: 'Major', label_ar: 'رئيسية' }), val('MINOR', ++seq, { label_en: 'Minor', label_ar: 'ثانوية' })],
       [{ register_key: 'quality', field_code: 'severity' }]),
     cat('RiskStatus', 'Risk status', 'حالة الخطر', { allow_other: true }, vals(['Open', 'Monitoring', 'Closed', 'Materialized']), [{ register_key: 'risks', field_code: 'status' }]),
+    // B7 (migration 1501): the teams of the weekly status updates (codes not fixed: a new team needs no deploy).
+    cat('StatusUpdateTeam', 'Status update team', 'فريق تحديث الحالة', { critical: true, status: 'confirmed' },
+      [val('cw', ++seq, { label_en: 'CW', label_ar: 'أعمال مدنية' }), val('te', ++seq, { label_en: 'TE', label_ar: 'TE' })]),
     cat('MeetingType', 'Meeting type', 'نوع الاجتماع', { allow_other: true }, [], [{ register_key: 'meetings', field_code: 'meeting_type' }]),
     cat('ActionStatus', 'Action status', 'حالة الإجراء', {},
       [val('Open', ++seq, { groups: ['open'] }), val('In Progress', ++seq, { groups: ['open'] }), val('Done', ++seq, { groups: ['closed'] }), val('Cancelled', ++seq, { groups: ['closed'] })],
