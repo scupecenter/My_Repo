@@ -8,6 +8,7 @@ const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const entrySchema = z.object({ task_id: uuidSchema, day, minutes: z.number().int().min(0).max(1440), note: z.string().max(200).optional(), billable: z.boolean().optional() }).strict();
 const submitSchema = z.object({ week_start: day }).strict();
 const decideSchema = z.object({ person_id: uuidSchema, week_start: day, approve: z.boolean(), note: z.string().max(500).optional() }).strict();
+const timerStartSchema = z.object({ task_id: uuidSchema, note: z.string().max(200).optional() }).strict();
 
 interface EntryRow { task_id: string; day: string; minutes: number; note: string | null; billable: boolean }
 interface TaskRow { id: string; code: string; title: string }
@@ -45,13 +46,25 @@ export class TimeService {
       WHERE ti.ball_in_court_user_id = ${me}::uuid OR ti.id IN (SELECT task_id FROM time_entries WHERE person_id = ${me}::uuid AND day >= ${start}::date AND day < ${start}::date + 7)
       ORDER BY 2 LIMIT 200`;
     const w = await this.db.tx.$queryRaw<{ state: string; note: string | null }[]>`SELECT state, note FROM timesheet_weeks WHERE person_id = ${me}::uuid AND week_start = ${start}::date`;
-    return { week_start: start, state: w[0]?.state ?? 'open', note: w[0]?.note ?? null, tasks, entries, timer: null };
+    const tr = await this.db.tx.$queryRaw<{ task_id: string; started_at: string }[]>`SELECT task_id::text AS task_id, started_at FROM time_entries WHERE person_id = ${me}::uuid AND running`;
+    return { week_start: start, state: w[0]?.state ?? 'open', note: w[0]?.note ?? null, tasks, entries, timer: tr[0] ?? null };
   }
 
   async setEntry(raw: unknown) {
     const b = parse(entrySchema, raw);
     await this.db.tx.$executeRaw`SELECT time_entry_set(${b.task_id}::uuid, ${b.day}::date, ${b.minutes}::int, ${b.note ?? null}::text, ${b.billable ?? false}::boolean)`;
     return { task_id: b.task_id, day: b.day, minutes: b.minutes, note: b.note?.trim() || null, billable: b.billable ?? false };
+  }
+
+  async timerStart(raw: unknown) {
+    const b = parse(timerStartSchema, raw);
+    const r = await this.db.tx.$queryRaw<{ id: string }[]>`SELECT public.time_timer_start(${b.task_id}::uuid, ${b.note ?? null}::text)::text AS id`;
+    return { id: r[0]?.id };
+  }
+
+  async timerStop() {
+    await this.db.tx.$executeRaw`SELECT public.time_timer_stop()`;
+    return { stopped: true };
   }
 
   async submit(raw: unknown) {

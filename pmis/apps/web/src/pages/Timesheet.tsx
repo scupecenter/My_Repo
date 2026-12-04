@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight, Play, Square } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { clearTimer, useDecideTimeWeek, useTimeTeam, fmtHours, readTimer, shiftWeek, startTimer, timerMinutes, useSaveTimeEntry, useSubmitTimeWeek, useTimeTrackingSettings, useTimeWeek, weekDays, weekStartOf } from '@/api/timeTracking';
+import { useDecideTimeWeek, useStartTimer, useStopTimer, useTimeTeam, fmtHours, shiftWeek, timerMinutes, useSaveTimeEntry, useSubmitTimeWeek, useTimeTrackingSettings, useTimeWeek, weekDays, weekStartOf } from '@/api/timeTracking';
 import { errText } from '@/components/FormDialog';
 import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
@@ -21,7 +21,7 @@ export function Timesheet() {
   const start = shiftWeek(weekStartOf(today(), cfg.week_start), offset);
   const q = useTimeWeek(start, cfg.enabled);
   const save = useSaveTimeEntry(start), submit = useSubmitTimeWeek(start);
-  const [timer, setTimer] = useState(readTimer);
+  const startT = useStartTimer(start), stopT = useStopTimer(start);
   const [task, setTask] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const [note, setNote] = useState('');
@@ -31,16 +31,15 @@ export function Timesheet() {
   if (q.isError) return <>{head}<ErrorState message={errText(q.error, t)} onRetry={() => void q.refetch()} /></>;
   if (!q.data) return <>{head}<LoadingSkeleton rows={4} testid="tt-loading" /></>;
   const w = q.data, days = weekDays(start), locked = w.state === 'submitted' || w.state === 'approved';
+  const timer = w.timer;
   const cell = (id: string, day: string) => w.entries.find((e) => e.task_id === id && e.day === day)?.minutes ?? 0;
   const dayTotal = (day: string) => w.entries.filter((e) => e.day === day).reduce((a, e) => a + e.minutes, 0);
   const total = w.entries.reduce((a, e) => a + e.minutes, 0);
   const dayName = (d: string) => new Intl.DateTimeFormat(i18n.language, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`));
   const stop = () => {
     if (!timer) return;
-    const minutes = timerMinutes(timer), d = today();
-    const total = cell(timer.task_id, d) + minutes;
-    clearTimer(); setTimer(null);
-    run(save.mutateAsync({ task_id: timer.task_id, day: d, minutes: total, note: cfg.require_note ? note : undefined }).then(() => toast(t('tt.timer_stopped', { minutes }))));
+    const minutes = timerMinutes(timer);
+    run(stopT.mutateAsync(undefined).then(() => toast(t('tt.timer_stopped', { minutes }))));
   };
   const onCell = (id: string, day: string, raw: string) => {
     const hours = Number(raw.replace(',', '.'));
@@ -75,7 +74,7 @@ export function Timesheet() {
                   <option value="">{t('tt.pick_task')}</option>
                   {w.tasks.map((x) => <option key={x.id} value={x.id}>{x.code} {x.title}</option>)}
                 </select>
-                <button type="button" className="btn" data-testid="tt-timer-start" disabled={!task} onClick={() => { startTimer(task); setTimer(readTimer()); }}><Play size={14} aria-hidden /> {t('tt.start')}</button>
+                <button type="button" className="btn" data-testid="tt-timer-start" disabled={!task || startT.isPending} onClick={() => run(startT.mutateAsync({ task_id: task, note: note || undefined }))}><Play size={14} aria-hidden /> {t('tt.start')}</button>
               </>
             )}
           </div>
