@@ -4,6 +4,7 @@ import { useListCatalogues } from '@/api/lists';
 import { useIssueTaskMap, useSaveIssueTaskMap } from '@/api/settings';
 import type { IssueTaskMapItem } from '@/api/types';
 import { QueryFallback } from '@/components/States';
+import { Button } from '@/components/ui';
 import { useToast } from '@/components/Toast';
 import { useErr } from './wf/useErr';
 import { Switch } from '@/components/ui';
@@ -58,7 +59,7 @@ export function IssueTaskMap() {
                 <td className="p-2">{r.stage_code}</td>
                 <td className="p-2">{r.is_active ? label('IssueCategory', r.category) : t('issueMap.not_classified')}</td>
                 <td className="p-2">{r.is_active ? label('BlockerReason', r.blocker_reason) || t('issueMap.not_classified') : ''}</td>
-                <td className="p-2"><button className="btn" data-testid={`issue-map-edit-${r.task_code}`} onClick={() => open(r)}>{t('issueMap.edit')}</button></td>
+                <td className="p-2"><Button data-testid={`issue-map-edit-${r.task_code}`} onClick={() => open(r)}>{t('issueMap.edit')}</Button></td>
               </tr>
             ))}
           </tbody>
@@ -82,8 +83,8 @@ export function IssueTaskMap() {
             <Switch label={t('issueMap.active')} checked={active} onChange={(e) => setActive(e.target.checked)} />
             <label className="block text-sm">{t('issueMap.why')}<input className="input mt-1 w-full" data-testid="issue-map-why" value={why} onChange={(e) => setWhy(e.target.value)} /></label>
             <div className="flex justify-end gap-2">
-              <button className="btn" onClick={() => setDlg(null)}>{t('issueMap.cancel')}</button>
-              <button className="btn btn-accent" data-testid="issue-map-save" disabled={why.trim().length < 3 || !cat || save.isPending} onClick={submit}>{t('issueMap.save')}</button>
+              <Button onClick={() => setDlg(null)}>{t('issueMap.cancel')}</Button>
+              <Button className="btn-accent" data-testid="issue-map-save" disabled={why.trim().length < 3 || !cat || save.isPending} onClick={submit}>{t('issueMap.save')}</Button>
             </div>
           </div>
         </div>
