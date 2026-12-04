@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: R2-12 re-land: Report Center stack + expiring public report link (of #852+#1112, migrations 1876/1847-1849/1870-1872)
 - Base branch: `main`
-- Size: 110 files changed, 8947 insertions(+), 58 deletions(-)
+- Size: 112 files changed, 9195 insertions(+), 58 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
 - Migration: 1839_report_deliveries.sql, 1847_report_schedules.sql, 1848_report_settings.sql, 1849_report_alerts.sql, 1870_report_designs.sql, 1871_report_company_contacts.sql, 1872_report_public_share.sql, 1873_report_tables_least_privilege.sql, app_grants.sql
 - Contract (`contracts/openapi.yaml`): changed
