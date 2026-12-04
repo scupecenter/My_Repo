@@ -403,6 +403,13 @@ describe('the guarded settings', () => {
       await c.end();
     }
   });
+  it('the guarded settings read on their own GET, the same object the state nests under settings (restore of data_reset.settings)', async () => {
+    const st = await admin1.api.call('get', '/settings/data-reset');
+    expect(st.status).toBe(200);
+    const g = await admin1.api.call('get', '/settings/data-reset/settings');
+    expect(g.status, JSON.stringify(g.body)).toBe(200);
+    expect(g.body).toEqual(st.body.settings);
+  });
 });
 
 const putSettings = async (body: Record<string, unknown>) => {
