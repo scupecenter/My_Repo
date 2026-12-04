@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { discardDraft, getDraft } from '@/api/views';
 import { useMyProfile, useUpdateMyProfile } from '@/api/profile';
 import { NAV } from '@/components/navItems';
+import type { components } from '@/api/schema';
 import { landingPath } from './landing';
 
 /**
@@ -53,7 +54,7 @@ export function useHomeScreen(): [string | null, (to: string | null) => void, bo
   const set = (v: string | null) => {
     if (!p) return;
     const key = v ? (NAV.find((n) => n.to === v)?.key ?? null) : null;
-    const ui = { ...(p.ui_prefs ?? {}), home_screen: key ?? 'default' };
+    const ui = { ...(p.ui_prefs ?? {}), home_screen: (key ?? 'default') as components['schemas']['UiPrefs']['home_screen'] };
     void update.mutateAsync({ version: p.version, patch: { ui_prefs: ui } }).catch(() => undefined);
     void discardDraft(LEGACY_KEY).catch(() => undefined);
   };
