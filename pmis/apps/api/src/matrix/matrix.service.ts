@@ -367,6 +367,22 @@ export class MatrixService {
     return { workflow_version: wf.version, as_of: new Date().toISOString(), regions, summary, rows: [...byRow.values()], modules_without_grants };
   }
 
+  /** GET /matrix/levels (FR-7 phase 1, migration 1167): the one read model of the approval levels; the function checks the admin gate itself. */
+  async levelOverview(): Promise<Record<string, unknown>> {
+    await this.db.tx.$executeRaw`SAVEPOINT matrix_levels`;
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(Prisma.sql`SELECT level_engine_overview() AS r`);
+      await this.db.tx.$executeRaw`RELEASE SAVEPOINT matrix_levels`;
+      return (rows[0] as { r: Record<string, unknown> }).r;
+    } catch (e) {
+      if (e instanceof ProblemException) throw e;
+      const p = mapDbError(e);
+      if (!p) throw e;
+      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT matrix_levels`;
+      throw p;
+    }
+  }
+
   /**
    * GET /matrix/simulate (0.15.100): "who approves?" for a site and a stage task or a register. Read only and admin only (`matrix_simulate`, migration 0252):
    * for L1 and L2 the cell that decides, its rule, the active people who would hold the level and how they reach it, and, when nobody holds it, the people
