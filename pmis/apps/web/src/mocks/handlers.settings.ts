@@ -46,6 +46,7 @@ const ALERT_RULES: AlertRuleRow[] = [
     link: '/project-status', enabled: true, locked: false, version: 1, created_at: '2026-11-27T00:00:00.000Z', updated_at: '2026-11-27T00:00:00.000Z',
   },
 ];
+let fbud: { budgets: { currency: string; lines: { scope: 'site' | 'party'; ref: string; planned: number; note?: string }[] }; version: number } = { budgets: { currency: 'LYD', lines: [] }, version: 1 };
 
 type PerfPenalty = { rate_per_day: number; currency: string; cap: number | null; overrides: Record<string, number> };
 let perf: { thresholds: typeof PERF_DEFAULT & { penalty?: PerfPenalty }; version: number } = { thresholds: structuredClone(PERF_DEFAULT), version: 1 };
