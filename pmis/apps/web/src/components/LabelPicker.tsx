@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { LABEL_COLOURS, useLabelLinks, useLabelOps, useLabels, type Label, type LabelColour, type LabelKind } from '@/api/labels';
 import { useToast } from './Toast';
+import { Chooser, type ChooserOption } from './ui/Chooser';
 
 export const LABEL_TONE: Record<LabelColour, string> = {
   red: 'bg-lateBg text-lateInk', orange: 'bg-waitBg text-waitInk', amber: 'bg-waitBg text-waitInk', green: 'bg-doneBg text-doneInk', teal: 'bg-openBg text-openInk',
@@ -44,18 +45,21 @@ export function LabelPicker({ kind, refId, context }: { kind: LabelKind; refId: 
         <summary className="btn cursor-pointer list-none px-2 py-1 text-xs" data-testid="labels-open"><Tag size={12} aria-hidden className="me-1 inline" />{t('labels.button')}</summary>
         <div className="card absolute start-0 z-30 mt-1 w-64 space-y-2 p-2 text-sm shadow-lg">
           <p className="text-xs text-mute">{t('labels.personal')} <Link className="text-accentText underline" to="/my-labels" data-testid="labels-page-link">{t('labels.page_title')}</Link></p>
+          <Chooser
+            testid="label-search" label={t('labels.button')} placeholder={t('picker.filter')} emptyText={t('labels.none')}
+            multiple inline recentsKey="labels"
+            options={labels.data.map((l): ChooserOption => ({ id: l.id, label: l.name, lead: <span aria-hidden className="inline-block h-2 w-2 rounded-full" style={{ background: DOT[l.colour] }} /> }))}
+            selected={labels.data.filter((l) => mine.has(l.id)).map((l) => ({ id: l.id, label: l.name }))}
+            onPick={(o) => ops.assign.mutate({ id: o.id, kind, ref_id: refId, ...(context ? { context } : {}), on: !mine.has(o.id) }, { onError: fail })}
+            onRemove={(o) => ops.assign.mutate({ id: o.id, kind, ref_id: refId, ...(context ? { context } : {}), on: false }, { onError: fail })}
+            optionTestId={(o) => `label-tick-${o.label}`}
+          />
           <ul className="space-y-1">
             {labels.data.map((l) => (
-              <li key={l.id} className="flex items-center gap-2">
-                <label className="flex flex-1 items-center gap-2">
-                  <input type="checkbox" checked={mine.has(l.id)} data-testid={`label-tick-${l.name}`}
-                    onChange={(e) => ops.assign.mutate({ id: l.id, kind, ref_id: refId, ...(context ? { context } : {}), on: e.target.checked }, { onError: fail })} />
-                  <LabelChip l={l} />
-                </label>
-                <button type="button" className="text-xs text-mute underline" data-testid={`label-hide-${l.name}`} onClick={() => ops.archive.mutate(l.id, { onError: fail })}>{t('labels.hide')}</button>
+              <li key={l.id} className="flex items-center justify-end">
+                <button type="button" className="text-xs text-mute underline" data-testid={`label-hide-${l.name}`} onClick={() => ops.archive.mutate(l.id, { onError: fail })}>{t('labels.hide')} <LabelChip l={l} /></button>
               </li>
             ))}
-            {!labels.data.length && <li className="text-xs text-mute">{t('labels.none')}</li>}
           </ul>
           <div className="flex items-center gap-1 border-t border-line pt-2">
             <input className="input min-w-0 flex-1 py-1 text-xs" maxLength={40} value={name} placeholder={t('labels.new_name')} aria-label={t('labels.new_name')} data-testid="label-new-name"
