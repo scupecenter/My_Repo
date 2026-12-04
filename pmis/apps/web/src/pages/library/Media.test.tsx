@@ -61,6 +61,20 @@ describe('Library > Media', () => {
     expect(await screen.findByTestId('media-compare-nopreview')).toBeInTheDocument();
   });
 
+  it('tells the user when a download fails instead of staying silent (N-011)', async () => {
+    await signIn('pm');
+    server.use(
+      http.get(`${API_BASE}/media/items`, () => HttpResponse.json({ enabled: true, items: [item('a1')], page: { limit: 60, next_cursor: null } })),
+      http.get(`${API_BASE}/media/facets`, () => HttpResponse.json({ document_types: [], snag_types: [], registers: [] })),
+      http.get(`${API_BASE}/files/a1/download`, () => HttpResponse.json({ code: 'not_found' }, { status: 404 })),
+    );
+    const u = userEvent.setup();
+    renderApp(<Routes><Route path="/library/media" element={<LibraryMedia />} /></Routes>, { route: '/library/media' });
+    await screen.findByTestId('media-card-a1');
+    await u.click(screen.getByTestId('media-card-a1').querySelector('[data-testid="media-download"]') as HTMLElement);
+    expect(await screen.findByText(/download failed/i)).toBeInTheDocument();
+  });
+
   it('switches the view mode from the Layout panel: list, by site and by date', async () => {
     await signIn('pm');
     server.use(
