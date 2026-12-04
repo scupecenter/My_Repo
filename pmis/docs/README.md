@@ -8,6 +8,7 @@ Every document folder of the project and what it holds. Start with the first thr
 | [`../../ARCHITECTURE.md`](../../ARCHITECTURE.md) | The system map: components, layers, data model, diagrams, counts. |
 | [`../HANDOVER.md`](../HANDOVER.md) | Current state and the reading order for implementers. |
 | [`../CHANGELOG.md`](../CHANGELOG.md) | Every change, newest first (Arabic). The record of what exists. |
+| [`STATUS.md`](STATUS.md) | One row per tracked item: status (Done, In progress, Missing) and the pull requests carrying it. |
 
 ## Folders
 
