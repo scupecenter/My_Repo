@@ -23,6 +23,12 @@ export class MatrixController {
     return this.matrix.coverage(auth, q);
   }
 
+  /** GET /matrix/levels (0.15.1172, FR-7 phase 1): how every kind of record is approved, in one shape. Read only, admin only, changes nothing. */
+  @Get('levels')
+  levels() {
+    return this.matrix.levelOverview();
+  }
+
   /** GET /matrix/simulate (0.15.100): who would hold L1 and L2 for a site and a task or register. Read only, admin only. */
   @Get('simulate')
   simulate(@Query() q: Record<string, unknown>) {
