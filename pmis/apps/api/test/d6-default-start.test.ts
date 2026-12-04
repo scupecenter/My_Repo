@@ -49,6 +49,13 @@ describe('WF-03: default start date', () => {
     const r2 = await start(g.e, g.id);
     expect(r2.d).toBe(r2.today);
   });
+  it('a locked task on a site with workflow locks off still starts without a date (migration 0085 kept), D6 on the TE MOS date', async () => {
+    const f = await fixture('D6', '2026-01-05');
+    const site = (await db.query('SELECT site_id FROM task_instances WHERE id = $1', [f.id])).rows[0].site_id as string;
+    await db.query('UPDATE sites SET workflow_locks = false WHERE id = $1', [site]);
+    await db.query(`UPDATE task_instances SET state = 'locked', current_level = 0 WHERE id = $1`, [f.id]);
+    expect((await start(f.e, f.id)).d).toBe('2026-01-05');
+  });
   it('a date sent by the caller wins over the TE MOS date', async () => {
     const f = await fixture('D6', '2026-01-05');
     expect((await start(f.e, f.id, { actual_start: '2026-01-07' })).d).toBe('2026-01-07');
