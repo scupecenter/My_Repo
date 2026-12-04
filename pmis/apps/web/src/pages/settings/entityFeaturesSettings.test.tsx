@@ -22,4 +22,12 @@ describe('Settings, entity features', () => {
     await u.click(screen.getByTestId('ef-dialog-submit'));
     expect(await within(await screen.findByTestId('ef-row-task_comments')).findByText('Case comments')).toBeInTheDocument();
   });
+  it('shows that a locks row is a catalogue entry only', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/registers/entity-features' });
+    expect(within(await screen.findByTestId('ef-row-site_locks')).getByText('Site locks')).toBeInTheDocument();
+    await u.click(screen.getByTestId('ef-edit-site_locks'));
+    expect(await screen.findByTestId('ef-locks-note')).toBeInTheDocument();
+  });
 });

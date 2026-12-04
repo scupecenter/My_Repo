@@ -26,6 +26,20 @@ describe('entity features', () => {
     expect(s.body.items.every((x: any) => x.kind === 'site')).toBe(true);
   });
 
+  it('lists one locks row per lockable kind, stored in record_locks, and a locks row never changes enforcement (migration 4002)', async () => {
+    const r = await db.query(`SELECT kind, store_table, module_key FROM entity_features WHERE feature = 'locks' ORDER BY kind`);
+    expect(r.rows.map((x: any) => x.kind)).toEqual(['company', 'document', 'site', 'snag', 'task']);
+    expect(r.rows.every((x: any) => x.store_table === 'record_locks')).toBe(true);
+    const cur = await db.query(`SELECT value FROM settings WHERE key = 'locks.records'`);
+    await db.query(`UPDATE entity_features SET is_active = false WHERE code = 'site_locks'`);
+    try {
+      const after = await db.query(`SELECT value FROM settings WHERE key = 'locks.records'`);
+      expect(after.rows[0].value).toEqual(cur.rows[0].value);
+    } finally {
+      await db.query(`UPDATE entity_features SET is_active = true WHERE code = 'site_locks'`);
+    }
+  });
+
   it('every row points at an existing table and a known kind', async () => {
     const r = await db.query(`SELECT count(*)::int AS n FROM entity_features f WHERE to_regclass('public.' || f.store_table) IS NULL`);
     expect(r.rows[0].n).toBe(0);

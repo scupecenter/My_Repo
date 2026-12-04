@@ -23873,7 +23873,7 @@ export interface components {
             code: string;
             kind: string;
             /** @enum {string} */
-            feature: "comments" | "follows" | "labels";
+            feature: "comments" | "follows" | "labels" | "locks";
             name_en: string;
             name_ar: string | null;
             module_key: string;

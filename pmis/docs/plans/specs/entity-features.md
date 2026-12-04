@@ -11,3 +11,6 @@ Design (additive, no permission change):
 Not in this change: locks (separate sign-off, FR-6), activity feed, one comments or follows table, readers switching to the catalogue.
 
 Registers adjusted: none. Reuses: entity_kinds (FR-1), the settings write pattern (FR-2, FR-4), the data reset plan.
+
+## Addendum (migration 4002, FR-6)
+`feature` may also be `locks` (five catalogue rows, display only; enforcement stays with `locks.records`). The follow function reads its kinds from the active `follows` rows. See `entity-catalogue-locks-follows.md`.

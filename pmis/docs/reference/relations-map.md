@@ -239,3 +239,5 @@ WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.re
 
 2026-11-29 (0.15.925, no migration, FR-6): `GET /entities/{kind}/{id}/comments` is the one comment reader for every kind with the active `comments` feature (`task`, `register_record`); it delegates to the existing readers, so access is unchanged.
 **Follow, labels, activity by kind (FR-6b..d, 0.15.927).** `PUT/DELETE /entities/{kind}/{id}/follow`, `GET /entities/{kind}/{id}/labels`, `GET /entities/{kind}/{id}/activity`: like the comment reader, each finds the record and hands the work to `FollowService`, `LabelsService`, `WorkflowService.history` or `RegistersService.history`. A kind without the active feature in `entity_features` answers 404. No migration.
+
+2026-12-03 (0.15.4002, migration 4002, FR-6): `entity_features.feature` may be `locks` (rows for site, company, task, snag, document; store `record_locks`, display only, the guard does not read them). `x_follow()` reads the allowed kinds from the active `follows` rows of `entity_features`; `x_unfollow()` has no gate.
