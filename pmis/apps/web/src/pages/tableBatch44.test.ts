@@ -6,9 +6,10 @@ import { describe, expect, it } from 'vitest';
 const SCREENS: Record<string, string> = {
   'settings/Notifications.tsx': 'screen="notif-matrix"',
   'settings/DataQuality.tsx': 'screen={`dq-${check}`}',
+  'dashboardPsTable.tsx': 'screen="dash-ps-detail"',
 };
 
-describe('table batch 44 uses StandardTable', () => {
+describe('table batch 44 and 45 use StandardTable', () => {
   for (const [file, marker] of Object.entries(SCREENS)) {
     it(file, () => {
       const src = readFileSync(join(__dirname, file), 'utf8');
