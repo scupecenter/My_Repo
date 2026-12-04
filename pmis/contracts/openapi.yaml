@@ -27181,6 +27181,7 @@ components:
         - scope_changed
         - thumbnail_unsupported
         - thumbnails_unavailable
+        - ask_model_unavailable
     PageEnvelope:
       type: object
       required: [items, page]
