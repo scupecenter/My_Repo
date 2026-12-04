@@ -20,7 +20,7 @@ export interface CardRow {
 }
 
 /** Cards a layout shows only when it lists them (new content stays off until an admin turns it on). A saved layout that lists the card, shown or hidden, decides. */
-export const DEFAULT_OFF_CARDS: readonly string[] = ['slips', 'burnup', 'checkpoints', 'throughput'];
+export const DEFAULT_OFF_CARDS: readonly string[] = ['slips', 'burnup', 'checkpoints', 'throughput', 'waiting'];
 
 /** The rows of one tab in display order: shown cards first (as stored, then the unlisted ones), hidden cards last. Unknown codes are dropped. */
 export function tabRows(

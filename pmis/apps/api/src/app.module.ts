@@ -1,5 +1,7 @@
 import { DashboardFlowController, DashboardFlowSettingsController } from './dashboard/dashboard-flow.controller';
 import { DashboardFlowService } from './dashboard/dashboard-flow.service';
+import { DashboardWaitingController } from './dashboard/dashboard-waiting.controller';
+import { DashboardWaitingService } from './dashboard/dashboard-waiting.service';
 import { DashboardThroughputController } from './dashboard/dashboard-throughput.controller';
 import { DashboardThroughputService } from './dashboard/dashboard-throughput.service';
 import { DashboardBurnupController } from './dashboard/dashboard-burnup.controller';
@@ -376,7 +378,7 @@ TrainingModeController, CapacityController, DashboardController, DashboardShares
       OutboundController, // 0.15.475 (own line)
       ForecastMethodController, // 0.15.474 (own line)
       CurveSourceController, // 0.15.1190 (own line)
-      DashboardFlowController, DashboardFlowSettingsController, DashboardSlipsController, DashboardBurnupController, DashboardThroughputController,
+      DashboardFlowController, DashboardFlowSettingsController, DashboardSlipsController, DashboardBurnupController, DashboardThroughputController, DashboardWaitingController,
       ProgressCurveController, // 0.15.1190 (own line)
       ForecastWindowController, // 0.15.431 (own line)
       WarrantyDefaultMonthsController, // 0.15.1366 (own line)
@@ -434,7 +436,7 @@ TrainingModeService, CapacityService, DashboardService, DashboardSharesService, 
       OutboundService, // 0.15.475 (own line)
       ForecastMethodService, // 0.15.474 (own line)
       CurveSourceService, // 0.15.1190 (own line)
-      DashboardFlowService, DashboardSlipsService, DashboardBurnupService, DashboardThroughputService,
+      DashboardFlowService, DashboardSlipsService, DashboardBurnupService, DashboardThroughputService, DashboardWaitingService,
       ProgressCurveService, // 0.15.1190 (own line)
       ForecastWindowService, // 0.15.431 (own line)
       WarrantyDefaultMonthsService, // 0.15.1366 (own line)

@@ -4064,6 +4064,28 @@
     "reset": "Reset view"
   },
   "dash": {
+    "waiting": {
+      "title": "Where sites wait",
+      "empty": "No site has an open milestone in this scope.",
+      "next": "Next milestone",
+      "sites": "Sites",
+      "waiting": "Waiting",
+      "in_work": "In work",
+      "blocked": "Blocked",
+      "older": "Older than {{days}} d",
+      "behind": "Behind baseline",
+      "issues": "Open issues",
+      "na": "n/a",
+      "gate": "Gate: {{gate}}",
+      "hint": "Each site is counted once, at its first open milestone. Hover a milestone to see the gate it waits for.",
+      "hint_sites": "Sites whose next milestone this is.",
+      "hint_waiting": "The gate of this milestone is not open yet.",
+      "hint_in_work": "The gate is open and the milestone is not blocked.",
+      "hint_blocked": "The milestone is blocked.",
+      "hint_older": "More than {{days}} calendar days since the previous milestone was achieved.",
+      "hint_behind": "The baseline date of this milestone has passed.",
+      "hint_issues": "Open issues on these sites. Shown only with the issues permission."
+    },
     "throughput": {
       "title": "Weekly throughput",
       "empty": "No milestones in this scope.",
