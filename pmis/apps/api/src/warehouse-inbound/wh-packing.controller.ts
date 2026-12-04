@@ -1,15 +1,16 @@
-import { Body, Controller, Get, Headers, Param, Put, Query, Res } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Param, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import type { Query as Q } from '../common/query';
+import { WhImportService } from './wh-import.service';
 import { WhPackingService, WhPackingState } from './wh-packing.service';
 
 /** Contract `warehouse` (0.15.3250, migration 3250): packs and pallets setting, the shipment view, item variants (aliases of one primary code). */
 @Controller('warehouse')
 export class WhPackingController {
-  constructor(private readonly svc: WhPackingService) {}
+  constructor(private readonly svc: WhPackingService, private readonly imp: WhImportService) {}
 
   @Get('inbound/packing-settings')
   async state(@Res({ passthrough: true }) res: Response): Promise<WhPackingState> {
@@ -53,5 +54,11 @@ export class WhPackingController {
   @Get('item-lookup')
   find(@Query() q: Q) {
     return this.svc.find(q);
+  }
+
+  /** 0.15.3380: the bulk retro import of receipts (dry_run answers without creating). */
+  @Post('inbound/import')
+  import(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.imp.run(auth, body);
   }
 }

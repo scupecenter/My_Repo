@@ -19,6 +19,8 @@ import { LoadingSkeleton } from '@/components/States';
 import { EntityColumnLocks, EntityLockButton } from '@/components/EntityLocks';
 import { NEED_TONE } from '@/components/SiteDispatch';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { WhItemVariantsPanel } from './warehouse/WhItemVariantsPanel';
+import { WhReceiptImport } from './warehouse/WhReceiptImport';
 import { InlinePanel } from '@/components/InlinePanel';
 import { SavedViews } from '@/components/SavedViews';
 import { StandardTable, type StdCol } from '@/components/StandardTable';
@@ -30,7 +32,7 @@ import { registerErrorMessage } from '@/lib/registerErrors';
 import { DateInput } from '@/components/DateInput';
 import { ReorderLimits, SupplierReturns } from './WarehouseLogistics';
 
-type Tab = 'items' | 'movements' | 'stock' | 'reorder' | 'rma' | 'dispatch' | 'gate' | 'demand' | 'gaps';
+type Tab = 'items' | 'movements' | 'stock' | 'reorder' | 'rma' | 'dispatch' | 'gate' | 'demand' | 'gaps' | 'receive';
 type Dlg = { mode: 'new' } | { mode: 'edit' | 'off' | 'del'; item: WarehouseItem } | null;
 type Rule = NonNullable<WarehouseItem['need_rules']>[number];
 type Form = { code: string; name_en: string; name_ar: string; uom: string; category: string; serial_tracked: boolean; code_source: string; expiry_date: string; rules: Rule[] };
@@ -218,6 +220,7 @@ function Items() {
                 {fe.need_rules && <p role="alert" data-testid="wh-error-need_rules" className="text-lateInk">{fe.need_rules}</p>}
               </fieldset>
             )}
+            {dlg.mode === 'edit' && <WhItemVariantsPanel itemId={dlg.item.id} />}
           </>}
         </FormDialog>
       )}
@@ -575,7 +578,7 @@ export function Warehouse() {
   const { t } = useTranslation();
   const [sp] = useSearchParams();
   const wanted = sp.get('tab');
-  const [tab, setTab] = useState<Tab>((['items', 'movements', 'stock', 'reorder', 'rma', 'dispatch', 'gaps'] as const).find((x) => x === wanted) ?? 'items');
+  const [tab, setTab] = useState<Tab>((['items', 'movements', 'stock', 'reorder', 'rma', 'dispatch', 'gaps', 'receive'] as const).find((x) => x === wanted) ?? 'items');
   return (
     <div data-testid="page-warehouse">
       <div className="mb-3 flex items-center gap-3">
@@ -583,12 +586,12 @@ export function Warehouse() {
         <span className="ms-auto flex items-center gap-2"><ScreenSettingsLink screen="warehouse" /><Link className="btn" data-testid="wh-register-link" to="/registers/warehouse">{t('wh.open_register')}</Link></span>
       </div>
       <div role="tablist" className="mb-3 flex gap-1 border-b border-line overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap">
-        {(['items', 'movements', 'stock', 'reorder', 'rma', 'dispatch', 'gate', 'demand', 'gaps'] as const).map((k) => (
+        {(['items', 'movements', 'stock', 'reorder', 'rma', 'dispatch', 'gate', 'demand', 'gaps', 'receive'] as const).map((k) => (
           <button key={k} role="tab" aria-selected={tab === k} data-testid={`wh-tab-${k}`} onClick={() => setTab(k)}
             className={`px-3 py-2 text-sm ${tab === k ? 'border-b-2 border-accent font-semibold' : 'text-mute'}`}>{t(`wh.tab_${k}`)}</button>
         ))}
       </div>
-      {tab === 'items' && <Items />}{tab === 'movements' && <Movements />}{tab === 'stock' && <Stock />}{tab === 'reorder' && <ReorderLimits />}{tab === 'rma' && <SupplierReturns />}{tab === 'dispatch' && <Dispatch />}{tab === 'gate' && <GateLog />}{tab === 'demand' && <Demand />}{tab === 'gaps' && <Gaps />}
+      {tab === 'receive' && <WhReceiptImport />}{tab === 'items' && <Items />}{tab === 'movements' && <Movements />}{tab === 'stock' && <Stock />}{tab === 'reorder' && <ReorderLimits />}{tab === 'rma' && <SupplierReturns />}{tab === 'dispatch' && <Dispatch />}{tab === 'gate' && <GateLog />}{tab === 'demand' && <Demand />}{tab === 'gaps' && <Gaps />}
     </div>
   );
 }

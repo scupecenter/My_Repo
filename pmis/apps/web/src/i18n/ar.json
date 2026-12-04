@@ -3316,6 +3316,7 @@
     "name": "الاسم",
     "tab_dispatch": "صرف TE",
     "tab_gaps": "إعدادات ناقصة",
+    "tab_receive": "استلام من ملف",
     "quarantine": "الحجر",
     "quarantine_hint": "المرتجعات المعيبة أو التالفة: غير متاحة للصرف.",
     "code_source": "مصدر الرمز",
@@ -11450,5 +11451,29 @@
     "no_packing": "بنود بلا تعبئة",
     "parts": "الأجزاء",
     "retro_mark": "أثر رجعي"
+  },
+  "whImport": {
+    "title": "استلام شحنات من ملف",
+    "note": "الصق أو ارفع ملف CSV لبنود الاستلام، صف لكل بند. الأعمدة: doc_no, doc_date, shipment_no, invoice_no, bol_awb_no, ship_date, parent_shipment_no, item_code, qty, serials (يفصلها ;), pack_no, pallet_no, pallet_type. يمكن أن يكون item_code الرمز الأساسي أو رمز بديل. نقص البيانات لا يوقف الصف إلا الصنف والكمية. تُعلَّم الاستلامات كأثر رجعي (شحنة قبل النظام).",
+    "file": "ملف CSV",
+    "text": "الصفوف",
+    "check": "فحص",
+    "import": "استيراد",
+    "created": "تم إنشاء {{n}} استلامات.",
+    "ok": "{{n}} استلامات جاهزة للاستيراد.",
+    "failed": "{{n}} استلامات بها مشاكل ولم تُستورد.",
+    "bad_header": "يجب أن يسمّي الصف الأول الأعمدة (item_code وqty مطلوبان).",
+    "bad_row": "الصف {{n}}: الكمية ليست رقمًا أكبر من صفر.",
+    "status": "النتيجة",
+    "errors": "المشاكل",
+    "dry": "تم الفحص ولم يُنشأ شيء.",
+    "variants": "الأصناف البديلة",
+    "variants_note": "رموز مكتوبة أخرى لهذا الصنف. تشير إلى هذا الرمز الأساسي.",
+    "variant_code": "الرمز البديل",
+    "variant_label": "الوصف",
+    "variant_add": "إضافة رمز بديل",
+    "variant_none": "لا توجد رموز بديلة.",
+    "variant_reason": "أُضيف من شاشة الصنف",
+    "variant_hidden": "مخفي"
   }
 }

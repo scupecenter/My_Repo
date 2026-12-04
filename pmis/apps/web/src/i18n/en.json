@@ -3308,6 +3308,7 @@
     "name": "Name",
     "tab_dispatch": "TE dispatch",
     "tab_gaps": "Missing configuration",
+    "tab_receive": "Receive from file",
     "quarantine": "Quarantine",
     "quarantine_hint": "Faulty or damaged returns: not available for issue.",
     "code_source": "Code source",
@@ -11349,5 +11350,29 @@
     "no_packing": "Lines without packing",
     "parts": "Parts",
     "retro_mark": "retro"
+  },
+  "whImport": {
+    "title": "Receive shipments from a file",
+    "note": "Paste or upload a CSV of receipt lines, one row per line. Columns: doc_no, doc_date, shipment_no, invoice_no, bol_awb_no, ship_date, parent_shipment_no, item_code, qty, serials (separated by ;), pack_no, pallet_no, pallet_type. item_code can be the primary code or a variant code. Missing data does not stop a row except the item and the quantity. Receipts are marked as retro (shipment from before the system).",
+    "file": "CSV file",
+    "text": "Rows",
+    "check": "Check",
+    "import": "Import",
+    "created": "{{n}} receipts created.",
+    "ok": "{{n}} receipts ready to import.",
+    "failed": "{{n}} receipts have problems and are not imported.",
+    "bad_header": "The first row must name the columns (item_code and qty are required).",
+    "bad_row": "Row {{n}}: the quantity is not a number above zero.",
+    "status": "Result",
+    "errors": "Problems",
+    "dry": "Checked, nothing was created.",
+    "variants": "Variants",
+    "variants_note": "Other written codes of this item. They point at this one primary code.",
+    "variant_code": "Variant code",
+    "variant_label": "Label",
+    "variant_add": "Add a variant",
+    "variant_none": "No variants.",
+    "variant_reason": "Added from the item screen",
+    "variant_hidden": "hidden"
   }
 }

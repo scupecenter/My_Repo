@@ -215,6 +215,7 @@ import { WhInboundController } from './warehouse-inbound/wh-inbound.controller';
 import { WhInboundService } from './warehouse-inbound/wh-inbound.service';
 import { WhPackingController } from './warehouse-inbound/wh-packing.controller';
 import { WhPackingService } from './warehouse-inbound/wh-packing.service';
+import { WhImportService } from './warehouse-inbound/wh-import.service';
 import { MediaService } from './media/media.service';
 import { MediaGeoController } from './media/geo.controller';
 import { GeoService } from './media/geo.service';
@@ -413,6 +414,7 @@ TrainingModeService, CapacityService, DashboardService, DashboardSharesService, 
       MediaService, // 0.15.292
       WhInboundService, // 0.15.3240 (own line)
       WhPackingService, // 0.15.3250 (own line)
+      WhImportService, // 0.15.3380 (own line)
       GeoService, // 0.15.539 (own line)
       DataQualityService, // 0.15.538
       SnapshotWeekdayService, // 0.15.430 (own line)

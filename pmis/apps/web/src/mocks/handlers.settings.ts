@@ -678,6 +678,13 @@ export const settingsHandlers = [
     whpState = { version: whpState.version + 1, enabled: b.enabled!, retro_serials: b.retro_serials!, pallet_types: b.pallet_types! };
     return HttpResponse.json(whpView(), tag(whpState.version));
   }),
+  http.post(`${B}/warehouse/inbound/import`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { dry_run?: boolean; rows: { doc_no?: string }[] };
+    const key = b.rows[0]?.doc_no ?? 'ship:|';
+    return HttpResponse.json({ dry_run: !!b.dry_run, created: b.dry_run ? 0 : 1, failed: 0, ok: b.dry_run ? 1 : 0, groups: [{ key, doc_no: b.rows[0]?.doc_no ?? null, rows: b.rows.length, status: b.dry_run ? 'ok' : 'created', errors: [] }] });
+  }),
+  http.get(`${B}/warehouse/items/:id/variants`, () => { const g = guard(); if (g) return g; return HttpResponse.json([]); }),
   http.get(`${B}/warehouse/inbound/shipments`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [] }); }),
   // ------------------------------------------------------------------ warehouse inbound shipment data (contract 0.15.3240)
   http.get(`${B}/warehouse/inbound/settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json(whiView(), tag(whiState.version)); }),

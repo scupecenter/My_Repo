@@ -13284,6 +13284,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/warehouse/inbound/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bulk retro import of receipts (0.15.3380)
+         * @description Needs the warehouse module view; every receipt is created through the same database call as `POST /warehouse/movements`, so its create right, region and rules apply. At most 5000 rows. `dry_run` creates nothing.
+         */
+        post: operations["importWhReceipts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/warehouse/inbound/packing-settings": {
         parameters: {
             query?: never;
@@ -16650,6 +16670,50 @@ export interface components {
         };
         WhShipmentList: {
             items: components["schemas"]["WhShipment"][];
+        };
+        WhImportRow: {
+            doc_no?: string;
+            /** Format: date */
+            doc_date?: string;
+            shipment_no?: string;
+            invoice_no?: string;
+            bol_awb_no?: string;
+            /** Format: date */
+            ship_date?: string;
+            /** @description The Shipment No. of the parent receipt (a part of a split shipment): in the same file or an existing receipt. */
+            parent_shipment_no?: string;
+            /** @description The primary item code or a variant code. */
+            item_code: string;
+            qty: number;
+            serials?: string[];
+            pack_no?: string;
+            pallet_no?: string;
+            pallet_type?: string;
+        };
+        WhImportInput: {
+            dry_run?: boolean;
+            rows: components["schemas"]["WhImportRow"][];
+        };
+        WhImportResult: {
+            dry_run: boolean;
+            created: number;
+            failed: number;
+            /** @description Receipts that passed a dry run. */
+            ok: number;
+            groups: {
+                key: string;
+                doc_no?: string | null;
+                rows: number;
+                /** @enum {string} */
+                status: "created" | "ok" | "error";
+                /** Format: uuid */
+                movement_id?: string;
+                errors: {
+                    row?: number;
+                    code: string;
+                    message: string;
+                }[];
+            }[];
         };
         /** @description 0.15.731. The API token setting (`security.api_tokens`, migration 0890). */
         ApiTokenSetting: {
@@ -54626,6 +54690,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WhInboundReport"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    importWhReceipts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhImportInput"];
+            };
+        };
+        responses: {
+            /** @description One result per receipt of the file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhImportResult"];
                 };
             };
             401: components["responses"]["Unauthorized"];
