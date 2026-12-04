@@ -12,7 +12,7 @@
 --              start of alert_rules_run() and does nothing until a System Admin exists (the rule needs an author).
 --
 -- The kind list of the table, alert_rule_params_errs() and alert_rules_run() are accumulating objects: each is patched in place and idempotently (the stored
--- text is extended at anchors), so kinds added by other migrations stay. No table, no reset-plan change, no role grant widened.
+-- text is extended at anchors), so kinds added by other migrations stay. No table, no reset-plan change, no grant of any kind (the definer rights it uses already exist, see the end of the file).
 
 -- 1. the closed kind list of the table
 DO $$
@@ -128,8 +128,10 @@ BEGIN
   END IF;
 END $$;
 
-GRANT SELECT ON public.users, public.register_definitions, public.regions, public.sites, public.task_instances, public.task_definitions, public.task_predecessors TO pmis_definer;
-GRANT INSERT ON public.alert_rules TO pmis_definer;
+-- Rights: none are granted here. alert_rules_seed_defaults() and the data_gaps branch run as pmis_definer, which already holds SELECT on users, register_definitions, regions,
+-- sites, task_instances, task_definitions and task_predecessors (0006, 0018, 0037, 0052, 0089 and others) and owns alert_rules (0341), so INSERT needs no grant.
+-- The earlier table-level GRANT lines of this file were removed so the migration widens nothing. The seed function is a door: EXECUTE only for pmis_definer
+-- (called by alert_rules_run), revoked from PUBLIC and pmis_app below.
 DO $$
 BEGIN
   ALTER FUNCTION public.alert_rules_seed_defaults() OWNER TO pmis_definer;
