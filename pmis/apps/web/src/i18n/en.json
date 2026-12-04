@@ -4064,6 +4064,18 @@
     "reset": "Reset view"
   },
   "dash": {
+    "burnup": {
+      "title": "RFI and On-Air against baseline",
+      "empty": "No RFI or On-Air milestones in this scope.",
+      "legend": "Solid: achieved. Dashed: baseline. Dotted: forecast. Cumulative sites by week.",
+      "hint": "Cumulative sites by week (weeks start on Monday). The achieved line stops at the reference week.",
+      "hint_rate": "Rate = sites achieved in the last 56 days divided by {{weeks}} weeks. ECD = reference week plus remaining sites divided by the rate.",
+      "chart": "Weekly chart: {{name}}",
+      "summary": "{{done}} of {{applicable}} done, {{remaining}} remaining, {{rate}} sites per week",
+      "ecd": "ECD {{date}}",
+      "complete": "Complete",
+      "no_rate": "No forecast (nothing achieved in the last 56 days)"
+    },
     "slips": {
       "title": "Biggest slips",
       "empty": "No milestone is behind its baseline.",
