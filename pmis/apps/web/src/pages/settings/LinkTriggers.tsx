@@ -48,8 +48,8 @@ export function LinkTriggers() {
   const pairsOk = pairs.every((p) => p.from !== '' && p.to !== '') && pairs.length <= 20 && new Set(pairs.map((p) => p.to)).size === pairs.length;
   const uploadOk = rUpload === '' || /^[A-Za-z0-9_.-]{1,60}$/.test(rUpload);
   const resetRule = () => { setRMap([{ from: '', to: '' }]); setRType(''); setRReason(''); setRNotice(false); setRUpload(''); setEditId(null); };
-  const ruleBody = (x: { register_key: string; field_code: string; event_kind?: string; params: unknown }, over: Partial<LinkRuleBody>): LinkRuleBody => {
-    const p = x.params as { to_state?: 'entry' | 'in_review' | 'in_approval' | 'voided' | null; record_type?: string | null; map?: { from: string; to: string }[]; daily_cap?: number; notice_only?: boolean; require_upload?: string };
+  const ruleBody = (x: { register_key: string; field_code: string; event_kind?: string; params?: unknown }, over: Partial<LinkRuleBody>): LinkRuleBody => {
+    const p = (x.params ?? {}) as { to_state?: 'entry' | 'in_review' | 'in_approval' | 'voided' | null; record_type?: string | null; map?: { from: string; to: string }[]; daily_cap?: number; notice_only?: boolean; require_upload?: string };
     return { register_key: x.register_key, field_code: x.field_code, event_kind: x.event_kind === 'target_state_changed' ? 'target_state_changed' : 'approved', to_state: p.to_state ?? null, record_type: p.record_type ?? null, map: p.map ?? [], daily_cap: p.daily_cap ?? 50, notice_only: p.notice_only === true ? true : null, require_upload: p.require_upload ?? null, reason: '', ...over };
   };
   const capNum = Number(rCap);
