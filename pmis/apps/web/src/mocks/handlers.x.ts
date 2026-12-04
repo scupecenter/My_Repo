@@ -105,6 +105,7 @@ function workload(region: number | null) {
 /** Every comment of the mock, task threads and register threads together (PM item 18 actions address a comment by id alone). */
 const everyComment = (): Comment[] => [...db().tasks, ...db().extra].flatMap((t) => t.comments ?? []).concat(Object.values(db().x.regComments).flat());
 
+const planFreezes: { id: string; label: string; note: string | null; site_count: number; row_count: number; frozen_at: string; frozen_by_name: string }[] = [];
 export const xHandlers = [
   // ---- X1
   http.get(`${B}/notifications`, ({ request }) => { const g = guard(); if (g) return g; return inboxPage(new URL(request.url).searchParams); }),
@@ -181,6 +182,41 @@ export const xHandlers = [
     db().x.regComments[r.entity_id] = [...(db().x.regComments[r.entity_id] ?? []), c];
     save();
     return HttpResponse.json(c, { status: 201 });
+  }),
+
+  // ---- 0.15.480: frozen plans (in memory)
+  http.get(`${B}/plan-freezes`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ items: [...planFreezes].reverse(), can_freeze: true });
+  }),
+  http.post(`${B}/plan-freezes`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { label?: string; note?: string | null };
+    if (!b.label?.trim() || b.label.length > 120) return invalid('/label');
+    const f = { id: crypto.randomUUID(), label: b.label.trim(), note: b.note ?? null, site_count: 3, row_count: 12, frozen_at: new Date().toISOString(), frozen_by_name: 'Admin' };
+    planFreezes.push(f);
+    return HttpResponse.json({ id: f.id, sites: f.site_count, rows: f.row_count }, { status: 201 });
+  }),
+  http.delete(`${B}/plan-freezes/:id`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const i = planFreezes.findIndex((f) => f.id === params.id);
+    if (i < 0) return problem(404, 'not_found', 'Not found');
+    planFreezes.splice(i, 1);
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.get(`${B}/plan-freezes/:id/report`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const f = planFreezes.find((x) => x.id === params.id);
+    if (!f) return problem(404, 'not_found', 'Not found');
+    return HttpResponse.json({
+      freeze: { id: f.id, label: f.label, note: f.note, frozen_at: f.frozen_at }, as_of: tripoliToday(),
+      totals: { rows: 12, done: 8, done_late: 3, open_overdue: 2, avg_days: 4.5 },
+      stages: [{ code: 'MS1', name_en: 'Site acquired', name_ar: null, rows: 6, done: 6, done_late: 1, open_overdue: 0, avg_days: 2, worst_days: 9 }, { code: 'MS2', name_en: 'Design approved', name_ar: null, rows: 6, done: 2, done_late: 2, open_overdue: 2, avg_days: 12, worst_days: 20 }],
+      regions: [{ region_id: 1, rows: 12, done: 8, done_late: 3, open_overdue: 2, avg_days: 4.5 }],
+      contractors: [{ contractor: 'Civil Co', rows: 12, done: 8, done_late: 3, open_overdue: 2, avg_days: 4.5, worst_days: 20 }],
+      contractor_source: { field: 'Site Master column AJ (Contractor Name): the party of the first active CW order of the site', source: 'procurement_records + external_parties, the 0107/0119 rule of column AJ' },
+      worst: [{ site_id: crypto.randomUUID(), site_code: 'TRP-001', region_id: 1, code: 'MS2', base: '2026-10-01', actual: null, days: 20, open: true }],
+    });
   }),
 
   // ---- PM item 18 (0.15.247): a 👍 reaction and a resolved flag on any comment (task or register record)
@@ -282,6 +318,18 @@ export const xHandlers = [
         { code: 'MS1', seq: 1, name_en: 'Acquisition', name_ar: 'الاستحواذ', finished: 30, avg_days: 33, p85_days: 55, worst_days: 90, open: 3, open_avg_days: 20, rank: 2 },
       ],
       slowest_sites: [{ site_id: '00000000-0000-4000-8000-000000000001', site_code: 'TRP-0001', region_id: 1, code: 'MS3', name_en: 'Civil works', name_ar: 'الأعمال المدنية', days: 120, open: false }] });
+  }),
+  http.get(`${B}/reports/site-compare`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const q = new URL(request.url).searchParams;
+    const a = q.get('a') ?? '', b = q.get('b') ?? '';
+    if (!/^[0-9a-f-]{36}$/i.test(a) || !/^[0-9a-f-]{36}$/i.test(b) || a === b) return invalid('/b');
+    const side = (id: string, code: string, approved: number, overdue: number) => ({ id, site_code: code, name: `Site ${code}`, name_ar: `موقع ${code}`, region_id: 1, status: 'in_progress', current_milestone: 'MS3', delivery_scenario: 'greenfield', project_phase: null,
+      tasks: { applicable: 20, approved, open: 20 - approved, overdue, worst_delay_days: overdue * 6 } });
+    return HttpResponse.json({ as_of: '2026-11-28', a: side(a, 'TRP-0001', 12, 2), b: side(b, 'TRP-0002', 8, 5), stages: [
+      { code: 'MS1', seq: 1, name_en: 'Acquisition', name_ar: 'الاستحواذ', a_state: 'done', a_days: 30, a_finished: '2026-09-01', b_state: 'done', b_days: 45, b_finished: '2026-09-20', diff_days: 15 },
+      { code: 'MS2', seq: 2, name_en: 'Design', name_ar: 'التصميم', a_state: 'open', a_days: 20, a_finished: null, b_state: 'not_started', b_days: null, b_finished: null, diff_days: null },
+    ] });
   }),
   http.get(`${B}/reports/time-in-state`, ({ request }) => {
     const g = guard(); if (g) return g;
