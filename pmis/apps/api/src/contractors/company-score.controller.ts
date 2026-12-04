@@ -65,6 +65,7 @@ export class CompanyScoreController {
   }
 
   @Post('companies/:party_id/score/adjustment')
+  @HttpCode(200)
   setAdjustment(@Param('party_id') party: string, @Body() body: unknown) {
     return this.svc.setAdjustment(party, body);
   }
