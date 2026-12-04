@@ -152,6 +152,8 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 **Role dialog tabs (N-042).** No new table and no new link. Layout only: the same role fields and the same `PATCH /roles/{id}` body, in three sections.
 **Personal record templates (0741).** `user_record_templates` holds the caller's own templates (register key, name, record type, plain values). It links to `users` (owner) only. It holds no record, site, party or file id, so it creates no link between registers. Starting a record from a template or a previous record copies plain values into the form; the normal create still runs.
 
+**GECOL reads from the order (4169, FINAL-R3).** The derive rules gecol_procurement_contractor and gecol_procurement_pr_no (0363) read from the order linked by `gecol.procurement_record_id` (1080), same-site order as fallback; gecol.pr_no and gecol.contractor are derived (read-only), so they are never typed twice. No new route, no table.
+
 ## 4. Gaps and proposals
 
 1. **Warehouse receipt to Procurement order.** A PL / OPEN receipt (stock coming in) names no order, so what arrived against a PO is not visible in
