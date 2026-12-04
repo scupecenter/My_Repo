@@ -13,7 +13,6 @@ import type { ColCtx, Ctx } from './studioCtx';
 import { StudioCard } from './StudioForms';
 import { Field, OptionRow} from '@/components/ui';
 
-const lbl = 'block text-sm font-semibold';
 const field = 'input mt-1 min-h-11 font-normal';
 export const COLUMN_TYPE_LIST: ColumnType[] = ['text', 'number', 'date', 'list', 'yes_no'];
 
