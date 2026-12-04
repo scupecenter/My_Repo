@@ -4757,7 +4757,7 @@ paths:
                   record_id: { type: string, format: uuid, description: 'The Change Control draft (register `change_control`), in entry.' }
                   change_id: { type: string }
                   stage_code: { type: string }
-                  old_date: { type: string, format: date, nullable: true }
+                  old_date: { type: [string, 'null'], format: date }
                   new_date: { type: string, format: date }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
