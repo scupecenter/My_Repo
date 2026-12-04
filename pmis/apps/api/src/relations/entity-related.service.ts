@@ -76,6 +76,16 @@ export class EntityRelatedService {
         if (!rows[0]) throw problems.notFound();
         return {};
       }
+      case 'contract': {
+        // a contract of a contractor (Contractors register, record type contract): the same module rights as the company
+        const a = await this.access.regions('contractors', 'view');
+        const b = await this.access.regions('procurement', 'view');
+        const u = unionRegions(a, b);
+        if (u !== null && u.length === 0) throw problems.forbidden('module_forbidden', 'You cannot use Contractors or Procurement.');
+        const rows = await this.db.tx.$queryRaw<{ id: string }[]>`SELECT id::text AS id FROM external_party_contracts WHERE id = ${id}::uuid`;
+        if (!rows[0]) throw problems.notFound();
+        return {};
+      }
       case 'user': {
         await this.access.requireRegions('users', 'view');
         const rows = await this.db.tx.$queryRaw<{ id: string }[]>`SELECT id::text AS id FROM users WHERE id = ${id}::uuid`;
@@ -131,6 +141,11 @@ export class EntityRelatedService {
       case 'company':
         parts.push(tasks(Prisma.sql`t.external_party_id = ${id}::uuid`), snags(Prisma.sql`s.responsible_party_id = ${id}::uuid`),
           reg(Prisma.sql`EXISTS (SELECT 1 FROM register_fields f WHERE f.register_key = r.register_key AND (f.field_type = 'external_team' OR f.code = 'supplier_party_id') AND r.data ->> f.code = ${id})`));
+        break;
+      case 'contract':
+        // the contract record itself, the record of its company, and any record that holds the contract id in one of its fields
+        parts.push(reg(Prisma.sql`(r.entity_id = ${id}::uuid OR r.entity_id = (SELECT party_id FROM external_party_contracts WHERE id = ${id}::uuid)
+          OR EXISTS (SELECT 1 FROM register_fields f WHERE f.register_key = r.register_key AND r.data ->> f.code = ${id}))`));
         break;
       case 'user':
         // the person named on a record (a user or multi-user field), holding its ball, or holding a task or snag
