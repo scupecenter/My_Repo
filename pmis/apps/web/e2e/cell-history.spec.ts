@@ -1,9 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { answerAnnouncements, login } from './helpers';
 
-// R3-37: the cell history popover in the register tables and the Task grid, behind the per-person
-// "Cell history in tables" switch (off by default). EN and AR. The switch lives in
-// Settings > Screens > Interface > "On this device"; here it is set straight into localStorage.
+// ta5: the cell history popover in the register tables and the Task grid, on hover/focus
+// (always on touch), for Audit Log readers only. No switch. EN and AR.
 const SITE = '/sites/50000000-0000-4000-8000-000000000001';
 
 for (const c of [{ locale: 'en' }, { locale: 'ar' }] as const) {
@@ -11,7 +10,6 @@ for (const c of [{ locale: 'en' }, { locale: 'ar' }] as const) {
     await page.addInitScript((l) => {
       localStorage.setItem('pmis.locale', l);
       localStorage.setItem('pmis.site.layout', '"list"');
-      localStorage.setItem('pmis.extra.cell_history', 'true');
     }, c.locale);
     await login(page, 'pm');
     await answerAnnouncements(page, 'agree');

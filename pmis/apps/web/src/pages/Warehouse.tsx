@@ -29,7 +29,6 @@ import { decodeFilter, encodeFilter, type FilterTree } from '@/api/views';
 import { useToast } from '@/components/Toast';
 import { hasGrant, isAdmin } from '@/lib/perm';
 import { registerErrorMessage } from '@/lib/registerErrors';
-import { useExtra } from '@/lib/uiExtras';
 import { DateInput } from '@/components/DateInput';
 import { ReorderLimits, SupplierReturns } from './WarehouseLogistics';
 import { MaterialsFlowTab } from './WarehouseFlow';
@@ -59,9 +58,8 @@ function Items() {
   const [dlg, setDlg] = useState<Dlg>(null);
   const [f, setF] = useState<Form>(EMPTY);
   const cols = useItemColumns().data ?? [];
-  // Item 30.4: per-cell history on the item grid, behind the shared cell_history switch (off by default), audit readers only.
-  const histOn = useExtra('cell_history');
-  const cellHist = (x: WarehouseItem, field: string, label: string) => !histOn ? null : (
+  // Item 30.4: per-cell history on the item grid, on hover/focus (always on touch), audit readers only (FieldHistory hides itself otherwise).
+  const cellHist = (x: WarehouseItem, field: string, label: string) => (
     <span className="opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
       <FieldHistory entityType="warehouse_item" entityId={x.id} field={field} label={label} />
     </span>);

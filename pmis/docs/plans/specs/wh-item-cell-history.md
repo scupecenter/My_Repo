@@ -5,8 +5,8 @@ Extend the shared cell history (Audit Log popover) from register tables and the 
 Warehouse > Items grid, so an item field's past values are one hover away.
 
 ## Behaviour
-- Switch: the existing per-person `cell_history` option in Settings > Screens > Interface
-  ("On this device"), off by default. With the switch off the grid is byte-for-byte as before.
+- No switch: the button appears on hover or keyboard focus of the cell (always on touch),
+  for Audit Log readers only, as the ta5 spec says.
 - Audience: only people who can read the Audit Log get the buttons (FieldHistory self-gates).
 - Cells covered: code, name (the language-active name field), unit, category, serial-tracked,
   status, and each custom column (field = the custom column code).
@@ -16,7 +16,7 @@ Warehouse > Items grid, so an item field's past values are one hover away.
 ## Tests
 - `apps/web/src/pages/warehouse.test.tsx`: off shows no buttons; on + audit reader shows buttons
   and opens the popover; on + non-reader shows none.
-- `apps/web/e2e/warehouse-item-cell-history.spec.ts`: EN and AR, switch on and off.
+- `apps/web/e2e/warehouse-item-cell-history.spec.ts`: EN and AR, popover open.
 
 ## Rollout
 Off by default; each person turns it on under Settings > Screens > Interface. No migration,

@@ -1,15 +1,13 @@
 import { expect, test } from '@playwright/test';
 import { answerAnnouncements, login } from './helpers';
 
-// Item 30.4: the cell history popover on the Warehouse Items grid, behind the shared per-person
-// "Cell history in tables" switch (off by default). EN and AR. The switch lives in
-// Settings > Screens > Interface > "On this device"; here it is set straight into localStorage.
+// Item 30.4: the cell history popover on the Warehouse Items grid, on hover/focus (always on
+// touch), for Audit Log readers only. No switch. EN and AR.
 
 for (const c of [{ locale: 'en' }, { locale: 'ar' }] as const) {
   test(`warehouse item cell history (${c.locale})`, async ({ page }) => {
     await page.addInitScript((l) => {
       localStorage.setItem('pmis.locale', l);
-      localStorage.setItem('pmis.extra.cell_history', 'true');
     }, c.locale);
     await login(page, 'pm');
     await answerAnnouncements(page, 'agree');

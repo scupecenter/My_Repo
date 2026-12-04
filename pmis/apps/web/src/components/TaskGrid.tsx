@@ -15,7 +15,6 @@ import { OverrideBadge } from './OverrideBadge';
 import { MoreMenu } from './PageHeader';
 import { EmptyState, NoResults } from './States';
 import { FieldHistory } from '@/components/logs/FieldHistory';
-import { useExtra } from '@/lib/uiExtras';
 import { ActiveChips, BulkBar, ColumnMenu, Empty, HEADER_H, HeaderRow, NotApplicable, pin, QuickFilter, SelectBox, totalWidth, tracks, Trunc, useTablePrefs } from './TableKit';
 import { displayAttrs, ROWNO_COL, RowNo, SearchBox, TableCount, TableToolbar, WRAP_EXTRA } from './TableStandard';
 import { SavedViews } from './SavedViews';
@@ -112,7 +111,6 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
   const patch = useDatePatch(siteId);
   const [sp, setSp] = useSearchParams();
   const api2 = useTablePrefs('task-grid', DEFS);
-  const histOn = useExtra('cell_history');
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [active, setActive] = useState({ row: 0, col: 0 });
   const [edit, setEdit] = useState<{ id: string; field: DateCol } | null>(null);
@@ -226,9 +224,9 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
         {task[key] ?? (task.state === 'na' ? <NotApplicable /> : <Empty />)}
       </button>
     );
-    // R3-37: the history popover of the date, when the person switched it on (Settings > On this device)
+    // ta5: the history popover of the date, on hover/focus (always on touch), for Audit Log readers (FieldHistory hides itself otherwise).
     // The history button stops click and key propagation like the register cells do, so Enter on it does not start a date edit.
-    return histOn ? <span className="flex items-center gap-1" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>{btn}<FieldHistory entityType="task" entityId={task.id} field={key} label={t(`grid.${name}`)} /></span> : btn;
+    return <span className="group flex items-center gap-1" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>{btn}<span className="opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"><FieldHistory entityType="task" entityId={task.id} field={key} label={t(`grid.${name}`)} /></span></span>;
   };
 
   const cell = (id: string, task: TaskSummary, ix: number, name: string) => {
