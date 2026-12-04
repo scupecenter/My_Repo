@@ -2,7 +2,6 @@ import { SettingsChangeLog } from "./SettingsChangeLog";
 import { MissingArabicHint } from '@/components/MissingArabicHint';
 import { Plus, Trash2 } from "lucide-react";
 import { UnsavedGuard } from '@/lib/unsavedGuard';
-import { useSettingsPageBar } from './SettingsShell';
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -10,6 +9,7 @@ import { useGoals, useSetGoals, type Goal } from "@/api/goals";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
+import { useSettingsPageBar } from './SettingsShell';
 
 const PERIODS = ["month", "quarter", "year"] as const;
 
@@ -32,22 +32,21 @@ export function goalId(name: string, taken: string[]): string {
  * The fixed targets of Settings, Screens, Dashboard (sites per batch, monthly On-Air) stay there and keep feeding the On-Air counter.
  */
 export function GoalsSettings() {
+  const { t, i18n } = useTranslation();
+  const toast = useToast();
   const q = useGoals();
+  const set = useSetGoals();
+  const [draft, setDraft] = useState<Goal[] | null>(null);
+  const [open, setOpen] = useState(false);
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own Save button
+  const inShell = useSettingsPageBar({ dirty: !!draft, saving: set.isPending, saveDisabled: (!!draft && draft.some((g) => g.name_en.trim() === "" || !Number.isInteger(g.target) || g.target < 1 || g.target > 100000)), saveTestId: 'goals-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
   if (!q.data)
     return (
       <section className="card p-4" data-testid="page-goals-settings">
         <QueryFallback queries={[q]} testid="goals-settings-loading" />
       </section>
     );
-  return <GoalsSettingsForm s={q.data} />;
-}
-
-function GoalsSettingsForm({ s }: { s: NonNullable<ReturnType<typeof useGoals>['data']> }) {
-  const { t, i18n } = useTranslation();
-  const toast = useToast();
-  const set = useSetGoals();
-  const [draft, setDraft] = useState<Goal[] | null>(null);
-  const [open, setOpen] = useState(false);
+  const s = q.data;
   const rows = draft ?? s.goals;
   const ar = i18n.language.startsWith("ar");
   const change = (i: number, patch: Partial<Goal>) =>
@@ -69,8 +68,6 @@ function GoalsSettingsForm({ s }: { s: NonNullable<ReturnType<typeof useGoals>['
   const invalid = rows.some(
     (g) => g.name_en.trim() === "" || !Number.isInteger(g.target) || g.target < 1 || g.target > 100000,
   );
-  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own buttons
-  const inShell = useSettingsPageBar({ dirty: !!draft, saving: set.isPending, saveDisabled: invalid, saveTestId: 'goals-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
   return (
     <section className="card space-y-4 p-4" data-testid="page-goals-settings">
       <h2 className="font-bold">{t("goals.settings_title")}</h2>
@@ -158,17 +155,13 @@ function GoalsSettingsForm({ s }: { s: NonNullable<ReturnType<typeof useGoals>['
           <Plus size={16} aria-hidden="true" /> {t("goals.add")}
         </button>
         <UnsavedGuard scope="settings" dirty={!!draft && !invalid} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: s.version, body: { goals: rows.map((g) => ({ ...g, name_en: g.name_en.trim(), name_ar: g.name_ar?.trim() || null })), reason } }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
-        {inShell ? null : (
-          <>
-            <button className="btn btn-accent" data-testid="goals-save" disabled={!draft || invalid} onClick={() => setOpen(true)}>
-              {t("common.save")}
-            </button>
-            {draft && (
-              <button className="btn" data-testid="goals-discard" onClick={() => setDraft(null)}>
-                {t("common.cancel")}
-              </button>
-            )}
-          </>
+        {!inShell && <button className="btn btn-accent" data-testid="goals-save" disabled={!draft || invalid} onClick={() => setOpen(true)}>
+          {t("common.save")}
+        </button>}
+        {!inShell && draft && (
+          <button className="btn" data-testid="goals-discard" onClick={() => setDraft(null)}>
+            {t("common.cancel")}
+          </button>
         )}
       </div>
       <FormDialog

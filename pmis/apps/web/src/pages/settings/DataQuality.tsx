@@ -17,21 +17,19 @@ const cell = (v: unknown): string => (Array.isArray(v) ? v.join(', ') : v === nu
  * the regions of the person, and names what is wrong without showing field values. The setting is audited, with a reason, a step-up and If-Match.
  */
 export function DataQualityScreen() {
-  const q = useDataQualitySettings();
-  if (!q.data) return <QueryFallback queries={[q]} testid="dq-loading" />;
-  return <DataQualityForm cur={q.data} />;
-}
-
-function DataQualityForm({ cur }: { cur: NonNullable<ReturnType<typeof useDataQualitySettings>['data']> }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
-  const set = useSetDataQualitySettings();
+  const q = useDataQualitySettings(), set = useSetDataQualitySettings();
   const regs = useRegions().data ?? [];
   const [check, setCheck] = useState('');
   const [region, setRegion] = useState('');
   const [draft, setDraft] = useState<Draft | null>(null);
   const [open, setOpen] = useState(false);
-  const rep = useDataQualityReport(check, region, cur.enabled);
+  const rep = useDataQualityReport(check, region, !!q.data?.enabled);
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own Save button
+  const inShell = useSettingsPageBar({ enabled: q.data?.can_edit ?? false, dirty: (!!draft && !!q.data && JSON.stringify(draft) !== JSON.stringify({ enabled: q.data.enabled, checks: q.data.checks, required_site_fields: q.data.required_site_fields, max_rows: q.data.max_rows })), saving: set.isPending, saveTestId: 'dq-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
+  if (!q.data) return <QueryFallback queries={[q]} testid="dq-loading" />;
+  const cur = q.data;
   const base: Draft = { enabled: cur.enabled, checks: cur.checks, required_site_fields: cur.required_site_fields, max_rows: cur.max_rows };
   const v = draft ?? base;
   const dirty = JSON.stringify(v) !== JSON.stringify(base);
@@ -39,8 +37,6 @@ function DataQualityForm({ cur }: { cur: NonNullable<ReturnType<typeof useDataQu
   const patch = (p: Partial<Draft>) => setDraft({ ...v, ...p });
   const toggle = (list: string[], k: string, on: boolean) => (on ? [...list, k] : list.filter((x) => x !== k));
   const save = (reason: string, done: (ok: boolean) => void) => set.mutate({ version: cur.version, ...v, reason }, { onSuccess: () => { setDraft(null); done(true); }, onError: () => done(false) });
-  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own Save button
-  const inShell = useSettingsPageBar({ enabled: !ro, dirty, saving: set.isPending, saveTestId: 'dq-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
   return (
     <div className="space-y-4" data-testid="page-data-quality">
       <section className="card space-y-3 p-4">

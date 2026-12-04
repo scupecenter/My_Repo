@@ -21,43 +21,44 @@ const clean = (d: Draft): Draft => ({
 });
 const CODE = /^[a-z0-9_]{2,30}$/;
 
+/** The same validity the page uses for its Save, outside the component so the shared bar can read it before the loading return. */
+const validDraft = (v: Draft): boolean => {
+  const skillCodes = v.skills.map((s) => s.code.trim());
+  const crewIds = v.crews.map((c) => c.id.trim());
+  const taskCodes = v.efforts.map((e) => e.task_code.trim());
+  return v.skills.every((s) => CODE.test(s.code.trim()) && s.name_en.trim()) && new Set(skillCodes).size === skillCodes.length
+    && v.crews.every((c) => c.id.trim() && c.name.trim() && c.size >= 1 && c.skills.every((x) => skillCodes.includes(x))) && new Set(crewIds).size === crewIds.length
+    && v.efforts.every((e) => e.task_code.trim() && skillCodes.includes(e.skill) && e.person_days > 0 && e.person_days <= 365) && new Set(taskCodes).size === taskCodes.length;
+};
+
 /**
  * Settings > Screens > Capacity planning (migration 0666, contract 0.15.595): the skills, the crews of each region with their skills, the
  * person-days one task of each definition needs, and the working-week parameters the /capacity page computes from. A System Admin or a
  * delegate of settings edit for all regions saves it with a reason and a step-up (audited).
  */
 export function CapacitySettings() {
-  const q = useCapacitySettings();
-  if (!q.data) return <QueryFallback queries={[q]} testid="capset-loading" />;
-  return <CapacitySettingsForm cur={q.data} />;
-}
-
-function CapacitySettingsForm({ cur }: { cur: NonNullable<ReturnType<typeof useCapacitySettings>['data']> }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
-  const set = useSetCapacitySettings(), regions = useRegions();
+  const q = useCapacitySettings(), set = useSetCapacitySettings(), regions = useRegions();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [open, setOpen] = useState(false);
-  const base: Draft = { skills: cur.skills, crews: cur.crews, efforts: cur.efforts, days_per_week: cur.days_per_week, utilization_pct: cur.utilization_pct, horizon_weeks: cur.horizon_weeks };
+  const cur = q.data;
+  const base: Draft | null = cur ? { skills: cur.skills, crews: cur.crews, efforts: cur.efforts, days_per_week: cur.days_per_week, utilization_pct: cur.utilization_pct, horizon_weeks: cur.horizon_weeks } : null;
   const v = draft ?? base;
-  const dirty = JSON.stringify(clean(v)) !== JSON.stringify(clean(base));
+  const dirty = !!v && !!base && JSON.stringify(clean(v)) !== JSON.stringify(clean(base));
+  const ok = !!v && validDraft(v);
+  const inShell = useSettingsPageBar({ enabled: !!cur?.can_edit, dirty, saving: set.isPending, saveDisabled: !ok, saveTestId: 'capset-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
+  if (!cur || !v) return <QueryFallback queries={[q]} testid="capset-loading" />;
   const ro = !cur.can_edit;
   const ar = i18n.language === 'ar';
   const patch = (p: Partial<Draft>) => setDraft({ ...v, ...p });
   const skillCodes = v.skills.map((s) => s.code.trim());
   const dupSkill = new Set(skillCodes).size !== skillCodes.length;
-  const crewIds = v.crews.map((c) => c.id.trim());
-  const taskCodes = v.efforts.map((e) => e.task_code.trim());
-  const ok = v.skills.every((s) => CODE.test(s.code.trim()) && s.name_en.trim()) && !dupSkill
-    && v.crews.every((c) => c.id.trim() && c.name.trim() && c.size >= 1 && c.skills.every((s) => skillCodes.includes(s))) && new Set(crewIds).size === crewIds.length
-    && v.efforts.every((e) => e.task_code.trim() && skillCodes.includes(e.skill) && e.person_days > 0 && e.person_days <= 365) && new Set(taskCodes).size === taskCodes.length;
   const setSkill = (i: number, p: Partial<Draft['skills'][number]>) => patch({ skills: v.skills.map((s, j) => (j === i ? { ...s, ...p } : s)) });
   const setCrew = (i: number, p: Partial<Draft['crews'][number]>) => patch({ crews: v.crews.map((c, j) => (j === i ? { ...c, ...p } : c)) });
   const setEffort = (i: number, p: Partial<Draft['efforts'][number]>) => patch({ efforts: v.efforts.map((e, j) => (j === i ? { ...e, ...p } : e)) });
   const num = (s: string) => (s === '' || Number.isNaN(Number(s)) ? 0 : Number(s));
   const save = (reason: string) => set.mutate({ version: cur.version, ...clean(v), reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } });
-  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own Save button
-  const inShell = useSettingsPageBar({ enabled: !ro, dirty, saving: set.isPending, saveDisabled: !ok, saveTestId: 'capset-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
   return (
     <section className="card space-y-5 p-4" data-testid="page-capacity-settings">
       <div>
