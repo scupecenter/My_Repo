@@ -483,10 +483,6 @@ BEGIN
   k := public.outbound_event_kinds();
   IF NOT ('attendance_punched' = ANY (k)) THEN
     k := k || ARRAY['attendance_punched'];
-<<<<<<<< HEAD:pmis/apps/api/prisma/migrations/4906_attendance/migration.sql
-    k := array_append(k, 'attendance_punched');
-========
->>>>>>>> refs/tmp/b/2494:pmis/apps/api/prisma/migrations/4905_attendance/migration.sql
     EXECUTE format('CREATE OR REPLACE FUNCTION public.outbound_event_kinds() RETURNS text[] LANGUAGE sql IMMUTABLE SET search_path = pg_catalog AS %L',
                    'SELECT ' || quote_literal(k::text) || '::text[]');
   END IF;
