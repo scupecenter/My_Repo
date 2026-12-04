@@ -68,7 +68,7 @@ export function LinkTriggers() {
                       if (!r || r.trim().length < 3) return;
                       if (x.action_kind === 'open_draft') {
                         const prm = x.params as { to_state?: 'entry' | 'in_review' | 'in_approval' | 'voided' | null; record_type?: string | null; map?: { from: string; to: string }[]; daily_cap?: number };
-                        saveRule.mutate({ id: x.id, body: { register_key: x.register_key, field_code: x.field_code, event_kind: x.event_kind, to_state: prm.to_state ?? null, record_type: prm.record_type ?? null, map: prm.map ?? [], daily_cap: prm.daily_cap ?? 50, enabled: e.target.checked, reason: r.trim() } }, { onError: fail });
+                        saveRule.mutate({ id: x.id, body: { register_key: x.register_key, field_code: x.field_code, event_kind: x.event_kind as 'approved' | 'target_state_changed', to_state: prm.to_state ?? null, record_type: prm.record_type ?? null, map: prm.map ?? [], daily_cap: prm.daily_cap ?? 50, enabled: e.target.checked, reason: r.trim() } }, { onError: fail });
                       } else {
                         save.mutate({ id: x.id, body: { register_key: x.register_key, field_code: x.field_code, source_field: x.source_field ?? '', target_field: x.target_field ?? '', enabled: e.target.checked, reason: r.trim() } }, { onError: fail });
                       }
