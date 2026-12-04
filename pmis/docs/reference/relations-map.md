@@ -288,7 +288,7 @@ Access requests: `access_requests` rows are written and read only by three datab
 **Record-event webhooks (0860).** `register_records` (trigger `z_outbound_record`) to `outbound_deliveries` through `outbound_destinations` (`events`, new `registers` text[] of `register_definitions.register_key`, empty means all). Payload holds ids, the register key, the time and a link path only. Signing, retry and log are the existing D8 ones.
 **SPI/CPI reading (DB-B).** Display only: no table, no endpoint. `lib/indexReading.ts`, `pages/dashboardIndexReading.tsx`. Same SPI value as before (Project Status progress vs plan index).
 
-**SPI/CPI wording (DB-B2).** Setting `dashboard.index_texts` (migration 1051, `GET/PUT /settings/dashboard/index-texts`, admin.settings edit, reason, If-Match, audit). Read by `IndexReading` for every SPI/CPI value; the RAG colours still come from `dashboard.progress_rag`. No new table.
+**SPI/CPI wording (DB-B2).** Setting `dashboard.index_texts` (migration 3818, `GET/PUT /settings/dashboard/index-texts`, admin.settings edit, reason, If-Match, audit). Read by `IndexReading` for every SPI/CPI value; the RAG colours still come from `dashboard.progress_rag`. No new table.
 
 **CPI reading in the Finance hub (DB-B3).** Display only: the CPI column of the budget table uses `IndexReading` (compact) with the DB-B2 edges and wording. No table, no endpoint.
 
@@ -305,6 +305,7 @@ Access requests: `access_requests` rows are written and read only by three datab
 **Equipment cost (DB-F5).** Migration 1055: `tools_equipment.purchase_cost/purchase_currency/purchase_date`; `invoices.equipment_id` declared in `register_links` (picker, Related records both sides, orphans). `GET /finance-hub/budget` `equipment[]` = purchase cost + linked invoices. Reader: Tools and equipment view regions + Invoices regions.
 **Warehouse materials flow (FINAL-H4).** Contract 0.15.1414, no migration. `GET /warehouse/materials-flow` joins posted `wh_movements` (receipt, issue, return) per item with the Contract Quantities lines (`warehouse_item_id`) and, when installed, the Site Material Reconciliation register (`installed_qty`). Flow tab of the Warehouse screen. Read only.
 
+**Budget actual cost with advances (DB-F1).** `finance-budget.service.ts` adds, per site line, the net of approved advances (`financial_advances`: disbursed minus settlement returns) to the invoices; fields `invoiced`, `advances`, `advances_included`. Reader rule: needs the Advances register view. No table, no migration.
 
 **Search over scanned files (N-090).** The exact and the typo-tolerant document-content match both read `document_texts` rows with status `done` or `ocr`. The OCR itself is the `documents.ocr` job (setting off by default); search only reads its text, region and module rules unchanged.
 
