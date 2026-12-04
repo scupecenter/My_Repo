@@ -1,4 +1,4 @@
--- 0641: the data reset preview shows the links that would dangle (contract 0.15.570). Information first, never blocking.
+-- 6003: the data reset preview shows the links that would dangle (contract 0.15.570). Information first, never blocking.
 -- A record of a register that is NOT in the scope can point at a record that IS (today: data ->> 'procurement_record_id', the link the closure of the parts follows
 -- for invoices, advances and car bookings). The closure already takes the parts that depend on a chosen part; this counts what is left outside it, per part that
 -- points and per part pointed at, so the System Admin sees it before asking for the reset and can add the part to the scope with one click (the screen only changes the
@@ -24,7 +24,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
          ORDER BY ps.ord, pt.ord), '[]'::jsonb)
   FROM g JOIN public.data_reset_parts() ps ON ps.code = g.sp JOIN public.data_reset_parts() pt ON pt.code = g.tp
 $$;
-COMMENT ON FUNCTION data_reset_dangling_links(text[]) IS '0641: links of records outside the scope that point at records inside it (read only, for the reset preview).';
+COMMENT ON FUNCTION data_reset_dangling_links(text[]) IS '6003: links of records outside the scope that point at records inside it (read only, for the reset preview).';
 REVOKE ALL ON FUNCTION data_reset_dangling_links(text[]) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION data_reset_dangling_links(text[]) TO pmis_reset_owner, pmis_definer, pmis_identity_owner;
 
