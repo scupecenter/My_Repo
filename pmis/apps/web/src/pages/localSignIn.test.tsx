@@ -309,7 +309,7 @@ describe('hybrid mode list', () => {
       'PUT /settings/partial-credit', 'GET /settings/alert-rules', 'GET /settings/alert-rules/link-orphans',
       'GET /settings/alert-rules/runs', 'GET /settings/alert-rules/:id/dry-run', 'GET /settings/alert-rules/:id/log',
       'POST /settings/alert-rules', 'PUT /settings/alert-rules/:id', 'GET /settings/link-triggers',
-      'POST /settings/link-triggers', 'PUT /settings/link-triggers/:id', 'POST /settings/link-triggers/rules',
+      'POST /settings/link-triggers', 'PUT /settings/link-triggers/:id', 'POST /settings/link-triggers/rules', 'PUT /settings/link-triggers/rules/:id', 'POST /settings/link-triggers/rules',
       'PUT /settings/link-triggers/rules/:id', 'POST /settings/link-triggers/:id/preview', 'GET /me/link-proposals',
       'POST /link-proposals/:id/apply', 'POST /link-proposals/:id/dismiss', 'GET /me/profile',
       'GET /me/sessions', 'POST /me/sessions/revoke-others', 'POST /me/sessions/:id/revoke',
