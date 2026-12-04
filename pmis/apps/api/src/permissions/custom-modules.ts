@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import type { DbService } from '../db/db.service';
 import type { ModuleDef } from './catalogue';
 
