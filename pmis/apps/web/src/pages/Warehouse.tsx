@@ -32,6 +32,7 @@ import { registerErrorMessage } from '@/lib/registerErrors';
 import { DateInput } from '@/components/DateInput';
 import { ReorderLimits, SupplierReturns } from './WarehouseLogistics';
 import { WarehouseCount } from './WarehouseCount';
+import { ItemSuppliersDialog } from './WarehouseItemSuppliers';
 import { MaterialsFlowTab } from './WarehouseFlow';
 
 type Tab = 'items' | 'movements' | 'stock' | 'flow' | 'reorder' | 'rma' | 'dispatch' | 'gate' | 'demand' | 'gaps' | 'count';
@@ -60,6 +61,7 @@ function Items() {
   const save = useSaveItem<WarehouseItem>('/warehouse/items', 'wh-items');
   const del = useDeleteItem();
   const [hist, setHist] = useState<WarehouseItem | null>(null);
+  const [sup, setSup] = useState<{ id: string; code: string } | null>(null);
   const histQ = useItemHistory(hist?.id ?? null);
   const [dlg, setDlg] = useState<Dlg>(null);
   const [f, setF] = useState<Form>(EMPTY);
@@ -149,6 +151,7 @@ function Items() {
     { id: 'actions', label: '', w: 300, action: true, multi: true, text: () => '', cell: (x) => (admin || labelsOn) ? <span className="flex flex-wrap justify-end gap-1">
       {labelsOn && <AssetQrButton testId={`wh-qr-${x.code}`} label={{ code: x.code, name: name(x), nameAr: x.name_ar, url: assetLabelLinks.item(x.code) }} />}
       {admin && <>
+      <button className="btn" data-testid={`wh-sup-open-${x.code}`} title={t('wh.sup_open_hint')} onClick={() => setSup({ id: x.id, code: x.code })}>{t('wh.sup_open')}</button>
       <button className="btn" data-testid={`wh-history-${x.code}`} onClick={() => setHist(x)}>{t('history.open')}</button>
       {x.is_active && <>
       <button className="btn" data-testid={`wh-edit-${x.code}`} onClick={() => open({ mode: 'edit', item: x })}>{t('wh.edit')}</button>
@@ -169,6 +172,7 @@ function Items() {
         extra={<><ScanButton testId="wh-scan" onScan={onScan} /><label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="wh-show-inactive" checked={inactive} onChange={(e) => setInactive(e.target.checked)} />{t('wh.show_inactive')}</label>{labelsOn && <button className="btn" data-testid="wh-print-labels" onClick={() => setPrintOpen(true)}><Printer size={16} />{t('assetqr.print_labels')}</button>}</>}
         primary={admin ? <button className="btn btn-primary" data-testid="wh-new" onClick={() => open({ mode: 'new' })}><Plus size={16} />{t('wh.new_item')}</button> : undefined} />
       {labelsOn && printOpen && <AssetLabelsPrintDialog labels={items.map((x) => ({ code: x.code, name: name(x), nameAr: x.name_ar, url: assetLabelLinks.item(x.code) }))} open onClose={() => setPrintOpen(false)} />}
+      {sup && <ItemSuppliersDialog item={sup} onClose={() => setSup(null)} />}
       {hist && <HistoryPanel testid="wh-history-dialog" title={t('history.title_item', { code: hist.code })} entries={histQ.data} loading={histQ.isLoading} onClose={() => setHist(null)}
         onRestore={(e) => {
           // Restore = the old values through the normal writer (PATCH items/:id): rights, locks, reason and audit as for any edit
