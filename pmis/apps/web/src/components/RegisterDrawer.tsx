@@ -47,7 +47,7 @@ import { useToast } from './Toast';
 import { ChooserSelect } from '@/components/ui';
 
 /** Contractor company options for the drawer: the companies plus the record's current party when it is not among them. */
-function contractorOptions(companies: { id: string; name: string; scopes?: string[] }[], party: string, currentName?: string) {
+function contractorOptions(companies: { id: string; name: string; scopes?: string[] | null }[], party: string, currentName?: string) {
   const out = companies.map((c) => ({ id: c.id, label: `${c.name}${c.scopes?.length ? ` (${c.scopes.join(', ')})` : ''}` }));
   if (party && !companies.some((c) => c.id === party) && currentName) out.push({ id: party, label: currentName });
   return out;
