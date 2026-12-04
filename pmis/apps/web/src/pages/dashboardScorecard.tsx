@@ -2,8 +2,8 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
-import { NoAccess } from "./dashboardNoAccess";
 import { StandardTable, type StdCol } from "@/components/StandardTable";
+import { NoAccess } from "./dashboardNoAccess";
 
 type Ops = DashboardOps | undefined;
 type Scorecard = NonNullable<NonNullable<Ops>["contractor_scorecard"]>;
