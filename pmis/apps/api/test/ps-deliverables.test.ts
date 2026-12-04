@@ -7,7 +7,7 @@ import { team, type Team } from "./reg-helpers";
 import { plainAdmin } from "./wf-helpers";
 
 /**
- * F4 follow-up 1 (contract 0.15.470, migration 0610): Project Status items read the Deliverables register. Reads need dashboard.view; the write needs
+ * F4 follow-up 1 (contract 0.15.470, migration 6001): Project Status items read the Deliverables register. Reads need dashboard.view; the write needs
  * admin.settings edit for all regions, a reason, If-Match, and is audited. Manual values are never touched.
  */
 let app: NestExpressApplication;

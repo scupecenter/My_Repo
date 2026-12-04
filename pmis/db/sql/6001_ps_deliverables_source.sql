@@ -1,7 +1,7 @@
--- 0610_ps_deliverables_source (contract 0.15.470): the Project Status items HLD, DOC, NMS-S, BILL, PILOT, NMS-I, NMS-A and TRN can read their figure from
+-- 6001_ps_deliverables_source (contract 0.15.470): the Project Status items HLD, DOC, NMS-S, BILL, PILOT, NMS-I, NMS-A and TRN can read their figure from
 -- the Deliverables register (F4 follow-up 1: accepted share of non-cancelled deliverables, manual value kept
 -- with its history, mapping and mode in Settings, a switch per item "auto" or "manual only", the dashboard shows the source).
--- Mirror: db/sql/610_ps_deliverables_source.sql (kept byte-identical to prisma/migrations/0610_ps_deliverables_source/migration.sql).
+-- Mirror: db/sql/6001_ps_deliverables_source.sql (kept byte-identical to prisma/migrations/6001_ps_deliverables_source/migration.sql).
 --
 --   * The mapping is the setting dashboard.ps_deliverables ({"items": {"<item code>": {"kind": "<DeliverableKind code>", "mode": "auto" | "manual"}}}).
 --     Without a saved row the defaults below apply (1.3 HLD, 1.5 DOC, 3.8 NMS-S, 3.10 BILL, 6.1 PILOT, 6.6 NMS-I, 7.7 NMS-A, 8.1 TRN) and every item is "auto".
@@ -48,7 +48,7 @@ BEGIN
     IF position(m_idx IN def) = 0 THEN RAISE EXCEPTION 'dash_build_manual() has no index anchor to patch'; END IF;
     def := replace(def, m_sel, m_sel || E', ''manual''::text AS src, NULL::int AS dacc, NULL::int AS dtot');
     def := replace(def, m_idx,
-      E'  -- 0610: a mapped item in mode auto reads the Deliverables register (accepted / non-cancelled) while deliverables of its kind exist.\n'
+      E'  -- 6001: a mapped item in mode auto reads the Deliverables register (accepted / non-cancelled) while deliverables of its kind exist.\n'
       || E'  DELETE FROM _dman d USING public.ps_deliv_map() mp, LATERAL public.ps_deliv_counts(mp.kind, p_ref, p_known) c\n'
       || E'    WHERE d.item = mp.item AND mp.mode = ''auto'' AND mp.kind IS NOT NULL AND c.total > 0;\n'
       || E'  INSERT INTO _dman (item, pct, value_pct, effective_date, version, src, dacc, dtot)\n'
