@@ -14941,6 +14941,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboard/burnup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Baseline and actual by week with the forecast (migration 7204)
+         * @description Per milestone (RFI and On-Air by default, or one code), the cumulative sites planned by baseline and achieved by week (weeks start on Monday, the actual line stops at the reference week), the rate (achievements in the last 56 days divided by 8), the remaining sites and the ECD. No rate means no forecast. Read-only, the same dashboard region, tab and filter path as GET /dashboard.
+         */
+        get: operations["getDashboardBurnup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/dashboard/flow": {
         parameters: {
             query?: never;
@@ -58097,6 +58117,68 @@ export interface operations {
                              */
                             actual?: string | null;
                             slip_days: number;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDashboardBurnup: {
+        parameters: {
+            query?: {
+                /** @description 0.15.45: a `FilterTree` as one JSON string (at most 8000 characters), compiled against the screen `dashboard` of `GET /saved-views/filter-fields` (the `sites` fields) and evaluated on the sites the caller may see; it only narrows (the caller's `dashboard.view` regions and every other filter still apply). Needs `sites.view` (403 `module_forbidden`). 422 `validation_failed` with `unknown_field` (also for a field hidden from the caller), `invalid_operator`, `invalid_value`, `too_deep` or `too_many`. */
+                filter?: components["parameters"]["DashboardFilterTree"];
+                /** @description 0.15.368: keep only the sites of these project phases (values of `sites.project_phase`, from `filters.phases` of `GET /dashboard`), comma-separated, 1 to 24 distinct values of 1 to 60 characters (422 `validation_failed` otherwise). It only narrows, like the filter tree: the caller's regions, row security and every other filter still apply, and a section row that belongs to no site counts only when no phase filter is given. */
+                project_phase?: components["parameters"]["DashboardProjectPhase"];
+                ref_date?: string;
+                region_id?: number;
+                cluster_code?: string;
+                scenario?: string;
+                stream?: string;
+                view?: string;
+                exclude_overrides?: boolean;
+                milestone?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One series per milestone. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date */
+                        ref_date: string;
+                        week_start: string;
+                        rate_weeks: number;
+                        series: {
+                            milestone: string;
+                            milestone_name?: string | null;
+                            milestone_name_ar?: string | null;
+                            applicable: number;
+                            done: number;
+                            remaining: number;
+                            /** @description Sites per week. */
+                            rate: number;
+                            /** Format: date */
+                            ecd?: string | null;
+                            weeks: {
+                                /** Format: date */
+                                week: string;
+                                baseline: number;
+                                /** @description Null after the reference week. */
+                                actual?: number | null;
+                                /** @description Null before the reference week and without a rate. */
+                                forecast?: number | null;
+                            }[];
                         }[];
                     };
                 };

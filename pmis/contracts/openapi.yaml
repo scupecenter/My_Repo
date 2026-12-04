@@ -23065,6 +23065,62 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /dashboard/burnup:
+    get:
+      tags: [dashboard]
+      operationId: getDashboardBurnup
+      summary: Baseline and actual by week with the forecast (migration 7204)
+      description: 'Per milestone (RFI and On-Air by default, or one code), the cumulative sites planned by baseline and achieved by week (weeks start on Monday, the actual line stops at the reference week), the rate (achievements in the last 56 days divided by 8), the remaining sites and the ECD. No rate means no forecast. Read-only, the same dashboard region, tab and filter path as GET /dashboard.'
+      parameters:
+      - {$ref: '#/components/parameters/DashboardFilterTree'}
+      - {$ref: '#/components/parameters/DashboardProjectPhase'}
+      - {name: ref_date, in: query, schema: {type: string, format: date}}
+      - {name: region_id, in: query, schema: {type: integer, minimum: 1, maximum: 7}}
+      - {name: cluster_code, in: query, schema: {type: string}}
+      - {name: scenario, in: query, schema: {type: string}}
+      - {name: stream, in: query, schema: {type: string}}
+      - {name: view, in: query, schema: {type: string}}
+      - {name: exclude_overrides, in: query, schema: {type: boolean}}
+      - {name: milestone, in: query, schema: {type: string, pattern: '^[A-Z0-9_]{1,16}$'}}
+      responses:
+        '200':
+          description: One series per milestone.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ref_date, week_start, rate_weeks, series]
+                properties:
+                  ref_date: {type: string, format: date}
+                  week_start: {type: string}
+                  rate_weeks: {type: integer}
+                  series:
+                    type: array
+                    items:
+                      type: object
+                      required: [milestone, applicable, done, remaining, rate, weeks]
+                      properties:
+                        milestone: {type: string}
+                        milestone_name: {type: [string, 'null']}
+                        milestone_name_ar: {type: [string, 'null']}
+                        applicable: {type: integer}
+                        done: {type: integer}
+                        remaining: {type: integer}
+                        rate: {type: number, description: 'Sites per week.'}
+                        ecd: {type: [string, 'null'], format: date}
+                        weeks:
+                          type: array
+                          items:
+                            type: object
+                            required: [week, baseline]
+                            properties:
+                              week: {type: string, format: date}
+                              baseline: {type: integer}
+                              actual: {type: [integer, 'null'], description: 'Null after the reference week.'}
+                              forecast: {type: [integer, 'null'], description: 'Null before the reference week and without a rate.'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/dashboard/flow:
     get:
       tags: [settings]

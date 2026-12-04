@@ -114,6 +114,36 @@ describe('biggest slips (SC-18)', () => {
   });
 });
 
+describe('baseline and actual by week (OV-10)', () => {
+  it('returns RFI and On-Air with cumulative lines that never fall, the actual line stopping at the reference week', async () => {
+    const res = await admin.api.call('get', '/dashboard/burnup');
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const b = res.body as J;
+    expect(b.series.map((x: J) => x.milestone)).toEqual(['MS4', 'MS6']);
+    for (const s of b.series) {
+      expect(s.applicable).toBeGreaterThanOrEqual(s.done);
+      expect(s.remaining).toBe(s.applicable - s.done);
+      const base = s.weeks.map((w: J) => w.baseline);
+      expect([...base].sort((x: number, y: number) => x - y)).toEqual(base);
+      const act = s.weeks.filter((w: J) => w.actual !== null).map((w: J) => w.actual);
+      expect([...act].sort((x: number, y: number) => x - y)).toEqual(act);
+      expect(act.at(-1)).toBe(s.done);
+      expect(s.weeks.every((w: J) => new Date(w.week).getUTCDay() === 1)).toBe(true);
+      if (s.rate === 0) expect(s.weeks.every((w: J) => w.forecast === null)).toBe(true);
+    }
+  });
+  it('takes one milestone, refuses a bad code, and follows the caller regions', async () => {
+    const one = await admin.api.call('get', '/dashboard/burnup?milestone=MS1');
+    expect(one.status).toBe(200);
+    expect(one.body.series.map((x: J) => x.milestone)).toEqual(['MS1']);
+    expect((await admin.api.call('get', '/dashboard/burnup?milestone=ms1;x')).status).toBe(422);
+    const all = one.body.series[0].applicable;
+    const r = await tripoli.api.call('get', '/dashboard/burnup?milestone=MS1');
+    expect(r.status).toBe(200);
+    expect(r.body.series[0].applicable).toBeLessThanOrEqual(all);
+  });
+});
+
 describe('pipeline for the reference date', () => {
   it('splits every milestone into done, in work, waiting for its gate, blocked, and counts the baseline outcomes', async () => {
     const d = await get(admin);

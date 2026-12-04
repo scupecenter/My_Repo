@@ -14,3 +14,7 @@ No migration, no endpoint, no setting, no text change. Checked by the existing d
 ## Card `slips` (biggest slips, SC-18)
 
 Registry code `slips`, rendered by `pages/dashboardSlips.tsx` from `GET /dashboard/slips` (see the dashboard slips spec). A table of the milestones behind their baseline: site, region, milestone, baseline, actual (or Open), slip in days, largest first, with a hover hint and the shown-of-total line. It is listed in the Settings card catalogue (migration 7203) and is OFF by default: a tab shows it only when its layout lists it (`DEFAULT_OFF_CARDS` in `pages/dashboardLayout.ts`). No new setting, role or grant.
+
+## Card `burnup` (RFI and On-Air against baseline, OV-10 and SC-08)
+
+Registry code `burnup`, rendered by `pages/dashboardBurnup.tsx` from `GET /dashboard/burnup` (migration 7204, function `dash_burnup`). One chart per milestone (RFI and On-Air; `?milestone=CODE` gives one milestone for SC-08): cumulative sites by week, baseline dashed, achieved solid (stops at the reference week), forecast dotted, with the summary line (done of applicable, remaining, rate, ECD). Rules of B-11: weeks start on Monday; rate = achievements in the last 56 days divided by 8; ECD = reference week + ceil(remaining / rate) weeks; no rate means no forecast line and no ECD. The 6-week velocity of DF-04 is not used here: B-11 and OV-10 state 8 weeks, and the rate window is returned as `rate_weeks`. Catalogue entry in migration 7205, OFF by default. No new setting, role or grant.
