@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { downloadActivityXlsx, useActivityReport, type ActivityReport as Report } from '@/api/logs';
 import { stamp, Who } from '@/components/logs/bits';
 import { PageHeader } from '@/components/PageHeader';
-import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
+import { ErrorState, LoadingSkeleton } from '@/components/States';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { tripoliToday } from '@/lib/today';
 
 export const csvCell = (v: unknown) => { const s = String(v ?? ''); return /[",\n\r]/.test(s) || /^[=+\-@]/.test(s) ? `"${(/^[=+\-@]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"` : s; };
@@ -16,6 +17,8 @@ export function reportCsv(r: Report): string {
   const sens = r.sensitive.map((s) => [s.at, s.actor.display_name, s.action, s.entity_type, s.entity_label, s.summary]);
   return ['﻿' + [head, ...rows].map((l) => l.map(csvCell).join(',')).join('\n'), '', ['at', 'actor', 'action', 'entity_type', 'entity', 'summary'].join(','), ...sens.map((l) => l.map(csvCell).join(','))].join('\n');
 }
+
+type UserRow = Report['users'][number];
 
 export function ActivityReport() {
   const gate = useDownloadGate();
@@ -30,7 +33,14 @@ export function ActivityReport() {
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
   };
-  const th = (k: string) => <th key={k} className="p-2 text-start">{t(`logs.r_${k}`)}</th>;
+  const cols: StdCol<UserRow>[] = [
+    { id: 'user', label: t('logs.r_user'), w: 220, pinned: true, text: (u) => u.user.display_name ?? '', cell: (u) => <Who a={u.user} /> },
+    { id: 'actions', label: t('logs.r_actions'), w: 90, text: (u) => String(u.actions), cell: (u) => u.actions },
+    { id: 'field_changes', label: t('logs.r_field_changes'), w: 120, text: (u) => String(u.field_changes), cell: (u) => u.field_changes },
+    { id: 'approvals', label: t('logs.r_approvals'), w: 100, text: (u) => String(u.approvals), cell: (u) => u.approvals },
+    { id: 'sign_ins', label: t('logs.r_sign_ins'), w: 90, text: (u) => String(u.sign_ins), cell: (u) => u.sign_ins },
+    { id: 'failed', label: t('logs.r_failed'), w: 90, text: (u) => String(u.failed_sign_ins), cell: (u) => <span className={u.failed_sign_ins >= 5 ? 'font-bold text-lateInk' : ''}>{u.failed_sign_ins}</span> },
+  ];
   return (
     <div data-testid="page-activity-report" className="space-y-3">
       <PageHeader title={t('nav.logs.activity_report')} subtitle={t('logs.report_subtitle')} />
@@ -41,17 +51,8 @@ export function ActivityReport() {
       </div>
       {r.isError ? <ErrorState onRetry={() => void r.refetch()} /> : r.isLoading ? <LoadingSkeleton /> : r.data && (
         <>
-          <section aria-label={t('logs.r_per_user')} className="card overflow-x-auto">
-            <table className="w-full text-sm"><thead className="border-b border-line bg-card2 text-mute"><tr>{['user', 'actions', 'field_changes', 'approvals', 'sign_ins', 'failed'].map(th)}</tr></thead>
-              <tbody data-testid="report-users">
-                {r.data.users.map((u) => (
-                  <tr key={u.user.id} className="border-b border-line" data-testid={`report-user-${u.user.employee_id}`}>
-                    <td className="p-2"><Who a={u.user} /></td><td className="p-2">{u.actions}</td><td className="p-2">{u.field_changes}</td><td className="p-2">{u.approvals}</td><td className="p-2">{u.sign_ins}</td>
-                    <td className={`p-2 ${u.failed_sign_ins >= 5 ? 'font-bold text-lateInk' : ''}`}>{u.failed_sign_ins}</td>
-                  </tr>))}
-              </tbody></table>
-            {!r.data.users.length && <EmptyState title={t('logs.empty')} testid="report-empty" />}
-          </section>
+          <StandardTable<UserRow> screen="activity-report" testid="report" cols={cols} rows={r.data.users} rowId={(u) => u.user.id} rowTestId={(u) => `report-user-${u.user.employee_id}`}
+            empty={t('logs.empty')} exportName={`activity-${month}`} noun="items" />
           <section aria-labelledby="rs-sens" className="card p-3">
             <h2 id="rs-sens" className="mb-2 font-bold">{t('logs.r_sensitive')}</h2>
             <ul className="space-y-1 text-sm" data-testid="report-sensitive">

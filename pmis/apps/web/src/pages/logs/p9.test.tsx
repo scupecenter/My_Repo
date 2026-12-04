@@ -142,7 +142,7 @@ describe('Activity report', () => {
     let asked = '';
     server.events.on('request:start', ({ request }) => { if (request.url.includes('/reports/activity') && request.url.includes('format=xlsx')) asked = request.url; });
     renderApp(<ActivityReport />);
-    await screen.findByTestId('report-users');
+    await screen.findByTestId('report-body');
     await u.click(screen.getByTestId('report-xlsx'));
     await waitFor(() => expect(asked).toMatch(/month=\d{4}-\d{2}/));
     server.events.removeAllListeners();
