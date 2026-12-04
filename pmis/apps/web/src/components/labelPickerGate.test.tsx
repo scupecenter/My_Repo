@@ -8,7 +8,7 @@ describe('LabelPicker hide (DAY1-13)', () => {
   it('hiding a label asks first, keeps it until OK, then hides it', async () => {
     await signIn('pm');
     const u = userEvent.setup();
-    renderApp(<LabelPicker onPick={() => undefined} />);
+    renderApp(<LabelPicker kind="site" refId="s1" />);
     await u.click(await screen.findByTestId('labels-open'));
     await u.type(await screen.findByTestId('label-new-name'), 'gate label');
     await u.click(screen.getByTestId('label-new-add'));

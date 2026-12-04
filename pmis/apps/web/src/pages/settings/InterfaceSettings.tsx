@@ -39,6 +39,7 @@ export function InterfaceSettings() {
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="ui-settings-error">{errText(q.error, t)}</p>;
   if (!q.data) return <QueryFallback queries={[q]} />;
   const v: UiFeatures = f ?? { ...UI_FEATURES_SEED, ...q.data.sections };
+  const cd = v.confirm_delete ?? UI_FEATURES_SEED.confirm_delete!;
   const set = <K extends keyof UiFeatures>(k: K, patch: Partial<UiFeatures[K]>) => setF({ ...v, [k]: { ...v[k], ...patch } });
   const radio = <T extends string>(name: string, values: readonly T[], cur: T, on: (x: T) => void) => (
     <fieldset className="space-y-1" disabled={!can}>
@@ -143,14 +144,14 @@ export function InterfaceSettings() {
           <h2 className="font-bold">{t('ui.confirm_title')}</h2>
           <p className="text-sm text-mute">{t('ui.confirm_note')}</p>
         </div>
-        <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-confirm-enabled" checked={v.confirm_delete.enabled} onChange={(e) => set('confirm_delete', { enabled: e.target.checked })} />{t('ui.confirm_enabled')}</label>
+        <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-confirm-enabled" checked={cd.enabled} onChange={(e) => set('confirm_delete', { enabled: e.target.checked })} />{t('ui.confirm_enabled')}</label>
         <div className="grid gap-1 sm:grid-cols-2">
           {(['registers', 'plans', 'personal', 'field', 'lists', 'documents'] as const).map((k) => (
-            <label key={k} className="flex items-center gap-2 text-sm" title={t(`ui.confirm_${k}_hint`)}><input type="checkbox" disabled={!can || !v.confirm_delete.enabled} data-testid={`ui-confirm-${k}`} checked={v.confirm_delete[k]} onChange={(e) => set('confirm_delete', { [k]: e.target.checked })} />{t(`ui.confirm_${k}`)}</label>
+            <label key={k} className="flex items-center gap-2 text-sm" title={t(`ui.confirm_${k}_hint`)}><input type="checkbox" disabled={!can || !cd.enabled} data-testid={`ui-confirm-${k}`} checked={cd[k]} onChange={(e) => set('confirm_delete', { [k]: e.target.checked })} />{t(`ui.confirm_${k}`)}</label>
           ))}
         </div>
         <label className="block text-sm font-semibold" title={t('ui.confirm_countdown_hint')}>{t('ui.confirm_countdown')}
-          <input type="number" min={0} max={30} disabled={!can || !v.confirm_delete.enabled} className="input mt-1 w-28 font-normal" data-testid="ui-confirm-countdown" value={v.confirm_delete.countdown_seconds}
+          <input type="number" min={0} max={30} disabled={!can || !cd.enabled} className="input mt-1 w-28 font-normal" data-testid="ui-confirm-countdown" value={cd.countdown_seconds}
             onChange={(e) => set('confirm_delete', { countdown_seconds: e.target.value === '' ? 0 : Number(e.target.value) })} />
           <span className="block text-xs font-normal text-mute">{t('rules.range', { min: 0, max: 30 })}</span>
           <FieldErr errs={errs} path="/sections/confirm_delete/countdown_seconds" />
@@ -261,7 +262,7 @@ export function InterfaceSettings() {
           <button type="button" className="btn" data-testid="ui-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</button>
         </div>
       ) : <p className="text-sm text-mute" data-testid="ui-read-only">{t('tstd.settings_read_only')}</p>}
-      <ConfirmDialog open={demo} highRisk seconds={v.confirm_delete.countdown_seconds} title={t('ui.confirm_title')} confirmLabel={t('confirm.ok')} onConfirm={() => setDemo(false)} onCancel={() => setDemo(false)} testid="ui-confirm-demo">{t('ui.confirm_preview_body')}</ConfirmDialog>
+      <ConfirmDialog open={demo} highRisk seconds={cd.countdown_seconds} title={t('ui.confirm_title')} confirmLabel={t('confirm.ok')} onConfirm={() => setDemo(false)} onCancel={() => setDemo(false)} testid="ui-confirm-demo">{t('ui.confirm_preview_body')}</ConfirmDialog>
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="ui-dialog" title={t('ui.settings_title')} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}
           onSubmit={(reason) => save.mutate({ sections: v, reason, version: q.data.version }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); } })} />
