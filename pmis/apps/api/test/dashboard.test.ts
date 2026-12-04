@@ -144,6 +144,31 @@ describe('baseline and actual by week (OV-10)', () => {
   });
 });
 
+describe('weekly throughput per milestone (SC-09)', () => {
+  it('returns 12 Monday weeks per milestone except Site Release, the counts adding up to at most the done sites', async () => {
+    const res = await admin.api.call('get', '/dashboard/throughput');
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const b = res.body as J;
+    expect(b.weeks).toBe(12);
+    expect(b.series.length).toBeGreaterThan(0);
+    expect(b.series.some((x: J) => x.milestone === 'MS1')).toBe(false);
+    for (const s of b.series) {
+      expect(s.weeks.length).toBe(12);
+      expect(s.weeks.every((w: J) => new Date(w.week).getUTCDay() === 1)).toBe(true);
+      expect(s.weeks.at(-1).partial).toBe(true);
+      expect(s.weeks.reduce((n: number, w: J) => n + w.n, 0)).toBeLessThanOrEqual(s.done);
+    }
+  });
+  it('takes weeks, refuses a bad number, and follows the caller regions', async () => {
+    const r4 = await admin.api.call('get', '/dashboard/throughput?weeks=4');
+    expect(r4.status).toBe(200);
+    expect(r4.body.series.every((s: J) => s.weeks.length === 4)).toBe(true);
+    expect((await admin.api.call('get', '/dashboard/throughput?weeks=1')).status).toBe(422);
+    const r = await tripoli.api.call('get', '/dashboard/throughput');
+    expect(r.status).toBe(200);
+  });
+});
+
 describe('pipeline for the reference date', () => {
   it('splits every milestone into done, in work, waiting for its gate, blocked, and counts the baseline outcomes', async () => {
     const d = await get(admin);
