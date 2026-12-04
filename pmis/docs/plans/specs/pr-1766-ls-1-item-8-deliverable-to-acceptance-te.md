@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: LS-1 item 8: deliverable to acceptance test link (migration 1772)
 - Base branch: `build/g-2-acceptance-tests`
-- Size: 8 files changed, 57 insertions(+)
+- Size: 10 files changed, 119 insertions(+)
 - Class: Behavior-changing: touches apps/api, contracts, db
 - Migration: 1772_deliverables_acceptance_link.sql
 - Contract (`contracts/openapi.yaml`): changed
