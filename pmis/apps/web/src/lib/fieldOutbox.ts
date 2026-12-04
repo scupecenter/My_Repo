@@ -14,9 +14,6 @@ export interface FieldAction {
   /** Client id; also the Idempotency-Key of the request, so a replay after a lost answer returns the first answer. */
   id: string;
   kind: FieldActionKind;
-  snagId: string;
-  snagLabel: string;
-  createdAt: string;
   /** Snag kinds: the snag. Other kinds leave it empty and use groupId. */
   snagId?: string;
   snagLabel?: string;
