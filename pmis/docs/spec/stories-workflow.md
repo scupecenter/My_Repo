@@ -1,5 +1,8 @@
 # Stories: task workflow
 
+Sources: owner-answers-2026-11-04.md "Workflow rules" and "Admin overrides"; BP §03 (step states, unlocking) and §04 (batch).
+Status (checked against main 2026-12-04): a requirements or decisions record (rules, stories, questions, answers). It has no single piece of code to check; the code and the tests are the current truth.
+
 Sources: CLAUDE.md "Workflow rules" and "Admin overrides"; BP §03 (step states, unlocking) and §04 (batch).
 Task codes and gates are defined in `task-catalogue.csv` and `rules.md`.
 
