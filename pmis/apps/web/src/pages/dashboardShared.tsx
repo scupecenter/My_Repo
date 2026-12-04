@@ -1,11 +1,11 @@
 /* N-025/N-055: split out of Dashboard.tsx as a pure move; behaviour unchanged. */
+import { NoAccess } from "@/components/NoAccess";
 import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import type { ComponentProps, ReactNode } from "react";
 import { PipelineFunnelBody, SitesTreemapBody } from "./dashboardCharts";
 import { Pipeline } from "@/components/Pipeline";
 import { type PipeStyle, PipelineList, PipelineFlow } from "./dashboardPipelineStyles";
-import { NoAccess } from "./dashboardNoAccess";
 import { type TFunction } from "i18next";
 import { Link } from "react-router-dom";
 import { type Dashboard as Dash, type DashboardExtras } from "@/api/dashboard";
@@ -79,7 +79,7 @@ export function CountersPanel({ ex }: { ex: DashboardExtras | undefined }) {
         testid="dash-counters"
         className="print:break-inside-avoid"
       >
-        <p className="text-mute">{t("dash.counters.unavailable")}</p>
+        <NoAccess />
       </Card>
     );
   }
