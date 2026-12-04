@@ -317,7 +317,7 @@ describe('hybrid mode list', () => {
       // contract 0.12.1: P7 warehouse (TE dispatch, region WL vendors, missing configuration, numbering)
       'GET /warehouse/dispatch-status',
       'GET /warehouse/materials-flow',
-      'GET /warehouse/dispatch-status/:id',
+      'GET /warehouse/dispatch-status/:id', 'GET /warehouse/serials/:serial', 'GET /warehouse/valuation', 'PUT /warehouse/valuation',
       'GET /warehouse/region-vendors',
       'PUT /warehouse/region-vendors/:id',
       'GET /warehouse/reorder-limits',

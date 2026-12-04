@@ -652,7 +652,8 @@ export class WarehouseService {
    * themselves: no second history table) and the Tools & Equipment record with the same serial number, when the caller may see that register.
    */
   async serialLookup(auth: AuthContext, rawSerial: string): Promise<Record<string, unknown>> {
-    await this.access.requireModuleView(auth, "warehouse");
+    const regs = await this.access.requireRegions("warehouse", "view");
+    void auth;
     const serial = rawSerial.trim();
     if (serial === "" || serial.length > 80)
       throw problems.validation([{ path: "/serial", code: "invalid", message: "Give the serial number." }]);
@@ -660,7 +661,7 @@ export class WarehouseService {
       SELECT w.id::text AS id, w.serial_no, w.status, w.pl_invoice_no, w.dn_no, w.rn_no, w.return_condition, w.dispatch_date::text AS dispatch_date,
         i.id::text AS item_id, i.item_code, i.name AS item_name, s.site_code
       FROM warehouse_serials w JOIN warehouse_items i ON i.id = w.item_id LEFT JOIN sites s ON s.id = w.site_id
-      WHERE lower(w.serial_no) = lower(${serial}) LIMIT 1`);
+      WHERE lower(w.serial_no) = lower(${serial}) ${regs === null ? Prisma.empty : Prisma.sql`AND (w.site_id IS NULL OR s.region_id = ANY(${regs}::int[]))`} LIMIT 1`);
     const w = rows[0];
     if (!w) throw problems.notFound("No such serial number, or it is not visible to you.");
     const history = await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
@@ -669,6 +670,7 @@ export class WarehouseService {
         coalesce(m.posted_at, m.created_at) AS at
       FROM wh_movement_lines li JOIN wh_movements m ON m.id = li.movement_id LEFT JOIN sites s ON s.id = m.site_id
       WHERE li.item_id = ${w.item_id}::uuid AND ${w.serial_no}::text = ANY(li.serials) AND m.status <> 'cancelled'
+        ${regs === null ? Prisma.empty : Prisma.sql`AND (m.site_id IS NULL OR s.region_id = ANY(${regs}::int[]))`}
       ORDER BY coalesce(m.posted_at, m.created_at), m.created_at`);
     return {
       serial_no: w.serial_no,
