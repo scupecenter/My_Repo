@@ -32,6 +32,10 @@ export function rowGroupValue(r: Row, key: string): string | null {
   return String(raw);
 }
 
+/** True when two rows sit in the same (innermost) group: a range selection may extend from one to the other only then, so a range never
+ * crosses a group header or reaches rows of a folded group. */
+export const sameGroup = (a: Row, b: Row, keys: string[]): boolean => keys.every((k) => rowGroupValue(a, k) === rowGroupValue(b, k));
+
 export const pathKey = (path: (string | null)[]): string => JSON.stringify(path);
 
 export type GroupEntry<T> =
