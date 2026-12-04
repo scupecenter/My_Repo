@@ -1,0 +1,45 @@
+-- Weekly throughput per milestone (spec dashboard-kpis SC-09, gap G-D03): the sites that achieved each milestone in each of the last N weeks (default 12, 2 to 26), one series per milestone except Site Release (MS1).
+-- Weeks start on Monday; the last week is the reference week and is marked partial until it ends. Read-only, additive: same scope and rules as the dashboard (the caller's dashboard.view regions),
+-- built on the dashboard's own milestone facts (_dms). No setting, grant or table.
+CREATE OR REPLACE FUNCTION dash_throughput(p_ref date, p_region integer, p_cluster text, p_scenario text, p_stream text, p_excl boolean, p_view text, p_weeks integer)
+RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE a record; ref date := coalesce(p_ref, public.cal_today()); wks integer := coalesce(p_weeks, 12); start_w date; out_ jsonb;
+BEGIN
+  IF wks < 2 OR wks > 26 THEN
+    PERFORM public.calc_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/weeks', 'code', 'invalid', 'message', 'The weeks are 2 to 26.'))));
+  END IF;
+  IF ref > public.cal_today() THEN
+    PERFORM public.calc_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/ref_date', 'code', 'in_future', 'message', 'The reference date cannot be in the future.'))));
+  END IF;
+  start_w := date_trunc('week', ref)::date - 7 * (wks - 1);
+  SELECT * INTO a FROM public.dash_actor_scope();
+  PERFORM public.dash_build_view(p_view);
+  PERFORM public.dash_core(ref, a.scope, p_region, p_cluster, p_scenario, p_stream, p_excl, NULL, ARRAY['pipeline'], NULL, 'none', a.issue_scope, a.issues_ok, p_view);
+  WITH names AS (
+    SELECT DISTINCT ON (sd.code) sd.code, sd.name_en, sd.name_ar
+    FROM public.stage_definitions sd JOIN public.workflow_definitions wd ON wd.id = sd.workflow_id
+    WHERE sd.is_active ORDER BY sd.code, wd.version DESC
+  ), src AS (
+    SELECT m.code, m.seq, m.d, m.state FROM _dms m JOIN _dsite s ON s.id = m.site_id AND NOT s.cancelled
+    WHERE m.state <> 'na' AND m.code <> 'MS1' AND (p_stream IS NULL OR m.stream_code = p_stream)
+      AND (p_view IS NULL OR m.code IN (SELECT code FROM _dviewms))
+  ), codes AS (SELECT code, min(seq) AS seq, count(*)::int AS applicable, count(*) FILTER (WHERE state = 'done')::int AS done FROM src GROUP BY code)
+  SELECT jsonb_build_object('ref_date', ref, 'week_start', 'monday', 'weeks', wks, 'series', coalesce(jsonb_agg(jsonb_build_object(
+      'milestone', c.code, 'milestone_name', n.name_en, 'milestone_name_ar', n.name_ar, 'applicable', c.applicable, 'done', c.done,
+      'weeks', (SELECT jsonb_agg(jsonb_build_object('week', w::date, 'partial', w::date + 6 > ref,
+                  'n', (SELECT count(*) FROM src x WHERE x.code = c.code AND x.state = 'done' AND x.d >= w::date AND x.d <= least(w::date + 6, ref))) ORDER BY w)
+                FROM generate_series(start_w, date_trunc('week', ref)::date, interval '7 days') w)) ORDER BY c.seq), '[]'::jsonb))
+  INTO out_ FROM codes c LEFT JOIN names n ON n.code = c.code;
+  RETURN out_;
+END $$;
+
+DO $$
+BEGIN
+  ALTER FUNCTION dash_throughput(date, integer, text, text, text, boolean, text, integer) OWNER TO pmis_definer;
+  REVOKE ALL ON FUNCTION dash_throughput(date, integer, text, text, text, boolean, text, integer) FROM PUBLIC;
+  GRANT EXECUTE ON FUNCTION dash_throughput(date, integer, text, text, text, boolean, text, integer) TO pmis_definer;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION dash_throughput(date, integer, text, text, text, boolean, text, integer) TO pmis_app;
+  END IF;
+END $$;
