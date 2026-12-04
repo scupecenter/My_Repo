@@ -1,3 +1,4 @@
+import { PageBarSlot, useInSettingsShell } from './SettingsShell';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -13,6 +14,8 @@ const list = (s: string) => s.split(/[\s,]+/).map((x) => x.trim()).filter(Boolea
 
 /** Settings > Documents > Media (GAL-1): what the gallery reads and how its thumbnails are made. Audited, with a reason, a step-up and If-Match. */
 export function MediaSettingsScreen() {
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the card keeps its own buttons
+  const inShell = useInSettingsShell();
   const { t } = useTranslation();
   const toast = useToast();
   const q = useMediaSettings(), set = useSetMediaSettings();
@@ -79,7 +82,7 @@ export function MediaSettingsScreen() {
       {!ro && <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')}
         onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, ...v, reason }, { onSuccess: () => { setDraft(null); setRegs(null); setExcl(null); res(true); }, onError: () => res(false) }))} />}
       {ro ? <p className="text-sm text-mute" data-testid="ms-readonly">{t('mediaSet.readonly')}</p>
-        : <button className="btn btn-accent" data-testid="ms-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+        : (inShell ? <PageBarSlot id="ms" dirty={dirty} saveDisabled={false} saveTestId="ms-save" onSave={() => setOpen(true)} onDiscard={() => setDraft(null)} /> : <button className="btn btn-accent" data-testid="ms-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>)}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="ms-dialog" title={t('mediaSet.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) => set.mutate({ version: cur.version, ...v, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); setRegs(null); setExcl(null); } })}>

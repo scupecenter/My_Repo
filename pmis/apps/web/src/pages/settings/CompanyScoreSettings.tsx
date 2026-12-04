@@ -1,3 +1,4 @@
+import { PageBarSlot, useInSettingsShell } from './SettingsShell';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FACTORS, useCompanyScoreSettings, useSetCompanyScoreSettings, type ScoreSettings, type ScoreSettingsInput } from '@/api/companyScore';
@@ -14,6 +15,8 @@ const whole = (v: string, lo: number, hi: number) => v.trim() !== '' && Number.i
 
 /** Settings, Registers, Contractors: weights and limits of the company score (K5); read only unless the caller can edit. */
 export function CompanyScoreSettings() {
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the card keeps its own buttons
+  const inShell = useInSettingsShell();
   const { t } = useTranslation();
   const toast = useToast();
   const q = useCompanyScoreSettings(), set = useSetCompanyScoreSettings();
@@ -50,7 +53,7 @@ export function CompanyScoreSettings() {
             <input type="number" disabled={ro} className="input mt-1 font-normal" data-testid={`cscore-${k}`} value={v[k]} onChange={(e) => setF({ ...v, [k]: e.target.value })} /></label>
         ))}
       </div>
-      {!ro && <button className="btn btn-accent" data-testid="cscore-save" disabled={bad || !f} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+      {!ro && (inShell ? <PageBarSlot id="cscore" dirty={f !== null} saveDisabled={bad} saveTestId="cscore-save" onSave={() => setOpen(true)} onDiscard={() => setF(null)} /> : <button className="btn btn-accent" data-testid="cscore-save" disabled={bad || !f} onClick={() => setOpen(true)}>{t('common.save')}</button>)}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="cscore-dialog" title={t('companyScore.settings_title')} busy={set.isPending}
           error={set.isError ? errText(set.error, t) : null}

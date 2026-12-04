@@ -1,3 +1,4 @@
+import { PageBarSlot, useInSettingsShell } from './SettingsShell';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMediaGeoSettings, useMediaGeoStatus, useScanMediaGeo, useSetMediaGeoSettings, type MediaGeoSettings } from '@/api/media';
@@ -10,6 +11,8 @@ type Draft = Pick<MediaGeoSettings, 'enabled' | 'max_distance_m' | 'flag_missing
 
 /** Settings > Documents > Media, second card (Media geotag): where a photo was taken, what counts as far from its site, panorama and drone detection, and the scan of older images. */
 export function MediaGeoSettingsCard() {
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the card keeps its own buttons
+  const inShell = useInSettingsShell();
   const { t } = useTranslation();
   const toast = useToast();
   const q = useMediaGeoSettings(), set = useSetMediaGeoSettings(), scan = useScanMediaGeo();
@@ -49,7 +52,7 @@ export function MediaGeoSettingsCard() {
       {!ro && <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')}
         onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, ...v, reason }, { onSuccess: () => { done(); res(true); }, onError: () => res(false) }))} />}
       {ro ? <p className="text-sm text-mute" data-testid="mg-readonly">{t('mediaGeo.readonly')}</p>
-        : <button className="btn btn-accent" data-testid="mg-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+        : (inShell ? <PageBarSlot id="mg" dirty={dirty} saveDisabled={false} saveTestId="mg-save" onSave={() => setOpen(true)} onDiscard={() => setDraft(null)} /> : <button className="btn btn-accent" data-testid="mg-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>)}
       {!ro && (
         <div className="space-y-2 border-t border-line pt-3" data-testid="mg-scan-box">
           <h3 className="text-sm font-semibold">{t('mediaGeo.scan_title')}</h3>
