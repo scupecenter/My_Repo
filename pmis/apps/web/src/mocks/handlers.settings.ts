@@ -676,7 +676,22 @@ const whpView = () => ({ ...whpState, updated_at: null, updated_by: null, can_ed
 
 let whInspState = { version: 1, enabled: false, inspect_retro: false, reject_reasons: ['Damaged', 'Wrong item'] };
 const whInspView = () => ({ enabled: whInspState.enabled, inspect_retro: whInspState.inspect_retro, reject_reasons: whInspState.reject_reasons, version: whInspState.version, can_edit: true, updated_at: null, updated_by: null });
+let whaState = { version: 1, enabled: false, tolerance_pct: 0 };
+const whaView = () => ({ ...whaState, can_edit: true, updated_at: null, updated_by: null });
 export const settingsHandlers = [
+  // ------------------------------------------------------------------ warehouse ASN (contract 0.15.3450)
+  http.get(`${B}/warehouse/inbound/asn-settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json(whaView(), tag(whaState.version)); }),
+  http.put(`${B}/warehouse/inbound/asn-settings`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, whaState.version); if (p) return p;
+    const b = (await request.json()) as { enabled?: boolean; tolerance_pct?: number; reason?: string };
+    if (typeof b.enabled !== 'boolean' || typeof b.tolerance_pct !== 'number' || (b.reason ?? '').trim().length < 3) return fields({ path: '/enabled', code: 'invalid' });
+    whaState = { version: whaState.version + 1, enabled: b.enabled, tolerance_pct: b.tolerance_pct };
+    return HttpResponse.json(whaView(), tag(whaState.version));
+  }),
+  http.get(`${B}/warehouse/inbound/asn`, ({ request }) => { const g = guard(); if (g) return g; return HttpResponse.json({ shipment_no: new URL(request.url).searchParams.get('shipment_no') ?? '', items: [] }); }),
+  http.get(`${B}/warehouse/inbound/asn-variance`, ({ request }) => { const g = guard(); if (g) return g; return HttpResponse.json({ shipment_no: new URL(request.url).searchParams.get('shipment_no') ?? '', items: [], variances: 0 }); }),
   // ------------------------------------------------------------------ warehouse receipt inspection (contract 0.15.3430)
   http.get(`${B}/warehouse/inbound/inspection-settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json(whInspView(), tag(whInspState.version)); }),
   http.put(`${B}/warehouse/inbound/inspection-settings`, async ({ request }) => {
@@ -2420,7 +2435,7 @@ export const settingsHandlers = [
         if (!Number.isInteger(o.settle_warn_days)) errs.push({ path: `${path}/settle_warn_days`, code: 'invalid' });
         else if ((o.settle_warn_days as number) < 1 || (o.settle_warn_days as number) > 365) errs.push({ path: `${path}/settle_warn_days`, code: 'out_of_range' });
         const a = o.aging_days;
-        if (!Array.isArray(a) || a.length !== 2 || !a.every((x) => Number.isInteger(x) && x >= 1 && x <= 365) || (a[0] as number) >= (a[1] as number)) errs.push({ path: `${path}/aging_days`, code: 'invalid' });
+        if (!Array.isArray(a) || a.length < 2 || a.length > 6 || !a.every((x) => Number.isInteger(x) && x >= 1 && x <= 365) || a.some((x, i) => i > 0 && (a[i - 1] as number) >= (x as number))) errs.push({ path: `${path}/aging_days`, code: 'invalid' });
       } else if (name === 'polling') {
         for (const k of Object.keys(o)) if (!['menu_seconds', 'presence_seconds', 'data_hub_seconds'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         for (const k of ['menu_seconds', 'presence_seconds', 'data_hub_seconds'] as const) {

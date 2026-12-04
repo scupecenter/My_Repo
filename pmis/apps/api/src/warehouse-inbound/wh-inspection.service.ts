@@ -14,7 +14,7 @@ import { DbService } from '../db/db.service';
  * Warehouse completeness (a), contract 0.15.3430, migration 3430: quality inspection on receipt.
  *   getState() / setState()  setting warehouse.inspection (enabled false by default, inspect_retro, reject_reasons): System Admin, reason, step-up, If-Match, audited
  *   queue()                  the lines of posted receipts with what was inspected (pending, partial, done); read only, row-level security applies
- *   inspect()                accept / reject (part of) a line; a rejected quantity makes a draft negative ADJ through wh_create_movement. Needs the item master right.
+ *   inspect()                accept / reject (part of) a line; a rejected quantity goes to the quarantine with its serials. Needs the item master right.
  * The stock rules are not changed by the inspection itself.
  */
 const putBody = z.object({

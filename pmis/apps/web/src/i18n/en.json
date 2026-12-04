@@ -137,9 +137,14 @@
     "widget_templates": "Templates",
     "widget_outstanding": "Outstanding advances (money in the field)",
     "thresholds_title": "Thresholds",
-    "thresholds_note": "When a disbursed, unsettled advance warns, and the two aging bounds of the open-invoice buckets.",
+    "thresholds_note": "When a disbursed, unsettled advance warns, and the day bounds of the open-invoice aging bands.",
     "settle_warn_days": "Advance warning after (days)",
-    "aging_days": "Invoice aging bounds (days)"
+    "aging_days": "Invoice aging bounds (days, 2 to 6)",
+    "aging_band": "Aging bound {{n}} (days)",
+    "aging_band_hint": "Open invoices received up to this many days ago fall in this band. Bounds must go up.",
+    "aging_drop": "Remove this bound",
+    "aging_add": "Add a bound",
+    "aging_add_hint": "Add one more aging band (up to 6 bounds)"
   },
   "trip": {
     "title": "Vehicle / advance",
@@ -1221,6 +1226,10 @@
     "everything": "Everything (System Admin)"
   },
   "unopenable": {
+    "grant": "Grant View",
+    "grant_title": "Grant View on {{module}}",
+    "grant_note": "Adds View on \"{{module}}\" to the profile \"{{profile}}\". Everyone who holds that profile gets it. Nothing else changes.",
+    "granted": "View added to the profile.",
     "title": "{{n}} modules have no profile with View yet, so only a System Admin can open them.",
     "suggest": "profile \"{{name}}\" already has other rights here.",
     "open": "Open profiles"
@@ -1833,6 +1842,10 @@
     "in_the_future": "The cutoff date cannot be in the future."
   },
   "accessReq": {
+    "grant": "Grant View",
+    "grant_title": "Grant View to {{name}}",
+    "grant_note": "Adds View on \"{{module}}\" to the profile \"{{profile}}\" that this person already holds. Everyone who holds that profile gets it too. Nothing else changes.",
+    "grant_unresolved": "This request names no module, or the person holds no single active profile. Use Approve and choose the profile.",
     "title": "{{n}} open access requests",
     "approve": "Approve",
     "decline": "Decline",
@@ -11693,5 +11706,38 @@
     "note_l": "Note",
     "serials": "Rejected serials (one per line)",
     "save": "Save inspection"
+  },
+  "whAsn": {
+    "title": "Expected shipment (ASN)",
+    "note": "Enter what a shipment should contain before it arrives. When you receive it with the same Shipment No., the receipt form can fill its lines and the difference is shown here. Off by default in Settings, but you can enter an ASN at any time.",
+    "shipment_no": "Shipment No.",
+    "load": "Load",
+    "lines": "Expected lines",
+    "lines_ph": "item code or variant, quantity (one per line)",
+    "reason": "Reason for the change",
+    "save": "Save expected lines",
+    "bad_line": "Line {{n}}: write the item code, a comma and a quantity above zero.",
+    "unknown_item": "Line {{n}}: no item or variant has this code.",
+    "item": "Item",
+    "expected": "Expected",
+    "received": "Received",
+    "diff": "Difference",
+    "status": "Result",
+    "st_matched": "Matched",
+    "st_short": "Short",
+    "st_over": "Over",
+    "st_unexpected": "Not expected",
+    "st_not_received": "Not received",
+    "fill": "Fill from the expected lines",
+    "filled": "{{n}} expected lines filled.",
+    "none_filled": "No expected lines for this Shipment No.",
+    "enabled": "Advance shipping notice",
+    "enabled_note": "Mark the notice as in use.",
+    "tolerance": "Tolerance (%)",
+    "tolerance_note": "A difference up to this share of the expected quantity counts as matched.",
+    "title_s": "Advance shipping notice",
+    "note_s": "Expected lines before arrival, receipt pre-fill and automatic variance. Off by default.",
+    "readonly": "Only a System Admin can change this setting.",
+    "confirm": "This changes the ASN setting and is recorded in the audit log."
   }
 }
