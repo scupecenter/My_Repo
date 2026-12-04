@@ -1,5 +1,7 @@
 # Plan: files and exports limits
 
+Status (checked against main 2026-12-04): built, code found: `apps/api/src/file-limits/`, migration 2771.
+
 Spec: `docs/specs/s5-file-limits.md`. Migration 2771, contract 0.15.2771.
 
 1. Setting and two definer functions (db/sql + prisma mirror, byte identical).
