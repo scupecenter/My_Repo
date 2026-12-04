@@ -253,6 +253,9 @@ There is no fixed list here any more. Open work is in the open pull requests and
 - 2026-11-30 (FR-12 slice 2 batch 11, web only): Site Master, stream and studio columns screens move onto the shared table; the table kit gains an accessible table name and per-row classes. No migration, no API change, no new setting. Test `settingsTable11.test.tsx`.
 - 2026-11-30 (FR-12 slice 2 batch 6, web only): Matrix coverage, Register state, Sequence settings and System health screens move onto the shared table (`StandardTable`). No migration, no API change, no new setting. Test `settingsTable6.test.tsx`.
 - 2026-11-29 (S5 part 1, migration 1020, contract): the Finance hub invoice aging bands are a list of 2 to 6 day bounds in Settings > Screens > Finance hub. Source: `finance-hub.service.ts`, spec `docs/plans/2026-11-29-finance-aging-bands.md`.
+- 2026-11-29 (S5 part 1, migration 1020, contract): the Finance hub invoice aging bands are a list of 2 to 6 day bounds in Settings > Screens > Finance hub. Source: `finance-hub.service.ts`, spec `docs/plans/2026-11-29-finance-aging-bands.md`.
+- 2026-11-30 (FR-12 slice 2 batch 11, web only): Site Master, stream and studio columns screens move onto the shared table; the table kit gains an accessible table name and per-row classes. No migration, no API change, no new setting. Test `settingsTable11.test.tsx`.
+- 2026-11-30 (FR-12 slice 2 batch 6, web only): Matrix coverage, Register state, Sequence settings and System health screens move onto the shared table (`StandardTable`). No migration, no API change, no new setting. Test `settingsTable6.test.tsx`.
 
 - 2026-12-01 (N-090, OCR half): the typo-tolerant document-content match also reads OCR text (status `ocr` in `document_texts`, written by the `documents.ocr` job, off by default). No new OCR service, no migration.
 
