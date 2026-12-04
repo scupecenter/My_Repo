@@ -4,7 +4,6 @@ import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
 import { StandardTable, type StdCol } from "@/components/StandardTable";
 import { NoAccess } from "./dashboardNoAccess";
-import { StandardTable, type StdCol } from "@/components/StandardTable";
 
 type Ops = DashboardOps | undefined;
 type Scorecard = NonNullable<NonNullable<Ops>["contractor_scorecard"]>;
