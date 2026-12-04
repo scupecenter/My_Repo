@@ -262,6 +262,9 @@ describe('announcements (sender)', () => {
     expect(screen.getByTestId('ann-audience')).toHaveTextContent('Everyone');
     await waitFor(() => expect(screen.getByTestId('ann-stat-pending')).toHaveTextContent('2'));
     expect(screen.getByTestId('ann-stat-disagree')).toHaveTextContent('1');
+    // GAP-5 (3903): the read count and the read/answer rates from the existing results
+    expect(screen.getByTestId('ann-stat-read')).toBeInTheDocument();
+    expect(screen.getByTestId('ann-rates')).toHaveTextContent(/answered \d+%/);
     expect(await screen.findByTestId('ann-resp-note-1306')).toHaveTextContent('night shift');
     expect(screen.getByTestId('ann-resp-decision-1204')).toHaveTextContent('Pending');
     await u.selectOptions(screen.getByTestId('ann-filter'), 'pending');

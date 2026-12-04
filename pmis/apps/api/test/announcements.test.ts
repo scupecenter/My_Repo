@@ -222,7 +222,8 @@ describe('results', () => {
     const s = await answered();
     const mine = await s.admin.call('get', '/announcements');
     expect(mine.status).toBe(200);
-    expect(mine.body.items[0]).toMatchObject({ id: s.a, recipient_count: 3, agree_count: 1, disagree_count: 1, pending_count: 1 });
+    // GAP-5 (3903): two recipients acted after the send (their sessions show activity), the third did not
+    expect(mine.body.items[0]).toMatchObject({ id: s.a, recipient_count: 3, agree_count: 1, disagree_count: 1, pending_count: 1, read_count: 2 });
     expect(mine.body.page.limit).toBe(50);
 
     const otherAdmin = await loggedIn(app, await makeAdmin(db));
@@ -239,7 +240,7 @@ describe('results', () => {
 
     const asRecipient = await s.apis[0]!.call('get', `/announcements/${s.a}`);
     expect(asRecipient.status).toBe(200);
-    expect(asRecipient.body).toMatchObject({ title: 'Policy', body: 'There is a fire drill at 10:00 on Sunday.', recipient_count: 0, agree_count: 0, disagree_count: 0, pending_count: 0 });
+    expect(asRecipient.body).toMatchObject({ title: 'Policy', body: 'There is a fire drill at 10:00 on Sunday.', recipient_count: 0, agree_count: 0, disagree_count: 0, pending_count: 0, read_count: 0 });
     expect(asRecipient.body.audience.departments).toEqual([]);
     const stranger = await loggedIn(app, await makeUser(db, { assigned: true }));
     expect((await stranger.call('get', `/announcements/${s.a}`)).status).toBe(404);
