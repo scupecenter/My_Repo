@@ -1,3 +1,4 @@
+import { DashboardAlertsStrip } from './DashboardAlertsStrip';
 import { ArrowLeft, History, Plus } from 'lucide-react';
 import { PrintViewButton } from '@/components/PrintAction';
 import { useState } from 'react';
@@ -130,6 +131,7 @@ export function ManualItems() {
         <PrintViewButton title={t('manual.title')} />
         <p className="text-mute">{t('manual.subtitle')}</p>
       </header>
+      <DashboardAlertsStrip />
       {q.isLoading && <LoadingSkeleton rows={6} testid="manual-loading" />}
       {q.isError && <ErrorState onRetry={() => void q.refetch()} message={errText(q.error, t)} testid="manual-error-state" />}
       {q.data && (
