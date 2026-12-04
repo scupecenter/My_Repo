@@ -687,7 +687,9 @@ export const settingsHandlers = [
     const g = guard(); if (g) return g;
     const reg = new URL(request.url).searchParams.get('register');
     return HttpResponse.json({ items: headerAliases.filter((x) => !reg || x.register === reg), can_edit: isAdmin() });
+  }),
   http.put(`${B}/import-header-aliases`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
     const b = await body<{ register?: string; template_header?: string; alias?: string; is_active?: boolean; reason?: string }>(request);
     if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
     if (!(b.alias ?? '').trim() || !(b.register ?? '').trim() || !(b.template_header ?? '').trim()) return fields({ path: '/alias', code: 'required' });
@@ -695,13 +697,17 @@ export const settingsHandlers = [
     const i = headerAliases.findIndex((x) => x.register === row.register && x.alias === row.alias);
     if (i >= 0) headerAliases[i] = row; else headerAliases.push(row);
     return HttpResponse.json(row);
+  }),
   http.get(`${B}/settings/comment-threads`, () => { const g = guard(); if (g) return g; const j = { ...threadCfg, can_edit: isAdmin() }; return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/comment-threads`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
     const b = await body<{ enabled?: unknown; notify_parent_author?: unknown; reason?: string } & Record<string, unknown>>(request);
     const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['enabled', 'notify_parent_author', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
     if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
     if (typeof b.notify_parent_author !== 'boolean') errs.push({ path: '/notify_parent_author', code: 'required' });
     if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
     const p = ver(request, threadCfg.version); if (p) return p;
     if (!stepUpValid()) return stepUp();
     if (threadCfg.enabled === b.enabled && threadCfg.notify_parent_author === b.notify_parent_author) return problem(409, 'invalid_transition', 'These are already the comment thread settings in force.');
@@ -709,15 +715,19 @@ export const settingsHandlers = [
     Object.assign(threadCfg, { enabled: b.enabled as boolean, notify_parent_author: b.notify_parent_author as boolean, version: threadCfg.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
     const j = { ...threadCfg, can_edit: isAdmin() };
     return HttpResponse.json(j, tag(j.version));
+  }),
   // ------------------------------------------------------------------ 0.15.731: personal API tokens
   http.get(`${B}/settings/api-tokens`, () => { const g = needAdmin(); if (g) return g; const j = tokView(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/api-tokens`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
     const b = await body<{ enabled?: unknown; max_days?: unknown; max_per_user?: unknown; reason?: string } & Record<string, unknown>>(request);
     const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['enabled', 'max_days', 'max_per_user', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
     if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
     if (typeof b.max_days !== 'number' || !Number.isInteger(b.max_days) || b.max_days < 1 || b.max_days > 365) errs.push({ path: '/max_days', code: 'invalid' });
     if (typeof b.max_per_user !== 'number' || !Number.isInteger(b.max_per_user) || b.max_per_user < 1 || b.max_per_user > 50) errs.push({ path: '/max_per_user', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 900) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
     const p = ver(request, tokCfg.version); if (p) return p;
     if (!stepUpValid()) return stepUp();
     const v = viewer()!;
@@ -725,12 +735,14 @@ export const settingsHandlers = [
       updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
     const j = tokView();
     return HttpResponse.json(j, tag(j.version));
+  }),
   http.get(`${B}/me/api-tokens`, ({ request }) => {
     const g = guard(); if (g) return g;
     const all = new URL(request.url).searchParams.get('all') === '1';
     if (all && !isAdmin()) return problem(403, 'action_forbidden', 'Administrators only');
     const me = uid(viewer()?.employee_id ?? '9999');
     return HttpResponse.json({ enabled: tokCfg.enabled, max_days: tokCfg.max_days, scopes: TOKEN_SCOPES, items: [...tokRows].reverse().filter((k) => all || k.owner_id === me).map(tokDto) });
+  }),
   http.post(`${B}/me/api-tokens`, async ({ request }) => {
     const g = guard(); if (g) return g;
     const b = await body<{ name?: unknown; scopes?: unknown; days?: unknown; reason?: string } & Record<string, unknown>>(request);
@@ -738,6 +750,8 @@ export const settingsHandlers = [
     if (typeof b.name !== 'string' || !b.name.trim() || b.name.length > 80) errs.push({ path: '/name', code: 'invalid' });
     if (!Array.isArray(b.scopes) || b.scopes.length === 0 || !b.scopes.every((x) => TOKEN_SCOPES.includes(x as string))) errs.push({ path: '/scopes', code: 'not_allowed' });
     if (typeof b.days !== 'number' || !Number.isInteger(b.days) || b.days < 1 || b.days > tokCfg.max_days) errs.push({ path: '/days', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
     if (!stepUpValid()) return stepUp();
     if (!tokCfg.enabled) return problem(409, 'invalid_transition', 'API tokens are switched off.');
     const me = uid(viewer()?.employee_id ?? '9999');
@@ -748,6 +762,7 @@ export const settingsHandlers = [
       expires_at: new Date(now.getTime() + (b.days as number) * 86_400_000).toISOString(), created_at: now.toISOString(), last_used_at: null, revoked_at: null, revoke_reason: null };
     tokRows.push(row);
     return HttpResponse.json({ token: tokDto(row), secret }, { status: 201 });
+  }),
   http.post(`${B}/me/api-tokens/:id/revoke`, async ({ request, params }) => {
     const g = guard(); if (g) return g;
     const b = await body<{ reason?: string } & Record<string, unknown>>(request);
@@ -758,6 +773,7 @@ export const settingsHandlers = [
     if (r.revoked_at) return problem(409, 'invalid_transition', 'The token is already ended.');
     r.revoked_at = new Date().toISOString(); r.revoke_reason = (b.reason ?? '').trim();
     return HttpResponse.json(tokDto(r));
+  }),
   http.get(`${B}/recycle-bin`, () => { const g = guard(); if (g) return g; return HttpResponse.json(BIN, tag(BIN.version)); }),
   http.put(`${B}/recycle-bin/retention`, async ({ request }) => { const g = guard(); if (g) return g; const b = (await request.json()) as { retention_days: number }; BIN.retention_days = b.retention_days; BIN.version += 1; return HttpResponse.json({ retention_days: BIN.retention_days, version: BIN.version }, tag(BIN.version)); }),
   http.post(`${B}/recycle-bin/:id/restore`, ({ params }) => { const g = guard(); if (g) return g; const i = BIN.items.findIndex((x) => x.id === params.id); if (i < 0) return HttpResponse.json({ code: 'not_found' }, { status: 404 }); const [r] = BIN.items.splice(i, 1); return HttpResponse.json({ id: r!.id, register_key: r!.register_key, state: 'entry', version: r!.version + 1 }); }),
