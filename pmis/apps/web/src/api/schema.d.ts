@@ -25955,12 +25955,6 @@ export interface components {
             version: number;
             can_edit: boolean;
         };
-        /** @description 0.15.4732 (4732): the organization number format. `grouping` the thousands separator, `arabic_digits` Arabic-Indic digits (false = the digits each screen used), `na_label` the word for a figure that is not available (empty = the dash, at most 20 characters). */
-        DisplayNumbersInput: {
-            grouping: boolean;
-            arabic_digits: boolean;
-            na_label: string;
-        };
         NewDeviceCodeSettingInput: components["schemas"]["WithReason"] & {
             enabled: boolean;
             code_minutes: number;
@@ -25970,6 +25964,26 @@ export interface components {
             /** Format: uuid */
             user_id: string;
             minutes?: number;
+        };
+        /** @description 0.15.4732 (4732): the organization number format. `grouping` the thousands separator, `arabic_digits` Arabic-Indic digits (false = the digits each screen used), `na_label` the word for a figure that is not available (empty = the dash, at most 20 characters). */
+        DisplayNumbersInput: {
+            grouping: boolean;
+            arabic_digits: boolean;
+            na_label: string;
+        };
+        DisplayNumbers: components["schemas"]["DisplayNumbersInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: components["schemas"]["UserRef"] | null;
+            /** @description The built-in values (the behavior the screens had before the first save). */
+            defaults: {
+                grouping: boolean;
+                arabic_digits: boolean;
+                na_label: string;
+            };
+            /** @description The caller holds admin.settings edit for all regions. */
+            can_edit: boolean;
         };
         SchedulesInput: {
             daily: number;
