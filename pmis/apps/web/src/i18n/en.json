@@ -1667,6 +1667,8 @@
     "section_alerts_mail": "Mail kinds",
     "section_alerts_access-requests": "Access request notices",
     "section_alerts_outbound": "Outbound",
+    "section_security_pages": "Pages access",
+    "section_security_tokens": "API tokens",
     "section_security_locks": "Lock keys",
     "section_security_support": "Support access",
     "section_security_guests": "Guest access",
