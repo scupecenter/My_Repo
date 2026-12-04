@@ -73,12 +73,14 @@ async function setup(opts: { permit?: boolean; procurement?: 'none' | 'entry' | 
   return { admin, engineer, carEntry, carReview, finEntry, siteReqEntry, site };
 }
 
+// relative dates: a fixed window goes red (late) once it lies in the past
+const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const trip = (c: Ctx, over: Record<string, unknown> = {}) =>
   c.admin.api.call('post', '/field-trips', {
     site_id: c.site.id,
     engineer_user_ids: [c.engineer.user.id],
-    from_date: '2026-12-01',
-    to_date: '2026-12-03',
+    from_date: isoDay(new Date()),
+    to_date: isoDay(new Date(Date.now() + 2 * 86400000)),
     vehicle: true,
     advance: true,
     letter: true,

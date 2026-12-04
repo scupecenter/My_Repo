@@ -118,7 +118,7 @@ export function Profiles() {
     { id: 'grants', label: t('profiles.grants'), w: 110, cell: (p) => t('profiles.n_grants', { count: p.grants.length }), text: (p) => t('profiles.n_grants', { count: p.grants.length }) },
     { id: 'assignments', label: t('profiles.assignments'), w: 120, cell: (p) => String(p.assignment_count ?? 0), text: (p) => String(p.assignment_count ?? 0) },
     { id: 'status', label: t('users.status'), w: 110, cell: (p) => <span className={`chip ${p.is_active ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{p.is_active ? t('profiles.active') : t('profiles.inactive')}</span>, text: (p) => (p.is_active ? t('profiles.active') : t('profiles.inactive')) },
-    { id: 'actions', label: '', w: 200, action: true, cell: (p) => <span className="text-end"><button className="btn" data-testid={`profile-edit-${p.code}`} onClick={() => setDlg(p)}>{t('common.edit')}</button> <Tip text={t('roles.duplicate_tip')}><button type="button" className="btn px-2" data-testid={`profile-copy-${p.code}`} aria-label={`${t('roles.duplicate')} ${(i18n.language === 'ar' && p.name_ar) || p.name_en}`} onClick={() => setCopy(p)}><Copy size={14} aria-hidden /></button></Tip></span> },
+    { id: 'actions', label: '', w: 200, action: true, text: () => '', cell: (p) => <span className="text-end"><button className="btn" data-testid={`profile-edit-${p.code}`} onClick={() => setDlg(p)}>{t('common.edit')}</button> <Tip text={t('roles.duplicate_tip')}><button type="button" className="btn px-2" data-testid={`profile-copy-${p.code}`} aria-label={`${t('roles.duplicate')} ${(i18n.language === 'ar' && p.name_ar) || p.name_en}`} onClick={() => setCopy(p)}><Copy size={14} aria-hidden /></button></Tip></span> },
   ];
   return (
     <div data-testid="page-profiles">

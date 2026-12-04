@@ -31,7 +31,7 @@ export function OnlineNow({ embedded = false }: { embedded?: boolean }) {
     { id: 'since', label: t('online.col_since'), w: 100, cell: (s) => <span className="mono text-xs">{when(s.signed_in_at)}</span>, text: (s) => when(s.signed_in_at) },
     { id: 'client', label: t('online.col_client'), w: 110, cell: (s) => t(`online.client_${s.client_type}`), text: (s) => t(`online.client_${s.client_type}`) },
     ...(admin ? [{ id: 'ip', label: 'IP', w: 130, cell: (s: ActiveSession) => <span className="mono text-xs" dir="ltr">{s.ip ?? '—'}</span>, text: (s: ActiveSession) => (s.ip ?? '') }] : []),
-    { id: 'actions', label: '', w: 240, action: true, cell: (s) => (!s.is_current && (
+    { id: 'actions', label: '', w: 240, action: true, text: () => '', cell: (s) => (!s.is_current && (
       <span className="inline-flex gap-1">
         <button className="btn" data-testid={`session-revoke-${s.session_id}`} onClick={() => setTarget({ session: s })}><LogOut size={14} />{t('online.end_session')}</button>
         <button className="btn" data-testid={`user-revoke-${s.user.employee_id}-${s.session_id}`} onClick={() => setTarget({ user: s.user })}>{t('online.end_all')}</button>
