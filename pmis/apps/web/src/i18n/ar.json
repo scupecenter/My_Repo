@@ -6759,7 +6759,6 @@
     "kind_email": "بريد إلكتروني",
     "kind_slack": "Slack",
     "kind_teams": "Microsoft Teams",
-    "chat_url": "رابط الـ webhook الوارد (https)",
     "label": "التسمية",
     "url": "رابط Webhook (https)",
     "address": "عنوان البريد",
