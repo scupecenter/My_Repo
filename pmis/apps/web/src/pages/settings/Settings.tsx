@@ -55,6 +55,7 @@ import { ConfigChanges } from './ConfigChanges';
 import { StructureByTemplate } from './StructureByTemplate';
 import { Imports, TemplateNoticeCard } from './Imports';
 import { DuplicateRowsCard } from './DuplicateRows';
+import { HeaderAliases } from './HeaderAliases';
 import { SiteMerge } from './SiteMerge';
 import { KanbanWip } from './KanbanWip';
 import { NumberSequences } from './NumberSequences';
@@ -65,7 +66,9 @@ import { GoalsSettings } from './GoalsSettings';
 import { Identity } from './Identity';
 import { SecurityLocks } from './SecurityLocks';
 import { SecurityPages } from './SecurityPages';
+import { FileLimitsSettings } from './FileLimitsSettings';
 import { OpsLimits } from './OpsLimits';
+import { SchedulesSettings } from './SchedulesSettings';
 import { SupportAccess } from './SupportAccess';
 import { GuestAccess } from './GuestAccess';
 import { NewDeviceCode } from './NewDeviceCode';
@@ -77,6 +80,7 @@ import { DailyPlanSettings } from './DailyPlanSettings';
 import { MotionSettings } from './MotionSettings';
 import { AlertRules } from './AlertRules';
 import { WarrantyDefaultMonths } from './WarrantyDefaultMonths';
+import { WeatherSettings } from './WeatherSettings';
 import { LinkTriggers } from './LinkTriggers';
 import { AutomationCentre } from './AutomationCentre';
 import { AlertSettingsPanel } from './AlertSettings';
@@ -103,6 +107,7 @@ import { DashCompareAllSettings } from './DashCompareAllSettings';
 import { DashKeyboardSettings } from './DashKeyboardSettings';
 import { DashPrintSettings } from './DashPrintSettings';
 import { DashboardScreenSettings } from './DashboardScreenSettings';
+import { RowQuickSettings } from './RowQuickSettings';
 import { OpenRecordSettings } from './OpenRecordSettings';
 import { ChangePreviewSwitch } from '@/components/ChangePreview';
 import { SettingsSearch, WhereUsed } from './SettingsSearch';
@@ -291,10 +296,11 @@ export function SettingsRoutes() {
           <Route path="motion" element={<MotionSettings />} />
           <Route path="login" element={<LoginPageSettings />} />
           <Route path="capacity" element={<CapacitySettings />} />
-          <Route path="interface" element={<InterfaceSettings />} />
+          <Route path="interface" element={<><InterfaceSettings /><RowQuickSettings /></>} />
           <Route path="data-hub" element={<DataHubSettings />} />
           <Route path="field-mode" element={<FieldPwaSettings />} />
           <Route path="map" element={<MapSettings />} />
+          <Route path="weather" element={<WeatherSettings />} />
           <Route path="finance-hub" element={<><FinanceHubSettings /><FinanceBudgets /></>} />
         </Route>
         <Route path="alerts" element={<TabFrame tab="alerts" />}>
@@ -354,7 +360,7 @@ export function SettingsRoutes() {
         </Route>
         <Route path="data" element={<TabFrame tab="data" />}>
           <Route index element={<Navigate to="imports" replace />} />
-          <Route path="imports" element={<><Imports /><TemplateNoticeCard /><DuplicateRowsCard /><SiteMerge /></>} />
+          <Route path="imports" element={<><Imports /><TemplateNoticeCard /><DuplicateRowsCard /><SiteMerge /><HeaderAliases /></>} />
           <Route path="mapping" element={<TemplateMappingPanel />} />
           <Route path="historical" element={<HistoricalWaiver />} />
           <Route path="counts" element={<GecolHlcCounts />} />
@@ -365,6 +371,8 @@ export function SettingsRoutes() {
           <Route path="reset" element={<DataReset />} />
           <Route path="health" element={<SystemHealth />} />
           <Route path="training" element={<TrainingModeSettings />} />
+          <Route path="schedules" element={<SchedulesSettings />} />
+          <Route path="file-limits" element={<FileLimitsSettings />} />
           <Route path="changes" element={<ConfigChanges />} />
         </Route>
         <Route path="security" element={<TabFrame tab="security" />}>
