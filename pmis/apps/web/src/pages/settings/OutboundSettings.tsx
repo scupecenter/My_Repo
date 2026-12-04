@@ -21,6 +21,8 @@ type Dlg =
  * Settings, Alerts, Outbound (contract 0.15.475, D8): sends chosen in-app notification kinds to an https webhook (HMAC-signed) or an email address. OFF by default and
  * blocked by the disable_export lock. The payload carries the kind, the title, the ids and the link only. A webhook secret is write-only. Every change has a reason and an audit row.
  */
+const CHAT_EVENTS = ["approval_due", "sla_escalation"];
+
 export function OutboundSettings() {
   const { t } = useTranslation();
   const toast = useToast();
@@ -30,7 +32,7 @@ export function OutboundSettings() {
   const save = useSaveOutboundDestination();
   const archive = useArchiveOutboundDestination();
   const [dlg, setDlg] = useState<Dlg | null>(null);
-  const [kind, setKind] = useState<"webhook" | "slack" | "teams" | "email">("webhook");
+  const [kind, setKind] = useState<"webhook" | "email" | "chat">("webhook");
   const [label, setLabel] = useState("");
   const [target, setTarget] = useState("");
   const [secret, setSecret] = useState("");
@@ -45,7 +47,7 @@ export function OutboundSettings() {
     close();
   };
   const openDest = (d: OutboundDestination | null) => {
-    setKind(d ? (d.kind === "email" ? "email" : d.format === "signed" ? "webhook" : d.format) : "webhook");
+    setKind(d?.kind ?? "webhook");
     setLabel(d?.label ?? "");
     setTarget(d?.target ?? "");
     setSecret("");
@@ -101,7 +103,7 @@ export function OutboundSettings() {
           {s.destinations.map((d) => (
             <li key={d.id} className="rounded border border-line p-2 text-sm" data-testid={`outbound-dest-${d.id}`}>
               <div className="font-semibold">
-                {d.label} <span className="mono text-xs text-mute">({t(`outbound.kind_${d.kind === "email" ? "email" : d.format === "signed" ? "webhook" : d.format}`)})</span>
+                {d.label} <span className="mono text-xs text-mute" data-testid="outbound-format">({d.kind === "chat" ? t(`outbound.format_${d.format}`) : t(`outbound.kind_${d.kind}`)})</span>
               </div>
               <div className="mono text-xs break-all" dir="ltr">{d.target}</div>
               <div className="text-xs text-mute">
@@ -191,18 +193,7 @@ export function OutboundSettings() {
           error={save.isError ? errText(save.error, t) : null}
           onSubmit={(reason) =>
             save.mutate(
-              {
-                id: dlg.dest?.id,
-                body: {
-                  kind: kind === "email" ? "email" : "webhook",
-                  format: kind === "slack" || kind === "teams" ? kind : "signed",
-                  label: label.trim(),
-                  // An unchanged chat destination keeps its stored URL: the form only holds the host, so say so.
-                  target: dlg.dest && dlg.dest.format !== "signed" && target.trim() === dlg.dest.target ? `host:${dlg.dest.target}` : target.trim(),
-                  secret: kind === "webhook" ? secret || undefined : undefined,
-                  events, registers: hasRecordKind ? registers : [], active, reason,
-                },
-              },
+              { id: dlg.dest?.id, body: { kind, label: label.trim(), target: target.trim(), secret: secret || undefined, events, registers: hasRecordKind ? registers : [], active, reason } },
               { onSuccess: done },
             )
           }
@@ -210,11 +201,10 @@ export function OutboundSettings() {
           <div className="space-y-2">
             <label className="block text-sm">
               {t("outbound.kind")}
-              <select className="input mt-1 w-48" data-testid="outbound-kind" value={kind} disabled={!!dlg.dest} onChange={(e) => setKind(e.target.value === "email" ? "email" : e.target.value === "slack" ? "slack" : e.target.value === "teams" ? "teams" : "webhook")}>
+              <select className="input mt-1 w-48" data-testid="outbound-kind" value={kind} disabled={!!dlg.dest} onChange={(e) => { const k = e.target.value === "email" ? "email" : e.target.value === "chat" ? "chat" : "webhook"; setKind(k); setEvents((v) => v.filter((x) => CHAT_EVENTS.includes(x) === (k === "chat"))); }}>
                 <option value="webhook">{t("outbound.kind_webhook")}</option>
-                <option value="slack">{t("outbound.kind_slack")}</option>
-                <option value="teams">{t("outbound.kind_teams")}</option>
                 <option value="email">{t("outbound.kind_email")}</option>
+                <option value="chat" data-testid="outbound-kind-chat">{t("outbound.kind_chat")}</option>
               </select>
             </label>
             <label className="block text-sm">
@@ -222,8 +212,9 @@ export function OutboundSettings() {
               <input className="input mt-1 w-full" data-testid="outbound-label" value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} />
             </label>
             <label className="block text-sm">
-              {kind === "email" ? t("outbound.address") : kind === "webhook" ? t("outbound.url") : t("outbound.chat_url")}
+              {kind === "webhook" ? t("outbound.url") : kind === "chat" ? t("outbound.chat_url") : t("outbound.address")}
               <input className="input mt-1 w-full" dir="ltr" data-testid="outbound-target" value={target} maxLength={500} onChange={(e) => setTarget(e.target.value)} />
+              {kind === "chat" && <span className="text-xs text-mute">{dlg.dest ? t("outbound.chat_keep") : t("outbound.chat_hint")}</span>}
             </label>
             {kind === "webhook" && (
               <label className="block text-sm">
@@ -235,7 +226,7 @@ export function OutboundSettings() {
             <div className="text-sm">
               {t("outbound.events")}
               <div className="mt-1 grid grid-cols-1 gap-1 sm:grid-cols-2">
-                {s.event_kinds.map((e) => (
+                {s.event_kinds.filter((e) => CHAT_EVENTS.includes(e) === (kind === "chat")).map((e) => (
                   <label key={e} className="flex items-center gap-2 text-xs">
                     <input type="checkbox" data-testid={`outbound-event-${e}`} checked={events.includes(e)} onChange={() => toggle(e)} />
                     {t(`outbound.event_${e}`)}

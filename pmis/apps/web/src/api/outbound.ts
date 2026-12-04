@@ -4,8 +4,8 @@ import { api, ApiError } from "./client";
 /** 0.15.475 (D8): outbound notifications to a webhook or an email address. Off by default; Settings > Alerts > Outbound. */
 export interface OutboundDestination {
   id: string;
-  kind: "webhook" | "email";
-  /** 0.15.1822: "signed" is the HMAC webhook; "slack" and "teams" post a text line to an incoming-webhook URL (the URL is never returned; target is its host). */
+  kind: "webhook" | "email" | "chat";
+  /** 0.15.2785: signed, or slack / teams for a chat destination (worked out from the URL host). */
   format: "signed" | "slack" | "teams";
   label: string;
   target: string;
@@ -40,7 +40,7 @@ export interface OutboundDelivery {
   sent_at: string | null;
 }
 export interface OutboundDestinationInput {
-  kind: "webhook" | "email";
+  kind: "webhook" | "email" | "chat";
   format?: "signed" | "slack" | "teams";
   label: string;
   target: string;

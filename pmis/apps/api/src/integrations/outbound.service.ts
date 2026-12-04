@@ -13,7 +13,7 @@ import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
 import { applyContext, jobContext } from "../logs/context";
 import { JobRunsService } from "../logs/job-runs.service";
-import { chatText, chatUrlError, outboundArchiveSchema, outboundDestinationSchema, outboundEnabledPutSchema } from "./outbound.schema";
+import { outboundArchiveSchema, outboundDestinationSchema, outboundEnabledPutSchema } from "./outbound.schema";
 
 const EVERY_MS = 30_000;
 const TIMEOUT_MS = 10_000;
@@ -109,7 +109,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     void auth;
     await this.access.requireAdmin("admin.settings", "view");
     const r = await this.db.tx.$queryRaw<{ j: OverviewJson }[]>`SELECT admin_outbound_overview() AS j`;
-    return r[0]!.j;
+    return withFormat(r[0]!.j);
   }
 
   /** PUT /settings/integrations/outbound/enabled */
@@ -119,7 +119,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     const b = parse(outboundEnabledPutSchema, raw);
     const r = await this.db.tx.$queryRaw<{ j: OverviewJson }[]>(Prisma.sql`
       SELECT admin_save_outbound_enabled(${b.enabled}::boolean, ${b.reason}::text, ${version}::int) AS j`);
-    return r[0]!.j;
+    return withFormat(r[0]!.j);
   }
 
   /** POST (id undefined) and PUT /settings/integrations/outbound/destinations[/:id] */
@@ -127,31 +127,39 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     await this.access.requireAdmin("admin.settings", "edit");
     const b = parse(outboundDestinationSchema, raw);
     const did = id ? parse(uuidSchema, id) : randomUUID();
-    if (b.format !== "signed" && b.kind !== "webhook") throw problems.validation([{ path: "/format", code: "invalid", message: "Webhook only." }]);
     let target = b.target;
     let enc: string | null = null;
-    if (b.kind === "webhook" && b.format !== "signed") {
-      // A chat destination: the URL is the credential. Keep it encrypted; show only the host.
-      if (id && b.target.startsWith("host:")) {
-        target = b.target.slice(5); // an update that keeps the stored URL sends host:<host>
+    // N-094 format: slack, teams or signed. It must match the kind and the host, and cannot change after create.
+    if (b.format !== undefined && b.kind !== "chat" && b.format !== "signed") throw problems.validation([{ path: "/format", code: "invalid", message: "Chat destinations only." }]);
+    if (b.kind === "chat" && b.format === "signed") throw problems.validation([{ path: "/format", code: "invalid", message: "slack or teams." }]);
+    if (b.kind === "chat" && b.format && !(id && isMaskedChatTarget(b.target)) && destinationFormat("chat", b.target) !== b.format)
+      throw problems.validation([{ path: "/target", code: "invalid", message: b.format === "slack" ? "A Slack incoming-webhook URL." : "A Microsoft Teams incoming-webhook URL." }]);
+    if (id && b.kind === "chat" && !isMaskedChatTarget(b.target)) {
+      const cur = (await this.overview(_auth)) as { destinations?: { id?: string; kind?: string; format?: string }[] };
+      const was = cur.destinations?.find((d) => d.id === id);
+      if (was?.kind === "chat" && was.format && was.format !== destinationFormat("chat", b.target))
+        throw problems.validation([{ path: "/format", code: "invalid", message: "The format cannot change after create." }]);
+    }
+    if (b.kind === "chat") {
+      // The URL is the secret: stored encrypted, shown masked. On an edit, the masked value means "keep the saved URL".
+      if (id && isMaskedChatTarget(b.target)) {
+        enc = null;
       } else {
-        const badChat = chatUrlError(b.format, b.target);
-        if (badChat) throw problems.validation([{ path: "/target", code: "invalid", message: badChat }]);
-        const bad = await checkWebhookUrl(b.target);
+        const bad = chatUrlProblem(b.target) ?? (await checkWebhookUrl(b.target));
         if (bad) throw problems.validation([{ path: "/target", code: "invalid", message: bad }]);
         enc = encryptSecret(this.key(), did, Buffer.from(b.target, "utf8"));
-        target = new URL(b.target).hostname.toLowerCase();
+        target = maskChatUrl(b.target);
       }
     } else if (b.kind === "webhook") {
       if (!b.target.startsWith("https://")) throw problems.validation([{ path: "/target", code: "invalid", message: "An https URL." }]);
       const bad = await checkWebhookUrl(b.target);
       if (bad) throw problems.validation([{ path: "/target", code: "invalid", message: bad }]);
-      if (b.secret) enc = encryptSecret(this.key(), did, Buffer.from(b.secret, "utf8"));
+      enc = b.secret ? encryptSecret(this.key(), did, Buffer.from(b.secret, "utf8")) : null;
     }
     const r = await this.db.tx.$queryRaw<{ j: OverviewJson }[]>(Prisma.sql`
       SELECT admin_save_outbound_destination(${did}::uuid, ${b.kind}::text, ${b.label}::text, ${target}::text, ${enc}::text,
-        ${b.events}::text[], ${b.active}::boolean, ${b.reason}::text, ${b.registers}::text[], ${b.format}::text) AS j`);
-    return r[0]!.j;
+        ${b.events}::text[], ${b.active}::boolean, ${b.reason}::text, ${b.registers}::text[]) AS j`);
+    return withFormat(r[0]!.j);
   }
 
   /** POST /settings/integrations/outbound/destinations/:id/archive */
@@ -161,7 +169,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     const b = parse(outboundArchiveSchema, raw);
     const r = await this.db.tx.$queryRaw<{ j: OverviewJson }[]>(Prisma.sql`
       SELECT admin_archive_outbound_destination(${did}::uuid, ${b.archived}::boolean, ${b.reason}::text) AS j`);
-    return r[0]!.j;
+    return withFormat(r[0]!.j);
   }
 
   /** GET /settings/integrations/outbound/deliveries */
@@ -185,11 +193,11 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
 
   private async drain(): Promise<{ claimed: number; sent: number; failed: number }> {
     const out = { claimed: 0, sent: 0, failed: 0 };
-    let claimed: { id: string; destination_id: string; url: string; secret_enc: string; payload: unknown; format: string }[];
+    let claimed: { id: string; destination_id: string; url: string; secret_enc: string; payload: unknown; kind: string }[];
     try {
       claimed = await this.db.client.$transaction(async (tx) => {
         await applyContext(tx, jobContext("outbound_send"));
-        return tx.$queryRaw<typeof claimed>(Prisma.sql`SELECT id::text AS id, destination_id::text AS destination_id, url, secret_enc, payload, format FROM outbound_claim(10::int)`);
+        return tx.$queryRaw<typeof claimed>(Prisma.sql`SELECT id::text AS id, destination_id::text AS destination_id, url, secret_enc, payload, kind FROM outbound_claim(10::int)`);
       });
     } catch (e) {
       this.log.warn(`outbound claim failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`);
@@ -215,40 +223,81 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     return out;
   }
 
-  /** The neutral product name for the chat text prefix: migration 1821's ui_product_name(), PMIS until that migration lands. */
-  private async productName(): Promise<string> {
-    try {
-      const r = await this.db.client.$queryRaw<{ r: string }[]>`SELECT ui_product_name() AS r`;
-      return r[0]?.r ?? "PMIS";
-    } catch {
-      return "PMIS";
-    }
-  }
-
   /** One attempt. Never throws. The URL is checked again here (the DNS answer may have changed); redirects are not followed. */
-  private async post(d: { destination_id: string; url: string; secret_enc: string; payload: unknown; format?: string }): Promise<{ ok: boolean; http: number | null; error: string | null }> {
+  private async post(d: { destination_id: string; url: string; secret_enc: string; payload: unknown; kind?: string }): Promise<{ ok: boolean; http: number | null; error: string | null }> {
     try {
-      const chat = d.format === "slack" || d.format === "teams" ? d.format : null;
-      // A chat destination keeps its incoming-webhook URL encrypted; the column the claim returns is only the host.
-      const url = chat ? decryptSecret(this.key(), d.destination_id, d.secret_enc).toString("utf8") : d.url;
-      if (chat) { const badChat = chatUrlError(chat, url); if (badChat) return { ok: false, http: null, error: badChat }; }
-      const bad = await checkWebhookUrl(url);
+      if (d.kind === "chat") return await this.postChat(d);
+      const bad = await checkWebhookUrl(d.url);
       if (bad) return { ok: false, http: null, error: bad };
+      const secret = decryptSecret(this.key(), d.destination_id, d.secret_enc).toString("utf8");
+      const body = JSON.stringify(d.payload);
       const ts = String(Math.floor(Date.now() / 1000));
-      let body: string;
-      let headers: Record<string, string>;
-      if (chat) {
-        body = JSON.stringify({ text: chatText(d.payload as { event?: unknown; title?: unknown }, await this.productName()) });
-        headers = { "content-type": "application/json" };
-      } else {
-        const secret = decryptSecret(this.key(), d.destination_id, d.secret_enc).toString("utf8");
-        body = JSON.stringify(d.payload);
-        headers = { "content-type": "application/json", "x-gsdn-timestamp": ts, "x-gsdn-signature": `sha256=${signPayload(secret, ts, body)}` };
-      }
-      const res = await fetch(url, { method: "POST", redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MS), headers, body });
+      const res = await fetch(d.url, {
+        method: "POST",
+        redirect: "manual",
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+        headers: { "content-type": "application/json", "x-gsdn-timestamp": ts, "x-gsdn-signature": `sha256=${signPayload(secret, ts, body)}` },
+        body,
+      });
       return res.status >= 200 && res.status < 300 ? { ok: true, http: res.status, error: null } : { ok: false, http: res.status, error: `HTTP ${res.status}` };
     } catch (e) {
       return { ok: false, http: null, error: e instanceof Error ? e.name === "TimeoutError" ? "timeout" : "request failed" : "request failed" };
     }
   }
+
+  /** Slack or Teams incoming webhook: the message is the in-app notice title only. The URL is the decrypted secret; it is checked again and never logged. */
+  private async postChat(d: { destination_id: string; secret_enc: string; payload: unknown }): Promise<{ ok: boolean; http: number | null; error: string | null }> {
+    const url = decryptSecret(this.key(), d.destination_id, d.secret_enc).toString("utf8");
+    const bad = chatUrlProblem(url) ?? (await checkWebhookUrl(url));
+    if (bad) return { ok: false, http: null, error: bad };
+    const title = String((d.payload as { title?: unknown } | null)?.title ?? "").slice(0, 300);
+    const res = await fetch(url, {
+      method: "POST",
+      redirect: "manual",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ text: title }),
+    });
+    return res.status >= 200 && res.status < 300 ? { ok: true, http: res.status, error: null } : { ok: false, http: res.status, error: `HTTP ${res.status}` };
+  }
+}
+
+const CHAT_HOSTS = [/^hooks\.slack\.com$/, /\.webhook\.office\.com$/, /\.logic\.azure\.com$/, /\.environment\.api\.powerplatform\.com$/];
+
+/** Only a Slack or Teams incoming-webhook host. Null when the URL is acceptable. */
+export function chatUrlProblem(raw: string): string | null {
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return "An https URL.";
+  }
+  if (u.protocol !== "https:" || u.username || u.password || u.port) return "An https URL.";
+  return CHAT_HOSTS.some((r) => r.test(u.hostname.toLowerCase())) ? null : "A Slack or Microsoft Teams incoming-webhook URL.";
+}
+
+/** What the list shows instead of the URL: the host and a masked path. */
+export function maskChatUrl(raw: string): string {
+  return `https://${new URL(raw).hostname.toLowerCase()}/\u2026`;
+}
+
+export function isMaskedChatTarget(t: string): boolean {
+  return /^https:\/\/[^/\s]+\/\u2026$/.test(t);
+}
+
+/** "slack", "teams" or "signed" (an HMAC webhook or an email): worked out from the kind and the host, so no column is needed (N-094 format, 0.15.2785+). */
+export function destinationFormat(kind: string, target: string): "signed" | "slack" | "teams" {
+  if (kind !== "chat") return "signed";
+  try {
+    return new URL(target).hostname.toLowerCase() === "hooks.slack.com" ? "slack" : "teams";
+  } catch {
+    return "teams";
+  }
+}
+
+/** Adds `format` to each destination of an overview result. */
+export function withFormat<T extends { [k: string]: unknown }>(j: T): T {
+  const ds = (j as { destinations?: unknown }).destinations;
+  if (!Array.isArray(ds)) return j;
+  return { ...j, destinations: ds.map((d) => (d && typeof d === "object" ? { ...(d as Record<string, unknown>), format: destinationFormat(String((d as { kind?: unknown }).kind ?? ""), String((d as { target?: unknown }).target ?? "")) } : d)) };
 }
