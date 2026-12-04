@@ -2676,6 +2676,9 @@
     "grid": "شبكة"
   },
   "registers": {
+    "bulk_set_field": "الحقل",
+    "bulk_set_pick": "اختر حقلا",
+    "bulk_set_apply": "تطبيق على {{count}}",
     "duplicate_number": "يوجد سجل آخر بهذا الرقم ({{count}}). يمكنك الحفظ مع ذلك.",
     "duplicate": "تكرار",
     "duplicate_hint": "ابدأ سجلا جديدا مملوءا من هذا السجل. لا يُحفظ شيء حتى تحفظ أو ترسل.",
