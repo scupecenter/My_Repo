@@ -141,7 +141,7 @@ export function SupplierReturns() {
           {suppliers.length > 0 && (
             <label className="block text-sm font-semibold">{t('wh.rma_supplier_party')}
               <select className="input mt-1 font-normal" title={t('wh.rma_supplier_party_hint')} data-testid="wh-rma-party" value={f.party}
-                onChange={(e) => { const p = suppliers.find((x) => x.id === e.target.value); setF({ ...f, party: e.target.value, supplier: f.supplier.trim() === '' && p ? p.name : f.supplier }); }}>
+                onChange={(e) => { const p = suppliers.find((x) => x.id === e.target.value); setF({ ...f, party: e.target.value, supplier: p ? p.name : f.supplier }); }}>
                 <option value="" />{suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
               </select></label>
           )}
