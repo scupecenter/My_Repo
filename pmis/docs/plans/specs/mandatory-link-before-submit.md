@@ -1,6 +1,6 @@
 # Spec and plan: mandatory link before submit, per register link
 
-Status: built in this PR (migration 5121). The check sits in one database trigger on the entry transition, so single submit, bulk and batch import share it. Open: a field for the override reason in the record drawer.
+Status: built in this PR (migration 5121). The check sits in one database trigger on the entry transition, so single submit, bulk and batch import share it. The record drawer asks a System Admin for the override reason after a refusal.
 
 ## What the owner asked
 An option on each register link: when it is on, a record cannot be submitted until that link field holds a value that points to a real record.

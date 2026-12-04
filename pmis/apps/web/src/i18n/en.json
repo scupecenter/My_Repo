@@ -1086,6 +1086,10 @@
     "reopen": "Reopen"
   },
   "drawer": {
+    "link_override_title": "A required link is empty",
+    "link_override_hint": "As System Admin you can submit anyway. A reason is required and is written to the audit log.",
+    "link_override_reason": "Reason",
+    "link_override_go": "Submit anyway",
     "actual_default": "Default: today. Change it if the work was finished on another day. It is saved when you submit.",
     "mandatory": "Mandatory",
     "drop": "Drop a file or click to upload",
@@ -2900,6 +2904,7 @@
     "supplier_required": "Settings require an invoice to name its supplier company.",
     "link_invalid": "This is not a record id of the linked register.",
     "link_not_found": "The linked record does not exist, is not approved when that is required, or you may not see it.",
+    "link_required": "This link must point to an existing record before the record is submitted.",
     "link_other_site": "The linked record belongs to another site.",
     "no_delete": "A link is switched off, never removed.",
     "unknown_field": "Choose a text field of the source register.",

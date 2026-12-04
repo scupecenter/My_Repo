@@ -8,7 +8,7 @@ import { DERIVED_OFF, derive, resolveTokens } from '@/lib/derivedDates';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '@/api/client';
-import { useSession } from '@/api/hooks';
+import { useMe, useSession } from '@/api/hooks';
 import { useHandoverOpenCounts, useCancelSnagRecord, useCreateRecord, useNewVersion, useRecordClaim, useRecordHistory, useRecordOp, useRecordTriage, useRecordTransfer, useRegisterRecord, useRegisterRecords, useUpdateRecord, useContractorCompanies, type RecordOp, type TriageOp } from '@/api/registers';
 import { useMatrix } from '@/api/sites';
 import { EditingNotice } from './EditingNotice';
@@ -153,6 +153,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   const rk = key;
   const declaredLinks = useRegisterLinks(key).data;
   const session = useSession().data;
+  const meQ = useMe(true);
   const matrix = useMatrix().data;
   const create = useCreateRecord(key), update = useUpdateRecord(key), op = useRecordOp(key), cancelSnag = useCancelSnagRecord(), claim = useRecordClaim(key), newVersion = useNewVersion(key), transfer = useRecordTransfer(key), triageOp = useRecordTriage(key);
   const hist = useRecordHistory(key, record?.id ?? null);
@@ -220,6 +221,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   // a copy starts dirty: it is unsaved input, so leaving it asks first and the draft keeps it
   const [dirty, setDirty] = useState((!!copyOf || !!linkTo) && !record);
   const [tried, setTried] = useState(false);
+  const [overrideReason, setOverrideReason] = useState('');
   const [server, setServer] = useState<Record<string, FieldIssue>>({});
   const [rejecting, setRejecting] = useState(false);
   const [triaging, setTriaging] = useState<TriageOp | null>(null);
@@ -292,7 +294,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
     if (r.region_id) void api.post(`/registers/${key}/records/${r.id}/comments`, { body: t('registers.dup_note', { code: copyOf.site_code ?? copyOf.id.slice(0, 8) }) }).catch(() => undefined);
   };
   const duplicate = () => { if (!record) return; setDuplicateSource(key, record); nav(`/registers/${key}?record=new`); };
-  const fail = (e: unknown) => { setServer(serverFieldIssues(e)); const m = reservedMessage(t, e) ?? registerErrorMessage(t, e); if (m) toast(m, 'err'); };
+  const fail = (e: unknown) => { setServer(serverFieldIssues(e)); setOverrideReason(''); const m = reservedMessage(t, e) ?? registerErrorMessage(t, e); if (m) toast(m, 'err'); };
   const name = (i18n.language === 'ar' && def.name_ar) || def.name_en;
 
   // B5 / B6 preview from the Matrix row: who holds the next levels as well.
@@ -338,6 +340,9 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
     } else if (dirty) update.mutate({ record, patch: { data: patchData(def, record.data, typed(data)), ...(party !== (record.external_party?.id ?? '') ? { external_party_id: party || null } : {}) } }, { onSuccess: (r) => { setDirty(false); run('submit', r); }, onError: fail });
     else run('submit', record);
   };
+  /** Mandatory link before submit: a System Admin can submit with the required link empty, with a reason (the database checks the right and audits it). */
+  const linkRequired = Object.values(server).some((x) => x.code === 'link_required');
+  const submitOverride = () => { if (record && overrideReason.trim().length >= 3) op.mutate({ record, op: 'submit', linkOverrideReason: overrideReason.trim() }, { onSuccess: () => { toast(t('approvals.done')); setOverrideReason(''); }, onError: fail }); };
   const busy = create.isPending || update.isPending || op.isPending || cancelSnag.isPending || claim.isPending || newVersion.isPending || transfer.isPending || triageOp.isPending;
   const triageState = record?.triage?.state;
   const triageWaiting = triageState === 'pending' || triageState === 'deferred';
@@ -569,6 +574,14 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
       </div>
       <footer className="space-y-2 border-t border-line p-4">
         {editable && (!record || act('submit')) && (finalSelf || skipTo) && <p className="text-sm text-waitInk" data-testid="reg-skip-note">{finalSelf ? t('drawer.self_approval_note') : t('drawer.skip_note', { level: skipTo })}</p>}
+        {linkRequired && record && act('submit') && meQ.data?.is_system_admin && (
+          <div className="space-y-2 rounded border border-line p-3" data-testid="reg-link-override">
+            <p className="text-sm font-semibold">{t('drawer.link_override_title')}</p>
+            <p className="text-sm text-mute">{t('drawer.link_override_hint')}</p>
+            <input className="input w-full" data-testid="reg-link-override-reason" aria-label={t('drawer.link_override_reason')} placeholder={t('drawer.link_override_reason')} value={overrideReason} onChange={(e) => setOverrideReason(e.target.value)} />
+            <button type="button" className="btn" data-testid="reg-link-override-go" disabled={busy || overrideReason.trim().length < 3} onClick={submitOverride}>{t('drawer.link_override_go')}</button>
+          </div>
+        )}
         {docsMissing.length > 0 && (!record || act('submit')) && <p className="text-sm text-lateInk" data-testid="reg-docs-missing">{t('recDocs.missing', { list: docsMissing.join(', ') })}</p>}
         {editable && tried && issueList.length > 0 && <p className="text-sm text-lateInk" data-testid="reg-missing">{t('registers.fix_list', { list: issueList.map((c) => (c === 'site_id' ? t('registers.site') : labelOf(c))).join(', ') })}</p>}
         {confirmOpen && handover.total > 0 && (
