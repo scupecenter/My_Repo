@@ -7,7 +7,7 @@ import { renderApp, signIn } from '@/test/utils';
 import { edgesInvalid } from './IndexTexts';
 import { SettingsRoutes } from './Settings';
 
-/** Contract 0.15.1054: the SPI and CPI band edges and wording, editable in Settings > Dashboard with their own reason and audit. */
+/** Contract 0.15.3818: the SPI and CPI band edges and wording, editable in Settings > Dashboard with their own reason and audit. */
 const open = () => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/dashboard' });
 const errCode = async (p: Promise<unknown>) => p.then(() => null, (e: ApiError) => `${e.status}:${e.code}`);
 
