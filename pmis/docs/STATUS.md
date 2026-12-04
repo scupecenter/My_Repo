@@ -1,6 +1,6 @@
 # STATUS
 
-Generated from the master list on 2026-12-04 (19:12 EET export). One row per item: current status and the pull requests carrying it. 3595 items.
+Generated from the master list on 2026-12-04 (19:15 EET export). One row per item: current status and the pull requests carrying it. 3601 items.
 
 | Item | Status | PR |
 |---|---|---|
@@ -11,6 +11,7 @@ Generated from the master list on 2026-12-04 (19:12 EET export). One row per ite
 | AGR-HEADER-ALIGN | In progress |  |
 | AGR-LINK-BEFORE-SUBMIT | In progress |  |
 | AGR-UPLINK-NOT-READY | In progress |  |
+| AGR-UPLOAD-POLICY-SETTING | In progress |  |
 | AI-1 | In progress | #1784 open, #1785 open, #1786 open, #1787 open, #1788 open, #1795 open, #1796 open, #1797 open, #1798 open, #1799 open |
 | AI-2 | In progress | #1788 open, #1795 open, #1799 open, #1811 open |
 | AI-3 | In progress | #1900 #2000 #2001 #2002 #2177 open |
@@ -2451,6 +2452,11 @@ Generated from the master list on 2026-12-04 (19:12 EET export). One row per ite
 | PR-2893 | In progress |  |
 | PR-2894 | In progress |  |
 | PR-2895 | In progress |  |
+| PR-2896 | In progress |  |
+| PR-2897 | In progress |  |
+| PR-2898 | In progress |  |
+| PR-2899 | In progress |  |
+| PR-2900 | In progress |  |
 | PR-353 | In progress |  |
 | PR-373 | In progress |  |
 | PR-392 | In progress |  |
