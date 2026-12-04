@@ -6,6 +6,7 @@ import {
 } from "@/api/dashboardSettings";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
+import { Field } from "@/components/ui";
 import { useToast } from "@/components/Toast";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
 
@@ -44,10 +45,9 @@ export function ForecastWindow() {
       <p className="mono text-xs text-mute" data-testid="forecast-window-version">
         {t("scopeMatch.version", { version: s.version })}
       </p>
-      <label className="block text-sm">
-        {t("forecastWindow.weeks")}
+      <Field label={t("forecastWindow.weeks")}>
         <select
-          className="input mt-1 w-48"
+          className="input w-48"
           data-testid="forecast-window-weeks"
           value={cur}
           onChange={(e) => setDraft(Number(e.target.value))}
@@ -58,7 +58,7 @@ export function ForecastWindow() {
             </option>
           ))}
         </select>
-      </label>
+      </Field>
       <UnsavedGuard
         scope="settings"
         dirty={draft !== null && changed}
