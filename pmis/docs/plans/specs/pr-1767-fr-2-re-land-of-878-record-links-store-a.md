@@ -1,4 +1,4 @@
-# FR-2 (re-land of #878): record links store and link types (migration 1672)
+# FR-2 (re-land of #878): record links store and link types (migration 0922)
 
 Spec note for PR #1767, extracted from the diff against its base branch (`feat/fr1-entity-kinds`). It states what the PR contains and adds no scope.
 
@@ -6,11 +6,11 @@ Spec note for PR #1767, extracted from the diff against its base branch (`feat/f
 No separate spec document covers this slice; this note is its spec.
 
 ## Summary
-- Title: FR-2 (re-land of #878): record links store and link types (migration 1672)
+- Title: FR-2 (re-land of #878): record links store and link types (migration 0922)
 - Base branch: `feat/fr1-entity-kinds`
 - Size: 36 files changed, 1985 insertions(+), 13 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 1672_record_links.sql, 2771_file_limits.sql, 2772_job_hours.sql
+- Migration: 0922_record_links.sql, 2771_file_limits.sql, 2772_job_hours.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -67,7 +67,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Files
 Code:
 - `HANDOVER.md`
-- `apps/api/prisma/migrations/1672_record_links/migration.sql`
+- `apps/api/prisma/migrations/0922_record_links/migration.sql`
 - `apps/api/prisma/migrations/2771_file_limits/migration.sql`
 - `apps/api/prisma/migrations/2772_job_hours/migration.sql`
 - `apps/api/src/app.module.ts`
@@ -90,7 +90,7 @@ Code:
 - `apps/web/src/pages/settings/LinkTypesSettings.tsx`
 - `apps/web/src/pages/settings/Settings.tsx`
 - `contracts/openapi.yaml`
-- `db/sql/1672_record_links.sql`
+- `db/sql/0922_record_links.sql`
 - `db/sql/2771_file_limits.sql`
 - `db/sql/2772_job_hours.sql`
 Tests:
