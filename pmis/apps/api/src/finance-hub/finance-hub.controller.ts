@@ -30,8 +30,4 @@ export class FinanceHubController {
   outstanding() {
     return this.hub.outstanding();
   }
-  @Get('orders')
-  financeOrders() {
-    return this.orders.orders();
-  }
 }
