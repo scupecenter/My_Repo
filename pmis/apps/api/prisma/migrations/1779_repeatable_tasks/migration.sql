@@ -1,4 +1,5 @@
 -- Repeatable task types inside one site (E9).
+-- Mirror: apps/api/prisma/migrations/1779_repeatable_tasks/migration.sql (kept identical).
 -- A task type (task definition) can be flagged `repeatable` in the workflow editor. A site then holds one
 -- task for the type by default (instance 1) and, only for a repeatable type, further instances 2, 3, ...
 -- Rules:
