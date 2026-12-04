@@ -53,8 +53,9 @@ const today = (): Promise<string> => dbDate(db, 'cal_today()');
 describe('DLP versions (dlp.months.cw / dlp.months.te)', () => {
   const post = (who: Actor, body: unknown) => who.api.call('post', '/settings/dlp/versions', body);
 
-  it('every signed-in user reads the seed: CW 3, TE 12, version 1 in force; nobody signed in gets 401', async () => {
-    const res = await plain.api.call('get', '/settings/dlp');
+  it('a System Admin reads the seed: CW 3, TE 12, version 1 in force; a plain user gets 403 (N-050); nobody signed in gets 401', async () => {
+    expect((await plain.api.call('get', '/settings/dlp')).status).toBe(403);
+    const res = await admin.api.call('get', '/settings/dlp');
     expect(res.status).toBe(200);
     expect(res.body.current).toMatchObject({ version: 1, cw_months: 3, te_months: 12 });
     expect(res.body.history.map((h: { version: number }) => h.version)).toEqual([1]);
@@ -107,7 +108,7 @@ describe('DLP versions (dlp.months.cw / dlp.months.te)', () => {
     await db.query('UPDATE task_instances SET actual_date = cal_today() WHERE id = $1', [pac]);
     expect(await dbDate(db, `sla_resolve_start('${fac}'::uuid, 'DLP:D16:dlp.months.te')`)).toBe(await dbDate(db, `(cal_today() + interval '6 months')::date`));
 
-    const got = await plain.api.call('get', '/settings/dlp');
+    const got = await admin.api.call('get', '/settings/dlp');
     expect(got.body.current).toMatchObject({ version: 2, te_months: 6 });
     expect(got.body.history.map((h: { version: number }) => h.version)).toEqual([2, 1]);
   });
@@ -116,7 +117,7 @@ describe('DLP versions (dlp.months.cw / dlp.months.te)', () => {
     const future = await dbDate(db, 'cal_today() + 30');
     const res = await post(admin, { cw_months: 5, te_months: 9, effective_from: future, reason: 'Next quarter' });
     expect(res.status).toBe(201);
-    const got = await plain.api.call('get', '/settings/dlp');
+    const got = await admin.api.call('get', '/settings/dlp');
     expect(got.body.current.version).toBe(2);
     expect(got.body.history[0]).toMatchObject({ version: 3, effective_from: future });
     expect((await q<{ v: unknown }>(db, `SELECT calc_setting('dlp.months.te', 'null') AS v`))[0]!.v).toBe(6);

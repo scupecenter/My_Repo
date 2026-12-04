@@ -13,6 +13,7 @@ import { IdempotencyService } from '../common/idempotency.service';
 import { FieldError, ProblemException, problems } from '../common/problem';
 import { Query, isCalendarDate, oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
+import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 import { attachmentHeader } from '../documents/naming';
@@ -168,6 +169,7 @@ export class LogsService {
   constructor(
     private readonly db: DbService,
     private readonly stepUp: StepUpService,
+    private readonly access: AccessService,
     private readonly sessions: SessionService,
     private readonly idem: IdempotencyService,
     private readonly storage: StorageService,
@@ -564,6 +566,7 @@ export class LogsService {
 
   async retention(auth: AuthContext) {
     await this.requireSettingsView(auth);
+    await this.access.requireSecuritySettingsView();
     const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`SELECT log_retention_json() AS j`;
     return this.settingsDto(r[0]!.j);
   }
@@ -581,6 +584,7 @@ export class LogsService {
 
   async alertSettings(auth: AuthContext) {
     await this.requireSettingsView(auth);
+    await this.access.requireSecuritySettingsView();
     const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`SELECT log_alert_settings_json() AS j`;
     return this.settingsDto(r[0]!.j);
   }

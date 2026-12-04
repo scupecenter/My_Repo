@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSecurityPagesAccess } from '@/api/settings';
 import { NavLink, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { Calendar } from './Calendar';
 import { DocumentLibrary } from './DocumentLibrary';
@@ -22,10 +21,10 @@ import { DeriveRulesScreen } from './DeriveRules';
 import { GecolOrderWarnings } from './GecolOrderWarnings';
 import { MailKinds } from './MailKinds';
 import { MailPolicy } from './MailPolicy';
-import { ReportContactsSettings } from './ReportContactsSettings';
 import { OutboundSettings } from './OutboundSettings';
 import { AccessRequestTexts } from '@/components/AccessRequestTexts';
 import { useMe } from '@/api/hooks';
+import { useSecurityPagesAccess } from '@/api/settings';
 import { useMyProfile, useUpdateMyProfile } from '@/api/profile';
 import { useToast } from '@/components/Toast';
 import { NewBadge } from '@/components/NewBadge';
@@ -67,13 +66,14 @@ import { GoalsSettings } from './GoalsSettings';
 import { Identity } from './Identity';
 import { SecurityLocks } from './SecurityLocks';
 import { SecurityPages } from './SecurityPages';
-import { ApiTokens } from './ApiTokens';
 import { FileLimitsSettings } from './FileLimitsSettings';
 import { OpsLimits } from './OpsLimits';
 import { SchedulesSettings } from './SchedulesSettings';
 import { SupportAccess } from './SupportAccess';
 import { GuestAccess } from './GuestAccess';
 import { NewDeviceCode } from './NewDeviceCode';
+import { ReportContactsSettings } from './ReportContactsSettings';
+import { ApiTokens } from './ApiTokens';
 import { Passkeys } from './Passkeys';
 import { DisplaySettings } from './DisplaySettings';
 import { PmSchedulesSettings } from './PmSchedulesSettings';
@@ -171,20 +171,6 @@ export const LEGACY_SETTINGS_PATHS: Readonly<Record<string, string>> = {
   'site360-columns': 'workflow/columns',
 };
 
-/** Basic or Advanced Settings (N-051): a personal choice (ui_prefs.settings_mode). Basic hides the tabs marked `advanced`; the link shows them again. */
-export function useSettingsMode() {
-  const q = useMyProfile();
-  const save = useUpdateMyProfile();
-  const toast = useToast();
-  const { t } = useTranslation();
-  const mode = (q.data?.appearance as { settings_mode?: string } | undefined)?.settings_mode === 'basic' ? 'basic' : 'advanced';
-  const set = (m: 'basic' | 'advanced') => {
-    if (!q.data) return;
-    save.mutate({ version: q.data.version, patch: { ui_prefs: { settings_mode: m } } }, { onError: () => toast(t('settings.mode_locked')) });
-  };
-  return { mode, set, busy: save.isPending };
-}
-
 /** N-050: may the signed-in user open the security settings pages? Undefined (still loading) reads as visible, so the nav does not jump for admins; the API blocks either way. */
 export function useSecurityVisible(): boolean {
   const acc = useSecurityPagesAccess();
@@ -197,6 +183,20 @@ export function RequireSecurity({ children }: { children: ReactNode }) {
   const visible = useSecurityVisible();
   if (!visible) return <p className="card p-4 text-mute" data-testid="security-blocked">{t('settings.security_blocked')}</p>;
   return <>{children}</>;
+}
+
+/** Basic or Advanced Settings (N-051): a personal choice (ui_prefs.settings_mode). Basic hides the tabs marked `advanced`; the link shows them again. */
+export function useSettingsMode() {
+  const q = useMyProfile();
+  const save = useUpdateMyProfile();
+  const toast = useToast();
+  const { t } = useTranslation();
+  const mode = (q.data?.appearance as { settings_mode?: string } | undefined)?.settings_mode === 'basic' ? 'basic' : 'advanced';
+  const set = (m: 'basic' | 'advanced') => {
+    if (!q.data) return;
+    save.mutate({ version: q.data.version, patch: { ui_prefs: { settings_mode: m } } }, { onError: () => toast(t('settings.mode_locked')) });
+  };
+  return { mode, set, busy: save.isPending };
 }
 
 function Layout() {
@@ -225,9 +225,11 @@ function Layout() {
 function TabFrame({ tab }: { tab: string }) {
   const { t } = useTranslation();
   const me = useMe(true);
+  const secVisible = useSecurityVisible();
   const def = SETTINGS_TABS.find((x) => x.key === tab);
   const sections = (def?.sections ?? []).filter((s) => !s.adminOnly || me.data?.is_system_admin);
   const section = useLocation().pathname.split('/')[4] ?? '';
+  if (tab === 'security' && !secVisible) return <p className="card p-4 text-mute" data-testid="security-blocked">{t('settings.security_blocked')}</p>;
   return (
     <div>
       <nav className="mb-3 flex flex-wrap gap-1 border-b border-line pb-2" aria-label={t(`settings.tab_${tab}`)}>
@@ -326,8 +328,8 @@ export function SettingsRoutes() {
           <Route path="overview" element={<AlertsOverview sections={(SETTINGS_TABS.find((x) => x.key === 'alerts')?.sections ?? []).map((x) => x.key)} />} />
           <Route path="policy" element={<Notifications />} />
           <Route path="threads" element={<CommentThreadsSettings />} />
-          <Route path="expiry" element={<ExpiryRadar />} />
           <Route path="mail" element={<><MailPolicy /><MailKinds /><ReportContactsSettings /></>} />
+          <Route path="expiry" element={<ExpiryRadar />} />
           <Route path="automation" element={<AutomationCentre />} />
           <Route path="outbound" element={<OutboundSettings />} />
           <Route path="access-requests" element={<AccessRequestTexts />} />
