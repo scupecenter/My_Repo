@@ -87,6 +87,8 @@ jobs:
         env:
           TEST_PG_ADMIN_URL: postgresql://postgres:${{ env.CI_PG_SUPERUSER_PASSWORD }}@127.0.0.1:5432/postgres
           TEST_PG_APP_PASSWORD: ${{ env.CI_PMIS_APP_PASSWORD }}
+          # Test job only: the runner launches Chromium as root, which needs --no-sandbox. No production default changes.
+          PDF_CHROMIUM_NO_SANDBOX: '1'
         run: npx vitest run --exclude test/dashboard-perf.test.ts
       - name: Test (dashboard perf, serial)
         working-directory: pmis/apps/api
