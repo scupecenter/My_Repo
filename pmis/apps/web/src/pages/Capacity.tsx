@@ -7,6 +7,7 @@ import { useRegions } from '@/api/sites';
 import type { CapacityCell } from '@/api/types';
 import { PageHeader, Toolbar } from '@/components/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton, NoPermission } from '@/components/States';
+import { Select } from '@/components/Select';
 
 const TONE: Record<CapacityCell['status'], string> = { none: 'bg-card2 text-mute', ok: 'bg-openBg text-openInk', tight: 'bg-waitBg text-waitInk', over: 'bg-lateBg text-lateInk' };
 
@@ -71,10 +72,10 @@ export function Capacity() {
     <div className="space-y-4" data-testid="page-capacity">
       <PageHeader title={t('capacity.title')} subtitle={t('capacity.subtitle')} settings="capacity" />
       <Toolbar filters={
-        <select className="input w-auto" aria-label={t('sites.all_regions')} data-testid="capacity-region" value={region} onChange={(e) => setRegion(e.target.value)}>
+        <Select className="input w-auto" aria-label={t('sites.all_regions')} data-testid="capacity-region" value={region} onChange={(e) => setRegion(e.target.value)}>
           <option value="">{t('sites.all_regions')}</option>
           {(regions.data ?? []).map((r) => <option key={r.id} value={r.id}>{(lang === 'ar' && r.name_ar) || r.name_en}</option>)}
-        </select>
+        </Select>
       } tools={<Link className="btn" to="/admin/settings/screens/capacity" data-testid="capacity-edit">{t('capacity.edit')}</Link>} />
       {body()}
     </div>

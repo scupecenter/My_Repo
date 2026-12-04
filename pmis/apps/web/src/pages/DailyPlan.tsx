@@ -1,3 +1,4 @@
+import { ChooserSelect } from '@/components/ui/ChooserSelect';
 import { ChevronLeft, ChevronRight, ClipboardCopy, Download, FileSpreadsheet, ListPlus, Lock, LockOpen, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
 import { RequiredMark } from '@/components/RequiredMark';
 import { Fragment, useMemo, useRef, useState } from 'react';
@@ -347,25 +348,22 @@ function RowDialog({ row, tab, onClose, onSave, busy, error }: {
           {below && !reason.trim() && <span role="alert" className="text-xs font-normal text-lateInk" data-testid="daily-plan-reason-required">{t('dailyPlan.reason_required')}</span>}
         </label>
         <label className="text-sm font-semibold">{t('dailyPlan.col.plan_type')}
-          <select className="input mt-1 font-normal" data-testid="daily-plan-field-plan_type" value={planType} onChange={(e) => setPlanType(e.target.value)}>
+          <Select className="input mt-1 font-normal" data-testid="daily-plan-field-plan_type" value={planType} onChange={(e) => setPlanType(e.target.value)}>
             <option value="">{t('dailyPlan.empty_value')}</option>
             {types.map((v) => <option key={v.code} value={v.code}>{typeLabel(v)}</option>)}
             {planType && !types.some((v) => v.code === planType) && <option value={planType}>{vals.plan_type ?? planType}</option>}
-          </select>
+          </Select>
         </label>
         {planType === 'other' && (
           <label className="text-sm font-semibold">{t('dailyPlan.col.plan_type_other')}
             <input className="input mt-1 font-normal" data-testid="daily-plan-field-plan_type_other" maxLength={300} value={planOther} onChange={(e) => setPlanOther(e.target.value)} />
           </label>
         )}
-        <label className="text-sm font-semibold">{t('dailyPlan.col.company')}
-          <select className="input mt-1 font-normal" data-testid="daily-plan-field-company" value={company} disabled={companies.isError} onChange={(e) => setCompany(e.target.value)}>
-            <option value="">{t('dailyPlan.empty_value')}</option>
-            {(companies.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            {company && !(companies.data ?? []).some((c) => c.id === company) && <option value={company}>{vals.company ?? company}</option>}
-          </select>
-          {companies.isError && <span className="text-xs font-normal text-mute">{t('dailyPlan.company_unavailable')}</span>}
-        </label>
+        <div className="text-sm font-semibold">
+          <ChooserSelect testid="daily-plan-field-company" label={t('dailyPlan.col.company')} value={company} placeholder={t('dailyPlan.empty_value')} noneLabel={t('dailyPlan.empty_value')}
+            options={[...(companies.data ?? []).map((c) => ({ id: c.id, label: c.name })), ...(company && !(companies.data ?? []).some((c) => c.id === company) ? [{ id: company, label: vals.company ?? company }] : [])]}
+            onChange={setCompany} />
+        </div>
         <div className="text-sm font-semibold sm:col-span-2">{t('dailyPlan.col.assignee')}
           <div className="mt-1 font-normal"><PeoplePicker id="daily-plan-assignee" single value={assignee} onChange={setAssignee} /></div>
         </div>
@@ -436,9 +434,9 @@ function CreatePlanDialog({ plans, name, onClose, onAdd }: {
       <p className="text-sm text-mute">{t('dailyPlan.create_plan_hint')}</p>
       <div className="flex flex-wrap items-end gap-3">
         <label className="block text-sm font-semibold">{t('dailyPlan.col.region')}
-          <select className="input mt-1 font-normal" data-testid="daily-plan-create-region" value={region} onChange={(e) => { setRegion(Number(e.target.value)); setPicked(new Set()); setView(null); }}>
+          <Select className="input mt-1 font-normal" data-testid="daily-plan-create-region" value={region} onChange={(e) => { setRegion(Number(e.target.value)); setPicked(new Set()); setView(null); }}>
             {plans.map((p) => <option key={p.region_id} value={p.region_id}>{name(p)}</option>)}
-          </select>
+          </Select>
         </label>
         {q.data?.discipline.enabled && (
           <span className="flex items-center gap-1 text-sm" data-testid="daily-plan-create-view">

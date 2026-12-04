@@ -13,6 +13,7 @@ import { errText } from '@/components/FormDialog';
 import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { Select } from '@/components/Select';
 
 /** Parts that are not registers: they have their own screens and no register filter fields. */
 const NOT_REGISTERS = new Set(['sites', 'tasks', 'milestones', 'project_status']);
@@ -86,9 +87,9 @@ export function ReportBuilderPage() {
       <div className="grid gap-4 lg:grid-cols-[18rem_1fr]">
         <aside className="card space-y-3 p-4" aria-label={t('reports.saved_title')}>
           <label className="block text-sm font-semibold">{t('reports.source')}
-            <select className="input mt-1 w-full" value={source} onChange={(e) => setSource(e.target.value)} data-testid="reports-source">
+            <Select className="input mt-1 w-full" value={source} onChange={(e) => setSource(e.target.value)} data-testid="reports-source">
               {registers.map((p) => <option key={p.key} value={p.key}>{ar && p.label_ar ? p.label_ar : p.label_en}</option>)}
-            </select>
+            </Select>
           </label>
           <div className="flex items-center gap-2"><h2 className="text-sm font-bold">{t('reports.saved_title')}</h2>
             <button type="button" className="btn ms-auto px-2" onClick={() => reset(all.slice(0, 8).map((c) => c.code))} data-testid="reports-new"><Plus size={14} aria-hidden /> {t('reports.new')}</button></div>
@@ -134,9 +135,9 @@ export function ReportBuilderPage() {
             <button type="button" className="btn" disabled={!ready || !name.trim() || ops.create.isPending || ops.update.isPending} onClick={save} data-testid="reports-save"><Save size={16} aria-hidden /> {open ? t('reports.save_changes') : t('reports.save')}</button>
             <button type="button" className="btn" disabled={!ready || start.isPending} onClick={run} data-testid="reports-run"><Download size={16} aria-hidden /> {t('reports.run')}</button>
             <span className="ms-auto flex flex-wrap items-center gap-2 text-sm">
-              <select className="input" value={cad} onChange={(e) => setCad(e.target.value as ExportScheduleInput['cadence'])} aria-label={t('reports.cadence')} data-testid="reports-cadence">
+              <Select className="input" value={cad} onChange={(e) => setCad(e.target.value as ExportScheduleInput['cadence'])} aria-label={t('reports.cadence')} data-testid="reports-cadence">
                 <option value="daily">{t('exportSchedules.cad_daily')}</option><option value="weekly">{t('exportSchedules.cad_weekly')}</option><option value="monthly">{t('exportSchedules.cad_monthly')}</option>
-              </select>
+              </Select>
               <label className="flex items-center gap-1"><input type="checkbox" checked={mail} onChange={(e) => setMail(e.target.checked)} data-testid="reports-mail" />{t('reports.mail_me')}</label>
               <button type="button" className="btn" disabled={!ready || sched.isPending} onClick={schedule} data-testid="reports-schedule"><CalendarClock size={16} aria-hidden /> {t('reports.schedule')}</button>
             </span>
