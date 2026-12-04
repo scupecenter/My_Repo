@@ -438,7 +438,6 @@ TrainingModeService, CapacityService, DashboardService, DashboardSharesService, 
       SchedulesService, // 0.15.2772 (own line)
       FileLimitsService, // 0.15.2771 (own line)
       DisplayNumbersService, // 0.15.3914 (own line)
-      DisplayNumbersService, // 0.15.4732 (own line)
       PasskeyService, // S4
       DuplicateRowsSettingsService,
       TemplateNoticeSettingsService,
