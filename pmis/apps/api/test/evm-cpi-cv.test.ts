@@ -48,7 +48,8 @@ describe("N-129 earned value cost indicators (contract 0.15.3180)", () => {
     const on = await admin.api.call("put", "/settings/dashboard-evm", { enabled: true, reason: "N-129 test" }, { "If-Match": etag });
     expect(on.status).toBe(200);
     expect(on.body.enabled).toBe(true);
-    expect(on.body.version).toBe(cur.body.version + 1);
+    // the version is the settings_etag MD5 hash (071), not a sequence: assert the change, not +1
+    expect(on.body.version).not.toBe(cur.body.version);
   });
 
   it("the catalogue always lists the two codes; the counters list them only while the switch is on", async () => {
@@ -81,12 +82,17 @@ describe("N-129 earned value cost indicators (contract 0.15.3180)", () => {
     // switch on
     const cur = await admin.api.call("get", "/settings/dashboard-evm");
     await admin.api.call("put", "/settings/dashboard-evm", { enabled: true, reason: "N-129 test" }, { "If-Match": cur.headers.etag as string });
-    // budget BAC = 1000
+    // budget BAC = 1000, on a site that exists (0673 rejects an unknown ref)
+    const site = await db.query(
+      `INSERT INTO sites (site_code, name, region_id, workflow_version_id, updated_at)
+       SELECT 'ZZ-EVM-1', 'evm test', 1, id, now() FROM workflow_definitions WHERE version = 1 RETURNING id`,
+    );
+    const siteId = site.rows[0].id as string;
     const fb = await admin.api.call("get", "/settings/finance-budgets");
     const put = await admin.api.call(
       "put",
       "/settings/finance-budgets",
-      { reason: "N-129 test", budgets: { currency: "LYD", lines: [{ scope: "site", ref: "00000000-0000-4000-a000-000000000099", planned: 1000 }] } },
+      { reason: "N-129 test", budgets: { currency: "LYD", lines: [{ scope: "site", ref: siteId, planned: 1000 }] } },
       { "If-Match": fb.headers.etag as string },
     );
     expect(put.status).toBe(200);

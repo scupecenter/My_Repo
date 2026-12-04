@@ -112,7 +112,7 @@ BEGIN
     IF position('{"code":"on_air_vs_target"' IN def) = 0 THEN RAISE EXCEPTION 'dashboard_settings_catalogue: the on_air_vs_target KPI was not found'; END IF;
     def := replace(def, '{"code":"on_air_vs_target"',
       '{"code":"cost_perf_index","label_en":"Cost performance index (earned value / actual cost)","label_ar":"مؤشر أداء التكلفة (القيمة المكتسبة / التكلفة الفعلية)","unit":"ratio","direction":"higher","default_green":1,"default_amber":0.9},' || chr(10) ||
-      '      {"code":"cost_variance","label_en":"Cost variance (earned value minus actual cost)","label_ar":"انحراف التكلفة (القيمة المكتسبة ناقص التكلفة الفعلية)","unit":"money","direction":"higher","default_green":0,"default_amber":-10000},' || chr(10) ||
+      '      {"code":"cost_variance","label_en":"Cost variance (earned value minus actual cost)","label_ar":"انحراف التكلفة (القيمة المكتسبة ناقص التكلفة الفعلية)","unit":"money","direction":"higher","default_green":10000,"default_amber":0},' || chr(10) ||
       '      {"code":"on_air_vs_target"');
     EXECUTE def;
   END IF;
