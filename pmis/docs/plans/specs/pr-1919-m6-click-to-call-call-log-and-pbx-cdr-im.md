@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: M6: click-to-call, call log and PBX CDR import (migration 2210)
 - Base branch: `main`
-- Size: 34 files changed, 2924 insertions(+), 369 deletions(-)
+- Size: 36 files changed, 3034 insertions(+), 369 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
 - Migration: 2210_voip_call_logs.sql
 - Contract (`contracts/openapi.yaml`): changed
