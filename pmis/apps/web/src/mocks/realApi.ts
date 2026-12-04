@@ -258,6 +258,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/company-status-policy'],
   ['put', '/settings/company-status-policy'],
   ['get', '/registers/contractor-companies/:id/status'],
+  ['get', '/registers/contractor-companies/:id/orders'],
   ['get', '/settings/company-score'],
   ['put', '/settings/company-score'],
   ['get', '/settings/company-score/custom-factors'],

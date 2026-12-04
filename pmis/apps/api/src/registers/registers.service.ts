@@ -272,6 +272,18 @@ export class RegistersService {
     return r[0].j;
   }
 
+  async companyOrders(auth: AuthContext, id: string): Promise<{ items: { status: string; currency: string | null; total: string }[] }> {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) throw problems.notFound('The company does not exist.');
+    const mods = await this.db.tx.$queryRaw<{ module_key: string }[]>(Prisma.sql`
+      SELECT module_key FROM register_definitions WHERE register_key IN ('procurement', 'gecol', 'hlc', 'contractors') AND is_active AND enabled`);
+    let ok = false;
+    for (const m of mods) if (await this.access.hasGrant(auth, m.module_key, 'view')) { ok = true; break; }
+    if (!ok) throw problems.forbidden('action_forbidden', 'You need view on Procurement, GECOL, HLC or Contractors.');
+    const r = await this.db.tx.$queryRaw<{ j: { status: string; currency: string | null; total: string }[] | null }[]>(Prisma.sql`SELECT company_orders_json(${id}::uuid) AS j`);
+    if (!r[0]?.j) throw problems.notFound('The company does not exist.');
+    return { items: r[0].j };
+  }
+
   async list(auth: AuthContext): Promise<{ items: unknown[] }> {
     const defs = await this.db.tx.$queryRaw<DefRow[]>(Prisma.sql`
       SELECT register_key, name_en, name_ar, module_key, site_scoped, multiple_per_site, record_types, approval_levels, triage_enabled
