@@ -20,8 +20,8 @@ describe('final-check SQL', () => {
     const suspects = await rows(SQL.suspects);
     const unlinked = await rows(SQL.unlinked);
     expect(links.length).toBeGreaterThan(0);
-    expect(Object.keys(orphans[0])).toEqual(expect.arrayContaining(['register_key', 'field_code', 'target_register', 'rows_with_value', 'orphan_rows']));
-    expect(Object.keys(links[0])).toEqual(expect.arrayContaining(['enforce', 'is_active']));
+    expect(Object.keys(orphans[0]!)).toEqual(expect.arrayContaining(['register_key', 'field_code', 'target_register', 'rows_with_value', 'orphan_rows']));
+    expect(Object.keys(links[0]!)).toEqual(expect.arrayContaining(['enforce', 'is_active']));
     for (const s of suspects) expect(Object.keys(s)).toEqual(['register_key', 'code', 'label_en']);
     for (const u of unlinked) expect(Object.keys(u)).toEqual(['register_key']);
     const report = buildReport({ orphans, links, suspects, unlinked });
