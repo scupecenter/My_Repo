@@ -5,6 +5,7 @@ import { useDeployments, useJobRuns } from '@/api/logs';
 import { stamp } from '@/components/logs/bits';
 import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const TONE = { ok: 'bg-doneBg text-doneInk', failed: 'bg-lateBg text-lateInk', running: 'bg-openBg text-openInk' } as const;
 const secs = (a: string, b: string | null) => (b ? `${Math.round((Date.parse(b) - Date.parse(a)) / 1000)} s` : '—');
@@ -43,7 +44,7 @@ function JobRegistryPanel() {
       </tbody></table>
       {q.data.can_edit && (
         <div className="flex items-center gap-2">
-          <input className="input flex-1" data-testid="job-registry-reason" placeholder={t('logs.job_registry_reason')} value={reason} onChange={(e) => setReason(e.target.value)} />
+          <PlainInput type="text" code="job-registry-reason" value={reason} onChange={(nv) => setReason(nv)} extra={{ className: "input flex-1", testid: "job-registry-reason", placeholder: t('logs.job_registry_reason') }} />
           <button className="btn" data-testid="job-registry-save" disabled={!dirty.length || reason.trim().length < 3 || save.isPending}
             onClick={() => void save.mutateAsync({ version: q.data.version, jobs: dirty.map(([code, is_active]) => ({ code, is_active })), reason: reason.trim() }).then(() => { setOff({}); setReason(''); })}>
             {t('logs.job_registry_save')}

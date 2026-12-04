@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMediaThumb, type MediaItem } from '@/api/media';
 import { loadPref, savePref } from '@/lib/localPref';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * N-074: two photos of the same place at two visits, shown as a slider (the later photo is revealed over the earlier one) or side by side.
@@ -46,7 +47,7 @@ function Slider({ before, after }: { before: MediaItem; after: MediaItem }) {
       </div>
       <label className="mt-2 flex items-center gap-2 text-xs text-mute">
         {t('media.compare_before')}
-        <input type="range" min={0} max={100} value={pos} className="flex-1" aria-label={t('media.compare_slide')} data-testid="media-compare-range" onChange={(e) => setPos(Number(e.target.value))} />
+        <PlainInput type="range" code="media-compare-range" value={String(pos)} onChange={(nv) => setPos(Number(nv))} extra={{ min: 0, max: 100, className: 'flex-1', 'aria-label': t('media.compare_slide'), testid: 'media-compare-range' }} />
         {t('media.compare_after')}
       </label>
     </div>

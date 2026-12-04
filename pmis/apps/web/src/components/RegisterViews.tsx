@@ -25,6 +25,7 @@ import { buildPivot, cellKey, PIVOT_NONE, type PivotAxisValue } from '@/lib/pivo
 import { GroupSummary, type SummarySegment } from '@/components/GroupSummary';
 import type { FilterTree } from '@/api/views';
 import type { Display, CardSize } from '@/lib/tablePrefs';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * W2 of plan 2026-11-23-next-ui-cleanup: the view options of Site Master on every register and log. The list stays the default; the wide table,
@@ -477,7 +478,7 @@ export function RegisterTimeline({ def, records, onOpen, partial }: {
           const i = chosen.indexOf(f.code);
           return (
             <label key={f.code} className="inline-flex items-center gap-1.5 text-xs">
-              <input type="checkbox" checked={on} disabled={!on && chosen.length >= TL_MAX} onChange={() => toggle(f.code)} data-testid={`timeline-col-${f.code}`} className="accent-[var(--accent)]" />
+              <PlainInput type="yes_no" code="field" value={(on) ? 'true' : ''} onChange={() => toggle(f.code)} disabled={!on && chosen.length >= TL_MAX} extra={{ testid: `timeline-col-${f.code}`, className: "accent-[var(--accent)]" }} />
               {on && <span aria-hidden className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: tones[i % tones.length] }} />}
               {fieldLabel(f, i18n.language)}
             </label>

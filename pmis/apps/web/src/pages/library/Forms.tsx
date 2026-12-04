@@ -14,6 +14,7 @@ import { EmptyState, QueryFallback } from '@/components/States';
 import { SearchBox, TableCount } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { LibraryTabs } from './LibraryTabs';
+import { PlainInput, PlainFile } from '@/components/fieldTypeLibrary';
 
 type SiteHit = { id: string; site_code: string; name: string | null };
 const errText = (e: ApiError | null | undefined) => (e ? (e.problem?.errors?.map((x) => x.message).join(' ') || e.problem?.detail || e.message) : '');
@@ -29,7 +30,7 @@ export function SitePicker({ value, onChange }: { value: SiteHit | null; onChang
   return (
     <div className="relative">
       <label className="block text-sm font-semibold">{t('lib.pick_site')}
-        <input className="input mt-1 w-full" data-testid="lib-site-input" placeholder={t('lib.pick_site_ph')} value={q} onChange={(e) => { setQ(e.target.value); onChange(null); }} />
+        <PlainInput type="text" code="lib-site-input" value={q} onChange={(nv) => { setQ(nv); onChange(null); }} extra={{ className: "input mt-1 w-full", testid: "lib-site-input", placeholder: t('lib.pick_site_ph') }} />
       </label>
       {!!hits.data?.length && !value && (
         <ul className="card absolute z-10 mt-1 max-h-56 w-full overflow-auto p-1 text-sm" role="listbox" data-testid="lib-site-hits">
@@ -90,7 +91,7 @@ export function GenerateDialog({ form, initialSite, recordId, onClose }: { form:
             {recordId ? <p className="text-sm text-mute" data-testid="lib-record-note">{t('lib.from_record')}</p>
               : <SitePicker value={site} onChange={(s) => { setSite(s); setDone(null); preview.reset(); if (s) runPreview(s); }} />}
             <label className="block text-sm font-semibold">{t('lib.remarks')}
-              <input className="input mt-1 w-full" data-testid="lib-remarks" maxLength={1000} value={remarks} onChange={(e) => setRemarks(e.target.value)} disabled={!!done} />
+              <PlainInput type="text" code="lib-remarks" value={remarks} onChange={(nv) => setRemarks(nv)} disabled={!!done} extra={{ className: "input mt-1 w-full", testid: "lib-remarks", maxLength: 1000 }} />
             </label>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -104,8 +105,7 @@ export function GenerateDialog({ form, initialSite, recordId, onClose }: { form:
               <button type="button" className="btn" data-testid="lib-download" disabled={gate.generatedLocked} title={gate.note(gate.generatedLocked)} onClick={() => void downloadGenerated(done.id).catch((e) => toast(errText(e as ApiError), 'err'))}><Download size={14} />{t('lib.download')}</button>
               {/* the upload needs the task's document slot: it stays disabled until the archive row of the generated copy is read, so a file chosen at once is never dropped */}
               <label className={`btn ${row?.task_id && !uploading ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'}`} data-testid="lib-upload-signed" aria-disabled={!row?.task_id || uploading}><Upload size={14} />{t('lib.upload_signed')}
-                <input type="file" className="sr-only" data-testid="lib-upload-input" accept=".pdf,.png,.jpg,.jpeg" disabled={uploading || !row?.task_id}
-                  onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void upload(f); }} /></label>
+                <PlainFile onFile={(f, reset) => { reset(); if (f) void upload(f); }} disabled={uploading || !row?.task_id} extra={{ className: "sr-only", testid: "lib-upload-input", accept: ".pdf,.png,.jpg,.jpeg" }} /></label>
               {row && <span className="chip bg-card2 text-mute" data-testid="lib-generated-status">{t(`lib.status.${row.status}`)}</span>}
             </>)}
           </div>

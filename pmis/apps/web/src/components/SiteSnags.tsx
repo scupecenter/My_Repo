@@ -14,6 +14,7 @@ import { RejectDialog } from './RejectDialog';
 import { useTablePrefs } from './TableKit';
 import { displayAttrs, ExportCsvButton, SearchBox, TableCount, TableToolbar } from './TableStandard';
 import { useToast } from './Toast';
+import { PlainInput, PlainFile } from '@/components/fieldTypeLibrary';
 
 const STATE_TONE: Record<string, string> = { open: 'bg-lateBg text-lateInk', fix_submitted: 'bg-openBg text-openInk', in_review: 'bg-waitBg text-waitInk', closed: 'bg-doneBg text-doneInk', cancelled: 'bg-lockBg text-lockInk' };
 const MB = 1024 * 1024;
@@ -121,7 +122,7 @@ function SnagCard({ snag, siteId }: { snag: Snag; siteId: string }) {
           )}
           <label className="btn cursor-pointer text-sm" data-testid={`snag-upload-${snag.id}`}>
             <FileUp size={14} />{t('snags.add_photo')}
-            <input type="file" className="sr-only" accept={accept} data-testid={`snag-input-${snag.id}`} onChange={(e) => { const f = e.target.files?.[0]; if (f) send(f); e.target.value = ''; }} />
+            <PlainFile onFile={(f, reset) => { if (f) send(f); reset(); }} extra={{ className: "sr-only", accept: accept, testid: `snag-input-${snag.id}` }} />
           </label>
           <button type="button" className="btn text-sm" onClick={() => camRef.current?.click()}><Camera size={14} />{t('docs.camera')}</button>
           <input ref={camRef} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-hidden="true"
@@ -193,13 +194,13 @@ function RaiseForm({ siteId, onDone }: { siteId: string; onDone: () => void }) {
         </label>
         <label className="text-sm">{t('snags.title')}
           <span className="mt-1 flex items-center gap-1">
-            <input className="input flex-1" data-testid="snag-raise-title" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
+            <PlainInput type="text" code="snag-raise-title" value={title} onChange={(nv) => setTitle(nv)} extra={{ className: "input flex-1", testid: "snag-raise-title", maxLength: 200 }} />
             <DictateButton testid="snag-raise-dictate" onText={(said) => setTitle((cur) => (cur.trim() ? `${cur.trim()} ${said}` : said).slice(0, 200))} />
           </span>
         </label>
       </div>
       <label className="block text-sm">{t('snags.description')}
-        <textarea className="input mt-1 min-h-14" data-testid="snag-raise-description" value={description} maxLength={2000} onChange={(e) => setDescription(e.target.value)} />
+        <PlainInput type="longtext" code="snag-raise-description" value={description} onChange={(nv) => setDescription(nv)} extra={{ className: "input mt-1 min-h-14", testid: "snag-raise-description", maxLength: 2000 }} />
       </label>
       <div className="flex justify-end gap-2">
         <button type="button" className="btn" onClick={onDone}>{t('common.cancel')}</button>

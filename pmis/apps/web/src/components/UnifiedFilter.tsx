@@ -22,6 +22,7 @@ import {
 import { Check, ChoiceList } from "./ChoiceList";
 import { FormDialog } from "./FormDialog";
 import { DateInput } from '@/components/DateInput';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * The unified filter (owner request 2026-11-22): ONE "+ Filter" button opens one dropdown (Radix Popover) with a search box and the fields grouped
@@ -411,16 +412,7 @@ function FieldEditor({
         {(mode === "last" || mode === "next") && (
           <label className="flex items-center gap-2 text-sm">
             {t(mode === "last" ? "filters.last_n" : "filters.next_n")}
-            <input
-              type="number"
-              min={0}
-              max={3650}
-              className="input min-h-11 w-24"
-              aria-label={t("filterBuilder.days_label")}
-              data-testid="filter-date-days"
-              value={days}
-              onChange={(e) => setDays(e.target.value)}
-            />
+            <PlainInput type="number" code="filter-date-days" value={String((days) ?? '')} onChange={(nv) => setDays(nv)} extra={{ min: 0, max: 3650, className: "input min-h-11 w-24", 'aria-label': t("filterBuilder.days_label"), testid: "filter-date-days" }} />
             {t("filters.days_word")}
           </label>
         )}
@@ -442,14 +434,7 @@ function FieldEditor({
                 ))}
             </select>
             <span className="text-sm">{t("filterBuilder.today")}</span>
-            <input
-              type="number"
-              className="input min-h-11 w-24"
-              aria-label={t("filterBuilder.offset_label")}
-              data-testid="filter-date-offset"
-              value={offset}
-              onChange={(e) => setOffset(e.target.value)}
-            />
+            <PlainInput type="number" code="filter-date-offset" value={String((offset) ?? '')} onChange={(nv) => setOffset(nv)} extra={{ className: "input min-h-11 w-24", 'aria-label': t("filterBuilder.offset_label"), testid: "filter-date-offset" }} />
           </div>
         )}
         <ApplyBar
@@ -474,25 +459,9 @@ function FieldEditor({
     return (
       <div>
         <div className="flex items-center gap-2">
-          <input
-            type="number"
-            className="input min-h-11"
-            placeholder={t("filters.min")}
-            aria-label={t("filters.min")}
-            data-testid="filter-num-min"
-            value={min}
-            onChange={(e) => setMin(e.target.value)}
-          />
+          <PlainInput type="number" code="filter-num-min" value={String((min) ?? '')} onChange={(nv) => setMin(nv)} extra={{ className: "input min-h-11", placeholder: t("filters.min"), 'aria-label': t("filters.min"), testid: "filter-num-min" }} />
           <span className="text-mute">{t("filterBuilder.and_word")}</span>
-          <input
-            type="number"
-            className="input min-h-11"
-            placeholder={t("filters.max")}
-            aria-label={t("filters.max")}
-            data-testid="filter-num-max"
-            value={max}
-            onChange={(e) => setMax(e.target.value)}
-          />
+          <PlainInput type="number" code="filter-num-max" value={String((max) ?? '')} onChange={(nv) => setMax(nv)} extra={{ className: "input min-h-11", placeholder: t("filters.max"), 'aria-label': t("filters.max"), testid: "filter-num-max" }} />
         </div>
         <ApplyBar
           onApply={go}
@@ -532,17 +501,9 @@ function FieldEditor({
             </button>
           ))}
       </div>
-      <input
-        className="input min-h-11"
-        maxLength={200}
-        aria-label={t("filterBuilder.value")}
-        data-testid="filter-text-value"
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => {
+      <PlainInput type="text" code="filter-text-value" value={text} onChange={(nv) => setText(nv)} extra={{ className: "input min-h-11", maxLength: 200, 'aria-label': t("filterBuilder.value"), testid: "filter-text-value", onKeyDown: (e) => {
           if (e.key === "Enter" && text.trim()) go();
-        }}
-      />
+        } }} />
       <ApplyBar onApply={go} onRemove={remove} disabled={!text.trim()} />
     </div>
   );
@@ -611,23 +572,9 @@ function ExtraEditor({ x, done }: { x: ExtraField; done: () => void }) {
   return (
     <div className="space-y-2">
       {x.kind === "list" ? (
-        <textarea
-          rows={4}
-          className="input font-mono text-xs"
-          placeholder={t("filters.site_ids_placeholder")}
-          aria-label={x.label}
-          data-testid="filter-extra-text"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-        />
+        <PlainInput type="longtext" code="filter-extra-text" value={text} onChange={(nv) => setText(nv)} extra={{ rows: 4, className: "input font-mono text-xs", placeholder: t("filters.site_ids_placeholder"), 'aria-label': x.label, testid: "filter-extra-text" }} />
       ) : (
-        <input
-          className="input min-h-11"
-          aria-label={x.label}
-          data-testid="filter-extra-text"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-        />
+        <PlainInput type="text" code="filter-extra-text" value={text} onChange={(nv) => setText(nv)} extra={{ className: "input min-h-11", 'aria-label': x.label, testid: "filter-extra-text" }} />
       )}
       <ApplyBar
         onApply={go}
