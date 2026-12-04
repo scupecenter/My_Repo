@@ -10,4 +10,10 @@ export class FinanceHubController {
   summary() {
     return this.hub.summary();
   }
+
+  /** The outstanding-advances money tile (0.15.1004, B4): open advances per custodian and site, read only. */
+  @Get('outstanding')
+  outstanding() {
+    return this.hub.outstanding();
+  }
 }

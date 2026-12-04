@@ -70,7 +70,7 @@ jobs:
         run: |
           (cd apps/api && npm ci --ignore-scripts --omit=dev --no-audit --no-fund)
           (cd apps/web && npm ci --ignore-scripts --omit=dev --no-audit --no-fund)
-          bash tools/check-licenses.sh
+          bash tools/checks/check-licenses.sh
 
   iac:
     name: IaC (checkov, report only)
