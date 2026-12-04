@@ -1,8 +1,9 @@
-import { CheckCircle2, Clock, Eye } from 'lucide-react';
+import { CheckCircle2, Clock, Eye, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useIssueRisks, useRiskIssues, useDismantleOrders, useDismantleRns, useOrderReceipts, useWarehouseOrders, useAdvanceOptions, useInvoiceSuppliers, useRegisterLinkOptions, useRegisterLinkSuggest, useHlcLegacyMigration, useSetHlcPurchaseRequests, type HlcLegacyMigration } from '@/api/p4c';
+import { useIssueRisks, useRiskIssues, useDismantleOrders, useDismantleRns, useOrderReceipts, useWarehouseOrders, useAdvanceOptions, useInvoiceSuppliers, useRegisterLinkOptions, useRegisterLinkSuggest, useHlcLegacyMigration, useSetHlcPurchaseRequests, useOrderLines, useSaveOrderLines, type HlcLegacyMigration } from '@/api/p4c';
 import type { RegisterRecord } from '@/api/types';
+import { useWhItems } from '@/api/warehouse';
 import { registerErrorMessage } from '@/lib/registerErrors';
 import { errText, FormDialog } from './FormDialog';
 import { useToast } from './Toast';
@@ -339,5 +340,74 @@ export function RecordLinkSelect({ registerKey, field, siteId, value, onChange, 
       )}
       {hint !== '' && <p className="text-sm text-mute">{hint}</p>}
     </div>
+  );
+}
+
+/** 1630: the lines of a Procurement order (qty and unit cost per item). A Procurement edit holder replaces the set (reason, audited). */
+export function OrderLines({ record }: { record: RegisterRecord }) {
+  const { t, i18n } = useTranslation();
+  const toast = useToast();
+  const ar = i18n.language.startsWith('ar');
+  const entityId = record.entity_id as string;
+  const q = useOrderLines(entityId);
+  const items = useWhItems({ q: '', include_inactive: false });
+  const save = useSaveOrderLines();
+  const [open, setOpen] = useState(false);
+  const [rows, setRows] = useState<{ item_id: string; qty: string; unit_cost: string }[]>([]);
+  const [err, setErr] = useState<string | null>(null);
+  if (q.isError) return null;
+  const lines = q.data ?? [];
+  const itemRows = items.data?.items ?? [];
+  const nameOf = (id: string) => {
+    const i = itemRows.find((x) => x.id === id);
+    return i ? `${i.code} ${(ar ? i.name_ar : null) ?? i.name_en ?? ''}`.trim() : id.slice(0, 8);
+  };
+  const editable = !!record.allowed_actions?.includes('edit');
+  const start = () => {
+    setRows(lines.map((l) => ({ item_id: l.item_id, qty: String(l.qty), unit_cost: l.unit_cost == null ? '' : String(l.unit_cost) })));
+    setErr(null);
+    setOpen(true);
+  };
+  const patch = (i: number, p2: Partial<(typeof rows)[number]>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...p2 } : r)));
+  const valid = rows.length > 0 && rows.every((r) => r.item_id && Number(r.qty) > 0 && (r.unit_cost === '' || Number(r.unit_cost) >= 0)) && new Set(rows.map((r) => r.item_id)).size === rows.length;
+  const submit = (reason: string) => save.mutate(
+    { entityId, reason, lines: rows.map((r) => ({ item_id: r.item_id, qty: Number(r.qty), ...(r.unit_cost !== '' ? { unit_cost: Number(r.unit_cost) } : {}) })) },
+    { onSuccess: () => { setOpen(false); toast(t('p4c.ol_saved'), 'ok'); }, onError: (e) => setErr(errText(e, t)) },
+  );
+  return (
+    <section aria-labelledby="rs-order-lines" data-testid="reg-section-order-lines" className="space-y-2">
+      <div className="flex items-center gap-2">
+        <h3 id="rs-order-lines" className="font-semibold">{t('p4c.ol_title')}</h3>
+        {editable && <button type="button" className="btn" data-testid="reg-ol-edit" onClick={start}>{t('p4c.ol_edit')}</button>}
+      </div>
+      {lines.length === 0
+        ? <p className="text-sm text-mute" data-testid="reg-ol-empty">{t('p4c.ol_none')}</p>
+        : (
+          <ul className="space-y-1 text-sm" data-testid="reg-ol-list">
+            {lines.map((l) => (
+              <li key={l.id} data-testid={`reg-ol-${l.item_id}`}>
+                <span className="font-semibold">{nameOf(l.item_id)}</span>{' · '}{t('p4c.ol_qty', { qty: l.qty })}{l.unit_cost != null ? ` · ${t('p4c.ol_cost', { cost: l.unit_cost })}` : ''}
+              </li>
+            ))}
+          </ul>
+        )}
+      <FormDialog open={open} onClose={() => setOpen(false)} testid="reg-ol" wide title={t('p4c.ol_title')} submitLabel={t('p4c.ol_save')} busy={save.isPending} error={err} disabled={!valid} onSubmit={submit}>
+        <p className="text-sm text-mute">{t('p4c.ol_hint')}</p>
+        {rows.map((r, i) => (
+          <div className="grid grid-cols-1 gap-2 rounded border border-line p-2 sm:grid-cols-4" data-testid={`reg-ol-row-${i}`} key={i}>
+            <select className="input sm:col-span-2" aria-label={t('wh.code')} data-testid={`reg-ol-item-${i}`} value={r.item_id} onChange={(e) => patch(i, { item_id: e.target.value })}>
+              <option value="">{t('wh.rc_pick_item')}</option>
+              {itemRows.map((it) => <option key={it.id} value={it.id}>{it.code} {(ar ? it.name_ar : null) ?? it.name_en ?? ''}</option>)}
+            </select>
+            <input className="input" type="number" min="0" step="any" aria-label={t('wh.qty')} data-testid={`reg-ol-qty-${i}`} value={r.qty} onChange={(e) => patch(i, { qty: e.target.value })} />
+            <div className="flex gap-2">
+              <input className="input" type="number" min="0" step="any" aria-label={t('wh.unit_cost')} placeholder={t('wh.unit_cost')} data-testid={`reg-ol-cost-${i}`} value={r.unit_cost} onChange={(e) => patch(i, { unit_cost: e.target.value })} />
+              <button type="button" className="btn" aria-label={t('p4c.ol_del')} data-testid={`reg-ol-del-${i}`} onClick={() => setRows(rows.filter((_, j) => j !== i))}><Trash2 size={14} /></button>
+            </div>
+          </div>
+        ))}
+        <button type="button" className="btn" data-testid="reg-ol-add" onClick={() => setRows([...rows, { item_id: '', qty: '', unit_cost: '' }])}><Plus size={14} />{t('p4c.ol_add')}</button>
+      </FormDialog>
+    </section>
   );
 }
