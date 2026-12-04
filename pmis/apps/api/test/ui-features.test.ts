@@ -72,8 +72,6 @@ describe('Settings > Screens > Interface (ui.features)', () => {
       unsaved_guard: GUARD_SEED,
       finance_hub: FIN_SEED,
       polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED, cards: CARDS_SEED,
-      finance_hub: FIN_SEED, cards: CARDS_SEED,
-      polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED,
     });
     expect(etag(res)).toBe(`"${res.body.version}"`);
   });
