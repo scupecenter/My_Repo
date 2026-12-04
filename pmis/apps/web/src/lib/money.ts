@@ -34,6 +34,7 @@ export function fmtMoney(n: number, lang: string, currency?: string, opts: { gro
     return def.symbol_after ? `${num} ${def.symbol}` : `${def.symbol} ${num}`;
   }
   return new Intl.NumberFormat(locale, {
+
     style: 'currency',
     currency: code,
     minimumFractionDigits: 0,
