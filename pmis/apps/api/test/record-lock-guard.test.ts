@@ -18,6 +18,8 @@ let editor: Actor;
 beforeAll(async () => {
   app = await startApp();
   db = await superDb();
+  // near_airport requires a Change Control approval since 0062 (Q225); the guard test edits it freely, so the field rule is lifted here
+  await db.query(`UPDATE field_definitions SET requires_approval = false WHERE entity_type = 'site' AND code = 'near_airport' AND task_code IS NULL`);
   admin = await plainAdmin(app, db);
   editor = await actor(app, db, { level: 'entry', grants: G('sites', 'view', 'edit'), regions: [R], modules: null });
 });
@@ -34,9 +36,15 @@ async function setSwitch(enabled: boolean, excluded: string[]): Promise<void> {
 }
 const patch = async (who: Actor, siteId: string, value: boolean) => {
   const got = await who.api.call('get', `/sites/${siteId}`);
-  return who.api.call('patch', `/sites/${siteId}`, { custom: { near_airport: value } }, { 'If-Match': String(got.headers.etag) });
+  const r = await who.api.call('patch', `/sites/${siteId}`, { custom: { near_airport: value } }, { 'If-Match': String(got.headers.etag) });
+  if (r.status !== 200) console.log('PATCHFAIL', r.status, JSON.stringify(r.body).slice(0, 400));
+  return r;
 };
-const lock = (siteId: string, locked: boolean) => admin.api.call('put', `/entities/site/${siteId}/lock`, { locked, reason: 'guard test' });
+const lock = async (siteId: string, locked: boolean) => {
+  const r = await admin.api.call('put', `/entities/site/${siteId}/lock`, { locked, reason: 'guard test' });
+  if (r.status !== 200) console.log('LOCKFAIL', r.status, JSON.stringify(r.body).slice(0, 400));
+  return r;
+};
 
 describe('record lock guard', () => {
   it('refuses nothing while the switch is off, even for a locked record', async () => {
@@ -109,7 +117,7 @@ describe('record lock guard', () => {
       expect(JSON.stringify(refused.body)).toMatch(/register_locked/);
       expect((await patch(editor, b.id, true)).status).toBe(403); // not one record: every record of the kind
       expect((await patch(admin, a.id, false)).status).toBe(200); // a System Admin is exempt
-      expect((await db.query(`UPDATE sites SET custom = custom || '{"x": 1}'::jsonb WHERE id = $1`, [a.id])).rowCount).toBe(1); // a system job is exempt
+      expect((await db.query(`UPDATE sites SET custom = custom || '{"near_airport": true}'::jsonb WHERE id = $1`, [a.id])).rowCount).toBe(1); // a system job is exempt
       await setSwitch(true, ['site']);
       expect((await patch(editor, a.id, true)).status).toBe(200); // an excluded kind is not refused
       await setSwitch(true, []);

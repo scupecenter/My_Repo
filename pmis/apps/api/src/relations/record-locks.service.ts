@@ -78,14 +78,14 @@ export class RecordLocksService {
     return r[0]!.j;
   }
 
-  /** The record must be one the caller can open (entity_ref reads it as the caller) and of a kind that has this lock. */
+  /** The record must be one the caller can open (record_lock_can_read reads it as the caller) and of a kind that has this lock. */
   private async target(kind: string, id: string): Promise<SettingJson> {
     if (!/^[a-z][a-z0-9_]{1,40}$/.test(kind)) throw problems.validation([{ path: "/kind", code: "invalid", message: "Not a kind of record." }]);
     if (!uuidSchema.safeParse(id).success) throw problems.validation([{ path: "/id", code: "invalid", message: "id is a uuid." }]);
     const s = await this.setting();
     if (!s.kinds.includes(kind)) throw problems.notFound();
-    const r = await this.db.tx.$queryRaw<{ id: string | null }[]>(Prisma.sql`SELECT id::text AS id FROM entity_ref(${kind}::text, ${id}::uuid)`);
-    if (!r[0]?.id) throw problems.notFound();
+    const r = await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`SELECT record_lock_can_read(${kind}::text, ${id}::uuid) AS ok`);
+    if (!r[0]?.ok) throw problems.notFound();
     return s;
   }
 
