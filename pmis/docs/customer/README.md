@@ -43,10 +43,9 @@
 | [comment-box-extras.md](comment-box-extras.md) | Quick text and link previews in comments |
 | [assignment-rules.md](assignment-rules.md) | Assignment rules: auto-assign by region, task or register on top of the Responsibility Matrix |
 | [site-acceptance-pack.md](site-acceptance-pack.md) | One archive of the approved PAC, FAC and HOTO files of a site |
-
 | [gantt-critical-path.md](gantt-critical-path.md) | Critical path and finish date on the site timeline |
-| [gantt-what-if.md](gantt-what-if.md) | What-if date move on the site timeline (not saved) |
 
+| [gantt-what-if.md](gantt-what-if.md) | What-if date move on the site timeline (not saved) |
 | [comment-threads.md](comment-threads.md) | Reply under a comment and comment about one field |
 | [range-edit.md](range-edit.md) | Copy, paste and fill down a range of cells on the Site Master grid |
 | [plan-baselines.md](plan-baselines.md) | Freeze the plan and the variance of what was done against it |
@@ -54,8 +53,10 @@
 | [training-mode.md](training-mode.md) | Show a Training mode banner on every screen |
 | [config-changes.md](config-changes.md) | See what changed in the settings, by whom and why |
 | [login-screen.md](login-screen.md) | Set the layout, panel, background images and frozen notice of the sign-in screen |
+| [row-quick.md](row-quick.md) | Quick actions on a hovered row, key C for a new row |
 | [dash_number_format.md](dash_number_format.md) | Dashboard number format |
 | [dash_empty_state.md](dash_empty_state.md) | Dashboard empty state |
+| [table-kit-grids.md](table-kit-grids.md) | Wide table and Documents grid on the shared table kit |
 | [dash_default_filter.md](dash_default_filter.md) | Default filter of the dashboard |
 | [dash_compare_all.md](dash_compare_all.md) | One Compare with period for the dashboard |
 | [dash_keyboard.md](dash_keyboard.md) | Keyboard and still dashboard |
