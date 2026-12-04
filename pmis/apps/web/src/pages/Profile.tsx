@@ -1,4 +1,5 @@
 import { ChevronDown, ChevronUp, Eye, EyeOff, KeyRound, Lock, Mail, Palette, PanelLeft, Phone, ShieldCheck, ShieldOff, UserRound } from 'lucide-react';
+import { Switch } from '@/components/ui/Switch';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { DefaultViewsSection } from '@/components/DefaultViewsSection';
@@ -6,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { fieldErrors } from '@/api/auth';
 import { ApiError } from '@/api/client';
 import { useMe, useSession } from '@/api/hooks';
+import { useRegions } from '@/api/sites';
 import type { TwoFactorEnrolment } from '@/api/types';
 import {
   type MyProfile, useCancelEmailChange, useCancelPhoneChange, useChangeMyPassword, useEndMyOtherSessions, useEndMySession, useMyProfile, useMySessions, useRequestEmailChange, useRequestPhoneChange,
@@ -33,7 +35,6 @@ import type { Me } from '@/api/types';
 import { applyTheme, currentTheme, setThemeFollowsDevice, themeFollowsDevice } from '@/i18n';
 import { loadPref, savePref as storePref } from '@/lib/localPref';
 
-const REGION_NAMES: Record<number, string> = { 1: 'Tripoli', 2: 'Middle', 3: 'WM', 4: 'Zawia', 5: 'Benghazi', 6: 'GM', 7: 'Sebha' };
 const E164 = /^\+[1-9][0-9]{7,14}$/;
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
@@ -142,7 +143,9 @@ function Details({ p }: { p: MyProfile }) {
   };
   const ar = i18n.language === 'ar';
   const ro = p.admin_owned;
-  const regions = ro.region_ids === 'all' ? t('profile.all_regions') : ro.region_ids.length ? ro.region_ids.map((r) => REGION_NAMES[r] ?? String(r)).join(', ') : t('profile.none');
+  const regionList = useRegions().data;
+  const regionName = (r: number) => { const x = regionList?.find((q) => q.id === r); return (x && ((ar && x.name_ar) || x.name_en)) || String(r); };
+  const regions = ro.region_ids === 'all' ? t('profile.all_regions') : ro.region_ids.length ? ro.region_ids.map(regionName).join(', ') : t('profile.none');
   return (
     <Section id="details" icon={<UserRound size={18} aria-hidden />} title={t('profile.details')}>
       <UnsavedGuard scope="inline" dirty={dirty && !bad.name} label={t('profile.details')} onSave={() => new Promise<boolean>((res) => { if (!dirty || bad.name) { res(false); return; } save.mutate({ version: p.version, patch }, { onSuccess: () => { toast(t('profile.saved')); res(true); }, onError: () => res(false) }); })} />
@@ -391,10 +394,7 @@ function SidebarSection({ p }: { p: MyProfile }) {
             );
           })}
         </div>
-        <label className="flex items-center gap-2 text-sm" data-testid="pf-sb-palette-row">
-          <input type="checkbox" data-testid="pf-sb-palette-hidden" checked={palAll} onChange={(e) => { setPalAll(e.target.checked); storePref(PALETTE_HIDDEN_KEY, e.target.checked); }} />
-          {t('nav_side.palette_hidden')}
-        </label>
+        <div className="flex items-center gap-2 text-sm" data-testid="pf-sb-palette-row"><Switch data-testid="pf-sb-palette-hidden" checked={palAll} onChange={(e) => { setPalAll(e.target.checked); storePref(PALETTE_HIDDEN_KEY, e.target.checked); }} label={t('nav_side.palette_hidden')} /></div>
         <p className="text-xs text-mute">{t('nav_side.fixed_first')}</p>
         <p className="text-xs text-mute" data-testid="pf-sb-preview-note">{t('nav_side.note')}</p>
         <Err id="pf-sb-error" msg={save.isError ? (save.error.status === 412 ? t('profile.err_stale') : errText(save.error, t)) : null} />

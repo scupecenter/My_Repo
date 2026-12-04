@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { Switch } from '@/components/ui/Switch';
 import { useCatalogue } from '@/api/admin';
 import { Chooser, type ChooserOption } from '@/components/ui/Chooser';
 
@@ -13,7 +14,7 @@ export function ScopePicker<T extends string | number>({ id, label, options, val
   return (
     <fieldset data-testid={id}>
       <legend className="text-sm font-semibold">{label}</legend>
-      <label className="mt-1 flex items-center gap-1 text-sm"><input type="checkbox" data-testid={`${id}-all`} checked={all} onChange={(e) => onChange(e.target.checked ? 'all' : [])} />{t('common.all')}</label>
+      <div className="mt-1 flex items-center gap-1 text-sm"><Switch data-testid={`${id}-all`} checked={all} onChange={(e) => onChange(e.target.checked ? 'all' : [])} label={t('common.all')} /></div>
       <div className="mt-1">
         <Chooser
           testid={`${id}-search`} label={label} placeholder={t('picker.filter')} emptyText={t('picker.none')}
