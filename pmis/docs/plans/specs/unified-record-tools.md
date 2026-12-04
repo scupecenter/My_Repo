@@ -39,3 +39,14 @@ Nothing here is a parallel implementation: each piece delegates to the existing 
 ## Rollout
 
 Pure front end; test ids of the moved buttons are unchanged, so the existing tests hold. Batch 2 follows as its own PR.
+
+## Batch 4 wiring (planned)
+
+- Dashboard toolbar: the Share link button (`ShareDashboardButton`, test id `dash-share-link`) renders through the one `ExportMenu` as an `extra` item, using its existing menu styling (`inMenu`); the share dialog, link creation, expiry and revoke are unchanged, and `ShareLinksCard` in dashboard Settings stays the management surface.
+- The two menu shells merge: the export dialog trigger and `ExportMenu` become one shell, so the dashboard toolbar has exactly one Export button (the exports-service formats) with the share item inside it.
+- Unchanged: every test id, the share-link API and audit, and the export formats themselves. Front end only: no migration, no contract change.
+
+## Batch 5 wiring (planned, after FR-12 settles)
+
+- The StandardTable toolbar CSV renders through `ExportMenu` (single option: unchanged DOM and test id), one change in the table kit that covers every page using the kit, instead of per-page wiring.
+- Timing: FR-12's corrective is mid-flight on the table kit's export surface; batch 5 starts once that lands on main, so the kit is not churned twice.
