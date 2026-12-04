@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useHealth } from '@/api/health';
 import { useAlerts, useDeployments, useJobRuns, useMailStatus, type JobRun } from '@/api/logs';
 import { QueryFallback } from '@/components/States';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { Tip } from '@/components/Tip';
 import { fmtDateTime } from '@/lib/time';
 
@@ -24,6 +25,11 @@ export function SystemHealth() {
   const dep = deps.items[0];
   const refresh = () => { void health.refetch(); void mail.refetch(); void jobs.refetch(); void deps.refetch(); void alerts.refetch(); };
   const checks = ['database', 'mail', 'integrity', 'jobs'] as const;
+  const cols: StdCol<JobRun>[] = [
+    { id: 'job', label: t('health.job'), w: 220, pinned: true, text: (j) => j.name, cell: (j) => <span className="font-mono text-xs" dir="ltr">{j.name}</span> },
+    { id: 'outcome', label: t('health.outcome'), w: 110, text: (j) => t(`health.o_${j.outcome}`), cell: (j) => <span className={`chip ${j.outcome === 'failed' ? TONE.down : j.outcome === 'ok' ? TONE.ok : 'bg-card2 text-mute'}`}>{t(`health.o_${j.outcome}`)}</span> },
+    { id: 'started', label: t('health.started'), w: 170, text: (j) => fmtDateTime(j.started_at, lang), cell: (j) => fmtDateTime(j.started_at, lang) },
+  ];
   return (
     <section className="card space-y-4 p-4" data-testid="page-system-health">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -67,22 +73,8 @@ export function SystemHealth() {
 
       <div>
         <p className="mb-1 text-sm font-semibold">{t('health.jobs')}</p>
-        {last.size === 0 ? <p className="text-sm text-mute" data-testid="health-jobs-empty">{t('health.jobs_empty')}</p> : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm" data-testid="health-jobs">
-              <thead><tr className="text-start text-xs text-mute"><th className="p-1 text-start">{t('health.job')}</th><th className="p-1 text-start">{t('health.outcome')}</th><th className="p-1 text-start">{t('health.started')}</th></tr></thead>
-              <tbody>
-                {[...last.values()].map((j) => (
-                  <tr key={j.name} className="border-t border-line" data-testid={`health-job-${j.name}`}>
-                    <td className="p-1 font-mono text-xs">{j.name}</td>
-                    <td className="p-1"><span className={`chip ${j.outcome === 'failed' ? TONE.down : j.outcome === 'ok' ? TONE.ok : 'bg-card2 text-mute'}`}>{t(`health.o_${j.outcome}`)}</span></td>
-                    <td className="p-1">{fmtDateTime(j.started_at, lang)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        <StandardTable<JobRun> screen="system-health-jobs" testid="health-jobs" cols={cols} rows={[...last.values()]} rowId={(j) => j.name} rowTestId={(j) => `health-job-${j.name}`}
+          empty={t('health.jobs_empty')} exportName="system-health-jobs" noun="items" />
       </div>
     </section>
   );
