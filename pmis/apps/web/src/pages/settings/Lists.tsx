@@ -17,7 +17,7 @@ import type { ListCatalogue, ListCatalogueInput, ListValue, RegisterColumnPatch 
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
-import { Switch } from '@/components/ui';
+import { Button, Switch } from '@/components/ui';
 
 const split = (s: string) =>
   s
@@ -115,15 +115,14 @@ export function Lists() {
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
           />
-          <button
-            type="button"
-            className="btn btn-accent ms-auto"
+          <Button
+            className="ms-auto" priority="accent"
             data-testid="lists-new"
             onClick={() => setDlg({ kind: "new-list" })}
           >
             <Plus size={14} />
             {t("lists.new")}
-          </button>
+          </Button>
         </div>
         {q.isLoading && <p className="text-mute">{t("common.loading")}</p>}
         <div className="overflow-x-auto">
@@ -238,15 +237,14 @@ export function Lists() {
               {t("lists.edit")}
             </button>
             {!mirrored(cur) && (
-              <button
-                type="button"
-                className="btn btn-accent"
+              <Button
+                priority="accent"
                 data-testid="lists-add-value"
                 onClick={() => setDlg({ kind: "new-value", list: cur })}
               >
                 <Plus size={14} />
                 {t("lists.add_value")}
-              </button>
+              </Button>
             )}
           </div>
           {cur.description && (
@@ -491,9 +489,9 @@ function ImportValues({ list }: { list: ListCatalogue }) {
         </button>
         <input type="file" accept=".xlsx" data-testid="lists-import-file" aria-label={t("lists.import_file")} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
         <input className="input max-w-64" data-testid="lists-import-reason" aria-label={t("lists.reason_short")} placeholder={t("lists.reason_short")} value={reason} onChange={(e) => setReason(e.target.value)} />
-        <button type="button" className="btn btn-accent" data-testid="lists-import-submit" disabled={!file || reason.trim().length < 3 || imp.isPending} onClick={submit}>
+        <Button priority="accent" data-testid="lists-import-submit" disabled={!file || reason.trim().length < 3 || imp.isPending} onClick={submit}>
           {t("lists.import_submit")}
-        </button>
+        </Button>
       </div>
       {dlErr && <p role="alert" className="text-xs text-lateInk" data-testid="lists-template-error">{dlErr}</p>}
       {imp.isError && <p role="alert" className="text-xs text-lateInk" data-testid="lists-import-error">{errText(imp.error, t)}</p>}
@@ -541,9 +539,9 @@ function BindColumn({ list }: { list: ListCatalogue }) {
           ))}
         </select>
         <input className="input max-w-64" data-testid="lists-bind-reason" aria-label={t("lists.reason_short")} placeholder={t("lists.reason_short")} value={reason} onChange={(e) => setReason(e.target.value)} />
-        <button type="button" className="btn btn-accent" data-testid="lists-bind-submit" disabled={!field || reason.trim().length < 3 || bind.isPending} onClick={submit}>
+        <Button priority="accent" data-testid="lists-bind-submit" disabled={!field || reason.trim().length < 3 || bind.isPending} onClick={submit}>
           {t("lists.bind_submit")}
-        </button>
+        </Button>
       </div>
       {bind.isError && <p role="alert" className="text-xs text-lateInk" data-testid="lists-bind-error">{errText(bind.error, t)}</p>}
     </div>

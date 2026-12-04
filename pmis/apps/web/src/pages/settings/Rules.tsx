@@ -8,7 +8,7 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
 import { DateInput } from '@/components/DateInput';
-import { Switch } from '@/components/ui';
+import { Button, Switch } from '@/components/ui';
 
 export { FREEZE_CONFIRM } from '@/components/FreezePanel';
 
@@ -36,7 +36,7 @@ export function Dlp() {
           <label className="text-sm font-semibold">{t('rules.dlp_te')}<input type="number" min={0} max={120} className="input mt-1 font-normal" data-testid="dlp-te" value={v.te} onChange={(e) => setF({ ...v, te: e.target.value })} /><FieldErr errs={errs} path="/te_months" /></label>
           <label className="text-sm font-semibold">{t('rules.effective_from')}<DateInput className="input mt-1 font-normal" data-testid="dlp-from" value={v.from} onChange={(e) => setF({ ...v, from: e.target.value })} /><FieldErr errs={errs} path="/effective_from" /></label>
         </div>
-        <button className="btn btn-accent" data-testid="dlp-publish" disabled={bad} onClick={() => setOpen(true)}>{t('rules.publish_version')}</button>
+        <Button priority="accent" data-testid="dlp-publish" disabled={bad} onClick={() => setOpen(true)}>{t('rules.publish_version')}</Button>
       </section>
       <section className="card overflow-x-auto p-4" tabIndex={0} aria-label={t('rules.versions')}>
         <h2 className="mb-2 font-bold">{t('rules.versions')}</h2>
@@ -71,7 +71,7 @@ export function Idle() {
       <label className="block max-w-48 text-sm font-semibold">{t('rules.idle_days')}<input type="number" min={1} max={30} className="input mt-1 font-normal" aria-invalid={bad} data-testid="idle-days" value={v.days} onChange={(e) => setF({ ...v, days: e.target.value })} />
         <span className="text-xs font-normal text-mute">{t('rules.range', { min: 1, max: 30 })}</span><FieldErr errs={errs} path="/working_days" /></label>
       {bad && <p role="alert" className="text-xs text-lateInk" data-testid="idle-invalid">{t('rules.range', { min: 1, max: 30 })}</p>}
-      <button className="btn btn-accent" data-testid="idle-save" disabled={bad || !q.data} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      <Button priority="accent" data-testid="idle-save" disabled={bad || !q.data} onClick={() => setOpen(true)}>{t('common.save')}</Button>
       {open && q.data && (
         <FormDialog open onClose={() => setOpen(false)} testid="idle-dialog" title={t('rules.idle')} busy={set.isPending} error={set.isError && !Object.keys(errs).length ? errText(set.error, t) : null}
           onSubmit={(reason) => set.mutate({ version: q.data.version, enabled: v.enabled, working_days: n, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); } })} />

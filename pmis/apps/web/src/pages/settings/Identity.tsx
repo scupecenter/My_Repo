@@ -10,7 +10,7 @@ import { APPEARANCE_OPTIONS, type Appearance, type AppearanceKey } from '@/lib/a
 import { fmtDateTime } from '@/lib/time';
 import { API_BASE } from '@/api/client';
 import { QueryFallback } from '@/components/States';
-import { Switch } from '@/components/ui';
+import { Button, Switch } from '@/components/ui';
 
 /** A small picture of a design (its light tokens): a sidebar with an active entry, a page with a card, an accent button and a soft chip. */
 export function BrandPreview({ brand }: { brand: Brand }) {
@@ -152,7 +152,7 @@ export function Identity() {
       </p>
       {ro
         ? <p className="text-sm text-mute" data-testid="identity-readonly">{t('identity.readonly')}</p>
-        : <button className="btn btn-accent" data-testid="identity-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+        : <Button priority="accent" data-testid="identity-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</Button>}
       <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, default_brand: v.brand, allow_user_choice: v.allow, defaults: v.defaults, reason }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="identity-dialog" title={t('identity.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}

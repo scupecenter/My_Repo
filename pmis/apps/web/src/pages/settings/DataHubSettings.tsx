@@ -9,7 +9,7 @@ import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
-import { Switch } from '@/components/ui';
+import { Button, Switch } from '@/components/ui';
 
 /**
  * Administration > Settings > Screens > Data hub: every Data hub setting in one place. Which widgets show on the landing page, whether the Uploads & batches
@@ -58,7 +58,7 @@ export function DataHubSettings() {
       {q.data.updated_by && <p className="text-xs text-mute">{t('tstd.settings_updated', { name: q.data.updated_by.display_name, at: q.data.updated_at ?? '' })}</p>}
       {can ? (
         <div className="flex gap-2">
-          <button type="button" className="btn btn-accent" data-testid="dh-save" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</button>
+          <Button priority="accent" data-testid="dh-save" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</Button>
           <button type="button" className="btn" data-testid="dh-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</button>
         </div>
       ) : <p className="text-sm text-mute" data-testid="dh-read-only">{t('tstd.settings_read_only')}</p>}

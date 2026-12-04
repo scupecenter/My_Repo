@@ -4,6 +4,7 @@ import { CheckCircle2, Lock } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { DataResetPart, DataResetRequest } from '@/api/dataReset';
+import { Button } from '@/components/ui';
 
 /**
  * The reset categories (owner request relayed 2026-11-28): a friendly layer over the EXISTING reset parts (no new part, no migration, the server still
@@ -158,7 +159,7 @@ export function ResultDialog({ r, catalogue, onClose }: { r: DataResetRequest; c
           <Dialog.Description className="text-sm text-mute" data-testid="dr-result-total">{t('dr.result_done_total', { count: total })}</Dialog.Description>
           <div className="text-start"><CatList rows={rows} catalogue={catalogue} /></div>
           <p className="text-sm text-mute">{t('dr.result_done_kept')}</p>
-          <button className="btn btn-accent" data-testid="dr-result-close" onClick={close}>{t('common.close')}</button>
+          <Button priority="accent" data-testid="dr-result-close" onClick={close}>{t('common.close')}</Button>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

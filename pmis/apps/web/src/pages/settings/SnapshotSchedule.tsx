@@ -8,6 +8,7 @@ import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
+import { Button } from '@/components/ui';
 
 const DAYS = [0, 1, 2, 3, 4, 5, 6];
 
@@ -80,14 +81,14 @@ export function SnapshotSchedule() {
           )
         }
       />
-      <button
-        className="btn btn-accent"
+      <Button
+        priority="accent"
         data-testid="snapshot-schedule-save"
         disabled={draft === null || !changed}
         onClick={() => setOpen(true)}
       >
         {t("scopeMatch.save")}
-      </button>
+      </Button>
       {open && (
         <FormDialog
           open

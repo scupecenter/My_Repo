@@ -8,6 +8,7 @@ import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
+import { Button } from '@/components/ui';
 
 const SOURCES = ["snapshots", "tasks", "tasks_reports"] as const;
 type Src = (typeof SOURCES)[number];
@@ -77,14 +78,14 @@ export function CurveSource() {
           )
         }
       />
-      <button
-        className="btn btn-accent"
+      <Button
+        priority="accent"
         data-testid="curve-source-save"
         disabled={draft === null || !changed}
         onClick={() => setOpen(true)}
       >
         {t("scopeMatch.save")}
-      </button>
+      </Button>
       {open && (
         <FormDialog
           open

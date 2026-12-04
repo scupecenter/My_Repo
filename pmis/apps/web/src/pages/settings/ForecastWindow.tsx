@@ -8,6 +8,7 @@ import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
+import { Button } from '@/components/ui';
 
 const WEEKS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
@@ -79,14 +80,14 @@ export function ForecastWindow() {
           )
         }
       />
-      <button
-        className="btn btn-accent"
+      <Button
+        priority="accent"
         data-testid="forecast-window-save"
         disabled={draft === null || !changed}
         onClick={() => setOpen(true)}
       >
         {t("scopeMatch.save")}
-      </button>
+      </Button>
       {open && (
         <FormDialog
           open

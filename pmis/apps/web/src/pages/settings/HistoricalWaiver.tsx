@@ -7,6 +7,7 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { QueryFallback } from '@/components/States';
 import { DateInput } from '@/components/DateInput';
+import { Button } from '@/components/ui';
 
 /**
  * Settings, historical load (contract 0.14.3, decision on owner question Q462). The one-time waiver that lets a System Admin accept the historical tasks of the
@@ -54,7 +55,7 @@ export function HistoricalWaiver() {
       {w.can_manage ? (
         w.open
           ? <button className="btn btn-danger" data-testid="hw-close" onClick={() => { set.reset(); setDialog('close'); }}>{t('hw.close')}</button>
-          : <button className="btn btn-accent" data-testid="hw-open" onClick={() => { set.reset(); setDialog('open'); }}>{t('hw.open')}</button>
+          : <Button priority="accent" data-testid="hw-open" onClick={() => { set.reset(); setDialog('open'); }}>{t('hw.open')}</Button>
       ) : <p className="text-sm text-mute" data-testid="hw-admin-only">{t('hw.admin_only')}</p>}
       {dialog === 'open' && (
         <FormDialog open onClose={() => setDialog(null)} testid="hw-open-dialog" title={t('hw.open_title')} busy={set.isPending} disabled={!cutoff}

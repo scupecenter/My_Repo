@@ -6,6 +6,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { Button } from '@/components/ui';
 
 /**
  * Settings > Registers > Fill linked records (automation item 9, migration 0772). A rule says: when a record of this register gets its final approval, copy this field of it
@@ -83,7 +84,7 @@ export function LinkFills() {
       )}
       {Object.entries(errs).map(([p, c]) => <p key={p} role="alert" className="text-xs text-lateInk">{p}: {t(`fieldError.${c}`, { defaultValue: c })}</p>)}
       <p className="mono text-xs text-mute" data-testid="lf-version">{t('scopeMatch.version', { version: q.data.version })}</p>
-      <button className="btn btn-accent" data-testid="lf-save" disabled={!can || !rows} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      <Button priority="accent" data-testid="lf-save" disabled={!can || !rows} onClick={() => setOpen(true)}>{t('common.save')}</Button>
       <UnsavedGuard scope="settings" dirty={!!rows} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate(body(reason), { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="lf-dialog" title={t('linkFills.title')} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}

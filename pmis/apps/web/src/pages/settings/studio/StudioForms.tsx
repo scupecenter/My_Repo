@@ -17,6 +17,7 @@ import { masterCol, nextMilestone } from './studioModel';
 import { ClosingToggle } from './StudioClosing';
 import type { Ctx } from './studioCtx';
 import { TaskColumnsCard } from './StudioColumns';
+import { Button } from '@/components/ui';
 
 /** A calm card: white, 12px radius, 1px border, 16 to 18px padding. */
 export function StudioCard({ title, children, testid, aside }: { title: string; children: ReactNode; testid: string; aside?: ReactNode }) {
@@ -115,9 +116,9 @@ export function TaskForm({ c, code }: { c: Ctx; code: string }) {
           <div className="flex min-h-11 items-center gap-2 self-end text-sm"><Switch data-testid="studio-counts" disabled={dis} checked={counts} onChange={(e) => setCounts(e.target.checked)} label={t('studio.counts_toward')} /></div>
           <ClosingToggle c={c} task={task} />
         </div>
-        <div className="flex justify-end"><button type="button" className="btn btn-accent min-h-11" data-testid="studio-general-save" disabled={dis || !dirty || !en.trim()} title={dis ? why ?? undefined : undefined}
+        <div className="flex justify-end"><Button className="min-h-11" priority="accent" data-testid="studio-general-save" disabled={dis || !dirty || !en.trim()} title={dis ? why ?? undefined : undefined}
           onClick={() => c.askReason({ title: `${t('studio.save_general')}: ${code}`, hint: stage !== task.stage_code ? t('wfe.move_task_hint') : undefined,
-            run: (reason, cb) => c.W.updateTask.mutate({ code, name_en: en.trim(), name_ar: ar.trim() || null, counts_toward_milestone: counts, ...(stage !== task.stage_code ? { stage_code: stage } : {}), reason }, cb) })}>{t('studio.save_general')}</button></div>
+            run: (reason, cb) => c.W.updateTask.mutate({ code, name_en: en.trim(), name_ar: ar.trim() || null, counts_toward_milestone: counts, ...(stage !== task.stage_code ? { stage_code: stage } : {}), reason }, cb) })}>{t('studio.save_general')}</Button></div>
       </StudioCard>
 
       <StudioCard title={t('studio.order_deps')} testid="studio-card-order">
@@ -236,8 +237,8 @@ export function GateForm({ c, code }: { c: Ctx; code: string }) {
           {opens.map((p) => <Chip key={p.task_code} code={p.task_code} name={c.nm(p)} testid={`studio-opens-${p.task_code}`} onClick={() => c.select({ kind: 'task', code: p.task_code })} />)}
         </div>
       </StudioCard>
-      <div className="flex justify-end"><button type="button" className="btn btn-accent min-h-11" data-testid="studio-gate-save" disabled={dis || !en.trim()} title={dis ? c.can.why ?? undefined : undefined}
-        onClick={() => c.askReason({ title: `${t('wfe.edit_gate')}: ${code}`, run: (reason, cb) => c.W.gateLight.mutate({ code, name_en: en.trim(), name_ar: ar.trim(), ...(mn !== '' ? { sla_min_wd: Number(mn) } : {}), ...(mx !== '' ? { sla_max_wd: Number(mx) } : {}), conditions: clean, reason }, cb) })}>{t('common.save')}</button></div>
+      <div className="flex justify-end"><Button className="min-h-11" priority="accent" data-testid="studio-gate-save" disabled={dis || !en.trim()} title={dis ? c.can.why ?? undefined : undefined}
+        onClick={() => c.askReason({ title: `${t('wfe.edit_gate')}: ${code}`, run: (reason, cb) => c.W.gateLight.mutate({ code, name_en: en.trim(), name_ar: ar.trim(), ...(mn !== '' ? { sla_min_wd: Number(mn) } : {}), ...(mx !== '' ? { sla_max_wd: Number(mx) } : {}), conditions: clean, reason }, cb) })}>{t('common.save')}</Button></div>
     </div>
   );
 }
@@ -260,8 +261,8 @@ export function MilestoneForm({ c, code }: { c: Ctx; code: string }) {
         <Names en={en} ar={ar} setEn={setEn} setAr={setAr} dis={dis} prefix="studio-ms" />
         <MasterLine col={masterCol(m)} testid="studio-ms-master" />
         <div className="flex min-h-11 items-center gap-2 text-sm"><Switch data-testid="studio-ms-cps" disabled={dis} checked={cps} onChange={(e) => setCps(e.target.checked)} label={t('studio.counts_in_status')} /></div>
-        <div className="flex justify-end"><button type="button" className="btn btn-accent min-h-11" data-testid="studio-ms-save" disabled={dis || !en.trim()} title={dis ? c.can.why ?? undefined : undefined}
-          onClick={() => c.askReason({ title: `${t('wfe.rename')}: ${code}`, run: (reason, cb) => c.W.msLight.mutate({ code, name_en: en.trim(), name_ar: ar.trim(), counts_in_project_status: cps, reason }, cb) })}>{t('common.save')}</button></div>
+        <div className="flex justify-end"><Button className="min-h-11" priority="accent" data-testid="studio-ms-save" disabled={dis || !en.trim()} title={dis ? c.can.why ?? undefined : undefined}
+          onClick={() => c.askReason({ title: `${t('wfe.rename')}: ${code}`, run: (reason, cb) => c.W.msLight.mutate({ code, name_en: en.trim(), name_ar: ar.trim(), counts_in_project_status: cps, reason }, cb) })}>{t('common.save')}</Button></div>
       </StudioCard>
       <StudioCard title={t('studio.ms_tasks')} testid="studio-card-ms-tasks">
         <ol className="space-y-1" data-testid="studio-ms-tasks">

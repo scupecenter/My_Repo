@@ -10,6 +10,7 @@ import { useErr } from '../wf/useErr';
 import { impactCounts, pendingChanges, type Change, type Struct } from './studioModel';
 import { StudioCard } from './StudioForms';
 import type { Ctx } from './studioCtx';
+import { Button } from '@/components/ui';
 
 export type OpenSites = 'new_only' | 'migrate_all' | 'later';
 const structOf = (v: WorkflowVersion | undefined): Struct | null => (v ? { milestones: v.milestones as Struct['milestones'], gates: v.gates as Struct['gates'], placements: v.placements as Struct['placements'] } : null);
@@ -139,7 +140,7 @@ export function StudioReview({ c, parent, parentSw, draftSw, frozen, onBack, onP
 
       <div className="flex flex-wrap justify-end gap-2">
         <button type="button" className="btn min-h-11" data-testid="studio-review-back" onClick={onBack}>{t('wfe.back')}</button>
-        <button type="button" className="btn btn-accent min-h-11" data-testid="studio-publish" disabled={!ready} onClick={publish}>{t('wfe.publish')}</button>
+        <Button className="min-h-11" priority="accent" data-testid="studio-publish" disabled={!ready} onClick={publish}>{t('wfe.publish')}</Button>
       </div>
     </div>
   );
