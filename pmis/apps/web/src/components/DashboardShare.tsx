@@ -123,7 +123,7 @@ export function SharedDashboard() {
   );
 }
 
-const fmt = (iso: string | null | undefined, locale: string) => (iso ? fmtDateTime(iso, i18n.language) : '—');
+const fmt = (iso: string | null | undefined, locale: string) => (iso ? fmtDateTime(iso, locale) : '—');
 
 /** Settings > Dashboard > Share links: every link of the caller (all of them for a System Admin), with revoke. */
 export function ShareLinksCard() {
