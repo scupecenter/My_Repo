@@ -57,7 +57,7 @@ describe('retention', () => {
   it('detects a reduction', () => {
     const cur = { system_log_days: 365, security_log_days: 730, audit_log_days: 365 };
     expect(isReduction(cur, { ...cur, security_log_days: 400 })).toBe(true);
-    expect(isReduction(cur, { system_log_days: 400, security_log_days: 730 })).toBe(false);
+    expect(isReduction(cur, { ...cur, system_log_days: 400, security_log_days: 730 })).toBe(false);
   });
 });
 
