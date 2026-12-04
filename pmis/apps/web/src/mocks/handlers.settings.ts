@@ -498,21 +498,21 @@ let dashState = {
 const dashView = () => ({ ...dashState, catalogue: DASH_CATALOGUE });
 /** The weekday of the weekly dashboard snapshot (contract 0.15.430): the setting dashboard.snapshot_weekday, default 4 (Thursday), version 0 until the first save. */
 let entityFeatures = [
-  { code: 'task_comments', kind: 'task', feature: 'comments', name_en: 'Task comments', name_ar: 'تعليقات المهمة', module_key: 'sites', is_active: true, sort_order: 10, version: 1 },
+  { code: 'task_comments', kind: 'task', feature: 'comments', name_en: 'Task comments', name_ar: 'تعليقات المهمة' as string | null, module_key: 'sites', is_active: true, sort_order: 10, version: 1 },
   { code: 'site_follows', kind: 'site', feature: 'follows', name_en: 'Site follows', name_ar: 'متابعة الموقع', module_key: 'sites', is_active: true, sort_order: 30, version: 1 },
   { code: 'site_labels', kind: 'site', feature: 'labels', name_en: 'Site labels', name_ar: 'تصنيفات الموقع', module_key: 'sites', is_active: true, sort_order: 50, version: 1 },
   { code: 'site_locks', kind: 'site', feature: 'locks', name_en: 'Site locks', name_ar: 'أقفال الموقع', module_key: 'sites', is_active: true, sort_order: 70, version: 1 },
 ];
 let fileSources = [
-  { source: 'document_file', name_en: 'Document file', name_ar: 'ملف مستند', owner_kind: 'document', module_key: 'sites', is_active: true, sort_order: 10, version: 1 },
+  { source: 'document_file', name_en: 'Document file', name_ar: 'ملف مستند' as string | null, owner_kind: 'document', module_key: 'sites', is_active: true, sort_order: 10, version: 1 },
   { source: 'snag_photo', name_en: 'Snag photo', name_ar: 'صورة ملاحظة', owner_kind: 'snag', module_key: 'quality', is_active: true, sort_order: 20, version: 1 },
   { source: 'company_document', name_en: 'Company document', name_ar: 'مستند شركة', owner_kind: 'company', module_key: 'contractors', is_active: true, sort_order: 30, version: 1 },
 ];
 let linkTypes = [
-  { code: 'register_field', name_en: 'Register link field', name_ar: 'حقل ربط سجل', from_kind: 'register_record', to_kind: 'register_record', source: 'register_field', is_active: true, sort_order: 10, version: 1, link_count: 12 },
+  { code: 'register_field', name_en: 'Register link field', name_ar: 'حقل ربط سجل' as string | null, from_kind: 'register_record', to_kind: 'register_record', source: 'register_field', is_active: true, sort_order: 10, version: 1, link_count: 12 },
 ];
 let entityKinds = [
-  { kind: 'site', name_en: 'Site', name_ar: 'موقع', module_key: 'sites', has_related: true, is_active: true, sort_order: 10, version: 1, href_template: '/sites/{id}' },
+  { kind: 'site', name_en: 'Site', name_ar: 'موقع' as string | null, module_key: 'sites', has_related: true, is_active: true, sort_order: 10, version: 1, href_template: '/sites/{id}' },
   { kind: 'company', name_en: 'Company', name_ar: 'شركة', module_key: 'contractors', has_related: true, is_active: true, sort_order: 20, version: 1, href_template: '/companies/{id}' },
   { kind: 'task', name_en: 'Task', name_ar: 'مهمة', module_key: 'sites', has_related: true, is_active: true, sort_order: 30, version: 1, href_template: '/sites/{site_id}?task={id}' },
   { kind: 'register_record', name_en: 'Register record', name_ar: 'سجل في سجل', module_key: 'registers', has_related: false, is_active: true, sort_order: 70, version: 1, href_template: '/registers/{register_key}?record={id}' },
