@@ -1,7 +1,7 @@
--- 1634: Report Center, alert me when a figure crosses a limit (R9, contract 0.15.607). Additive.
--- Mirror: db/sql/1634_report_alerts.sql (kept byte-identical).
+-- 1849: Report Center, alert me when a figure crosses a limit (R9, contract 0.15.607). Additive.
+-- Mirror: db/sql/1849_report_alerts.sql (kept byte-identical).
 --
--- A report schedule (0896) may carry an alert: {"metric": "count" or a number column code of the report, "op": "gt" | "gte" | "lt" | "lte", "value": number}.
+-- A report schedule (1847) may carry an alert: {"metric": "count" or a number column code of the report, "op": "gt" | "gte" | "lt" | "lte", "value": number}.
 -- The hourly job still runs the schedule on its cadence as its owner, through the same path and the same switch (export.unattended) and lock (disable_export),
 -- but sends the report only when the total of the metric meets the condition; otherwise it records the checked value and sends nothing. No new table, no new
 -- switch, no new job. Written only by the functions below, by the schedule's owner. Data reset: KEEP (the table is already in the plan).
