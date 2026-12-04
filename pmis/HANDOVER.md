@@ -303,3 +303,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 
 - 2026-12-03 (ci: API and Web job timeout 60 minutes (s13n)): CI config only: timeout-minutes raised from 45 to 60 on the API and Web jobs in .github/workflows/ci.yml (the s13n row).
 - 2026-12-04 (a11y, stacked on #1228): the LinkImpact, SiteGraph, and TaskDelay load failures were plain paragraphs; added role="alert" to all three. eslint clean.
+- 2026-12-04 (a11y, stacked on #1228, addition): the LinkImpact from/to toggle pair did not convey the active direction; both buttons now carry aria-pressed. eslint clean.
