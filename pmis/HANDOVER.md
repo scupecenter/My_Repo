@@ -305,3 +305,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 - 2026-12-03 (GR-2, migration 1135): the NCR / CAPA register: a formal non-conformance with root cause, owner, due date, closure verification and a recurrence flag, linked to quality, incidents, the contractor and lessons learned.
 
 - 2026-12-03 (ci: API and Web job timeout 60 minutes (s13n)): CI config only: timeout-minutes raised from 45 to 60 on the API and Web jobs in .github/workflows/ci.yml (the s13n row).
+- 2026-12-04 (F3-151 fix, on #971): mocks/db.ts pm nav row was duplicated (merge artifact; first had capacity/contract_boq/warranty_dlp, second ncr_capa). Union-merged into one row keeping every item.
