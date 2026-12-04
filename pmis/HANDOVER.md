@@ -305,3 +305,5 @@ There is no fixed list here any more. Open work is in the open pull requests and
 
 - 2026-12-03 (ci: API and Web job timeout 60 minutes (s13n)): CI config only: timeout-minutes raised from 45 to 60 on the API and Web jobs in .github/workflows/ci.yml (the s13n row).
 - 2026-11-30 (FINAL-R4, migration 1095, contract 0.15.1095): the duplicate contacts registers merged: Site Contacts (0551) is the one contacts register; Stakeholder Directory (1134) hidden (rows and template kept); the Stakeholder fields of Permits & HSE and Issue Log point at Site Contacts. Source: migration 1095, spec `docs/plans/specs/contacts-merge.md`.
+
+- 2026-12-04 (PR #2563, fix(i18n): valid JSON for restack/1979 (en.json/ar.json); no migration; contract changed (openapi.yaml, schema.d.ts); en and ar strings): tests matrix.test.ts navLayout.test.tsx ; row added in the verification pass because the PR carried no HANDOVER line of its own.
