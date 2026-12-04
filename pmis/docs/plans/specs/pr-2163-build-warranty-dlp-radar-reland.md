@@ -1,20 +1,35 @@
 # PR 2163: Re-land warranty/DLP expiry radar seed (migration 1236, mirror 1235) with test and fragment
 
-Status: built in this draft PR (branch `build/warranty-dlp-radar-reland`). CI is the gate; nothing was run locally by the writer of this note.
+Status: built in this draft PR (branch `build/warranty-dlp-radar-reland`). CI is the gate; the writer of this note ran nothing locally.
+Type: Tests only.
 
-## What the PR changes
-- `pmis/apps/api/prisma`: 1 file(s)
-- `pmis/apps/api/test`: 1 file(s)
-- `pmis/contracts/openapi.yaml`: 1 file(s)
-- `pmis/db/sql/1235_dash_hub_cards.sql`: 1 file(s)
-- `pmis/db/sql/1236_warranty_dlp_radar_seed.sql`: 1 file(s)
-
-Migrations touched: 3.
-
-## Commits
+## What it does
 - fix: pair the dash_hub_cards mirror with its migration number
 - Rename db/sql mirror to 1236 to match its migration number (bytes identical)
 - Re-land warranty/DLP expiry radar seed (migration 1236, mirror 1235) with test and fragment
 
+## Where it changes
+Web screens and components:
+- none
+
+API code:
+- none
+
+Migrations:
+- `apps/api/prisma/migrations/1236_warranty_dlp_radar_seed/migration.sql`
+- `db/sql/1235_dash_hub_cards.sql`
+- `db/sql/1235_warranty_dlp_radar_seed.sql`
+- `db/sql/1236_warranty_dlp_radar_seed.sql`
+
+## Contract and settings
+Routes added to the contract: none.
+Setting or catalogue keys seen in the diff: `expiry.radar`.
+
+## Language
+New EN keys: 0. New AR keys: 0.
+
+## Tests
+- `apps/api/test/warranty-dlp-radar-seed.test.ts`
+
 ## Not covered
-This note is derived from the diff and the commit subjects. Behaviour, defaults and owner decisions are those in the code and the PR description.
+Owner decisions and defaults are those in the code and the PR description. Nothing here replaces CI.
