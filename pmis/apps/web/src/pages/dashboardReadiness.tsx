@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
+import { StatusChip } from "@/components/ui";
 import { Card } from "./dashboardBits";
 import { AgingRow } from "./dashboardOps";
 import { NoAccess } from "./dashboardNoAccess";
@@ -32,22 +33,22 @@ function UtilityPart({
   return (
     <div data-testid={testid}>
       <div className="mb-3 flex flex-wrap gap-2 text-sm">
-        <span className="chip border border-line" data-testid={`${testid}-in-scope`}>
+        <StatusChip data-testid={`${testid}-in-scope`}>
           {t("dash.ops.in_scope")} <b className="ms-1 tnum">{part.in_scope ?? 0}</b>
-        </span>
-        <span className="chip border border-line" data-testid={`${testid}-done`}>
+        </StatusChip>
+        <StatusChip data-testid={`${testid}-done`}>
           {t(kind === "gecol" ? "dash.ops.powered" : "dash.ops.in_service")}{" "}
           <b className="ms-1 tnum">
             {(kind === "gecol" ? part.powered : part.in_service) ?? 0}
           </b>
-        </span>
-        <span className="chip border border-line" data-testid={`${testid}-no-record`}>
+        </StatusChip>
+        <StatusChip data-testid={`${testid}-no-record`}>
           {t("dash.ops.no_record")}{" "}
           <b className={`ms-1 tnum ${(part.no_record ?? 0) > 0 ? "text-waitInk" : ""}`}>
             {part.no_record ?? 0}
           </b>
-        </span>
-        <span className="chip border border-line" data-testid={`${testid}-headline`}>
+        </StatusChip>
+        <StatusChip data-testid={`${testid}-headline`}>
           {t(kind === "gecol" ? "dash.ops.civil_ready_no_power" : "dash.ops.installed_not_in_service")}{" "}
           <b
             className={`ms-1 tnum ${
@@ -58,7 +59,7 @@ function UtilityPart({
           >
             {(kind === "gecol" ? part.civil_ready_no_power : part.installed_not_in_service) ?? 0}
           </b>
-        </span>
+        </StatusChip>
       </div>
       {part.waiting && (
         <AgingRow
