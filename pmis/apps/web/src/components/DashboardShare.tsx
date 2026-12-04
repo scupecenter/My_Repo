@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { StandardTable } from '@/components/StandardTable';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { Check, Copy, Link2, Share2, Trash2 } from 'lucide-react';
 import { useCreateShareLink, useResolveShareLink, useRevokeShareLink, useShareLinks, type DashboardShareLink } from '@/api/dashboardShares';
@@ -144,32 +145,19 @@ export function ShareLinksCard() {
       {links.isLoading && <p data-testid="dsettings-shares-loading">{t('common.loading')}</p>}
       {links.data && links.data.length === 0 && <p className="text-sm text-mute" data-testid="dsettings-shares-empty">{t('dashshare.empty')}</p>}
       {links.data && links.data.length > 0 && (
-        <table className="w-full text-sm" data-testid="dsettings-shares-table">
-          <thead><tr className="text-start text-mute">
-            <th className="p-1 text-start">{t('dashshare.col_label')}</th><th className="p-1 text-start">{t('dashshare.col_by')}</th>
-            <th className="p-1 text-start">{t('dashshare.col_created')}</th><th className="p-1 text-start">{t('dashshare.col_expires')}</th>
-            <th className="p-1 text-start">{t('dashshare.col_opens')}</th><th className="p-1 text-start">{t('dashshare.col_state')}</th><th className="p-1" />
-          </tr></thead>
-          <tbody>
-            {links.data.map((l) => (
-              <tr key={l.id} data-testid={`dsettings-share-${l.id}`}>
-                <td className="p-1">{l.label || t('dashshare.untitled')}</td>
-                <td className="p-1">{l.created_by_name}</td>
-                <td className="p-1" dir="ltr">{fmt(l.created_at, locale)}</td>
-                <td className="p-1" dir="ltr">{fmt(l.expires_at, locale)}</td>
-                <td className="p-1">{l.open_count}</td>
-                <td className="p-1">{stateOf(l)}</td>
-                <td className="p-1">
-                  {!l.revoked_at && (
-                    <button className="btn btn-ghost p-1" aria-label={t('dashshare.revoke')} data-testid={`dsettings-share-revoke-${l.id}`} onClick={() => { setAsk(l); setReason(''); }}>
-                      <Trash2 size={14} />
-                    </button>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <StandardTable screen="dashboard-shares" testid="dsettings-shares-table" cols={[
+          { id: 'label', label: t('dashshare.col_label'), w: 180, pinned: true, text: (l) => l.label || t('dashshare.untitled'), cell: (l) => l.label || t('dashshare.untitled') },
+          { id: 'by', label: t('dashshare.col_by'), w: 140, text: (l) => l.created_by_name ?? '', cell: (l) => l.created_by_name ?? '' },
+          { id: 'created', label: t('dashshare.col_created'), w: 150, text: (l) => fmt(l.created_at, locale), cell: (l) => <span dir="ltr">{fmt(l.created_at, locale)}</span> },
+          { id: 'expires', label: t('dashshare.col_expires'), w: 150, text: (l) => fmt(l.expires_at, locale), cell: (l) => <span dir="ltr">{fmt(l.expires_at, locale)}</span> },
+          { id: 'opens', label: t('dashshare.col_opens'), w: 80, text: (l) => String(l.open_count), cell: (l) => l.open_count },
+          { id: 'state', label: t('dashshare.col_state'), w: 110, text: (l) => stateOf(l), cell: (l) => stateOf(l) },
+          { id: 'actions', label: '', w: 60, action: true, text: () => '', cell: (l) => (
+            !l.revoked_at ? (
+              <button className="btn btn-ghost p-1" aria-label={t('dashshare.revoke')} data-testid={`dsettings-share-revoke-${l.id}`} onClick={() => { setAsk(l); setReason(''); }}>
+                <Trash2 size={14} />
+              </button>) : null) },
+        ]} rows={links.data} rowId={(l) => l.id} rowTestId={(l) => `dsettings-share-${l.id}`} exportName="dashboard-shares" noun="items" />
       )}
       {ask && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" role="dialog" aria-modal="true" data-testid="dashshare-revoke-dialog">
