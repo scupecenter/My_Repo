@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { Button } from '@/components/ui';
 import { ApiError } from '@/api/client';
 import { useCapacityPlan } from '@/api/settings';
 import { useRegions } from '@/api/sites';
@@ -75,7 +75,7 @@ export function Capacity() {
           <option value="">{t('sites.all_regions')}</option>
           {(regions.data ?? []).map((r) => <option key={r.id} value={r.id}>{(lang === 'ar' && r.name_ar) || r.name_en}</option>)}
         </select>
-      } tools={<Link className="btn" to="/admin/settings/screens/capacity" data-testid="capacity-edit">{t('capacity.edit')}</Link>} />
+      } tools={<Button to="/admin/settings/screens/capacity" data-testid="capacity-edit">{t('capacity.edit')}</Button>} />
       {body()}
     </div>
   );

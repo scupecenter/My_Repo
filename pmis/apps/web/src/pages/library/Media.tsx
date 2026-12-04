@@ -1,7 +1,7 @@
 import { CalendarDays, Columns2, Download, Expand, ExternalLink, FileImage, FileText, Grid3x3, List, Map as MapIcon, MapPin, PackageOpen, Plane, RotateCw, Settings2, TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { ApiError, downloadFile } from '@/api/client';
 import { EMPTY_MEDIA_FILTER, mediaLinkTo, useMediaExportJob, useMediaFacets, useMediaItems, useMediaThumb, useStartMediaExport, type MediaFilter, type MediaItem, type MediaSite } from '@/api/media';
 import { DateInput } from '@/components/DateInput';
@@ -73,7 +73,7 @@ function Card({ it, ar, pick, onOpen }: { it: MediaItem; ar: boolean; pick: Pick
         </p>
         <div className="flex items-center gap-1 pt-1">
           <Tip text={t('media.view')}><Button className="px-2 py-1" aria-label={t('media.view')} data-testid="media-viewer-open" onClick={() => onOpen(it)}><Expand size={14} aria-hidden /></Button></Tip>
-          {to && <Tip text={t('media.open_record')}><Link to={to} className="btn px-2 py-1" aria-label={t('media.open_record')} data-testid="media-open"><ExternalLink size={14} aria-hidden /></Link></Tip>}
+          {to && <Tip text={t('media.open_record')}><Button to={to} className="px-2 py-1" aria-label={t('media.open_record')} data-testid="media-open"><ExternalLink size={14} aria-hidden /></Button></Tip>}
           <Tip text={t('media.download')}><Button className="px-2 py-1" aria-label={t('media.download')} data-testid="media-download" onClick={dl}><Download size={14} aria-hidden /></Button></Tip>
         </div>
       </div>
@@ -102,7 +102,7 @@ function Row({ it, ar, pick, onOpen }: { it: MediaItem; ar: boolean; pick: Pick;
       <span className="flex w-32 flex-wrap gap-1">{it.state !== 'current' && <StatusChip tone="lock" data-testid="media-state">{t(`media.state_${it.state}`)}</StatusChip>}<GeoChips it={it} /></span>
       <span className="flex items-center gap-1">
         <Tip text={t('media.view')}><Button className="px-2 py-1" aria-label={t('media.view')} data-testid="media-viewer-open" onClick={() => onOpen(it)}><Expand size={14} aria-hidden /></Button></Tip>
-        {to && <Tip text={t('media.open_record')}><Link to={to} className="btn px-2 py-1" aria-label={t('media.open_record')} data-testid="media-open"><ExternalLink size={14} aria-hidden /></Link></Tip>}
+        {to && <Tip text={t('media.open_record')}><Button to={to} className="px-2 py-1" aria-label={t('media.open_record')} data-testid="media-open"><ExternalLink size={14} aria-hidden /></Button></Tip>}
         <Tip text={t('media.download')}><Button className="px-2 py-1" aria-label={t('media.download')} data-testid="media-download" onClick={dl}><Download size={14} aria-hidden /></Button></Tip>
       </span>
     </li>
@@ -210,7 +210,7 @@ export function LibraryMedia() {
     </label>);
   return (
     <div data-testid="page-library-media">
-      <PageHeader title={t('media.title')} subtitle={t('media.sub')} context={<Tip text={t('media.settings_link')}><Link className="btn ms-auto px-2 py-1" to="/admin/settings/documents/media" aria-label={t('media.settings_link')} data-testid="media-settings-link"><Settings2 size={15} aria-hidden /></Link></Tip>} />
+      <PageHeader title={t('media.title')} subtitle={t('media.sub')} context={<Tip text={t('media.settings_link')}><Button className="ms-auto px-2 py-1" to="/admin/settings/documents/media" aria-label={t('media.settings_link')} data-testid="media-settings-link"><Settings2 size={15} aria-hidden /></Button></Tip>} />
       <LibraryTabs />
       <TableToolbar testid="media-toolbar" kind="list"
         views={<SavedViews screen="library-media" value={f} empty={EMPTY_MEDIA_FILTER} onApply={(v) => { const x = v as Partial<MediaFilter>; set(Object.fromEntries(KEYS.map((k) => [k, String(x[k] ?? '')])) as Partial<MediaFilter>); }} />}

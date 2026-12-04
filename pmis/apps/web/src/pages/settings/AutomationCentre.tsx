@@ -86,7 +86,7 @@ export function AutomationCentre() {
       <div className="card space-y-3 p-4">
         <div className="flex items-center justify-between gap-2">
           <h3 className="font-semibold">{t('automation.active')}</h3>
-          <Link className="btn" to="/admin/settings/alerts/rules" data-testid="au-manage">{t('automation.manage')}</Link>
+          <Button to="/admin/settings/alerts/rules" data-testid="au-manage">{t('automation.manage')}</Button>
         </div>
         {list.length === 0 && <p className="text-sm text-mute" data-testid="au-empty">{t('automation.empty')}</p>}
         <ul className="grid gap-3 md:grid-cols-2">
