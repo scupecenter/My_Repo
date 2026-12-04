@@ -96,7 +96,7 @@ export class ReassignmentService {
     }
     const user = this.uuidParam(q, 'user_id');
     const regionRaw = oneParam(q, 'region_id');
-    if (regionRaw !== undefined && !/^[1-7]$/.test(regionRaw)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'region_id is 1 to 7.' }]);
+    if (regionRaw !== undefined && !/^([1-9]|[1-9][0-9])$/.test(regionRaw)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'region_id is 1 to 99.' }]);
     const cursor = decodeCursor(oneParam(q, 'cursor'), 2);
     if (cursor && (!/^[0-2]$/.test(cursor[0] as string) || !uuidSchema.safeParse(cursor[1]).success)) throw problems.badRequest('The cursor is not valid.');
 
