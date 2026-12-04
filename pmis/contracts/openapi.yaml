@@ -31835,7 +31835,7 @@ components:
         at: { type: string, format: date-time }
     UiFinanceHub:
       type: object
-      description: '0.15.361. The Finance hub: which widgets of the page show, after how many days a disbursed, unsettled advance warns, and the two aging bounds of the open-invoice buckets.'
+      description: '0.15.361. The Finance hub: which widgets of the page show, after how many days a disbursed, unsettled advance warns, and the day bounds (2 to 6, ascending) of the open-invoice aging bands.'
       additionalProperties: false
       required: [widgets, settle_warn_days, aging_days]
       properties:
@@ -31851,7 +31851,7 @@ components:
             outstanding: { type: boolean }
             controls: { type: boolean, description: '0.15.1065 (GR-7): the finance controls card.' }
         settle_warn_days: { type: integer, minimum: 1, maximum: 365 }
-        aging_days: { type: array, minItems: 2, maxItems: 2, items: { type: integer, minimum: 1, maximum: 365 } }
+        aging_days: { type: array, minItems: 2, maxItems: 6, items: { type: integer, minimum: 1, maximum: 365 } }
         match_tolerance_pct: { type: number, minimum: 0, maximum: 100, description: '0.15.1065 (GR-7): the tolerance of the 3-way match, in percent.' }
         block_payment: { type: boolean, description: '0.15.1065 (GR-7): default false, the match only warns. When true, saving an invoice as Paid is refused (422 `payment_blocked`) while the 3-way match flags its order.' }
     FinanceControls:
@@ -31926,7 +31926,6 @@ components:
                     oldest_days: { type: [integer, 'null'] }
                     open_balance: { type: [number, 'null'] }
         settle_warn_days: { type: integer, minimum: 1, maximum: 365 }
-        aging_days: { type: array, minItems: 2, maxItems: 2, items: { type: integer, minimum: 1, maximum: 365 } }
     FinanceHubOutstandingRow:
       type: object
       required: [custodian_user_id, custodian_name, site_id, site_code, site_name, site_name_ar, open_count, open_amount]
@@ -31966,12 +31965,14 @@ components:
             open_count: { type: integer, minimum: 0, description: 'Latest invoices whose state is not Paid or Cancelled.' }
             by_state: { type: object, additionalProperties: { type: integer, minimum: 0 }, description: 'Open invoices per state (Received, UnderReview, Approved, Disputed); a state with none is listed with 0.' }
             aging:
-              type: object
-              required: [first, second, third]
-              properties:
-                first: { type: integer, minimum: 0, description: 'Received up to aging_days[0] days ago.' }
-                second: { type: integer, minimum: 0, description: 'Received aging_days[0]+1 to aging_days[1] days ago.' }
-                third: { type: integer, minimum: 0, description: 'Received more than aging_days[1] days ago.' }
+              type: array
+              description: 'One entry per band of finance_hub.aging_days, oldest last: upto is the band bound in days (null for the last, open band).'
+              items:
+                type: object
+                required: [upto, count]
+                properties:
+                  upto: { type: [integer, 'null'], minimum: 1 }
+                  count: { type: integer, minimum: 0 }
             overdue_count: { type: integer, minimum: 0, description: 'Due date past, not Paid or Cancelled.' }
     DataHubSummary:
       type: object
@@ -33616,6 +33617,15 @@ components:
       description: '0.12.11 (Q114). An approved, active Procurement order of a Dismantle part.'
       required: [entity_id, record_id, scope]
       properties:
+        entity_id: { type: string, format: uuid, description: 'The value of the Dismantle field `procurement_order_id`.' }
+        record_id: { type: string, format: uuid }
+        scope: { type: string, enum: [CW Dismantle, TE Dismantle] }
+        delivery: { type: string }
+        pr_no: { type: string }
+        po_wo_no: { type: string }
+        po_wo_date: { type: string, format: date }
+        order_status: { type: string }
+        external_party: { $ref: '#/components/schemas/ExternalPartyRef' }
     TrainingAssignment:
       description: '0.15.2001. The setting training.assignment (G-8).'
       allOf:
@@ -33640,15 +33650,6 @@ components:
         warn: { type: boolean, description: 'Show a warning first when the person has no valid training for a required type.' }
         block: { type: boolean, description: 'Refuse the hand-over instead. OFF by default.' }
         required_types: { type: array, maxItems: 20, items: { type: string }, description: 'TrainingType list codes (default Induction).' }
-        entity_id: { type: string, format: uuid, description: 'The value of the Dismantle field `procurement_order_id`.' }
-        record_id: { type: string, format: uuid }
-        scope: { type: string, enum: [CW Dismantle, TE Dismantle] }
-        delivery: { type: string }
-        pr_no: { type: string }
-        po_wo_no: { type: string }
-        po_wo_date: { type: string, format: date }
-        order_status: { type: string }
-        external_party: { $ref: '#/components/schemas/ExternalPartyRef' }
     WarehouseOrderOption:
       type: object
       description: '0.15.91. An approved, active Procurement order a warehouse receipt may name.'
