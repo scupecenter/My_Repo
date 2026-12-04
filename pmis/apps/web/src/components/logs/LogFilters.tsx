@@ -6,7 +6,6 @@ import { PeoplePicker } from '@/components/PeoplePicker';
 import { SitePicker } from '@/components/RegisterFields';
 import { ActiveChips, type Chip } from '@/components/TableKit';
 import { DateInput } from '@/components/DateInput';
-import { Select } from '@/components/Select';
 
 export const ENTITY_TYPES = ['task', 'register_record', 'site', 'user', 'role', 'setting', 'template', 'document'];
 export const ACTIONS = ['task.submit', 'task.approve', 'task.reject', 'task.update', 'record.update', 'record.approve', 'user.session_revoked', 'settings.update', 'document.download', 'export.create', 'audit_log.read'];
@@ -48,15 +47,15 @@ export function LogFilters({ kind, f, set }: { kind: 'audit' | 'field'; f: LogFi
         </div>
         <L k="logs.f_from"><DateInput className="input" data-testid="f-from" value={f.from} onChange={(e) => up({ from: e.target.value })} /></L>
         <L k="logs.f_to"><DateInput className="input" data-testid="f-to" value={f.to} onChange={(e) => up({ to: e.target.value })} /></L>
-        <L k="logs.f_via"><Select className="input" data-testid="f-via" value={f.via} onChange={(e) => up({ via: e.target.value })}><option value="">{t('common.all')}</option>{VIAS.map((v) => <option key={v} value={v}>{t(`logs.via_${v}`)}</option>)}</Select></L>
+        <L k="logs.f_via"><select className="input" data-testid="f-via" value={f.via} onChange={(e) => up({ via: e.target.value })}><option value="">{t('common.all')}</option>{VIAS.map((v) => <option key={v} value={v}>{t(`logs.via_${v}`)}</option>)}</select></L>
         <button type="button" className="btn" data-testid="f-more" aria-expanded={open} onClick={() => setOpen(!open)}>{t(open ? 'logs.f_less' : 'logs.f_more')}</button>
       </div>
       {open && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="f-advanced">
           <L k="logs.f_who"><PeoplePicker id="f-who" single value={f.actor ? [f.actor] : []} onChange={(v) => up({ actor: v[0] ?? null })} /></L>
           <L k="logs.f_site"><SitePicker value={f.site} onChange={(s) => up({ site: s ? { id: s.id, code: s.code } : null })} /></L>
-          <L k="logs.f_region"><Select className="input" data-testid="f-region" value={f.region} onChange={(e) => up({ region: e.target.value })}><option value="">{t('common.all')}</option>{regions.map((r) => <option key={r.id} value={r.id}>{regionName(r)}</option>)}</Select></L>
-          <L k="logs.f_entity"><Select className="input" data-testid="f-entity" value={f.entity_type} onChange={(e) => up({ entity_type: e.target.value })}><option value="">{t('common.all')}</option>{ENTITY_TYPES.map((x) => <option key={x} value={x}>{x}</option>)}</Select></L>
+          <L k="logs.f_region"><select className="input" data-testid="f-region" value={f.region} onChange={(e) => up({ region: e.target.value })}><option value="">{t('common.all')}</option>{regions.map((r) => <option key={r.id} value={r.id}>{regionName(r)}</option>)}</select></L>
+          <L k="logs.f_entity"><select className="input" data-testid="f-entity" value={f.entity_type} onChange={(e) => up({ entity_type: e.target.value })}><option value="">{t('common.all')}</option>{ENTITY_TYPES.map((x) => <option key={x} value={x}>{x}</option>)}</select></L>
           <L k="logs.f_entity_id"><input className="input mono" dir="ltr" data-testid="f-entity-id" value={f.entity_id} onChange={(e) => up({ entity_id: e.target.value })} /></L>
           {kind === 'audit' && <L k="logs.f_action"><input className="input" dir="ltr" list="log-actions" data-testid="f-action" value={f.action} onChange={(e) => up({ action: e.target.value })} /><datalist id="log-actions">{ACTIONS.map((a) => <option key={a} value={a} />)}</datalist></L>}
           <L k="logs.f_ip"><input className="input mono" dir="ltr" data-testid="f-ip" placeholder="10.20.1." value={f.ip} onChange={(e) => up({ ip: e.target.value })} /></L>
