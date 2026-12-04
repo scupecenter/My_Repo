@@ -322,7 +322,7 @@ function ShellFrame() {
         <RouteAnnouncer />
         <AutoHints />
         <PageTitle />
-        <main id="main-content" tabIndex={-1} data-testid="main-content" className={`p-6 outline-none ${barOn ? 'pb-24 md:pb-6' : ''}`}><Outlet context={{ items: sideItems }} /></main>
+        <main id="main-content" tabIndex={-1} data-testid="main-content" className={`p-3 outline-none md:p-6 ${barOn ? 'pb-24 md:pb-6' : ''}`}><Outlet context={{ items: sideItems }} /></main>
       </div>
       <NavGadgets />
       {ff?.pull_refresh && <PullToRefresh />}
