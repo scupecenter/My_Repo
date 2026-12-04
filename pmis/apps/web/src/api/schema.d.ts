@@ -4779,7 +4779,7 @@ export interface paths {
         };
         /**
          * Health for an external monitor (no session; words only)
-         * @description For a monitor outside GSDN Workspace (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.
+         * @description For a monitor outside GSDN Workspace (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours, the document store not writable, or the database behind the code's migration level); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.
          */
         get: operations["getHealth"];
         put?: never;
@@ -6569,10 +6569,30 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The datasets of the BI feed (0.15.1702)
-         * @description 0.15.1702. The Report Center datasets the caller may read as paged JSON, with the row cap. Needs the BI feed switched on and the caller named as an owner (migration 1701); otherwise 409 or 403. A personal API token with the scope reports:bi_read reaches only /bi. One audit row per call.
+         * The datasets of the BI feed (0.15.1705)
+         * @description 0.15.1705. The Report Center datasets the caller may read as paged JSON, with the row cap and the caller's daily budget standing (migration 1821). Needs the BI feed switched on and the caller named as an owner (migration 1701); otherwise 409 or 403. A personal API token with the scope reports:bi_read reaches only /bi. One audit row per call.
          */
         get: operations["getBiDatasets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bi/dictionary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The metric dictionary of the BI feed (0.15.1707)
+         * @description 0.15.1707. One entry per dataset the caller may read: its curated metrics (code, EN/AR description, unit; [] until the dictionary grows one) and whether it has a __deletes companion (docs/spec/bi-feed-sync.md). Same gate, token scope and per-read audit as the feed. Docs: docs/spec/bi-metric-dictionary.md
+         */
+        get: operations["getBiDictionary"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6670,7 +6690,7 @@ export interface paths {
         };
         /**
          * The count of a BI OData entity set after $filter (0.15.1703)
-         * @description 0.15.1703. Plain text. Only $filter and the feed's own parameters (region_id, from, to) apply; any other query option is refused 400. One audit row per call.
+         * @description 0.15.1704. Plain text. Only $filter and the feed's own parameters (region_id, from, to, since) apply; any other query option is refused 400. One audit row per call.
          */
         get: operations["getBiODataCount"];
         put?: never;
@@ -6690,7 +6710,7 @@ export interface paths {
         };
         /**
          * The BI feed setting (0.15.1702)
-         * @description 0.15.1702. System Admin only. Off by default. Returns the switch, the row cap, the owner accounts and the version (ETag).
+         * @description 0.15.1705. System Admin only. Off by default. Returns the switch, the row cap, the daily call budget (0 = no budget), the owner accounts and the version (ETag).
          */
         get: operations["getBiFeedSetting"];
         /**
@@ -9351,6 +9371,81 @@ export interface paths {
          *     `invalid_transition`. Audited `dashboard_finance_readers_update` with `{enabled, role_codes}` before and after.
          */
         put: operations["setDashboardFinanceReaders"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The hour of the nightly jobs (0.15.2772)
+         * @description 0.15.2772. The setting `jobs.hours`: `daily`, `storage_purge`, `malware_rescan` and `integrity`, each a whole hour 0 to 23 in the organisation time zone (defaults 2, 3, 4, 3, repeated in `defaults`).
+         *     `run_now` lists the jobs `POST /settings/schedules/run-now` accepts. `enabled` is false when the server runs without its job timers (JOBS_ENABLED off). `version` is 0 until the first save and moves on every
+         *     save (the ETag). Reads need `admin.settings` view. Intervals stay in the code and the on/off switches stay in the job registry.
+         */
+        get: operations["getSchedules"];
+        /**
+         * Save the hour of the nightly jobs (reason, If-Match, audited)
+         * @description 0.15.2772. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). All four hours are sent. Field errors (422 `validation_failed`, code `invalid` or
+         *     `unknown_key`) name the path. One audit row `job_hours_update` with before and after values and the reason. Each timer is set again at once.
+         */
+        put: operations["setSchedules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/schedules/run-now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run a scheduled job now (reason, audited)
+         * @description 0.15.2772. System Admin, or a delegation of `admin.settings` edit for all regions. Writes one audit row `job_run_now` with the reason, then starts the job and answers at once (202). The run is a row of
+         *     Logs > Job runs like any other. `code` is one of `daily`, `notification_policy`, `storage_purge`, `malware_rescan`, `integrity`. A job already running is not started twice.
+         */
+        post: operations["runScheduleNow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/file-limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The files and exports limits (0.15.2771)
+         * @description 0.15.2771. The setting `files.limits`: `company_file_max_mb` (1 to 200, default 25), `media_export_max_items` (10 to 5000, default 1000), `presence_minutes` (1 to 60, default 5) and
+         *     `finance_scan_max_rows` (50 to 5000, default 200). `ranges` repeats the default and range of each key. `environment` lists the import limits the server reads from its environment
+         *     (numbers only, read-only: a change needs the installer and a restart). `version` is 0 until the first save and moves on every save (the ETag). Reads need `admin.settings` view.
+         */
+        get: operations["getFileLimits"];
+        /**
+         * Save the files and exports limits (reason, If-Match, audited)
+         * @description 0.15.2771. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). All four numbers are sent. Field errors (422 `validation_failed`,
+         *     code `invalid` or `unknown_key`) name the path. One audit row `file_limits_update` with before and after values and the reason. A saved value applies within 30 seconds.
+         */
+        put: operations["setFileLimits"];
         post?: never;
         delete?: never;
         options?: never;
@@ -12676,6 +12771,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/import-header-aliases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The column names a register import also accepts (DI-15) */
+        get: operations["listImportHeaderAliases"];
+        /**
+         * Create or change one written column name (reason, audited)
+         * @description Same right as the other import aliases (System Admin or a delegate of `edit` on `templates` for all regions). The name is added after the file's own names for that register column; it never changes what a file already read and never grants a right. Switched off, never deleted.
+         */
+        put: operations["saveImportHeaderAlias"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/import-intake": {
         parameters: {
             query?: never;
@@ -14711,6 +14827,26 @@ export interface paths {
          * @description 0.15.482 (migration 0623). Needs `view` on `sites`, limited to the caller's regions. Per stage the finished stages (count, average, 85th percentile, worst), the open ones (count, average age) and the rank by the average of the finished ones, plus the 25 slowest site and stage pairs.
          */
         get: operations["getStageTimesReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/site-compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Two sites side by side (0.15.1494)
+         * @description 0.15.1494 (migration 1494). Needs `view` on `sites`; a site outside the caller's regions answers 404 for the pair. The same site twice is 422. Per site the identity, the task counts and the worst delay, and the stages of `getSiteStageTimes` merged by code with the days of each side and the difference (b minus a). Nothing is written.
+         */
+        get: operations["getSiteCompare"];
         put?: never;
         post?: never;
         delete?: never;
@@ -21973,6 +22109,23 @@ export interface components {
             note?: string | null;
             reason: string;
         };
+        ImportHeaderAlias: {
+            register: string;
+            template_header: string;
+            alias: string;
+            label: string;
+            is_active: boolean;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        ImportHeaderAliasInput: {
+            register: string;
+            template_header: string;
+            alias: string;
+            /** @default true */
+            is_active: boolean;
+            reason: string;
+        };
         ImportDecisionRequest: {
             /**
              * @description The action of the caller on the batch: `approve` (L2), `review` (a legacy middle level), `reject` (return with a note), `discard` (a batch that was not sent) or `admin_approve` (0087: System Admin, approves every open row as it is, flags the rows `admin_override` and the incomplete ones `incomplete`; `scope` must be `all`, `note` is the reason).
@@ -22402,6 +22555,16 @@ export interface components {
             updated_by?: components["schemas"]["UserRef"] | null;
         };
         FinanceBudgetReportLine: {
+            /** @description 0.15.594. Site lines only: the approved share of the milestone-counting tasks of the site (the site map rule); null for a contractor line or a site without such tasks. */
+            progress_pct: number | null;
+            /** @description 0.15.594. Earned value = planned x progress. null when progress is null. */
+            ev: number | null;
+            /** @description 0.15.594. Cost performance index = earned value / actual cost; null while nothing is spent or progress is unknown. */
+            cpi: number | null;
+            /** @description 0.15.594. Estimate at completion = planned / CPI; null when CPI is null or zero. */
+            eac: number | null;
+            /** @description 0.15.594. Variance at completion = planned minus EAC. */
+            vac: number | null;
             /** @enum {string} */
             scope: "site" | "party";
             /** Format: uuid */
@@ -22444,6 +22607,8 @@ export interface components {
         BiFeedSetting: {
             enabled: boolean;
             row_cap: number;
+            /** @description Daily call budget per owner over the UTC day; 0 = no budget (migration 1821). */
+            daily_calls: number;
             owner_ids: string[];
             owners: {
                 [key: string]: unknown;
@@ -22774,7 +22939,7 @@ export interface components {
             /** Format: date-time */
             at: string;
         };
-        /** @description 0.15.361. The Finance hub: which widgets of the page show, after how many days a disbursed, unsettled advance warns, and the two aging bounds of the open-invoice buckets. */
+        /** @description 0.15.361. The Finance hub: which widgets of the page show, after how many days a disbursed, unsettled advance warns, and the day bounds (2 to 6, ascending) of the open-invoice aging bands. */
         UiFinanceHub: {
             widgets: {
                 advances: boolean;
@@ -22835,7 +23000,6 @@ export interface components {
                 }[];
             };
             settle_warn_days?: number;
-            aging_days?: number[];
         };
         FinanceHubOutstandingRow: {
             /**
@@ -22879,14 +23043,11 @@ export interface components {
                 by_state: {
                     [key: string]: number;
                 };
+                /** @description One entry per band of finance_hub.aging_days, oldest last: upto is the band bound in days (null for the last, open band). */
                 aging: {
-                    /** @description Received up to aging_days[0] days ago. */
-                    first: number;
-                    /** @description Received aging_days[0]+1 to aging_days[1] days ago. */
-                    second: number;
-                    /** @description Received more than aging_days[1] days ago. */
-                    third: number;
-                };
+                    upto: number | null;
+                    count: number;
+                }[];
                 /** @description Due date past, not Paid or Cancelled. */
                 overdue_count: number;
             } | null;
@@ -25956,6 +26117,51 @@ export interface components {
             user_id: string;
             minutes?: number;
         };
+        SchedulesInput: {
+            daily: number;
+            storage_purge: number;
+            malware_rescan: number;
+            integrity: number;
+        };
+        Schedules: components["schemas"]["SchedulesInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: components["schemas"]["UserRef"] | null;
+            defaults: components["schemas"]["SchedulesInput"];
+            run_now: string[];
+            enabled: boolean;
+        };
+        FileLimitsInput: {
+            company_file_max_mb: number;
+            media_export_max_items: number;
+            presence_minutes: number;
+            finance_scan_max_rows: number;
+        };
+        FileLimitRange: {
+            default: number;
+            min: number;
+            max: number;
+        };
+        FileLimitEnvironment: {
+            key: string;
+            value: number;
+            /** @enum {string} */
+            source: "env" | "default";
+        };
+        FileLimits: components["schemas"]["FileLimitsInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: components["schemas"]["UserRef"] | null;
+            ranges: {
+                company_file_max_mb: components["schemas"]["FileLimitRange"];
+                media_export_max_items: components["schemas"]["FileLimitRange"];
+                presence_minutes: components["schemas"]["FileLimitRange"];
+                finance_scan_max_rows: components["schemas"]["FileLimitRange"];
+            };
+            environment: components["schemas"]["FileLimitEnvironment"][];
+        };
         /** @description 0.15.312. One operational limit. */
         OpsLimitItem: {
             /** @enum {string} */
@@ -26673,7 +26879,7 @@ export interface components {
             version: number;
             /** Format: date-time */
             updated_at?: string | null;
-            /** @description The 0.15.860 kinds record_created, record_status_changed, record_approved and record_deleted are register record events. */
+            /** @description The 0.15.860 kinds record_created, record_status_changed, record_approved and record_deleted are register record events; the 0.15.1706 kind bi_dataset_changed is a BI feed event (migration 1841, payload {event, dataset, at, link}). */
             event_kinds: string[];
             /** @description 0.15.860. Active register keys a destination may be limited to. */
             register_keys: string[];
@@ -28748,6 +28954,21 @@ export interface components {
             checks: {
                 /** @enum {string} */
                 database: "ok" | "down";
+                /**
+                 * @description The migration level the installer recorded in the database against the newest migration shipped with the code. `unmanaged`: no level recorded (a development database).
+                 * @enum {string}
+                 */
+                migrations: "ok" | "behind" | "unmanaged" | "unknown";
+                /**
+                 * @description The document store is writable (local disk) or the bucket answers (S3).
+                 * @enum {string}
+                 */
+                storage: "ok" | "failing" | "unknown";
+                /**
+                 * @description A Chromium binary for the PDF engine was found. `missing` is not a fault: the engine is optional.
+                 * @enum {string}
+                 */
+                pdf: "ok" | "missing" | "unknown";
                 /** @enum {string} */
                 mail: "ok" | "disabled" | "unverified" | "failing" | "unknown";
                 /** @enum {string} */
@@ -29621,6 +29842,45 @@ export interface components {
                 rank?: number | null;
             }[];
         };
+        SiteCompareSide: {
+            /** Format: uuid */
+            id: string;
+            site_code: string;
+            name?: string | null;
+            name_ar?: string | null;
+            region_id: number;
+            status: string;
+            current_milestone?: string | null;
+            delivery_scenario?: string | null;
+            project_phase?: string | null;
+            tasks: {
+                applicable: number;
+                approved: number;
+                open: number;
+                overdue: number;
+                worst_delay_days: number;
+            };
+        };
+        SiteCompare: {
+            /** Format: date */
+            as_of: string;
+            a: components["schemas"]["SiteCompareSide"];
+            b: components["schemas"]["SiteCompareSide"];
+            stages: {
+                code: string;
+                seq: number;
+                name_en: string;
+                name_ar?: string | null;
+                a_state?: string | null;
+                a_days?: number | null;
+                a_finished?: string | null;
+                b_state?: string | null;
+                b_days?: number | null;
+                b_finished?: string | null;
+                /** @description b minus a; set when both sides have days. */
+                diff_days?: number | null;
+            }[];
+        };
         StageTimesReport: {
             /** Format: date */
             as_of: string;
@@ -29715,11 +29975,8 @@ export interface components {
             scope: "region" | "team";
             /** @description Required for a region update; optional for a team update (omitted = all regions). */
             region_id?: number;
-            /**
-             * @description Required for a team update.
-             * @enum {string}
-             */
-            team?: "cw" | "te";
+            /** @description Required for a team update: a code of the StatusUpdateTeam list (Settings > Registers > Lists). */
+            team?: string;
             health: components["schemas"]["StatusHealth"];
             summary: string;
         };
@@ -42909,11 +43166,52 @@ export interface operations {
                 content: {
                     "application/json": {
                         row_cap: number;
+                        /** @description The daily call budget per owner over the UTC day; 0 = no budget. */
+                        daily_budget: number;
+                        /** @description The reads already counted against the budget today (UTC). */
+                        daily_used: number;
                         datasets: {
                             key: string;
                             group: string;
                             title_en: string;
                             title_ar: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getBiDictionary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The dictionary. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        entries: {
+                            key: string;
+                            group: string;
+                            title_en: string;
+                            title_ar: string;
+                            /** @description Whether a <key>__deletes companion dataset exists. */
+                            deletes: boolean;
+                            metrics: {
+                                code: string;
+                                description_en: string;
+                                description_ar: string;
+                                unit?: string;
+                            }[];
                         }[];
                     };
                 };
@@ -42930,6 +43228,8 @@ export interface operations {
                 region_id?: number;
                 from?: string;
                 to?: string;
+                /** @description 0.15.1704. Incremental watermark: an ISO 8601 datetime with a zone (e.g. 2026-01-31T00:00:00Z); the read returns rows changed since it. Pass back the watermark of the previous read. Docs: docs/spec/bi-feed-sync.md */
+                since?: string;
             };
             header?: never;
             path: {
@@ -42948,6 +43248,11 @@ export interface operations {
                     "application/json": {
                         dataset: string;
                         as_of: string;
+                        /**
+                         * Format: date-time
+                         * @description The incremental-read watermark of this run (same value as as_of); pass it back as the since parameter of the next read.
+                         */
+                        watermark: string;
                         page: number;
                         page_size: number;
                         row_cap: number;
@@ -43036,6 +43341,8 @@ export interface operations {
                 region_id?: number;
                 from?: string;
                 to?: string;
+                /** @description 0.15.1704. Custom parameter (not a $-system option): incremental watermark, ISO 8601 datetime with a zone; the entity set answers the annotation @gsdn.watermark and keeps since across @odata.nextLink. Docs: docs/spec/bi-feed-sync.md */
+                since?: string;
             };
             header?: never;
             path: {
@@ -43055,6 +43362,11 @@ export interface operations {
                         "@odata.context": string;
                         "@odata.count"?: number;
                         "@odata.nextLink"?: string;
+                        /**
+                         * Format: date-time
+                         * @description The incremental-read watermark of this run; pass it back as the since parameter.
+                         */
+                        "@gsdn.watermark"?: string;
                         value: {
                             [key: string]: unknown;
                         }[];
@@ -43074,6 +43386,8 @@ export interface operations {
                 region_id?: number;
                 from?: string;
                 to?: string;
+                /** @description 0.15.1704. Custom parameter (not a $-system option): incremental watermark, ISO 8601 datetime with a zone; the entity set answers the annotation @gsdn.watermark and keeps since across @odata.nextLink. Docs: docs/spec/bi-feed-sync.md */
+                since?: string;
             };
             header?: never;
             path: {
@@ -43134,6 +43448,8 @@ export interface operations {
                 "application/json": {
                     enabled: boolean;
                     row_cap: number;
+                    /** @description 0.15.1705. Daily call budget per owner over the UTC day; 0 = no budget. */
+                    daily_calls: number;
                     owner_ids: string[];
                     reason: string;
                 };
@@ -47872,6 +48188,151 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getSchedules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Schedules"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setSchedules: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SchedulesInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Schedules"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    runScheduleNow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & {
+                    /** @enum {string} */
+                    code: "daily" | "notification_policy" | "storage_purge" | "malware_rescan" | "integrity";
+                };
+            };
+        };
+        responses: {
+            /** @description Started. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        job: string;
+                        started: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getFileLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileLimits"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setFileLimits: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["FileLimitsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileLimits"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
@@ -53666,6 +54127,60 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    listImportHeaderAliases: {
+        parameters: {
+            query?: {
+                register?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Written column names. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ImportHeaderAlias"][];
+                        can_edit: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveImportHeaderAlias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportHeaderAliasInput"];
+            };
+        };
+        responses: {
+            /** @description The written column name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportHeaderAlias"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getImportIntake: {
         parameters: {
             query?: {
@@ -57615,6 +58130,33 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getSiteCompare: {
+        parameters: {
+            query: {
+                a: string;
+                b: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The comparison. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteCompare"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getWorkload: {
         parameters: {
             query?: {
@@ -57646,7 +58188,7 @@ export interface operations {
             query?: {
                 scope?: "region" | "team";
                 region_id?: number;
-                team?: "cw" | "te";
+                team?: string;
                 week_start?: string;
                 limit?: components["parameters"]["Limit"];
                 /** @description Opaque cursor from `page.next_cursor`. */
