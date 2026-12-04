@@ -227,7 +227,7 @@ table th[data-col='rowno'],table td[data-col='rowno']{min-width:0}
 /* The narrow-screen select-all (the table header is hidden there) */
 .reg-selectall { display: none; }
 /* Register list on a narrow screen: each row becomes a card (label above value), no horizontal scroll. Desktop is unchanged. */
-@media (max-width: 767px) {
+@media screen and (max-width: 767px) {
   .reg-head { display: none; }
   .reg-selectall { display: flex; }
   .reg-cards { min-width: 0 !important; }
@@ -238,6 +238,6 @@ table th[data-col='rowno'],table td[data-col='rowno']{min-width:0}
   .reg-cards .reg-card > [data-label]::before { content: attr(data-label); display: block; font-size: 0.7rem; color: var(--mute, #6b7280); }
 }
 /* Sticky bottom bars (register bulk and batch bars) clear the mobile tab bar only when that bar is on */
-@media (max-width: 767px) {
+@media screen and (max-width: 767px) {
   :root[data-tabbar] .bar-above-tabbar { bottom: calc(4rem + env(safe-area-inset-bottom)); }
 }
