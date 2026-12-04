@@ -2054,6 +2054,7 @@
     "sensitive_note": "Changing a security or system row, or the rate cap, needs step-up and a System Admin acting without delegation."
   },
   "ret": {
+    "audit_fixed": "{{years}} years",
     "title": "Log retention",
     "system": "System log (days)",
     "security": "Security log (days)",
