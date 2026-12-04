@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useContractorCompanies } from '@/api/registers';
@@ -32,6 +33,28 @@ export function CompaniesOnboarding() {
     onSuccess: (r) => { toast(t('companyOnb.bulk_done', { changed: r.changed, unchanged: r.unchanged })); setPicked([]); },
     onError: (e) => toast(registerErrorMessage(t, e), 'err'),
   });
+  const coCols: StdCol<(typeof rows)[number]>[] = [
+    { id: 'pick', label: '', w: 50, pinned: true, card: 'line', action: true, text: () => '', cell: (c) => (
+<>
+<input type="checkbox" aria-label={c.name} data-testid={`company-pick-${c.id}`} checked={picked.includes(c.id)} onChange={() => toggle(c.id)} />
+</>) },
+    { id: 'company', label: t('companyDocs.company'), w: 240, card: 'title', text: (c) => c.name, cell: (c) => (
+<>
+<Link className="text-link hover:underline" to={`/companies/${c.id}`}>{c.name}</Link>
+</>) },
+    { id: 'type', label: t('companyOnb.type'), w: 140, card: 'line', text: (c) => c.type ?? '', cell: (c) => (
+<>
+{c.type}
+</>) },
+    { id: 'docs', label: t('companyOnb.docs'), w: 220, card: 'status', text: (c) => docs.get(c.id)?.status ?? '', cell: (c) => { const d = docs.get(c.id); return (
+<>
+{d && d.status !== 'ok' ? <span className="rounded-full bg-lateBg px-2 py-0.5 text-xs font-semibold text-lateInk">{t(`companyDocs.chip_${d.status}`, { count: d.status === 'expired' ? d.expired : d.status === 'missing' ? d.missing : d.expiring })}</span> : <span className="text-mute">—</span>}
+</>); } },
+    { id: 'onb', label: t('companyOnb.title'), w: 220, card: 'line', text: (c) => progress.get(c.id)?.status ?? '', cell: (c) => { const p = progress.get(c.id); return (
+<>
+{p && p.status !== 'none' ? <span data-testid={`company-onb-progress-${c.id}`} className={`rounded-full px-2 py-0.5 text-xs font-semibold ${stateChip[p.status]}`}>{t(`companyOnb.progress`, { approved: p.approved, total: p.total })}</span> : <span className="text-mute">—</span>}
+</>); } },
+  ];
   return (
     <section className="space-y-4" data-testid="page-company-onboarding">
       <h2 className="text-lg font-bold">{t('companyOnb.page_title')}</h2>
@@ -51,25 +74,9 @@ export function CompaniesOnboarding() {
         <button type="button" className="btn btn-accent" data-testid="companies-bulk-apply" disabled={!picked.length || !item || bulk.isPending} onClick={apply}>{t('companyOnb.apply')}</button>
       </div>
       <input className="input w-72" aria-label={t('companyOnb.search')} placeholder={t('companyOnb.search')} data-testid="companies-search" value={q} onChange={(e) => setQ(e.target.value)} />
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm" data-testid="companies-table">
-          <thead><tr><th className="w-8" /><th className="text-start">{t('companyDocs.company')}</th><th className="text-start">{t('companyOnb.type')}</th><th className="text-start">{t('companyOnb.docs')}</th><th className="text-start">{t('companyOnb.title')}</th></tr></thead>
-          <tbody>
-            {rows.map((c) => {
-              const p = progress.get(c.id), d = docs.get(c.id);
-              return (
-                <tr key={c.id} data-testid={`company-row-${c.id}`} className="border-t">
-                  <td><input type="checkbox" aria-label={c.name} data-testid={`company-pick-${c.id}`} checked={picked.includes(c.id)} onChange={() => toggle(c.id)} /></td>
-                  <td><Link className="text-link hover:underline" to={`/companies/${c.id}`}>{c.name}</Link></td>
-                  <td className="text-mute">{c.type}</td>
-                  <td>{d && d.status !== 'ok' ? <span className="rounded-full bg-lateBg px-2 py-0.5 text-xs font-semibold text-lateInk">{t(`companyDocs.chip_${d.status}`, { count: d.status === 'expired' ? d.expired : d.status === 'missing' ? d.missing : d.expiring })}</span> : <span className="text-mute">—</span>}</td>
-                  <td>{p && p.status !== 'none' ? <span data-testid={`company-onb-progress-${c.id}`} className={`rounded-full px-2 py-0.5 text-xs font-semibold ${stateChip[p.status]}`}>{t(`companyOnb.progress`, { approved: p.approved, total: p.total })}</span> : <span className="text-mute">—</span>}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        {rows.length === 0 && <p className="p-3 text-mute" data-testid="companies-none">{t('companyOnb.no_companies')}</p>}
+      <div>
+        <StandardTable<(typeof rows)[number]> screen="companies-onboarding" testid="companies-table" cols={coCols} rows={rows} rowId={(c) => String(c.id)} rowTestId={(c) => `company-row-${c.id}`} noun="items" exportName="companies-onboarding" empty={t('companyOnb.no_companies')} />
+
       </div>
       <div className="card p-3"><CompanyTemplatesBar parties={picked} canEdit /></div>
     </section>
