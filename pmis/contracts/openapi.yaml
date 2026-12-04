@@ -23178,7 +23178,7 @@ paths:
       tags: [dashboard]
       operationId: getDashboardPartners
       summary: Partners scorecard (migration 7213)
-      description: 'Per contractor (stream CW) or vendor (stream TE), read from the dashboard milestone facts: sites, prime done and applicable (last milestone of the stream), progress %, on time %, open work, behind baseline, open issues (null without issues.view), and per milestone done, applicable and planned (baseline date passed). A site counts for the party with most tasks on it. Read-only, the same dashboard region, tab and filter path as GET /dashboard. Not built, no source: sub-contractor counts, median full CW and MOS to On-Air, snags at PAC.'
+      description: 'Per contractor (stream CW) or vendor (stream TE), read from the dashboard milestone facts: sites, prime done and applicable (last milestone of the stream), progress %, on time %, open work, behind baseline, open issues (null without issues.view), and per milestone done, applicable and planned (baseline date passed). A site counts for the party with most tasks on it. Read-only, the same dashboard region, tab and filter path as GET /dashboard.'
       parameters:
       - {$ref: '#/components/parameters/DashboardFilterTree'}
       - {$ref: '#/components/parameters/DashboardProjectPhase'}
@@ -23203,7 +23203,7 @@ paths:
                     type: array
                     items:
                       type: object
-                      required: [party_id, name, stream, sites, prime_done, prime_applicable, done, applicable, open_work, behind_baseline, milestones]
+                      required: [party_id, name, stream, sites, prime_done, prime_applicable, sub_done, sub_applicable, done, applicable, open_work, behind_baseline, milestones]
                       properties:
                         party_id: {type: string, format: uuid}
                         name: {type: string}
@@ -23211,6 +23211,11 @@ paths:
                         sites: {type: integer}
                         prime_done: {type: integer}
                         prime_applicable: {type: integer}
+                        sub_done: {type: integer, description: 'Sites that reached the sub milestone (CW Completion for CW, TE Completion for TE).'}
+                        sub_applicable: {type: integer}
+                        median_cw_wd: {type: [number, 'null'], description: 'CW partners: median working days from PR (or PO / WO) to CW PAC (E2E-B).'}
+                        median_mos_onair_wd: {type: [number, 'null'], description: 'TE partners: median working days from TE MOS to On-Air (E2E-D1).'}
+                        snags_pct: {type: [number, 'null'], description: 'Sites with Snags Found = Yes at PAC, of the sites with a PAC date (or with snags if more).'}
                         done: {type: integer}
                         applicable: {type: integer}
                         progress_pct: {type: [number, 'null']}

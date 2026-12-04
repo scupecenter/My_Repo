@@ -206,7 +206,7 @@ The config is at LD L917–L930.
 - **SC-25, Risks matrix:** as OV-16.
 
 ### 4.6 Tab 6, Partners (LD L1152–L1181)
-- **SC-26, Scorecard per contractor (CW) or vendor (TE).** **Built: `GET /dashboard/partners` (migration 7213), card `partners`; not built, no source in the data: sub done/app, median full CW and median MOS to On-Air, snags at PAC.** Columns:
+- **SC-26, Scorecard per contractor (CW) or vendor (TE).** **Built: `GET /dashboard/partners` (migration 7213), card `partners`. Sub = CW Completion (CW) or TE Completion (TE), prime = Site RFI or On-Air (as the legacy dashboard); medians from B1/B2 to B13 and D5 to MS6; snags from the Snags Found field of B13 or D16.** Columns:
   - Sites; sub done/app; prime done/app; Progress % (prime);
   - On time % = (onTime prime + sub) ÷ (onTime + late, prime + sub);
   - Median full CW (E2E-B1/B2/B3) or Median MOS → On-Air (E2E-D1), in wd;

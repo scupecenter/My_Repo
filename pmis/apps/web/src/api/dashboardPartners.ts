@@ -11,6 +11,11 @@ export interface PartnerItem {
   sites: number;
   prime_done: number;
   prime_applicable: number;
+  sub_done: number;
+  sub_applicable: number;
+  median_cw_wd?: number | null;
+  median_mos_onair_wd?: number | null;
+  snags_pct?: number | null;
   done: number;
   applicable: number;
   progress_pct?: number | null;

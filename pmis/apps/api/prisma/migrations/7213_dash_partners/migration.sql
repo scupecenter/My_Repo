@@ -2,10 +2,13 @@
 -- A site's partner is the external party of its tasks (task_instances.external_party_id) whose type maps to cw_contractor (stream CW) or te_vendor (stream TE); a site with
 -- several parties of one type counts for the one with the most tasks on it, so each site is counted once per stream. Read-only, additive: same scope and filters as the
 -- dashboard (the caller's dashboard.view regions). No setting, grant or table.
--- Prime = the milestones of the partner's stream (CW: MS2 to MS4, TE: MS5 to MS8). Done/applicable = site milestones done / not N/A. Progress % = done / applicable.
--- On time % = done on or before the baseline date / done with a baseline date. Open work = sites whose next milestone has its gate open and is not blocked.
+-- Prime and sub milestone (as the legacy dashboard): CW prime = Site RFI (MS4), sub = CW Completion (MS3); TE prime = On-Air (MS6), sub = TE Completion (MS5).
+-- Progress % = prime done / prime applicable. On time % = (on time prime + sub) / (on time + late, prime + sub), on time = done on or before the baseline date.
+-- Median full CW (E2E-B) = median working days from the PR date (B1, outsourced) or else the PO / WO date (B2) to the CW PAC date (B13), for CW partners.
+-- Median MOS to On-Air (E2E-D1) = median working days from the TE MOS date (D5) to On-Air (MS6), for TE partners.
+-- Snags at PAC % = sites with Snags Found = Yes on the CW PAC (B13) or TE PAC (D16) task / max(sites with a PAC date, sites with snags found).
+-- Open work = sites whose next milestone has its gate open and is not blocked.
 -- Behind baseline = sites with an open milestone whose baseline date has passed. Open issues only for a caller with issues.view (null otherwise).
--- Not built (no source in the data): sub-contractor done/applicable, median full CW and median MOS to On-Air, snags at PAC.
 CREATE OR REPLACE FUNCTION dash_partners(p_ref date, p_region integer, p_cluster text, p_scenario text, p_stream text, p_excl boolean, p_view text)
 RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -52,15 +55,39 @@ BEGIN
   ), per AS (
     SELECT p.party_id, min(p.name) AS name, min(p.stream) AS stream, count(DISTINCT p.site_id)::int AS sites,
       count(*)::int AS applicable, count(*) FILTER (WHERE p.state = 'done')::int AS done,
-      count(*) FILTER (WHERE p.state = 'done' AND p.base IS NOT NULL AND p.d <= p.base)::int AS on_time,
-      count(*) FILTER (WHERE p.state = 'done' AND p.base IS NOT NULL AND p.d > p.base)::int AS late,
+      count(*) FILTER (WHERE p.code IN ('MS3', 'MS4', 'MS5', 'MS6') AND p.state = 'done' AND p.base IS NOT NULL AND p.d <= p.base)::int AS on_time,
+      count(*) FILTER (WHERE p.code IN ('MS3', 'MS4', 'MS5', 'MS6') AND p.state = 'done' AND p.base IS NOT NULL AND p.d > p.base)::int AS late,
       count(DISTINCT p.site_id) FILTER (WHERE p.state = 'open' AND p.base IS NOT NULL AND p.base < ref)::int AS behind_baseline,
       CASE WHEN a.issues_ok THEN coalesce((SELECT sum(i.n) FROM iss i WHERE i.site_id IN (SELECT site_id FROM pm q WHERE q.party_id = p.party_id)), 0)::int END AS open_issues
     FROM pm p GROUP BY p.party_id
   ), prime AS (
-    SELECT p.party_id, count(DISTINCT p.site_id) FILTER (WHERE p.seq = (SELECT max(v.seq) FROM vis v WHERE v.stream_code = p.stream))::int AS prime_app,
-           count(DISTINCT p.site_id) FILTER (WHERE p.state = 'done' AND p.seq = (SELECT max(v.seq) FROM vis v WHERE v.stream_code = p.stream))::int AS prime_done
+    SELECT p.party_id,
+      count(DISTINCT p.site_id) FILTER (WHERE p.code = CASE p.stream WHEN 'CW' THEN 'MS4' ELSE 'MS6' END)::int AS prime_app,
+      count(DISTINCT p.site_id) FILTER (WHERE p.state = 'done' AND p.code = CASE p.stream WHEN 'CW' THEN 'MS4' ELSE 'MS6' END)::int AS prime_done,
+      count(DISTINCT p.site_id) FILTER (WHERE p.code = CASE p.stream WHEN 'CW' THEN 'MS3' ELSE 'MS5' END)::int AS sub_app,
+      count(DISTINCT p.site_id) FILTER (WHERE p.state = 'done' AND p.code = CASE p.stream WHEN 'CW' THEN 'MS3' ELSE 'MS5' END)::int AS sub_done
     FROM pm p GROUP BY p.party_id
+  ), tk AS (
+    SELECT t.site_id, td.code AS tcode, t.actual_date AS ad, t.values ->> 'snags_found' AS snags
+    FROM public.task_instances t JOIN public.task_definitions td ON td.id = t.task_def_id
+    WHERE td.code IN ('B1', 'B2', 'B13', 'D5', 'D16') AND t.site_id IN (SELECT site_id FROM own) AND NOT coalesce(t.is_na, false)
+  ), st AS (
+    SELECT o.party_id, o.site_id, o.stream,
+      coalesce((SELECT k.ad FROM tk k WHERE k.site_id = o.site_id AND k.tcode = 'B1' AND k.ad IS NOT NULL LIMIT 1), (SELECT k.ad FROM tk k WHERE k.site_id = o.site_id AND k.tcode = 'B2' AND k.ad IS NOT NULL LIMIT 1)) AS cw_start,
+      (SELECT k.ad FROM tk k WHERE k.site_id = o.site_id AND k.tcode = 'B13' AND k.ad IS NOT NULL AND k.ad <= ref LIMIT 1) AS cw_pac,
+      (SELECT k.ad FROM tk k WHERE k.site_id = o.site_id AND k.tcode = 'D5' AND k.ad IS NOT NULL LIMIT 1) AS te_mos,
+      (SELECT m.d FROM pm m WHERE m.party_id = o.party_id AND m.site_id = o.site_id AND m.code = 'MS6' AND m.state = 'done') AS on_air,
+      (SELECT k.ad FROM tk k WHERE k.site_id = o.site_id AND k.tcode = CASE o.stream WHEN 'CW' THEN 'B13' ELSE 'D16' END AND k.ad IS NOT NULL AND k.ad <= ref LIMIT 1) AS pac,
+      EXISTS (SELECT 1 FROM tk k WHERE k.site_id = o.site_id AND k.tcode = CASE o.stream WHEN 'CW' THEN 'B13' ELSE 'D16' END AND k.snags = 'Yes') AS snag
+    FROM (SELECT DISTINCT party_id, site_id, stream FROM pm) o
+  ), med AS (
+    SELECT s.party_id,
+      percentile_cont(0.5) WITHIN GROUP (ORDER BY (SELECT ce.wd FROM _dcal ce WHERE ce.d = s.cw_pac) - (SELECT cs.wd FROM _dcal cs WHERE cs.d = s.cw_start))
+        FILTER (WHERE s.stream = 'CW' AND s.cw_start IS NOT NULL AND s.cw_pac IS NOT NULL AND s.cw_pac >= s.cw_start) AS med_cw,
+      percentile_cont(0.5) WITHIN GROUP (ORDER BY (SELECT ce.wd FROM _dcal ce WHERE ce.d = s.on_air) - (SELECT cs.wd FROM _dcal cs WHERE cs.d = s.te_mos))
+        FILTER (WHERE s.stream = 'TE' AND s.te_mos IS NOT NULL AND s.on_air IS NOT NULL AND s.on_air >= s.te_mos) AS med_mos,
+      count(*) FILTER (WHERE s.snag)::int AS snag_sites, count(*) FILTER (WHERE s.pac IS NOT NULL)::int AS pac_sites
+    FROM st s GROUP BY s.party_id
   ), work AS (
     SELECT party_id, count(*) FILTER (WHERE gate_open AND NOT blocked)::int AS open_work FROM nxt GROUP BY party_id
   ), mbar AS (
@@ -70,13 +97,16 @@ BEGIN
   )
   SELECT jsonb_build_object('ref_date', ref, 'items', coalesce(jsonb_agg(jsonb_build_object(
       'party_id', x.party_id, 'name', x.name, 'stream', x.stream, 'sites', x.sites, 'prime_done', pr.prime_done, 'prime_applicable', pr.prime_app,
-      'done', x.done, 'applicable', x.applicable, 'progress_pct', CASE WHEN x.applicable > 0 THEN round(100.0 * x.done / x.applicable, 1) END,
+      'sub_done', pr.sub_done, 'sub_applicable', pr.sub_app, 'done', x.done, 'applicable', x.applicable,
+      'progress_pct', CASE WHEN pr.prime_app > 0 THEN round(100.0 * pr.prime_done / pr.prime_app, 1) END,
+      'median_cw_wd', CASE WHEN x.stream = 'CW' THEN round(md.med_cw::numeric, 1) END, 'median_mos_onair_wd', CASE WHEN x.stream = 'TE' THEN round(md.med_mos::numeric, 1) END,
+      'snags_pct', CASE WHEN greatest(md.pac_sites, md.snag_sites) > 0 THEN round(100.0 * md.snag_sites / greatest(md.pac_sites, md.snag_sites), 1) END,
       'on_time_pct', CASE WHEN x.on_time + x.late > 0 THEN round(100.0 * x.on_time / (x.on_time + x.late), 1) END,
       'open_work', coalesce(w.open_work, 0), 'behind_baseline', x.behind_baseline, 'open_issues', x.open_issues,
       'milestones', (SELECT jsonb_agg(jsonb_build_object('code', b.code, 'name', n.name_en, 'name_ar', n.name_ar, 'done', b.done, 'applicable', b.applicable, 'planned', b.planned) ORDER BY b.seq)
                      FROM mbar b LEFT JOIN names n ON n.code = b.code WHERE b.party_id = x.party_id)
     ) ORDER BY x.sites DESC, x.name), '[]'::jsonb))
-  INTO out_ FROM per x JOIN prime pr ON pr.party_id = x.party_id LEFT JOIN work w ON w.party_id = x.party_id;
+  INTO out_ FROM per x JOIN prime pr ON pr.party_id = x.party_id LEFT JOIN med md ON md.party_id = x.party_id LEFT JOIN work w ON w.party_id = x.party_id;
   RETURN out_;
 END $$;
 

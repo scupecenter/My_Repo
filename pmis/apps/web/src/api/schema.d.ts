@@ -14990,7 +14990,7 @@ export interface paths {
         };
         /**
          * Partners scorecard (migration 7213)
-         * @description Per contractor (stream CW) or vendor (stream TE), read from the dashboard milestone facts: sites, prime done and applicable (last milestone of the stream), progress %, on time %, open work, behind baseline, open issues (null without issues.view), and per milestone done, applicable and planned (baseline date passed). A site counts for the party with most tasks on it. Read-only, the same dashboard region, tab and filter path as GET /dashboard. Not built, no source: sub-contractor counts, median full CW and MOS to On-Air, snags at PAC.
+         * @description Per contractor (stream CW) or vendor (stream TE), read from the dashboard milestone facts: sites, prime done and applicable (last milestone of the stream), progress %, on time %, open work, behind baseline, open issues (null without issues.view), and per milestone done, applicable and planned (baseline date passed). A site counts for the party with most tasks on it. Read-only, the same dashboard region, tab and filter path as GET /dashboard.
          */
         get: operations["getDashboardPartners"];
         put?: never;
@@ -58361,6 +58361,15 @@ export interface operations {
                             sites: number;
                             prime_done: number;
                             prime_applicable: number;
+                            /** @description Sites that reached the sub milestone (CW Completion for CW, TE Completion for TE). */
+                            sub_done: number;
+                            sub_applicable: number;
+                            /** @description CW partners: median working days from PR (or PO / WO) to CW PAC (E2E-B). */
+                            median_cw_wd?: number | null;
+                            /** @description TE partners: median working days from TE MOS to On-Air (E2E-D1). */
+                            median_mos_onair_wd?: number | null;
+                            /** @description Sites with Snags Found = Yes at PAC, of the sites with a PAC date (or with snags if more). */
+                            snags_pct?: number | null;
                             done: number;
                             applicable: number;
                             progress_pct?: number | null;

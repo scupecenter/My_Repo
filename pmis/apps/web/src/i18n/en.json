@@ -4085,7 +4085,16 @@
           "hint_on_time": "Milestones done on or before their baseline date, of those done with a baseline date.",
           "hint_open_work": "Sites whose next milestone is open and not blocked.",
           "hint_behind": "Sites with an open milestone whose baseline date has passed.",
-          "hint_issues": "Open issues on these sites. Shown only with the issues permission."
+          "hint_issues": "Open issues on these sites. Shown only with the issues permission.",
+      "sub": "Sub done/applicable",
+      "median": "Median wd",
+      "snags": "Snags at PAC",
+      "hint_sub": "Sites that reached the sub milestone (CW Completion for a contractor, TE Completion for a vendor), of the sites it applies to.",
+      "hint_median": "Contractor: median working days from the PR (or PO / WO) date to CW PAC. Vendor: median working days from TE MOS to On-Air.",
+      "hint_snags": "Sites with snags found at PAC, of the sites with a PAC date.",
+      "hint_prime": "Sites that reached the prime milestone (Site RFI for a contractor, On-Air for a vendor), of the sites it applies to.",
+      "hint_progress": "Prime done of prime applicable.",
+      "hint_on_time": "Prime and sub milestones done on or before their baseline date, of those done with a baseline date."
     },
     "partnerbars": {
           "title": "Partner progress by milestone",

@@ -24,11 +24,14 @@ export function PartnersCard({ q }: { q: DashboardQuery }) {
               <tr className="text-xs text-mute">
                 <th className="text-start" title={t("dash.partners.hint")}>{t("dash.partners.partner")}</th>
                 <th className="text-end" title={t("dash.partners.hint_sites")}>{t("dash.partners.sites")}</th>
+                <th className="text-end" title={t("dash.partners.hint_sub")}>{t("dash.partners.sub")}</th>
                 <th className="text-end" title={t("dash.partners.hint_prime")}>{t("dash.partners.prime")}</th>
                 <th className="text-end" title={t("dash.partners.hint_progress")}>{t("dash.partners.progress")}</th>
                 <th className="text-end" title={t("dash.partners.hint_on_time")}>{t("dash.partners.on_time")}</th>
+                <th className="text-end" title={t("dash.partners.hint_median")}>{t("dash.partners.median")}</th>
                 <th className="text-end" title={t("dash.partners.hint_open_work")}>{t("dash.partners.open_work")}</th>
                 <th className="text-end" title={t("dash.partners.hint_behind")}>{t("dash.partners.behind")}</th>
+                <th className="text-end" title={t("dash.partners.hint_snags")}>{t("dash.partners.snags")}</th>
                 <th className="text-end" title={t("dash.partners.hint_issues")}>{t("dash.partners.issues")}</th>
               </tr>
             </thead>
@@ -37,11 +40,14 @@ export function PartnersCard({ q }: { q: DashboardQuery }) {
                 <tr key={i.party_id} data-testid={`dash-partners-row-${i.party_id}`}>
                   <td title={t(`dash.partners.stream_${i.stream}`)}>{i.name} <span className="text-xs text-mute">{i.stream}</span></td>
                   <td className="tnum text-end"><b>{i.sites}</b></td>
+                  <td className="tnum text-end">{i.sub_done}/{i.sub_applicable}</td>
                   <td className="tnum text-end">{i.prime_done}/{i.prime_applicable}</td>
                   <td className="tnum text-end">{i.progress_pct != null ? `${i.progress_pct}%` : t("dash.partners.na")}</td>
                   <td className="tnum text-end">{i.on_time_pct != null ? `${i.on_time_pct}%` : t("dash.partners.na")}</td>
+                  <td className="tnum text-end" data-testid={`dash-partners-median-${i.party_id}`}>{(i.stream === "CW" ? i.median_cw_wd : i.median_mos_onair_wd) ?? t("dash.partners.na")}</td>
                   <td className="tnum text-end">{i.open_work}</td>
                   <td className="tnum text-end">{i.behind_baseline}</td>
+                  <td className="tnum text-end">{i.snags_pct != null ? `${i.snags_pct}%` : t("dash.partners.na")}</td>
                   <td className="tnum text-end">{i.open_issues ?? t("dash.partners.na")}</td>
                 </tr>
               ))}
