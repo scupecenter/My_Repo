@@ -89,7 +89,7 @@ export function ConditionsEditor({ value, onChange, prefix, tasks, milestones, p
             </>
           )}
           {c.type !== 'stop_work_blocks' && <div className="flex items-center gap-1 text-xs"><Switch checked={c.accept_na ?? false} onChange={(e) => set(i, { accept_na: e.target.checked })} label={t('wfe.accept_na')} /></div>}
-          <button type="button" className={`btn ${quickAdd ? 'min-h-11 min-w-11' : ''}`} aria-label={t('common.remove')} onClick={() => onChange(value.filter((_, k) => k !== i))}><Trash2 size={14} aria-hidden /></button>
+          <Button className={quickAdd ? 'min-h-11 min-w-11' : undefined} aria-label={t('common.remove')} onClick={() => onChange(value.filter((_, k) => k !== i))}><Trash2 size={14} aria-hidden /></Button>
         </div>
       ))}
       {quickAdd ? (

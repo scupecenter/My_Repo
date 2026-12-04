@@ -1,9 +1,9 @@
-import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { ICONS } from '@/lib/icons';
 import { canOpenScreenSettings, screenSettingsLabelKey, screenSettingsPath, type ScreenKey } from '@/lib/screenSettings';
 import { Tip } from './Tip';
+import { Button } from '@/components/ui';
 
 /** Two-line hint and aria-label: the title, then where the link lands (so the person knows before clicking). */
 export function useScreenSettings(screen: ScreenKey) {
@@ -23,9 +23,9 @@ export function ScreenSettingsLink({ screen, narrowHidden = false }: { screen: S
   const Icon = ICONS.settings;
   return (
     <Tip text={s.hint}>
-      <Link to={s.to} className={`btn ${narrowHidden ? 'hidden sm:inline-flex' : ''}`} data-testid="screen-settings-link" data-screen={screen} aria-label={s.hint.replace(/\n/g, ': ')}>
+      <Button to={s.to} className={narrowHidden ? 'hidden sm:inline-flex' : undefined} data-testid="screen-settings-link" data-screen={screen} aria-label={s.hint.replace(/\n/g, ': ')}>
         <Icon size={16} aria-hidden />
-      </Link>
+      </Button>
     </Tip>
   );
 }

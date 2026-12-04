@@ -14,6 +14,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { ScopePicker, useModuleOptions } from '@/components/ScopePicker';
 import { useToast } from '@/components/Toast';
 import { Tip } from '@/components/Tip';
+import { Button } from '@/components/ui';
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -71,8 +72,8 @@ function RoleForm({ role, from, onClose }: { role?: Role; from?: Role; onClose: 
       }}>
       <div role="tablist" aria-label={t('roles.tabs')} className="flex flex-wrap gap-1 border-b border-line pb-2" data-testid="role-tabs">
         {([['basics', 'roles.tab_basics'], ['defaults', 'roles.tab_defaults'], ...(role && admin ? [['access', 'roles.tab_access']] : [])] as [typeof tab, string][]).map(([k, label]) => (
-          <button key={k} type="button" role="tab" id={`role-tab-btn-${k}`} aria-selected={tab === k} aria-controls={`role-tab-panel-${k}`} data-testid={`role-tabbtn-${k}`} onClick={() => setTab(k)}
-            className={`btn px-2 py-1 text-xs ${tab === k ? 'bg-accentSoft text-accentText' : ''}`}>{t(label)}</button>))}
+          <Button key={k} role="tab" id={`role-tab-btn-${k}`} aria-selected={tab === k} aria-controls={`role-tab-panel-${k}`} data-testid={`role-tabbtn-${k}`} onClick={() => setTab(k)}
+            className={`px-2 py-1 text-xs ${tab === k ? 'bg-accentSoft text-accentText' : ''}`}>{t(label)}</Button>))}
       </div>
       <div role="tabpanel" id="role-tab-panel-basics" aria-labelledby="role-tab-btn-basics" hidden={tab !== 'basics'} className="space-y-3">
       <label className="block text-sm font-semibold">{t('roles.code')}
