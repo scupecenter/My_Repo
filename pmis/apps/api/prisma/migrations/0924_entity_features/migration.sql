@@ -22,6 +22,7 @@ CREATE TABLE entity_features (
   updated_by   uuid,
   UNIQUE (kind, feature)
 );
+CREATE INDEX entity_features_kind_idx ON entity_features (kind);
 COMMENT ON TABLE entity_features IS '0924 (FR-5): which features (comments, follows, labels) each kind of record has and where they are stored. Seeded by migration; labels, active flag and order are edited in Settings > Registers > Entity features through admin_save_entity_feature.';
 
 INSERT INTO entity_features (code, kind, feature, name_en, name_ar, store_table, module_key, sort_order) VALUES

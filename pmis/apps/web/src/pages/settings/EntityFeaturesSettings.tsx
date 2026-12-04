@@ -37,7 +37,7 @@ export function EntityFeaturesSettings() {
               <td className="mono px-2 py-1">{k.kind} / {k.feature}</td>
               <td className="px-2 py-1">{k.module_key}</td>
               <td className="px-2 py-1">{k.is_active ? t('settings.ef_active') : t('settings.ef_hidden')}</td>
-              <td className="px-2 py-1 text-end"><button type="button" className="btn" data-testid={`ef-edit-${k.code}`} onClick={() => open(k)}>{t('common.edit')}</button></td>
+              <td className="px-2 py-1 text-end"><button type="button" className="btn" data-testid={`ef-edit-${k.code}`} aria-label={t('settings.ef_edit', { code: k.code })} onClick={() => open(k)}>{t('common.edit')}</button></td>
             </tr>
           ))}
         </tbody>

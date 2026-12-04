@@ -14,6 +14,7 @@ describe('Settings, entity features', () => {
     const row = await screen.findByTestId('ef-row-task_comments');
     expect(within(row).getByText('Task comments')).toBeInTheDocument();
     expect(screen.getByTestId('ef-edit-task_comments')).toBeInTheDocument();
+    expect(screen.getByTestId('ef-edit-task_comments')).toHaveAttribute('aria-label', expect.stringContaining('task_comments'));
     await u.click(screen.getByTestId('ef-edit-task_comments'));
     const en = await screen.findByTestId('ef-name-en');
     await u.clear(en);
