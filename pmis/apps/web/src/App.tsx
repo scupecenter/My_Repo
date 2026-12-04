@@ -18,6 +18,7 @@ import { LinkProposals } from '@/pages/LinkProposals';
 import { StatusUpdates } from '@/pages/StatusUpdates';
 import { CompanyRecords } from '@/pages/CompanyRecords';
 import { Workload } from '@/pages/Workload';
+import { Capacity } from '@/pages/Capacity';
 import { Dashboard } from '@/pages/Dashboard';
 import { SharedDashboard } from '@/components/DashboardShare';
 import { ManualItems } from '@/pages/ManualItems';
@@ -152,6 +153,7 @@ function staffRoutes() {
         <Route path="link-proposals" element={<LinkProposals />} />
         <Route path="field" element={<Field />} />
         <Route path="workload" element={<Workload />} />
+        <Route path="capacity" element={<Capacity />} />
         <Route path="companies" element={<Companies />} />
         <Route path="companies/:id" element={<CompanyRecords />} />
         <Route path="reports/contractors" element={<Navigate to="/companies?tab=ranking" replace />} />
