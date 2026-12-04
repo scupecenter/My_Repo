@@ -11,6 +11,7 @@ import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { Select } from '@/components/Select';
 import { Switch } from '@/components/ui';
+import { ChooserSelect } from '@/components/ui/ChooserSelect';
 
 const PERIODS = ["month", "quarter", "year"] as const;
 

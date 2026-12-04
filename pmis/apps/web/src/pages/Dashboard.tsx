@@ -1251,7 +1251,7 @@ export function Dashboard() {
           <span className="mt-1 block w-auto font-normal"><ChooserSelect
             testid="dash-filter-phase"
             label={t("dash.filters.phase")}
-            value={q.project_phase}
+            value={q.project_phase ?? ''}
             onChange={(v) => setParam({ project_phase: v })}
             placeholder={t("dash.filters.phase")}
             noneLabel={t("dash.filters.all_phases")}
@@ -1264,7 +1264,7 @@ export function Dashboard() {
           <span className="mt-1 block w-auto font-normal"><ChooserSelect
             testid="dash-filter-stream"
             label={t("dash.filters.stream")}
-            value={q.stream}
+            value={q.stream ?? ''}
             onChange={(v) => setParam({ stream: v })}
             placeholder={t("dash.filters.stream")}
             noneLabel={t("dash.filters.all_streams")}
@@ -1278,7 +1278,7 @@ export function Dashboard() {
             testid="dash-filter-view"
             label={t("dash.filters.view")}
             disabled={tab !== "pmo"}
-            value={q.view}
+            value={q.view ?? ''}
             onChange={(v) => setParam({ view: v })}
             placeholder={t("dash.filters.view")}
             noneLabel={t("dash.filters.all_views")}

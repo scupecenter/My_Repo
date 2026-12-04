@@ -20,7 +20,7 @@ const options = async () => {
   return out;
 };
 /** Pick a saved view from its ChooserSelect: open it, then click the option. */
-const pickView = async (u: ReturnType<typeof userEvent.setup>, name: string) => {
+const pickView = async (u: ReturnType<typeof userEvent.setup>, name: string | RegExp) => {
   await u.click(screen.getByTestId('views-select'));
   await u.click(await screen.findByRole('option', { name }));
 };
