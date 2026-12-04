@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { useSetSignoffSetting, useSignoffSetting, type SignoffCorner, type SignoffPage } from '@/api/signoff';
@@ -25,6 +26,8 @@ export function SignoffSettings() {
   const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(base);
   return (
     <section className="card space-y-3 p-4" data-testid="page-signoff">
+      <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')}
+        onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, reason, ...d }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
       <h2 className="font-bold">{t('signoff.settings_title')}</h2>
       <p className="text-sm text-mute">{t('signoff.settings_note')}</p>
       <p className="mono text-xs text-mute" data-testid="signoff-version">{t('scopeMatch.version', { version: cur.version })}{dirty && <span className="chip ms-2">{t('scopeMatch.unsaved')}</span>}</p>
