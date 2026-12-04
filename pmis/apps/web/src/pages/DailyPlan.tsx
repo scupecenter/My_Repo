@@ -203,7 +203,7 @@ export function DailyPlan() {
               </tr>
             </thead>
             <tbody>
-              {rows.length === 0 && <tr><td colSpan={table.cols.length + 1} className="p-6 text-center text-mute" data-testid="daily-plan-empty">{t('dailyPlan.empty')}</td></tr>}
+              {rows.length === 0 && <tr><td colSpan={table.cols.length + 1}><EmptyState testid="daily-plan-empty" title={t('dailyPlan.empty')} /></td></tr>}
               {rows.map((r, i) => {
                 const p = planOf(r.region_id);
                 return (

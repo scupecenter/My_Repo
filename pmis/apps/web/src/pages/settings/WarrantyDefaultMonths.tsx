@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useRegisterLinkOptions } from "@/api/p4c";
@@ -50,7 +51,7 @@ export function WarrantyDefaultMonths() {
       <p className="mono text-xs text-mute" data-testid="wdm-version">
         {t("scopeMatch.version", { version: s.version })}
       </p>
-      {rows.length === 0 && <p className="text-sm text-mute" data-testid="wdm-empty">{t("warrantyMonths.empty")}</p>}
+      {rows.length === 0 && <EmptyState compact testid="wdm-empty" title={t("warrantyMonths.empty")} />}
       {rows.map((r, i) => (
         <div key={i} className="flex flex-wrap items-center gap-2" data-testid={`wdm-row-${i}`}>
           <select

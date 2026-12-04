@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { Plus, Undo2 } from 'lucide-react';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -101,7 +102,7 @@ export function Delegation() {
               <td className="p-2 text-end">{(d.state === 'active' || d.state === 'scheduled') && <button className="btn" data-testid={`deleg-revoke-${key(d)}`} onClick={() => setDlg(d.id)}><Undo2 size={14} />{t('deleg.revoke')}</button>}</td>
             </tr>
           ))}
-          {list.isSuccess && !(list.data ?? []).length && <tr><td colSpan={6} className="p-6 text-center text-mute" data-testid="deleg-empty">{t('deleg.empty')}</td></tr>}
+          {list.isSuccess && !(list.data ?? []).length && <tr><td colSpan={6}><EmptyState testid="deleg-empty" title={t('deleg.empty')} /></td></tr>}
         </tbody>
       </table></div>
       {dlg === 'grant' && <GrantDialog onClose={() => setDlg(null)} />}

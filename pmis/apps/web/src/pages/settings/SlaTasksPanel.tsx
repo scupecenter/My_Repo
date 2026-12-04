@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useSetSlaNoSla, useSlaTasks } from '@/api/settings';
 import type { SlaTaskItem } from '@/api/types';
-import { QueryFallback } from '@/components/States';
+import { QueryFallback, EmptyState } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { useErr } from './wf/useErr';
 
@@ -52,7 +52,7 @@ export function SlaTasksPanel() {
         <table className="w-full text-sm">
           <thead className="text-mute"><tr>{['task', 'stage', 'where', 'status', 'sla', 'actions'].map((k) => <th key={k} className="p-2 text-start">{t(`slaTasks.col_${k}`)}</th>)}</tr></thead>
           <tbody data-testid="sla-tasks-rows">
-            {rows.length === 0 && <tr><td className="p-2 text-mute" colSpan={6}>{t('slaTasks.empty')}</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={6}><EmptyState title={t('slaTasks.empty')} /></td></tr>}
             {rows.map((r) => (
               <tr key={`${r.workflow_version}-${r.task_code}`} className="border-t border-line" data-testid={`sla-task-${r.task_code}`} data-mode={r.mode} data-draft={r.in_draft}>
                 <td className="p-2"><span className="font-mono">{r.task_code}</span> {r.name_en}</td>

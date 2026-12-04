@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
@@ -36,7 +37,7 @@ export function HubCardsCard({ ops }: { ops: Ops }) {
     <Card title={t("dash.hub.title")} testid="dash-hub-cards" className="print:break-inside-avoid">
       <p className="mb-3 text-sm text-mute" title={t("dash.hub.hint")}>{t("dash.hub.hint")}</p>
       {tiles.length === 0 ? (
-        <p className="text-mute" data-testid="dash-hub-none">{t("dash.hub.none")}</p>
+        <EmptyState compact testid="dash-hub-none" title={t("dash.hub.none")} />
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {tiles.map((x) => (

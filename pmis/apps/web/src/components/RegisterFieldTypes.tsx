@@ -177,7 +177,7 @@ export function ChildListInput({ field, value, onChange, ctx, disabled }: { fiel
               <td className="p-1">{!disabled && <button type="button" className="btn btn-ghost p-1" data-testid={`${id}-remove-${i}`} aria-label={t('fieldTypes.remove_row')} onClick={() => onChange(rows.filter((_, j) => j !== i))}><Trash2 size={14} /></button>}</td>
             </tr>
           ))}
-          {!rows.length && <tr><td colSpan={cols.length + 1} className="p-2 text-mute">{t('fieldTypes.no_rows')}</td></tr>}
+          {!rows.length && <tr><td colSpan={cols.length + 1}><EmptyState title={t('fieldTypes.no_rows')} /></td></tr>}
         </tbody>
       </table>
       {!disabled && <button type="button" className="btn mt-1" data-testid={`${id}-add`} onClick={() => onChange([...rows, {}])}><Plus size={14} />{t('fieldTypes.add_row')}</button>}

@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { AlertTriangle, CheckCircle2, Circle, Clock, Lock, Minus, MinusCircle, PlayCircle, XCircle } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from 'react';
@@ -124,7 +125,7 @@ export function DocumentsGrid() {
                   })}
                 </tr>
               ))}
-              {g.isSuccess && rows.length === 0 && <tr><td className="p-4 text-mute" colSpan={visible.length + 1} data-testid="docs-grid-empty">{t('docsGrid.empty')}</td></tr>}
+              {g.isSuccess && rows.length === 0 && <tr><td colSpan={visible.length + 1}><EmptyState testid="docs-grid-empty" title={t('docsGrid.empty')} /></td></tr>}
             </tbody>
           </table>
         </div>

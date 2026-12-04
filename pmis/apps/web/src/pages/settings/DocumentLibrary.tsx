@@ -252,7 +252,7 @@ export function DocumentLibrary() {
                 </td>
               </tr>
             ))}
-            {q.isSuccess && !rows.length && <tr><td colSpan={7} className="p-4 text-mute">{t('docs.lib.empty')}</td></tr>}
+            {q.isSuccess && !rows.length && <tr><td colSpan={7}><EmptyState title={t('docs.lib.empty')} /></td></tr>}
           </tbody>
         </table>
       </div>

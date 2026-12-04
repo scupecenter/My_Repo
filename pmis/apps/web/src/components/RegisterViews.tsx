@@ -630,7 +630,7 @@ export function RegisterPivot({ def, records, rowAxis, colAxis, measure, regionN
     if (conds.length) onDrill(conds);
   };
   const folded = (k: string) => k === '_other';
-  if (!records.length) return <div className="card p-3 text-sm text-mute" data-testid="register-pivot-empty">{t('analytics.empty')}</div>;
+  if (!records.length) return <EmptyState compact testid="register-pivot-empty" title={t('analytics.empty')} />;
   return (
     <section className="card overflow-x-auto p-3" data-testid="register-pivot-card" aria-label={t('regviews.pivot_title')}>
       <div className="mb-2 flex flex-wrap items-center gap-2 text-sm text-mute">

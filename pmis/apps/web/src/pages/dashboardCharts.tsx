@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { EChart, type Palette } from "@/components/EChart";
@@ -49,7 +50,7 @@ export function SitesTreemapBody({ d }: { d: Dash }) {
   return (
     <>
       {regions.length === 0 ? (
-        <p className="text-sm text-mute" data-testid="dash-treemap-empty">{t("dash.charts.empty")}</p>
+        <EmptyState compact testid="dash-treemap-empty" title={t("dash.charts.empty")} />
       ) : (
         <>
           <EChart build={build} height={260} label={t("dash.charts.label_treemap")} testid="dash-treemap-chart" />
@@ -95,7 +96,7 @@ export function PipelineFunnelBody({ d }: { d: Dash }) {
   return (
     <>
       {ms.length === 0 ? (
-        <p className="text-sm text-mute" data-testid="dash-funnel-empty">{t("dash.charts.empty")}</p>
+        <EmptyState compact testid="dash-funnel-empty" title={t("dash.charts.empty")} />
       ) : (
         <>
           <EChart build={build} height={260} label={t("dash.charts.label_funnel")} testid="dash-funnel-chart" />
