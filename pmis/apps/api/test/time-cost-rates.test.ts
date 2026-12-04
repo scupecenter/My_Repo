@@ -22,8 +22,11 @@ describe('hourly rates and labor totals (1840)', () => {
     expect(s.rowCount).toBe(1);
     const f = await db.query("SELECT proname FROM pg_proc WHERE proname IN ('finance_rates_json', 'admin_set_finance_rates', 'time_cost_by_site') ORDER BY 1");
     expect(f.rows.map((x) => x.proname)).toEqual(['admin_set_finance_rates', 'finance_rates_json', 'time_cost_by_site']);
+    // 1850 drops the redundant policy when pmis_definer bypasses RLS (it does: 002_region_rls.sql), and leaves it otherwise
+    const bypass = (await db.query("SELECT rolbypassrls FROM pg_roles WHERE rolname = 'pmis_definer'")).rows[0].rolbypassrls as boolean;
     const p = await db.query("SELECT qual FROM pg_policies WHERE tablename = 'time_entries' AND policyname = 'rls_cost_totals'");
-    expect(p.rows[0].qual).toContain('pmis_definer');
+    if (bypass) expect(p.rowCount).toBe(0);
+    else expect(p.rows[0].qual).toContain('pmis_definer');
   });
   it('a plain user cannot read the rates', async () => {
     await db.query('BEGIN');
@@ -91,6 +94,24 @@ describe('hourly rates and labor totals (1840)', () => {
           await appDb.query('ROLLBACK');
         }
       }
+    });
+
+    it('the totals are identical with and without the dropped policy (1850)', async () => {
+      const totals = async (withPolicy: boolean) => {
+        await db.query('BEGIN');
+        try {
+          if (withPolicy) await db.query("CREATE POLICY rls_cost_totals ON time_entries FOR SELECT USING (current_user = 'pmis_definer')");
+          await beginAs(db, adminId);
+          const r = await db.query('SELECT time_cost_by_site(ARRAY[$1::uuid], current_date - 1, current_date + 1) AS j', [site]);
+          return r.rows[0].j as unknown;
+        } finally {
+          await db.query('ROLLBACK');
+        }
+      };
+      const without = await totals(false);
+      const withIt = await totals(true);
+      expect(without).toEqual(withIt);
+      expect(without).toMatchObject([{ site_id: site, hours: 3, cost: 60, unpriced_hours: 1.5 }]);
     });
 
     it('the totals carry exactly site_id, hours, cost and unpriced_hours, and price only the person with a rate', async () => {
