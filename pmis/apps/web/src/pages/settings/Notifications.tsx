@@ -95,7 +95,7 @@ export function Notifications() {
             </label>))}
         </div>
       </section>
-      <section className="card p-4">
+      <section className="card overflow-x-auto p-4" tabIndex={0} aria-label={t('np.matrix')}>
         <h2 className="mb-2 font-bold">{t('np.matrix')}</h2>
         {matrixErrs.length > 0 && <ul role="alert" className="mb-2 text-xs text-lateInk" data-testid="np-matrix-errors">{matrixErrs.map(([k, c]) => <li key={k}>{k}: {t(`fieldError.${c}`, { defaultValue: c })}</li>)}</ul>}
         <StandardTable screen="notif-matrix" testid="np-table" ariaLabel={t('np.matrix')} cols={cols} rows={rows} rowId={(c) => c.code} rowTestId={(c) => `np-row-${c.code}`} rowAttrs={(c) => ({ 'data-locked': String(isLocked(c)) })} groupBy="category" noun="items" exportName="notification-matrix" />
