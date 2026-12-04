@@ -1,12 +1,15 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { api } from '@/api/client';
 import ar from '@/i18n/ar.json';
 import en from '@/i18n/en.json';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './settings/Settings';
+
+// the high-risk dialogs wait for the countdown; these tests exercise the action, the countdown has its own tests (highRiskDialog.test.tsx)
+beforeEach(() => { localStorage.setItem('pmis.confirmCountdown', '0'); });
 
 /** Contract 0.15.62 (migration 0146): Settings > Data > Data reset, two System Admins, the backup precondition, the plan, the result and the restore steps. */
 const stepUpDone = () => api.post('/__mock/step-up');
