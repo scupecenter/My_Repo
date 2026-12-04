@@ -64,7 +64,13 @@ export function MediaTimelapse() {
   const at = Math.min(idx, Math.max(last, 0));
   const ms = tl.data?.frame_ms ?? 900;
 
-  useEffect(() => { setIdx(0); setPlaying(false); }, [siteId, from, to, frames.length]);
+  const resetKey = `${siteId}|${from}|${to}|${frames.length}`;
+  const [prevResetKey, setPrevResetKey] = useState(resetKey);
+  if (prevResetKey !== resetKey) {
+    setPrevResetKey(resetKey);
+    setIdx(0);
+    setPlaying(false);
+  }
   useEffect(() => {
     if (!playing) return undefined;
     const id = window.setInterval(() => setIdx((i) => { if (i >= last) { setPlaying(false); return i; } return i + 1; }), ms);
