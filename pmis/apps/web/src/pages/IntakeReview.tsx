@@ -33,7 +33,7 @@ export function IntakeReview() {
   if (!q.data) return <ErrorState onRetry={() => void q.refetch()} />;
   const items = q.data.items;
   const icols: StdCol<IntakeRow>[] = [
-    { id: 'pick', label: '', w: 40, action: true, cell: (r) => (pending ? <input type="checkbox" aria-label={r.value} data-testid={`intake-pick-${r.id}`} checked={!!sel[r.id]} onChange={(e) => setSel({ ...sel, [r.id]: e.target.checked })} /> : null) },
+    { id: 'pick', label: '', w: 40, action: true, text: () => '', cell: (r) => (pending ? <input type="checkbox" aria-label={r.value} data-testid={`intake-pick-${r.id}`} checked={!!sel[r.id]} onChange={(e) => setSel({ ...sel, [r.id]: e.target.checked })} /> : null) },
     { id: 'value', label: t('tmap.review_col_value'), w: 240, pinned: true, cell: (r) => <span className="font-semibold">{r.value}</span>, text: (r) => r.value },
     { id: 'kind', label: t('tmap.review_col_kind'), w: 120, cell: (r) => t(`tmap.tab_${r.kind}`), text: (r) => t(`tmap.tab_${r.kind}`) },
     { id: 'best', label: t('tmap.review_col_best'), w: 220, cell: (r) => (r.candidates[0] ? `${r.candidates[0].label} (${r.candidates[0].code})` : '—'), text: (r) => (r.candidates[0] ? `${r.candidates[0].label} (${r.candidates[0].code})` : '—') },

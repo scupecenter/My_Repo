@@ -210,7 +210,7 @@ function RunDetail({ id }: { id: string }) {
     { id: 'reason', label: t('mi.col_reason'), w: 220, multi: true, cell: (d) => <span className="text-mute">{t(`mi.reason_${d.reason}`, { defaultValue: d.reason })}
       {d.reason === 'site_not_in_pmis' && <span className="block text-xs" data-testid="mi-diff-create-hint">{t('mi.reason_site_not_in_pmis_hint')}</span>}</span>, text: (d) => t(`mi.reason_${d.reason}`, { defaultValue: d.reason }) },
     { id: 'resolution', label: t('mi.col_resolution'), w: 180, multi: true, cell: (d) => <>{t(`mi.res_${d.resolution}`)}{d.resolution_note && <span className="block text-xs text-mute">{d.resolution_note}</span>}</>, text: (d) => t(`mi.res_${d.resolution}`) },
-    { id: 'actions', label: '', w: 100, action: true, cell: (d) => <button className="btn px-2 py-1 text-xs" data-testid={`mi-resolve-${d.id}`} onClick={() => setResolving(d)}>{t('mi.resolve')}</button> },
+    { id: 'actions', label: '', w: 100, action: true, text: () => '', cell: (d) => <button className="btn px-2 py-1 text-xs" data-testid={`mi-resolve-${d.id}`} onClick={() => setResolving(d)}>{t('mi.resolve')}</button> },
   ];
   if (run.isLoading) return <LoadingSkeleton />;
   if (!run.data) return <ErrorState onRetry={() => void run.refetch()} />;
@@ -309,7 +309,7 @@ function RunOutcome({ o }: { o: MasterImportOutcome }) {
           )}
         </div>
       )}
-      <StandardTable<OB> screen="mi-outcome" testid="mi-outcome-table" cols={ocols} rows={batches} rowId={(b) => b.id}
+      <StandardTable<OB> screen="mi-outcome" testid="mi-outcome-table" cols={ocols} rows={batches} rowId={(b) => (b.id ?? `${b.kind}-${b.ref}`)}
         rowTestId={(b) => `mi-outcome-${b.kind === 'register' ? b.ref : `stream-${b.ref}`}`}
         empty={t('tstd.empty')} exportName="mi-outcome" noun="items" />
       {skipped.length > 0 && (

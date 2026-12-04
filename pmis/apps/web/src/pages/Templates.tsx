@@ -59,7 +59,7 @@ export function TemplatesPage() {
     { id: 'id', label: t('tpl.col_id'), w: 150, cell: (x) => <span className="mono">{x.template_id}</span>, text: (x) => x.template_id },
     { id: 'version', label: t('tpl.col_version'), w: 90, cell: (x) => <span className="chip bg-accentSoft text-accentText" data-testid={`tpl-version-${x.template_id}`}>v{x.current_version}</span>, text: (x) => `v${x.current_version}` },
     { id: 'issued', label: t('tpl.col_issued'), w: 120, cell: (x) => <span className="text-mute">{dateOf(x.issued_at)}</span>, text: (x) => dateOf(x.issued_at) },
-    { id: 'actions', label: '', w: 380, multi: true, action: true, cell: (x) => { const kind = kindOf(x); return (
+    { id: 'actions', label: '', w: 380, multi: true, action: true, text: () => '', cell: (x) => { const kind = kindOf(x); return (
         <span className="flex flex-wrap gap-1">
           {kind === 'register' && <WhatChangedButton templateId={x.template_id} version={x.current_version} />}
           <button className="btn px-2 py-1 text-xs" data-testid={`tpl-download-${x.template_id}`} disabled={gate.templatesLocked} title={gate.note(gate.templatesLocked)} onClick={() => void down(x, false)}><FileDown size={14} />{t('registers.template_download')}</button>
@@ -71,7 +71,7 @@ export function TemplatesPage() {
   const bcols: StdCol<ImportBatch>[] = [
     { id: 'file', label: t('tpl.col_file'), w: 260, pinned: true, cell: (b) => <>
         <Link to={batchPath(b)} data-testid={`batch-link-${b.id}`} onClick={(e) => e.stopPropagation()} className="font-semibold">{b.file_name}</Link>
-        {b.part_sheet && b.group_id && <span className="chip ms-2 bg-card2 text-mute" data-testid={`batch-part-${b.id}`}>{t('tpl.part', { sheet: b.part_sheet })}</span>}</>, text: (b) => b.file_name },
+        {b.part_sheet && b.group_id && <span className="chip ms-2 bg-card2 text-mute" data-testid={`batch-part-${b.id}`}>{t('tpl.part', { sheet: b.part_sheet })}</span>}</>, text: (b) => (b.file_name ?? '') },
     { id: 'template', label: t('tpl.col_template'), w: 200, cell: (b) => <>{tplName(b.template_id)} <span className="mono text-mute">v{b.template_version}</span></>, text: (b) => `${tplName(b.template_id)} v${b.template_version}` },
     { id: 'status', label: t('tpl.col_status'), w: 130, cell: (b) => <span className={`chip ${TONE[b.status] ?? 'bg-lockBg text-lockInk'}`}>{t(`batchStatus.${b.status}`, { defaultValue: b.status })}</span>, text: (b) => t(`batchStatus.${b.status}`, { defaultValue: b.status }) },
     { id: 'rows', label: t('tpl.col_rows'), w: 260, multi: true, cell: (b) => <span className="text-mute">{t('batch.diff', { create: b.counts.create ?? 0, update: b.counts.update ?? 0, unchanged: b.counts.unchanged ?? 0 })}{!!b.counts.error && ` · ${t('batch.invalid', { count: b.counts.error })}`}{!!b.counts.held && ` · ${t('batch.held_count', { count: b.counts.held })}`}{!!b.counts.saved && ` · ${t('batch.saved_count', { count: b.counts.saved })}`}{b.mode === 'draft' && <span className="chip ms-1 bg-card2 text-mute" data-testid={`batch-draft-${b.id}`}>{t('tpl.mode_draft')}</span>}</span>, text: (b) => `${b.counts.create ?? 0}/${b.counts.update ?? 0}/${b.counts.unchanged ?? 0}` },

@@ -51,7 +51,7 @@ function FieldsTab() {
     { id: 'scenarios', label: t('tmap.col_scenarios'), w: 200, cell: (f) => <span className="text-mute">{f.scenarios?.length ? f.scenarios.map((x) => t(`scenario.${x}`, { defaultValue: x })).join(', ') : t('tmap.all_scenarios')}</span>, text: (f) => (f.scenarios?.length ? f.scenarios.join(', ') : '') },
     { id: 'projection', label: t('tmap.col_projection'), w: 130, cell: (f) => (f.projection ? t(`tmap.proj_${f.projection}`) : '—'), text: (f) => (f.projection ? t(`tmap.proj_${f.projection}`) : '') },
     { id: 'typed', label: t('tmap.col_typed'), w: 100, cell: (f) => (f.read_only ? t('tmap.grey') : t('tmap.typed')), text: (f) => (f.read_only ? t('tmap.grey') : t('tmap.typed')) },
-    { id: 'actions', label: '', w: 90, action: true, cell: (f) => (m.data.can_edit && <button className="btn px-2 py-1 text-xs" data-testid={`tmap-edit-${f.task_code}-${f.field_key}`} onClick={() => setEdit(f)}>{t('common.edit')}</button>) },
+    { id: 'actions', label: '', w: 90, action: true, text: () => '', cell: (f) => (m.data?.can_edit && <button className="btn px-2 py-1 text-xs" data-testid={`tmap-edit-${f.task_code}-${f.field_key}`} onClick={() => setEdit(f)}>{t('common.edit')}</button>) },
   ];
   if (m.isLoading) return <LoadingSkeleton />;
   if (!m.data) return <ErrorState onRetry={() => void m.refetch()} />;
@@ -149,7 +149,7 @@ function AliasesTab({ kind }: { kind: Exclude<Tab, 'fields' | 'review'> }) {
     { id: 'target', label: t('tmap.acol_target'), w: 220, cell: (a) => (a.target_name ?? '—'), text: (a) => (a.target_name ?? '') },
     { id: 'status', label: t('tmap.acol_status'), w: 130, cell: (a) => <span className={`chip ${a.status === 'mapped' ? 'bg-doneBg text-doneInk' : 'bg-lateBg text-lateInk'}`}>{t(`tmap.status_${a.status}`)}</span>, text: (a) => t(`tmap.status_${a.status}`) },
     { id: 'note', label: t('tmap.acol_note'), w: 240, cell: (a) => <span className="text-mute">{a.note ?? ''}</span>, text: (a) => (a.note ?? '') },
-    { id: 'actions', label: '', w: 90, action: true, cell: (a) => (list.data?.can_edit && <button className="btn px-2 py-1 text-xs" data-testid={`tmap-alias-edit-${a.alias}`} onClick={() => pick(a)}>{t('common.edit')}</button>) },
+    { id: 'actions', label: '', w: 90, action: true, text: () => '', cell: (a) => (list.data?.can_edit && <button className="btn px-2 py-1 text-xs" data-testid={`tmap-alias-edit-${a.alias}`} onClick={() => pick(a)}>{t('common.edit')}</button>) },
   ];
   if (list.isLoading) return <LoadingSkeleton />;
   if (!list.data) return <ErrorState onRetry={() => void list.refetch()} />;
