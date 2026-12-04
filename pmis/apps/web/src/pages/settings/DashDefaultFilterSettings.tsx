@@ -1,3 +1,4 @@
+import { QueryFallback } from '@/components/States';
 import { useSettingsPageBar } from './SettingsShell';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -25,7 +26,7 @@ export function DashDefaultFilterSettings() {
   // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the card keeps its own buttons
   const inShell = useSettingsPageBar({ id: 'ddf', dirty: f !== null, saveDisabled: false, enabled: can, saveTestId: 'ddf-save', onSave: () => setOpen(true), onDiscard: () => setF(null) });
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="ddf-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
+  if (!q.data) return <QueryFallback queries={[q]} testid="ddf-loading" />;
   const saved = q.data.sections as unknown as { dash_default_filter?: Partial<UiDashDefaultFilter> };
   const v: UiDashDefaultFilter = f ?? { ...DASH_DEFAULT_FILTER_SEED, ...saved.dash_default_filter };
   return (
