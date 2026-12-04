@@ -503,13 +503,18 @@ export class RegistersService {
     const counts = { total: Number(cn?.total ?? 0), filtered: Number(cn?.filtered ?? 0) };
     // found / not found: sites in the register's regions AND in the caller's Sites view regions (never a region where the caller cannot see sites)
     const pasted = search.kind === 'list' ? await pastedSearchResult(this.db.tx, search, siteScope(regs, await this.access.regions('sites', 'view'))) : undefined;
-    if (cursor) conds.push(Prisma.sql`(r.created_at, r.id) < (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)`);
+    // SET-PROP-8 (0.15.4074): the organization default sort, newest first (the former behaviour) or oldest first; the page cursor follows the same direction
+    const oldestFirst = (await this.db.tx.$queryRaw<{ s: string }[]>`SELECT register_default_sort_json() ->> 'sort' AS s`)[0]?.s === 'oldest';
+    if (cursor) conds.push(oldestFirst
+      ? Prisma.sql`(r.created_at, r.id) > (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)`
+      : Prisma.sql`(r.created_at, r.id) < (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)`);
+    const dir = oldestFirst ? Prisma.sql`ASC` : Prisma.sql`DESC`;
     // D62: choose the page first (ids only, same filter, same sort), then compute the per-row workflow functions for those rows alone (the same pattern as GET /users, #408)
     const ids = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
-      SELECT r.id::text AS id ${JOINS} WHERE ${Prisma.join(conds, ' AND ')} ORDER BY r.created_at DESC, r.id DESC LIMIT ${limit + 1}`);
+      SELECT r.id::text AS id ${JOINS} WHERE ${Prisma.join(conds, ' AND ')} ORDER BY r.created_at ${dir}, r.id ${dir} LIMIT ${limit + 1}`);
     const rows = ids.length
       ? await this.db.tx.$queryRaw<RecordRow[]>(
-        this.baseSelect(auth, Prisma.sql`r.id = ANY(${ids.map((x) => x.id)}::uuid[])`, Prisma.sql`ORDER BY r.created_at DESC, r.id DESC`))
+        this.baseSelect(auth, Prisma.sql`r.id = ANY(${ids.map((x) => x.id)}::uuid[])`, Prisma.sql`ORDER BY r.created_at ${dir}, r.id ${dir}`))
       : [];
     const page = rows.slice(0, limit);
     const last = page[page.length - 1];

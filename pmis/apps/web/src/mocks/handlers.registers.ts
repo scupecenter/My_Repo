@@ -9,6 +9,7 @@ import { DATE_MAX, DATE_MIN, hasExpiry, validateRecord, visibleData } from '@/li
 import { db, save, stepUpValid, viewer, accountStatus } from './db';
 import { guard, page, problem, stepUp } from './handlers';
 import { uid } from './ids';
+import { registerSortOldest } from './registerDefaultSort';
 import { holdersOf, rowOf } from './matrixData';
 import { REGISTER_DEFS, REGISTER_TEMPLATES, STREAM_TEMPLATES, recId, type MockBatch, type MockBatchRow, type MockRecord, type MockRun } from './registersData';
 import { SITE_COUNT, siteIdOf, siteIndex, siteMeta, TODAY } from './sites';
@@ -260,6 +261,8 @@ export const registerHandlers = [
       && (!triage || r.triage?.state === triage)
       && (!q || `${r.site_code ?? ''} ${Object.values(r.data).filter((x) => typeof x === 'string').join(' ')}`.toLowerCase().includes(q))
       && (!pasted || pasted.includes((r.site_code ?? '').toUpperCase())));
+    // SET-PROP-8: the organization default sort, newest first unless an admin saved oldest first
+    all.sort((x, y) => (registerSortOldest() ? 1 : -1) * String(x.created_at).localeCompare(String(y.created_at)));
     const items = all.slice(start, start + limit);
     // W8 item 6: total = the latest records of the register, filtered = those above
     const screenTotal = R().records.filter((r) => r.register_key === def.register_key && (allVersions || entity || isLatest(r))).length;
