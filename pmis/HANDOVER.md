@@ -202,22 +202,21 @@ The pending list (fixed):
 |---|---|---|
 | 1 | CPE / end-user installation module | later phase |
 | 2 | Mobile app | later phase. Design note: a site engineer sees only the tasks assigned to them; the in-app camera stamps every photo, visibly and in metadata, with site ID, name, address, registered coordinates, device GPS, date/time, engineer, and task; a geofence check flags a photo taken too far from the site (configurable, the same check the snag photos already use); capture works offline and syncs later with the original timestamp. |
-| 3 | Multi-project support | parked, to discuss later |
-| 4 | Prisma 6 to 7 upgrade (PR #392) | held |
-| 5 | Final security review (ASVS level 3) | end of the build |
-| 6 | Final test round (full suites and the dynamic security scan) | end of the build |
-| 7 | Repository cleanup and standardization | end of the build |
-| 8 | Repository documents refresh | end of the build |
-| 9 | Load test on the real server | end of the build |
-| 10 | Penetration test | end of the build |
-| 11 | Move the finished code to the new private repository, single commit | last |
-| 12 | Documents of stages 4 to 10: seeded, to review in the Document Library | open |
-| 13 | Real names per role | after go-live |
-| 14 | The final Company brand | open |
+| 3 | Multi-project support | later phase |
+| 4 | Final security review (ASVS level 3) | end of the build |
+| 5 | Final test round (full suites and the dynamic security scan) | end of the build |
+| 6 | Repository cleanup and standardization | end of the build |
+| 7 | Repository documents refresh | end of the build |
+| 8 | Load test on the real server | end of the build |
+| 9 | Penetration test | end of the build |
+| 10 | Move the finished code to the new private repository, single commit | last |
+| 11 | Documents of stages 4 to 10: seeded, to review in the Document Library | open |
+| 12 | Real names per role | after go-live |
+| 13 | The final Company brand | open |
 
 The full per-item state of the build is in [docs/STATUS.md](docs/STATUS.md), generated from the master list.
 There is no fixed list here any more. Open work is in the open pull requests and in the `open` (مفتوح) lines of the newest `CHANGELOG.md` entries. Still planned for a later phase: the CPE / end-user installation module and the mobile app.
-Planned for the end of the build, after the open work above is merged: multi-project support (parked); a final security review against ASVS level 3; the final test round (full test suites and the dynamic security scan); repository cleanup and standardization; a refresh of the repository documents; a load test on the real server; a penetration test; then the move of the finished code to the new private repository as a single commit.
+Planned for the end of the build, after the open work above is merged: multi-project support (later phase); a final security review against ASVS level 3; the final test round (full test suites and the dynamic security scan); repository cleanup and standardization; a refresh of the repository documents; a load test on the real server; a penetration test; then the move of the finished code to the new private repository as a single commit.
 
 - 2026-11-29 (N-067, no migration, contract 0.15.813): Settings > Documents > Form templates has a "Build a checklist" panel that turns a list of items into the HTML file of a form template (placeholders site_code and site_name). Per-task tick state is not built: it needs a new table with row-level security.
 - 2026-11-29 (N-029, migration 0848, contract 0.15.848): the permit type field of the Permits & HSE register is titled "Permit type" so it no longer repeats the title "Type" of the record type column (an admin-edited title is kept).
