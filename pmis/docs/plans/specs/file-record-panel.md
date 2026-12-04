@@ -47,3 +47,10 @@ Every owner kind in `file_sources` has the panel from this change. Builder list:
 ## Not in this change
 
 Upload, download, delete, replace, move, versioning, any new source, and any change to who may read a file.
+
+
+## Step 4 as built (web draft, no table, no migration)
+
+- The Files panel shows one Download button per file (hidden for an infected file, disabled by the same download lock the Archive uses). The path comes from `recordFilePath`: slot files and snag photos use `GET /files/{id}/download`; a company document uses `GET /companies/{party}/documents/{id}/file`.
+- The API is unchanged, so the old download routes stay as aliases (Q3) and nothing is removed.
+- Not done, needs a decision: serving company documents from `GET /files/{id}/download` as well would need a lookup of a company document by its id alone (the existing function takes party and document). That is a new SQL function plus the contractors-module check, so it is listed as an owner question, not built.
