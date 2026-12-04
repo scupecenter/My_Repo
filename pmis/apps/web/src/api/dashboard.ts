@@ -30,6 +30,8 @@ export interface DashboardQuery {
   project_phase?: string;
   /** 0.15.45: the unified filter tree (JSON of the sites tree, screen `dashboard`), applied by every dashboard endpoint beside the other filters */
   filter?: string;
+  /** DB-P6 (0.15.1077): only these sections of the dashboard (comma list); meta, basis and filters always come back */
+  parts?: string;
 }
 
 export type ExportFormat = 'xlsx' | 'csv';
@@ -223,4 +225,15 @@ export const useIssuesTrend = (weeks = 12, enabled = true) =>
     staleTime: 60_000,
     enabled,
     queryFn: () => api.get<IssuesTrend>('/dashboard/issues-trend', { query: { weeks } }),
+  });
+
+// ---------------------------------------------------------------- 0.15.896: the On-Air board of the regions (N-115), read only
+export type OnAirBoard = S['OnAirBoard'];
+/** The caller's sites regions apply on the server. */
+export const useOnAirBoard = (enabled = true) =>
+  useQuery({
+    queryKey: ['dashboard-on-air-board'],
+    staleTime: 60_000,
+    enabled,
+    queryFn: () => api.get<OnAirBoard>('/dashboard/on-air-board'),
   });
