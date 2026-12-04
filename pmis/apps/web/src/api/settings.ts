@@ -367,6 +367,15 @@ export const useSetTemplateNoticeSettings = () => {
   });
 };
 
+/** 0.15.2450 (N-128): the Asset QR labels module switch (asset_labels.module). Read by everyone; changed by a System Admin or an all-regions delegate of settings, with a reason. */
+export const useAssetLabelsModule = () => useQuery({ queryKey: ['asset-labels-module'], queryFn: () => api.get<AssetLabelsModule>('/settings/asset-labels-module') });
+export const useSetAssetLabelsModule = () => {
+  const qc = useQueryClient();
+  return useMutation<AssetLabelsModule, ApiError, { version: number; enabled: boolean; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/asset-labels-module', { version, body }), onSettled: () => refresh(qc, 'asset-labels-module'),
+  });
+};
+
 /** 0.15.1: the shared layout of the side menu (nav.layout). Read by everyone; changed by a System Admin or an all-regions delegate of settings, with a reason. */
 export const useNavLayout = (enabled = true) =>
   useQuery({ queryKey: ['nav-layout'], queryFn: () => api.get<NavLayoutSetting>('/settings/nav-layout'), enabled, staleTime: 60_000 });
@@ -680,7 +689,7 @@ export function usePublishWeights(id: string) {
 
 // 0.15.85: every task with its SLA status (Settings > SLA, "Tasks and their SLA") and the explicit "no SLA" choice
 import type { SlaTaskList } from './types';
-import type { TemplateChangeNotice } from './types';
+import type { AssetLabelsModule, TemplateChangeNotice } from './types';
 export const useSlaTasks = () => useQuery({ queryKey: ['slaTasks'], queryFn: () => api.get<SlaTaskList>('/settings/sla-tasks') });
 export const useSetSlaNoSla = () => {
   const qc = useQueryClient();

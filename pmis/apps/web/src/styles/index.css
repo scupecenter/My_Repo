@@ -203,6 +203,14 @@
   body:has([data-qr-sheet]) [data-testid='site-qr-dialog'] > :not([data-qr-sheet]) { display: none !important; }
   body:has([data-qr-sheet]) [data-qr-sheet] { border: 0 !important; justify-content: center; padding-top: 20mm; }
 }
+/* N-128 (2450): the asset QR label sheet / grid prints alone when its dialog is open */
+@media print {
+  body:has([data-asset-labels]) #root, body:has([data-asset-labels]) [data-qr-overlay] { display: none !important; }
+  body:has([data-asset-labels]) [data-testid='asset-qr-dialog'], body:has([data-asset-labels]) [data-testid='asset-labels-dialog'] { position: static !important; width: auto !important; max-height: none !important; border: 0 !important; box-shadow: none !important; background: #fff !important; display: block !important; }
+  body:has([data-asset-labels]) [data-testid='asset-qr-dialog'] > :not([data-asset-labels]), body:has([data-asset-labels]) [data-testid='asset-labels-dialog'] > :not([data-asset-labels]) { display: none !important; }
+  body:has([data-asset-labels]) [data-asset-labels] { border: 0 !important; overflow: visible !important; }
+  [data-asset-label] { break-inside: avoid; }
+}
 /* 0828: the background images of the sign-in page */
 .auth-bg-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .9s ease,transform .9s ease}
 .auth-bg-img[data-active='1']{opacity:1}

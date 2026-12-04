@@ -348,4 +348,13 @@ export const warehouseHandlers = [
     Object.assign(it, rest, { version: it.version + 1 });
     return HttpResponse.json(it, tag(it.version));
   }),
+  // 0.15.2450 (N-128): the scan lookups. The mock keeps no serial units, so a serial code is never found.
+  http.get(`${B}/warehouse/asset-lookup`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const code = (new URL(request.url).searchParams.get('code') ?? '').trim();
+    if (!code) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/code', code: 'required' }] });
+    const it = W().items.find((x) => x.code.toLowerCase() === code.toLowerCase());
+    return it ? HttpResponse.json({ kind: 'item', item: it }) : problem(404, 'not_found', 'Nothing found for this code');
+  }),
+  http.get(`${B}/warehouse/serials`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [] }); }),
 ];
