@@ -1,14 +1,30 @@
 # PR 2739: test(web): cover the Admin Roles screen (ROLES-SCREEN-TEST)
 
-Status: built in this draft PR (branch `test/roles-screen`). CI is the gate; nothing was run locally by the writer of this note.
+Status: built in this draft PR (branch `test/roles-screen`). CI is the gate; the writer of this note ran nothing locally.
+Type: Tests only.
 
-## What the PR changes
-- `pmis/apps/web/src`: 1 file(s)
-
-Migrations touched: 0.
-
-## Commits
+## What it does
 - test(web): cover the Admin Roles screen (ROLES-SCREEN-TEST)
 
+## Where it changes
+Web screens and components:
+- none
+
+API code:
+- none
+
+Migrations:
+- none
+
+## Contract and settings
+Routes added to the contract: none.
+Setting or catalogue keys seen in the diff: none.
+
+## Language
+New EN keys: 0. New AR keys: 0.
+
+## Tests
+- `apps/web/src/pages/roles.test.tsx`
+
 ## Not covered
-This note is derived from the diff and the commit subjects. Behaviour, defaults and owner decisions are those in the code and the PR description.
+Owner decisions and defaults are those in the code and the PR description. Nothing here replaces CI.
