@@ -5,6 +5,7 @@ import { useAccessRequests, useCatalogue, useDecideAccessRequest, useProfiles, u
 import type { PermissionProfileInput } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { Select } from '@/components/Select';
 
 /**
  * N-045 option B, admin side: the open access requests. Approve picks a profile and a module, adds View to that profile through the existing profile
