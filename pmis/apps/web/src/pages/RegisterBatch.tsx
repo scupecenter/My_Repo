@@ -19,6 +19,7 @@ import { isAdmin } from '@/lib/perm';
 import { registerErrorMessage } from '@/lib/registerErrors';
 import { ImportSitesPanel } from '@/components/WorkflowLocks';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
+import { Button, StatusChip } from '@/components/ui';
 
 
 const ACTION_TONE: Record<string, string> = { create: 'bg-doneBg text-doneInk', update: 'bg-openBg text-openInk', unchanged: 'bg-lockBg text-lockInk', error: 'bg-lateBg text-lateInk' };
@@ -176,32 +177,32 @@ export function RegisterBatch() {
           <BatchProgress batch={b} job={job} site={siteBatch} />
           <BatchKpiCards batch={b} />
           <div className="mb-3 flex flex-wrap items-center gap-2" data-testid="batch-counts">
-            <span className="chip bg-lockBg text-lockInk" data-testid="batch-status">{t(`batchStatus.${b.status}`, { defaultValue: b.status })}</span>
+            <StatusChip tone="lock"  data-testid="batch-status">{t(`batchStatus.${b.status}`, { defaultValue: b.status })}</StatusChip>
             {rows.loadingMore && <span className="chip bg-card2 text-mute" role="status" data-testid="batch-loading-rows">{t('batchProgress.loading_rows', { loaded: all.length, total: totalRows })}</span>}
-            {b.historical_load && <span className="chip bg-waitBg text-waitInk" data-testid="batch-historical" title={b.historical_load.reason}>{t('hw.batch_chip', { cutoff: b.historical_load.cutoff_date })}</span>}
+            {b.historical_load && <StatusChip tone="wait"  data-testid="batch-historical" title={b.historical_load.reason}>{t('hw.batch_chip', { cutoff: b.historical_load.cutoff_date })}</StatusChip>}
 
           </div>
           {b.status === 'validated' && (
             <div className="mb-3 flex flex-wrap items-center gap-3 rounded-md bg-card2 p-3 text-sm">
               <span className="flex-1">{decidableN ? t('batch.ready', { count: decidableN }) : t('batch.none_valid')}</span>
-              <button className="btn" data-testid="batch-discard" disabled={decide.isPending} onClick={() => act(b, { action: 'discard', scope: 'all' }, t('batch.discarded_toast'))}><Trash2 size={16} />{t('batch.discard')}</button>
-              <button className="btn btn-primary" data-testid="batch-submit" disabled={!decidableN || submit.isPending} onClick={() => send(b)}><Send size={16} />{t('batch.send')}</button>
+              <Button  data-testid="batch-discard" disabled={decide.isPending} onClick={() => act(b, { action: 'discard', scope: 'all' }, t('batch.discarded_toast'))}><Trash2 size={16} />{t('batch.discard')}</Button>
+              <Button priority="primary"  data-testid="batch-submit" disabled={!decidableN || submit.isPending} onClick={() => send(b)}><Send size={16} />{t('batch.send')}</Button>
             </div>
           )}
           {b.status === 'processing' && (
             // 0.14.4: nothing can be sent or decided while the background run works; the buttons come back when it ends
             <div className="mb-3 flex flex-wrap items-center gap-3 rounded-md bg-card2 p-3 text-sm" data-testid="batch-processing">
               <span className="flex-1" role="status">{t('batchStatus.processing')}</span>
-              <button className="btn btn-primary" data-testid="batch-processing-busy" disabled aria-disabled="true"><Send size={16} />{t('batch.processing_busy')}</button>
+              <Button priority="primary"  data-testid="batch-processing-busy" disabled aria-disabled="true"><Send size={16} />{t('batch.processing_busy')}</Button>
             </div>
           )}
           {sent && (b.status === 'in_approval' || b.status === 'partially_approved') && (
             <div className="mb-3 flex flex-wrap items-center gap-3 rounded-md bg-card2 p-3 text-sm">
               <span className="flex-1" data-testid="batch-approve-hint">{t('batch.approve_hint', { count: openN })}</span>
-              {!!heldN && <button className="btn" data-testid="batch-resend" disabled={submit.isPending} onClick={() => send(b)}><Send size={16} />{t('batch.resend')}</button>}
-              {admin && stream && !siteBatch && <button className="btn" data-testid="batch-admin-approve" disabled={!openN || decide.isPending} onClick={() => setAdminOpen(true)}><ShieldCheck size={16} />{t('batch.admin_approve')}</button>}
-              <button className="btn btn-danger" data-testid="batch-reject-all" disabled={decide.isPending || (!openN && !heldN)} onClick={() => setReturning('all')}><Undo2 size={16} />{t('batch.reject_all')}</button>
-              <button className="btn btn-primary" data-testid="batch-approve-all" disabled={!openN || decide.isPending} onClick={() => act(b, { action: 'approve', scope: 'all' }, t('approvals.done'))}><Check size={16} />{t('batch.approve_all', { count: openN })}</button>
+              {!!heldN && <Button  data-testid="batch-resend" disabled={submit.isPending} onClick={() => send(b)}><Send size={16} />{t('batch.resend')}</Button>}
+              {admin && stream && !siteBatch && <Button  data-testid="batch-admin-approve" disabled={!openN || decide.isPending} onClick={() => setAdminOpen(true)}><ShieldCheck size={16} />{t('batch.admin_approve')}</Button>}
+              <Button priority="danger"  data-testid="batch-reject-all" disabled={decide.isPending || (!openN && !heldN)} onClick={() => setReturning('all')}><Undo2 size={16} />{t('batch.reject_all')}</Button>
+              <Button priority="primary"  data-testid="batch-approve-all" disabled={!openN || decide.isPending} onClick={() => act(b, { action: 'approve', scope: 'all' }, t('approvals.done'))}><Check size={16} />{t('batch.approve_all', { count: openN })}</Button>
             </div>
           )}
           {!!heldN && (
@@ -236,10 +237,10 @@ export function RegisterBatch() {
               ) : (
                 <div className="flex items-center gap-2">
                   <input className="input flex-1" data-testid="batch-undo-reason" placeholder={t('batch.undo_reason')} value={undoReason} onChange={(e) => setUndoReason(e.target.value)} />
-                  <button className="btn btn-danger" data-testid="batch-undo" disabled={undoReason.trim().length < 3 || undo.isPending}
+                  <Button priority="danger"  data-testid="batch-undo" disabled={undoReason.trim().length < 3 || undo.isPending}
                     onClick={() => undo.mutate({ batch: b, reason: undoReason.trim() }, { onSuccess: (r) => setUndoOutcome((r.outcome ?? {}) as unknown as { voided?: number; corrected?: number; held?: { row_no: number; reason: string }[] }), onError: fail })}>
                     <Undo2 size={16} />{t('batch.undo_button')}
-                  </button>
+                  </Button>
                 </div>
               )}
               {!!undoOutcome?.held?.length && (
@@ -257,8 +258,8 @@ export function RegisterBatch() {
           {!picks.length && invalidN > 0 && validOpen.length > 0 && (
             <div className="mb-3 flex flex-wrap items-center gap-2 rounded-md bg-card2 p-2 text-sm" data-testid="batch-partial">
               <span className="flex-1">{t('batchReview.partial_note', { valid: validOpen.length, invalid: invalidN })}</span>
-              <button type="button" className="btn btn-primary" data-testid="batch-accept-valid" disabled={decide.isPending}
-                onClick={() => act(b, { action: 'approve', scope: 'rows', rows: validOpen.map((r) => ({ row_id: r.id, decision: 'approved' as const })) }, t('approvals.done'))}><Check size={14} aria-hidden />{t('batchReview.accept_valid', { count: validOpen.length })}</button>
+              <Button priority="primary" type="button"  data-testid="batch-accept-valid" disabled={decide.isPending}
+                onClick={() => act(b, { action: 'approve', scope: 'rows', rows: validOpen.map((r) => ({ row_id: r.id, decision: 'approved' as const })) }, t('approvals.done'))}><Check size={14} aria-hidden />{t('batchReview.accept_valid', { count: validOpen.length })}</Button>
             </div>
           )}
           <SelectionBar count={picks.length} busy={decide.isPending}
@@ -292,12 +293,12 @@ export function RegisterBatch() {
                           {r.task_id && r.site_id && <Link className="btn px-2 py-0.5 text-xs" data-testid={`batch-open-task-${rowId(r)}`} to={`/sites/${r.site_id}?task=${r.task_id}`}>{t('batch.open_task')}</Link>}
                           {canDecide && r.decision === 'pending' && (r.record_id || stream || siteBatch) && (
                             <>
-                              <button className="btn px-2 py-0.5 text-xs" data-testid={`batch-row-approve-${rowId(r)}`} disabled={decide.isPending} onClick={() => act(b, { action: 'approve', scope: 'rows', rows: [{ row_id: r.id, decision: 'approved' }] }, t('approvals.done'))}><Check size={12} />{t('approvals.approve')}</button>
-                              <button className="btn btn-danger px-2 py-0.5 text-xs" data-testid={`batch-row-reject-${rowId(r)}`} disabled={decide.isPending} onClick={() => setReturning(r.id)}><Undo2 size={12} />{t('batch.return')}</button>
+                              <Button className="px-2 py-0.5 text-xs" data-testid={`batch-row-approve-${rowId(r)}`} disabled={decide.isPending} onClick={() => act(b, { action: 'approve', scope: 'rows', rows: [{ row_id: r.id, decision: 'approved' }] }, t('approvals.done'))}><Check size={12} />{t('approvals.approve')}</Button>
+                              <Button priority="danger" className="px-2 py-0.5 text-xs" data-testid={`batch-row-reject-${rowId(r)}`} disabled={decide.isPending} onClick={() => setReturning(r.id)}><Undo2 size={12} />{t('batch.return')}</Button>
                             </>
                           )}
                           {canDecide && r.decision === 'pending_previous_approval' && (
-                            <button className="btn btn-danger px-2 py-0.5 text-xs" data-testid={`batch-row-reject-${rowId(r)}`} disabled={decide.isPending} onClick={() => setReturning(r.id)}><Undo2 size={12} />{t('batch.return')}</button>
+                            <Button priority="danger" className="px-2 py-0.5 text-xs" data-testid={`batch-row-reject-${rowId(r)}`} disabled={decide.isPending} onClick={() => setReturning(r.id)}><Undo2 size={12} />{t('batch.return')}</Button>
                           )}
                         </span>
                       </td>

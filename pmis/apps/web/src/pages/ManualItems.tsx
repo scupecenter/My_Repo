@@ -9,6 +9,7 @@ import { ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { tripoliToday } from '@/lib/today';
 import { DateInput } from '@/components/DateInput';
+import { Button, StatusChip } from '@/components/ui';
 
 /**
  * The form of one new value (Q118): a percentage, an effective date (today or earlier), a reason and its source (Q176). A date before the current
@@ -45,8 +46,8 @@ function AddValue({ item, onDone, openFrom, canCorrect }: { item: ManualItem; on
         <input className="input" data-testid="manual-source" value={source} minLength={2} maxLength={500} placeholder={t('manual.source_hint')} onChange={(e) => setSource(e.target.value)} required />
       </label>
       <div className="flex items-end gap-2">
-        <button type="submit" className="btn btn-primary" data-testid="manual-save" disabled={!ok || add.isPending}>{t('manual.save')}</button>
-        <button type="button" className="btn" onClick={onDone}>{t('manual.cancel')}</button>
+        <Button priority="primary" type="submit"  data-testid="manual-save" disabled={!ok || add.isPending}>{t('manual.save')}</Button>
+        <Button type="button"  onClick={onDone}>{t('manual.cancel')}</Button>
       </div>
       {openFrom && <p className="text-xs text-mute sm:col-span-5" data-testid="manual-closed-month">{t('manual.closed_month', { date: openFrom })}</p>}
       {add.isError && <p role="alert" className="text-sm text-lateInk sm:col-span-5" data-testid="manual-error">{errText(add.error, t)}</p>}
@@ -92,10 +93,10 @@ function SetPlan({ item, onDone }: { item: ManualItem; onDone: () => void }) {
             <li key={i} className="flex flex-wrap items-end gap-2">
               <label className="text-sm">{t('manual.point_date')}<DateInput className="input mono" data-testid={`plan-point-date-${i}`} value={x.date} onChange={(e) => setPoints((ps) => ps.map((y, j) => (j === i ? { ...y, date: e.target.value } : y)))} /></label>
               <label className="text-sm">{t('manual.point_pct')}<input type="number" min={0} max={100} step="0.001" className="input mono w-28" data-testid={`plan-point-pct-${i}`} value={x.pct} onChange={(e) => setPoints((ps) => ps.map((y, j) => (j === i ? { ...y, pct: e.target.value } : y)))} /></label>
-              {points.length > 1 && <button type="button" className="btn px-2" aria-label={t('manual.remove_point')} onClick={() => setPoints((ps) => ps.filter((_, j) => j !== i))}>×</button>}
+              {points.length > 1 && <Button type="button" className="px-2" aria-label={t('manual.remove_point')} onClick={() => setPoints((ps) => ps.filter((_, j) => j !== i))}>×</Button>}
             </li>
           ))}
-          <li><button type="button" className="btn px-2 text-xs" data-testid="plan-add-point" disabled={points.length >= 120} onClick={() => setPoints((ps) => [...ps, { date: '', pct: '' }])}><Plus size={14} />{t('manual.add_point')}</button></li>
+          <li><Button type="button" className="px-2 text-xs" data-testid="plan-add-point" disabled={points.length >= 120} onClick={() => setPoints((ps) => [...ps, { date: '', pct: '' }])}><Plus size={14} />{t('manual.add_point')}</Button></li>
         </ol>
       )}
       <p className="text-xs text-mute">{t('manual.plan_hint')}</p>
@@ -104,8 +105,8 @@ function SetPlan({ item, onDone }: { item: ManualItem; onDone: () => void }) {
         <label className="text-sm">{t('manual.source')}<input className="input" data-testid="plan-source" value={source} minLength={2} maxLength={500} onChange={(e) => setSource(e.target.value)} required /></label>
       </div>
       <div className="flex gap-2">
-        <button type="submit" className="btn btn-primary" data-testid="plan-save" disabled={!ok || save.isPending}>{t('manual.plan_save')}</button>
-        <button type="button" className="btn" onClick={onDone}>{t('manual.cancel')}</button>
+        <Button priority="primary" type="submit"  data-testid="plan-save" disabled={!ok || save.isPending}>{t('manual.plan_save')}</Button>
+        <Button type="button"  onClick={onDone}>{t('manual.cancel')}</Button>
       </div>
       {save.isError && <p role="alert" className="text-sm text-lateInk" data-testid="plan-error">{errText(save.error, t)}</p>}
     </form>
@@ -135,9 +136,9 @@ export function ManualItems() {
       {q.data && (
         <>
           <div className="flex flex-wrap gap-2 text-sm">
-            {q.data.without_value > 0 && <span className="chip bg-waitBg text-waitInk" data-testid="manual-without">{t('manual.without_value', { n: q.data.without_value })}</span>}
-            {(q.data.without_plan ?? 0) > 0 && <span className="chip bg-lockBg text-lockInk" data-testid="manual-without-plan">{t('manual.without_plan', { n: q.data.without_plan })}</span>}
-            {!q.data.can_edit && <span className="chip bg-lockBg text-lockInk" data-testid="manual-readonly">{t('manual.readonly')}</span>}
+            {q.data.without_value > 0 && <StatusChip tone="wait"  data-testid="manual-without">{t('manual.without_value', { n: q.data.without_value })}</StatusChip>}
+            {(q.data.without_plan ?? 0) > 0 && <StatusChip tone="lock"  data-testid="manual-without-plan">{t('manual.without_plan', { n: q.data.without_plan })}</StatusChip>}
+            {!q.data.can_edit && <StatusChip tone="lock"  data-testid="manual-readonly">{t('manual.readonly')}</StatusChip>}
           </div>
           <div className="card overflow-x-auto">
             <table className="w-full min-w-[760px] text-sm" data-testid="manual-table">
@@ -177,15 +178,15 @@ export function ManualItems() {
                     </td>
                     <td className="whitespace-nowrap p-2 text-end">
                       {i.history.length > 0 && (
-                        <button className="btn px-2" data-testid={`manual-history-btn-${i.item_code}`} aria-expanded={hist === i.item_code} onClick={() => setHist(hist === i.item_code ? null : i.item_code)}>
+                        <Button className="px-2" data-testid={`manual-history-btn-${i.item_code}`} aria-expanded={hist === i.item_code} onClick={() => setHist(hist === i.item_code ? null : i.item_code)}>
                           <History size={14} />{t('manual.history')}
-                        </button>
+                        </Button>
                       )}
                       {q.data.can_edit && i.weight > 0 && (
-                        <button className="btn ms-1 px-2" data-testid={`manual-add-${i.item_code}`} onClick={() => setOpen(open === i.item_code ? null : i.item_code)}><Plus size={14} />{t('manual.add')}</button>
+                        <Button className="ms-1 px-2" data-testid={`manual-add-${i.item_code}`} onClick={() => setOpen(open === i.item_code ? null : i.item_code)}><Plus size={14} />{t('manual.add')}</Button>
                       )}
                       {q.data.can_edit && i.weight > 0 && (
-                        <button className="btn ms-1 px-2" data-testid={`plan-add-${i.item_code}`} onClick={() => setPlanOpen(planOpen === i.item_code ? null : i.item_code)}><Plus size={14} />{t('manual.plan_add')}</button>
+                        <Button className="ms-1 px-2" data-testid={`plan-add-${i.item_code}`} onClick={() => setPlanOpen(planOpen === i.item_code ? null : i.item_code)}><Plus size={14} />{t('manual.plan_add')}</Button>
                       )}
                     </td>
                   </tr>
