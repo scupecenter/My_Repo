@@ -148,6 +148,8 @@ interface ErrorReportRow {
 }
 
 @Injectable()
+const setRowActionSchema = z.object({ action: z.enum(['skip', 'update', 'create']), reason: z.string().trim().min(3).max(1000) }).strict();
+
 export class ImportService {
   /** 0640: the alternative names of the columns of a register, by column code (empty when none has any). */
   private async aliasesOf(registerKey: string): Promise<Map<string, string[]>> {
@@ -849,11 +851,11 @@ export class ImportService {
     const rows = await this.db.tx.$queryRaw<{
       id: string; sheet: string; row_no: number; row_key: string | null; action: string; diff: Record<string, unknown> | null; errors: unknown[] | null; eff_decision: string;
       decided_by: string | null; decision_note: string | null; register_record_id: string | null; site_code: string | null; record_type: string | null; hold_reason: string | null; record_state: string | null;
-      task_code: string | null; task_id: string | null; site_id: string | null; warnings: unknown[] | null; source_ref: string | null; ord: number;
+      task_code: string | null; task_id: string | null; site_id: string | null; warnings: unknown[] | null; source_ref: string | null; ord: number; policy_override: string | null;
     }[]>(Prisma.sql`
       SELECT r.id::text AS id, r.sheet, r.row_no, r.row_key, r.action, r.diff, r.errors, r.eff_decision, r.decided_by::text AS decided_by, r.decision_note,
         r.register_record_id::text AS register_record_id, r.site_code, r.record_type, r.hold_reason, r.record_state,
-        r.task_code, r.task_instance_id::text AS task_id, r.site_id::text AS site_id, r.warnings, r.source_ref, r.ord
+        r.task_code, r.task_instance_id::text AS task_id, r.site_id::text AS site_id, r.warnings, r.source_ref, r.ord, r.payload -> '_policy' ->> 'override' AS policy_override
       FROM v_import_rows r
       WHERE r.batch_id = ${id}::uuid
         ${action !== undefined ? Prisma.sql`AND r.action = ${action}` : Prisma.empty}
@@ -879,6 +881,7 @@ export class ImportService {
           record_type: r.record_type,
           record_id: r.register_record_id,
           task_code: r.task_code,
+          policy_override: r.policy_override,
           task_id: r.task_id,
           site_id: r.site_id,
           warnings: r.warnings ?? [],
@@ -967,6 +970,13 @@ export class ImportService {
       throw new ProblemException(409, 'upload_processing', { detail: 'The file is still being checked. Wait until it ends, then send its batch.', extra: { upload_id: u.upload_id } });
     }
     throw e;
+  }
+
+  /** DAY1-8 (migration 4231): override one staged row that matches an existing record (update <-> skip <-> create), with a reason; the database audits it. */
+  async setRowAction(auth: AuthContext, id: string, rowId: string, raw: unknown) {
+    const b = parse(setRowActionSchema, raw);
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT imp_set_row_action(${id}::uuid, ${rowId}::uuid, ${b.action}::text, ${b.reason}::text) AS j`);
+    return r[0]!.j;
   }
 
   async submit(auth: AuthContext, id: string, ifMatch: string | undefined): Promise<Record<string, unknown>> {

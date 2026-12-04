@@ -284,6 +284,15 @@ export function useDecideBatch() {
   });
 }
 
+/** DAY1-8 (migration 4231): override one staged row that matches an existing record (update <-> skip <-> create), with a reason; the answer is the batch counts. */
+export function useSetRowAction() {
+  const qc = useQueryClient();
+  return useMutation<Record<string, unknown>, ApiError, { batchId: string; rowId: string; action: 'skip' | 'update' | 'create'; reason: string }>({
+    mutationFn: ({ batchId, rowId, ...body }) => api.post(`/import-batches/${batchId}/rows/${rowId}/action`, { body }),
+    onSettled: (_d, _e, v) => { if (v) settleBatch(qc, v.batchId); },
+  });
+}
+
 /** FR-9 (migration 1098): undo an applied register batch (uploader or System Admin, a reason, a step-up, If-Match; the database undoes row by row through the existing record doors). */
 export function useUndoBatch() {
   const qc = useQueryClient();
