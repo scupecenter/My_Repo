@@ -19009,10 +19009,8 @@ paths:
     get:
       tags: [templates]
       operationId: getImportBatchUndoPlan
-      summary: What undoing a batch would do, row by row (0.15.4945, DI-14 step 1)
-      description: |
-        0.15.4945. Read only, changes nothing. Same module right and visibility as `GET /import-batches/{batch_id}` (404 otherwise). Per row: `none` (never entered the flow, or rejected or voided already), `discard_staged` (staged only), `withdraw` (in review, through the existing flow), `restore` (approved update: a reviewed change restores the values from before), `retire` (approved create: a reviewed change retires the record), `skip_changed` (changed after the import, or no before values kept: left as it is and listed). `can_undo` is true when at least one row has an action and the batch is not `undone` or `discarded`. At most 500 rows (`truncated`).
       summary: What undoing a batch would do, row by row (0.15.4946, DI-14 step 1)
+      description: |
         0.15.4946. Read only, changes nothing. Same module right and visibility as `GET /import-batches/{batch_id}` (404 otherwise). Per row: `none` (never entered the flow, or rejected or voided already), `discard_staged` (staged only), `withdraw` (in review, through the existing flow), `restore` (approved update: a reviewed change restores the values from before), `retire` (approved create: a reviewed change retires the record), `skip_changed` (changed after the import, or no before values kept: left as it is and listed). `can_undo` is true when at least one row has an action and the batch is not `undone` or `discarded`. At most 500 rows (`truncated`).
       responses:
         '200':
@@ -26802,8 +26800,10 @@ components:
       properties:
         enabled: { type: boolean }
     GateLogEntry:
+      type: object
       description: '0.15.851 (N-101): one pass of a posted warehouse document through the gate of its site.'
       required: [id, movement_id, direction, site_id, region_id, passed_at]
+      properties:
         id: { type: string, format: uuid }
         movement_id: { type: string, format: uuid }
         direction: { type: string, enum: ['in', 'out'] }
@@ -26817,8 +26817,10 @@ components:
         doc_no: { type: [string, 'null'] }
         site_code: { type: string }
     GateLogInput:
+      type: object
       additionalProperties: false
       required: [movement_id, direction]
+      properties:
         movement_id: { type: string, format: uuid }
         direction: { type: string, enum: ['in', 'out'] }
         vehicle: { type: string, maxLength: 80 }
@@ -26826,15 +26828,20 @@ components:
         note: { type: string, maxLength: 500 }
         passed_at: { type: string, format: date-time }
     GateLogList:
+      type: object
       required: [items, page]
+      properties:
         items: { type: array, items: { $ref: '#/components/schemas/GateLogEntry' } }
         page: { $ref: '#/components/schemas/PageInfo' }
     WarehouseDemandGroup:
+      type: object
       required: [need_unit, need_group, needed, short, sites, pending]
+      properties:
         need_unit: { type: string }
         need_group: { type: string }
         item:
           type: [object, 'null']
+          properties:
             item_id: { type: string, format: uuid }
             item_code: { type: string }
             item_name: { type: string }
@@ -26843,7 +26850,9 @@ components:
         sites: { type: integer, description: How many planned sites draw on the group. }
         pending: { type: boolean, description: A rule of the group is not confirmed or the need cannot be judged yet. }
     WarehouseDemand:
+      type: object
       required: [days, planned_sites, items]
+      properties:
         days: { type: integer }
         planned_sites: { type: integer }
         items: { type: array, items: { $ref: '#/components/schemas/WarehouseDemandGroup' } }
@@ -31610,8 +31619,7 @@ components:
     UiFeatures:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
-      required: [avatars, new_badge, inbox, panel, data_hub, field_pwa, map, unsaved_guard, finance_hub, my_day, import_undo]
-      required: [avatars, new_badge, inbox, panel, data_hub, dash_number_format, field_pwa, map, unsaved_guard, finance_hub, polling, records, charts, my_day]
+      required: [avatars, new_badge, inbox, panel, data_hub, dash_number_format, field_pwa, map, unsaved_guard, finance_hub, polling, records, charts, my_day, import_undo]
       properties:
         avatars: { $ref: '#/components/schemas/UiAvatars' }
         new_badge: { $ref: '#/components/schemas/UiNewBadge' }
