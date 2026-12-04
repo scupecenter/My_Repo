@@ -6775,6 +6775,9 @@
     "rate_bad": "The red limit cannot be above the amber limit."
   },
   "contractorPerf": {
+    "insufficient": "Too few records",
+    "level_ok": "Good",
+    "level_insufficient": "Not enough data",
     "first_pass": "First-time pass",
     "none_hint": "Performance rows appear once contractors have contracts and activity.",
     "title": "Contractor performance",
