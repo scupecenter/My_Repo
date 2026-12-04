@@ -34,7 +34,7 @@ describe('alert rule template: HLC fiber scope conflict (D52)', () => {
   it('is offered with the two conflicting statuses, and saves as a rule through the normal create call', async () => {
     const list = await admin.api.call('get', PATH);
     expect(list.status).toBe(200);
-    const t = (list.body.templates as { id: string; kind: string; params: Record<string, unknown>; title_en: string; title_ar: string; body_en: string; body_ar: string; link: string; audience: object }[]).find((x) => x.id === 'hlc-fiber-conflict');
+    const t = (list.body.catalogue.templates as { id: string; kind: string; params: Record<string, unknown>; title_en: string; title_ar: string; body_en: string; body_ar: string; link: string; audience: object }[]).find((x) => x.id === 'hlc-fiber-conflict');
     expect(t).toBeDefined();
     expect(t!.kind).toBe('result_failed');
     expect(t!.params).toEqual({ register_key: 'hlc', field_code: 'fiber_status', fail_values: ['No Fiber', 'Through MW Link'] });
