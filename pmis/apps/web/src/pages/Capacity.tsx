@@ -73,7 +73,7 @@ export function Capacity() {
       <PageHeader title={t('capacity.title')} subtitle={t('capacity.subtitle')} settings="capacity" />
       <Toolbar filters={
         <Combobox testid="capacity-region" label={t('sites.all_regions')} placeholder={t('sites.all_regions')} emptyText={t('picker.none')} value={region}
-            options={[{ id: '', label: t('sites.all_regions') }, ...(regions.data ?? []).map((r) => ({ id: r.id, label: (lang === 'ar' && r.name_ar) || r.name_en }))]} onChange={(id) => setRegion(id)} />
+            options={[{ id: '', label: t('sites.all_regions') }, ...(regions.data ?? []).map((r) => ({ id: String(r.id), label: (lang === 'ar' && r.name_ar) || r.name_en }))]} onChange={(id) => setRegion(id)} />
       } tools={<Link className="btn" to="/admin/settings/screens/capacity" data-testid="capacity-edit">{t('capacity.edit')}</Link>} />
       {body()}
     </div>

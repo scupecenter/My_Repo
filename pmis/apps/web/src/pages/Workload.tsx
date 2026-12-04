@@ -26,7 +26,7 @@ function RegionSelect({ value, onChange }: { value: string; onChange: (v: string
   const regions = useRegions();
   return (
     <Combobox testid="workload-region" label={t('sites.all_regions')} placeholder={t('sites.all_regions')} emptyText={t('picker.none')} value={value}
-        options={[{ id: '', label: t('sites.all_regions') }, ...(regions.data ?? []).map((r) => ({ id: r.id, label: (i18n.language === 'ar' && r.name_ar) || r.name_en }))]} onChange={(id) => onChange(id)} />
+        options={[{ id: '', label: t('sites.all_regions') }, ...(regions.data ?? []).map((r) => ({ id: String(r.id), label: (i18n.language === 'ar' && r.name_ar) || r.name_en }))]} onChange={(id) => onChange(id)} />
   );
 }
 
