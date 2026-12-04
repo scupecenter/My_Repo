@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { DashboardOps } from "@/api/dashboard";
 import { fmtNum } from "@/lib/dashFormat";
+import { StatusChip } from "@/components/ui";
 import { Card } from "./dashboardBits";
 import { AgingRow } from "./dashboardOps";
 import { NoAccess } from "./dashboardNoAccess";
@@ -27,9 +28,9 @@ export function OpsFinanceCard({ ops, listed = false }: { ops: Ops; listed?: boo
   if (!f || !f.available || !f.advances || !f.amounts || !f.achievement) return null;
   const lang = i18n.language;
   const stat = (label: string, value: string, testid: string) => (
-    <span className="chip border border-line" data-testid={testid}>
+    <StatusChip data-testid={testid}>
       {label} <b className="ms-1 tnum">{value}</b>
-    </span>
+    </StatusChip>
   );
   return (
     <Card title={t("dash.ops.finance_title")} testid="dash-ops-finance" className="print:break-inside-avoid">
@@ -41,9 +42,9 @@ export function OpsFinanceCard({ ops, listed = false }: { ops: Ops; listed?: boo
             {stat(t("dash.ops.finance_advances"), String(f.advances.total), "dash-finance-total")}
             {stat(t("dash.ops.finance_open"), String(f.advances.open), "dash-finance-open")}
             {f.advances.hidden_amounts > 0 && (
-              <span className="chip border border-line" data-testid="dash-finance-hidden">
+              <StatusChip data-testid="dash-finance-hidden">
                 {t("dash.ops.finance_hidden", { n: f.advances.hidden_amounts })}
-              </span>
+              </StatusChip>
             )}
           </div>
           <div className="mb-3 flex flex-wrap gap-2 text-sm">
