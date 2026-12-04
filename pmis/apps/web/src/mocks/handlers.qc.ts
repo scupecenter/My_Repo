@@ -337,7 +337,7 @@ export const qcHandlers = [
     if (!x) return problem(404, 'not_found', 'Not found');
     const b = (await request.json()) as Record<string, unknown> & { reason?: string };
     if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required' }] });
-    for (const k of ['name_en', 'name_ar', 'photo_rules', 'stream', 'blocking_rule', 'blocks_preliminary_acceptance', 'is_active'] as const) if (b[k] !== undefined) (x as never)[k] = b[k];
+    for (const k of ['name_en', 'name_ar', 'photo_rules', 'stream', 'blocking_rule', 'blocks_preliminary_acceptance', 'is_active'] as const) if (b[k] !== undefined) (x as Record<string, unknown>)[k] = b[k];
     x.version += 1;
     return HttpResponse.json(x, { headers: { ETag: `"${x.version}"` } });
   }),

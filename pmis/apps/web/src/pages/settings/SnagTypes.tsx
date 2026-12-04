@@ -43,7 +43,7 @@ export function SnagTypes() {
     && shots.every((s) => s.length <= 40);
   const submit = (reason: string) => {
     if (!dlg) return;
-    const photo_rules = { min_count: minN, ...(shots.length ? { shot_types: shots } : {}), formats: f.formats, max_size_mb: sizeN };
+    const photo_rules = { min_count: minN, ...(shots.length ? { shot_types: shots } : {}), formats: f.formats as SnagType['photo_rules']['formats'], max_size_mb: sizeN };
     const base = { name_en: f.name_en.trim(), name_ar: f.name_ar.trim() === '' ? null : f.name_ar.trim(), photo_rules, stream: f.stream === '' ? null : f.stream, blocking_rule: f.blocking_rule, blocks_preliminary_acceptance: f.blocks_pac, reason };
     const req = dlg.k === 'add'
       ? save.mutateAsync({ body: { ...base, code: f.code } })
