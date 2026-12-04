@@ -2,6 +2,8 @@
 
 Generated from the master list on 2026-12-04 (19:18 EET export). One row per item: current status and the pull requests carrying it. 3601 items.
 
+> **Note (2026-12-04, after the 19:18 EET export):** PR states after this export are not reflected here yet. Known changes since the export: PR #791 merged; PR #1612 merged (warehouse preferred supplier, migration 1541); 16 draft PRs marked ready for review (#2230, #2232, #2236, #2237, #2238, #2243, #2249, #2255, #2229, #2231, #2233, #2235, #2226, #943, #1840, #2799). Regenerate from the master list to refresh this file.
+
 | Item | Status | PR |
 |---|---|---|
 | A11Y-FIX-2617 | In progress | #2617 open |
