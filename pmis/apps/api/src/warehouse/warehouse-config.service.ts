@@ -67,6 +67,7 @@ const limitPut = z
     reason,
   })
   .strict();
+const itemSupplierPut = z.object({ state: z.enum(["listed", "preferred", "removed"]), reason }).strict();
 const RMA_STATUSES = ["sent", "replaced", "credited", "rejected", "closed"];
 const rmaCreate = z
   .object({
@@ -194,6 +195,27 @@ export class WarehouseConfigService {
     return this.call(
       Prisma.sql`SELECT admin_save_region_vendor(${Number(rawRegion)}::int, ${b.wl_vendor}::text, ${b.reason}::text, ${version}::int) AS r`,
     );
+  }
+
+  // ------------------------------------------------------------------ suppliers per item (contract 0.15.1541)
+  /** The suppliers of an item, the preferred one first. Needs the warehouse view. */
+  async listItemSuppliers(rawItem: string): Promise<{ items: unknown[] }> {
+    await this.access.requireRegions("warehouse", "view");
+    if (!uuidSchema.safeParse(rawItem).success) throw problems.notFound("Unknown item.");
+    const rows = await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
+      SELECT s.supplier_party_id::text AS supplier_party_id, e.name AS supplier, s.is_preferred, e.is_active
+      FROM warehouse_item_suppliers s JOIN external_parties e ON e.id = s.supplier_party_id
+      WHERE s.item_id = ${rawItem}::uuid ORDER BY s.is_preferred DESC, e.name`);
+    return { items: rows };
+  }
+
+  /** List, prefer or remove one supplier of an item: System Admin or a delegate of warehouse.items.edit for all regions, a reason, audited. */
+  async putItemSupplier(rawItem: string, rawParty: string, raw: unknown): Promise<unknown> {
+    await this.access.requireAdmin("warehouse_items", "edit");
+    if (!uuidSchema.safeParse(rawItem).success) throw problems.notFound("Unknown item.");
+    if (!uuidSchema.safeParse(rawParty).success) throw problems.notFound("Unknown supplier.");
+    const b = parse(itemSupplierPut, raw);
+    return this.call(Prisma.sql`SELECT admin_save_item_supplier(${rawItem}::uuid, ${rawParty}::uuid, ${b.state}::text, ${b.reason}::text) AS r`);
   }
 
   // ------------------------------------------------------------------ reorder limits (contract 0.15.342)
