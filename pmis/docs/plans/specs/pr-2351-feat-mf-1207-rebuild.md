@@ -1,73 +1,17 @@
-# PR 2351: feat(reports): send the company score text to company contacts (m166, migration 1113)
+# PR 2351: MF-1207 rebuild, code stripped (close-candidate)
 
-Status: built in this draft PR (branch `feat/mf-1207-rebuild`). CI is the gate; the writer of this note ran nothing locally.
-Type: Behavior change (API and/or web code).
+Status: draft, close-candidate. Documentation only in the net diff against main: no migration, no contract change, no code change, no permission change.
 
-## What it does
-- Strip carried base migrations and feature content (carried by #1840 + #2799 migrations 1871/4121-4124; close-candidate)
-- Revert "Personal API tokens: read-only tokens on chosen scopes with an end date"
-- Revert "Hide the security settings pages from view-only roles with a per-role allow-list"
-- Revert "rls-allowlist: api_tokens entry for the 0890 table (guard coverage)"
-- Dashboard pipeline: animated flow style (defaults unchanged)
-- Make the upload-policy test retry once on a version race
-- Fix two code-scanning alerts (settings gear label, doc script integrity)
-- rls-allowlist: api_tokens entry for the 0890 table (guard coverage)
-- Add a row-level security coverage guard to CI
-- Hide the security settings pages from view-only roles with a per-role allow-list
+## What happened
+The branch was opened as a rebuild of the uncovered parts of closed #1207 (cross-spawn bump, default dashboard tile widths, automatic snag from a failed result, folded register_records triggers, row-level security coverage guard in CI, two code-scanning fixes, upload-policy test retry, animated dashboard pipeline style). The personal API tokens and the security-pages allow-list were split out to #2356.
+Commit `02f2eb4d5f` then stripped the carried base migrations and the feature content, because it is carried by #1840 and #2799 (migrations 1871 and 4121-4124). Earlier commits stay in the history; nothing was rewritten.
 
-## Where it changes
-Web screens and components:
-- `apps/web/src/components/CompanyScoreCard.tsx`
-- `apps/web/src/components/ScreenSettingsLink.tsx`
-- `apps/web/src/components/SendReportToContact.tsx`
-- `apps/web/src/pages/Dashboard.tsx`
-- `apps/web/src/pages/dashboardPipelineFlow.css`
-- `apps/web/src/pages/dashboardPipelineStyles.tsx`
-- `apps/web/src/pages/settings/AlertRules.tsx`
-- `apps/web/src/pages/settings/ApiTokens.tsx`
-- `apps/web/src/pages/settings/DashboardSettings.tsx`
-- `apps/web/src/pages/settings/ReportContactsSettings.tsx`
-- and 3 more
-
-API code:
-- `apps/api/src/access/access.service.ts`
-- `apps/api/src/app.module.ts`
-- `apps/api/src/auth/api-token-auth.service.ts`
-- `apps/api/src/auth/auth.types.ts`
-- `apps/api/src/auth/session.guard.ts`
-- `apps/api/src/auth/session.service.ts`
-- `apps/api/src/auth/token-routes.ts`
-- `apps/api/src/common/problem.ts`
-- `apps/api/src/contractors/report-contacts.controller.ts`
-- `apps/api/src/contractors/report-contacts.service.ts`
-- and 16 more
-
-Migrations:
-- `apps/api/prisma/migrations/0890_api_tokens/migration.sql`
-- `apps/api/prisma/migrations/0893_security_settings_role_access/migration.sql`
-- `apps/api/prisma/migrations/1113_report_company_contacts/migration.sql`
-- `apps/api/prisma/migrations/1114_report_contact_attachments/migration.sql`
-- `apps/api/prisma/migrations/1365_dash_default_widths/migration.sql`
-- `apps/api/prisma/migrations/1368_alert_auto_snag/migration.sql`
-- and 9 more
-
-## Contract and settings
-Routes added to the contract: none.
-Setting or catalogue keys seen in the diff: none.
-
-## Language
-New EN keys: 0. New AR keys: 0.
+## Net change against main
+- One HANDOVER row, this spec, a plan note and one Arabic changelog fragment.
+- Migrations named in the history (0890, 0893, 1113, 1114, 1365, 1368, 1369) are not part of the net change.
 
 ## Tests
-- `apps/api/test/alert-rules.test.ts`
-- `apps/api/test/api-tokens.test.ts`
-- `apps/api/test/dash-default-widths.test.ts`
-- `apps/api/test/ops-limits.test.ts`
-- `apps/api/test/report-contacts.test.ts`
-- `apps/api/test/rls-guard-tool.test.ts`
-- `apps/api/test/settings-screens-api.test.ts`
-- `apps/api/test/smtp-attachment.test.ts`
-- and 11 more
+None in the net diff. CI is the gate.
 
-## Not covered
-Owner decisions and defaults are those in the code and the PR description. Nothing here replaces CI.
+## Next
+Close once #1840 and #2799 are merged. The close is the owner's decision.
