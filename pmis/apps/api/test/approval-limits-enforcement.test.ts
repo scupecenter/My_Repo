@@ -32,6 +32,12 @@ describe('approval limit refusal', () => {
     expect(sql).not.toMatch(/reg_open_level|reg_notify/);
   });
 
+  it('adds the optional PO / WO amount field without touching existing rows', () => {
+    expect(sql).toMatch(/'procurement', 'po_wo_amount'.*'number', false/);
+    expect(sql).toMatch(/ON CONFLICT \(register_key, code\) DO NOTHING/);
+    expect(sql).not.toMatch(/UPDATE register_records/i);
+  });
+
   it('widens no grant', () => {
     expect(sql).not.toMatch(/GRANT (SELECT|INSERT|UPDATE|DELETE)/i);
     expect(sql).not.toMatch(/TO pmis_app/);

@@ -5,9 +5,15 @@
 -- Additive only: one function, one trigger, no table or grant change, no permission widening. The check sits on register_level_actors, the one row every approval
 -- path writes (single, batch, historical), so no existing function is patched.
 -- Amount of the record: Advance = financial_advances.requested_amount; Invoice = invoices.amount; PO / WO = data.po_wo_amount of a procurement record when present
--- (the Procurement register has no amount field today, so a PO / WO without one is not limited).
+-- (added here as an optional field; a PO / WO without an amount is not limited).
 -- A row applies when limit_scope matches and amount_from <= amount <= amount_to (empty = no upper end). When a band matches, the approver must be named by a matching
 -- row (approver_user, or approver_role = a role code or English name that the person holds now). When no band matches, nothing is refused.
+
+-- The amount of a PO / WO (LYD): one optional field on the Procurement register, so the PO and WO limits can be judged. Additive: no existing record or column changes; it is empty on old records (an empty amount is not limited).
+INSERT INTO register_fields (register_key, code, label_en, label_ar, field_type, required, is_actual, derived, options, in_list, section, sort_order) VALUES
+  ('procurement', 'po_wo_amount', 'PO / WO Amount (LYD)', 'مبلغ أمر الشراء / العمل (د.ل)', 'number', false, false, false, NULL, false, 'Order', 65)
+ON CONFLICT (register_key, code) DO NOTHING;
+SELECT tpl_sync_all();
 
 CREATE OR REPLACE FUNCTION approval_limit_holder(p_user uuid, p_rows jsonb) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
