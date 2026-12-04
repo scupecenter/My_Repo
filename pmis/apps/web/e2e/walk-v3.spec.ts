@@ -7,7 +7,7 @@ test('walk: register timeline', async ({ page }) => {
   test.setTimeout(180000);
   await page.goto('/login');
   await page.getByTestId('login-identifier').fill('9001');
-  await page.getByTestId('login-password').fill('Walk-Admin-Pass-2026');
+  await page.getByTestId('login-password').fill((process.env.WALK_ADMIN_PASSWORD ?? 'Walk-Fixture-Pass-Local-1'));
   await page.getByTestId('login-submit').click();
   await page.waitForURL((u) => !u.pathname.startsWith('/login'), { timeout: 20000 });
 

@@ -1,6 +1,6 @@
 # Register grid row grouping (XL-7): collapsible groups with subtotals
 
-Scope: Ahmed's option "ب" (relayed 2026-12-01): row grouping on the register grid, collapsible groups, a subtotal line per group.
+Scope: The owner's option "ب" (relayed 2026-12-01): row grouping on the register grid, collapsible groups, a subtotal line per group.
 Spec first; build in small draft batches after review. Nothing here changes permissions, visibility or stored record data.
 
 ## 1. What exists today (audit, live files)

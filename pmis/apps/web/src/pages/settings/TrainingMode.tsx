@@ -11,7 +11,7 @@ import { UnsavedGuard } from '@/lib/unsavedGuard';
 type Draft = { on: boolean; text_en: string; text_ar: string };
 
 /**
- * Settings > Data > Training mode (N-095, a reading to confirm with Ahmed; migration 0829, contract 0.15.829). A switch that shows a "Training mode" banner on every screen,
+ * Settings > Data > Training mode (N-095, a reading to confirm with the owner; migration 0829, contract 0.15.829). A switch that shows a "Training mode" banner on every screen,
  * with an optional text in English and Arabic. It changes nothing else: no data is separated, no mail or notification is changed, no permission moves. A System Admin
  * changes it with a reason and a step-up (audited).
  */
