@@ -41,6 +41,7 @@ describe('W8: Settings > Display (table display defaults)', () => {
   it('every signed-in user reads the defaults (the seed before any save) with an ETag', async () => {
     const res = await plain.api.call('get', '/settings/table-display');
     expect(res.status).toBe(200);
+    expect(Object.keys(res.body.defaults).sort()).toEqual(['align', 'density', 'groupbar', 'select_all_max', 'size', 'wrap', 'zebra']);
     expect(Object.keys(res.body.defaults).sort()).toEqual(['align', 'density', 'groupbar', 'rangeedit', 'size', 'wrap', 'zebra']);
     expect(etag(res)).toBe(`"${res.body.version}"`);
   });
@@ -117,6 +118,20 @@ describe('W8: Settings > Display (table display defaults)', () => {
     const back = await put(admin, { defaults: { ...base, align: 'start' }, reason: 'Back to the default' }, etag(end));
     expect(back.status).toBe(200);
     expect(back.body.defaults.align).toBe('start');
+  });
+
+  it('N-059: select_all_max is optional in a PUT, reads 2000 by default, and must be a whole number from 100 to 5000', async () => {
+    const cur = await admin.api.call('get', '/settings/table-display');
+    expect(cur.body.defaults.select_all_max).toBe(2000);
+    const base = { size: 'md', align: 'start', density: 'comfortable', wrap: false, zebra: true, groupbar: true };
+    const bad = await put(admin, { defaults: { ...base, select_all_max: 50 }, reason: 'Too small' }, etag(cur));
+    expect(bad.status).toBe(422);
+    expect(codes(bad)).toEqual(['/defaults/select_all_max:invalid']);
+    const ok = await put(admin, { defaults: { ...base, select_all_max: 3000 }, reason: 'Allow more rows' }, etag(cur));
+    expect(ok.status).toBe(200);
+    expect(ok.body.defaults.select_all_max).toBe(3000);
+    const back = await put(admin, { defaults: { ...base, select_all_max: 2000 }, reason: 'Back to the default' }, etag(ok));
+    expect(back.status).toBe(200);
   });
 
   it('the setting cannot be written around its door (the app role changes nothing; the guard trigger refuses)', async () => {

@@ -227,6 +227,9 @@
 .login-preview[data-device='desktop'] .auth-shell[data-side='end'] [data-testid='auth-panel']{order:2}
 
 /* N-036: adaptive table columns. A cell never shrinks below 4.5rem (long Arabic or Latin words wrap instead of being cut), and a table wider than its box scrolls in its own wrapper. Text align and padding use logical sides, so Arabic mirrors without a second rule set. */
+/* N-019: the WideTable and the documents grid are TableKit tracks (div role=table), their header cells are columnheader divs: the same Text alignment option, with the # and Site ID columns kept at the start */
+[data-talign='center'] [role='table'] [role='columnheader']:not([data-testid='wide-col-num']):not([data-testid='wide-col-site']){text-align:center;justify-content:center}
+[data-talign='center'] [role='table'] [data-testid='wide-col-site']{text-align:start;justify-content:flex-start}
 table th,table td{min-width:4.5rem;overflow-wrap:anywhere}
 table th[data-col='rowno'],table td[data-col='rowno']{min-width:0}
 .overflow-x-auto>table,.overflow-auto>table{min-width:100%}
