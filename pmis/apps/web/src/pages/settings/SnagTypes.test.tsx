@@ -41,7 +41,9 @@ describe('Snag types settings (0.15.4104)', () => {
     await u.type(within(dlg).getByTestId('st-name-en'), 'Weld defect');
     await u.type(within(dlg).getByTestId('st-name-ar'), 'عيب لحام');
     await u.selectOptions(within(dlg).getByTestId('st-stream'), 'TE');
-    expect(within(dlg).getByTestId('st-dialog-submit')).toBeDisabled();
+    // a missing reason is refused with a message (the submit stays enabled)
+    await u.click(within(dlg).getByTestId('st-dialog-submit'));
+    expect(await within(dlg).findByTestId('st-dialog-reason-error')).toBeInTheDocument();
     await u.type(within(dlg).getByTestId('st-dialog-reason'), 'new weld checks');
     await u.click(within(dlg).getByTestId('st-dialog-submit'));
     expect(await screen.findByTestId('st-row-WELD')).toHaveTextContent('Weld defect');
