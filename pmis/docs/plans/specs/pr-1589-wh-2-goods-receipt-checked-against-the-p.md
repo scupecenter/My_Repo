@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: WH-2: goods receipt checked against the Procurement order (migration 1484)
 - Base branch: `main`
-- Size: 28 files changed, 1452 insertions(+), 5 deletions(-)
+- Size: 30 files changed, 1553 insertions(+), 5 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
 - Migration: 1484_po_receipt_check.sql
 - Contract (`contracts/openapi.yaml`): changed
