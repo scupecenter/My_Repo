@@ -25954,15 +25954,6 @@ export interface components {
             version: number;
             can_edit: boolean;
         };
-        DashboardThresholdsInput: {
-            stale_days: number;
-            due_soon_days: number;
-        };
-        DashboardThresholdRange: {
-            default: number;
-            min: number;
-            max: number;
-        };
         NewDeviceCodeSettingInput: components["schemas"]["WithReason"] & {
             enabled: boolean;
             code_minutes: number;
@@ -25972,6 +25963,25 @@ export interface components {
             /** Format: uuid */
             user_id: string;
             minutes?: number;
+        };
+        DashboardThresholdsInput: {
+            stale_days: number;
+            due_soon_days: number;
+        };
+        DashboardThresholdRange: {
+            default: number;
+            min: number;
+            max: number;
+        };
+        DashboardThresholds: components["schemas"]["DashboardThresholdsInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: components["schemas"]["UserRef"] | null;
+            ranges: {
+                stale_days: components["schemas"]["DashboardThresholdRange"];
+                due_soon_days: components["schemas"]["DashboardThresholdRange"];
+            };
         };
         SchedulesInput: {
             daily: number;
