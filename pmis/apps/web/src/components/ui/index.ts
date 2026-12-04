@@ -6,3 +6,5 @@ export { Input } from './Input';
 export { Badge } from './Badge';
 export { Chooser, type ChooserOption, type ChooserProps } from './Chooser';
 export { Field } from './Field';
+export { Menu, type MenuItem } from './Menu';
+export { Tooltip } from './Tooltip';
