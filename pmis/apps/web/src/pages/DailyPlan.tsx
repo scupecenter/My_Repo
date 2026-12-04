@@ -162,7 +162,7 @@ export function DailyPlan() {
           {plans.some((p) => p.can_edit) && <button type="button" className="btn" data-testid="daily-plan-create" onClick={() => setCreating(true)}><ListPlus size={16} aria-hidden />{t('dailyPlan.create_plan')}</button>}
           {plans.some((p) => p.can_edit) && <button type="button" className="btn btn-accent" data-testid="daily-plan-add" onClick={() => setAdding(true)}><Plus size={16} aria-hidden />{t('dailyPlan.add_site')}</button>}
           <LayoutPanel testid="daily-plan-layout" table={table} />
-          <ColumnMenu density={false} api={table} label={(id) => t(`dailyPlan.col.${id}`)} />
+          <ColumnMenu density={false} freeze={false} api={table} label={(id) => t(`dailyPlan.col.${id}`)} />
           <MoreMenu
             settings="daily_plan"
             items={[

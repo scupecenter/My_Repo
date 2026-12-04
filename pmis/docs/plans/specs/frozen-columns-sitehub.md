@@ -12,9 +12,11 @@ Decision (owner, 2026-11-29): Site Hub freezes the row number and Site ID, plus 
 ## Reuse
 WideTable (new optional `frozenKeys` prop, default none, so no other screen changes), the drafts store (as the open-record choice), `useSiteMasterSections`, `bareHeader`.
 
-## Not in this change
-- TableKit, TableStandard and StandardTable are untouched. Their grids keep their own identity pin and the Display "Freeze the first columns" switch. Extending the pick to them needs an owner OK to touch those files.
-- The Site Hub grid view (Sites.tsx, TableKit) keeps its default pin.
+## Every other table (owner OK 2026-12-04: features everywhere they fit)
+- TableKit grids (Site Hub grid view, registers, My Work, task grid, library archive, StandardTable and log tables): the Columns menu has a pin switch on each non-identity column. A person freezes up to 3 (`FROZEN_MAX`); they move after the identity columns and stick after them (`Prefs.frozen`, per screen, kept with the other column prefs; "Reset columns" clears it).
+- The identity columns, "Freeze the first columns" off (Display), and saved views are unchanged: with the identity columns off no extra column is frozen, and applying a saved view keeps the person's frozen picks.
+- Additive only: `ColumnMenu` has an optional `freeze` prop (default on; Daily Plan passes false because its own table draws no sticky columns), `pin()` is now given `tbl.cols` in StandardTable and LogTable so several frozen columns stack. No security or permission code changed.
+- Site Hub wide table: the Settings picker above (the wide table is not a TableKit grid).
 
 ## Tests
-`components/frozenColsSitehub.test.tsx` (clean-up of the stored list, sticky offsets, no default change), `pages/frozenColsSettings.test.tsx` (pick, order, limit, reset), plus the existing wide-table suites.
+`components/frozenColsSitehub.test.tsx` (clean-up of the stored list, sticky offsets, no default change), `pages/frozenColsSettings.test.tsx` (pick, order, limit, reset), `components/frozenExtraKit.test.tsx` (TableKit pin switch, offsets, limit, identity off), plus the existing wide-table suites.

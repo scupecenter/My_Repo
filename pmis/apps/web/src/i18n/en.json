@@ -3493,6 +3493,8 @@
     "more_none": "No tool matches",
     "resize": "Resize column {{col}}",
     "fit_hint": "Double-click the edge to fit the column to its content",
+    "freeze": "Freeze {{col}} after the first columns",
+    "unfreeze": "Unfreeze {{col}}",
     "move_earlier": "Move {{col}} earlier",
     "move_later": "Move {{col}} later",
     "narrower": "Narrower: {{col}}",

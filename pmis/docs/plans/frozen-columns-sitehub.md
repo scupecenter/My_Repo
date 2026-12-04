@@ -5,4 +5,4 @@
 3. SitesWideTable: frozen columns first, no group header, skipped when the scope lacks them.
 4. Settings > Screens > Tables: `FrozenColumnsSettings` card, EN and AR text.
 5. Tests, spec, HANDOVER row, Arabic fragment.
-6. Later, with owner OK: the same pick in TableKit grids.
+6. TableKit grids (owner OK): `Prefs.frozen`, `withFrozen`, `toggleFrozen`, the pin switch in ColumnMenu, `pin(..., tbl.cols)` in StandardTable and LogTable, tests.
