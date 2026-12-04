@@ -14,6 +14,7 @@ export function IndexReading({
   overrides,
   className = "",
   digits = 2,
+  hint,
 }: {
   kind: IndexKind;
   value: number | string | null | undefined;
@@ -23,6 +24,8 @@ export function IndexReading({
   className?: string;
   /** decimals of the value (the S-curve card has always shown three) */
   digits?: number;
+  /** a short extra tooltip on the whole reading (the owner wording: not an EVM SPI) */
+  hint?: string;
 }) {
   const { t, i18n } = useTranslation();
   const st = useIndexTexts().data;
@@ -31,7 +34,7 @@ export function IndexReading({
   const band = indexBand(n, st ? { lower: st.lower, upper: st.upper } : undefined);
   const explain = indexExplain(kind, t, typed);
   return (
-    <span className={`inline-flex flex-col gap-0.5 ${className}`} data-testid={testid}>
+    <span className={`inline-flex flex-col gap-0.5 ${className}`} data-testid={testid} title={hint}>
       <span className={`chip border border-line ${tone ?? ""}`} title={explain} data-band={band ?? "na"}>
         {t(`dash.index.${kind}.name`)}:{" "}
         {n === null ? (
