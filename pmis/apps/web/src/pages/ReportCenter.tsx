@@ -6,6 +6,7 @@ import { postDownload } from '@/api/client';
 import { fetchReportSnapshot, useReportLibrary, useReportsSettings, useRunReport, type ReportRun } from '@/api/reports';
 import { PrintButton, PrintSheet } from '@/components/PrintSheet';
 import { EMPTY_LAYOUT, CELL_BG, ReportLayoutPanel, layoutParams, loadLayout, type Layout } from '@/components/ReportLayoutPanel';
+import { ReportDesignsPanel, type DesignOptions } from '@/components/ReportDesignsPanel';
 import { ReportDeliveryLog } from '@/components/ReportDeliveryLog';
 import { ReportSchedulePanel } from '@/components/ReportSchedulePanel';
 import { ReportSendDialog } from '@/components/ReportSendDialog';
@@ -109,6 +110,9 @@ export function ReportCenter() {
         {run.isError && <p className="text-lateInk" role="alert" data-testid="rc-error">{t('reportCenter.failed')}</p>}
       </section>
 
+      <ReportDesignsPanel reportKey={key}
+        current={() => ({ view, ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by as (typeof GROUP_BY)[number] } : {}), ...lp })}
+        onOpen={(o: DesignOptions) => { setPickedView((o.view ?? '') as View | ''); setFrom(o.from ?? ''); setTo(o.to ?? ''); setBy(o.group_by ?? ''); setLayout({ calc: o.calc ?? [], colours: o.colours ?? [] }); }} />
       {result && (
         <PrintSheet title={title} filters={filters} orientation="landscape" testId="rc-sheet">
           <div className="flex flex-wrap items-center gap-2 print:hidden" data-testid="rc-actions">
