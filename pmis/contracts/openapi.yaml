@@ -2426,6 +2426,26 @@ paths:
               schema: { type: string }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /me/menu-counts:
+    get:
+      tags: [me]
+      operationId: getMenuCounts
+      summary: The two menu numbers (approvals and my work) in one light call
+      description: |
+        N-002, N-024. Returns `approvals` and `my_work`: the `counts.total` that `GET /approvals` (tab all) and `GET /me/tasks` (bucket do_now) answer, with the same scope and rights; a number the
+        caller may not read is null. No row is returned. The menu asks it once a minute and not while the tab is hidden.
+      responses:
+        '200':
+          description: The counts.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [approvals, my_work]
+                properties:
+                  approvals: { type: [integer, 'null'] }
+                  my_work: { type: [integer, 'null'] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /me/tasks:
     get:
       tags: [me]

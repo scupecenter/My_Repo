@@ -1435,6 +1435,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/menu-counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The two menu numbers (approvals and my work) in one light call
+         * @description N-002, N-024. Returns `approvals` and `my_work`: the `counts.total` that `GET /approvals` (tab all) and `GET /me/tasks` (bucket do_now) answer, with the same scope and rights; a number the
+         *     caller may not read is null. No row is returned. The menu asks it once a minute and not while the tab is hidden.
+         */
+        get: operations["getMenuCounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/tasks": {
         parameters: {
             query?: never;
@@ -33558,6 +33579,30 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getMenuCounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        approvals: number | null;
+                        my_work: number | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     listMyTasks: {
