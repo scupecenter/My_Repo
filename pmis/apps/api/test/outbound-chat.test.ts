@@ -33,7 +33,7 @@ describe('chat webhook destination', () => {
 
   it('adds format to every destination of an overview', () => {
     const j = withFormat({ enabled: true, destinations: [{ kind: 'chat', target: 'https://hooks.slack.com/\u2026' }, { kind: 'email', target: 'a@b.co' }] });
-    expect(j.destinations.map((d: { format: string }) => d.format)).toEqual(['slack', 'signed']);
+    expect(((j.destinations as unknown) as { format: string }[]).map((d) => d.format)).toEqual(['slack', 'signed']);
   });
 
   it('the message is the product name, the kind and the title, on one line, at most 300 characters of title', () => {
