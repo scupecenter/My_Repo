@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { EmptyState, QueryFallback } from '@/components/States';
 import { Link } from 'react-router-dom';
 import { ApiError } from '@/api/client';
 import { useContractorPerformance } from '@/api/settings';
@@ -8,12 +9,12 @@ import type { ContractorPerformanceRow } from '@/api/types';
 type Level = ContractorPerformanceRow['level'];
 const TONE: Record<Level, string> = { ok: 'bg-card2', amber: 'bg-lateBg text-lateInk', red: 'bg-lateBg text-lateInk font-bold', insufficient: 'bg-card2 text-mute' };
 
-function Chip({ level, label, testid }: { level: Level; label: string; testid?: string }) {
+export function Chip({ level, label, testid }: { level: Level; label: string; testid?: string }) {
   const { t } = useTranslation();
   return <span className={`chip ${TONE[level]}`} data-testid={testid} data-level={level}>{label} <span className="text-xs">({t(`contractorPerf.level_${level}`)})</span></span>;
 }
 
-const pctText = (p: number | null | undefined) => (p === null || p === undefined ? '—' : `${p}%`);
+export const pctText = (p: number | null | undefined) => (p === null || p === undefined ? '—' : `${p}%`);
 
 /** Contractor performance, read only (contract 0.15.89): a section of the Contractors reports; a caller who may not read it sees nothing. */
 export function ContractorPerformance() {
@@ -37,7 +38,8 @@ export function ContractorPerformance() {
     <section className="card space-y-2 p-4" data-testid="cr-performance">
       <h2 className="font-bold">{t('contractorPerf.title')}</h2>
       <p className="text-sm text-mute">{t('contractorPerf.note')}</p>
-      {q.data && !q.data.items.length && <p className="text-sm">{t('contractorPerf.none')}</p>}
+      {!q.data && <QueryFallback queries={[q]} testid="cr-perf-loading" />}
+      {q.data && !q.data.items.length && <EmptyState testid="cr-perf-empty" title={t('contractorPerf.none')} hint={t('contractorPerf.none_hint')} />}
       {!!q.data?.items.length && (
         <StandardTable<ContractorPerformanceRow> screen="contractor-performance" testid="cperf-table" cols={cols} rows={q.data.items} rowId={(r) => r.party_id} rowTestId={(r) => `perf-${r.name}`} noun="items" exportName="contractor-performance" />
       )}
