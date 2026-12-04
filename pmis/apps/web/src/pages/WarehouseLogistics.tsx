@@ -138,7 +138,6 @@ export function SupplierReturns() {
             </select></label>
           <label className="block text-sm font-semibold">{t('wh.rma_qty')}
             <PlainInput type="number" code="wh-rma-qty" value={String((f.qty) ?? '')} onChange={(nv) => setF({ ...f, qty: nv })} extra={{ min: 0, step: "any", className: "input mt-1 font-normal", testid: "wh-rma-qty" }} /></label>
-            <input type="number" min={0} step="any" className="input mt-1 font-normal" data-testid="wh-rma-qty" value={f.qty} onChange={(e) => setF({ ...f, qty: e.target.value })} /></label>
           {suppliers.length > 0 && (
             <label className="block text-sm font-semibold">{t('wh.rma_supplier_party')}
               <select className="input mt-1 font-normal" title={t('wh.rma_supplier_party_hint')} data-testid="wh-rma-party" value={f.party}
