@@ -8,8 +8,6 @@ import { HYBRID, isHybrid, isRealJob } from '@/lib/hybrid';
  * Keep this the single list; the real API grows by adding lines here, and by changing `VITE_REAL_API` later.
  */
 export const REAL_API_AUTH_USERS = [
-  ['get', '/settings/dashboard/site-complexity-weighting'],
-  ['put', '/settings/dashboard/site-complexity-weighting'],
   ['post', '/auth/local/login'],
   ['post', '/auth/local/password'],
   ['post', '/auth/local/password-reset/request'],
@@ -820,6 +818,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/dashboard/tab-activities'],
   ['get', '/settings/dashboard/progress-rag'],
   ['put', '/settings/dashboard/progress-rag'],
+  ['get', '/settings/dashboard/site-complexity-weighting'],
+  ['put', '/settings/dashboard/site-complexity-weighting'],
   ['get', '/settings/integrations/outbound'],
   ['put', '/settings/integrations/outbound/enabled'],
   ['post', '/settings/integrations/outbound/destinations'],
