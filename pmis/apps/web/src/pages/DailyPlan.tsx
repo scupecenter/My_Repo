@@ -372,7 +372,7 @@ function RowDialog({ row, tab, onClose, onSave, busy, error }: {
             <label className="text-sm font-semibold">{t('dailyPlan.record_link_register')}
               <select className="input mt-1 font-normal" data-testid="daily-plan-link-register" value={lkReg} onChange={(e) => { setLkReg(e.target.value); setLkRec(''); }}>
                 <option value="">{t('dailyPlan.record_link_none')}</option>
-                {(defs.data ?? []).filter((d) => d.enabled !== false).map((d) => <option key={d.register_key} value={d.register_key}>{(i18n.language.startsWith('ar') ? d.name_ar : null) ?? d.name_en}</option>)}
+                {(defs.data ?? []).map((d) => <option key={d.register_key} value={d.register_key}>{(i18n.language.startsWith('ar') ? d.name_ar : null) ?? d.name_en}</option>)}
                 {lkReg && !(defs.data ?? []).some((d) => d.register_key === lkReg) && <option value={lkReg}>{lkReg}</option>}
               </select>
             </label>
