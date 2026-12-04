@@ -1,6 +1,9 @@
 # Stories: registers
 
-Each register is a separate module with its own menu (CLAUDE.md). Every create or change in a register goes through the stage's Matrix levels (WF-01). Its fields are those of the Master sheet named under it. One short section per register.
+Each register is a separate module with its own menu (owner-answers-2026-11-04.md). Every create or change in a register goes through the stage's Matrix levels (WF-01). Its fields are those of the Master sheet named under it. One short section per register.
+Status (checked against main 2026-12-04): a requirements or decisions record (rules, stories, questions, answers). It has no single piece of code to check; the code and the tests are the current truth.
+
+Each register is a separate module with its own menu (owner-answers-2026-11-04.md). Every create or change in a register goes through the stage's Matrix levels (WF-01). Its fields are those of the Master sheet named under it. One short section per register.
 
 ## RG-GEC GECOL power (D21, D50; Master AC, BW)
 - **Given** a site with AC GECOL Power = Yes
@@ -30,7 +33,7 @@ Each register is a separate module with its own menu (CLAUDE.md). Every create o
 - **Given** a team whose Specialization does not match the order Scope (Scope Match: CW scopes need CW; TE Installation needs TE; TE Dismantle accepts TE or CW)
   **When** the row is saved
   **Then** its Check column flags it.
-- Contractors and Teams are child lists: one contract per company and one team per row. There are no capacity or certificate checks (D26; CLAUDE.md drops team capacity).
+- Contractors and Teams are child lists: one contract per company and one team per row. There are no capacity or certificate checks (D26; owner-answers-2026-11-04.md drops team capacity).
 
 ## RG-PRM Permits & HSE (D36, D49)
 - **Given** a permit row (Type from PAType, Applied, Status = Applied / Approved / Rejected / N/A, Valid From, Valid To)
@@ -43,7 +46,7 @@ Each register is a separate module with its own menu (CLAUDE.md). Every create o
 - **Given** a PTW row with Stop Work = Yes and no Stop Lifted Date
   **When** gate AX or DQ is evaluated
   **Then** the gate stays blank.
-- HSE incidents are deferred to the mobile app (CLAUDE.md).
+- HSE incidents are deferred to the mobile app (owner-answers-2026-11-04.md).
 
 ## RG-WH Warehouse (D57–D62, D72)
 - **Given** a movement (Type = PL / OPEN / ADJ / TE DN / CW DN / TE RN / CW RN, Doc No., Date, Site, Status, Condition, Reason, quantities per item)
@@ -71,7 +74,7 @@ Each register is a separate module with its own menu (CLAUDE.md). Every create o
   **When** it is saved without a reason or an approver
   **Then** it is refused.
 
-## RG-ISS Issue Log, several issues per site (CLAUDE.md; BP §09; Master GA:GE)
+## RG-ISS Issue Log, several issues per site (owner-answers-2026-11-04.md; BP §09; Master GA:GE)
 - **Given** a site
   **When** users raise 3 issues (Issue, Owner, Raised Date, Status = Open / In Progress / Closed, Remark; plus the blocked gate, due date, root cause and corrective action from BP §09)
   **Then** all 3 are kept, each with its own lifecycle and the option to reopen.
@@ -125,7 +128,7 @@ Each register is a separate module with its own menu (CLAUDE.md). Every create o
   **Then** D8 reads Configuration and planned RSL from them.
   **And** they feed the CW PAC form quantities (BP §05).
 
-## RG-MTG Meetings (CLAUDE.md lists the register; no Master sheet)
+## RG-MTG Meetings (owner-answers-2026-11-04.md lists the register; no Master sheet)
 - **Given** a meeting record
   **When** it is saved
   **Then** it holds Date, Title, Type, Attendees (users), Linked sites, Minutes file, and Action items (owner, due date, status).
