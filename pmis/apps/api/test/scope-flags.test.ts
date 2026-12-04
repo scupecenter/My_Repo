@@ -28,7 +28,7 @@ describe('scope flags (LS-6)', () => {
     expect(r.status).toBe(200);
     expect(r.headers['etag']).toBeTruthy();
     const flags = r.body.flags as { code: string; label_en: string; is_system: boolean; expr_cols: string[]; is_active: boolean }[];
-    expect(flags.filter((f) => f.is_system).map((f) => f.code).sort()).toEqual(['adaption_only', 'cw', 'grid_power', 'optical_fiber', 'hub_terminal', 'rfi', 'te', 'tower']);
+    expect(flags.filter((f) => f.is_system).map((f) => f.code).sort()).toEqual(['adaption_only', 'cw', 'grid_power', 'hub_terminal', 'optical_fiber', 'rfi', 'te', 'tower']);
     expect((r.body.site_columns as string[]).length).toBe(6);
 
     // an engine flag takes a new label only
