@@ -65,7 +65,7 @@ export function parseFilter(src: string, codes: Set<string>): FNode {
   const peek = () => t[p]; const next = () => t[p++];
   const isId = (v: string) => peek()?.k === 'id' && peek()?.v === v;
   const col = (): string => { const x = next(); if (!x || x.k !== 'id' || !codes.has(x.v)) throw new ODataError('$filter', `Unknown property ${x?.v ?? ''}.`); return x.v; };
-  const lit = (): string | number | boolean | null => {
+  const lit = (): string | number | boolean | null | { d: string } => {
     const x = next(); if (!x) throw new ODataError('$filter', 'A value is missing.');
     if (x.k === 'str') return x.v; if (x.k === 'num') return Number(x.v); if (x.k === 'date') return { d: x.v };
     if (x.k === 'id' && x.v === 'true') return true; if (x.k === 'id' && x.v === 'false') return false; if (x.k === 'id' && x.v === 'null') return null;
