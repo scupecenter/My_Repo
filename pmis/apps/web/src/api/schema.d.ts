@@ -14692,6 +14692,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/team-calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open planned tasks with the person each is pinned to (N-087, read only)
+         * @description N-087, no migration. Needs `view` on `sites` and on `reports`; only the caller's regions (same rule as `/reports/workload`). Open tasks (open, entry, in_review, in_approval) with a planned date, at most 1000 rows, oldest date first. `holder` is the person the task is pinned to (the claimant), or null when nobody claimed it: an unclaimed task is not spread over everyone who could take it. `late` = the SLA is past its maximum. Optional `from` and `to` (YYYY-MM-DD, 422 otherwise) and `region_id`.
+         */
+        get: operations["getTeamCalendar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports/site-compare": {
         parameters: {
             query?: never;
@@ -57650,6 +57670,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StageTimesReport"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getTeamCalendar: {
+        parameters: {
+            query?: {
+                region_id?: number;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Planned open tasks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            task_id: string;
+                            /** Format: uuid */
+                            site_id: string;
+                            site_code: string;
+                            name_en: string;
+                            /** Format: date */
+                            date: string;
+                            late: boolean;
+                            holder: components["schemas"]["UserRef"] | null;
+                        }[];
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];

@@ -1862,6 +1862,11 @@
     "text_granted": "Notice to the requester: granted",
     "text_declined": "Notice to the requester: declined"
   },
+  "teamCal": {
+    "toggle": "Show the team's planned tasks",
+    "hint": "Open tasks with a planned date in your own regions, one colour per person.",
+    "unclaimed": "not claimed"
+  },
   "calview": {
     "views": "View",
     "view_month": "Month",
