@@ -1,3 +1,4 @@
+import { Field } from "@/components/ui";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useHealthBands, useSetHealthBands } from "@/api/dashboardSettings";
@@ -58,30 +59,24 @@ export function HealthBands() {
         {t("scopeMatch.version", { version: s.version })}
       </p>
       <div className="flex flex-wrap items-end gap-4">
-        <label className="block text-sm">
-          {t("healthBands.green")}
-          <input
+        <Field label={t("healthBands.green")}><input
             type="number"
             min={1}
             max={100}
-            className="input mt-1 w-28"
+            className="input w-28"
             data-testid="health-bands-green"
             value={cur.green}
             onChange={(e) => setDraft({ ...cur, green: e.target.value })}
-          />
-        </label>
-        <label className="block text-sm">
-          {t("healthBands.amber")}
-          <input
+          /></Field>
+        <Field label={t("healthBands.amber")}><input
             type="number"
             min={0}
             max={99}
-            className="input mt-1 w-28"
+            className="input w-28"
             data-testid="health-bands-amber"
             value={cur.amber}
             onChange={(e) => setDraft({ ...cur, amber: e.target.value })}
-          />
-        </label>
+          /></Field>
         <p className="text-sm text-mute" data-testid="health-bands-red">
           {t("healthBands.red", { amber: Number.isFinite(a) ? a : "" })}
         </p>
