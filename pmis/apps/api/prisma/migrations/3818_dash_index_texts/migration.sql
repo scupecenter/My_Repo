@@ -1,5 +1,5 @@
--- 1051_dash_index_texts (contract 0.15.1054): the wording and band edges of the SPI and CPI labels are editable in Settings > Dashboard.
--- Mirror: apps/api/prisma/migrations/1051_dash_index_texts/migration.sql (kept byte-identical).
+-- 3818_dash_index_texts (contract 0.15.3818): the wording and band edges of the SPI and CPI labels are editable in Settings > Dashboard.
+-- Mirror: apps/api/prisma/migrations/3818_dash_index_texts/migration.sql (kept byte-identical).
 --
 -- One new setting, dashboard.index_texts: {"lower":0.95,"upper":1.05,"texts_en":{},"texts_ar":{},"version":0}. An empty text means the built-in wording.
 -- Allowed text keys: spi.ahead, spi.on, spi.behind, spi.explain, cpi.ahead, cpi.on, cpi.behind, cpi.explain (up to 200 characters each).
@@ -31,7 +31,7 @@ BEGIN
   PERFORM public.calc_require_reason(p_reason);
   INSERT INTO public.settings (key, value, description, updated_at)
   VALUES ('dashboard.index_texts', '{"lower":0.95,"upper":1.05,"texts_en":{},"texts_ar":{},"version":0}',
-          'Wording and band edges of the SPI and CPI labels on the dashboard (1051). Empty text = built-in wording.', now())
+          'Wording and band edges of the SPI and CPI labels on the dashboard (3818). Empty text = built-in wording.', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'dashboard.index_texts' FOR UPDATE;
   cur := public.dash_index_texts_json();
