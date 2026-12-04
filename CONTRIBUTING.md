@@ -28,7 +28,7 @@ Updating a server and recovering from a failed migration are in [`pmis/docs/ops/
 
 ## CI
 
-Eight checks must pass before a merge: Installer scripts, OpenAPI lint, API tests, SAST, Dependencies, Web, IaC and Secrets. How to run each one locally is in [`pmis/infra/README.md`](pmis/infra/README.md).
+Nine checks run on every pull request and must pass before a merge: Installer scripts, OpenAPI lint, RLS coverage, API tests, SAST, Dependencies, Web, IaC and Secrets. How to run each one locally is in [`pmis/infra/README.md`](pmis/infra/README.md).
 
 ## Reporting a problem
 

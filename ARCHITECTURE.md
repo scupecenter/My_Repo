@@ -111,7 +111,7 @@ flowchart TB
 
 ## 7. Quality gates
 
-Every pull request runs: API typecheck, lint, build and tests on PostgreSQL 16; web typecheck, lint, unit tests, build and Playwright end-to-end; OpenAPI lint; installer script checks; and the security workflow (secret scan on the tree and on the full git history, code scan, dependency scan, infrastructure scan). A pull request is merged only when all eight checks pass. See [`pmis/infra/README.md`](pmis/infra/README.md) and ADR [0018](pmis/docs/adr/0018-delivery-process.md).
+Every pull request runs: API typecheck, lint, build and tests on PostgreSQL 16; web typecheck, lint, unit tests, build and Playwright end-to-end; OpenAPI lint; the row-level security coverage guard; installer script checks; and the security workflow (secret scan on the tree and on the full git history, code scan, dependency scan, infrastructure scan). A pull request is merged only when all nine checks pass. See [`pmis/infra/README.md`](pmis/infra/README.md) and ADR [0018](pmis/docs/adr/0018-delivery-process.md).
 
 ## 8. Numbers and how to recount them
 
