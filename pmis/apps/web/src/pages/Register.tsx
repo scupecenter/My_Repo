@@ -57,7 +57,6 @@ import { parseTsv, rectCells, toTsv, type CellRect } from "@/lib/rangeClip";
 import { pastedValue } from "@/lib/rangePaste";
 import { PIVOT_NONE } from "@/lib/pivot";
 import { cellRule, colRange, databarColor, rangeShare, rowRule, scaleBackground, TONE_STYLE, visualRule, type FormatRule, type RuleKind } from "@/lib/condFormat";
-import { cellRule, rowRule, TONE_STYLE, type RuleKind } from "@/lib/condFormat";
 import { FormDialog } from "@/components/FormDialog";
 import { ruleText, type FormatCol } from "@/components/FormatRulesEditor";
 import { useRegions } from "@/api/sites";
