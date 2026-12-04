@@ -101,3 +101,5 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 ## 7. Next
 
 There is no fixed list here any more. Open work is in the open pull requests and in the `open` (مفتوح) lines of the newest `CHANGELOG.md` entries. Still planned for a later phase: the CPE / end-user installation module and the mobile app.
+
+- 2026-12-04 (PR #421, feat(media): per-user thumbnail rate limit in Settings > Documents > Media (SEC-2; 0.15.398, 0440); migration 0470_media_thumb_rate 0470_media_thumb_rate ; contract changed (openapi.yaml, schema.d.ts); en and ar strings): tests media-gallery.test.ts Media.test.tsx ; row added in the verification pass because the PR carried no HANDOVER line of its own.
