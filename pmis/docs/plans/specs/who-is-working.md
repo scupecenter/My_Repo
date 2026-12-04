@@ -37,3 +37,7 @@ Each batch is its own PR, stacked; each PR marks its spec rows built.
 - b1: the roster returns only records the caller may read (region scope, register read right); stale rows never appear; the `presence` section validates (unknown key, non-boolean) and seeds on.
 - b2: avatars list the editors, hover card shows record + since + Away, Go to location opens the record drawer, switch off hides the stack; EN and AR, RTL.
 - b3: default-on switches, save with reason and If-Match, read-only without the right, switch off hides the feature; EN and AR.
+
+## Status
+
+- 2026-12-01: the field-level phase delivered (migration 1381, contract 0.15.1381): the ping carries an optional `field`, a register grid cell edit (the grid layout's inline editor) sends it, the roster and record-level reads return it, and the register hover card shows it as an Editing line with the field label. A drawer edit stays whole-record (null). No permission change.
