@@ -2,7 +2,7 @@
 --
 -- Additive. No new table: the history is the audit rows the saves of the settings already write (entity_type 'setting'). Reading needs the Settings screen (admin.settings view),
 -- the same right as the screens. A restore is not written here: the screen sends the old value through the setting's own save (reason, step-up, If-Match, its own audit row), so
--- no right is widened. Keys that name a secret (secret, token, password) never appear. The Security tab shows its history and offers no restore.
+-- no right is widened. Keys that name a secret (secret, token, password) never appear. The Security tab shows its history and offers restore through the setting's own save, like every other tab.
 --   1. Setting settings.history = {"enabled": true, "restore": true, "rows": 20}, guarded like 0402, with setting_history_value(), setting_history_state(), admin_set_setting_history().
 --   2. setting_history(key, limit): the audit rows of one setting, newest first: who, when, why, the value before and after, the fields that changed.
 SELECT set_config('app.region_ids', '*', true);
