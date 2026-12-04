@@ -113,6 +113,11 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
     return { ...r, storage: this.storage() };
   }
 
+  /** GET /settings/data-reset/settings (restore of data_reset.settings): the guarded settings as the save returns them, from data_reset_cfg(). */
+  async settings(): Promise<Json> {
+    return this.one(Prisma.sql`SELECT data_reset_cfg() AS r`);
+  }
+
   /** The dry run of a chosen scope (contract 0.15.71): counts per part and per table, the closure and its hash. No parts: everything. */
   plan(rawParts: unknown, rawNarrow: unknown = {}): Promise<Json> {
     const q = parse(partsQuery, typeof rawParts === 'string' && rawParts !== '' ? rawParts : undefined);
