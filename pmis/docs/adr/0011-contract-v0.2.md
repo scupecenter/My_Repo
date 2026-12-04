@@ -3,7 +3,7 @@
 - Status: Proposed. Needs a read-through by the developer and the product owner's answers to the open points below.
 - Related: `contracts/openapi.yaml` 0.2.1; ADR 0001 §6 (contract versioning), 0002 §9b, 0003, 0004, 0005, 0007, 0009, 0010; `docs/spec/staff-registry.md`; owner-answers-2026-11-04.md decisions B9, B11, B12, B12b.
 - Update 2026-12-04 (checked against main): superseded as a version label: the contract has moved far past 0.2 (`contracts/openapi.yaml` is at 0.15.x). Keep this record for the decisions it made; the file `contracts/openapi.yaml` is the current contract.
-- Related: `contracts/openapi.yaml` 0.2.1; ADR 0001 §6 (contract versioning), 0002 §9b, 0003, 0004, 0005, 0007, 0009, 0010; `docs/spec/staff-registry.md`; CLAUDE.md decisions B9, B11, B12, B12b.
+- Related: `contracts/openapi.yaml` 0.2.1; ADR 0001 §6 (contract versioning), 0002 §9b, 0003, 0004, 0005, 0007, 0009, 0010; `docs/spec/staff-registry.md`; owner-answers-2026-11-04.md decisions B9, B11, B12, B12b.
 
 ## Context
 Contract 0.1 covered phase P1 only. The web app (React, MSW mocks generated from the contract) must show every UI decision in owner-answers-2026-11-04.md before the API exists. Without endpoints for the staff registry, absence and reassignment, registers, templates, generated forms, warehouse, snags, custom fields, notifications, System Log and the dashboard, the mocks would be invented by the web agent, which breaks "contract first".
