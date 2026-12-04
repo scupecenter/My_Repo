@@ -35347,8 +35347,8 @@ components:
         file_types: {type: object, additionalProperties: {type: string, enum: [document, image, archive, executable]}, description: 'Closed catalogue: extension to group.'}
         catalogue: {type: array, items: {type: string}, description: 'The report codes that can be allowed.'}
         version: {type: integer, minimum: 0}
-        updated_at: {type: string, format: date-time, nullable: true}
-        updated_by: {type: object, nullable: true, properties: {id: {type: string, format: uuid}, display_name: {type: string}}}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {type: [object, 'null'], properties: {id: {type: string, format: uuid}, display_name: {type: string}}}
     ReportContactOptions:
       type: object
       required: [enabled, reports, text_enabled, attachments_enabled, allowed_types, allow_upload, pdf_available, max_attachment_kb, contacts]
@@ -35366,7 +35366,7 @@ components:
           items:
             type: object
             required: [id, name, email, is_primary]
-            properties: {id: {type: string, format: uuid}, name: {type: string}, role: {type: string, nullable: true}, email: {type: string}, is_primary: {type: boolean}}
+            properties: {id: {type: [string, 'null'], format: uuid}, name: {type: string}, role: {type: string}, email: {type: string}, is_primary: {type: boolean}}
     ReportContactSend:
       type: object
       required: [party_id, report, contact_ids]
@@ -35380,7 +35380,7 @@ components:
       required: [subject, body, format, attachment, recipients]
       properties:
         format: {type: string, enum: [text, pdf, xlsx, upload]}
-        attachment: {type: object, nullable: true, required: [filename, size_bytes, source], properties: {filename: {type: string}, size_bytes: {type: integer}, source: {type: string, enum: [generated, upload]}}}
+        attachment: {type: [object, 'null'], required: [filename, size_bytes, source], properties: {filename: {type: string}, size_bytes: {type: integer}, source: {type: string, enum: [generated, upload]}}}
         subject: {type: string}
         body: {type: string}
         recipients: {type: array, items: {type: object, required: [id, name, email], properties: {id: {type: string, format: uuid}, name: {type: string}, email: {type: string}}}}
@@ -35394,7 +35394,7 @@ components:
           items:
             type: object
             required: [contact_id, name, email, result]
-            properties: {contact_id: {type: string, format: uuid}, name: {type: string}, email: {type: string}, result: {type: string}, reason: {type: string, nullable: true}}
+            properties: {contact_id: {type: [string, 'null'], format: uuid}, name: {type: string}, email: {type: string}, result: {type: string}, reason: {type: string}}
     MailPolicy:
       description: '0.15.261. The setting `mail.policy`.'
       allOf:
