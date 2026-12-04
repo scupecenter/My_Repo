@@ -1,4 +1,5 @@
 import * as Popover from "@radix-ui/react-popover";
+import { Switch } from '@/components/ui/Switch';
 import {
   ArrowLeft,
   ArrowRight,
@@ -43,6 +44,7 @@ import {
 } from "@/lib/tablePrefs";
 import { cleanRules, type FormatRule } from "@/lib/condFormat";
 import { Tip } from "./Tip";
+import { KIND_TONE, type StateKind } from "@/lib/stateKind";
 
 export const SEL_W = 36;
 export const HEADER_H = 37;
@@ -225,6 +227,11 @@ export function StatusChip({
       </span>
     </Tip>
   );
+}
+
+/** A state chip: the colour comes from the state's kind (lib/stateKind), the shape and tooltip from StatusChip. */
+export function StateChip({ kind, tone, children, testid, text, stateAttr }: { kind?: StateKind; tone?: string; children: ReactNode; testid?: string; text?: string; stateAttr?: string }) {
+  return <StatusChip tone={tone ?? (kind ? KIND_TONE[kind] : "bg-lockBg text-lockInk")} testid={testid} text={text} stateAttr={stateAttr}>{children}</StatusChip>;
 }
 
 export function SelectBox({
@@ -483,16 +490,12 @@ export function ColumnMenu({
                 px = api.prefs.width[d.id] ?? d.w;
               return (
                 <li key={d.id} className="flex items-center gap-1">
-                  <label className="flex flex-1 items-center gap-2 truncate">
-                    <input
-                      type="checkbox"
+                  <div className="flex flex-1 items-center gap-2 truncate"><Switch
+                     
                       checked={shown}
                       disabled={d.pinned}
                       data-testid={`col-toggle-${d.id}`}
-                      onChange={() => api.toggle(d.id)}
-                    />
-                    {label(d.id)}
-                  </label>
+                      onChange={() => api.toggle(d.id)} label={label(d.id)} /></div>
                   {!d.pinned && (
                     <>
                       <button
