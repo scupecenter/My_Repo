@@ -58,7 +58,6 @@ const PANEL_SEED = { mode: 'popover', width: 'medium', show_tabs: true };
 const MYDAY_SEED = { enabled: true, change_days: 3 };
 const LOADING_SEED = { enabled: true, level: 'full', count_up: true, skeleton: true, charts: true, count_up_ms: 600 };
 const FIRST_SEED = { tab_bar: false, pull_refresh: false, one_hand: false };
-const LOADING_SEED = { enabled: true, level: 'full' };
 const INBOX = { tabs_enabled: true, default_tab: 'priority', priority_kinds: ['mention', 'system'] };
 
 describe('Settings > Screens > Interface (ui.features)', () => {
