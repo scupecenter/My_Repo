@@ -10,6 +10,7 @@ import { fieldErrors } from '@/lib/fields';
 import { fmtDateTime } from '@/lib/time';
 import { FieldErr } from './Calendar';
 import { OtherReminders } from './OtherReminders';
+import { useSettingsPageBar } from './SettingsShell';
 
 type Row = ExpiryRadarInput['registers'][number];
 const MAX_LEADS = 6;
@@ -27,6 +28,8 @@ export function ExpiryRadar() {
   const [draft, setDraft] = useState<Record<number, string>>({});
   const [open, setOpen] = useState(false);
   const errs = fieldErrors(save.error);
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own Save button
+  const inShell = useSettingsPageBar({ dirty: f !== null, saving: save.isPending, saveDisabled: (f !== null && (f.rows.some((r, i) => f.rows.findIndex((x) => x.register_key === r.register_key && x.field === r.field) !== i) || f.rows.some((r) => r.lead_days.length < 1 || !r.field))), saveTestId: 'radar-save', onSave: () => setOpen(true), onDiscard: () => { setF(null); setDraft({}); } });
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="radar-error">{errText(q.error, t)}</p>;
   if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
   const cands = q.data.candidates;
@@ -134,7 +137,7 @@ export function ExpiryRadar() {
         {dup && <p role="alert" className="text-sm text-lateInk" data-testid="radar-dup">{t('radar.dup')}</p>}
         <FieldErr errs={errs} path="/registers" />
         <div className="flex gap-2">
-          <button className="btn btn-accent" data-testid="radar-save" disabled={!dirty || invalid} onClick={() => setOpen(true)}>{t('common.save')}</button>
+          {!inShell && <button className="btn btn-accent" data-testid="radar-save" disabled={!dirty || invalid} onClick={() => setOpen(true)}>{t('common.save')}</button>}
           {dirty && <button className="btn" data-testid="radar-reset" onClick={() => { setF(null); setDraft({}); }}>{t('radar.undo')}</button>}
         </div>
       </section>

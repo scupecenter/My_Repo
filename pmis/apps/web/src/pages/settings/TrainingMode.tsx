@@ -8,6 +8,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { useSettingsPageBar } from './SettingsShell';
 
 type Draft = { on: boolean; text_en: string; text_ar: string };
 
@@ -24,6 +25,8 @@ export function TrainingModeSettings() {
   const q = useTrainingMode(), set = useSetTrainingMode();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [open, setOpen] = useState(false);
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own Save button
+  const inShell = useSettingsPageBar({ enabled: q.data?.can_edit ?? false, dirty: (!!draft && !!q.data && JSON.stringify({ on: draft.on, text_en: draft.text_en.trim(), text_ar: draft.text_ar.trim() }) !== JSON.stringify({ on: q.data.on, text_en: q.data.text_en.trim(), text_ar: q.data.text_ar.trim() })), saving: set.isPending, saveTestId: 'training-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
   if (!q.data) return <QueryFallback queries={[q]} testid="training-loading" />;
   const cur = q.data;
   const v: Draft = draft ?? { on: cur.on, text_en: cur.text_en, text_ar: cur.text_ar };

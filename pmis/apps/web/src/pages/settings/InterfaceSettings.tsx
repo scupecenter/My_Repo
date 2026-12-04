@@ -13,6 +13,7 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { INBOX_TABS } from '@/lib/inboxPriority';
 import { FieldErr } from './Calendar';
+import { NAV_GADGET_KEYS, useNavGadgets } from '@/lib/navGadgets';
 import { HomeScreenCard } from './HomeScreenCard';
 
 const INBOX_KINDS = ['mention', 'followed_change', 'task_assigned', 'task_returned', 'task_rejected', 'task_approved', 'approval_due', 'reassigned', 'absence_alert', 'idle_task_alert', 'no_holder', 'system'] as const;
@@ -29,12 +30,13 @@ export function InterfaceSettings() {
   const toast = useToast();
   const me = useMe(true).data;
   const q = useUiFeaturesSetting(), save = useSaveUiFeatures();
+  const [gadgets, setGadgets] = useNavGadgets();
   const [f, setF] = useState<UiFeatures | null>(null);
   const [open, setOpen] = useState(false);
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
   // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the card keeps its own Save button
-  const inShell = useSettingsPageBar({ id: 'ui', dirty: f !== null, saveDisabled: false, enabled: can, saveTestId: 'ui-save', onSave: () => setOpen(true), onDiscard: () => setF(null) });
+  const inShell = useSettingsPageBar({ id: 'ui', dirty: f !== null, saving: save.isPending, saveDisabled: false, enabled: can, saveTestId: 'ui-save', onSave: () => setOpen(true), onDiscard: () => setF(null) });
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="ui-settings-error">{errText(q.error, t)}</p>;
   if (!q.data) return <QueryFallback queries={[q]} />;
   const v: UiFeatures = f ?? { ...UI_FEATURES_SEED, ...q.data.sections };
@@ -156,6 +158,27 @@ export function InterfaceSettings() {
         </label>
         <FieldErr errs={errs} path="/sections/derived_dates" />
       </section>
+      <section className="card space-y-3 p-4" data-testid="ui-field-first">
+        <div>
+          <h2 className="font-bold">{t('ui.ff_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.ff_note')}</p>
+        </div>
+        {(['tab_bar', 'pull_refresh', 'one_hand'] as const).map((k) => (
+          <label key={k} className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can || (k === 'one_hand' && !v.field_first?.tab_bar)} data-testid={`ui-ff-${k}`} checked={v.field_first?.[k] === true} onChange={(e) => set('field_first', { ...v.field_first, [k]: e.target.checked })} />{t(`ui.ff_${k}`)}</label>
+        ))}
+        <FieldErr errs={errs} path="/sections/field_first" />
+      </section>
+      <section className="card space-y-3 p-4" data-testid="ui-gadgets">
+        <div>
+          <h2 className="font-bold">{t('ui.gadgets_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.gadgets_note')}</p>
+        </div>
+        <div className="grid gap-1 sm:grid-cols-2">
+          {NAV_GADGET_KEYS.map((k) => (
+            <label key={k} className="flex items-center gap-2 text-sm" title={t(`ui.gadget_${k}_hint`)}><input type="checkbox" data-testid={`ui-gadget-${k}`} checked={gadgets[k]} onChange={(e) => setGadgets({ [k]: e.target.checked })} />{t(`ui.gadget_${k}`)}</label>
+          ))}
+        </div>
+      </section>
       <section className="card space-y-3 p-4" data-testid="ui-my-day">
         <div>
           <h2 className="font-bold">{t('ui.my_day_title')}</h2>
@@ -211,12 +234,12 @@ export function InterfaceSettings() {
       <DisplayExtrasCard />
       <UnsavedGuard scope="settings" dirty={!!f && can} needsReason label={t('ui.settings_title')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ sections: v, reason, version: q.data.version }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       {q.data.updated_by && <p className="text-xs text-mute" data-testid="ui-updated">{t('tstd.settings_updated', { name: q.data.updated_by.display_name, at: q.data.updated_at ?? '' })}</p>}
-      {can ? (
+      {can ? (inShell ? null : (
         <div className="flex gap-2">
           {inShell ? null : <button type="button" className="btn btn-accent" data-testid="ui-save" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</button>}
           {inShell ? null : <button type="button" className="btn" data-testid="ui-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</button>}
         </div>
-      ) : <p className="text-sm text-mute" data-testid="ui-read-only">{t('tstd.settings_read_only')}</p>}
+      )) : <p className="text-sm text-mute" data-testid="ui-read-only">{t('tstd.settings_read_only')}</p>}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="ui-dialog" title={t('ui.settings_title')} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}
           onSubmit={(reason) => save.mutate({ sections: v, reason, version: q.data.version }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); } })} />
