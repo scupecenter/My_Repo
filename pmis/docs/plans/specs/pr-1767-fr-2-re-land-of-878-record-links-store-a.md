@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: FR-2 (re-land of #878): record links store and link types (migration 1672)
 - Base branch: `feat/fr1-entity-kinds`
-- Size: 34 files changed, 1867 insertions(+), 13 deletions(-)
+- Size: 36 files changed, 1985 insertions(+), 13 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
 - Migration: 1672_record_links.sql, 2771_file_limits.sql, 2772_job_hours.sql
 - Contract (`contracts/openapi.yaml`): changed
