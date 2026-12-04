@@ -11,6 +11,7 @@ import { StudioCard } from './StudioForms';
 import type { StudioSel } from './studioModel';
 import { nextMilestone } from './studioModel';
 import { AddColumn } from './StudioAddColumn';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 export type AddTab = 'task' | 'milestone' | 'gate' | 'column';
 const lbl = 'block text-sm font-semibold';
@@ -54,10 +55,10 @@ const NameFields = ({ code, setCode, en, setEn, ar, setAr, prefix }: { code: str
   const { t } = useTranslation();
   return (
     <div className="grid gap-3 sm:grid-cols-2">
-      <label className={lbl}>{t('wfe.code')}<input className={field} dir="ltr" data-testid={`${prefix}-code`} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} /></label>
+      <label className={lbl}>{t('wfe.code')}<PlainInput type="text" code="field" value={code} onChange={(nv) => setCode(nv.toUpperCase())} extra={{ className: field, dir: "ltr", testid: `${prefix}-code` }} /></label>
       <span className="hidden sm:block" />
-      <label className={lbl}>{t('wfe.name_en')}<input className={field} dir="ltr" data-testid={`${prefix}-en`} value={en} onChange={(e) => setEn(e.target.value)} /></label>
-      <label className={lbl}>{t('wfe.name_ar')}<input className={field} dir="rtl" data-testid={`${prefix}-ar`} value={ar} onChange={(e) => setAr(e.target.value)} /></label>
+      <label className={lbl}>{t('wfe.name_en')}<PlainInput type="text" code="field" value={en} onChange={(nv) => setEn(nv)} extra={{ className: field, dir: "ltr", testid: `${prefix}-en` }} /></label>
+      <label className={lbl}>{t('wfe.name_ar')}<PlainInput type="text" code="field" value={ar} onChange={(nv) => setAr(nv)} extra={{ className: field, dir: "rtl", testid: `${prefix}-ar` }} /></label>
     </div>
   );
 };
@@ -121,7 +122,7 @@ function AddTask({ c, milestone, onClose, onAdded }: { c: Ctx; milestone?: strin
           <label className={lbl}>{t('studio.comes_after')}<select className={field} data-testid="studio-add-after" value={after} onChange={(e) => setAfter(e.target.value)}><option value="">{t('studio.at_start')}</option>{rows.map((p) => <option key={p.task_code} value={p.task_code}>{p.task_code} {c.nm(p)}</option>)}</select></label>
           <label className={lbl}>{t('studio.comes_before')}<select className={field} data-testid="studio-add-before" value={before} onChange={(e) => setBefore(e.target.value)}><option value="">{t('studio.at_end')}</option>{rows.filter((p) => p.task_code !== after).map((p) => <option key={p.task_code} value={p.task_code}>{p.task_code} {c.nm(p)}</option>)}</select></label>
         </div>
-        <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" data-testid="studio-add-rewire" checked={rewire} onChange={(e) => setRewire(e.target.checked)} />{t('studio.rewire')}</label>
+        <label className="flex min-h-11 items-center gap-2 text-sm"><PlainInput type="yes_no" code="studio-add-rewire" value={(rewire) ? 'true' : ''} onChange={(nv) => setRewire((nv === 'true'))} extra={{ className: "h-5 w-5", testid: "studio-add-rewire" }} />{t('studio.rewire')}</label>
         <section aria-live="polite" className="rounded-lg border border-line bg-hover p-3 text-sm" data-testid="studio-add-chain">
           <h4 className="font-semibold">{t('wfe.chain')}</h4>
           {!pv && <p className="text-mute">{t('wfe.chain_empty')}</p>}
@@ -131,27 +132,27 @@ function AddTask({ c, milestone, onClose, onAdded }: { c: Ctx; milestone?: strin
             : <ul className="space-y-1">{pv.rewiring.map((r) => <li key={r.successor} className="mono" dir="ltr" data-testid={`studio-add-rewire-${r.successor}`}>{pv.predecessors.join(', ') || '-'} {'→'} <b>{code || '?'}</b> {'→'} {r.successor}{r.removed_links.length > 0 && <s className="ms-2 text-mute">{r.removed_links.join(', ')} {'→'} {r.successor}</s>}</li>)}</ul>)}
           {pv?.warnings?.includes('counting_task_may_move_milestone') && <p className="text-waitInk">{t('wfe.b8_warning')}</p>}
         </section>
-        {phrase && <label className={lbl}>{t('wfe.type_to_confirm', { text: phrase })}<input className={field} dir="ltr" data-testid="studio-add-master" value={master} onChange={(e) => setMaster(e.target.value)} /></label>}
+        {phrase && <label className={lbl}>{t('wfe.type_to_confirm', { text: phrase })}<PlainInput type="text" code="studio-add-master" value={master} onChange={(nv) => setMaster(nv)} extra={{ className: field, dir: "ltr", testid: "studio-add-master" }} /></label>}
       </Step>
       <Step n={2} title={t('studio.step_what')} testid="studio-step-what">
         <NameFields code={code} setCode={setCode} en={en} setEn={setEn} ar={ar} setAr={setAr} prefix="studio-add" />
-        <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" data-testid="studio-add-counts" checked={counts} onChange={(e) => setCounts(e.target.checked)} />{t('studio.counts_toward')}</label>
-        <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" data-testid="studio-add-closing" disabled={!c.can.struct} title={!c.can.struct ? c.can.why ?? undefined : undefined} checked={closes && c.can.struct} onChange={(e) => setCloses(e.target.checked)} />{t('studio.closes_milestone')}</label>
+        <label className="flex min-h-11 items-center gap-2 text-sm"><PlainInput type="yes_no" code="studio-add-counts" value={(counts) ? 'true' : ''} onChange={(nv) => setCounts((nv === 'true'))} extra={{ className: "h-5 w-5", testid: "studio-add-counts" }} />{t('studio.counts_toward')}</label>
+        <label className="flex min-h-11 items-center gap-2 text-sm"><PlainInput type="yes_no" code="studio-add-closing" value={(closes && c.can.struct) ? 'true' : ''} onChange={(nv) => setCloses((nv === 'true'))} disabled={!c.can.struct} extra={{ className: "h-5 w-5", testid: "studio-add-closing", title: !c.can.struct ? c.can.why ?? undefined : undefined }} />{t('studio.closes_milestone')}</label>
         <fieldset className="space-y-2" data-testid="studio-add-sla-choice">
           <legend className="text-sm font-semibold">{t('studio.sla_choice')}</legend>
-          <label className="flex min-h-11 items-center gap-2 text-sm"><input type="radio" name="sla-choice" className="h-5 w-5" data-testid="studio-add-sla-set" checked={slaChoice === 'set'} onChange={() => setSlaChoice('set')} />{t('studio.sla_choice_set')}</label>
-          <label className="flex min-h-11 items-center gap-2 text-sm"><input type="radio" name="sla-choice" className="h-5 w-5" data-testid="studio-add-sla-none" checked={slaChoice === 'none'} onChange={() => setSlaChoice('none')} />{t('studio.sla_choice_none')}</label>
+          <label className="flex min-h-11 items-center gap-2 text-sm"><PlainInput type="radio" code="studio-add-sla-set" value={(slaChoice === 'set') ? 'true' : ''} onChange={() => setSlaChoice('set')} extra={{ name: "sla-choice", className: "h-5 w-5", testid: "studio-add-sla-set" }} />{t('studio.sla_choice_set')}</label>
+          <label className="flex min-h-11 items-center gap-2 text-sm"><PlainInput type="radio" code="studio-add-sla-none" value={(slaChoice === 'none') ? 'true' : ''} onChange={() => setSlaChoice('none')} extra={{ name: "sla-choice", className: "h-5 w-5", testid: "studio-add-sla-none" }} />{t('studio.sla_choice_none')}</label>
           {slaChoice === '' && <p className="text-xs text-mute" data-testid="studio-add-sla-required">{t('studio.sla_choice_required')}</p>}
         </fieldset>
         {slaChoice === 'set' && (
           <div className="grid gap-3 sm:grid-cols-3">
-            <label className={lbl}>{t('wfe.sla_section.min')}<input type="number" min={0} className={field} dir="ltr" data-testid="studio-add-sla-min" value={mn} onChange={(e) => setMn(e.target.value)} /></label>
-            <label className={lbl}>{t('wfe.sla_section.max')}<input type="number" min={0} className={field} dir="ltr" data-testid="studio-add-sla-max" value={mx} onChange={(e) => setMx(e.target.value)} /></label>
+            <label className={lbl}>{t('wfe.sla_section.min')}<PlainInput type="number" code="studio-add-sla-min" value={String((mn) ?? '')} onChange={(nv) => setMn(nv)} extra={{ min: 0, className: field, dir: "ltr", testid: "studio-add-sla-min" }} /></label>
+            <label className={lbl}>{t('wfe.sla_section.max')}<PlainInput type="number" code="studio-add-sla-max" value={String((mx) ?? '')} onChange={(nv) => setMx(nv)} extra={{ min: 0, className: field, dir: "ltr", testid: "studio-add-sla-max" }} /></label>
             <label className={lbl}>{t('wfe.sla_section.start')}<select className={field} data-testid="studio-add-sla-from" value={from} onChange={(e) => setFrom(e.target.value)}><option value="PRED">{t('wfe.sla_section.start_pred')}</option><option value="OPEN">{t('wfe.sla_section.start_open')}</option></select></label>
           </div>
         )}
         {slaChoice === 'none' && (
-          <label className={lbl}>{t('studio.sla_none_reason')}<input className={field} data-testid="studio-add-sla-none-reason" value={noSlaWhy} onChange={(e) => setNoSlaWhy(e.target.value)} /></label>
+          <label className={lbl}>{t('studio.sla_none_reason')}<PlainInput type="text" code="studio-add-sla-none-reason" value={noSlaWhy} onChange={(nv) => setNoSlaWhy(nv)} extra={{ className: field, testid: "studio-add-sla-none-reason" }} /></label>
         )}
         {slaBad && <p role="alert" className="text-sm text-lateInk" data-testid="studio-add-sla-bad">{t('studio.sla_bad')}</p>}
       </Step>
@@ -161,10 +162,10 @@ function AddTask({ c, milestone, onClose, onAdded }: { c: Ctx; milestone?: strin
       <Step n={4} title={t('studio.step_docs')} testid="studio-step-docs">
         <p className="text-sm text-mute">{t('studio.docs_approval_note')}</p>
         <Link className="inline-flex min-h-11 items-center text-sm text-link underline" to="/admin/matrix" data-testid="studio-add-matrix-link">{t('studio.open_matrix')}</Link>
-        <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" data-testid="studio-add-weight-on" checked={wOn} onChange={(e) => setWOn(e.target.checked)} />{t('wfe.sla_section.counts')}</label>
+        <label className="flex min-h-11 items-center gap-2 text-sm"><PlainInput type="yes_no" code="studio-add-weight-on" value={(wOn) ? 'true' : ''} onChange={(nv) => setWOn((nv === 'true'))} extra={{ className: "h-5 w-5", testid: "studio-add-weight-on" }} />{t('wfe.sla_section.counts')}</label>
         {wOn && <div className="grid gap-3 sm:grid-cols-2">
-          <label className={lbl}>{t('wfe.sla_section.weight_value')}<input type="number" min={0} max={100} step={0.001} className={field} dir="ltr" data-testid="studio-add-weight" value={wVal} onChange={(e) => setWVal(e.target.value)} /></label>
-          <label className={lbl}>{t('wfe.sla_section.weight_group')}<input className={field} dir="ltr" data-testid="studio-add-weight-group" value={wGroup} onChange={(e) => setWGroup(e.target.value.toUpperCase())} /></label>
+          <label className={lbl}>{t('wfe.sla_section.weight_value')}<PlainInput type="number" code="studio-add-weight" value={String((wVal) ?? '')} onChange={(nv) => setWVal(nv)} extra={{ min: 0, max: 100, step: 0.001, className: field, dir: "ltr", testid: "studio-add-weight" }} /></label>
+          <label className={lbl}>{t('wfe.sla_section.weight_group')}<PlainInput type="text" code="studio-add-weight-group" value={wGroup} onChange={(nv) => setWGroup(nv.toUpperCase())} extra={{ className: field, dir: "ltr", testid: "studio-add-weight-group" }} /></label>
         </div>}
       </Step>
       <Footer onClose={onClose} onAdd={submit} disabled={!valid || !c.can.edit} why={c.can.why} />
@@ -222,8 +223,8 @@ function AddGate({ c, milestone, onClose, onAdded }: { c: Ctx; milestone?: strin
       <Step n={2} title={t('studio.step_what')} testid="studio-step-what">
         <NameFields code={code} setCode={setCode} en={en} setEn={setEn} ar={ar} setAr={setAr} prefix="studio-add-gate" />
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className={lbl}>{t('wfe.sla_min')}<input type="number" min={0} className={field} dir="ltr" data-testid="studio-add-gate-sla-min" value={mn} onChange={(e) => setMn(e.target.value)} /></label>
-          <label className={lbl}>{t('wfe.sla_max')}<input type="number" min={0} className={field} dir="ltr" data-testid="studio-add-gate-sla-max" value={mx} onChange={(e) => setMx(e.target.value)} /></label>
+          <label className={lbl}>{t('wfe.sla_min')}<PlainInput type="number" code="studio-add-gate-sla-min" value={String((mn) ?? '')} onChange={(nv) => setMn(nv)} extra={{ min: 0, className: field, dir: "ltr", testid: "studio-add-gate-sla-min" }} /></label>
+          <label className={lbl}>{t('wfe.sla_max')}<PlainInput type="number" code="studio-add-gate-sla-max" value={String((mx) ?? '')} onChange={(nv) => setMx(nv)} extra={{ min: 0, className: field, dir: "ltr", testid: "studio-add-gate-sla-max" }} /></label>
         </div>
         <ConditionsEditor value={conds} onChange={setConds} prefix="studio-add-gate-cond" tasks={c.placements} milestones={c.milestones} permits={[]} quickAdd />
       </Step>

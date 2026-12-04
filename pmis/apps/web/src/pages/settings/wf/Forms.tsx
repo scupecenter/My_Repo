@@ -6,6 +6,7 @@ import { FormDialog } from '@/components/FormDialog';
 import { TaskPicker } from './Dialogs';
 import { diffCount, findCycle, type Diff, type P } from './model';
 import { Code, useArrow } from './rtl';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /** A question with a reason and nothing else (deactivate, closing task, move across milestones, parallel run...). */
 export function ReasonDialog({ title, hint, onClose, onSubmit, busy, error, testid = 'wfe-reason-dialog', children }: { title: string; hint?: string; onClose: () => void; onSubmit: (reason: string) => void; busy: boolean; error: string | null; testid?: string; children?: React.ReactNode }) {
@@ -40,9 +41,9 @@ export function DuplicateDialog({ source, onClose, onSubmit, busy, error }: { so
   const [ar, setAr] = useState(source.name_ar ?? '');
   return (
     <FormDialog open onClose={onClose} testid="wfe-dup-dialog" title={`${t('wfe.duplicate')}: ${source.task_code}`} busy={busy} error={error} disabled={!code.trim() || !en.trim()} onSubmit={(r) => onSubmit({ code: code.trim().toUpperCase(), name_en: en.trim(), name_ar: ar.trim() }, r)}>
-      <label className="block text-sm font-semibold">{t('wfe.code')}<input className="input mt-1 font-normal" dir="ltr" data-testid="wfe-dup-code" value={code} onChange={(e) => setCode(e.target.value)} /></label>
-      <label className="block text-sm font-semibold">{t('wfe.name_en')}<input className="input mt-1 font-normal" dir="ltr" data-testid="wfe-dup-en" value={en} onChange={(e) => setEn(e.target.value)} /></label>
-      <label className="block text-sm font-semibold">{t('wfe.name_ar')}<input className="input mt-1 font-normal" dir="rtl" data-testid="wfe-dup-ar" value={ar} onChange={(e) => setAr(e.target.value)} /></label>
+      <label className="block text-sm font-semibold">{t('wfe.code')}<PlainInput type="text" code="wfe-dup-code" value={code} onChange={(nv) => setCode(nv)} extra={{ className: "input mt-1 font-normal", dir: "ltr", testid: "wfe-dup-code" }} /></label>
+      <label className="block text-sm font-semibold">{t('wfe.name_en')}<PlainInput type="text" code="wfe-dup-en" value={en} onChange={(nv) => setEn(nv)} extra={{ className: "input mt-1 font-normal", dir: "ltr", testid: "wfe-dup-en" }} /></label>
+      <label className="block text-sm font-semibold">{t('wfe.name_ar')}<PlainInput type="text" code="wfe-dup-ar" value={ar} onChange={(nv) => setAr(nv)} extra={{ className: "input mt-1 font-normal", dir: "rtl", testid: "wfe-dup-ar" }} /></label>
     </FormDialog>
   );
 }
@@ -96,8 +97,8 @@ export function SiteLocksShortcut({ onClose }: { onClose: () => void }) {
         <select className="input mt-1 font-normal" data-testid="wfe-sitelocks-stream" value={stream} onChange={(e) => { setStream(e.target.value); setGo(false); }}>
           <option value="">{t('wfe.sitelocks.all')}</option>{streams.map((s) => <option key={s.code} value={s.code}>{ar && s.name_ar ? s.name_ar : s.name_en}</option>)}</select></label>
       <fieldset className="text-sm"><legend className="font-semibold">{t('wfe.sitelocks.action')}</legend>
-        <label className="me-4"><input type="radio" name="wfe-sl" checked={!locked} onChange={() => setLocked(false)} data-testid="wfe-sitelocks-open" /> {t('locks.open')}</label>
-        <label><input type="radio" name="wfe-sl" checked={locked} onChange={() => setLocked(true)} data-testid="wfe-sitelocks-lock" /> {t('locks.lock')}</label></fieldset>
+        <label className="me-4"><PlainInput type="radio" code="wfe-sitelocks-open" value={(!locked) ? 'true' : ''} onChange={() => setLocked(false)} extra={{ name: "wfe-sl", testid: "wfe-sitelocks-open" }} /> {t('locks.open')}</label>
+        <label><PlainInput type="radio" code="wfe-sitelocks-lock" value={(locked) ? 'true' : ''} onChange={() => setLocked(true)} extra={{ name: "wfe-sl", testid: "wfe-sitelocks-lock" }} /> {t('locks.lock')}</label></fieldset>
     </FormDialog>
   );
 }
