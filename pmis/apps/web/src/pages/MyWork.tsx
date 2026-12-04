@@ -1,5 +1,5 @@
 import { LayoutPanel, type ViewOption } from '@/components/LayoutPanel';
-import { AlertTriangle, CalendarDays, Check, Clock, Columns3, Inbox, List, Pencil } from 'lucide-react';
+import { AlertTriangle, CalendarDays, Check, Clock, Columns3, Inbox, List, Pencil, Printer } from 'lucide-react';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
 import { Fragment, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -18,6 +18,7 @@ import { SavedViews } from '@/components/SavedViews';
 import { GroupSummary, type SummarySegment } from '@/components/GroupSummary';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
 import { ColumnMenu, Empty, HeaderRow, pin, rowPad, totalWidth, tracks, Trunc, useTablePrefs, type TableApi } from '@/components/TableKit';
+import { usePrintAction } from '@/components/PrintAction';
 import { displayAttrs, PastedChip, ROWNO_COL, RowNo, SearchBox, TableCount, TableToolbar } from '@/components/TableStandard';
 import { ExportMenu } from '@/components/RecordTools';
 import { decodeFilter, encodeFilter, type FilterTree } from '@/api/views';
@@ -112,6 +113,7 @@ export function MyWork() {
   // V7: one Layout panel for My Work, as on every screen — the list/board switcher and, while the list is on, the Display options
   const switcher = <LayoutPanel testid="my-work-view" views={{ value: board ? 'board' : 'list', options: myViews, onChange: (id) => setParams({ layout: id === 'board' ? 'board' : '' }) }} table={board ? undefined : tbl} grouped />;
   let n = 0;
+  const printer = usePrintAction();
   return (
     <div className="space-y-4" data-testid="page-my-work">
       <div className="flex items-start justify-between gap-2">
@@ -120,6 +122,7 @@ export function MyWork() {
           <p className="text-mute">{t('myWork.hello', { name: me.data?.user.display_name.split(' ')[0] ?? '' })}</p>
         </div>
         <span className="ms-auto"><ScreenSettingsLink screen="my_work" /></span>
+        <button type="button" className="btn" data-testid="my-work-print" disabled={printer.locked} title={printer.locked ? printer.note : t('print.hint')} onClick={() => printer.run(t('myWork.title'), [q, mine ? t('board.mine') : ''].filter(Boolean))}><Printer size={16} aria-hidden />{t('print.button')}</button>
         <button type="button" className="btn" data-testid="my-work-ics" onClick={() => { void downloadFile('/me/tasks.ics').catch(() => undefined); }}><CalendarDays size={16} />{t('myWork.ics')}</button>
         <Link to="/approvals" data-testid="my-work-go-approvals" className="btn btn-accent"><Inbox size={16} />{t('myWork.go_approvals')}<span className="chip bg-card text-ink">{doNow.data?.items.length ?? 0}</span></Link>
       </div>
