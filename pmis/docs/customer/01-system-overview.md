@@ -169,7 +169,7 @@
 4. **معايير القبول:** نجاح اختبارات المسار الحرج الشاملة (E2E)، ومطابقة 100% لتواريخ المراحل في استيراد الـMaster الحقيقي، ولا أعطال حرجة مفتوحة، وتحقيق أهداف الأداء.
 5. البيانات الحقيقية تُرفع عبر النظام بعد اكتمالها؛ حتى ذلك الحين بيانات اصطناعية فقط.
 
-**مراحل التنفيذ** (ORCHESTRATION.md): **P1** الدخول والمستخدمون والرؤية والمواقع ومحرك الاعتماد والمصفوفة وسجل التدقيق؛ **P2** القوالب والاستيراد والسجلات وسجل النظام والإشعارات؛ **P3** اللوحات والأداء ومراجعة الأمان والنسخ الاحتياطي وإجراءات التشغيل والقبول ببيانات حقيقية.
+**مراحل التنفيذ** (`docs/reference/delivery-phases.md`): **P1** الدخول والمستخدمون والرؤية والمواقع ومحرك الاعتماد والمصفوفة وسجل التدقيق؛ **P2** القوالب والاستيراد والسجلات وسجل النظام والإشعارات؛ **P3** اللوحات والأداء ومراجعة الأمان والنسخ الاحتياطي وإجراءات التشغيل والقبول ببيانات حقيقية.
 
 ## 15. بنود تنتظر القرار أو التأكيد
 
@@ -343,7 +343,7 @@ Every create, rename, edit, deactivate or delete of configuration is a System Ad
 4. **Acceptance criteria:** critical-path E2E tests pass, the real Master import matches 100% of milestone dates, no open critical bugs, and the performance targets are met.
 5. Real data is uploaded through the system once complete; until then, synthetic data only.
 
-**Delivery phases** (ORCHESTRATION.md): **P1** sign-in, users, visibility, sites, approval engine, Matrix and Audit Log; **P2** templates and import, registers, System Log and notifications; **P3** dashboards, performance, security review, backup and restore, runbook, and acceptance testing with real data.
+**Delivery phases** (`docs/reference/delivery-phases.md`): **P1** sign-in, users, visibility, sites, approval engine, Matrix and Audit Log; **P2** templates and import, registers, System Log and notifications; **P3** dashboards, performance, security review, backup and restore, runbook, and acceptance testing with real data.
 
 ## 15. Items awaiting a decision or confirmation
 

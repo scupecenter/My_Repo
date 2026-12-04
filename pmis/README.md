@@ -1,6 +1,6 @@
 # pmis: the application
 
-This folder holds the whole application. The product overview is in the root [`README.md`](../README.md) and the system map in [`ARCHITECTURE.md`](../ARCHITECTURE.md). The Arabic note [`README_AR.md`](README_AR.md) describes the agent working files of the project.
+This folder holds the whole application. The product overview is in the root [`README.md`](../README.md) and the system map in [`ARCHITECTURE.md`](../ARCHITECTURE.md). The Arabic note [`README_AR.md`](README_AR.md) gives a short project note in Arabic.
 
 ## Folders
 
