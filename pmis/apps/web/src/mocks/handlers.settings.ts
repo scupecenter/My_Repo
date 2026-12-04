@@ -1873,11 +1873,11 @@ export const settingsHandlers = [
     const b = (await request.json()) as Record<string, unknown> & { reason?: string };
     const errs: { path: string; code: string }[] = [];
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
-  }),
     for (const [k, r] of Object.entries(DT_RANGES)) { const v = b[k]; if (!Number.isInteger(v) || (v as number) < r.min || (v as number) > r.max) errs.push({ path: `/${k}`, code: 'invalid' }); }
     if (errs.length) return fields(...errs);
     dtState = { ...dtState, stale_days: b.stale_days as number, due_soon_days: b.due_soon_days as number, version: dtState.version + 1, updated_at: new Date().toISOString() };
     return HttpResponse.json({ ...dtState, ranges: DT_RANGES }, tag(dtState.version));
+  }),
   // ------------------------------------------------------------------ files and exports limits (contract 0.15.2771)
   http.get(`${B}/settings/file-limits`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ...flState, ranges: FL_RANGES, environment: flEnv }, tag(flState.version)); }),
   http.put(`${B}/settings/file-limits`, async ({ request }) => {
