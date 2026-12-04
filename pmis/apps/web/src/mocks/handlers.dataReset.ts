@@ -159,7 +159,7 @@ export const dataResetHandlers = [
     return HttpResponse.json(planOf(parts, narrowOf(new URL(request.url).searchParams)));
   }),
   http.get(`${B}/settings/data-reset/narrow-options`, () => admin() ?? HttpResponse.json({
-    regions: [{ id: 1, name_en: 'Tripoli', name_ar: 'طرابلس' }, { id: 2, name_en: 'Benghazi', name_ar: 'بنغازي' }],
+    regions: [{ id: 1, name_en: 'Region 1', name_ar: 'منطقة 1' }, { id: 2, name_en: 'Region 2', name_ar: 'منطقة 2' }],
     batches: [{ id: 'b0000000-0000-4000-8000-000000000001', file_name: 'procurement-2026-11.xlsx', rows_total: 14, created_at: '2026-11-20T08:00:00Z' }] })),
   http.post(`${B}/__mock/data-reset/backup`, async ({ request }) => { st().backupOk = ((await request.json()) as { ok: boolean }).ok; return HttpResponse.json({}); }),
   http.get(`${B}/settings/data-reset`, () => admin() ?? HttpResponse.json(view())),
