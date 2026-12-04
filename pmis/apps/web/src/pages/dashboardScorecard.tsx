@@ -115,7 +115,7 @@ export function OpsScorecardCard({ ops }: { ops: Ops }) {
               { id: 'delay', label: t("dash.ops.scorecard_col_delay"), w: 100, cell: (w) => <span className="tnum">{w.delay_days}</span>, text: (w) => String(w.delay_days) },
               { id: 'snags', label: t("dash.ops.scorecard_col_snags"), w: 90, cell: (w) => <span className="tnum">{w.snags_overdue}</span>, text: (w) => String(w.snags_overdue) },
               { id: 'quality', label: t("dash.ops.scorecard_col_quality"), w: 110, cell: (w) => <span className="tnum">{w.quality_failed}</span>, text: (w) => String(w.quality_failed) },
-            ] as StdCol<NonNullable<typeof s>['worst'][number]>[])} rows={s.worst} rowId={(w) => w.party_id}
+            ] as StdCol<NonNullable<NonNullable<typeof s>['worst']>[number]>[])} rows={s.worst} rowId={(w) => w.party_id}
               empty={t("dash.ops.scorecard_empty")} exportName="dash-scorecard-worst" noun="records" />
             </div>
           )}
