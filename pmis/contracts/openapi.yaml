@@ -2013,7 +2013,7 @@ paths:
               required: [muted]
               properties:
                 muted: { type: boolean }
-                muted_until: { type: string, format: date-time, nullable: true }
+                muted_until: { type: [string, 'null'], format: date-time }
       responses:
         '200':
           description: The thread with my new preference.
