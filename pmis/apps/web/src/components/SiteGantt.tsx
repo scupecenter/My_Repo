@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { components } from '@/api/schema';
 import { useSiteTaskEdges, useSiteTasks } from '@/api/sites';
 import { criticalPath, criticalStages, rollUpStageEdges, type CpNode } from '@/lib/criticalPath';
-import { buildGantt, pos, rowDay, type GanttDep, type GanttModel } from '@/lib/gantt';
+import { buildGantt, pos, rowDay, whatIf, type GanttDep, type GanttModel } from '@/lib/gantt';
 import { SiteNetwork } from './SiteNetwork';
 import { SiteTaskGantt } from './SiteTaskGantt';
 
@@ -53,7 +53,6 @@ function SiteGanttBody({ site, today, tasks, rolled }: { site: SiteDetail; today
     }).filter((d): d is GanttDep => d !== null);
     return { ...built, deps };
   }, [built, rolled]);
-  const m = buildGantt(site.pipeline, today ?? new Date().toISOString().slice(0, 10));
   const [wiCode, setWiCode] = useState('');
   const [wiDays, setWiDays] = useState(0);
   if (!m) return null;
