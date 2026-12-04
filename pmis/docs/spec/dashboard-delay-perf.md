@@ -9,7 +9,7 @@ After #1403 (partial credit read once), the diagnostic of PR #1401 (CI run 46568
 Migration 1365 patches the stored text of `dash_sec_delay(date)` (as 0959 and 1360 do; owner and grants stay):
 - `susp` (approved suspensions with the first resumption after each) and `eff` (approved delay periods) become `MATERIALIZED`: computed once per call.
 - The proposed periods, read from `task_delay_periods` once per day row, are read once into a small CTE `prop` with the same filter (`voided_at IS NULL`, status `proposed`, tasks of `lt`), and the per-day test reads it.
-- Only the plan changes. Same rows, same tests, same order, so every figure is the same. Idempotent; raises when the stored text has not the expected shape. Mirror `db/sql/1365_dash_delay_perf.sql`, identical.
+- Only the plan changes. Same rows, same tests, same order, so every figure is the same. Idempotent; raises when the stored text has not the expected shape. Mirror `db/sql/1374_dash_delay_perf.sql`, identical.
 
 ## Not changed
 Security and permission logic, grants, SECURITY DEFINER, every figure, the 2000 ms budgets, the assertions and rounds of dashboard-perf, CI configuration, the data model.

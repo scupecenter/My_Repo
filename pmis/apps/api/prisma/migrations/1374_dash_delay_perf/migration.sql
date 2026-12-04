@@ -1,5 +1,5 @@
--- 1365_dash_delay_perf (contract 0.15.1365): the delay card of the dashboard (dash_sec_delay) stops re-running small lookups once per late day.
--- Mirror: db/sql/1365_dash_delay_perf.sql (kept identical).
+-- 1374_dash_delay_perf (contract 0.15.1365): the delay card of the dashboard (dash_sec_delay) stops re-running small lookups once per late day.
+-- Mirror: db/sql/1374_dash_delay_perf.sql (kept identical).
 --
 -- In dash_sec_delay the statement builds one row per late working day of every late task (CTE dy). Three lookups were evaluated again for each of those rows:
 --   1. the suspension periods (CTE susp, with a nested min() sub-select per suspension), used once, so PostgreSQL folded it into the per-day test;
@@ -17,7 +17,7 @@ BEGIN
   IF position('susp AS MATERIALIZED (' IN def) > 0 THEN RETURN; END IF;
   IF position('  ), susp AS (' IN def) = 0 OR position('  ), eff AS (' IN def) = 0 OR position(E'  ), dd AS (\n' IN def) = 0
      OR position('EXISTS (SELECT 1 FROM public.task_delay_periods q WHERE q.task_id = dy.id AND q.voided_at IS NULL AND q.status = ''proposed'' AND dy.d BETWEEN q.from_date AND q.to_date) AS proposed' IN def) = 0 THEN
-    RAISE EXCEPTION '1365_dash_delay_perf: dash_sec_delay() text has not the expected shape';
+    RAISE EXCEPTION '1374_dash_delay_perf: dash_sec_delay() text has not the expected shape';
   END IF;
   new_def := replace(def, '  ), susp AS (', '  ), susp AS MATERIALIZED (');
   new_def := replace(new_def, '  ), eff AS (', '  ), eff AS MATERIALIZED (');
