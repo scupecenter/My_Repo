@@ -410,3 +410,7 @@ The gap list in section 9 is the state at contract 0.1. Later sections close par
 | G-D17 | Closed for `unattributed_pct` and `overlapping_periods` (periods of one task may not overlap, so the count is 0 by rule). The per step, region and contractor breakdown stays open | Section 11 |
 | G-D20 | Closed: bands come from the setting `dashboard.health_bands` | Section 10 |
 | G-D06 | Open: `by_milestone` holds reached counts only. Applicable and plan counts per region and milestone need the reference date inside the regions section | Section 10 (Regions) |
+| G-D12 | Checkpoints: the pipeline node already carries Applicable, Done, In work, Waiting (not due), Blocked and % done per milestone, and Applicable = Done + In work + Waiting + Blocked holds (tested). A separate checkpoints table is a page layout over the same node. WIP and age and "where sites wait" are open | Section 10 (pipeline) |
+| G-D13 | Closed by `GET /dashboard/slips` (migration 7202, draft PR #2835) | SC-18 |
+
+Section 10 "Not built" is older than the later builds. Built since: OV-13 decisions, OV-16 risk matrix, OV-17 data quality, OV-18 and OV-19 swap and relocation (the extras section), the P85 and P90 of the SLA, the region forecast date, and the Flow section (weekly throughput of On-Air sites and tasks). Still not built: the weekly series per milestone and burn-up (OV-07, OV-10, SC-09), PX-07 WH Complete Units, SC-26 and SC-27 partner scorecards (no source of partner data), SC-21 where sites wait.
