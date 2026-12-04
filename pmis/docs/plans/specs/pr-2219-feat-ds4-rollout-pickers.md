@@ -1,14 +1,9 @@
 # PR 2219: DS-4 stage 1: Button, StatusChip and Toolbar primitives
 
-Status: built in this draft PR (branch `feat/ds4-rollout-pickers`). CI is the gate; nothing was run locally by the writer of this note.
+Status: built in this draft PR (branch `feat/ds4-rollout-pickers`). CI is the gate; the writer of this note ran nothing locally.
+Type: Behavior change (API and/or web code).
 
-## What the PR changes
-- `pmis/apps/web/e2e`: 3 file(s)
-- `pmis/apps/web/src`: 91 file(s)
-
-Migrations touched: 0.
-
-## Commits
+## What it does
 - DS-4 rollout batch 3: data-driven pickers (regions, sites, registers, fields, templates, log filters) to Combobox
 - DS-4 rollout batch 2: AlertRules, ColumnDialog, StudioAddColumn selects to Combobox
 - DS-4 rollout batch 1: Warehouse data-driven selects to Combobox
@@ -19,5 +14,43 @@ Migrations touched: 0.
 - DS-4 stage 2a: Switch, Input, Badge; Switch on Settings register rules
 - DS-4 stage 1: Button, StatusChip and Toolbar primitives
 
+## Where it changes
+Web screens and components:
+- `apps/web/src/components/AssignTemplates.tsx`
+- `apps/web/src/components/ColumnDialog.tsx`
+- `apps/web/src/components/Combobox.tsx`
+- `apps/web/src/components/PeoplePicker.tsx`
+- `apps/web/src/components/logs/LogFilters.tsx`
+- `apps/web/src/components/ui/Badge.tsx`
+- `apps/web/src/components/ui/Button.tsx`
+- `apps/web/src/components/ui/Chooser.tsx`
+- `apps/web/src/components/ui/Input.tsx`
+- `apps/web/src/components/ui/StatusChip.tsx`
+- and 66 more
+
+API code:
+- none
+
+Migrations:
+- none
+
+## Contract and settings
+Routes added to the contract: none.
+Setting or catalogue keys seen in the diff: `availability.label`, `availability.note`, `cal.tentative`, `custreg.multiple`, `custreg.site_scoped`, `dhs.badge`, `docs.lib.active`, `docs.lib.blocks_send`.
+
+## Language
+New EN keys: 4. New AR keys: 4.
+
+## Tests
+- `apps/web/src/components/ui/chooser.test.tsx`
+- `apps/web/src/components/ui/stage2.test.tsx`
+- `apps/web/src/components/ui/ui.test.tsx`
+- `apps/web/src/pages/CompaniesOnboarding.test.tsx`
+- `apps/web/src/pages/assignTemplates.test.tsx`
+- `apps/web/src/pages/linkColumn.test.tsx`
+- `apps/web/src/pages/logs/logs.test.tsx`
+- `apps/web/src/pages/phase4b.test.tsx`
+- and 9 more
+
 ## Not covered
-This note is derived from the diff and the commit subjects. Behaviour, defaults and owner decisions are those in the code and the PR description.
+Owner decisions and defaults are those in the code and the PR description. Nothing here replaces CI.
