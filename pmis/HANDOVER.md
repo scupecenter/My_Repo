@@ -178,3 +178,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 
 
 - 2026-12-04 (PR #1131, feat: select to Chooser rollout part 3; no migration; no contract change; en and ar strings): tests invitations.test.tsx ; row added in the verification pass because the PR carried no HANDOVER line of its own.
+- 2026-12-04 (PR #1130, feat: select to Chooser rollout part 2; no migration; no contract change; en and ar strings): tests phase3b.test.tsx Lists.panels.test.tsx ; row added in the verification pass because the PR carried no HANDOVER line of its own.
