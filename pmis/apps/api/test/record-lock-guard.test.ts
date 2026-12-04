@@ -37,12 +37,10 @@ async function setSwitch(enabled: boolean, excluded: string[]): Promise<void> {
 const patch = async (who: Actor, siteId: string, value: boolean) => {
   const got = await who.api.call('get', `/sites/${siteId}`);
   const r = await who.api.call('patch', `/sites/${siteId}`, { custom: { near_airport: value } }, { 'If-Match': String(got.headers.etag) });
-  if (r.status !== 200) console.log('PATCHFAIL', r.status, JSON.stringify(r.body).slice(0, 400));
   return r;
 };
 const lock = async (siteId: string, locked: boolean) => {
   const r = await admin.api.call('put', `/entities/site/${siteId}/lock`, { locked, reason: 'guard test' });
-  if (r.status !== 200) console.log('LOCKFAIL', r.status, JSON.stringify(r.body).slice(0, 400));
   return r;
 };
 
