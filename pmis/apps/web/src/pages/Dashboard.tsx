@@ -1,4 +1,12 @@
 import { Check, ChevronDown, Download, Link2, MonitorPlay, PencilLine, Printer, RotateCcw, Share2 } from "lucide-react";
+import { CardToolsHost } from "@/components/CardTools";
+import { CardPinToggle } from "./dashboardCardPins";
+import { DashboardWidgets } from "./dashboardWidgets";
+import { ShareDashboardButton } from "@/components/DashboardShare";
+import { DefaultFilterBar } from "./dashboardDefaultFilter";
+import { DashViewMenu } from "@/components/DashViewMenu";
+import { PeriodCompareSelect } from "./dashboardPeriod";
+import { DashboardAlertsStrip } from "./DashboardAlertsStrip";
 import { savePref } from "@/lib/localPref";
 import { type ReactNode, Fragment } from "react";
 import { Link } from "react-router-dom";
@@ -6,7 +14,7 @@ import { type ExportFormat } from "@/api/dashboard";
 import { ScreenSettingsLink } from "@/components/ScreenSettingsLink";
 import { EmptyState } from "@/components/States";
 import { streamName } from "@/lib/streams";
-import { orderedVisible, type TabLayout } from "./dashboardLayout";
+import { orderedVisible, type TabLayout, cellClass, effectiveLayout } from "./dashboardLayout";
 import { QuickSiteFilters } from "./dashboardQuickFilters";
 import { SavedViews } from "@/components/SavedViews";
 import { UnifiedFilter } from "@/components/UnifiedFilter";
@@ -20,10 +28,14 @@ import { useDashCtx } from "./dashboardCtx";
 export function Dashboard() {
   const ctx = useDashCtx();
   if (ctx.errorView) return ctx.errorView;
-  const { gate, t, i18n, ar, sp, today, tabsAllowed, tab, dashSettings, q, advTree, refDate, dash, d, exporting, linkCopied, setLinkCopied, format, setFormat, shareOpen, setShareOpen, canExport, setParam, selectTab, activeFilters, name, doExport, basis } = ctx;
+  const { gate, t, i18n, ar, sp, today, tabsAllowed, tab, dashSettings, q, advTree, refDate, dash, d, exporting, linkCopied, setLinkCopied, format, setFormat, shareOpen, setShareOpen, canExport, setParam, selectTab, activeFilters, name, doExport, basis , barSticky, cmp, cmpAll, defFilter, emptyCfg, myLayouts, setBarSticky, userId, dashPrint, dashPrefs, printFilter} = ctx;
 
   return (
-    <div className="space-y-4" data-testid="page-dashboard">
+    <div className="space-y-4" data-testid="page-dashboard" data-dash-density={dashPrefs.density}>
+      {dashPrint.filter_header && (
+        <p className="hidden print:block" data-print-filter="1" data-testid="dash-print-filter">{printFilter}</p>
+      )}
+      {userId && <CardToolsHost userId={userId} filterText={dashPrint.filter_header ? printFilter : undefined} csv={dashPrint.card_csv} />}
       <header>
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-2xl font-bold">{t("dash.title")}</h1>
@@ -45,6 +57,7 @@ export function Dashboard() {
         </div>
         <p className="text-mute">{t("dash.subtitle")}</p>
       </header>
+      <DashboardAlertsStrip />
 
       {/* F6: the three sections, as tabs (the tab sets the view filter) */}
       <div
@@ -80,8 +93,9 @@ export function Dashboard() {
       <div
         role="toolbar"
         aria-label={t("dash.filters.label")}
-        className="card flex flex-wrap items-end gap-3 p-3 print:hidden"
+        className={`card flex flex-wrap items-end gap-3 p-3 print:hidden ${barSticky ? "sticky top-14 z-20 shadow" : ""}`}
         data-testid="dash-filters"
+        data-sticky={barSticky ? "true" : "false"}
       >
         {/* 0.15.49: saved views of the dashboard keep the filter tree and the quick parameters (region, cluster, scenario, stream, view); the reference date is not saved */}
         <SavedViews
@@ -184,6 +198,18 @@ export function Dashboard() {
             }
           />
         </label>
+        <PeriodCompareSelect value={cmp} onChange={(v) => { if (cmpAll.remember && userId) savePref(`dash.compare.${userId}`, v); setParam({ cmp: v }); }} />
+        <DashViewMenu />
+        <button
+          type="button"
+          className="btn"
+          data-testid="dash-bar-sticky"
+          aria-pressed={barSticky}
+          title={t("dash.compare.sticky_hint")}
+          onClick={() => { const n = !barSticky; setBarSticky(n); savePref("dash.filtersSticky", n); }}
+        >
+          {t(barSticky ? "dash.compare.sticky_on" : "dash.compare.sticky_off")}
+        </button>
         <button
           className="btn"
           data-testid="dash-today"
@@ -193,6 +219,7 @@ export function Dashboard() {
           {t("dash.today")}
         </button>
         <span className="ms-auto flex flex-wrap items-center gap-2">
+          {defFilter.enabled && userId && <DefaultFilterBar user={userId} sp={sp} banner={defFilter.banner} onClear={() => setParam({ region_id: "", cluster_code: "", scenario: "", project_phase: "", adv: "", stream: "", view: "" })} />}
           {activeFilters > 0 && (
             <button
               className="btn"
@@ -207,6 +234,7 @@ export function Dashboard() {
                   adv: "",
                   stream: "",
                   view: "",
+                  cmp: "",
                 })
               }
             >
@@ -234,6 +262,7 @@ export function Dashboard() {
               data-testid="dash-share-panel"
               className={`${shareOpen ? "flex" : "hidden"} absolute end-0 top-full z-30 mt-1 min-w-56 flex-col gap-1 rounded-lg border border-line bg-surface p-2 shadow-lg`}
             >
+              <ShareDashboardButton sp={sp} inMenu />
               <Link className="btn justify-start" data-testid="dash-tv" to={`/dashboard?${new URLSearchParams([...sp.entries(), ["tv", "1"]]).toString()}`}>
                 <MonitorPlay size={16} />
                 {t("dash.tv")}
@@ -358,8 +387,30 @@ export function Dashboard() {
           {t("dash.central_hidden", { n: d.meta.central_items_hidden })}
         </p>
       )}
+      {dashSettings.data && (
+        <DashboardWidgets
+          tab={tab}
+          cards={dashSettings.data.catalogue.cards.map((c) => ({
+            code: c.code,
+            label: (i18n.language === "ar" && c.label_ar) || c.label_en,
+          }))}
+          personal={myLayouts.data}
+          versions={Object.fromEntries(
+            Object.entries(myLayouts.data ?? {}).map(([k, v]) => [k, v.version]),
+          )}
+          global={dashSettings.data.tabs}
+        />
+      )}
       {d && d.headline.sites_total === 0 && (
-        <EmptyState title={t("dash.empty")} />
+        <EmptyState
+          title={emptyCfg.empty_actions && activeFilters > 0 ? t("dash.empty_filtered") : t("dash.empty_no_sites")}
+          action={emptyCfg.empty_actions && activeFilters > 0 ? (
+            <button className="btn" data-testid="dash-empty-clear" onClick={() => setParam({ ref_date: "", region_id: "", cluster_code: "", scenario: "", project_phase: "", adv: "", stream: "", view: "", cmp: "" })}>
+              <RotateCcw size={16} />
+              {t("dash.reset")}
+            </button>
+          ) : undefined}
+        />
       )}
 
       {!d ? (
@@ -370,9 +421,15 @@ export function Dashboard() {
         <>
           {/* F20 (owner default 2026-11-15): the counters card is on the PMO tab only, until the tab's layout is saved in the settings. */}
           {orderBlocks(
-            dashSettings.data?.tabs[tab] ??
-              (tab === "pmo" ? undefined : { order: [], hidden: ["counters"] }),
+            effectiveLayout(tab, myLayouts.data, dashSettings.data?.tabs),
             dashboardCards(ctx),
+            (code) =>
+              code === "pinned_cards" ? null : (
+                <CardPinToggle
+                  code={code}
+                  label={((i18n.language === "ar" && dashSettings.data?.catalogue.cards.find((c) => c.code === code)?.label_ar) || dashSettings.data?.catalogue.cards.find((c) => c.code === code)?.label_en) ?? code}
+                />
+              ),
           )}
         </>
       )}
@@ -386,8 +443,38 @@ export function Dashboard() {
 function orderBlocks(
   layout: TabLayout | undefined,
   blocks: Record<string, ReactNode>,
+  pinFor?: (code: string) => ReactNode,
 ): ReactNode[] {
-  return orderedVisible(layout, Object.keys(blocks)).map((code) => (
-    <Fragment key={code}>{blocks[code]}</Fragment>
-  ));
+  const codes = orderedVisible(layout, Object.keys(blocks));
+  const half = new Set(layout?.half ?? []);
+  const sections = layout?.sections ?? {};
+  // DB-R: without half-width cards or section headings the blocks render exactly as before; with them, two columns, a full-width card or a heading spans both
+  if (!codes.some((c) => half.has(c) || sections[c]))
+    return codes.map((code) =>
+      pinFor ? (
+        <div key={code} className="relative">
+          {pinFor(code)}
+          {blocks[code]}
+        </div>
+      ) : (
+        <Fragment key={code}>{blocks[code]}</Fragment>
+      ),
+    );
+  return [
+    <div key="half-grid" className="grid gap-4 md:grid-cols-2" data-testid="dash-half-grid">
+      {codes.map((code) => (
+        <Fragment key={code}>
+          {sections[code] && (
+            <h2 className="mt-2 text-lg font-semibold md:col-span-2" data-testid={`dash-section-${code}`}>
+              {sections[code]}
+            </h2>
+          )}
+          <div className={`${cellClass(half.has(code))} relative`} data-testid={`dash-cell-${code}`} data-width={half.has(code) ? "half" : "full"}>
+            {pinFor?.(code)}
+            {blocks[code]}
+          </div>
+        </Fragment>
+      ))}
+    </div>,
+  ];
 }

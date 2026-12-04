@@ -1,11 +1,16 @@
 /* N-025/N-055: split out of Dashboard.tsx as a pure move; behaviour unchanged. */
-import { PipelineFunnelCard, SitesTreemapCard } from "./dashboardCharts";
+import { na } from "@/lib/dashFormat";
+import { PIPE_STYLES } from "./dashboardPipelineStyles";
+import { OnAirBoardCard } from "@/components/OnAirBoardCard";
+import { Sparkline } from "./dashboardSpark";
+import { changeOf } from "@/lib/periodCompare";
+import { ChangeChip } from "./dashboardPeriod";
 import { type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { EChart } from "@/components/EChart";
 import { Pipeline } from "@/components/Pipeline";
 import { SiteMap } from "@/components/SiteMap";
-import { Bar, Card, Kpi, pct, signed } from "./dashboardBits";
+import { Bar, Card, Kpi, pct, signed, num } from "./dashboardBits";
 import { OpsProcurementCard } from "./dashboardOps";
 import { OpsPhaseCard } from "./dashboardPhase";
 import { PinnedViewsCard } from "./dashboardPins";
@@ -19,11 +24,11 @@ import { OpsChangesCard } from "./dashboardChanges";
 import { OpsFinanceCard } from "./dashboardFinance";
 import { OpsCompareCard } from "./dashboardCompare";
 import { RAG_CLASS } from "@/lib/progressRag";
-import { STATUSES, STATUS_TONE, BAND_TONE, F13Panel } from "./dashboardShared";
+import { STATUSES, STATUS_TONE, BAND_TONE, F13Panel, PipelineByStyle } from "./dashboardShared";
 import type { DashCtx } from "./dashboardCtx";
 
 export function card_site_map(c: DashCtx): ReactNode {
-  const { q } = c;
+  const { q, d, pd, cmpChip } = c;
   return (
 (
                 <>
@@ -31,6 +36,14 @@ export function card_site_map(c: DashCtx): ReactNode {
                   <SiteMap
                     testid="dash-site-map"
                     height={520}
+                    // DB-P10b: the change of the number of sites with this status since the earlier date (the headline of the earlier response), beside the legend count
+                    legendChange={(code) => {
+                      const key = ({ on_air: "on_air", hold: "on_hold", idle: "not_started", cancelled: "cancelled" } as Record<string, string>)[code];
+                      if (!key || !d) return null;
+                      const val = (x: typeof d | undefined): number | undefined =>
+                        !x ? undefined : key === "on_air" ? x.headline.on_air?.done : key === "cancelled" ? x.headline.sites_cancelled : (x.headline.by_overall_status as Record<string, number> | undefined)?.[key];
+                      return cmpChip(`dash-map-${code}-change`, val(d), val(pd), "", key === "on_air" ? true : key === "on_hold" ? false : undefined);
+                    }}
                     outer={{
                       region_id: q.region_id,
                       cluster_code: q.cluster_code,
@@ -152,12 +165,12 @@ export function card_ops_approvals(c: DashCtx): ReactNode {
 }
 
 export function card_ops_finance(c: DashCtx): ReactNode {
-  const { ops } = c;
+  const { ops , savedCodes} = c;
   return (
 (
                 <>
                   {/* 0.15.206 (owner approval 2026-11-26, item 9): restricted financial summary; renders nothing unless the caller is a configured reader */}
-                  <OpsFinanceCard ops={ops.data} />
+                  <OpsFinanceCard ops={ops.data} listed={savedCodes.has("ops_finance")} />
                 </>
               )
   );
@@ -175,19 +188,7 @@ export function card_ops_compare(c: DashCtx): ReactNode {
   );
 }
 
-export function card_sites_treemap(c: DashCtx): ReactNode {
-  const { d } = c;
-  return (
-<SitesTreemapCard d={d} />
-  );
-}
 
-export function card_pipeline_funnel(c: DashCtx): ReactNode {
-  const { d } = c;
-  return (
-<PipelineFunnelCard d={d} />
-  );
-}
 
 export function card_ops_phase(c: DashCtx): ReactNode {
   const { ops } = c;
@@ -214,7 +215,7 @@ export function card_ops_changes(c: DashCtx): ReactNode {
 }
 
 export function card_headline(c: DashCtx): ReactNode {
-  const { d, extras, t, sites, ps, gapTone, spiTone, statusRing, mileKpi, fc } = c;
+  const { d, extras, t, sites, ps, gapTone, spiTone, statusRing, mileKpi, fc , cmp, cmpChip, nav, pd, sparks} = c;
   return (
 (
                 <>
@@ -250,6 +251,8 @@ export function card_headline(c: DashCtx): ReactNode {
                         >
                           {pct(ps?.progress_pct)}
                         </span>
+                        <ChangeChip testid="dash-progress-change" mode={cmp} unit=" pt" goodUp delta={changeOf(ps?.progress_pct, pd?.headline.project_status?.progress_pct)} />
+                        <Sparkline points={sparks.data?.project ?? undefined} testid="dash-spark-project" />
                         <span
                           className={`chip border border-line ${gapTone ? RAG_CLASS[gapTone] : ""}`}
                           data-testid="dash-planned"
@@ -313,9 +316,7 @@ export function card_headline(c: DashCtx): ReactNode {
                               {" "}
                               ·{" "}
                               {t("dash.ps.central_pct", {
-                                pct: Number(
-                                  ps.central_line.progress_pct.toFixed(1),
-                                ),
+                                pct: num(Number(ps.central_line.progress_pct.toFixed(1))),
                               })}
                             </>
                           )}
@@ -331,7 +332,7 @@ export function card_headline(c: DashCtx): ReactNode {
                       aria-label={t("dash.kpi.sites")}
                     >
                       <div className="flex items-center gap-4">
-                        <div className="w-32 shrink-0">
+                        <div className="w-32 shrink-0" title={t("dash.card_tools.drill")}>
                           <EChart
                             build={statusRing}
                             height={128}
@@ -344,6 +345,10 @@ export function card_headline(c: DashCtx): ReactNode {
                                 .join(", "),
                             })}
                             testid="dash-status-chart"
+                            onClick={(p) => {
+                              const st = (p.data as { status?: string } | undefined)?.status;
+                              if (st) nav(sites({ dashboard_status: st }));
+                            }}
                           />
                         </div>
                         <div className="min-w-0">
@@ -357,6 +362,7 @@ export function card_headline(c: DashCtx): ReactNode {
                           >
                             {d.headline.sites_total}
                           </Link>
+                          {cmpChip("dash-sites-total-change", d.headline.sites_total, pd?.headline.sites_total)}
                           <div className="mt-2 flex flex-wrap gap-1">
                             {STATUSES.map((s) => (
                               <Link
@@ -369,6 +375,7 @@ export function card_headline(c: DashCtx): ReactNode {
                                 <b className="ms-1 tnum">
                                   {d.headline.by_overall_status[s]}
                                 </b>
+                                <ChangeChip testid={`dash-status-change-${s}`} mode={cmp} delta={changeOf(d.headline.by_overall_status[s], pd?.headline.by_overall_status[s])} />
                               </Link>
                             ))}
                           </div>
@@ -382,6 +389,7 @@ export function card_headline(c: DashCtx): ReactNode {
                         </div>
                       </div>
                     </section>
+                    <OnAirBoardCard />
                     {mileKpi("MS4", "rfi")}
                     {d.headline.on_air ? (
                       <Kpi
@@ -394,19 +402,25 @@ export function card_headline(c: DashCtx): ReactNode {
                             {t("dash.pipeline.done_of", {
                               done: d.headline.on_air.done,
                               app: d.headline.on_air.applicable,
-                            })}{" "}
-                            ·{" "}
-                            <span
-                              className={
-                                (d.headline.on_air.vs_plan ?? 0) < 0
-                                  ? "font-semibold text-lateInk"
-                                  : ""
-                              }
-                            >
-                              {t("dash.kpi.vs_plan", {
-                                n: signed(d.headline.on_air.vs_plan ?? 0),
-                              })}
-                            </span>
+                            })}
+                            {cmpChip("dash-kpi-onair-change", d.headline.on_air.done_pct, pd?.headline.on_air?.done_pct, " pt", true)}
+                            {(d.headline.on_air.plan ?? 0) > 0 && (
+                              <>
+                                {" "}
+                                ·{" "}
+                                <span
+                                  className={
+                                    (d.headline.on_air.vs_plan ?? 0) < 0
+                                      ? "font-semibold text-lateInk"
+                                      : ""
+                                  }
+                                >
+                                  {t("dash.kpi.vs_plan", {
+                                    n: signed(d.headline.on_air.vs_plan ?? 0),
+                                  })}
+                                </span>
+                              </>
+                            )}
                           </>
                         }
                       />
@@ -425,6 +439,7 @@ export function card_headline(c: DashCtx): ReactNode {
                             closed: fc?.sites_closed ?? 0,
                             base: fc?.sites_total ?? 0,
                           })}
+                          {cmpChip("dash-kpi-closure-change", fc?.closed_pct, pd?.headline.final_closure?.closed_pct, " pt", true)}
                           <div>
                             {t("dash.kpi.fac_cw")}:{" "}
                             <b data-testid="dash-fac-cw">
@@ -473,7 +488,7 @@ export function card_headline(c: DashCtx): ReactNode {
 }
 
 export function card_pipeline(c: DashCtx): ReactNode {
-  const { t, basisNote, preview, d, setPreview, nodes, byCode, ar, nav, sites } = c;
+  const { t, basisNote, preview, d, setPreview, nodes, byCode, ar, nav, sites , pipeDefault, pipeSetting, pipeStyle} = c;
   return (
 (
                 <>
@@ -490,9 +505,8 @@ export function card_pipeline(c: DashCtx): ReactNode {
                           className="inline-flex overflow-hidden rounded-md border border-line"
                           data-testid="dash-pipe-preview"
                         >
-                          {(["A", "B"] as const).map((v) => {
-                            const on =
-                              (preview ?? d.meta.pipeline_variant ?? "A") === v;
+                          {PIPE_STYLES.map((v) => {
+                            const on = pipeStyle === v;
                             return (
                               <button
                                 key={v}
@@ -502,11 +516,7 @@ export function card_pipeline(c: DashCtx): ReactNode {
                                 data-testid={`dash-pipe-variant-${v}`}
                                 className={`px-2 py-1 text-xs ${on ? "bg-accentSoft text-accentText font-semibold" : "bg-card text-ink"}`}
                                 onClick={() =>
-                                  setPreview(
-                                    v === (d.meta.pipeline_variant ?? "A")
-                                      ? null
-                                      : v,
-                                  )
+                                  setPreview(v === pipeDefault ? null : v)
                                 }
                               >
                                 {t(`dash.pipeline.variant_${v}`)}
@@ -518,7 +528,7 @@ export function card_pipeline(c: DashCtx): ReactNode {
                     }
                   >
                     {preview &&
-                      preview !== (d.meta.pipeline_variant ?? "A") && (
+                      preview !== pipeSetting && (
                         <p
                           className="mb-2 text-xs text-waitInk"
                           role="note"
@@ -532,9 +542,10 @@ export function card_pipeline(c: DashCtx): ReactNode {
                     {nodes.length === 0 ? (
                       <p className="text-mute">{t("dash.empty")}</p>
                     ) : (
-                      <Pipeline
+                      <PipelineByStyle
+                        style={pipeStyle}
+                        d={d}
                         nodes={nodes}
-                        variant={preview ?? d.meta.pipeline_variant ?? "A"}
                         label={(m) => {
                           const n = byCode.get(m.code);
                           return `${ar && m.name_ar ? m.name_ar : m.name_en}: ${n ? t("dash.pipeline.done_of", { done: n.completed, app: n.sites_total }) : ""}`;
@@ -619,7 +630,7 @@ export function card_health_ps(c: DashCtx): ReactNode {
                             build={gauge}
                             height={150}
                             label={t("dash.health.chart", {
-                              score: d.health.score ?? "–",
+                              score: d.health.score ?? na(),
                             })}
                             testid="dash-health-gauge"
                           />
@@ -655,7 +666,7 @@ export function card_health_ps(c: DashCtx): ReactNode {
                               <span>
                                 {ar && c.name_ar ? c.name_ar : c.name_en}{" "}
                                 <span className="text-mute">
-                                  ({Number(c.weight.toFixed(1))}%)
+                                  ({num(Number(c.weight.toFixed(1)))}%)
                                 </span>
                                 {c.draft && (
                                   <span
@@ -673,8 +684,8 @@ export function card_health_ps(c: DashCtx): ReactNode {
                               ) : (
                                 <b className="tnum">
                                   {c.value === null
-                                    ? "–"
-                                    : Number(c.value.toFixed(1))}
+                                    ? na()
+                                    : num(Number(c.value.toFixed(1)))}
                                 </b>
                               )}
                             </li>
@@ -736,7 +747,7 @@ export function card_health_ps(c: DashCtx): ReactNode {
                                 <Bar value={r.progress_pct} tone="bg-open" />
                                 {r.planned_pct != null && (
                                   <div className="text-xs text-mute tnum">
-                                    {t("dash.ps.phase_planned", { n: r.planned_pct.toFixed(1) })}
+                                    {t("dash.ps.phase_planned", { n: num(Number(r.planned_pct.toFixed(1))) })}
                                   </div>
                                 )}
                               </li>

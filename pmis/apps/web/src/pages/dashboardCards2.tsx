@@ -1,5 +1,8 @@
 /* N-025/N-055: split out of Dashboard.tsx as a pure move; behaviour unchanged. */
 import { type ReactNode } from "react";
+import { Sparkline } from "./dashboardSpark";
+import { PARETO_MARKER } from "./dashboardPareto";
+import { na } from "@/lib/dashFormat";
 import { fmtDate } from "@/lib/time";
 import { Link } from "react-router-dom";
 import { EChart } from "@/components/EChart";
@@ -23,7 +26,7 @@ export function card_ps_detail(c: DashCtx): ReactNode {
 }
 
 export function card_streams(c: DashCtx): ReactNode {
-  const { t, basisNote, streamBars, d, i18n, sites, ar } = c;
+  const { t, basisNote, streamBars, d, i18n, sites, ar , cmpChip, prevStream} = c;
   return (
 (
                 <>
@@ -105,6 +108,7 @@ export function card_streams(c: DashCtx): ReactNode {
                                   data-testid={`dash-stream-${s.code}-${k}`}
                                 >
                                   {s.counts[k] ?? 0}
+                                  {cmpChip(`dash-stream-${s.code}-${k}-change`, s.counts[k] ?? 0, prevStream(s.code) ? (prevStream(s.code)?.counts[k] ?? 0) : null, "", k === "done" ? true : k === "not_started" || k === "on_hold" ? false : undefined)}
                                 </td>
                               ))}
                             </tr>
@@ -154,7 +158,7 @@ export function card_streams(c: DashCtx): ReactNode {
                                       >
                                         {c
                                           ? `${c.done ?? 0}/${c.in_progress ?? 0}/${(c.not_due ?? 0) + (c.not_started ?? 0)}`
-                                          : "–"}
+                                          : na()}
                                       </td>
                                     );
                                   })}
@@ -175,7 +179,7 @@ export function card_streams(c: DashCtx): ReactNode {
 }
 
 export function card_sla(c: DashCtx): ReactNode {
-  const { t, basisNote, sites, d, slaBars } = c;
+  const { t, basisNote, sites, d, slaBars , cmpChip, pd} = c;
   return (
 (
                 <>
@@ -205,16 +209,19 @@ export function card_sla(c: DashCtx): ReactNode {
                           <b className="ms-1 tnum">
                             {d.sla.totals.open_on_time}
                           </b>
+                          {cmpChip("dash-sla-on-time-change", d.sla.totals.open_on_time, pd?.sla.totals.open_on_time, "", true)}
                         </span>
                         <span className="chip bg-waitBg text-waitInk">
                           {t("dash.sla.at_risk")}{" "}
                           <b className="ms-1 tnum">
                             {d.sla.totals.open_at_risk}
                           </b>
+                          {cmpChip("dash-sla-at-risk-change", d.sla.totals.open_at_risk, pd?.sla.totals.open_at_risk, "", false)}
                         </span>
                         <span className="chip bg-lateBg text-lateInk">
                           {t("dash.sla.late")}{" "}
                           <b className="ms-1 tnum">{d.sla.totals.open_late}</b>
+                          {cmpChip("dash-sla-late-change", d.sla.totals.open_late, pd?.sla.totals.open_late, "", false)}
                         </span>
                         <span className="chip border border-line">
                           {t("dash.sla.completed")}{" "}
@@ -281,7 +288,7 @@ export function card_sla(c: DashCtx): ReactNode {
 }
 
 export function card_gates_issues_delay(c: DashCtx): ReactNode {
-  const { t, d, refDate, ar, basisNote, issuesBy, setIssuesBy, ownerBars, catBars, reasonBars, delayBars, delayLabel } = c;
+  const { t, d, refDate, ar, basisNote, issuesBy, setIssuesBy, ownerBars, catBars, reasonBars, delayBars, delayLabel , catPareto, cmpChip, issuesTrend, pd, reasonPareto, trendBars} = c;
   return (
 (
                 <>
@@ -295,7 +302,8 @@ export function card_gates_issues_delay(c: DashCtx): ReactNode {
                           className="chip border border-line tnum"
                           data-testid="dash-gates-total"
                         >
-                          {d.gates.blocked_total ?? "–"}
+                          {d.gates.blocked_total ?? na()}
+                          {cmpChip("dash-gates-total-change", d.gates.blocked_total, pd?.gates.blocked_total, "", false)}
                         </span>
                       }
                     >
@@ -392,6 +400,7 @@ export function card_gates_issues_delay(c: DashCtx): ReactNode {
                             >
                               {t("dash.issues.open")}{" "}
                               <b className="ms-1 tnum">{num(d.issues.open_total)}</b>
+                              {cmpChip("dash-issues-open-change", d.issues.open_total, pd?.issues?.open_total, "", false)}
                             </span>
                             <span
                               className="chip border border-line"
@@ -401,6 +410,7 @@ export function card_gates_issues_delay(c: DashCtx): ReactNode {
                               <b className="ms-1 tnum">
                                 {num(d.issues.sites_with_open_issue)}
                               </b>
+                              {cmpChip("dash-issues-sites-change", d.issues.sites_with_open_issue, pd?.issues?.sites_with_open_issue, "", false)}
                             </span>
                             {d.issues.oldest_age_wd != null && (
                               <span className="chip border border-line">
@@ -416,7 +426,7 @@ export function card_gates_issues_delay(c: DashCtx): ReactNode {
                             aria-label={t("dash.issues.switch")}
                             data-testid="dash-issues-switch"
                           >
-                            {(["owner", "category", "reason"] as const).map((k) => (
+                            {(["owner", "category", "reason", "trend"] as const).map((k) => (
                               <button
                                 key={k}
                                 type="button"
@@ -483,6 +493,9 @@ export function card_gates_issues_delay(c: DashCtx): ReactNode {
                                 })}
                                 testid="dash-issues-cat-chart"
                               />
+                              <p className="mt-1 text-xs text-mute" title={t("dash.issues.pareto_hint", { n: PARETO_MARKER })} data-testid="dash-issues-pareto-category">
+                                {t("dash.issues.pareto_vital", { k: catPareto.vital, total: d.issues.by_category.length, n: PARETO_MARKER })}
+                              </p>
                               <MoreLine total={d.issues.by_category.length} testid="dash-issues-more-category" />
                             </div>
                           )}
@@ -518,7 +531,30 @@ export function card_gates_issues_delay(c: DashCtx): ReactNode {
                                 })}
                                 testid="dash-issues-reason-chart"
                               />
+                              <p className="mt-1 text-xs text-mute" title={t("dash.issues.pareto_hint", { n: PARETO_MARKER })} data-testid="dash-issues-pareto-reason">
+                                {t("dash.issues.pareto_vital", { k: reasonPareto.vital, total: d.issues.by_reason.length, n: PARETO_MARKER })}
+                              </p>
                               <MoreLine total={d.issues.by_reason.length} testid="dash-issues-more-reason" />
+                            </div>
+                          )}
+                          {issuesBy === "trend" && (
+                            <div data-testid="dash-issues-trend">
+                              <h3 className="mb-1 text-sm font-semibold">{t("dash.issues.by_trend")}</h3>
+                              <p className="mb-1 text-xs text-mute">{t("dash.issues.trend_hint")}</p>
+                              {!issuesTrend.data ? (
+                                <p className="text-mute" role="status">{t("common.loading")}</p>
+                              ) : issuesTrend.data.items.length === 0 ? (
+                                <p className="text-mute" data-testid="dash-issues-trend-empty">{t("dash.issues.trend_empty")}</p>
+                              ) : (
+                                <EChart
+                                  build={trendBars}
+                                  height={220}
+                                  label={t("dash.issues.trend_chart", {
+                                    list: issuesTrend.data.items.map((w) => `${w.week_start}: ${w.opened} / ${w.closed}`).join("; "),
+                                  })}
+                                  testid="dash-issues-trend-chart"
+                                />
+                              )}
                             </div>
                           )}
                           <ul
@@ -582,6 +618,7 @@ export function card_gates_issues_delay(c: DashCtx): ReactNode {
                                 u: d.delay.unattributed_pct,
                               })}
                             </span>{" "}
+                            {cmpChip("dash-delay-total-change", d.delay.total_late_working_days, pd?.delay.total_late_working_days, "", false)}{" "}
                             {(d.delay.suspended_working_days ?? 0) > 0 && (
                               <span data-testid="dash-delay-suspended">
                                 {t("dash.delay.suspended", {
@@ -628,7 +665,7 @@ export function card_goals(_c: DashCtx): ReactNode {
 }
 
 export function card_regions(c: DashCtx): ReactNode {
-  const { t, d, regionName, i18n } = c;
+  const { t, d, regionName, i18n , cmpChip, prevRegion, sparks} = c;
   return (
 (
                 <>
@@ -680,15 +717,18 @@ export function card_regions(c: DashCtx): ReactNode {
                               </td>
                               <td className="px-2 text-end tnum">
                                 {num(r.sites_total)}
+                                {cmpChip(`dash-region-${r.region_id}-sites-change`, r.sites_total, prevRegion(r.region_id)?.sites_total)}
                               </td>
                               {STATUSES.slice(0, 4).map((s) => (
                                 <td key={s} className="px-2 text-end tnum">
                                   {num(r.by_overall_status?.[s] ?? 0)}
+                                  {cmpChip(`dash-region-${r.region_id}-${s}-change`, r.by_overall_status?.[s] ?? 0, prevRegion(r.region_id) ? (prevRegion(r.region_id)?.by_overall_status?.[s] ?? 0) : null)}
                                   <MiniShare part={r.by_overall_status?.[s] ?? 0} total={r.sites_total} />
                                 </td>
                               ))}
                               <td className="px-2 text-end tnum">
                                 {num(r.late ?? 0)}
+                                {cmpChip(`dash-region-${r.region_id}-late-change`, r.late ?? 0, prevRegion(r.region_id) ? (prevRegion(r.region_id)?.late ?? 0) : null, "", false)}
                                 <MiniShare part={r.late ?? 0} total={r.sites_total} tone="bg-late" />
                               </td>
                               <td className="min-w-32 px-2">
@@ -699,15 +739,18 @@ export function card_regions(c: DashCtx): ReactNode {
                                   <span className="tnum">
                                     {pct(r.progress_pct)}
                                   </span>
+                                  {cmpChip(`dash-region-${r.region_id}-progress-change`, r.progress_pct, prevRegion(r.region_id)?.progress_pct, " pt", true)}
+                                  <Sparkline points={sparks.data?.regions.find((x) => x.region_id === Number(r.region_id))?.points} testid={`dash-spark-region-${r.region_id}`} width={56} />
                                 </div>
                               </td>
                               <td className="px-2 text-end tnum" data-testid={`dash-region-forecast-${r.region_id}`}>
-                                {fmtDate(r.forecast_date, i18n.language) || "–"}
+                                {fmtDate(r.forecast_date, i18n.language) || na()}
                               </td>
                               <td className="px-2 text-end tnum">
                                 {r.health_score == null
-                                  ? "–"
-                                  : Number(r.health_score.toFixed(0))}
+                                  ? na()
+                                  : num(Number(r.health_score.toFixed(0)))}
+                                {cmpChip(`dash-region-${r.region_id}-health-change`, r.health_score == null ? null : Number(r.health_score.toFixed(0)), prevRegion(r.region_id)?.health_score == null ? null : Number((prevRegion(r.region_id)?.health_score ?? 0).toFixed(0)), "", true)}
                               </td>
                             </tr>
                           ))}

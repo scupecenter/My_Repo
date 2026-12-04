@@ -1,17 +1,26 @@
 /* N-025/N-055: split out of Dashboard.tsx as a pure move; behaviour unchanged. */
 import type { ReactNode } from "react";
 import type { DashCtx } from "./dashboardCtx";
-import { card_site_map, card_f13, card_ops_procurement, card_pinned_views, card_ops_scurve, card_ops_permits_hse, card_ops_gecol_hlc, card_ops_contractors, card_ops_quality, card_ops_approvals, card_ops_finance, card_ops_compare, card_sites_treemap, card_pipeline_funnel, card_ops_phase, card_ops_changes, card_headline, card_pipeline, card_health_ps } from "./dashboardCards1";
+import { card_site_map, card_f13, card_ops_procurement, card_pinned_views, card_ops_scurve, card_ops_permits_hse, card_ops_gecol_hlc, card_ops_contractors, card_ops_quality, card_ops_approvals, card_ops_finance, card_ops_compare, card_ops_phase, card_ops_changes, card_headline, card_pipeline, card_health_ps } from "./dashboardCards1";
 import { card_ps_detail, card_streams, card_sla, card_gates_issues_delay, card_counters, card_goals, card_regions } from "./dashboardCards2";
 import { card_region_health } from "./dashboardCards3";
+import { card_pinned_cards, card_activity_calendar, card_hub_cards, card_kpi_disciplines, card_warehouse_stock, card_ops_invoices, card_ops_warehouse, card_ops_stale } from "./dashboardCards4";
+import { CustomWidgetCard } from "./dashboardCustomWidget";
 
 /** The dashboard cards by code, in the order the screen lists them. */
 export function dashboardCards(c: DashCtx): Record<string, ReactNode> {
   return {
+    // 0.15.594: custom metric widgets, one block per card of the catalogue whose code is custom_<n>
+    ...Object.fromEntries(
+      (c.dashSettings.data?.catalogue.cards ?? [])
+        .filter((x) => x.code.startsWith("custom_"))
+        .map((x) => [x.code, <CustomWidgetCard key={x.code} code={x.code} title={(c.i18n.language === "ar" && x.label_ar) || x.label_en} />]),
+    ),
     site_map: card_site_map(c),
     f13: card_f13(c),
     ops_procurement: card_ops_procurement(c),
     pinned_views: card_pinned_views(c),
+    pinned_cards: card_pinned_cards(c),
     ops_scurve: card_ops_scurve(c),
     ops_permits_hse: card_ops_permits_hse(c),
     ops_gecol_hlc: card_ops_gecol_hlc(c),
@@ -19,10 +28,15 @@ export function dashboardCards(c: DashCtx): Record<string, ReactNode> {
     ops_quality: card_ops_quality(c),
     ops_approvals: card_ops_approvals(c),
     ops_finance: card_ops_finance(c),
+    activity_calendar: card_activity_calendar(c),
     ops_compare: card_ops_compare(c),
-    sites_treemap: card_sites_treemap(c),
-    pipeline_funnel: card_pipeline_funnel(c),
+    hub_cards: card_hub_cards(c),
+    kpi_disciplines: card_kpi_disciplines(c),
+    warehouse_stock: card_warehouse_stock(c),
     ops_phase: card_ops_phase(c),
+    ops_invoices: card_ops_invoices(c),
+    ops_warehouse: card_ops_warehouse(c),
+    ops_stale: card_ops_stale(c),
     ops_changes: card_ops_changes(c),
     headline: card_headline(c),
     pipeline: card_pipeline(c),

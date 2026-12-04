@@ -1,4 +1,17 @@
 import type { ReactNode } from "react";
+import { na } from "@/lib/dashFormat";
+import { pareto, PARETO_MARKER, paretoOption, trendOption } from "./dashboardPareto";
+import { useApplyDefaultFilter } from "./dashboardDefaultFilter";
+import { useDashDefaultFilterSettings } from "@/api/dashDefaultFilter";
+import { type PipeStyle, effectivePipeStyle, isPhoneWidth } from "./dashboardPipelineStyles";
+import { ChangeChip } from "./dashboardPeriod";
+import { useDashCompareAllSettings } from "@/api/dashCompareAll";
+import { useDashCardKeys, useDashStill } from "@/lib/dashKeys";
+import { useDashKeyboardSettings } from "@/api/dashKeyboard";
+import { useDashPrintSettings } from "@/api/dashPrint";
+import { filterSummary } from "@/lib/dashPrint";
+import { parseCompare, compareRefDate, changeOf } from "@/lib/periodCompare";
+import { useMyDashboardLayouts } from "@/api/dashboardWidgets";
 /* N-025/N-055: split out of Dashboard.tsx as a pure move; behaviour unchanged. */
 import { loadPref } from "@/lib/localPref";
 import { useDownloadGate } from "@/lib/downloadGate";
@@ -6,7 +19,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useMe } from "@/api/hooks";
-import { downloadDashboard, useDashboard, useDashboardExtras, useDashboardOps, useProjectStatusByPhase, useProjectStatusSnapshots, type DashboardQuery, type ExportFormat } from "@/api/dashboard";
+import { downloadDashboard, useDashboard, useDashboardExtras, useDashboardOps, useProjectStatusByPhase, useProjectStatusSnapshots, type DashboardQuery, type ExportFormat, useIssuesTrend, useSparklines } from "@/api/dashboard";
 import { type PipelineNode } from "@/api/types";
 import { type Palette } from "@/components/EChart";
 import { errText } from "@/components/FormDialog";
@@ -15,7 +28,12 @@ import { EmptyState } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { streamName } from "@/lib/streams";
 import { tripoliToday } from "@/lib/today";
+import { DashboardSkeleton } from "./DashboardSkeleton";
 import { Kpi, pct, signed } from "./dashboardBits";
+import { useDashNumberFormatSettings } from "@/api/dashNumberFormat";
+import { useDashEmptyStateSettings } from "@/api/dashEmptyState";
+import { setDashFormat } from "@/lib/dashFormat";
+import { useDashPrefs } from "@/lib/dashPrefs";
 import { useDashboardSettings, useProgressRag } from "@/api/dashboardSettings";
 import { ragTone } from "@/lib/progressRag";
 import { decodeFilter, encodeFilter } from "@/api/views";
@@ -25,13 +43,18 @@ import { DashMilestone, STATUSES, FONT, DashStream, DelayItem, delayName } from 
 export function useDashCtx() {
 
   const gate = useDownloadGate();
+  // DB-P12: one number format for every figure of the page (Settings > Screens > Dashboard)
+  const numFmt = useDashNumberFormatSettings();
   const { t, i18n } = useTranslation();
   const ar = i18n.language === "ar";
-  const [issuesBy, setIssuesBy] = useState<"owner" | "category" | "reason">("owner");
+  const emptyCfg = useDashEmptyStateSettings();
+  setDashFormat({ grouping: numFmt.grouping, arabicDigits: numFmt.arabic_digits, na: emptyCfg.na_label ? t("dash.na_short") : "" });
+  const [issuesBy, setIssuesBy] = useState<"owner" | "category" | "reason" | "trend">("owner");
   const toast = useToast();
   const nav = useNavigate();
   const [sp, setSp] = useSearchParams();
   const me = useMe(true);
+  const { prefs: dashPrefs } = useDashPrefs();
   const today = tripoliToday();
   const userId = me.data?.user?.id;
   // F6: the tab (PMO, CW, TE) is the view filter; an explicit ?tab= wins, then the team, then the last tab used
@@ -46,6 +69,10 @@ export function useDashCtx() {
     tabsAllowed,
   );
   const dashSettings = useDashboardSettings();
+  const myLayouts = useMyDashboardLayouts();
+  // DB-N: the cards the caller (or the global layout) has listed in the tab's saved order; only those show a no-access line when withheld
+  const savedLayout = myLayouts.data?.[tab] ?? dashSettings.data?.tabs?.[tab];
+  const savedCodes = new Set<string>(savedLayout?.order ?? []);
   const rag = useProgressRag().data?.items;
   const q: DashboardQuery = {
     ref_date: sp.get("ref_date") ?? "",
@@ -58,12 +85,38 @@ export function useDashCtx() {
     // 0.15.45: the unified filter tree (screen `dashboard`) goes to every dashboard endpoint as `filter`
     filter: encodeFilter(decodeFilter(sp.get("adv"))),
   };
+  const cmp = parseCompare(sp.get("cmp"));
+  // N-066: the filter bar can stay in view while the cards scroll (a choice of this browser)
+  const [barSticky, setBarSticky] = useState<boolean>(() => loadPref<boolean>("dash.filtersSticky", false));
   const advTree = decodeFilter(sp.get("adv"));
   const refDate = q.ref_date || today;
   const dash = useDashboard(q);
   const d = dash.data;
+  // N-066: the same view for an earlier reference date, only read while a comparison is chosen
+  const prevDash = useDashboard({ ...q, ref_date: cmp ? compareRefDate(refDate, cmp) : "" }, !!cmp && !!d);
+  const pd = cmp ? prevDash.data : undefined;
+  // DB-P15: the filter written on printed pages and cards, and the one-card CSV
+  const dashPrint = useDashPrintSettings();
+  // DB-P14: J / K between the cards, and a still page (the existing reduced-motion rule, only while this page is open)
+  const dashKb = useDashKeyboardSettings();
+  useDashCardKeys(dashKb.card_keys);
+  useDashStill(dashKb.still);
+  // DB-P10: the one period of the filter bar also shows its change on the other cards (option all_cards), and can be remembered (option remember)
+  const cmpAll = useDashCompareAllSettings();
+  const cmpChip = (testid: string, cur: number | null | undefined, prev: number | null | undefined, unit = "", goodUp?: boolean) =>
+    cmpAll.all_cards && cmp ? (
+      <>
+        {" "}
+        <ChangeChip testid={testid} mode={cmp} unit={unit} goodUp={goodUp} delta={changeOf(cur, prev)} />
+      </>
+    ) : null;
+  // DB-P10b: the earlier figure of a row of a table is the row with the same key in the earlier response (no chip when the row or the figure is missing)
+  const prevRegion = (id: string | number) => pd?.regions.items.find((x) => String(x.region_id) === String(id));
+  const prevStream = (code: string) => pd?.streams.items.find((x) => x.code === code);
   const extras = useDashboardExtras(q, !!d);
   const ops = useDashboardOps(q, !!d);
+  const issuesTrend = useIssuesTrend(12, !!d && issuesBy === "trend");
+  const sparks = useSparklines(!!d);
   const snaps = useProjectStatusSnapshots(!!d);
   const psByPhase = useProjectStatusByPhase(q, !!d);
   const [exporting, setExporting] = useState(false);
@@ -80,7 +133,11 @@ export function useDashCtx() {
     return () => { document.removeEventListener("keydown", onKey); document.removeEventListener("mousedown", onDown); };
   }, [shareOpen]);
   // Q116: a local preview of the other pipeline style; the style in force is the setting (meta.pipeline_variant)
-  const [preview, setPreview] = useState<"A" | "B" | null>(null);
+  const [preview, setPreview] = useState<PipeStyle | null>(null);
+  // DB-M: the style shown is a preview if one is chosen, else List on a phone, else the setting in force (Rings by default)
+  const pipeSetting: "A" | "B" = d?.meta.pipeline_variant === "B" ? "B" : "A";
+  const pipeDefault = effectivePipeStyle(null, pipeSetting, isPhoneWidth());
+  const pipeStyle: PipeStyle = preview ?? pipeDefault;
   const canExport =
     !!me.data &&
     (!!me.data.is_system_admin ||
@@ -100,6 +157,18 @@ export function useDashCtx() {
       },
       { replace: true },
     );
+  // DB-P9: the default filter of this user (this browser), applied when the page opens without a filter
+  const defFilter = useDashDefaultFilterSettings();
+  const [, bump] = useState(0);
+  useEffect(() => { const f = () => bump((n) => n + 1); window.addEventListener("storage", f); return () => window.removeEventListener("storage", f); }, []);
+  const cmpKey = `dash.compare.${userId ?? ""}`;
+  useEffect(() => {
+    if (!cmpAll.remember || !userId || sp.get("cmp")) return;
+    const v = parseCompare(loadPref<string>(cmpKey, ""));
+    if (v) setParam({ cmp: v });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cmpAll.remember, userId]);
+  useApplyDefaultFilter({ on: defFilter.enabled, user: userId, sp, apply: (f) => setParam({ ...f }) });
   const selectTab = (next: DashTab) => {
     writeRemembered(userId, next);
     setParam({ tab: next });
@@ -149,6 +218,7 @@ export function useDashCtx() {
           itemStyle: { borderColor: p.card, borderWidth: 2 },
           data: STATUSES.filter((s) => s !== "cancelled").map((s) => ({
             name: t(`status.${s}`),
+            status: s,
             value: d?.headline.by_overall_status[s] ?? 0,
             itemStyle: {
               color: {
@@ -295,108 +365,27 @@ export function useDashCtx() {
     [d, t, ar],
   );
 
-  const catBars = useMemo(
-    () => (p: Palette, rtl: boolean) => {
-      const rows = d?.issues?.by_category.slice(0, 8) ?? [];
-      const label = (r: (typeof rows)[number]) =>
-        (ar && r.label_ar ? r.label_ar : r.label_en) ??
-        t("dash.issues.no_category");
-      return {
-        textStyle: { fontFamily: FONT },
-        tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
-        grid: { left: 16, right: 24, top: 8, bottom: 8, containLabel: true },
-        xAxis: {
-          type: "value",
-          inverse: rtl,
-          minInterval: 1,
-          axisLabel: { color: p.mute },
-          splitLine: { lineStyle: { color: p.line } },
-        },
-        yAxis: {
-          type: "category",
-          inverse: true,
-          position: rtl ? "right" : "left",
-          data: rows.map(label),
-          axisLabel: {
-            color: p.ink,
-            width: ar ? 160 : 100,
-            overflow: "truncate",
-            ellipsis: "…",
-            align: rtl ? "left" : "right",
-            margin: 10,
-          },
-        },
-        series: [
-          {
-            type: "bar",
-            itemStyle: { color: p.open },
-            data: rows.map((r) => r.count),
-            label: {
-              show: true,
-              position: rtl ? "left" : "right",
-              color: p.ink,
-              formatter: (pt: { dataIndex: number }) =>
-                `${rows[pt.dataIndex]?.count ?? 0} · ${
-                  rows[pt.dataIndex]?.sites ?? 0
-                }`,
-            },
-          },
-        ],
-      };
-    },
-    [d, t, ar],
+  // 0.15.869: Pareto view of the category and reason bars: biggest first, cumulative share line with the 80 % marker (computed over all rows, not only the 8 shown)
+  const catPareto = useMemo(() => pareto(d?.issues?.by_category ?? []), [d]);
+  const reasonPareto = useMemo(() => pareto(d?.issues?.by_reason ?? []), [d]);
+  const paretoTexts = useMemo(
+    () => ({ cum: t("dash.issues.pareto_cum"), count: t("dash.issues.pareto_count"), marker: t("dash.issues.pareto_marker", { n: PARETO_MARKER }) }),
+    [t],
   );
-
+  const catBars = useMemo(
+    () => (p: Palette, rtl: boolean) =>
+      paretoOption(p, rtl, FONT, catPareto, (r) => (ar && r.label_ar ? r.label_ar : r.label_en) ?? t("dash.issues.no_category"), paretoTexts, ar),
+    [catPareto, paretoTexts, t, ar],
+  );
   const reasonBars = useMemo(
-    () => (p: Palette, rtl: boolean) => {
-      const rows = d?.issues?.by_reason.slice(0, 8) ?? [];
-      const label = (r: (typeof rows)[number]) =>
-        (ar && r.label_ar ? r.label_ar : r.label_en) ??
-        t("dash.issues.no_reason");
-      return {
-        textStyle: { fontFamily: FONT },
-        tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
-        grid: { left: 16, right: 24, top: 8, bottom: 8, containLabel: true },
-        xAxis: {
-          type: "value",
-          inverse: rtl,
-          minInterval: 1,
-          axisLabel: { color: p.mute },
-          splitLine: { lineStyle: { color: p.line } },
-        },
-        yAxis: {
-          type: "category",
-          inverse: true,
-          position: rtl ? "right" : "left",
-          data: rows.map(label),
-          axisLabel: {
-            color: p.ink,
-            width: ar ? 160 : 100,
-            overflow: "truncate",
-            ellipsis: "…",
-            align: rtl ? "left" : "right",
-            margin: 10,
-          },
-        },
-        series: [
-          {
-            type: "bar",
-            itemStyle: { color: p.open },
-            data: rows.map((r) => r.count),
-            label: {
-              show: true,
-              position: rtl ? "left" : "right",
-              color: p.ink,
-              formatter: (pt: { dataIndex: number }) =>
-                `${rows[pt.dataIndex]?.count ?? 0} · ${
-                  rows[pt.dataIndex]?.sites ?? 0
-                }`,
-            },
-          },
-        ],
-      };
-    },
-    [d, t, ar],
+    () => (p: Palette, rtl: boolean) =>
+      paretoOption(p, rtl, FONT, reasonPareto, (r) => (ar && r.label_ar ? r.label_ar : r.label_en) ?? t("dash.issues.no_reason"), paretoTexts, ar),
+    [reasonPareto, paretoTexts, t, ar],
+  );
+  const trendBars = useMemo(
+    () => (p: Palette, rtl: boolean) =>
+      trendOption(p, rtl, FONT, issuesTrend.data?.items ?? [], { opened: t("dash.issues.trend_opened"), closed: t("dash.issues.trend_closed"), open: t("dash.issues.trend_open") }),
+    [issuesTrend.data, t],
   );
 
   const delayBars = useMemo(
@@ -471,7 +460,7 @@ export function useDashCtx() {
               valueAnimation: false,
               formatter: (v: number) =>
                 h?.score === null || h?.score === undefined
-                  ? "–"
+                  ? na()
                   : `${Math.round(v)}`,
               fontSize: 26,
               fontWeight: 700,
@@ -488,7 +477,7 @@ export function useDashCtx() {
 
   const delayLabel = (r: DelayItem): string => delayName(t, r);
 
-  const errorView: ReactNode = dash.isError && !d ? (
+  const errorView: ReactNode = dash.isLoading && !d ? <DashboardSkeleton /> : dash.isError && !d ? (
       <div data-testid="page-dashboard">
         <div className="mb-3 flex flex-wrap items-center gap-2"><h1 className="text-2xl font-bold">{t("dash.title")}</h1><span className="ms-auto"><ScreenSettingsLink screen="dashboard" /></span></div>
         <EmptyState
@@ -565,23 +554,44 @@ export function useDashCtx() {
         testid={`dash-kpi-${key}`}
         title={m ? name(m) : code}
         to={sites({ milestone_reached: code })}
-        value={m ? pct(m.done_pct) : "–"}
+        value={m ? pct(m.done_pct) : na()}
         sub={
           m ? (
             <>
-              {t("dash.pipeline.done_of", { done: m.done, app: m.applicable })}{" "}
-              ·{" "}
-              <span
-                className={m.vs_plan < 0 ? "font-semibold text-lateInk" : ""}
-              >
-                {t("dash.kpi.vs_plan", { n: signed(m.vs_plan) })}
-              </span>
+              {t("dash.pipeline.done_of", { done: m.done, app: m.applicable })}
+              {cmpChip(`dash-kpi-${key}-change`, m.done_pct, pd?.headline.milestones.find((x) => x.code === code)?.done_pct, " pt", true)}
+              {(m.plan ?? 0) > 0 && (
+                <>
+                  {" "}
+                  ·{" "}
+                  <span
+                    className={m.vs_plan < 0 ? "font-semibold text-lateInk" : ""}
+                  >
+                    {t("dash.kpi.vs_plan", { n: signed(m.vs_plan) })}
+                  </span>
+                </>
+              )}
             </>
           ) : undefined
         }
       />
     );
   };
-  return { errorView, gate, t, i18n, ar, issuesBy, setIssuesBy, toast, nav, sp, setSp, me, today, userId, tabsAllowed, tab, dashSettings, rag, q, advTree, refDate, dash, d: d as NonNullable<typeof d>, extras, ops, snaps, psByPhase, exporting, setExporting, linkCopied, setLinkCopied, format, setFormat, shareOpen, setShareOpen, preview, setPreview, canExport, setParam, selectTab, activeFilters, name, sites, doExport, statusRing, streamBars, slaBars, ownerBars, catBars, reasonBars, delayBars, gauge, delayLabel, nodes, byCode, ms, regionName, ps, spiValue, spiTone, gapTone, fc, basis, basisNote, mileKpi };
+  const regionRow = d?.regions.items.find((r) => String(r.region_id) === q.region_id);
+  const regionLabel = regionRow ? (ar && regionRow.region_name_ar ? regionRow.region_name_ar : regionRow.region_name) : "";
+  const printFilter = filterSummary([
+    { label: t("dash.title"), value: t(`dash.tabs.${tab}`) },
+    { label: t("dash.print_as_of"), value: refDate },
+    { label: t("dash.print_region"), value: regionLabel },
+    { label: t("dash.print_cluster"), value: q.cluster_code ?? "" },
+    { label: t("dash.print_scenario"), value: q.scenario ?? "" },
+    { label: t("dash.print_phase"), value: q.project_phase ?? "" },
+    { label: t("dash.print_stream"), value: q.stream ?? "" },
+    { label: t("dash.print_view"), value: q.view ?? "" },
+    { label: t("dash.print_advanced"), value: advTree ? t("dash.print_yes") : "" },
+    { label: t("dash.print_compare"), value: cmp ? t(`dash.compare.${cmp}`) : "" },
+  ]);
+
+  return { errorView, gate, t, i18n, ar, issuesBy, setIssuesBy, toast, nav, sp, setSp, me, today, userId, tabsAllowed, tab, dashSettings, rag, q, advTree, refDate, dash, d: d as NonNullable<typeof d>, extras, ops, snaps, psByPhase, exporting, setExporting, linkCopied, setLinkCopied, format, setFormat, shareOpen, setShareOpen, preview, setPreview, canExport, setParam, selectTab, activeFilters, name, sites, doExport, statusRing, streamBars, slaBars, ownerBars, catBars, reasonBars, delayBars, gauge, delayLabel, nodes, byCode, ms, regionName, ps, spiValue, spiTone, gapTone, fc, basis, basisNote, mileKpi, barSticky, catPareto, cmp, cmpAll, cmpChip, defFilter, emptyCfg, issuesTrend, myLayouts, pd, pipeDefault, pipeSetting, pipeStyle, prevRegion, prevStream, reasonPareto, setBarSticky, sparks, trendBars, regionRow, regionLabel, printFilter, dashPrint, dashPrefs, savedCodes };
 }
 export type DashCtx = ReturnType<typeof useDashCtx>;

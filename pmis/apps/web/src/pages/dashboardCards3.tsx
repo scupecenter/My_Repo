@@ -3,9 +3,9 @@ import { type ReactNode } from "react";
 import { RegionHealthCard } from "./dashboardShared";
 import type { DashCtx } from "./dashboardCtx";
 
-export function card_region_health(_c: DashCtx): ReactNode {
+export function card_region_health(c: DashCtx): ReactNode {
   return (
-<RegionHealthCard />
+<RegionHealthCard d={c.d} />
   );
 }
 

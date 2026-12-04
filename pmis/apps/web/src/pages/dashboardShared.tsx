@@ -1,5 +1,10 @@
 /* N-025/N-055: split out of Dashboard.tsx as a pure move; behaviour unchanged. */
 import { useTranslation } from "react-i18next";
+import { useState } from "react";
+import { PipelineFunnelBody, SitesTreemapBody } from "./dashboardCharts";
+import { Pipeline } from "@/components/Pipeline";
+import { type PipeStyle, PipelineList, PipelineFlow } from "./dashboardPipelineStyles";
+import { NoAccess } from "./dashboardNoAccess";
 import { type TFunction } from "i18next";
 import { Link } from "react-router-dom";
 import { type Dashboard as Dash, type DashboardExtras } from "@/api/dashboard";
@@ -203,13 +208,13 @@ export function F13Panel({
   const dec = ex.decisions;
   return (
     <div
-      className="grid gap-3 print:gap-2 md:grid-cols-2 xl:grid-cols-4"
+      className="grid grid-cols-1 gap-3 print:gap-2 md:grid-cols-2 xl:grid-cols-4"
       data-testid="dash-f13"
     >
       <Card
         title={t("dash.f13.risk_title")}
         testid="dash-risk-matrix"
-        className="xl:col-span-2 print:break-inside-avoid"
+        className="min-w-0 xl:col-span-2 print:break-inside-avoid"
         aside={
           rm.available && (
             <Link
@@ -222,12 +227,13 @@ export function F13Panel({
         }
       >
         {!rm.available ? (
-          <p className="text-mute">{t("dash.f13.risk_unavailable")}</p>
+          <NoAccess testid="dash-f13-risk-no-access" reason={t("dash.f13.risk_unavailable")} />
         ) : (
           <>
             <p className="mb-2 text-xs text-mute">{t("dash.f13.risk_hint")}</p>
+            <div className="overflow-x-auto">
             <table
-              className="w-full table-fixed text-center text-sm"
+              className="w-full min-w-[18rem] table-fixed text-center text-sm"
               data-testid="dash-risk-grid"
             >
               <thead>
@@ -266,6 +272,7 @@ export function F13Panel({
                 ))}
               </tbody>
             </table>
+            </div>
             <div className="mt-2 flex flex-wrap gap-2 text-xs">
               {(rm.bands ?? []).map((b) => (
                 <span key={b.band} className={`chip ${BAND_CELL[b.band]}`}>
@@ -316,7 +323,7 @@ export function F13Panel({
         className="print:break-inside-avoid"
       >
         {!dq.available ? (
-          <p className="text-mute">{t("dash.f13.dq_unavailable")}</p>
+          <NoAccess testid="dash-f13-dq-no-access" reason={t("dash.f13.dq_unavailable")} />
         ) : (
           <>
             <dl className="grid grid-cols-3 gap-2 text-center">
@@ -380,7 +387,7 @@ export function F13Panel({
         className="print:break-inside-avoid"
       >
         {!dec.available ? (
-          <p className="text-mute">{t("dash.f13.decisions_unavailable")}</p>
+          <NoAccess testid="dash-f13-decisions-no-access" reason={t("dash.f13.decisions_unavailable")} />
         ) : (
           <>
             {(dec.items ?? []).length === 0 ? (
@@ -417,12 +424,13 @@ export function F13Panel({
       <Card
         title={t("dash.f13.sw_title")}
         testid="dash-swap"
-        className="xl:col-span-2 print:break-inside-avoid"
+        className="min-w-0 xl:col-span-2 print:break-inside-avoid"
       >
         {!sw.available ? (
-          <p className="text-mute">{t("dash.f13.sw_unavailable")}</p>
+          <NoAccess testid="dash-f13-sw-no-access" reason={t("dash.f13.sw_unavailable")} />
         ) : (
           <>
+            <div className="overflow-x-auto" tabIndex={0} role="group" aria-label={t("dash.f13.sw_title")}>
             <table className="w-full text-sm" data-testid="dash-swap-table">
               <thead>
                 <tr className="text-start text-mute">
@@ -473,6 +481,7 @@ export function F13Panel({
                 ))}
               </tbody>
             </table>
+            </div>
             {(sw.unscenarioed ?? 0) > 0 && (
               <p className="mt-2 text-xs text-waitInk">
                 {t("dash.f13.sw_unscenarioed", { n: sw.unscenarioed })}
@@ -494,14 +503,40 @@ export const REGION_HEALTH_TONE: Record<string, string> = { on_track: "bg-openBg
 
 
 /** Item 12 (0.15.241): the region health card — the current-week Weekly-status health of every visible region, with the missing-update flag. */
-export function RegionHealthCard() {
+export function RegionHealthCard({ d }: { d: Dash }) {
   const { t, i18n } = useTranslation();
+  // DB-M: the treemap of sites by region and status is a style of this card
+  const [style, setStyle] = useState<"list" | "treemap">("list");
   const q = useRegionHealth();
   const regions = useRegions();
   const name = (id: number) => { const r = regions.data?.find((x) => x.id === id); return (i18n.language === "ar" && r?.name_ar) || r?.name_en || String(id); };
   return (
-    <Card title={t("dash.region_health.title")} testid="dash-region-health">
-      {!q.data ? (
+    <Card
+      title={t("dash.region_health.title")}
+      testid="dash-region-health"
+      aside={
+        <span role="radiogroup" aria-label={t("dash.region_health.style")} className="inline-flex overflow-hidden rounded-md border border-line" data-testid="dash-region-health-style">
+          {(["list", "treemap"] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              role="radio"
+              aria-checked={style === v}
+              data-testid={`dash-region-health-style-${v}`}
+              className={`px-2 py-1 text-xs ${style === v ? "bg-accentSoft text-accentText font-semibold" : "bg-card text-ink"}`}
+              onClick={() => setStyle(v)}
+            >
+              {t(`dash.region_health.style_${v}`)}
+            </button>
+          ))}
+        </span>
+      }
+    >
+      {style === "treemap" ? (
+        <div data-testid="dash-treemap">
+          <SitesTreemapBody d={d} />
+        </div>
+      ) : !q.data ? (
         <p className="text-mute" role="status" data-testid="dash-region-health-loading">
           {t("common.loading")}
         </p>
@@ -564,4 +599,26 @@ export function delayName(t: TFunction, r: DelayItem): string {
   if (r.kind === "period" && !r.external_party_id && r.period_party)
     return t(`dash.delay.period.${r.period_party}`, { defaultValue: r.party });
   return r.party;
+}
+
+/** DB-M: the body of the Pipeline card in the chosen style. Rings and Track are the Pipeline component; the others are in dashboardPipelineStyles. */
+export function PipelineByStyle({
+  style,
+  d,
+  nodes,
+  label,
+  onSelect,
+  stats,
+}: {
+  style: PipeStyle;
+  d: Dash;
+  nodes: ComponentProps<typeof Pipeline>["nodes"];
+  label: (m: ComponentProps<typeof Pipeline>["nodes"][number]) => string;
+  onSelect: (code: string) => void;
+  stats: (m: ComponentProps<typeof Pipeline>["nodes"][number]) => ReactNode;
+}) {
+  if (style === "funnel") return <PipelineFunnelBody d={d} />;
+  if (style === "list") return <PipelineList nodes={nodes} label={label} onSelect={onSelect} stats={stats} />;
+  if (style === "flow") return <PipelineFlow nodes={nodes} label={label} onSelect={onSelect} stats={stats} lateShare={(m) => { const n = d.pipeline.nodes.find((x) => x.code === m.code); return n && n.sites_total > 0 && n.overdue_open != null ? n.overdue_open / n.sites_total : null; }} />;
+  return <Pipeline nodes={nodes} variant={style} label={label} onSelect={onSelect} stats={stats} />;
 }
