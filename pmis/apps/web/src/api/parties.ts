@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/api/client';
-import type { S } from '@/api/types';
+import type { components } from '@/api/schema';
+
+type S = components['schemas'];
 
 export type PartyPickerItem = S['PartyPickerItem'];
 
