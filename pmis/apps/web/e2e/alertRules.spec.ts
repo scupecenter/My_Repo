@@ -16,7 +16,8 @@ for (const c of [{ locale: 'en', theme: 'light' }, { locale: 'ar', theme: 'dark'
     await expect(page.getByTestId('ar-form')).toBeVisible();
     await page.getByTestId('ar-code').fill('idle-issues');
     await page.getByTestId('ar-kind').selectOption('record_idle');
-    await page.getByTestId('ar-register').selectOption('issues');
+    await page.getByTestId('ar-register').click();
+    await page.getByTestId('ar-register-opt-issues').click();
     await page.getByTestId('ar-state').fill('open');
     await page.getByTestId('ar-days').fill('30');
     await page.getByTestId('ar-title_en').fill('Idle issues');

@@ -127,11 +127,14 @@ describe('Workflow Studio, Site Master columns of a task', () => {
     await u.type(screen.getByTestId('studio-add-col-en'), 'Tower Owner');
     await u.selectOptions(screen.getByTestId('studio-add-col-type'), 'list');
     expect(screen.getByTestId('studio-add-submit')).toBeDisabled();
-    await u.selectOptions(await screen.findByTestId('studio-add-col-list'), 'RiskStatus');
+    await u.click(await screen.findByTestId('studio-add-col-list'));
+    await u.click(await screen.findByTestId('studio-add-col-list-opt-RiskStatus'));
     await u.click(screen.getByTestId('studio-add-col-src-field'));
     const pick = await screen.findByTestId('studio-add-col-field');
-    expect(within(pick).queryByText(/Near airport/)).toBeNull();   // that field feeds a column already
-    await u.selectOptions(pick, SITE_FIELD_ID);
+    await u.click(pick);
+    await screen.findByTestId(`studio-add-col-field-opt-${SITE_FIELD_ID}`);
+    expect(screen.queryByText(/Near airport/)).toBeNull();   // that field feeds a column already
+    await u.click(screen.getByTestId(`studio-add-col-field-opt-${SITE_FIELD_ID}`));
     await u.click(screen.getByTestId('studio-add-submit'));
     await asked(u, 'studio-reason-dialog');
     await waitFor(() => expect(log.find((x) => x.path === '/columns')).toBeTruthy());
