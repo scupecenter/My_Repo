@@ -1,7 +1,7 @@
 # وثائق العميل | Customer Documents
 
-> النظام في **نهاية المرحلة P0** (التصميم مكتمل)، والتنفيذ يبدأ في **P1**. الشاشات من النموذج الأولي ببيانات تجريبية مصطنعة.
-> The system is at the **end of phase P0** (design complete); implementation starts in **P1**. Screens come from the prototype with synthetic data.
+> النظام مبني: التطبيق (واجهة وخادم وقاعدة بيانات) موجود في المستودع، وسجل ما بُني هو `CHANGELOG.md` و`HANDOVER.md`. بعض الصور في الوثائق الأقدم مأخوذة من النموذج الأولي ببيانات تجريبية مصطنعة.
+> The application (web, API and database) is built. `CHANGELOG.md` and `HANDOVER.md` are the record of what exists. Some screens in the older documents come from the prototype with synthetic data.
 
 ## المتاح الآن | Available now
 
@@ -18,6 +18,12 @@
 | [06-site-map-tiles.md](06-site-map-tiles.md) | خريطة المواقع على بلاطات من خادمك | Site map on map tiles served from your own server (off by default) |
 | [08-workflow-studio-lists.md](08-workflow-studio-lists.md) | استوديو مسار العمل: القوائم والتعديل داخل الجدول | Workflow Studio: lists and editing in the table |
 | [display-extras.md](display-extras.md) | مفاتيح الميزات الصغيرة لكل جهاز | Small display features (copy link, chart download, last updated, due dates in words, totals row, private notes) and where to switch them |
+| [04-export-all-registers.md](04-export-all-registers.md) | تنزيل كل السجلات | Downloading every register (EN / AR) |
+| [05-upload-policy.md](05-upload-policy.md) | سياسة الرفع لاستيراد الماستر | Upload policy for the Master import (EN / AR) |
+| [compare-sites.md](compare-sites.md) | مقارنة موقعين | Compare two sites |
+| [file-limits.md](file-limits.md) | حدود الملفات والتصدير | Files and exports limits |
+| [schedules.md](schedules.md) | الجداول الزمنية | Schedules |
+| [stage-times.md](stage-times.md) | الوقت في المرحلة | Time in stage |
 
 ## وثائق مخططة لاحقاً | Planned later
 
