@@ -4,6 +4,7 @@ import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
+import { IdempotencyService } from '../common/idempotency.service';
 import { ProblemException } from '../common/problem';
 import { ApprovalsService } from './approvals.service';
 import { MyDayService } from './my-day.service';
@@ -11,6 +12,7 @@ import { MyWorkService } from './my-work.service';
 import { OverridesService } from './overrides.service';
 import { TaskDetailDto, TaskDetailService } from './task-detail.service';
 import { TransitionAction, TransitionResultDto, WorkflowService } from './workflow.service';
+import { downloadHeaders } from '../documents/naming';
 
 
 /** PM item 18: the reaction body is exactly `{emoji: "👍"}`; anything else is a plain 422 (the database re-checks the emoji list). */
@@ -29,6 +31,7 @@ export class TasksController {
     private readonly overrides: OverridesService,
     private readonly myWork: MyWorkService,
     private readonly myDay: MyDayService,
+    private readonly idem: IdempotencyService,
   ) {}
 
   @Get('tasks/:id')
@@ -166,8 +169,9 @@ export class TasksController {
 
   @Post('tasks/:id/comments')
   @HttpCode(201)
-  addComment(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
-    return this.workflow.addComment(auth, id, body);
+  addComment(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown, @Headers('idempotency-key') key: string | undefined) {
+    // 1406 (idempotency audit): a queued note replayed after a lost answer is stored once.
+    return this.idem.run(auth.user.id, `addTaskComment:${id}`, key, body ?? null, () => this.workflow.addComment(auth, id, body));
   }
 
   // PM item 18 (0.15.247): a 👍 reaction and a resolved flag on any comment the caller can read (task or register record).
@@ -212,10 +216,7 @@ export class TasksController {
   @Get('me/tasks.ics')
   async myTasksIcs(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response): Promise<string> {
     const body = await this.myWork.ics(auth);
-    res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
-    res.setHeader('Content-Disposition', 'attachment; filename="my-work.ics"');
-    res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
+    downloadHeaders(res, { name: 'my-work.ics', contentType: 'text/calendar; charset=utf-8' });
     return body;
   }
 
