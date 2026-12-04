@@ -1,3 +1,4 @@
+import { StandardTable } from '@/components/StandardTable';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
