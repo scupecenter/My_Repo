@@ -8627,6 +8627,20 @@
     "sla_none_reason": "Why has it no SLA? (short reason)",
     "sla_undecided_warning": "These tasks have no SLA decision yet: {{codes}}. You can still publish; set an SLA or mark them as having none in Settings > SLA."
   },
+  "issueStopped": {
+    "title_one": "1 site is stopped",
+    "title_other": "{{count}} sites are stopped",
+    "uplink_count_one": "1 waits for an uplink site",
+    "uplink_count_other": "{{count}} wait for an uplink site",
+    "note": "Computed from the live data, never stored. A line closes by itself when its cause is gone: the task is done, or the uplink site is On-Air.",
+    "why_late": "A task is late",
+    "why_rejected": "A task was rejected",
+    "why_suspended": "A task is suspended",
+    "why_uplink_not_ready": "Uplink site not ready",
+    "uplink_of": "Uplink {{site}} is not On-Air",
+    "more_one": "1 more not shown.",
+    "more_other": "{{count}} more not shown."
+  },
   "pm": {
     "due_title": "Maintenance due",
     "manage": "Manage schedules",

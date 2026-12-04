@@ -26249,6 +26249,7 @@ components:
       type: object
       required: [site_code, task_code, stage_code, state, why, category, not_classified]
       properties:
+        site_id: {type: string, format: uuid}
         site_code: {type: string}
         task_id: {type: [string, 'null'], format: uuid}
         task_code: {type: [string, 'null'], description: 'null on a row that is only an uplink row (0.15.4153).'}

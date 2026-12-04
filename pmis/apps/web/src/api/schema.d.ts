@@ -17143,6 +17143,8 @@ export interface components {
             }[];
         };
         IssueStoppedRow: {
+            /** Format: uuid */
+            site_id?: string;
             site_code: string;
             /** Format: uuid */
             task_id?: string | null;

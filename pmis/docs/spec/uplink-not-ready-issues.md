@@ -19,4 +19,4 @@ The issues are computed, not written into the Issue register. This keeps the 017
 ## Limits
 - Category and reason are fixed for this cause in this change; the editable map `issue-task-map` stays task based.
 - No migration, no table, no route, no permission key, no Settings key.
-- The feed has no screen of its own yet (as for the 0171 rows). This change does not add one.
+- No new page. The rows show in a read-only, collapsible panel at the top of the existing Issues register (`IssueStoppedPanel`): one line per site with its cause, category and reason, and a chip for the uplink site. Nothing is edited there. It is hidden when there is no row or the caller may not read the feed.

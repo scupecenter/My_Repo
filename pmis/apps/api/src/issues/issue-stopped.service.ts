@@ -54,7 +54,7 @@ export class IssueStoppedService {
       ), latest AS (
         SELECT DISTINCT ON (site_id) * FROM open_t ORDER BY site_id, seq DESC, sort_order DESC, task_code DESC
       )
-      SELECT s.site_code, l.task_id, l.task_code, l.name_en AS task_name_en, l.name_ar AS task_name_ar, l.stage_code, l.stage_name, l.state, l.why,
+      SELECT s.id AS site_id, s.site_code, l.task_id, l.task_code, l.name_en AS task_name_en, l.name_ar AS task_name_ar, l.stage_code, l.stage_name, l.state, l.why,
              l.elapsed AS working_days_elapsed,
              coalesce(m.category, 'Other') AS category, m.reason AS blocker_reason, (m.task_code IS NULL OR NOT m.is_active) AS not_classified,
              (SELECT count(*)::int FROM open_t o WHERE o.site_id = l.site_id) AS open_blocking_tasks
@@ -65,8 +65,8 @@ export class IssueStoppedService {
     // 0.15.4153: a site whose uplink site is not On-Air is stopped by that cause too. One row per site: a site that already has a late or blocked task keeps its
     // task row and gains the uplink fields; any other in-delivery site gets an uplink row. Computed here, never stored, so there is no duplicate and the row
     // closes by itself when the uplink site reaches On-Air (MS6 approved), the site finishes, or its uplink site is changed.
-    const uplinks = await this.db.tx.$queryRaw<Array<{ site_code: string; uplink_site_code: string; uplink_site_name: string }>>(Prisma.sql`
-      SELECT s.site_code, u.site_code AS uplink_site_code, u.name AS uplink_site_name
+    const uplinks = await this.db.tx.$queryRaw<Array<{ site_id: string; site_code: string; uplink_site_code: string; uplink_site_name: string }>>(Prisma.sql`
+      SELECT s.id AS site_id, s.site_code, u.site_code AS uplink_site_code, u.name AS uplink_site_name
       FROM sites s
       JOIN sites u ON upper(btrim(u.site_code)) = upper(btrim(s.uplink_site)) AND u.id <> s.id
       WHERE s.is_active AND s.overall_status NOT IN ('completed', 'cancelled')
@@ -76,7 +76,7 @@ export class IssueStoppedService {
                         WHERE m.site_id = u.id AND md.code = 'MS6' AND m.state = 'approved')
         ${scope}
       ORDER BY s.site_code, u.site_code`);
-    const bySite = new Map<string, { uplink_site_code: string; uplink_site_name: string }>();
+    const bySite = new Map<string, { site_id: string; uplink_site_code: string; uplink_site_name: string }>();
     for (const u of uplinks) if (!bySite.has(u.site_code)) bySite.set(u.site_code, u);
     const rows: Array<Record<string, unknown>> = items.map((i) => {
       const u = bySite.get(String(i.site_code));
@@ -86,7 +86,7 @@ export class IssueStoppedService {
     });
     for (const [site_code, u] of bySite) {
       rows.push({
-        site_code, task_id: null, task_code: null, task_name_en: null, task_name_ar: null, stage_code: null, stage_name: null, state: 'uplink_not_ready', why: 'uplink_not_ready',
+        site_id: u.site_id, site_code, task_id: null, task_code: null, task_name_en: null, task_name_ar: null, stage_code: null, stage_name: null, state: 'uplink_not_ready', why: 'uplink_not_ready',
         working_days_elapsed: null, category: UPLINK_CATEGORY, blocker_reason: UPLINK_REASON, not_classified: false, open_blocking_tasks: 0,
         uplink_not_ready: true, uplink_site_code: u.uplink_site_code, uplink_site_name: u.uplink_site_name,
       });
