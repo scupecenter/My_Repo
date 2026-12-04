@@ -7,7 +7,7 @@ import { RelDue } from './RelDue';
 
 /** Item 4: relative due dates with colours. */
 const today = new Date(2026, 10, 28, 23, 30);
-const ymd = (d: number) => { const x = new Date(2026, 10, 28 + d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+const ymd = (d: number) => { const n = new Date(); const x = new Date(n.getFullYear(), n.getMonth(), n.getDate() + d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
 afterEach(() => { act(() => setExtra('relative_due', true)); });
 
 describe('relative due dates', () => {
