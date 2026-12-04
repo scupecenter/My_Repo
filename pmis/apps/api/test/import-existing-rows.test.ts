@@ -155,4 +155,83 @@ describe('existing rows of an upload: skip / update / create', () => {
     expect(rb.policy_override ?? null).toBeNull();
     expect((await q(`SELECT 1 FROM audit_log WHERE action = 'imp_row_action' AND entity_id = $1`, [row.id])).length).toBe(3);
   });
+
+  it('the choice made for one upload wins over the register mode and the global default, in the request and in the background; without it the register, then the default, apply', async () => {
+    const t = await tplTeam(app, db, 'gecol', 'gecol', R);
+    const admin = await plainAdmin(app, db);
+    const putPolicy = async (dflt: string, registers: Record<string, string>): Promise<void> => {
+      const cur = await admin.api.call('get', '/settings/existing-rows');
+      if (cur.body.default === dflt && JSON.stringify(cur.body.registers) === JSON.stringify(registers)) return;
+      expect((await admin.api.call('put', '/settings/existing-rows', { reason: 'per upload test', default: dflt, registers }, { 'If-Match': `"${cur.body.version}"` })).status).toBe(200);
+    };
+    const asyncRows = (await q<{ value: unknown }>(`SELECT value FROM settings WHERE key = 'imports.async_rows'`))[0]!.value;
+    try {
+      const site = await makeSite(db, R, { prefix: 'TPL' });
+      await db.query(`UPDATE sites SET scope_gecol_power = 'yes' WHERE id = $1`, [site.id]);
+      await approved(t, site, { pr_no: 'GP-E', request_date: '2026-01-05' });
+      const dl = await downloadTemplate(t.entry.api, 'TPL-GECOL');
+      const filled = await fillTemplate(dl.buffer, [{ [H.site]: site.code, [H.pr]: 'GP-F', [H.req]: '2026-01-08' }]);
+      const actionOf = async (fields: Record<string, string>): Promise<{ action: string; code?: string }> => {
+        const up = await uploadFile(t.entry.api, filled, 'pick.xlsx', fields);
+        expect(up.status).toBe(202);
+        const r = (await rowsOf(t.entry.api, up.body.id))[0];
+        return { action: r.action, code: r.errors?.[0]?.code };
+      };
+
+      // global default skip: no choice -> skip; the upload's own choice update wins
+      await putPolicy('skip', {});
+      expect(await actionOf({})).toMatchObject({ action: 'error', code: 'duplicate_skipped' });
+      expect(await actionOf({ existing_rows: 'update' })).toMatchObject({ action: 'update' });
+      expect(await actionOf({ existing_rows: 'create' })).toMatchObject({ action: 'create' });
+      // the register's mode beats the default when the upload makes no choice; the upload's choice beats the register's
+      await putPolicy('update', { gecol: 'skip' });
+      expect(await actionOf({})).toMatchObject({ action: 'error', code: 'duplicate_skipped' });
+      expect(await actionOf({ existing_rows: 'update' })).toMatchObject({ action: 'update' });
+      // global default update, the upload asks for skip
+      await putPolicy('update', {});
+      expect(await actionOf({})).toMatchObject({ action: 'update' });
+      expect(await actionOf({ existing_rows: 'skip' })).toMatchObject({ action: 'error', code: 'duplicate_skipped' });
+      // the choice does not stay behind for the next upload
+      expect(await actionOf({})).toMatchObject({ action: 'update' });
+      // a value that is not a mode is refused
+      expect((await uploadFile(t.entry.api, filled, 'bad.xlsx', { existing_rows: 'replace' })).status).toBe(422);
+
+      // in the background: a file above 4 x imports.async_rows rows is staged by steps, each step with the upload's choice
+      await db.query(`UPDATE settings SET value = to_jsonb(1::int) WHERE key = 'imports.async_rows'`);
+      const sites = [site];
+      for (let i = 0; i < 5; i++) {
+        const x = await makeSite(db, R, { prefix: 'TPL' });
+        await db.query(`UPDATE sites SET scope_gecol_power = 'yes' WHERE id = $1`, [x.id]);
+        await approved(t, x, { pr_no: `GP-B${i}`, request_date: '2026-01-05' });
+        sites.push(x);
+      }
+      const big = await fillTemplate(dl.buffer, sites.map((x, i) => ({ [H.site]: x.code, [H.pr]: `GP-N${i}`, [H.req]: '2026-01-08' })));
+      const background = async (fields: Record<string, string>, name: string): Promise<Record<string, any>[]> => {
+        const up = await uploadFile(t.entry.api, big, name, fields);
+        expect(up.status).toBe(202);
+        expect(up.body.upload_id).toBeTruthy();
+        let batchId = '';
+        for (let i = 0; i < 240 && !batchId; i++) {
+          const st = await t.entry.api.call('get', `/import-batches/${up.body.upload_id}`);
+          expect(st.status).toBe(200);
+          if (st.body.status !== 'parsing') batchId = st.body.parts?.[0]?.id ?? st.body.id;
+          else await new Promise((r) => setTimeout(r, 250));
+        }
+        expect(batchId).not.toBe('');
+        return rowsOf(t.entry.api, batchId);
+      };
+      await putPolicy('update', {});
+      const dflt = await background({}, 'bg-default.xlsx');
+      expect(dflt.length).toBe(sites.length);
+      expect(dflt.every((r) => r.action === 'update')).toBe(true);
+      const skipped = await background({ existing_rows: 'skip' }, 'bg-skip.xlsx');
+      expect(skipped.every((r) => r.action === 'error' && r.errors[0].code === 'duplicate_skipped')).toBe(true);
+      const created = await background({ existing_rows: 'create' }, 'bg-create.xlsx');
+      expect(created.every((r) => r.action === 'create')).toBe(true);
+    } finally {
+      await db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'imports.async_rows'`, [JSON.stringify(asyncRows)]);
+      const cur = await admin.api.call('get', '/settings/existing-rows');
+      await admin.api.call('put', '/settings/existing-rows', { reason: 'test restore', default: 'update', registers: {} }, { 'If-Match': `"${cur.body.version}"` });
+    }
+  });
 });

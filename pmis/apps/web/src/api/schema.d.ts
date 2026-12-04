@@ -53114,6 +53114,11 @@ export interface operations {
                     mode?: "submit" | "draft";
                     /** @description Q462 (0.14.3): marks the batch "historical load: accept without documents". A System Admin only, with a step-up, while `GET /settings/historical-waiver` is open; a Site Register stream template in submit mode only (422 `validation_failed` otherwise; 403 `action_forbidden` for anyone else; 409 `invalid_transition` when the waiver is closed). The rows whose task has an actual date on or before the cutoff date are not refused for missing documents (warning `historical_no_documents`); the batch is sent by the same System Admin (the uploader). */
                     historical_load_reason?: string;
+                    /**
+                     * @description DAY1-8 (4232): what this upload does with a row that matches an existing record; register templates only (422 otherwise). Without it the register mode of `GET /settings/existing-rows` applies, then its default. A single row can still be overridden in the preview.
+                     * @enum {string}
+                     */
+                    existing_rows?: "skip" | "update" | "create";
                 };
             };
         };

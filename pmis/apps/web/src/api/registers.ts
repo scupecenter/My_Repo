@@ -253,12 +253,13 @@ export const useImportLimits = (enabled = true) =>
 
 export function useUploadBatch() {
   const qc = useQueryClient();
-  return useMutation<UploadedBatch, ApiError, { file: File; template_id: string; task_id?: string; mode?: 'submit' | 'draft'; historical_load_reason?: string }>({
-    mutationFn: ({ file, template_id, task_id, mode, historical_load_reason }) => {
+  return useMutation<UploadedBatch, ApiError, { file: File; template_id: string; task_id?: string; mode?: 'submit' | 'draft'; historical_load_reason?: string; existing_rows?: 'skip' | 'update' | 'create' }>({
+    mutationFn: ({ file, template_id, task_id, mode, historical_load_reason, existing_rows }) => {
       const fd = new FormData();
       fd.append('file', file); fd.append('template_id', template_id);
       if (task_id) fd.append('task_id', task_id);
       if (mode && mode !== 'submit') fd.append('mode', mode);
+      if (existing_rows) fd.append('existing_rows', existing_rows);   // DAY1-8 (4232): this upload's choice for rows that match an existing record
       if (historical_load_reason) fd.append('historical_load_reason', historical_load_reason);   // Q462 (0.14.3): a System Admin under the open waiver
       return api.post('/import-batches', { body: fd, idempotencyKey: crypto.randomUUID() });
     },

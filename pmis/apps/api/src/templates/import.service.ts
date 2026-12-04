@@ -35,6 +35,8 @@ const uploadBody = z.object({
   template_id: z.string().max(60).optional(), task_id: z.guid().optional(), mode: z.enum(['submit', 'draft']).optional(),
   // Q462 (0073): "historical load: accept without documents", a System Admin under the open waiver
   historical_load_reason: z.string().trim().min(3).max(2000).optional(),
+  // DAY1-8 (4232): what this upload does with a row that matches an existing record; falls back to the register's mode, then the global default (Settings)
+  existing_rows: z.enum(['skip', 'update', 'create']).optional(),
 }).passthrough();
 const decisionBody = z
   .object({
@@ -264,6 +266,9 @@ export class ImportService {
       }
       return this.uploadMaster(auth, requestId, ctx, wb, kv, issued as unknown as { columns: unknown; header_checksum: string }, templateId, version, file.originalname, body.mode ?? 'submit');
     }
+    if (body.existing_rows !== undefined && current.kind !== 'register') {
+      throw problems.validation([{ path: '/existing_rows', code: 'invalid', message: 'The choice for rows that match an existing record is for register templates.' }]);
+    }
     // 4. the header row
     const ws = wb.getWorksheet(kv.get('data_sheet') || DATA_SHEET) ?? wb.getWorksheet(DATA_SHEET);
     const cols = issued.columns;
@@ -302,11 +307,12 @@ export class ImportService {
     if (rows.length > (await this.asyncRows())) {
       return this.startUpload(auth, requestId, ctx, {
         templateId, version, checksum: issued.header_checksum, kind: 'single', fileName: file.originalname, sha: String(ctx.sha256), taskId: body.task_id ?? null,
-        mode: body.mode ?? 'submit', hwReason: body.historical_load_reason ?? null, parts: rows, warnings: [], fileRows: rows.length,
+        mode: body.mode ?? 'submit', hwReason: body.historical_load_reason ?? null, parts: rows, warnings: [], fileRows: rows.length, existingRows: body.existing_rows ?? null,
       });
     }
 
     // 6. staging in the database, which decides every row again
+    if (body.existing_rows) await this.db.tx.$executeRaw(Prisma.sql`SELECT imp_existing_pick(${body.existing_rows}::text)`);
     const payload = JSON.stringify(rows);
     const id = await this.stage(auth, requestId, ctx, templateId, version, issued.header_checksum, file.originalname, String(ctx.sha256), body.task_id ?? null, payload, body.mode ?? 'submit', body.historical_load_reason ?? null);
     return this.getBatch(auth, id);
@@ -368,7 +374,7 @@ export class ImportService {
    */
   private async startUpload(auth: AuthContext, requestId: string | undefined, ctx: Record<string, unknown>, u: {
     templateId: string; version: number; checksum: string | null; kind: 'single' | 'master'; fileName: string; sha: string; taskId: string | null; mode: string;
-    hwReason: string | null; parts: unknown[]; warnings: UploadWarning[]; fileRows: number;
+    hwReason: string | null; parts: unknown[]; warnings: UploadWarning[]; fileRows: number; existingRows?: string | null;
   }): Promise<Record<string, unknown>> {
     const until = await this.stepUp.validUntil(auth);
     const out = await this.guarded(auth, requestId, ctx, async () => {
@@ -377,6 +383,7 @@ export class ImportService {
           ${u.mode}::text, ${u.hwReason}::text, ${JSON.stringify(u.parts)}::jsonb, ${JSON.stringify(u.warnings)}::jsonb, ${u.fileRows}::int, ${until}::timestamptz) AS r`);
       const x = r[0]?.r;
       if (!x) throw new ProblemException(500, 'internal_error', {});
+      if (u.existingRows && x.state === 'running') await this.db.tx.$executeRaw(Prisma.sql`SELECT imp_upload_set_existing(${x.upload_id}::uuid, ${u.existingRows}::text)`);
       return x;
     });
     this.jobs.kick(out.upload_id);
