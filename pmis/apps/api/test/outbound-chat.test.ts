@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { chatUrlProblem, destinationFormat, isMaskedChatTarget, maskChatUrl, withFormat } from '../src/integrations/outbound.service';
-import { OUTBOUND_EVENT_KINDS } from '../src/integrations/outbound.schema';
+import { chatText, OUTBOUND_EVENT_KINDS } from '../src/integrations/outbound.schema';
 
 /** N-094 (contract 0.15.2785): the chat destination takes Slack and Teams incoming-webhook hosts only; the list shows the host, never the path. */
 describe('chat webhook destination', () => {
@@ -34,5 +34,13 @@ describe('chat webhook destination', () => {
   it('adds format to every destination of an overview', () => {
     const j = withFormat({ enabled: true, destinations: [{ kind: 'chat', target: 'https://hooks.slack.com/\u2026' }, { kind: 'email', target: 'a@b.co' }] });
     expect(j.destinations.map((d: { format: string }) => d.format)).toEqual(['slack', 'signed']);
+  });
+
+  it('the message is the product name, the kind and the title, on one line, at most 300 characters of title', () => {
+    expect(chatText({ event: 'task_assigned', title: 'Survey at site 7' })).toBe('PMIS: task assigned - Survey at site 7');
+    expect(chatText({ event: 'import_batch', title: 'a\nb\r\nc' })).toBe('PMIS: import batch - a b c');
+    expect(chatText({ event: 'absence_alert', title: 'x'.repeat(500) }).length).toBe('PMIS: absence alert - '.length + 300);
+    expect(chatText({})).toBe('PMIS: notice');
+    expect(chatText({ event: 'followed_change', title: 'Register X' }, 'Site PM')).toBe('Site PM: followed change - Register X');
   });
 });

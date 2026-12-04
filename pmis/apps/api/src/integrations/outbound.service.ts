@@ -13,7 +13,7 @@ import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
 import { applyContext, jobContext } from "../logs/context";
 import { JobRunsService } from "../logs/job-runs.service";
-import { outboundArchiveSchema, outboundDestinationSchema, outboundEnabledPutSchema } from "./outbound.schema";
+import { chatText, outboundArchiveSchema, outboundDestinationSchema, outboundEnabledPutSchema } from "./outbound.schema";
 
 const EVERY_MS = 30_000;
 const TIMEOUT_MS = 10_000;
@@ -245,18 +245,28 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     }
   }
 
-  /** Slack or Teams incoming webhook: the message is the in-app notice title only. The URL is the decrypted secret; it is checked again and never logged. */
+  /** The neutral product name for the chat text prefix: the ui_product_name() setting, PMIS when it is not there. */
+  private async productName(): Promise<string> {
+    try {
+      const r = await this.db.client.$queryRaw<{ r: string }[]>`SELECT ui_product_name() AS r`;
+      return r[0]?.r ?? "PMIS";
+    } catch {
+      return "PMIS";
+    }
+  }
+
+  /** Slack or Teams incoming webhook: the message is the product name, the notice kind and the title (one line, title at most 300 characters). The URL is the decrypted secret; it is checked again and never logged. */
   private async postChat(d: { destination_id: string; secret_enc: string; payload: unknown }): Promise<{ ok: boolean; http: number | null; error: string | null }> {
     const url = decryptSecret(this.key(), d.destination_id, d.secret_enc).toString("utf8");
     const bad = chatUrlProblem(url) ?? (await checkWebhookUrl(url));
     if (bad) return { ok: false, http: null, error: bad };
-    const title = String((d.payload as { title?: unknown } | null)?.title ?? "").slice(0, 300);
+    const text = chatText((d.payload ?? {}) as { event?: unknown; title?: unknown }, await this.productName());
     const res = await fetch(url, {
       method: "POST",
       redirect: "manual",
       signal: AbortSignal.timeout(TIMEOUT_MS),
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ text: title }),
+      body: JSON.stringify({ text }),
     });
     return res.status >= 200 && res.status < 300 ? { ok: true, http: res.status, error: null } : { ok: false, http: res.status, error: `HTTP ${res.status}` };
   }

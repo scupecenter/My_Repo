@@ -74,4 +74,26 @@ describe('N-094: Slack or Teams destination', () => {
     expect(d?.target).toBe('https://hooks.slack.com/\u2026');
     expect(JSON.stringify(ov)).not.toContain('SECRETPART');
   }, 30_000);
+
+  it('refuses a URL on another host, then lists the Slack destination with its format and the host only', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    open();
+    await u.click(await screen.findByTestId('outbound-add'));
+    await u.selectOptions(await screen.findByTestId('outbound-kind'), 'chat');
+    await u.type(screen.getByTestId('outbound-label'), 'Ops channel');
+    await u.type(screen.getByTestId('outbound-target'), 'https://evil.example/services/T0/B0/XXXX');
+    await u.click(screen.getByTestId('outbound-event-approval_due'));
+    await u.type(screen.getByTestId('outbound-dest-dialog-reason'), 'Ops channel notices');
+    await u.click(screen.getByTestId('outbound-dest-dialog-submit'));
+    expect(await screen.findByTestId('outbound-dest-dialog-error')).toBeInTheDocument();
+    await u.clear(screen.getByTestId('outbound-target'));
+    await u.type(screen.getByTestId('outbound-target'), 'https://hooks.slack.com/services/T0/B0/XXXX');
+    await u.click(screen.getByTestId('outbound-dest-dialog-submit'));
+    await waitFor(() => expect(screen.queryByTestId('outbound-dest-dialog')).toBeNull());
+    expect(await screen.findByText('Ops channel')).toBeInTheDocument();
+    expect(screen.getByText('hooks.slack.com')).toBeInTheDocument();
+    expect(screen.getByTestId('outbound-format').textContent).toContain('Slack');
+    expect(screen.queryByText(/XXXX/)).toBeNull();
+  });
 });

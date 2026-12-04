@@ -895,6 +895,14 @@ export const settingsHandlers = [
     if (b.kind === 'chat' && (b.events ?? []).some((e) => e !== 'approval_due' && e !== 'sla_escalation')) errs.push({ path: '/events', code: 'invalid' });
     if (!(b.events ?? []).length) errs.push({ path: '/events', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (b.kind === 'chat') {
+      let host = '';
+      try { const u = new URL(b.target ?? ''); host = u.protocol === 'https:' && !u.username && !u.password && !u.port ? u.hostname : ''; } catch { host = ''; }
+      const slack = host === 'hooks.slack.com';
+      const teams = /(\.webhook\.office\.com|\.logic\.azure\.com|\.environment\.api\.powerplatform\.com)$/.test(host);
+      if (!slack && !teams) errs.push({ path: '/target', code: 'invalid' });
+      else if (b.format && b.format !== (slack ? 'slack' : 'teams')) errs.push({ path: '/target', code: 'invalid' });
+    }
     if (errs.length) return fields(...errs);
     obState = { ...obState, destinations: [...obState.destinations, { id: `d0000000-0000-4000-8000-00000000000${obState.destinations.length + 1}`, kind: b.kind as 'webhook' | 'email' | 'chat', format: b.kind === 'chat' ? (new URL(b.target ?? 'https://x').hostname === 'hooks.slack.com' ? 'slack' : 'teams') : 'signed', label: b.label ?? '', target: b.kind === 'chat' ? `https://${new URL(b.target ?? 'https://x').hostname}/\u2026` : (b.target ?? ''), has_secret: b.kind !== 'email', events: b.events ?? [], registers: b.registers ?? [], active: b.active !== false, archived_at: null, updated_at: new Date().toISOString(), queued: 0, dead: 0 }] };
     return HttpResponse.json(obView());

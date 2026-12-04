@@ -43,3 +43,10 @@ export const outboundDestinationSchema = z
   .strict();
 
 export const outboundArchiveSchema = z.object({ reason, archived: z.boolean().default(true) }).strict();
+
+/** The whole message of a chat destination: the product name (default PMIS), the kind and the title, nothing else (no body, amount, recipient or link). One line, title at most 300 characters. */
+export function chatText(payload: { event?: unknown; title?: unknown }, productName = "PMIS"): string {
+  const ev = typeof payload.event === "string" ? payload.event.replace(/_/g, " ") : "notice";
+  const title = typeof payload.title === "string" ? payload.title.replace(/[\r\n]+/g, " ").slice(0, 300) : "";
+  return `${productName}: ${ev}${title ? ` - ${title}` : ""}`;
+}
