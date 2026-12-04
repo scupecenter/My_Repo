@@ -19,9 +19,9 @@ for (const c of CASES) {
     const item = (id: string) => page.getByTestId(`register-layout-${id}`);
     const pick = async (id: string) => { await page.getByTestId('register-view').click(); await item(id).click(); };
     await page.getByTestId('register-view').click();
-    await expect(item('map')).toContainText(c.map);
-    await expect(item('board')).toContainText(c.board);
-    await expect(item('wide')).toContainText(c.wide);
+    await expect(item('map')).toHaveAttribute('aria-label', c.map);
+    await expect(item('board')).toHaveAttribute('aria-label', c.board);
+    await expect(item('wide')).toHaveAttribute('aria-label', c.wide);
     await page.keyboard.press('Escape');
 
     // wide table: LTR, # and Site ID frozen, an editable cell of a record in entry
