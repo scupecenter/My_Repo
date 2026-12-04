@@ -49,6 +49,7 @@ export function MotionSettings() {
       </fieldset>
       <Switch label={t("motion.swipe_label")} description={t("motion.swipe_note")} checked={swipe} data-testid="motion-swipe" onChange={(e) => { setSwipe(e.target.checked); setSw(e.target.checked); }} />
       <Switch label={t("motion.celebrate_label")} description={t("motion.celebrate_note")} checked={celebrate} data-testid="motion-celebrate" onChange={(e) => { setCelebrate(e.target.checked); setCel(e.target.checked); }} />
+      <Switch label={t("motion.onair_board_label")} description={t("motion.onair_board_note")} checked={board} data-testid="motion-onair-board" onChange={(e) => { setOnAirBoard(e.target.checked); setBoard(e.target.checked); }} />
       <div className="flex flex-wrap items-center gap-3">
         <div
           key={replay}
