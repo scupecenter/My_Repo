@@ -1,8 +1,8 @@
 # 01 — وثيقة وصف النظام | System Overview
 
-> **حالة الوثيقة (بالعربية):** النظام الآن في **نهاية المرحلة P0** (التصميم مكتمل)، و**التنفيذ يبدأ في المرحلة P1**. لا يوجد بعد نظام يعمل: الشاشات المعروضة في هذه الوثيقة مأخوذة من **النموذج الأولي (Prototype)** وببيانات **تجريبية مصطنعة** (أسماء وهمية). كل ما لم تنص عليه المصادر مكتوب فيه «يُؤكَّد لاحقاً».
+> **حالة الوثيقة (بالعربية):** التطبيق مبني (واجهة وخادم وقاعدة بيانات)، وسجل ما بُني هو `CHANGELOG.md` و`HANDOVER.md`. بعض الصور في هذه الوثيقة مأخوذة من **النموذج الأولي (Prototype)** وببيانات **تجريبية مصطنعة** (أسماء وهمية). كل ما لم تنص عليه المصادر مكتوب فيه «يُؤكَّد لاحقاً».
 >
-> **Document status (English):** the system is at the **end of phase P0** (design complete). **Implementation starts in P1.** There is no running system yet: the screens shown here come from the **prototype** with **synthetic data** (fictional names). Anything the sources do not state is marked "to be confirmed".
+> **Document status (English):** the application (web, API and database) is built; `CHANGELOG.md` and `HANDOVER.md` are the record of what exists. Some screens in this document come from the **prototype** with **synthetic data** (fictional names). Anything the sources do not state is marked "to be confirmed".
 
 ---
 

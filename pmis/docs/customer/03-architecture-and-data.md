@@ -1,8 +1,8 @@
 # 03 — البنية ومخطط البيانات | Architecture and Data
 
-> **حالة الوثيقة:** النظام في **نهاية المرحلة P0** (التصميم مكتمل) و**التنفيذ يبدأ في P1**. لا توجد بعد شيفرة خادم أو واجهة أو بنية تشغيل (`apps/api/src` و`apps/web` و`infra/` لم تبدأ)؛ ما يصفه هذا المستند **تصميم معتمد** (ADR 0001–0010 ومخطط البيانات وعقد API 0.1) وليس نظاماً قائماً. الشاشات المشار إليها من **النموذج الأولي** ببيانات **تجريبية مصطنعة**. ما لم تحدده المصادر مكتوب فيه «يُؤكَّد لاحقاً».
+> **حالة الوثيقة:** التطبيق مبني (`apps/api/src` و`apps/web` و`infra/` موجودة)؛ هذا المستند يصف **التصميم المعتمد** (ADR 0001–0018 ومخطط البيانات وعقد API) والقرارات خلفه، والسجل الحالي لما بُني في `CHANGELOG.md` و`HANDOVER.md`. بعض الشاشات المشار إليها من **النموذج الأولي** ببيانات **تجريبية مصطنعة**. ما لم تحدده المصادر مكتوب فيه «يُؤكَّد لاحقاً».
 >
-> **Document status:** the system is at the **end of phase P0** (design complete) and **implementation starts in P1**. The server code, web app and infrastructure are not started (`apps/api/src`, `apps/web`, `infra/`); this document describes the **approved design** (ADR 0001–0010, the data model and API contract 0.1), not a running system. Screens referred to come from the **prototype** with **synthetic data**. Anything the sources do not define is marked "to be confirmed".
+> **Document status:** the application is built (`apps/api/src`, `apps/web` and `infra/` exist); this document describes the **approved design** (ADR 0001–0018, the data model and the API contract) and the decisions behind it. The current record of what is built is `CHANGELOG.md` and `HANDOVER.md`. Some screens referred to come from the **prototype** with **synthetic data**. Anything the sources do not define is marked "to be confirmed".
 
 ---
 
