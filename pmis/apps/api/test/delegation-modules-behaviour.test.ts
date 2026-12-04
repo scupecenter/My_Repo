@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { adminApi, Api, grantProfile, loggedIn, makeUser, startApp, superDb, TestUser } from './helpers';
+import { adminApi, Api, loggedIn, makeUser, startApp, superDb, TestUser } from './helpers';
 
 /**
  * Gap 34: a delegation limited to modules, end to end against a real database: scope full with module_codes is stored as every action on each
