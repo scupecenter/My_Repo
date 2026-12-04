@@ -87,6 +87,18 @@ describe('headline KPIs (admin, all regions, today)', () => {
   });
 });
 
+describe('regions heat: applicable, done and plan per region and milestone (by_milestone_detail)', () => {
+  it('adds up, across regions, to the pipeline node of each milestone', async () => {
+    const d = await get(admin);
+    const sum = (code: string, k: string): number => d.regions.items.reduce((a: number, r: J) => a + (r.by_milestone_detail[code]?.[k] ?? 0), 0);
+    for (const n of d.pipeline.nodes as J[]) {
+      expect(sum(n.code, 'applicable')).toBe(n.sites_total);
+      expect(sum(n.code, 'done')).toBe(n.completed);
+      expect(sum(n.code, 'plan')).toBe(n.plan);
+    }
+  });
+});
+
 describe('pipeline for the reference date', () => {
   it('splits every milestone into done, in work, waiting for its gate, blocked, and counts the baseline outcomes', async () => {
     const d = await get(admin);
