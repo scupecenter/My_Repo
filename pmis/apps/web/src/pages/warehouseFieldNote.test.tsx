@@ -47,6 +47,13 @@ describe('Warehouse field note (10c)', () => {
     await u.selectOptions(itemSel, await within(itemSel).findByRole('option', { name: /CBL-FEED/ }));
     expect(within(dlg).getByTestId('wh-fn-unit')).toHaveTextContent('m');
     expect((within(dlg).getByTestId('wh-fn-qty') as HTMLInputElement).value).toBe('100');
+    // the site of the last movement of this item is filled in with the quantity, so the save is open; clearing the site closes it again
+    expect((within(dlg).getByTestId('wh-fn-site') as HTMLSelectElement).value).not.toBe('');
+    expect(within(dlg).getByTestId('wh-fn-submit')).not.toBeDisabled();
+    await u.selectOptions(within(dlg).getByTestId('wh-fn-site'), '');
+    expect(within(dlg).getByTestId('wh-fn-submit')).toBeDisabled();
+    await u.selectOptions(within(dlg).getByTestId('wh-fn-site'), within(dlg).getByTestId('wh-fn-site').querySelectorAll('option')[1]!);
+    await u.clear(within(dlg).getByTestId('wh-fn-qty'));
     expect(within(dlg).getByTestId('wh-fn-submit')).toBeDisabled();
   });
 });

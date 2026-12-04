@@ -606,7 +606,7 @@ function GateLog() {
         <button type="button" className="btn btn-accent ms-auto" data-testid="wh-gate-add" onClick={() => setOpen(true)}><Plus size={14} />{t('wh.gate_add')}</button>
       </div>
       <StandardTable<(typeof rows)[number]> screen="warehouse-gate" testid="wh-gate-table" rows={rows} rowId={(g) => g.id} rowTestId={(g) => `wh-gate-${g.id}`}
-        loading={list.isLoading} error={list.isError} onRetry={() => void list.refetch()} empty={t('wh.gate_empty')} exportName="warehouse-gate-log" noun="entries" cols={[
+        loading={list.isLoading} error={list.isError} onRetry={() => void list.refetch()} empty={t('wh.gate_empty')} exportName="warehouse-gate-log" noun="records" cols={[
         { id: 'when', label: t('wh.gate_when'), w: 180, cell: (g) => new Date(g.passed_at).toLocaleString(), text: (g) => new Date(g.passed_at).toLocaleString() },
         { id: 'doc', label: t('wh.doc_no'), w: 130, cell: (g) => <span className="mono">{g.doc_no ?? '—'}</span>, text: (g) => g.doc_no ?? '—' },
         { id: 'site', label: t('wh.site'), w: 110, cell: (g) => g.site_code ?? '—', text: (g) => g.site_code ?? '—' },
@@ -652,7 +652,7 @@ function Demand() {
       {q.isLoading ? <LoadingSkeleton rows={3} /> : q.isError ? <p role="alert" className="card p-4 text-lateInk">{errText(q.error, t)}</p> : (
         <>
           <p className="text-sm" data-testid="wh-demand-sites">{t('wh.demand_sites', { count: q.data!.planned_sites })}</p>
-          <StandardTable<(typeof q.data.items)[number]> screen="warehouse-demand" testid="wh-demand-table" rows={q.data!.items} rowId={(g) => `${g.need_unit}|${g.need_group}`} rowTestId={(g) => `wh-demand-${g.need_group}`} empty={t('wh.demand_empty')} exportName="warehouse-demand" noun="items" cols={[
+          <StandardTable<NonNullable<typeof q.data>['items'][number]> screen="warehouse-demand" testid="wh-demand-table" rows={q.data!.items} rowId={(g) => `${g.need_unit}|${g.need_group}`} rowTestId={(g) => `wh-demand-${g.need_group}`} empty={t('wh.demand_empty')} exportName="warehouse-demand" noun="items" cols={[
             { id: 'unit', label: t('wh.demand_unit'), w: 140, multi: true, cell: (g) => <>{g.need_unit}{g.pending && <span className="chip ms-1 bg-waitBg text-waitInk" data-testid={`wh-demand-pending-${g.need_group}`}>{t('wh.demand_pending')}</span>}</>, text: (g) => g.need_unit },
             { id: 'item', label: t('wh.demand_item'), w: 240, cell: (g) => g.item ? `${g.item.item_code} - ${g.item.item_name}` : g.need_group, text: (g) => g.item ? `${g.item.item_code} - ${g.item.item_name}` : g.need_group },
             { id: 'needed', label: t('wh.demand_needed'), w: 110, cell: (g) => <span className="block text-end font-semibold">{g.needed}</span>, text: (g) => String(g.needed) },
