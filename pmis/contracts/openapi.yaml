@@ -26323,8 +26323,8 @@ components:
         start: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$' }
         end: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$' }
         grace_min: { type: integer, minimum: 0, maximum: 120 }
-        name_en: { type: string, nullable: true, maxLength: 60 }
-        name_ar: { type: string, nullable: true, maxLength: 60 }
+        name_en: { type: [string, 'null'], maxLength: 60 }
+        name_ar: { type: [string, 'null'], maxLength: 60 }
     AttendanceConfig:
       type: object
       required: [version, enabled, radius_m, site_radius, beyond_radius, off_site_approval, accuracy_floor_m, shifts, shift_assign, holiday_clock_in]
@@ -26361,13 +26361,12 @@ components:
         date: { type: string, format: date }
         is_workday: { type: boolean }
         holiday: { type: [string, 'null'] }
-        holiday_ar: { type: string, nullable: true }
-        holiday_kind: { type: string, nullable: true }
+        holiday_ar: { type: [string, 'null'] }
+        holiday_kind: { type: [string, 'null'] }
         weekend: { type: boolean }
         rows: { type: array, items: {$ref: '#/components/schemas/AttendanceEntry'} }
         not_punched:
-          type: array
-          nullable: true
+          type: [array, 'null']
           description: 'People with an assigned shift and no punch on a working day. Null when the day is not a working day or the reader is limited to regions or one site.'
           items:
             type: object
@@ -26396,8 +26395,8 @@ components:
             properties:
               date: { type: string, format: date }
               name: { type: string }
-              name_ar: { type: string, nullable: true }
-              kind: { type: string, nullable: true }
+              name_ar: { type: [string, 'null'] }
+              kind: { type: [string, 'null'] }
               tentative: { type: boolean }
     AttendanceExceptions:
       type: object
