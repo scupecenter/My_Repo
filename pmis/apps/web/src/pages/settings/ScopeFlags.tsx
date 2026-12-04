@@ -70,7 +70,7 @@ export function ScopeFlags() {
       </fieldset>
       {Object.entries(errs).map(([p, c]) => <p key={p} role="alert" className="text-xs text-lateInk">{p}: {t(`fieldError.${c}`, { defaultValue: c })}</p>)}
       <p className="mono text-xs text-mute" data-testid="sf-version">{t('scopeMatch.version', { version: q.data.version })}</p>
-      {inShell ? null : <button className="btn btn-accent" data-testid="sf-save" disabled={!can || !rows} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+      {(inShell && can) ? null : <button className="btn btn-accent" data-testid="sf-save" disabled={!can || !rows} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       <UnsavedGuard scope="settings" dirty={!!rows} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate(body(reason), { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="sf-dialog" title={t('scopeFlags.title')} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}
