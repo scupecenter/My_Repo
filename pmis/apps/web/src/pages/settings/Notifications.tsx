@@ -10,6 +10,7 @@ import { fieldErrors } from '@/lib/fields';
 import { isLocked, LIMITS, thresholdErrors } from '@/lib/policy';
 import { FieldErr } from './Calendar';
 import { QueryFallback } from '@/components/States';
+import { NotificationEscalationCard } from '@/components/NotificationEscalationCard';
 import { NotificationPersonalCard } from '@/components/NotificationPersonalCard';
 import { Switch } from '@/components/ui';
 
@@ -97,6 +98,7 @@ export function Notifications() {
         <p className="mt-2 text-xs text-mute">{t('np.sensitive_note')}</p>
       </section>
       <NotificationPersonalCard />
+      <NotificationEscalationCard />
       <div className="flex gap-2">
         <button className="btn btn-accent" data-testid="np-save" disabled={Object.keys(local).length > 0} onClick={() => setOpen(true)}>{t('common.save')}</button>
         {draft && <button className="btn" onClick={() => setDraft(null)}>{t('common.cancel')}</button>}

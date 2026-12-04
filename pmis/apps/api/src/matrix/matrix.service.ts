@@ -30,8 +30,6 @@ const patchSchema = z.object({
   reason,
 }).strict().refine((b) => (b.stage_levels?.length ?? 0) + (b.cells?.length ?? 0) > 0, { message: 'Change at least one cell or level count.', path: [] });
 
-export type MatrixPatchBody = z.infer<typeof patchSchema>;
-
 interface UserRefDto { id: string; display_name: string; employee_id: string | null }
 interface AssigneeDto {
   kind: 'user' | 'role' | 'group'; ref_id: string; label: string; employee_id: string | null;
