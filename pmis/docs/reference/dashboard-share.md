@@ -1,5 +1,7 @@
 # Dashboard share links (0561, contract 0.15.402)
 
+Status (checked against main 2026-12-04): built, migrations 0561 (`dashboard_share_links`) and 1120 (RLS), route `/dashboard/shared/:token` in `apps/web/src/App.tsx`.
+
 A durable, revocable link to a read-only dashboard view, from the owner's decision of 2026-11-26 00:51.
 
 ## What a link is
