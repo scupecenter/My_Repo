@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getNote, NOTE_MAX, setNote } from '@/lib/cardNotes';
 import { cardToCsv, saveText } from '@/lib/dashPrint';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const CARD = 'section[data-testid^="dash-"], div.card[data-testid^="dash-"], section.card[data-testid]';
 const PRINT_ATTR = 'data-print-card';
@@ -92,7 +93,7 @@ export function CardToolsHost({ userId, filterText, csv = false }: { userId: str
       {editing && (
         <div className="card mt-1 w-64 space-y-1 p-2 shadow" data-testid="card-note-panel">
           <label className="block text-xs font-semibold">{t('dash.card_tools.note')}
-            <textarea className="input mt-1 w-full font-normal" rows={3} maxLength={NOTE_MAX} data-testid="card-note-text" value={text} onChange={(e) => setText(e.target.value)} />
+            <PlainInput type="longtext" code="card-note-text" value={text} onChange={(nv) => setText(nv)} extra={{ className: "input mt-1 w-full font-normal", rows: 3, maxLength: NOTE_MAX, testid: "card-note-text" }} />
           </label>
           <p className="text-xs text-mute">{t('dash.card_tools.note_hint', { max: NOTE_MAX })}</p>
           <div className="flex gap-1">

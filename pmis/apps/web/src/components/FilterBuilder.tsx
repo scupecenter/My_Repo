@@ -4,6 +4,7 @@ import type { TFunction } from 'i18next';
 import { ChoiceList } from './ChoiceList';
 import { type FilterCondition, type FilterField, type FilterOperator, type FilterSubGroup, type FilterTree, type FilterValue } from '@/api/views';
 import { DateInput } from '@/components/DateInput';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * F3 (contract 0.15.31): the AND/OR filter builder of a list screen. Groups are combined with AND or OR, two levels at most (the root group
@@ -118,7 +119,7 @@ function ValueEditor({ c, f, onChange, id, screen }: { c: FilterCondition; f: Fi
     );
   }
   if (op === 'in_last_days' || op === 'in_next_days') {
-    return <input type="number" min={0} max={3650} className="input w-24" aria-label={t('filterBuilder.days_label')} data-testid={`${id}-value`} value={Number(c.value ?? 0)} onChange={(e) => onChange(Number(e.target.value))} />;
+    return <PlainInput type="number" code="field" value={String(Number(c.value ?? 0))} onChange={(nv) => onChange(Number(nv))} extra={{ min: 0, max: 3650, className: "input w-24", 'aria-label': t('filterBuilder.days_label'), testid: `${id}-value` }} />;
   }
   if (f.type === 'date') {
     const one = (v: FilterValue | undefined, set: (x: FilterValue) => void, sub: string) => {
@@ -131,8 +132,7 @@ function ValueEditor({ c, f, onChange, id, screen }: { c: FilterCondition; f: Fi
             <option value="rel">{t('filterBuilder.relative_date')}</option>
           </select>
           {rel
-            ? <input type="number" min={-3650} max={3650} className="input w-20" aria-label={t('filterBuilder.offset_label')} data-testid={`${id}-${sub}-offset`}
-                value={(v as { offset?: number }).offset ?? 0} onChange={(e) => set({ rel: 'today', offset: Number(e.target.value) })} />
+            ? <PlainInput type="number" code="field" value={String((v as { offset?: number }).offset ?? 0)} onChange={(nv) => set({ rel: 'today', offset: Number(nv) })} extra={{ min: -3650, max: 3650, className: "input w-20", 'aria-label': t('filterBuilder.offset_label'), testid: `${id}-${sub}-offset` }} />
             : <DateInput className="input w-40" aria-label={aria} data-testid={`${id}-${sub}`} value={typeof v === 'string' ? v : ''} onChange={(e) => set(e.target.value)} />}
         </span>
       );
@@ -148,20 +148,20 @@ function ValueEditor({ c, f, onChange, id, screen }: { c: FilterCondition; f: Fi
       const pair = (Array.isArray(c.value) ? c.value : [0, 0]) as number[];
       return (
         <span className="inline-flex items-center gap-1">
-          <input type="number" className="input w-24" aria-label={t('filterBuilder.from')} data-testid={`${id}-from`} value={pair[0] ?? 0} onChange={(e) => onChange([Number(e.target.value), pair[1] ?? 0])} />
+          <PlainInput type="number" code="field" value={String(pair[0] ?? 0)} onChange={(nv) => onChange([Number(nv), pair[1] ?? 0])} extra={{ className: "input w-24", 'aria-label': t('filterBuilder.from'), testid: `${id}-from` }} />
           <span className="text-mute">{t('filterBuilder.and_word')}</span>
-          <input type="number" className="input w-24" aria-label={t('filterBuilder.to')} data-testid={`${id}-to`} value={pair[1] ?? 0} onChange={(e) => onChange([pair[0] ?? 0, Number(e.target.value)])} />
+          <PlainInput type="number" code="field" value={String(pair[1] ?? 0)} onChange={(nv) => onChange([pair[0] ?? 0, Number(nv)])} extra={{ className: "input w-24", 'aria-label': t('filterBuilder.to'), testid: `${id}-to` }} />
         </span>
       );
     }
-    return <input type="number" className="input w-28" aria-label={aria} data-testid={`${id}-value`} value={Number(c.value ?? 0)} onChange={(e) => onChange(Number(e.target.value))} />;
+    return <PlainInput type="number" code="field" value={String(Number(c.value ?? 0))} onChange={(nv) => onChange(Number(nv))} extra={{ className: "input w-28", 'aria-label': aria, testid: `${id}-value` }} />;
   }
   if (MULTI.includes(op)) {
     const text = Array.isArray(c.value) ? c.value.join(', ') : '';
     return <input className="input w-48" aria-label={t('filterBuilder.values_hint')} placeholder={t('filterBuilder.values_hint')} data-testid={`${id}-value`} maxLength={4000} defaultValue={text}
       onBlur={(e) => onChange(e.target.value.split(',').map((x) => x.trim()).filter(Boolean).slice(0, 100))} />;
   }
-  return <input className="input w-44" aria-label={aria} data-testid={`${id}-value`} maxLength={200} value={String(c.value ?? '')} onChange={(e) => onChange(e.target.value)} />;
+  return <PlainInput type="text" code="field" value={String(c.value ?? '')} onChange={(nv) => onChange(nv)} extra={{ className: "input w-44", 'aria-label': aria, testid: `${id}-value`, maxLength: 200 }} />;
 }
 
 function ConditionRow({ c, fields, onChange, onRemove, id, screen }: { c: FilterCondition; fields: FilterField[]; onChange: (c: FilterCondition) => void; onRemove: () => void; id: string; screen?: string }) {

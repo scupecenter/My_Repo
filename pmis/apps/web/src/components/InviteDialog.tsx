@@ -13,6 +13,7 @@ import { ScopePicker, useModuleOptions } from '@/components/ScopePicker';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/api/auth';
 import { DateInput } from '@/components/DateInput';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const E164 = /^\+[1-9][0-9]{7,14}$/;
@@ -34,6 +35,7 @@ export function InviteDialog({ onClose }: { onClose: () => void }) {
   const [tf, setTf] = useState(false);
   const srv = fieldErrors(create.error);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const setV = (k: keyof typeof f) => (nv: string) => setF({ ...f, [k]: nv });
   const bad = { email: !!f.email && !EMAIL.test(f.email.trim()), emp: !!f.emp && !/^[0-9]{4}$/.test(f.emp.trim()), phone: !!f.phone && !E164.test(f.phone.replace(/[\s-]/g, '')) };
   const rowBad = (r: Row) => !r.role_id || (r.reg !== 'all' && !r.reg.length) || (r.mods !== 'all' && !r.mods.length);
   const incomplete = !f.name.trim() || !EMAIL.test(f.email.trim()) || bad.emp || bad.phone || rows.some(rowBad);
@@ -62,9 +64,9 @@ export function InviteDialog({ onClose }: { onClose: () => void }) {
       }, { onSuccess: () => { toast(t('invite.sent', { email: f.email.trim() })); onClose(); } })}>
       <p className="rounded-md bg-card2 p-2 text-sm text-mute">{t('invite.note')}</p>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block text-sm font-semibold">{t('newUser.name')}<input className="input mt-1 font-normal" data-testid="invite-name" value={f.name} onChange={set('name')} autoComplete="off" /></label>
+        <label className="block text-sm font-semibold">{t('newUser.name')}<PlainInput type="text" code="invite-name" value={f.name} onChange={setV('name')} extra={{ className: 'input mt-1 font-normal', testid: 'invite-name', autoComplete: 'off' }} /></label>
         <label className="block text-sm font-semibold">{t('newUser.email')}<input className="input mt-1 font-normal" dir="ltr" type="email" data-testid="invite-email" value={f.email} onChange={set('email')} autoComplete="off" />{fieldErr('email', bad.email)}</label>
-        <label className="block text-sm font-semibold">{t('newUser.employee_id')}<input className="input mt-1 font-normal" dir="ltr" inputMode="numeric" maxLength={4} data-testid="invite-employee-id" value={f.emp} onChange={set('emp')} autoComplete="off" />{fieldErr('employee_id', bad.emp)}</label>
+        <label className="block text-sm font-semibold">{t('newUser.employee_id')}<PlainInput type="text" code="invite-employee-id" value={f.emp} onChange={setV('emp')} extra={{ className: 'input mt-1 font-normal', dir: 'ltr', inputMode: 'numeric', maxLength: 4, testid: 'invite-employee-id', autoComplete: 'off' }} />{fieldErr('employee_id', bad.emp)}</label>
         <label className="block text-sm font-semibold">{t('newUser.phone')}<input className="input mt-1 font-normal" dir="ltr" type="tel" placeholder="+218911234567" data-testid="invite-phone" value={f.phone} onChange={set('phone')} autoComplete="off" />{fieldErr('phone', bad.phone)}</label>
       </div>
 
@@ -101,9 +103,9 @@ export function InviteDialog({ onClose }: { onClose: () => void }) {
       </div>
       <fieldset data-testid="invite-groups"><legend className="text-sm font-semibold">{t('invite.groups')}</legend>
         <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm">
-          {(groups.data ?? []).map((g) => <label key={g.id} className="flex items-center gap-1"><input type="checkbox" data-testid={`invite-group-${g.id}`} checked={gids.includes(g.id)} onChange={(e) => setGids(e.target.checked ? [...gids, g.id] : gids.filter((x) => x !== g.id))} />{g.name}</label>)}
+          {(groups.data ?? []).map((g) => <label key={g.id} className="flex items-center gap-1"><PlainInput type="yes_no" code="field" value={(gids.includes(g.id)) ? 'true' : ''} onChange={(nv) => setGids((nv === 'true') ? [...gids, g.id] : gids.filter((x) => x !== g.id))} extra={{ testid: `invite-group-${g.id}` }} />{g.name}</label>)}
         </div></fieldset>
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="invite-two-factor" checked={tf} onChange={(e) => setTf(e.target.checked)} />{t('invite.two_factor')}</label>
+      <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="invite-two-factor" value={(tf) ? 'true' : ''} onChange={(nv) => setTf((nv === 'true'))} extra={{ testid: "invite-two-factor" }} />{t('invite.two_factor')}</label>
       {tf && <p className="text-xs text-mute">{t('invite.two_factor_hint')}</p>}
     </FormDialog>
   );

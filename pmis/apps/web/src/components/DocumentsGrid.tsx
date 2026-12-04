@@ -8,6 +8,7 @@ import { useToast } from './Toast';
 import { pin, rowPad } from './TableKit';
 import { useTableDisplayDefaults } from '@/api/display';
 import { DateInput } from '@/components/DateInput';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /** Status colour, icon and label of a grid cell: the icon carries the meaning too, so the colour is never the only cue. */
 const LOOK: Record<GridStatus, { tone: string; Icon: typeof Circle }> = {
@@ -67,7 +68,7 @@ export function DocumentsGrid() {
     <section data-testid="docs-grid" aria-label={t('docsGrid.title')} className="space-y-3">
       <div className="flex flex-wrap items-end gap-2">
         <label className="flex-1 text-sm">{t('docsGrid.paste')}
-          <textarea className="input mt-1 h-16 w-full font-mono" data-testid="docs-grid-paste" value={paste} onChange={(e) => setPaste(e.target.value)} />
+          <PlainInput type="longtext" code="docs-grid-paste" value={paste} onChange={(nv) => setPaste(nv)} extra={{ className: "input mt-1 h-16 w-full font-mono", testid: "docs-grid-paste" }} />
           <span className="text-xs text-mute">{t('docsGrid.paste_hint')}</span></label>
         <label className="text-sm">{t('docsGrid.status')}
           <select className="input mt-1" data-testid="docs-grid-status" value={status} onChange={(e) => setStatus(e.target.value as GridStatus | '')}>
@@ -82,7 +83,7 @@ export function DocumentsGrid() {
         <div className="mt-2 flex flex-wrap gap-3">
           {columns.map((c) => (
             <label key={c.doc_code} className="flex items-center gap-1">
-              <input type="checkbox" data-testid={`docs-grid-col-${c.doc_code}`} checked={chosen.length === 0 || chosen.includes(c.doc_code)} onChange={() => toggleCol(c.doc_code)} />
+              <PlainInput type="yes_no" code="field" value={(chosen.length === 0 || chosen.includes(c.doc_code)) ? 'true' : ''} onChange={() => toggleCol(c.doc_code)} extra={{ testid: `docs-grid-col-${c.doc_code}` }} />
               {name(c)}
             </label>
           ))}
@@ -140,7 +141,7 @@ export function DocumentsGrid() {
           {canMark && (
             <div className="space-y-2">
               <label className="block">{t('docsGrid.reason')}
-                <input className="input mt-1 w-full" data-testid="docs-grid-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('docsGrid.reason_hint')} />
+                <PlainInput type="text" code="docs-grid-reason" value={reason} onChange={(nv) => setReason(nv)} extra={{ className: "input mt-1 w-full", testid: "docs-grid-reason", placeholder: t('docsGrid.reason_hint') }} />
               </label>
               <button type="button" className="btn btn-accent" data-testid="docs-grid-mark" disabled={mark.isPending || reason.trim().length < 3} onClick={submitMark}>{t('docsGrid.mark_not_required')}</button>
             </div>
