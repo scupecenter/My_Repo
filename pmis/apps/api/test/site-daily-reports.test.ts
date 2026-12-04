@@ -5,7 +5,7 @@ import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
 import { G, Team, approveAll, createRec, recPath, team } from './reg-helpers';
 import { actor } from './wf-helpers';
 
-/** Migration 1142: GR-1, the Site Daily Report register. */
+/** Migration 5064: GR-1, the Site Daily Report register. */
 let app: NestExpressApplication;
 let db: PgClient;
 let t: Team;

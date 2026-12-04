@@ -209,7 +209,7 @@ export const toolsEquipment: RegisterDefinition = {
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
   ],
 };
-// GR-1 (migration 1142): Site Daily Report.
+// GR-1 (migration 5064): Site Daily Report.
 export const siteDailyReports: RegisterDefinition = {
   register_key: 'site_daily_reports', name_en: 'Site Daily Report', name_ar: 'التقرير اليومي للموقع', module_key: 'site_daily_reports', site_scoped: true, multiple_per_site: true, approval_levels: 2,
   fields: [
