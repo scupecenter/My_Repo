@@ -13,3 +13,16 @@ Migration 0943 (db/sql/943_list_detail_options.sql), contract 0.15.943. Additive
 - My Work gains the List and detail layout (`?layout=split`): the three buckets as one list (bucket named in the row's second line), the chosen task read-only beside it with the same fields as the cards, the SLA pick of the toolbar narrows the rows, and Open raises the existing task drawer.
 - ListDetail gains optional list and pane names so each screen labels its own sides; the Sites names stay the default.
 - Remaining screens: documents, people, registers (one PR each).
+
+## Rollout list (V-3, every similar place)
+
+| Place | Layout | PR |
+| --- | --- | --- |
+| Sites | List and detail | #907 |
+| My Work (tasks) | List and detail | #1880 |
+| Site Documents tab | List and detail | #1888 |
+| Registers, Contractors (a register) | List and detail in the View menu | #1890 |
+| Security log (people) | List and detail | #2207 |
+
+Not in V-3: Companies, Assignments, Users and Messages (V-5) and the tree grid (V-2). They have their own rows. A place that is not in this list has no list and detail layout yet.
+

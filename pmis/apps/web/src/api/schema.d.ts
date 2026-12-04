@@ -17942,6 +17942,13 @@ export interface components {
             /** @description How far back "followed sites changed" reaches (1 to 30 days). */
             change_days?: number;
         };
+        /** @description 0.15.943 (V-3): the list and detail split view (Settings > Screens > Interface). */
+        UiListDetail: {
+            /** @enum {string} */
+            width?: "narrow" | "medium" | "wide";
+            /** @description Open the first row by itself. */
+            open_first?: boolean;
+        };
         /** @description 0.15.851 (N-101): one pass of a posted warehouse document through the gate of its site. */
         GateLogEntry: {
             /** Format: uuid */
