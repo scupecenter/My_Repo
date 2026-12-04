@@ -1,11 +1,16 @@
 # STATUS
 
-Generated from the master list on 2026-12-04 (18:43 EET export). One row per item: current status and the pull requests carrying it. 3589 items.
+Generated from the master list on 2026-12-04 (19:12 EET export). One row per item: current status and the pull requests carrying it. 3595 items.
 
 | Item | Status | PR |
 |---|---|---|
 | A11Y-FIX-2617 | In progress | #2617 open |
 | ACCESS-SCREENS-GAPS | In progress | #2611 open |
+| AGR-CHART-ENTRANCE-ANIM | In progress |  |
+| AGR-FROZEN-COLS-SITEHUB | In progress |  |
+| AGR-HEADER-ALIGN | In progress |  |
+| AGR-LINK-BEFORE-SUBMIT | In progress |  |
+| AGR-UPLINK-NOT-READY | In progress |  |
 | AI-1 | In progress | #1784 open, #1785 open, #1786 open, #1787 open, #1788 open, #1795 open, #1796 open, #1797 open, #1798 open, #1799 open |
 | AI-2 | In progress | #1788 open, #1795 open, #1799 open, #1811 open |
 | AI-3 | In progress | #1900 #2000 #2001 #2002 #2177 open |
@@ -3174,6 +3179,7 @@ Generated from the master list on 2026-12-04 (18:43 EET export). One row per ite
 | s13k | In progress | #668 merged, #671 merged, #1817 open |
 | s13n | In progress | #1665 closed |
 | s13q | In progress | #577 merged, #797 open |
+| AGR-DOCS-REMOVE-PILOT | Done |  |
 | AUD-WRITETHROUGH-WORKVIEW-2E | Done | none |
 | AUDIT-1050-1099 | Done | no PR (audit report row, per main 05:30) |
 | AUDIT-1300-1399 | Done | no PR (audit report row, per main 05:30) |
