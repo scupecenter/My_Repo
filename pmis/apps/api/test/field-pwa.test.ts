@@ -54,8 +54,6 @@ describe('Field mode setting', () => {
     expect(ok.body.sections.field_pwa).toEqual(ON);
     const rows = await db.query("SELECT after FROM audit_log WHERE action = 'ui_features_update' ORDER BY id DESC LIMIT 1");
     expect(rows.rows[0]?.after?.field_pwa).toEqual(ON);
-    expect((await plain.api.call('put', '/settings/ui-features', { sections: { field_pwa: ON }, reason: 'No' }, { 'If-Match': String(ok.headers.etag) })).status).toBe(403);
-    const back = await admin.api.call('put', '/settings/ui-features', { sections: { field_pwa: { ...ON, enabled: false, cache_hours: 24, max_queue: 50, max_photo_mb: 8, sync_seconds: 60 } }, reason: 'Back to the default' }, { 'If-Match': String(ok.headers.etag) });
     expect((await putUiFeatures(plain, { sections: { field_pwa: ON }, reason: 'No' })).status).toBe(403);
     const back = await putUiFeatures(admin, { sections: { field_pwa: { ...ON, enabled: false, cache_hours: 24, max_queue: 50, max_photo_mb: 8, sync_seconds: 60 } }, reason: 'Back to the default' });
     expect(back.status).toBe(200);
