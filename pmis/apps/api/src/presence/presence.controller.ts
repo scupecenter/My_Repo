@@ -47,6 +47,18 @@ export class PresenceController {
     return this.run(Prisma.sql`SELECT edit_presence_stop(${kind}::text, ${id}::uuid) AS r`);
   }
 
+  /** Who is working (0.15.1372, migration 1372, spec docs/plans/specs/who-is-working.md): the roster of one register - the fresh
+   *  editors of its records, each with the record they have open. Only records the caller may already read; advisory only. */
+  @Get('editing/register')
+  async register(@Query() q: Record<string, unknown>) {
+    const key = (q ?? {}).key;
+    if (typeof key !== 'string' || !/^[A-Za-z0-9_]{1,64}$/.test(key)) throw problems.validation([{ path: '/key', code: 'invalid' }]);
+    const editors = await this.run<{ id: string; display_name: string; employee_id: string | null; record_id: string; record_label: string; since: string; away: boolean }[]>(
+      Prisma.sql`SELECT edit_presence_register(${key}::text) AS r`,
+    );
+    return { editors };
+  }
+
   @Get('editing')
   async list(@Query() q: Record<string, unknown>) {
     const { kind, id } = PresenceController.args(q);
