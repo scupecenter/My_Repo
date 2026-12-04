@@ -9,10 +9,11 @@ import {
 } from '@/api/masterImport';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { IntakeReview } from '@/pages/IntakeReview';
 import { registerErrorMessage } from '@/lib/registerErrors';
 import { Select } from '@/components/Select';
 
-const TABS = ['fields', 'role', 'region', 'site', 'contractor', 'user'] as const;
+const TABS = ['fields', 'role', 'region', 'site', 'contractor', 'user', 'review'] as const;
 type Tab = (typeof TABS)[number];
 const fieldErrors = (e: unknown): string[] => (e instanceof ApiError && Array.isArray(e.problem.errors) ? e.problem.errors.map((x) => `${x.path}: ${x.message}`) : []);
 
@@ -33,7 +34,7 @@ export function TemplateMappingPanel() {
             onClick={() => setSp((p) => { const n = new URLSearchParams(p); n.set('tab', x); return n; }, { replace: true })}>{t(`tmap.tab_${x}`)}</button>
         ))}
       </div>
-      {tab === 'fields' ? <FieldsTab /> : <AliasesTab kind={tab} />}
+      {tab === 'fields' ? <FieldsTab /> : tab === 'review' ? <IntakeReview /> : <AliasesTab kind={tab} />}
     </div>
   );
 }
@@ -137,7 +138,7 @@ function FieldDialog({ field, onClose }: { field: Partial<TemplateTaskField>; on
   );
 }
 
-function AliasesTab({ kind }: { kind: Exclude<Tab, 'fields'> }) {
+function AliasesTab({ kind }: { kind: Exclude<Tab, 'fields' | 'review'> }) {
   const { t } = useTranslation();
   const toast = useToast();
   const list = useImportAliases(kind);
