@@ -27119,6 +27119,8 @@ components:
         - archive_required
         - archive_expired
         - cooloff_active
+        - training_missing
+        - training_warning
         - storage_not_supported
         - quarantine_unavailable
         - maintenance
