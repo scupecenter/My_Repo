@@ -176,3 +176,5 @@ There is no fixed list here any more. Open work is in the open pull requests and
 - 2026-11-29 (perf fix, migration 0871, contract 0.15.871): the 0593 site-complexity coefficient map `_dscf` is built once per transaction and key instead of per dash_core call (the weekly snapshot rebuilt it per region), the weighting setting is read once per call instead of per site row, and applicability is one pass over task_instances; same figures. Source: `dash_build_items` / `dash_build_items_snap`.
 - 2026-11-29 (N-076, migration 0850, contract 0.15.850): the "My day" strip at the top of My Work (the landing page): late, due today, awaiting my approval and followed sites changed, each a link. On/off and the change window are Settings > Screens > Interface (ui.features section my_day). Source: `my-day.service.ts` `day`, `components/MyDayStrip.tsx`.
 
+
+- 2026-12-04 (PR #955, Select-to-Chooser rollout part 1: ChooserSelect + first settings screens; no migration; no contract change; en and ar strings): tests chooserSelect.test.tsx matrixCoverage.test.tsx recycleBin.test.tsx ; row added in the verification pass because the PR carried no HANDOVER line of its own.
