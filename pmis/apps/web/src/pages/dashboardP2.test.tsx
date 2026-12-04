@@ -84,7 +84,7 @@ describe('Dashboard P2 (owner answers of 2026-11-04)', () => {
     await signIn('pm');
     page();
     const chart = await screen.findByTestId('dash-delay-chart');
-    expect(chart).toHaveAccessibleName(/GRID_POWER 30/);
+    expect(chart).toHaveAccessibleName(/Grid power 30/);
     expect(chart).toHaveAccessibleName(/Unattributed \(suggested: A&T Global\) 190/);
     expect(chart).toHaveAccessibleName(/Unattributed \(suggested: CW contractor\) 98/);
     expect(screen.getByTestId('dash-delay-total')).toHaveTextContent('412 overdue working days in total: 7.28% attributed by approved periods, 92.72% unattributed.');
@@ -186,7 +186,7 @@ describe('Delay periods P2 (Q182, Q184)', () => {
     renderApp(<DelayPeriodsPanel taskId="00000000-0000-4000-8000-0000000000b3" />, { locale: 'en' });
     const box = await screen.findByTestId('delayp-suggestion');
     expect(box).toHaveTextContent('The planned date has passed. Suggested delay period: 2026-09-21 to 2026-10-02.');
-    expect(box).toHaveTextContent('GRID_POWER');
+    expect(box).toHaveTextContent('Grid power');
     expect(screen.getByTestId('delayp-none')).toBeInTheDocument();
     await u.click(screen.getByTestId('delayp-suggest-use'));
     expect(screen.getByTestId('delayp-from')).toHaveValue('2026-09-21');

@@ -78,6 +78,10 @@ describe('source lists: zero behaviour change for the rows, derived "has procure
       expect(list.status).toBe(200);
       const row = (list.body.items as { id: string; has_procurement_request?: boolean }[]).find((x) => x.id === ra.id);
       expect(row?.has_procurement_request).toBe(false);
+      const ids = async (v: string) => ((await a.entry.api.call('get', `/registers/${c.reg}/records?site_id=${a.site.id}&has_procurement_request=${v}`)).body.items as { id: string }[]).map((x) => x.id);
+      expect(await ids('false')).toContain(ra.id);
+      expect(await ids('true')).not.toContain(ra.id);
+      expect((await a.entry.api.call('get', `/registers/${c.reg}/records?has_procurement_request=maybe`)).status).toBe(422);
     });
   }
 });

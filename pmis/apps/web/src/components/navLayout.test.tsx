@@ -33,7 +33,8 @@ describe('the layout model (lib/navLayout)', () => {
 
   it('the catalogue of the migration lists exactly the screens of the menu (so a saved layout is never refused for a real screen)', () => {
     const read = (m: string) => readFileSync(path(process.cwd(), `../api/prisma/migrations/${m}/migration.sql`), 'utf8');
-    const list = /unnest\(\s*ARRAY\[([^\]]+)\]/.exec(read('0081_nav_layout'))![1]!.match(/'([^']+)'/g)!.map((s) => s.slice(1, -1));
+    const renamed = (k: string) => (k === 'gecol' ? 'grid_power' : k === 'hlc' ? 'optical_fiber' : k); // migration 7500 renames these two catalogue keys
+    const list = /unnest\(\s*ARRAY\[([^\]]+)\]/.exec(read('0081_nav_layout'))![1]!.match(/'([^']+)'/g)!.map((s) => renamed(s.slice(1, -1)));
     // Later releases add their screens in their own migration (0082: the System Log), one INSERT ... VALUES row per key: (key, default group, ord, added_in).
     // 0149: My Work > Daily Plan; 0151 (W5): Library > Forms and Archive (two rows of one INSERT)
     const added = ['0082_nav_system_log', '0149_daily_plan', '0151_library', '0183_incidents_register', '0184_lessons_learned_register', '0185_invoices_register', '0326_deliverables_register', '0597_tools_equipment_register', '1130_contract_boq_register', '1137_warranty_dlp_register', '0400_data_hub', '0406_finance_hub', '0411_field_pwa', '0592_custom_registers', '0666_capacity_plan'].flatMap((m) => [...read(m).matchAll(/INSERT INTO nav_item_catalogue[^;]*?VALUES([^;]*);/g)]

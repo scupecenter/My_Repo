@@ -305,7 +305,7 @@ export class FilterCatalogService {
       field('scope_tower_erection', 'Scope: tower erection', 'النطاق: إقامة البرج', 'enum', Prisma.sql`s.scope_tower_erection::text`, YES_NA, G.scope),
       field('scope_site_adaption', 'Scope: site adaption', 'النطاق: تهيئة الموقع', 'enum', Prisma.sql`s.scope_site_adaption::text`, YES_NA, G.scope),
       field('scope_grid_power', 'Scope: الشبكة الكهربائية', 'النطاق: طاقة الشركة العامة للكهرباء', 'enum', Prisma.sql`s.scope_grid_power::text`, YES_NA, G.scope),
-      field('scope_optical_fiber', 'Scope: الألياف الضوئية', 'النطاق: ألياف الألياف الضوئية', 'enum', Prisma.sql`s.scope_optical_fiber::text`, YES_NA, G.scope),
+      field('scope_optical_fiber', 'Scope: الألياف الضوئية', 'النطاق: الألياف الضوئية', 'enum', Prisma.sql`s.scope_optical_fiber::text`, YES_NA, G.scope),
       field('scope_te_full', 'Scope: TE full scope', 'النطاق: نطاق التركيبات الكامل', 'enum', Prisma.sql`s.scope_te_full::text`, YES_NA, G.scope),
       field('scope_te_ip_router_only', 'Scope: TE IP router only', 'النطاق: راوتر IP فقط', 'enum', Prisma.sql`s.scope_te_ip_router_only::text`, YES_NA, G.scope),
     ];

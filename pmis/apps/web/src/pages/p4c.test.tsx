@@ -45,7 +45,7 @@ describe('Q150: the Optical fiber purchase requests of an Optical fiber record',
     const box = await screen.findByTestId('reg-optical-fiber-prs', {}, { timeout: 15000 });
     expect(within(box).getByTestId('reg-optical-fiber-prs-status')).toHaveAttribute('data-complete', 'true');
     expect(within(box).getByTestId('reg-optical-fiber-prs-status')).toHaveTextContent('2026-09-14');
-    expect(within(box).getByTestId('reg-optical-fiber-prs-mode')).toHaveTextContent(/every submitted OPTICAL_FIBER request/);
+    expect(within(box).getByTestId('reg-optical-fiber-prs-mode')).toHaveTextContent(/every submitted Optical fiber request/);
     expect(within(box).queryByTestId('reg-optical-fiber-prs-picker')).not.toBeInTheDocument();   // in review: nothing to name
   });
 
@@ -138,7 +138,7 @@ describe('Q151: the Grid power order warnings (Settings)', () => {
     renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/registers/grid_power' });
     const u = userEvent.setup();
     const on = await screen.findByTestId('gow-enabled') as HTMLInputElement;
-    expect(screen.getByTestId('settings-section-registers-grid-power')).toHaveTextContent('Grid power order warnings');
+    expect(screen.getByTestId('settings-section-registers-grid_power')).toHaveTextContent('Grid power order warnings');
     expect(on.checked).toBe(false);
     expect(screen.getByTestId('gow-step-0-1')).toHaveTextContent('Survey Date');
     const g = await api.post<RegisterRecord>('/registers/grid_power/records', { body: { site_id: siteIdOf(3), data: { pr_no: 'GP-T', request_date: '2026-10-05', survey_date: '2026-10-01' } } });

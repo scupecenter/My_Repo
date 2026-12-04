@@ -17809,6 +17809,10 @@ paths:
         in: query
         description: '0.15.240: only records whose intake triage is in this state (triage-enabled registers).'
         schema: {$ref: '#/components/schemas/TriageState'}
+      - name: has_procurement_request
+        in: query
+        description: 'Grid power and Optical fiber registers only: true = the site has a current Procurement request of the scope, false = it has none. Derived on read, nothing is stored.'
+        schema: {type: boolean}
       - name: entity_id
         in: query
         description: All versions of one logical record.
@@ -33357,6 +33361,7 @@ components:
               related_path: { type: string, description: '0.12.11. The field the value is compared with (Grid power `grid_power_order`, `billing_before_event`).' }
           description: '0.9.0. Ordering issues that do not block the record (Q96), shown to the reviewer: Optical fiber `no_approved_optical_fiber_pr`, `optical_fiber_not_approved`, `before_optical_fiber_approval`, `before_link_received`, `test_without_installation`, `in_service_without_test`; Procurement scope Optical fiber `approval_before_pr`. 0.12.5: `list_other` (a value that is not in its list, accepted while the list allows another value). 0.12.11: Optical fiber `optical_fiber_prs_incomplete`, `optical_fiber_prs_not_linked`, `pr_exception_used`; Grid power `grid_power_order`, `billing_before_event` (setting, off by default); Dismantle `execution_mode_missing`, `order_not_chosen`, `order_without_contractor`. Empty when there is none.'
         purchase_requests: { $ref: '#/components/schemas/OpticalFiberPurchaseRequests' }
+        has_procurement_request: { type: boolean, description: 'Grid power and Optical fiber rows only: the site has a current Procurement request of the scope (the existing request flow runs for the row). Derived on read, read only. The source field (`fiber_source`, `power_source`) only labels the row.' }
         last_transition:
           type: object
           description: Present on the answer of a transition (submit, review, approve, reject, claim, release).

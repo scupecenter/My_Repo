@@ -286,7 +286,7 @@ describe('Sidebar tree (N1-N12)', () => {
   it('names the renamed registers in English: Grid power Power, Quality Control, RF & Design', async () => {
     app();
     await screen.findByTestId('nav-sites');
-    expect(screen.getByTestId('nav-grid-power')).toHaveTextContent('Grid power Power');
+    expect(screen.getByTestId('nav-grid_power')).toHaveTextContent('Grid power Power');
     expect(screen.getByTestId('nav-quality')).toHaveTextContent('Quality Control');
     expect(screen.getByTestId('nav-rf_design')).toHaveTextContent('RF & Design');
   });
@@ -382,7 +382,7 @@ describe('Sidebar tree (N1-N12)', () => {
     expect(screen.getByTestId('nav-site-master-te')).toHaveTextContent('التركيبات');
     expect(screen.getByTestId('nav-site-master-hoto')).toHaveTextContent('التسليم والإغلاق');
     expect(screen.queryByTestId('nav-site-master-dismantle')).not.toBeInTheDocument();
-    expect(screen.getByTestId('nav-grid-power')).toHaveTextContent('كهرباء الشبكة الكهربائية');
+    expect(screen.getByTestId('nav-grid_power')).toHaveTextContent('كهرباء الشبكة الكهربائية');
     expect(screen.getByTestId('nav-quality')).toHaveTextContent('ضبط الجودة');
     expect(screen.getByTestId('nav-rf_design')).toHaveTextContent('الترددات والتصميم');
     expect(screen.getByTestId('nav-site-master-om')).toHaveTextContent('التشغيل والصيانة');

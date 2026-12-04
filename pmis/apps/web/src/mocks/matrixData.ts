@@ -38,7 +38,7 @@ const STAGE_NAMES: [string, string][] = [
   ['On-Air', 'البث'], ['TE PAC', 'استلام مبدئي TE'], ['KPI Acceptance', 'قبول مؤشرات الأداء'], ['HOTO', 'التسليم والتسلّم'], ['Final Closure', 'الإغلاق النهائي'],
 ];
 const REGISTERS: [string, string, string][] = [
-  ['procurement', 'Procurement (PR/PO/WO)', 'المشتريات'], ['contractors', 'Contractors', 'المقاولون'], ['grid_power', 'الشبكة الكهربائية', 'كهرباء الشبكة الكهربائية'], ['optical_fiber', 'الألياف الضوئية', 'ألياف الألياف الضوئية'],
+  ['procurement', 'Procurement (PR/PO/WO)', 'المشتريات'], ['contractors', 'Contractors', 'المقاولون'], ['grid_power', 'الشبكة الكهربائية', 'كهرباء الشبكة الكهربائية'], ['optical_fiber', 'الألياف الضوئية', 'الألياف الضوئية'],
   ['permits_hse', 'Permits & HSE', 'التصاريح والسلامة'], ['warehouse', 'Warehouse', 'المخزن'], ['quality', 'Quality', 'الجودة'], ['issues', 'Issue Log', 'سجل المشاكل'],
   ['risks', 'Risk Register', 'سجل المخاطر'], ['change_control', 'Change Control', 'ضبط التغيير'], ['readiness_handover', 'Readiness & Handover', 'الجاهزية والتسليم'],
   ['as_built', 'As-Built', 'كما بُني'], ['meetings', 'Meetings', 'الاجتماعات'], ['dismantle', 'Dismantle', 'الإزالة'],

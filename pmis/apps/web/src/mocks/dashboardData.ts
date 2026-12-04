@@ -116,7 +116,7 @@ export function buildDashboard(q: URLSearchParams, scope: number[] | null = null
     ],
     by_category: [
       { code: 'Fiber', label_en: 'Fiber', label_ar: 'الألياف', count: sc(7, f), sites: sc(6, f) },
-      { code: 'Power', label_en: 'Power / الشبكة الكهربائية', label_ar: 'الكهرباء / الشبكة الكهربائية', count: sc(5, f), sites: sc(4, f) },
+      { code: 'Power', label_en: 'Power / Grid power', label_ar: 'الكهرباء / الشبكة الكهربائية', count: sc(5, f), sites: sc(4, f) },
       { code: 'Civil', label_en: 'Civil works / Tower', label_ar: 'الأعمال المدنية / البرج', count: sc(3, f), sites: sc(3, f) },
       { code: null, label_en: null, label_ar: null, count: sc(2, f), sites: sc(2, f) },
     ],

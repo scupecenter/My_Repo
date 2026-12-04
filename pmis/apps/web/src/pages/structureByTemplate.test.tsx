@@ -11,7 +11,7 @@ import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './settings/Settings';
 
 /** Contract 0.15.401 (migration 0560): Settings > Data > Edit through templates, the live templates, the proposals, the review and the approval. */
-const REG = { template_id: 'TPL-GRID-POWER', name_en: 'الشبكة الكهربائية', name_ar: 'قوة الشبكة الكهربائية', kind: 'data_import', template_kind: 'register', module_key: 'grid_power', register_key: 'grid_power', stream: null, current_version: 3 };
+const REG = { template_id: 'TPL-GRID-POWER', name_en: 'Grid power', name_ar: 'قوة الشبكة الكهربائية', kind: 'data_import', template_kind: 'register', module_key: 'grid_power', register_key: 'grid_power', stream: null, current_version: 3 };
 const page = (opts: { locale?: 'en' | 'ar' } = {}) => {
   server.use(http.get(`${API_BASE}/templates`, () => HttpResponse.json({ items: [REG] })));
   return renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/data/structure', ...opts });

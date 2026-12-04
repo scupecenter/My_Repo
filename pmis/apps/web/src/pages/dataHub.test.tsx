@@ -45,7 +45,7 @@ describe('Data hub landing', () => {
     const tpl = await screen.findByTestId('hub-quickbar-template');
     expect(screen.getByTestId('hub-quickbar-go')).toBeDisabled();
     await u.click(tpl);
-    await u.type(tpl, 'grid_power');
+    await u.type(tpl, 'grid');
     await u.keyboard('{Enter}');
     await u.click(screen.getByTestId('hub-quickbar-action'));
     await u.click(await screen.findByTestId('hub-quickbar-action-opt-blank'));

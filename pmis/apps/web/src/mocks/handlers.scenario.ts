@@ -17,7 +17,7 @@ const SYS_DEF: Record<string, string[]> = { cw: ['scope_tower_erection', 'scope_
 type ScopeFlagRow = { code: string; label_en: string; label_ar: string | null; is_system: boolean; expr_cols: string[]; is_active: boolean };
 const scopeFlags: ScopeFlagRow[] = [
   ['cw', 'CW works', 'الأعمال المدنية'], ['tower', 'Tower erection', 'نصب البرج'], ['adaption_only', 'Site adaption only', 'تأهيل الموقع فقط'], ['grid_power', 'الشبكة الكهربائية', 'كهرباء الشركة العامة'],
-  ['optical_fiber', 'الألياف الضوئية', 'ألياف الألياف الضوئية'], ['rfi', 'Any site work (RFI)', 'أي عمل بالموقع (RFI)'], ['te', 'TE works', 'أعمال الاتصالات'], ['hub_terminal', 'HUB or Terminal site', 'موقع HUB أو Terminal'],
+  ['optical_fiber', 'الألياف الضوئية', 'الألياف الضوئية'], ['rfi', 'Any site work (RFI)', 'أي عمل بالموقع (RFI)'], ['te', 'TE works', 'أعمال الاتصالات'], ['hub_terminal', 'HUB or Terminal site', 'موقع HUB أو Terminal'],
 ].map(([code, label_en, label_ar]) => ({ code, label_en, label_ar, is_system: true, expr_cols: SYS_DEF[code], is_active: true }));
 let scopeFlagsVersion = 1;
 const sfJson = () => ({ flags: scopeFlags, site_columns: SCOPE_COLS, version: scopeFlagsVersion, can_edit: true });

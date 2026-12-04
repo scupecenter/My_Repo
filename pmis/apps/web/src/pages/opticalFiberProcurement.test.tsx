@@ -62,7 +62,7 @@ describe('the Procurement screen for the Optical fiber Fiber Team', () => {
     server.use(http.get(`${API_BASE}/registers`, () => HttpResponse.json({ items: [{ ...def('procurement'), entry_scopes: ['OPTICAL_FIBER'], record_count: 0 }] })));
     renderApp(<Routed />, at('procurement'));
     const u = userEvent.setup();
-    expect(await screen.findByTestId('register-owner-note')).toHaveTextContent(/OPTICAL_FIBER Fiber Team enters the OPTICAL_FIBER purchase requests here/);
+    expect(await screen.findByTestId('register-owner-note')).toHaveTextContent(/Optical fiber Fiber Team enters the Optical fiber purchase requests here/);
     await u.click(screen.getByTestId('register-new'));
     await u.type(await screen.findByTestId('reg-site-search'), 'WM103');
     await u.click(await screen.findByTestId('reg-site-opt-WM103'));
@@ -123,7 +123,7 @@ describe('the Optical fiber register screen: execution only, with the link to th
     renderApp(<Routed />, at('optical_fiber', `?record=${recId(8)}`));
     expect(await screen.findByTestId('reg-optical-fiber-legacy')).toHaveTextContent('OPTICAL-FIBER-2026-031');
     expect(screen.getByTestId('reg-optical-fiber-pr-missing')).toBeInTheDocument();
-    expect(screen.getByTestId('reg-warning-no_approved_optical_fiber_pr')).toHaveTextContent(/no approved OPTICAL_FIBER purchase request/);
+    expect(screen.getByTestId('reg-warning-no_approved_optical_fiber_pr')).toHaveTextContent(/no approved Optical fiber purchase request/);
   });
 
   it('names the field of a warning the server sends, and shows the server sentence for an unknown code', async () => {

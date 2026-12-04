@@ -30,8 +30,8 @@ describe('team / scope match (Q97, Q143, Q144)', () => {
     expect(cell('CW', 'TE').checked).toBe(false);
     expect(cell('TE Installation', 'TE').checked).toBe(true);
     expect(cell('TE Installation', 'ADAPTION').checked).toBe(false);
-    expect((screen.getByTestId('tsm-exempt-OPTICAL-FIBER') as HTMLInputElement).checked).toBe(true);
-    expect(cell('OPTICAL_FIBER', 'FIBER').checked).toBe(true);                // Q144: a named OPTICAL_FIBER team is a Fiber team
+    expect((screen.getByTestId('tsm-exempt-OPTICAL_FIBER') as HTMLInputElement).checked).toBe(true);
+    expect(cell('OPTICAL_FIBER', 'FIBER').checked).toBe(true);                // Q144: a named Optical fiber team is a Fiber team
     expect(cell('STA', 'SURVEY').checked).toBe(false);
     expect(screen.queryByTestId('tsm-readonly')).toBeNull();
     expect(screen.getByTestId('tsm-save')).toBeDisabled();       // nothing changed yet
@@ -43,7 +43,7 @@ describe('team / scope match (Q97, Q143, Q144)', () => {
     settings();
     expect(await screen.findByTestId('tsm-grid')).toBeInTheDocument();
     expect(screen.getByTestId('tsm-col-DISMANTLE')).toHaveTextContent('CW + TE');
-    expect(screen.getByTestId('tsm-col-GRID-POWER')).not.toHaveTextContent('CW');
+    expect(screen.getByTestId('tsm-col-GRID_POWER')).not.toHaveTextContent('CW');
     expect(cell('CW', 'DISMANTLE')).toBeChecked();                 // the group CW of the scope CW
     expect(cell('TE Installation', 'DISMANTLE').checked).toBe(false);
     await u.click(group('TE Installation', 'TE'));

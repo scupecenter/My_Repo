@@ -167,7 +167,7 @@ describe('register forms follow the real field definitions', () => {
     expect(codes('optical_fiber', { installation_date: '2026-09-20', tx_link_tested_date: '2026-09-10' })).toContain('tx_link_tested_date');
     expect(codes('optical_fiber', { tx_link_tested_date: '2026-09-10', in_service_date: '2026-09-09' })).toEqual(['in_service_date']);    // 0042: operation not before the test
     expect(codes('optical_fiber', { link_received_date: '2026-09-20', installation_date: '2026-09-10' })).toEqual([]);                   // any other order only warns (Q96)
-    expect(codes('procurement', { scope: 'OPTICAL_FIBER', order_status: 'Open' })).toEqual(expect.arrayContaining(['pr_no', 'pr_date']));   // 0042: an OPTICAL_FIBER request needs its PR
+    expect(codes('procurement', { scope: 'OPTICAL_FIBER', order_status: 'Open' })).toEqual(expect.arrayContaining(['pr_no', 'pr_date']));   // 0042: an Optical fiber request needs its PR
     expect(codes('permits_hse', { permit_type: 'Access - CW', status: 'Approved' })).toEqual(expect.arrayContaining(['valid_from', 'valid_to']));
     expect(codes('permits_hse', { permit_type: 'Access - CW', status: 'Applied' })).toEqual([]);
     expect(codes('grid_power', { pr_no: 'G', request_date: '2026-12-31' })).toContain('request_date');   // an actual date in the future

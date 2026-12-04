@@ -219,7 +219,7 @@ describe('export', () => {
     renderApp(<ExportDialog open onClose={() => {}} />);
     await u.click(await screen.findByTestId('export-kind-parts'));
     await u.click(await screen.findByTestId('export-part-warehouse'));
-    await u.click(screen.getByTestId('export-part-grid-power'));
+    await u.click(screen.getByTestId('export-part-grid_power'));
     await u.click(screen.getByTestId('export-start'));
     expect(await screen.findByTestId('export-error')).toHaveTextContent('Warehouse');
     expect(body.parts).toEqual(['warehouse', 'grid_power']);

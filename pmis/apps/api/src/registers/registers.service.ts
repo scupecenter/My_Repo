@@ -480,6 +480,16 @@ export class RegistersService {
       if (!uuidSchema.safeParse(entity).success) throw problems.validation([{ path: '/entity_id', code: 'invalid', message: 'entity_id is a uuid.' }]);
       conds.push(Prisma.sql`r.entity_id = ${entity}::uuid`);
     }
+    // 7501: filter the Grid power / Optical fiber rows by the derived "has a Procurement request" (true = the request flow runs for the row, false = the site's own work completes it).
+    // Same rule as the has_procurement_request column; nothing is stored.
+    const hpr = oneParam(q, 'has_procurement_request');
+    if (hpr !== undefined) {
+      if (hpr !== 'true' && hpr !== 'false') throw problems.validation([{ path: '/has_procurement_request', code: 'invalid', message: 'has_procurement_request is true or false.' }]);
+      if (key !== 'grid_power' && key !== 'optical_fiber') throw problems.validation([{ path: '/has_procurement_request', code: 'invalid', message: 'has_procurement_request applies to the Grid power and Optical fiber registers only.' }]);
+      const sc = key === 'grid_power' ? 'GRID_POWER' : 'OPTICAL_FIBER';
+      const ex = Prisma.sql`EXISTS (SELECT 1 FROM register_records p WHERE p.register_key = 'procurement' AND p.is_current AND p.state <> 'voided' AND p.data ->> 'scope' = ${sc} AND p.site_id = r.site_id)`;
+      conds.push(hpr === 'true' ? ex : Prisma.sql`NOT ${ex}`);
+    }
     // W8 item 5 (0.15.68): one token = contains on the Site ID and the record's values; a pasted list = each Site ID or Site Owner ID exactly
     const search = parseSiteSearch(oneParam(q, 'q'));
     if (search.kind === 'contains') conds.push(Prisma.sql`(s.site_code ILIKE ${likePattern(search.text)} OR reg_data_for(r.id, r.register_key, r.record_type, r.entity_id, r.data)::text ILIKE ${likePattern(search.text)})`);

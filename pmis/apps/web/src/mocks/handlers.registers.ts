@@ -579,7 +579,7 @@ export const registerHandlers = [
         return HttpResponse.json(toBatch(b), { status: 202, headers: { ETag: `"${b.version}"` } });
       }
       const gid = crypto.randomUUID(), parts = [makeStreamBatch('CW', 'TPL-CIVIL', f.name, gid), makeStreamBatch('TE', 'TPL-INSTALL', f.name, gid), makeBatch('grid_power', 'TPL-GRID-POWER', f.name)];
-      Object.assign(parts[2]!, { group_id: gid, part_sheet: 'GRID_POWER' });
+      Object.assign(parts[2]!, { group_id: gid, part_sheet: 'Grid power' });
       const bigRows = /bigmaster(\d+)/.exec(text);
       if (bigRows) {
         // 0.15.3: a big file is staged in the background: 202 `parsing` with the progress; each read of the upload stages 100 more rows, then it answers its parts

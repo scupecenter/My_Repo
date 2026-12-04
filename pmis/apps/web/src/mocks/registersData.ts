@@ -31,7 +31,7 @@ const procurement: RegisterDefinition = {
   ],
 };
 const grid_power: RegisterDefinition = {
-  register_key: 'grid_power', name_en: 'الشبكة الكهربائية', name_ar: 'كهرباء الشبكة الكهربائية', module_key: 'grid_power', site_scoped: true, multiple_per_site: false, approval_levels: 2,
+  register_key: 'grid_power', name_en: 'Grid power', name_ar: 'كهرباء الشبكة الكهربائية', module_key: 'grid_power', site_scoped: true, multiple_per_site: false, approval_levels: 2,
   fields: [
     F('pr_no', 'Grid power PR No.', 'رقم طلب الشراء (الشبكة الكهربائية)', 'text', 'Request', { required: true, in_list: true }), F('request_date', 'Grid power Request Date', 'تاريخ طلب الشبكة الكهربائية', 'date', 'Request', { required: true, in_list: true }),
     F('contractor', 'Grid power Contractor', 'مقاول الشبكة الكهربائية', 'text', 'Request'),
@@ -46,7 +46,7 @@ const grid_power: RegisterDefinition = {
 };
 // migration 0042: execution only, linked to the approved scope-OPTICAL-FIBER Procurement record (pr_no, optical_fiber_approval_date, procurement_record_id are filled by the server)
 const optical_fiber: RegisterDefinition = {
-  register_key: 'optical_fiber', name_en: 'الألياف الضوئية', name_ar: 'ألياف الألياف الضوئية', module_key: 'optical_fiber', site_scoped: true, multiple_per_site: false, approval_levels: 2,
+  register_key: 'optical_fiber', name_en: 'Optical fiber', name_ar: 'الألياف الضوئية', module_key: 'optical_fiber', site_scoped: true, multiple_per_site: false, approval_levels: 2,
   fields: [
     F('pr_no', 'Optical fiber PR No.', 'رقم طلب شراء الألياف الضوئية', 'text', 'Purchase request', { in_list: true, read_only: true }),
     F('optical_fiber_approval_date', 'Optical fiber Approval Date', 'تاريخ موافقة الألياف الضوئية', 'date', 'Purchase request', { read_only: true }),
