@@ -13,7 +13,7 @@ export const DEFAULT_STREAMS: Stream[] = [
 ];
 
 /**
- * Owner decision Q41: Dismantle is a fifth sub-section outside the stage mapping.
+ * Decision Q41: Dismantle is a fifth sub-section outside the stage mapping.
  * The API carries a DISMANTLE stream in the dashboard stream list (migration 0039) and the template streams (migration 0051).
  * Until `streams[]` of a version carries a DISMANTLE entry, the tab is shown but lists nothing and calls nothing. No data is made up for it.
  */

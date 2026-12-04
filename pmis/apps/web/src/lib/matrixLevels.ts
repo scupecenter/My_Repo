@@ -1,5 +1,5 @@
 /**
- * Matrix cells and the two fixed approval levels (owner decision 2026-11-01, contract 0.6.0, migration 0032).
+ * Matrix cells and the two fixed approval levels (decision 2026-11-01, contract 0.6.0, migration 0032).
  *
  * Every row (stage, register, Dismantle) has exactly two levels: L1 = Data Entry and L2 = Data Reviewer & Approver. The number of levels is not configurable.
  * L1 is stored in cell level 1 and L2 in cell level 3 (the engine reads the cells the same way). Cell level 2 is a leftover of the old 3-level model; it is kept

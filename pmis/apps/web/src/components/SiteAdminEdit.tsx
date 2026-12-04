@@ -11,7 +11,7 @@ import { taskErrorMessage } from '@/lib/taskErrors';
 import { useToast } from './Toast';
 
 /**
- * Owner decision 2026-11-12 (2), contract 0.15.6: "Edit (admin)". A System Admin edits identity, scenario and custom fields of a site at once (reason + step-up),
+ * Decision 2026-11-12 (2), contract 0.15.6: "Edit (admin)". A System Admin edits identity, scenario and custom fields of a site at once (reason + step-up),
  * the Site ID stays immutable, every edit is an "Admin override" that can be reverted. Everybody else keeps the proposal form (SiteIdentity). Shown when `can_admin_edit`.
  */
 const SCENARIOS: [string, string][] = [['new_build', 'New Build'], ['expansion', 'Expansion'], ['hot_swap', 'Hot Swap'], ['cold_swap', 'Cold Swap'], ['relocation', 'Relocation']];

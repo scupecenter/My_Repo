@@ -1,5 +1,5 @@
 /**
- * The S-curve figures of the dashboard card (owner approval 2026-11-26, dashboard proposals item 2): the weekly
+ * The S-curve figures of the dashboard card (decision 2026-11-26, dashboard proposals item 2): the weekly
  * velocity of the saved Project Status snapshots and the forecast date the actual curve reaches 100 % at that
  * velocity. Pure and unit tested; the snapshots are the frozen weekly values of `GET /project-status/snapshots`,
  * never recomputed, so the card does no heavier math than this.

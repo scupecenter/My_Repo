@@ -8,7 +8,7 @@ import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
 
 /**
- * Owner decision 2026-11-12 (2), contract 0.15.6: a System Admin sets any date of a task at once ("Edit date"), reason and step-up required, flagged "Admin override".
+ * Decision 2026-11-12 (2), contract 0.15.6: a System Admin sets any date of a task at once ("Edit date"), reason and step-up required, flagged "Admin override".
  * Every override can be reverted while the date still holds what it set. Shown only when the task detail says `can_override`, or when it already carries overrides.
  */
 export function AdminTaskOverride({ task }: { task: TaskDetail }) {

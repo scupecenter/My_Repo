@@ -12,7 +12,7 @@ import { Card, pct, signed } from "./dashboardBits";
 const FONT = "Cairo, system-ui, sans-serif";
 
 /**
- * The progress curve card (owner approval 2026-11-26, dashboard proposals item 2): planned against actual of the
+ * The progress curve card (decision 2026-11-26, dashboard proposals item 2): planned against actual of the
  * saved weekly Project Status snapshots (their frozen values, `GET /project-status/snapshots`, contract 0.7.2), the
  * weekly velocity of the last real gaps and the date the actual curve reaches 100 % at that velocity. Read only; the
  * card uses the dormant snapshots endpoint, so nothing new is read and no figure is recomputed. Card primitives come
