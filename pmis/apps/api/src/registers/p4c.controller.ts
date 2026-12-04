@@ -86,6 +86,12 @@ export class P4cController {
     return this.p4c.siteRelations(auth, siteId);
   }
 
+  /** GR-10: the lessons of sites of the same type as a site (read only). */
+  @Get('lessons-similar/:site_id')
+  lessonsSimilar(@Auth() auth: AuthContext, @Param('site_id') siteId: string, @Query() q: Record<string, unknown>) {
+    return this.p4c.lessonsSimilar(auth, siteId, q);
+  }
+
   /** D60 phase 3: the Linked records view of a site. */
   @Get('site-linked/:site_id')
   siteLinked(@Auth() auth: AuthContext, @Param('site_id') siteId: string) {
