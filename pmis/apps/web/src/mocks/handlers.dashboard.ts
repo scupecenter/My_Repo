@@ -181,7 +181,7 @@ export const dashboardHandlers = [
     const q = new URL(request.url).searchParams;
     return bad(q) ?? HttpResponse.json(buildDashboard(q, null, (code, on) => manualInForce(code, on), { variant: S().variant, plan: (code, on) => { const pl = planOf(code); return pl ? planPct(pl.points, on) : undefined; } }));
   }),
-  // 0.14.5 (OV-12): the site map, built from the synthetic mock sites with synthetic coordinates spread over Libya. The mock accounts see every region.
+  // 0.14.5 (OV-12): the site map, built from the synthetic mock sites with synthetic coordinates spread over the mapped country. The mock accounts see every region.
   // 0.15.16 (F13): the risk matrix, data quality, swap and relocation and decisions (synthetic figures)
   http.get(`${B}/dashboard/extras`, () => {
     const g = guard(); if (g) return g;
