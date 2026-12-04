@@ -37,3 +37,6 @@ Every limiter in the API (sign-in, two-factor, password reset, invitations, pass
 - Rows older than their window are deleted on the next check of the same key; once a minute every row older than 24 hours is deleted. The table holds labels (an address, a user id or a masked identifier), no passwords and no tokens.
 - Attempts that are running right now (the sign-in reservation that keeps parallel attempts from passing together) are kept in the API process and end with the request.
 - The numbers are unchanged and stay in Settings > Security > Limits (`login.*`, `rate.*`). If the database cannot be read, the limited route fails with a server error instead of running unlimited.
+
+## Access (hardening)
+Row security is on and forced on `rate_limit_events`. The application role (`pmis_app`) has no right on the table. The limiter reaches it only through five definer functions with EXECUTE for `pmis_app`: `rl_hit`, `rl_fail_wait`, `rl_fail`, `rl_sweep` and `rl_reset` (migration 1460; the pattern of the Idempotency-Key store, 1406). This also satisfies the RLS coverage check without touching `tools/rls-allowlist.txt`. The table is KEEP in the data reset plan (transient state, no site data). `rl_reset` can wipe every window; it was already possible with the earlier plain grant.
