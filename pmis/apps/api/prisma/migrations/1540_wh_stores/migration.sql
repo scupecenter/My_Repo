@@ -3,8 +3,8 @@
 -- Mirror: db/sql/1540_wh_stores.sql (kept identical).
 --   Table wh_stores (code unique, names EN/AR, region, is_active, version). RLS: read by region; written only by admin_save_store (System Admin or a delegate of
 --   warehouse_items.edit for all regions, a reason, audited, versioned). A store is never deleted, only switched off. data_reset_plan() is patched in place (KEEP).
--- GRANT BLOCK: one new function, admin_save_store, EXECUTE for pmis_app only: the same settings door and role as
--- admin_save_reorder_limit. No other grant to any role.
+-- GRANT BLOCK: EXECUTE on the new function admin_save_store for pmis_app only (same settings door and role as
+-- admin_save_reorder_limit); table grants: SELECT/INSERT/UPDATE to pmis_definer, SELECT to pmis_app, SELECT/UPDATE to pmis_reset_owner.
 
 CREATE TABLE wh_stores (
   id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
