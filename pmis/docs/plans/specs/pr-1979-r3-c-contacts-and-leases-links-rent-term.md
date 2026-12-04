@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: R3-C: contacts and leases links, rent terms (3720)
 - Base branch: `feat/final-r4-contacts-merge`
-- Size: 41 files changed, 628 insertions(+), 119 deletions(-)
+- Size: 43 files changed, 731 insertions(+), 119 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
 - Migration: 1140_site_contacts.sql, 1142_stakeholder_directory_register.sql, 1143_site_leases_register.sql, 3720_contacts_leases_links.sql
 - Contract (`contracts/openapi.yaml`): changed
