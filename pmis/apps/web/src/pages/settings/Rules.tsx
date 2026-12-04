@@ -8,6 +8,7 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
 import { DateInput } from '@/components/DateInput';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 
 export { FREEZE_CONFIRM } from '@/components/FreezePanel';
 
