@@ -35,7 +35,7 @@ describe('Templates page: Site Register templates', () => {
       asked.push(`${params.id}?${new URL(request.url).searchParams.toString()}`);
       return new HttpResponse(new Uint8Array([1]), { headers: { 'Content-Disposition': 'attachment; filename="x.xlsx"' } });
     }));
-    renderApp(<Routed />, { route: '/templates' });
+    renderApp(<Routed />, { route: '/templates?view=table' });
     const u = userEvent.setup();
     for (const id of ['TPL-MASTER', 'TPL-DESIGN-ACQ', 'TPL-CIVIL', 'TPL-INSTALL', 'TPL-CLOSURE', 'TPL-PROCUREMENT', 'TPL-GECOL']) expect(await screen.findByTestId(`tpl-row-${id}`)).toBeInTheDocument();
     expect(screen.getByTestId('tpl-row-TPL-CIVIL')).toHaveAttribute('data-kind', 'stream');

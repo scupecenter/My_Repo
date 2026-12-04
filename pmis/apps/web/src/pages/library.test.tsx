@@ -183,7 +183,7 @@ describe('Settings > Documents and Data entry > Templates', () => {
 
   it('Data entry > Templates is unchanged and lists no document form', async () => {
     await signIn('pm');
-    renderApp(<App />, { route: '/templates' });
+    renderApp(<App />, { route: '/templates?view=table' });
     expect(await screen.findByTestId('tpl-table')).toBeInTheDocument();
     await waitFor(() => expect(screen.getAllByRole('row').length).toBeGreaterThan(1));
     expect(screen.queryByText('Site survey report')).toBeNull();
