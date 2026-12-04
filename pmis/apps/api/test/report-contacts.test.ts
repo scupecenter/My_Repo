@@ -52,6 +52,13 @@ describe('reports to company contacts', () => {
     expect((await admin.api.call('post', '/reports/company-contacts/send', { ...b, confirm: true })).status).toBe(409);
   });
 
+  it('a setting row without the reports key reads as an empty list', async () => {
+    await db.query(`UPDATE settings SET value = '{"version": 0, "enabled": true}'::jsonb WHERE key = 'reports.company_contacts'`);
+    const r = await admin.api.call('get', '/settings/report-contacts');
+    expect(r.status).toBe(200);
+    expect(r.body.reports).toEqual([]);
+  });
+
   it('only a System Admin reads and saves the setting; the save is audited', async () => {
     const a = await actor(app, db, { grants: G('contractors', 'view', 'edit') });
     expect((await a.api.call('get', '/settings/report-contacts')).status).toBe(403);
