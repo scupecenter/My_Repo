@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
+import { beginAs, loggedIn, makeAdmin, startApp, superDb } from './helpers';
 import { G, Team, approveAll, createRec, recPath, team } from './reg-helpers';
 import { newSite } from './calc-helpers';
 import { actor, plainAdmin } from './wf-helpers';
@@ -84,5 +84,24 @@ describe('acceptance_tests register', () => {
     } finally {
       await saveAcc(OFF, 'Back to the default');
     }
+  });
+
+  it('the follow-up reads of a saved test (snag, site refresh) see a record only to a person who may read its region', async () => {
+    const rec = await createRec(t, { ...OK, test_no: 'AT-REGION' });
+    const inRegion = await actor(app, db, { grants: G('acceptance_tests', 'view'), regions: [5], modules: null });
+    const elsewhere = await actor(app, db, { grants: G('acceptance_tests', 'view'), regions: [6], modules: null });
+    // the exact reads of acceptanceFollowUps and acceptanceRefresh (registers.service.ts)
+    const read = async (userId: string): Promise<number> => {
+      await db.query('BEGIN');
+      try {
+        await beginAs(db, userId);
+        const r = await db.query(`SELECT site_id::text AS site_id FROM register_records WHERE id = $1::uuid AND register_key = 'acceptance_tests' AND app_region_read(is_global, region_id)`, [rec.id]);
+        return r.rowCount ?? 0;
+      } finally {
+        await db.query('ROLLBACK');
+      }
+    };
+    expect(await read(inRegion.user.id)).toBe(1);
+    expect(await read(elsewhere.user.id)).toBe(0);
   });
 });
