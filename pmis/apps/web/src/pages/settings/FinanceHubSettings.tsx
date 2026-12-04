@@ -9,7 +9,7 @@ import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
-import { Field, Switch } from '@/components/ui';
+import { Field, Switch, OptionRow } from '@/components/ui';
 
 /**
  * Administration > Settings > Screens > Finance hub: every Finance hub setting in one place. Which cards show on the page, after how many days a
@@ -55,10 +55,8 @@ export function FinanceHubSettings() {
           <input type="number" min={0} max={100} step="any" disabled={!can} data-testid="fh-tolerance" className="input w-24" value={v.match_tolerance_pct ?? 5} onChange={(e) => setF({ ...v, match_tolerance_pct: Number(e.target.value) })} />
         </label>
         <FieldErr errs={errs} path="/sections/finance_hub/match_tolerance_pct" />
-        <label className="flex items-center gap-2 text-sm" title={t('fhs.block_payment_hint')}>
-          <input type="checkbox" disabled={!can} data-testid="fh-block-payment" checked={v.block_payment === true} onChange={(e) => setF({ ...v, block_payment: e.target.checked })} />
-          {t('fhs.block_payment')}
-        </label>
+        <OptionRow title={t('fhs.block_payment_hint')} control={<input type="checkbox" disabled={!can} data-testid="fh-block-payment" checked={v.block_payment === true} onChange={(e) => setF({ ...v, block_payment: e.target.checked })} />}
+          label={t('fhs.block_payment')} />
         <p className="text-xs text-mute">{t('fhs.block_payment_hint')}</p>
         <FieldErr errs={errs} path="/sections/finance_hub/block_payment" />
       </section>

@@ -1,5 +1,6 @@
 import { UserRoundCheck } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { OptionRow } from '@/components/ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useRegions } from '@/api/sites';
@@ -55,10 +56,7 @@ export function GuestAccess() {
       </div>
 
       <div className="space-y-2">
-        <label className="flex items-start gap-2 text-sm">
-          <input type="checkbox" className="mt-1" data-testid="guest-enabled" checked={v.enabled} onChange={(e) => setDraft({ ...v, enabled: e.target.checked })} />
-          <span><span className="font-semibold">{t('guestaccess.enable')}</span><span className="block text-xs text-mute">{t('guestaccess.enable_note')}</span></span>
-        </label>
+        <OptionRow className="flex items-start gap-2 text-sm" control={ <input type="checkbox" className="mt-1" data-testid="guest-enabled" checked={v.enabled} onChange={(e) => setDraft({ ...v, enabled: e.target.checked })} /> } label={<><span><span className="font-semibold">{t('guestaccess.enable')}</span><span className="block text-xs text-mute">{t('guestaccess.enable_note')}</span></span></>} />
         <div className="flex flex-wrap gap-3 text-sm">
           <label>{t('guestaccess.max_days')}<input type="number" min={1} max={365} className="input ms-2 w-24" data-testid="guest-max" value={v.max} onChange={(e) => setDraft({ ...v, max: Number(e.target.value) })} /></label>
           <label>{t('guestaccess.default_days')}<input type="number" min={1} max={365} className="input ms-2 w-24" data-testid="guest-default" value={v.def} onChange={(e) => setDraft({ ...v, def: Number(e.target.value) })} /></label>
@@ -77,15 +75,15 @@ export function GuestAccess() {
         <fieldset className="text-sm">
           <legend>{t('guestaccess.regions')}</legend>
           {(regions.data ?? []).map((r) => (
-            <label key={r.id} className="me-3 inline-flex items-center gap-1"><input type="checkbox" data-testid={`guest-region-${r.id}`} disabled={!cur.enabled} checked={regs.includes(r.id)}
-              onChange={(e) => setRegs(toggle(regs, r.id, e.target.checked))} />{ar && r.name_ar ? r.name_ar : r.name_en}</label>
+            <OptionRow key={r.id} className="me-3 !inline-flex" control={<input type="checkbox" data-testid={`guest-region-${r.id}`} disabled={!cur.enabled} checked={regs.includes(r.id)}
+              onChange={(e) => setRegs(toggle(regs, r.id, e.target.checked))} />} label={ar && r.name_ar ? r.name_ar : r.name_en} />
           ))}
         </fieldset>
         <fieldset className="text-sm">
           <legend>{t('guestaccess.modules')}</legend>
           {cur.modules.map((m) => (
-            <label key={m} className="me-3 inline-flex items-center gap-1"><input type="checkbox" data-testid={`guest-module-${m}`} disabled={!cur.enabled} checked={mods.includes(m)}
-              onChange={(e) => setMods(toggle(mods, m, e.target.checked))} />{m}</label>
+            <OptionRow key={m} className="me-3 !inline-flex" control={<input type="checkbox" data-testid={`guest-module-${m}`} disabled={!cur.enabled} checked={mods.includes(m)}
+              onChange={(e) => setMods(toggle(mods, m, e.target.checked))} />} label={m} />
           ))}
         </fieldset>
         <div className="flex flex-wrap gap-3 text-sm">

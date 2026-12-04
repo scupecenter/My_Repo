@@ -1,5 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog';
-import { Field } from '@/components/ui';
+import { Field, OptionRow } from '@/components/ui';
 import { CheckCircle2, Copy, Eye, Upload, X, XCircle } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -105,7 +105,7 @@ function ChecklistBuilder({ onBuild }: { onBuild: (file: File, name: string) => 
       <p className="mt-2 text-sm text-mute">{t('ft.cl_note')}</p>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <label className="block text-sm font-semibold">{t('ft.cl_name')}<input className="input mt-1 w-full" data-testid="ft-cl-title" maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
-        <label className="flex items-center gap-2 self-end text-sm"><input type="checkbox" data-testid="ft-cl-rtl" checked={rtl} onChange={(e) => setRtl(e.target.checked)} />{t('ft.cl_rtl')}</label>
+        <OptionRow className="flex items-center gap-2 self-end text-sm" control={ <input type="checkbox" data-testid="ft-cl-rtl" checked={rtl} onChange={(e) => setRtl(e.target.checked)} /> } label={<>{t('ft.cl_rtl')}</>} />
         <label className="block text-sm font-semibold sm:col-span-2">{t('ft.cl_items')}
           <textarea className="input mt-1 w-full" rows={6} data-testid="ft-cl-items" value={text} onChange={(e) => setText(e.target.value)} />
           <span className="text-xs font-normal text-mute">{t('ft.cl_count', { count: items.length })}</span></label>
