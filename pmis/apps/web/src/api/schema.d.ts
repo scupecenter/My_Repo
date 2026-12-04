@@ -22562,12 +22562,24 @@ export interface components {
                 with_pr_no: number;
                 with_request_date: number;
                 by_state: components["schemas"]["GridPowerOpticalFiberCountState"][];
+                /** @description The source label of the row (a row without one reads as Internal) and whether the site has a current Procurement request of the scope. Labels only; the workflow does not read them. */
+                by_source?: {
+                    source: string;
+                    has_procurement_request: boolean;
+                    count: number;
+                }[];
             };
             optical_fiber: {
                 total: number;
                 linked_to_procurement: number;
                 not_linked: number;
                 by_state: components["schemas"]["GridPowerOpticalFiberCountState"][];
+                /** @description The source label of the row (a row without one reads as Internal) and whether the site has a current Procurement request of the scope. Labels only; the workflow does not read them. */
+                by_source?: {
+                    source: string;
+                    has_procurement_request: boolean;
+                    count: number;
+                }[];
             };
             procurement: {
                 total: number;

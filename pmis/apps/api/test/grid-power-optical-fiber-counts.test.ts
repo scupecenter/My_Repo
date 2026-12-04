@@ -45,5 +45,10 @@ describe('GET /reports/grid-power-optical-fiber-counts', () => {
     expect(r.body.grid_power.by_state.reduce((a: number, x: { count: number }) => a + x.count, 0)).toBe(r.body.grid_power.total);
     expect(r.body.optical_fiber.linked_to_procurement + r.body.optical_fiber.not_linked).toBe(r.body.optical_fiber.total);
     expect(typeof r.body.sites.with_grid_power_scope).toBe('number');
+    for (const k of ['grid_power', 'optical_fiber']) {
+      const bs = r.body[k].by_source as { source: string; has_procurement_request: boolean; count: number }[];
+      expect(bs.reduce((x, y) => x + y.count, 0)).toBe(r.body[k].total); // every row is in exactly one source and request group
+      for (const y of bs) expect(typeof y.has_procurement_request).toBe('boolean');
+    }
   });
 });

@@ -60,7 +60,7 @@ export class ContractorsService {
   /** 0.15.84: read-only counts, a step before any move of Grid power / Optical fiber data. The latest version of every logical record; no write, no setting read. */
   async gridPowerOpticalFiberCounts() {
     await this.access.requireAdmin('admin.settings', 'view');
-    const latest = Prisma.sql`SELECT DISTINCT ON (entity_id) entity_id, register_key, state, data FROM register_records
+    const latest = Prisma.sql`SELECT DISTINCT ON (entity_id) entity_id, register_key, state, data, site_id FROM register_records
                               WHERE register_key IN ('grid_power', 'optical_fiber', 'procurement') ORDER BY entity_id, version_no DESC`;
     // one statement per register, so the numbers of that register come from one snapshot (the totals are the sums of the states)
     const reg = async (key: string) => {
@@ -75,6 +75,13 @@ export class ContractorsService {
     };
     const g = await reg('grid_power');
     const h = await reg('optical_fiber');
+    // 7501: the source label (a row without one reads as Internal) and the derived "has a Procurement request" (a current, not voided request of the scope on the same site); read only
+    const bySource = async (key: string, field: string, scope: string) => (await this.db.tx.$queryRaw<{ source: string; with_request: boolean; n: number }[]>(Prisma.sql`
+      WITH l AS (${latest}) SELECT coalesce(nullif(btrim(g.data ->> ${field}), ''), 'Internal') AS source,
+        EXISTS (SELECT 1 FROM l p WHERE p.register_key = 'procurement' AND p.state <> 'voided' AND p.data ->> 'scope' = ${scope} AND p.site_id = g.site_id) AS with_request, count(*)::int AS n
+      FROM l g WHERE g.register_key = ${key} GROUP BY 1, 2 ORDER BY 1, 2`)).map((r) => ({ source: r.source, has_procurement_request: r.with_request, count: r.n }));
+    const gs = await bySource('grid_power', 'power_source', 'GRID_POWER');
+    const hs = await bySource('optical_fiber', 'fiber_source', 'OPTICAL_FIBER');
     const p = await this.db.tx.$queryRaw<{ scope: string | null; state: string; n: number }[]>(Prisma.sql`
       WITH l AS (${latest}) SELECT data ->> 'scope' AS scope, state, count(*)::int AS n FROM l WHERE register_key = 'procurement'
       GROUP BY 1, 2 ORDER BY 1 NULLS LAST, 2`);
@@ -82,8 +89,8 @@ export class ContractorsService {
       SELECT (count(*) FILTER (WHERE scope_grid_power = 'yes'))::int AS g, (count(*) FILTER (WHERE scope_optical_fiber = 'yes'))::int AS h FROM sites`;
     return {
       as_of: new Date().toISOString(),
-      grid_power: { total: g.total, with_pr_no: g.pr, with_request_date: g.rd, by_state: g.by_state },
-      optical_fiber: { total: h.total, linked_to_procurement: h.linked, not_linked: h.total - h.linked, by_state: h.by_state },
+      grid_power: { total: g.total, with_pr_no: g.pr, with_request_date: g.rd, by_state: g.by_state, by_source: gs },
+      optical_fiber: { total: h.total, linked_to_procurement: h.linked, not_linked: h.total - h.linked, by_state: h.by_state, by_source: hs },
       procurement: { total: p.reduce((a, r) => a + r.n, 0), by_scope_state: p.map((r) => ({ scope: r.scope, state: r.state, count: r.n })) },
       sites: { with_grid_power_scope: s[0]!.g, with_optical_fiber_scope: s[0]!.h },
     };

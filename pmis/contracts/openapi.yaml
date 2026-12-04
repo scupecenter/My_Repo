@@ -31523,6 +31523,7 @@ components:
             with_pr_no: { type: integer }
             with_request_date: { type: integer }
             by_state: { type: array, items: { $ref: '#/components/schemas/GridPowerOpticalFiberCountState' } }
+            by_source: { type: array, description: 'The source label of the row (a row without one reads as Internal) and whether the site has a current Procurement request of the scope. Labels only; the workflow does not read them.', items: { type: object, required: [source, has_procurement_request, count], properties: { source: { type: string }, has_procurement_request: { type: boolean }, count: { type: integer } } } }
         optical_fiber:
           type: object
           required: [total, linked_to_procurement, not_linked, by_state]
@@ -31531,6 +31532,7 @@ components:
             linked_to_procurement: { type: integer }
             not_linked: { type: integer }
             by_state: { type: array, items: { $ref: '#/components/schemas/GridPowerOpticalFiberCountState' } }
+            by_source: { type: array, description: 'The source label of the row (a row without one reads as Internal) and whether the site has a current Procurement request of the scope. Labels only; the workflow does not read them.', items: { type: object, required: [source, has_procurement_request, count], properties: { source: { type: string }, has_procurement_request: { type: boolean }, count: { type: integer } } } }
         procurement:
           type: object
           required: [total, by_scope_state]
