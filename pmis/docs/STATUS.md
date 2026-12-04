@@ -1,6 +1,6 @@
 # STATUS
 
-Generated from the master list on 2026-12-04 (14:55 EET export). One row per item: current status and the pull requests carrying it. 3496 items.
+Generated from the master list on 2026-12-04 (15:22 EET export). One row per item: current status and the pull requests carrying it. 3528 items.
 
 | Item | Status | PR |
 |---|---|---|
@@ -148,7 +148,7 @@ Generated from the master list on 2026-12-04 (14:55 EET export). One row per ite
 | DS-9 | In progress | #1139 open |
 | DS4-BATCH-20-29 | In progress |  |
 | E4-FU | In progress | #1993 open |
-| EMPTY-STATES | Missing | none |
+| EMPTY-STATES | In progress | #2848 open (draft), #2710, #1016 |
 | ENG-1 | In progress | #624 merged, #1627 open, #1661 open |
 | ENG-10 | In progress | #1552 open |
 | ENG-11 | In progress | #1532 open, #1533 open |
@@ -180,7 +180,7 @@ Generated from the master list on 2026-12-04 (14:55 EET export). One row per ite
 | ENG-PROPOSALS | In progress | none |
 | F5-23-DUP-CLAIM-GROUPS | In progress | none |
 | F5-88-CONTRACT-COLLISIONS | In progress | none |
-| F7-TESTS | In progress | none |
+| F7-TESTS | In progress | #2229 #2233 #2235 #2236 #2243 #2303 #2330 (open drafts) |
 | F8-1406-ALIGNMENT-CHECK | In progress | #2800 open |
 | F8-P1-1415 | In progress | #2803 open |
 | F8-P2-1416 | In progress | #2802 open |
@@ -568,6 +568,7 @@ Generated from the master list on 2026-12-04 (14:55 EET export). One row per ite
 | N-139 | In progress | none |
 | N-140 | In progress | #1949 open draft (A), #1981 open draft (B), #1986 open draft (C) |
 | NOTE-GH-TOKEN | In progress |  |
+| OV-10 | Missing | none |
 | OVR-1 | In progress | #1729 carrier; #1776 open pending containment |
 | OVR-2 | In progress | #1985 carrier; #1846 open pending containment |
 | P-01 | In progress | #821 open |
@@ -2372,6 +2373,36 @@ Generated from the master list on 2026-12-04 (14:55 EET export). One row per ite
 | PR-2845 | In progress | #2845 open (draft) |
 | PR-2846 | In progress | #2846 open (draft) |
 | PR-2847 | In progress | #2847 open (draft) |
+| PR-2848 | In progress | #2848 open (draft per relay) |
+| PR-2849 | In progress | #2849 open |
+| PR-2850 | In progress | #2850 open (draft) |
+| PR-2851 | In progress | #2851 open (draft) |
+| PR-2852 | In progress | #2852 open (draft) |
+| PR-2853 | In progress | #2853 open (draft) |
+| PR-2854 | In progress | #2854 open (draft) |
+| PR-2855 | In progress | #2855 open (draft) |
+| PR-2856 | In progress | #2856 open (draft) |
+| PR-2857 | In progress | #2857 open (draft) |
+| PR-2858 | In progress | #2858 open (draft) |
+| PR-2859 | In progress | #2859 open (draft) |
+| PR-2860 | In progress | #2860 open (draft) |
+| PR-2861 | In progress | #2861 open (draft) |
+| PR-2862 | In progress | #2862 open (draft) |
+| PR-2863 | In progress | #2863 open (draft) |
+| PR-2864 | In progress | #2864 open (draft) |
+| PR-2865 | In progress | #2865 open (draft) |
+| PR-2866 | In progress | #2866 open (draft) |
+| PR-2867 | In progress | #2867 open (draft) |
+| PR-2868 | In progress | #2868 open (draft) |
+| PR-2869 | In progress | #2869 open (draft) |
+| PR-2870 | In progress | #2870 open (draft) |
+| PR-2871 | In progress | #2871 open (draft) |
+| PR-2872 | In progress | #2872 open (draft) |
+| PR-2873 | In progress | #2873 open (draft) |
+| PR-2874 | In progress | #2874 open (draft) |
+| PR-2875 | In progress | #2875 open (draft) |
+| PR-2876 | In progress | #2876 open (draft) |
+| PR-2877 | In progress | #2877 open (draft) |
 | PR-353 | In progress |  |
 | PR-373 | In progress |  |
 | PR-392 | In progress |  |
@@ -2747,6 +2778,7 @@ Generated from the master list on 2026-12-04 (14:55 EET export). One row per ite
 | S-8 | In progress | #857 open |
 | S-9 | In progress | #858 open |
 | SC-1 | In progress | #1628 open, #1629 open, #1635 open |
+| SC-13 | Missing | none |
 | SC-2 | In progress | #1628 open, #1629 open, #1635 open |
 | SEC-2 | In progress | #2351 (commit 0c4400da5); #421 cite superseded |
 | SEC-2369-INSTALLER-MFA | In progress | #2369 |
@@ -2932,7 +2964,7 @@ Generated from the master list on 2026-12-04 (14:55 EET export). One row per ite
 | U-24 | In progress |  |
 | U-25 | In progress | #2036 open |
 | U-26 | In progress | #2033 open |
-| U-27 | In progress | #2289, #2294 open |
+| U-27 | In progress | #2289, #2294, #2849 open |
 | UI-1 | In progress |  |
 | UI-2 | In progress | #875 open |
 | USERS-GROUPS-STATES | In progress | #2625 open |
