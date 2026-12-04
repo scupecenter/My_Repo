@@ -31,8 +31,8 @@ export function NoResults({ onClear, testid = 'state-no-results' }: { onClear: (
 }
 
 /**
- * The locked-area state. N-045 (option B): "Request access" tells the System Admins through the existing notify-admins door (in-app notice and mail,
- * one request per cooldown, audited). It grants nothing: an admin adds View by hand in the profile editor (step-up, reason, audit).
+ * The locked-area state. N-045 (option B): "Request access" writes a request record (POST /access-requests) and tells the System Admins in-app, one open
+ * request per person and page. It grants nothing: an administrator decides in Profiles and the grant goes through the profile editor path.
  */
 export function NoPermission({ testid = 'state-no-permission' }: { testid?: string }) {
   const { t } = useTranslation();
@@ -40,7 +40,7 @@ export function NoPermission({ testid = 'state-no-permission' }: { testid?: stri
   const ask = () => {
     setSt('busy');
     const where = typeof window === 'undefined' ? '' : window.location.pathname.slice(0, 200);
-    api.post('/me/notify-admins', { body: { message: `Access request: I need to open ${where}` } })
+    api.post('/access-requests', { body: { area: where || '/' } })
       .then(() => setSt('sent'))
       .catch((e: unknown) => setSt(e instanceof ApiError && e.code === 'rate_limited' ? 'wait' : 'fail'));
   };

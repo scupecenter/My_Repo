@@ -11,7 +11,8 @@ import { tripoliToday } from '@/lib/today';
 import { Dashboard } from './Dashboard';
 
 // ECharts draws in the browser (the Playwright case checks it); here the chart is a placeholder with its text alternative.
-vi.mock('@/components/EChart', () => ({ EChart: ({ label, testid }: { label: string; testid?: string }) => <div role="img" aria-label={label} data-testid={testid} /> }));
+const chartClicks: Array<(p: { data?: unknown }) => void> = [];
+vi.mock('@/components/EChart', () => ({ EChart: ({ label, testid, onClick }: { label: string; testid?: string; onClick?: (p: { data?: unknown }) => void }) => { if (onClick && testid === 'dash-status-chart') chartClicks.push(onClick); return <div role="img" aria-label={label} data-testid={testid} />; } }));
 
 const Where = () => { const l = useLocation(); return <output data-testid="where">{l.pathname}{l.search}</output>; };
 const page = (route = '/dashboard', locale: 'en' | 'ar' = 'en') =>
@@ -203,10 +204,22 @@ describe('Dashboard', () => {
     expect(within(screen.getByTestId('dash-filter-view')).getByRole('option', { name: 'التشغيل والصيانة' })).toBeInTheDocument();
     expect(screen.getByTestId('dash-snapshot-kind-2026-10-31')).toHaveTextContent('نهاية الشهر');
     expect(screen.getByTestId('dash-kpi-rfi')).toHaveTextContent('جاهزية الموقع للتركيب');
-    expect(screen.getByTestId('dash-region-1')).toHaveTextContent('طرابلس');
+    expect(screen.getByTestId('dash-region-1')).toHaveTextContent('منطقة 1');
     expect(screen.getByTestId('dash-stream-DISMANTLE')).toHaveTextContent('الفك');
     expect(screen.getByTestId('dash-basis')).toHaveTextContent('مباشر');
   });
+  it('opens the matching sites when a part of the status chart is clicked (N-088)', async () => {
+    await signIn('pm');
+    const calls: Array<(p: { data?: unknown }) => void> = [];
+    chartClicks.length = 0;
+    page();
+    await screen.findByTestId('dash-status-chart');
+    expect(chartClicks.length).toBeGreaterThan(0);
+    chartClicks[0]({ data: { status: 'in_progress' } });
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('dashboard_status=in_progress'));
+    void calls;
+  });
+
   it('compares with last week: reads the same view for the earlier date and shows the change (N-066)', async () => {
     await signIn('pm');
     const base = buildDashboard(new URLSearchParams());
