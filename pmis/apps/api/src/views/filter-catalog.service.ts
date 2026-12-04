@@ -704,6 +704,18 @@ export class FilterCatalogService {
         out.push(field(`f:${c.code}`, c.label_en, c.label_ar ?? c.label_en, t, typed(Prisma.sql`(r.custom ->> ${c.code})`, t), undefined, G.custom));
       }
     }
+    // 1198 (LH-7): the stored roll-ups of this register as fields (number for count, sum and percent_done, text for min, max and latest). Offered only when the
+    // caller may read them (rollup_columns_for leaves a withheld one out); the queue is drained first so a filter is not behind a known change.
+    const ru = await this.db.tx.$queryRaw<{ j: { code: string; name_en: string; name_ar: string | null; type: string }[] | null }[]>(Prisma.sql`SELECT rollup_columns_for(${key}::text) AS j`);
+    const rollups = ru[0]?.j ?? [];
+    if (rollups.length) {
+      await this.db.tx.$queryRaw`SELECT rollup_refresh(NULL, 5000)`;
+      for (const c of rollups) {
+        const val = Prisma.sql`(rollup_value_of(${c.code}::text, r.entity_id) #>> '{}')`;
+        const num = c.type === 'number';
+        out.push(field(`rollup:${c.code}`, c.name_en, c.name_ar ?? c.name_en, num ? 'number' : 'text', num ? Prisma.sql`(${val})::numeric` : val, undefined, G.related));
+      }
+    }
     return { fields: out, wants };
   }
 

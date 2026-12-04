@@ -66,3 +66,36 @@ describe('stored roll-ups', () => {
     expect(g.rows[0].w).toBe(false);
   });
 });
+
+describe('roll-up list values (migration 1198)', () => {
+  it('offers the column and sorts by it, no value last', async () => {
+    const api = await loggedIn(app, await makeAdmin(db));
+    const links = (await api.call('get', '/settings/rollups')).body.links;
+    if (!links.length) return;
+    const k = links[0];
+    expect((await api.call('put', '/settings/rollups/test_ru_list', body(k))).status).toBe(200);
+    const defs = await api.call('get', '/registers');
+    const host = defs.body.items.find((d: { register_key: string }) => d.register_key === k.host_register);
+    expect(host.rollups.map((r: { code: string }) => r.code)).toContain('test_ru_list');
+    const asc = await api.call('get', `/registers/${k.host_register}/records?sort=rollup:test_ru_list&limit=50`);
+    expect(asc.status).toBe(200);
+    const vals = asc.body.items.map((r: { derived?: Record<string, { value?: unknown }> }) => r.derived?.test_ru_list?.value);
+    const nums = vals.filter((v: unknown) => v != null).map(Number);
+    expect(nums).toEqual([...nums].sort((a, b) => a - b));
+    expect(vals.slice(nums.length).every((v: unknown) => v == null)).toBe(true);
+    expect((await api.call('get', `/registers/${k.host_register}/records?sort=-rollup:test_ru_list&limit=50`)).status).toBe(200);
+  });
+
+  it('leaves a roll-up out for a person who may not read the source register', async () => {
+    const admin = await loggedIn(app, await makeAdmin(db));
+    const links = (await admin.call('get', '/settings/rollups')).body.links;
+    if (!links.length) return;
+    const k = links[0];
+    await admin.call('put', '/settings/rollups/test_ru_list', body(k));
+    const a = await actor(app, db, { grants: [['sites', 'view']] });
+    const defs = await a.api.call('get', '/registers');
+    const host = (defs.body.items ?? []).find((d: { register_key: string }) => d.register_key === k.host_register);
+    if (!host) return;
+    expect((host.rollups ?? []).map((r: { code: string }) => r.code)).not.toContain('test_ru_list');
+  });
+});
