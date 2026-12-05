@@ -511,7 +511,12 @@ BEGIN
     bsaved := 0;
     bskipped := '[]'::jsonb;
     FOR bsite, bents IN SELECT e.key, e.value FROM jsonb_each(bmap) e LOOP
-      FOR bms, bdate IN SELECT m.key, m.value FROM jsonb_each(bents) m LOOP
+      -- 4126: in stage order, so the milestone order rule never depends on the jsonb key order (ORDER BY sd.seq in a subquery)
+      FOR bms, bdate IN SELECT q.key, q.value FROM (
+        SELECT m.key, m.value FROM jsonb_each(bents) m
+        LEFT JOIN public.sites s ON s.id = bsite::uuid
+        LEFT JOIN public.stage_definitions sd ON sd.workflow_id = s.workflow_version_id AND sd.code = m.key
+        ORDER BY sd.seq NULLS LAST, m.key) q LOOP
         BEGIN
           PERFORM public.bl_entry_core(bvid, bsite::uuid, bms, (bdate #>> '{}')::date);
           bsaved := bsaved + 1;
@@ -537,3 +542,15 @@ BEGIN
   PERFORM public.log_system_write('info', 'master-import', 'legacy Master import: applied', jsonb_build_object('run_id', p_run, 'group_id', gid, 'mode', p_mode, 'batches', jsonb_array_length(batches), 'queued', queued), actor, NULL);
   RETURN v_outcome;
 END $function$;
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- 5. The redefined apply re-asserts its owner and grants (the 0155 convention): they hold whatever the history of the database.
+-- ---------------------------------------------------------------------------------------------------------------------
+DO $$
+DECLARE f text := 'mi_apply_run(uuid,integer,text,text,boolean,jsonb,jsonb,boolean)';
+BEGIN
+  EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+  EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+  EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f); END IF;
+END $$;
