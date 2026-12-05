@@ -1685,6 +1685,7 @@
     "section_registers_custom": "السجلات المخصصة",
     "section_registers_contractors": "قواعد المقاولين",
     "section_registers_derive": "القيم المشتقة بين السجلات",
+    "section_registers_ready": "إشعارات الجاهزية",
     "section_registers_gecol": "تنبيهات ترتيب GECOL",
     "section_registers_issue-map": "تصنيف المشكلة حسب المهمة",
     "section_registers_team-scope": "مطابقة الفريق والنطاق",
@@ -7109,6 +7110,18 @@
     "partial_credit_off": "الاحتساب الجزئي متوقف (الافتراضي).",
     "partial_credit_turn_on": "تفعيل",
     "partial_credit_turn_off": "إيقاف"
+  },
+  "readyNotify": {
+    "title": "إشعارات الجاهزية",
+    "note": "عند اعتماد سجل في السجل الأول يُبلَّغ من يدخلون البيانات في السجل التالي بأن العمل يمكن أن يبدأ. يمكن حصر القاعدة بالسجلات التي يساوي فيها حقل معيّن قيمة محددة. القواعد المطفأة مقترحات.",
+    "enabled": "مفعّلة",
+    "source": "عند اعتماد سجل من هذا السجل",
+    "target": "أبلغ مدخلي بيانات",
+    "when_field": "فقط عندما يكون الحقل",
+    "when_any": "أي سجل معتمد",
+    "when_equals": "يساوي",
+    "add": "إضافة قاعدة",
+    "remove": "إزالة"
   },
   "deriveRules": {
     "title": "القيم المشتقة بين السجلات",
