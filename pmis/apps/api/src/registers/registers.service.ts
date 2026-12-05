@@ -659,6 +659,32 @@ export class RegistersService {
         }
       }
     }
+    // RG-QI (D54, D33; migration 8055): the calculated Blocking of a Quality record and the calculated ITP Ready of its site, read only and never stored. ITP Ready is
+    // also given on a Readiness & Handover row, but only to a caller who has Quality view for the row's region (the check reads Quality records, so it is never answered from
+    // records the caller may not see).
+    const qiRows = rows.filter((r) => r.register_key === 'quality');
+    const qiBlocking = new Map<string, boolean>();
+    if (qiRows.length) {
+      const ids = qiRows.map((r) => r.id);
+      const bl = await this.db.tx.$queryRaw<{ id: string; blocking: boolean }[]>(Prisma.sql`
+        SELECT r.id::text AS id, public.quality_is_blocking(r.record_type, r.data, (SELECT sn.status::text FROM snags sn WHERE sn.register_entity_id = r.entity_id LIMIT 1)) AS blocking
+        FROM register_records r WHERE r.id = ANY(${ids}::uuid[])`);
+      for (const b of bl) qiBlocking.set(b.id, b.blocking === true);
+    }
+    const itpSites = new Map<string, boolean>();
+    {
+      const needSites = new Set<string>();
+      for (const r of rows) {
+        if (!r.site_id) continue;
+        if (r.register_key === 'quality') needSites.add(r.site_id);
+        else if (r.register_key === 'readiness_handover' && (await can('quality', 'view', r.region_id))) needSites.add(r.site_id);
+      }
+      if (needSites.size) {
+        const ready = await this.db.tx.$queryRaw<{ site_id: string; ready: boolean }[]>(Prisma.sql`
+          SELECT x::text AS site_id, public.quality_site_itp_ready(x) AS ready FROM unnest(${[...needSites]}::uuid[]) AS x`);
+        for (const x of ready) itpSites.set(x.site_id, x.ready === true);
+      }
+    }
     const out: Record<string, unknown>[] = [];
     for (const r of rows) {
       if (!defs.has(r.register_key)) defs.set(r.register_key, await this.definition(r.register_key));
@@ -705,6 +731,8 @@ export class RegistersService {
       const dot = dc ? evidenceDot(dc) : undefined;
       if (dot) dto.docs = dot;
       if (r.task_id && r.task_code) dto.task = { id: r.task_id, task_code: r.task_code };
+      if (r.register_key === 'quality' && qiBlocking.has(r.id)) dto.calc = { blocking: qiBlocking.get(r.id), itp_ready: r.site_id && itpSites.has(r.site_id) ? itpSites.get(r.site_id) : null };
+      else if (r.register_key === 'readiness_handover' && r.site_id && itpSites.has(r.site_id)) dto.calc = { itp_ready: itpSites.get(r.site_id) };
       if (r.register_key === 'quality' && r.record_type === 'snag') {
         const qs = qcSnags.get(r.entity_id);
         dto.qc_snag = qs ? { id: qs.id, state: QC_STATE[qs.status] ?? qs.status, scope: qs.scope, link: 'linked' }
