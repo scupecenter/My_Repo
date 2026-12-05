@@ -23293,6 +23293,14 @@ export interface components {
             card_keys?: boolean;
             still?: boolean;
         };
+        /** @description 0.15.1576: one daily digest of expiry, SLA and due date notices, off by default (Settings > Notifications > Digest). `manager` adds a regional digest for Team Leads. */
+        UiAlertsDigest: {
+            enabled?: boolean;
+            expiry?: boolean;
+            sla?: boolean;
+            due?: boolean;
+            manager?: boolean;
+        };
         /** @description 0.15.1444: ENG-8: which more kinds of dated lines the personal calendar feed carries (Settings > Interface). All off by default. Own rows only. */
         UiCalendarFeed: {
             dlp_end?: boolean;
@@ -23371,6 +23379,7 @@ export interface components {
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
             field_pwa: components["schemas"]["UiFieldPwa"];
+            alerts_digest?: components["schemas"]["UiAlertsDigest"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
@@ -23396,6 +23405,7 @@ export interface components {
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
+            alerts_digest?: components["schemas"]["UiAlertsDigest"];
             map?: components["schemas"]["UiMap"];
             finance_hub?: components["schemas"]["UiFinanceHub"];
             panel?: components["schemas"]["UiPanel"];

@@ -3951,6 +3951,8 @@
     "t_approval_reminder": "Approval reminder",
     "t_approval_escalated": "Approval escalated",
     "t_task_idle": "Task idle",
+    "t_alerts_digest": "Alerts digest",
+    "t_alerts_digest_manager": "Alerts digest (manager)",
     "t_test_notification": "Test notification",
     "t_level_has_no_holder": "Level has no holder",
     "p_escalation_notice": "Escalated: {{x}}",
@@ -5741,6 +5743,16 @@
     "ev_date_moved": "date moved",
     "shifted": "moved by a suspension",
     "no_events": "No gate change recorded yet."
+  },
+  "alertsDigest": {
+    "title": "Alerts digest",
+    "note": "One daily summary of the expiry, SLA and due date notices a person got in the last 24 hours. Off until you turn it on. Sent from the policy digest hour; nothing is sent when there is nothing to report.",
+    "enabled": "Send the alerts digest",
+    "enabled_hint": "Each person gets one in-app notice a day with the counts. It does not replace the single notices.",
+    "expiry": "Expiry notices",
+    "sla": "SLA notices",
+    "due": "Due date notices",
+    "manager": "Manager digest for Team Leads (overdue SLA and expiry in their region)"
   },
   "sla_admin": {
     "inline_reason": "Reason for the changes made in the table (3+ characters)",

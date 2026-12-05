@@ -11,6 +11,8 @@ const EXACT: Record<string, string> = {
   "Approval reminder": "t_approval_reminder",
   "Approval escalated": "t_approval_escalated",
   "Task idle": "t_task_idle",
+  "Alerts digest": "t_alerts_digest",
+  "Alerts digest (manager)": "t_alerts_digest_manager",
   "Test notification": "t_test_notification",
   "Level has no holder": "t_level_has_no_holder",
   "No holder for a task level": "t_no_holder_for_a_task_level",

@@ -2410,8 +2410,10 @@ export const settingsHandlers = [
           if (!['filter_header', 'card_csv'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
           else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
         }
-      } else if (name === 'row_quick') {
+      } else if (name === 'alerts_digest') {
         for (const k of Object.keys(o)) {
+          if (!['enabled', 'expiry', 'sla', 'due', 'manager'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+      } else if (name === 'row_quick') {
           if (!['hover_actions', 'add_key'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
           else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
         }
