@@ -3005,6 +3005,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sites/{site_id}/record-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Register records of a site and the declared links between them (Gantt dependency lines, read only)
+         * @description 0.15.1528 (item 28). The current, not voided records of the site that have a declared link (as listed by `record_related`, 0324) and the links between them. `date` is the approval date, else the creation date. A record shows only when the caller may view its register in its region; a link only when both ends show. At most 500 records are read. Changes nothing.
+         */
+        get: operations["listSiteRecordLinks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tasks/{task_id}": {
         parameters: {
             query?: never;
@@ -23340,6 +23362,8 @@ export interface components {
         UiSiteGantt: {
             tasks?: boolean;
             critical_path?: boolean;
+            /** @description 0.15.1528: item 28: the dependency lines between the register records of the site as an overlay on the site Gantt (off by default). */
+            record_lines?: boolean;
         };
         /** @description 0.15.340. Field mode (the installable app for site teams that keeps working without a connection). `enabled` is the switch (off by default); `cache_hours` how long the read cache of a signed-in user lives on the device; `max_queue` the most actions waiting to sync; `max_photo_mb` the largest photo the device queues; `sync_seconds` the retry interval. */
         UiFieldPwa: {
@@ -36843,6 +36867,54 @@ export interface operations {
                             from: string;
                             /** @description Task code of the task that waits for it. */
                             to: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listSiteRecordLinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The records and links. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        records: {
+                            /** Format: uuid */
+                            entity_id: string;
+                            register_key: string;
+                            title: string;
+                            state: string;
+                            /** Format: date */
+                            date: string;
+                        }[];
+                        edges: {
+                            /**
+                             * Format: uuid
+                             * @description Entity id of the record that is waited on.
+                             */
+                            from: string;
+                            /**
+                             * Format: uuid
+                             * @description Entity id of the record that waits (it holds the link field).
+                             */
+                            to: string;
+                            field: string;
                         }[];
                     };
                 };

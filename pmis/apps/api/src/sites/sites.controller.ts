@@ -87,6 +87,12 @@ export class SitesController {
     return this.sites.taskEdges(id);
   }
 
+  /** Migration 1528 (item 28): the records of the site and the declared links between them, for the dependency lines on the site Gantt. */
+  @Get(':id/record-links')
+  recordLinks(@Param('id') id: string) {
+    return this.sites.recordLinks(id);
+  }
+
   @Get(':id/tasks')
   tasks(@Auth() auth: AuthContext, @Param('id') id: string, @Query() query: Record<string, unknown>) {
     return this.sites.tasks(auth, id, query);

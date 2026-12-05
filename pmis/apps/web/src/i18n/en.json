@@ -9948,6 +9948,9 @@
     "slack": "slack {{count}} working days"
   },
   "gantt": {
+    "recs_title": "Register records (dependency lines)",
+    "recs_legend": "Each dot is a register record dated by its approval date (else its creation date). A line joins a record to the one it waits for, red when it is dated earlier.",
+    "recs_empty": "No linked register records on this site.",
     "title": "Timeline (read only)",
     "legend": "Hollow grey: baseline. Outlined: planned. Filled: actual. A thin line joins each stage to the one it waits for (red when it is dated earlier). The vertical line is today. Dates change only through the normal change flow.",
     "baseline": "Baseline",
@@ -10546,6 +10549,7 @@
     "sg_note": "Adds a Tasks layout to the timeline card of a site: one bar per task, a line from each predecessor to the task that waits for it, and the today line. Read only; dates change only through the normal change flow. Off by default.",
     "sg_tasks": "Show the Tasks layout in the site timeline",
     "sg_critical": "Show the Critical path switch (longest chain of dependent tasks and the slack of each task)",
+    "sg_record_lines": "Show the dependency lines between register records on the site timeline",
     "draft_found": "A draft of what you typed here was kept.",
     "draft_restore": "Restore",
     "draft_discard": "Discard",
