@@ -5,6 +5,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
 import { contentVersion, etagHeader } from '../common/etag';
 import { MeDto, MeService } from './me.service';
+import { RegistersService } from '../registers/registers.service';
 import { MySessionsService } from './my-sessions.service';
 import { NotifyAdminsService } from './notify-admins.service';
 import { EmailChangesService, PhoneChangesService, ProfileDto, ProfileService } from './profile.service';
@@ -17,6 +18,7 @@ export class MeController {
     private readonly profile: ProfileService,
     private readonly notify: NotifyAdminsService,
     private readonly mySessions: MySessionsService,
+    private readonly registers: RegistersService,
   ) {}
 
   @AllowIncomplete()
@@ -25,6 +27,12 @@ export class MeController {
     const body = await this.me.me(auth);
     res.setHeader('ETag', etagHeader(contentVersion(body)));
     return body;
+  }
+
+  /** FT-26 (0.15.4270): the caller's personal queue across all registers — the records counterpart of My Work (GET /me/tasks). */
+  @Get('records')
+  myRecords(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.registers.myRecords(auth, q);
   }
 
   /** 0143: a pending (or active) user asks the System Admins for an assignment. Reachable by a pending account (ADR 0002 item 5). */
