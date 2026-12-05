@@ -67,7 +67,7 @@ Code:
 - `apps/web/src/pages/settings/InterfaceSettings.tsx`
 - `contracts/openapi.yaml`
 - `db/sql/1447_parent_progress_setting.sql`
-- `db/sql/625_sub_tasks.sql`
+- `db/sql/0626_sub_tasks.sql`
 Tests:
 - `apps/api/test/sub-tasks.test.ts`
 - `apps/api/test/ui-features.test.ts`
