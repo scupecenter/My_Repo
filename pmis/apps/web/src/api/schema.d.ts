@@ -284,6 +284,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/document-search-index/ocr-enabled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch OCR of scanned documents on or off (System Admin)
+         * @description 0.15.892 (migration 0892, `admin_save_document_ocr`): when on, the background indexing pass reads clean-scan image files whose text row is unsupported or empty, and clean-scan PDF files without a text layer (their pages rendered, the first 20), with OCR (English and Arabic). Off by default. A reason and If-Match (the `ocr_version` of `GET /admin/document-search-index`); audited `document_ocr_update`.
+         */
+        put: operations["setDocumentSearchOcrEnabled"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/login": {
         parameters: {
             query?: never;
@@ -1427,6 +1447,27 @@ export interface paths {
          * @description 0.15.82. The caller's open tasks that need action (do now and late) as all-day events on the SLA due date, or the planned date. Session required; the rights and region scope of `GET /me/tasks` apply. Tasks with no date are left out.
          */
         get: operations["myTasksIcs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/menu-counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The two menu numbers (approvals and my work) in one light call
+         * @description N-002, N-024. Returns `approvals` and `my_work`: the `counts.total` that `GET /approvals` (tab all) and `GET /me/tasks` (bucket do_now) answer, with the same scope and rights; a number the
+         *     caller may not read is null. No row is returned. The menu asks it once a minute and not while the tab is hidden.
+         */
+        get: operations["getMenuCounts"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3930,9 +3971,9 @@ export interface paths {
          * Publish a draft (structural change); new sites use it
          * @description Runs the ADR 0010 §2 validation. Returns 422 `workflow_invalid` with the list of problems.
          *     Answers 409 `freeze_active` during the structural freeze (`GET /settings/structural-freeze`, B9).
-         *     During the parallel run, a change that affects Master export columns needs `confirm_master_impact` equal to the
+         *     While the freeze window is active, a change that affects Master export columns needs `confirm_master_impact` equal to the
          *     phrase in `master_impact.confirmation_phrase` of the validation result.
-         *     Required typed confirmation (0.2.5, per CLAUDE.md), `confirm_text` must equal `v<version>` (for example `v4`), else 422 `confirmation_mismatch`.
+         *     Required typed confirmation (0.2.5, per owner-answers-2026-11-04.md), `confirm_text` must equal `v<version>` (for example `v4`), else 422 `confirmation_mismatch`.
          */
         post: operations["publishWorkflowVersion"];
         delete?: never;
@@ -3987,7 +4028,7 @@ export interface paths {
         /**
          * Add a task inside a milestone of a draft (or of a published version, decision B8)
          * @description Decision 4 of 2026-11-12 (migration 0090). Needs a System Admin or a delegate of `task_definitions.create` for all regions (403 otherwise), a reason and a step-up (401).
-         *     The code is never reused in the version (409 `duplicate`). On a published version a task that counts toward its milestone needs `confirm_master_impact` during the parallel run
+         *     The code is never reused in the version (409 `duplicate`). On a published version a task that counts toward its milestone needs `confirm_master_impact` while the freeze window is active
          *     (422 `master_impact_unconfirmed`) and answers the warning `counting_task_may_move_milestone`. Field errors (422 `validation_failed`, `errors[].path` `/code`, `/name_en`, `/stage_code`,
          *     `/predecessors`, `/after_task_code`). The new task also gets its SLA rule, documents and matrix cells like any other (configured in their own screens).
          */
@@ -5052,7 +5093,7 @@ export interface paths {
          * Start a full, partial or current-view export in the Site Master layout (job; needs the `export` grant)
          * @description All sheets and the 187 columns of `GSDN_Site_Master.xlsx`, plus custom fields that carry a Master export column.
          *     Content is limited to the caller's regions and modules (B3); a System Admin gets everything. The same export feeds
-         *     the parallel-run comparison. Starting the export is audited.
+         *     the comparison. Starting the export is audited.
          *
          *     **Full, partial or current view (0.2.3).** No `parts` (or an empty array) exports the whole project. `parts` picks parts
          *     from `GET /exports/parts`. `view` exports exactly what a list screen shows (its filters, columns and sort). `parts` and
@@ -7599,7 +7640,7 @@ export interface paths {
         /** Structural-change freeze (B9) */
         get: operations["getStructuralFreeze"];
         /**
-         * Set the freeze window (pilot start to end of the parallel-run month)
+         * Set the freeze window (start and end of the window)
          * @description While active, publishing, replacing the structure of a draft, removing a milestone or gate, moving a task to another milestone and choosing the closing task answer 409 `freeze_active`. Light changes and new tasks inside an existing milestone stay allowed. Setting a window after a lift locks again (0.15.16).
          */
         put: operations["setStructuralFreeze"];
@@ -7621,7 +7662,7 @@ export interface paths {
         put?: never;
         /**
          * Lift the freeze (System Admin only)
-         * @description Needs a written reason and step-up. The lift is audited. Required typed confirmation (0.2.5, per CLAUDE.md), `confirm_text` must equal `structural-freeze`, else 422 `confirmation_mismatch`.
+         * @description Needs a written reason and step-up. The lift is audited. Required typed confirmation (0.2.5, per owner-answers-2026-11-04.md), `confirm_text` must equal `structural-freeze`, else 422 `confirmation_mismatch`.
          */
         post: operations["liftStructuralFreeze"];
         delete?: never;
@@ -10637,6 +10678,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/weather": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The weather overlay setting (0.15.2770)
+         * @description 0.15.2770 (N-136). The setting `weather.config`: `enabled` (false until an admin turns it on), `provider` (`open_meteo` or `met_no`, both free), forecast `days` 1 to 7, `refresh_minutes` 60 to 1440, and the alert
+         *     thresholds `rain_mm`, `wind_kmh`, `heat_c`. `version` is 0 until the first save and moves on every save (the ETag). Reads need `admin.settings` view.
+         */
+        get: operations["getWeatherConfig"];
+        /**
+         * Save the weather overlay setting (reason, If-Match, audited)
+         * @description 0.15.2770. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field errors (422 `validation_failed`, code `invalid`): provider, days, refresh_minutes, rain_mm, wind_kmh, heat_c.
+         *     One audit row `weather_config_update` with before and after values and the reason. Turning it on starts the refresh job within about ten minutes; turning it off hides the overlay and stops the calls.
+         */
+        put: operations["setWeatherConfig"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/weather/forecast": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The cached forecast per site (0.15.2770)
+         * @description 0.15.2770 (N-136). Days per site from the cache the refresh job fills. Any signed-in person; only sites the caller can see (their regions) are returned. While the overlay is off the answer has `enabled: false` and no sites.
+         *     A site with no row yet (not fetched, no coordinates, completed or cancelled) is simply absent. `site_ids` is an optional comma list (at most 500); absent means every active site the caller can see.
+         *     The free sources ask for credit: show `provider` ("Weather data by Open-Meteo.com (CC BY 4.0)" or "Weather data from MET Norway") where the forecast is shown.
+         */
+        get: operations["getWeatherForecast"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/warranty-dlp/default-months": {
         parameters: {
             query?: never;
@@ -12011,7 +12100,7 @@ export interface paths {
         };
         /**
          * Document Library definitions
-         * @description Data, never code (CLAUDE.md "Document Library").
+         * @description Data, never code (owner-answers-2026-11-04.md "Document Library").
          */
         get: operations["listDocumentTypes"];
         put?: never;
@@ -13316,6 +13405,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/warehouse/items/{item_id}/suppliers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Suppliers of an item, the preferred one first (contract 0.15.1541) */
+        get: operations["listWarehouseItemSuppliers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/items/{item_id}/suppliers/{party_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** List, prefer or remove one supplier of an item (System Admin or a delegate of warehouse.items.edit for all regions) */
+        put: operations["putWarehouseItemSupplier"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/warehouse/rma": {
         parameters: {
             query?: never;
@@ -13788,6 +13911,24 @@ export interface paths {
         head?: never;
         /** Edit or deactivate (never deleted) */
         patch: operations["updateWarehouseItem"];
+        trace?: never;
+    };
+    "/warehouse/pac-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where the CW PAC form takes its quantities (RG-ASB, migration 2912) */
+        get: operations["getWarehousePacSettings"];
+        /** Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions) */
+        put: operations["putWarehousePacSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/warehouse/stock": {
@@ -14671,6 +14812,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/team-calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open planned tasks with the person each is pinned to (N-087, read only)
+         * @description N-087, no migration. Needs `view` on `sites` and on `reports`; only the caller's regions (same rule as `/reports/workload`). Open tasks (open, entry, in_review, in_approval) with a planned date, at most 1000 rows, oldest date first. `holder` is the person the task is pinned to (the claimant), or null when nobody claimed it: an unclaimed task is not spread over everyone who could take it. `late` = the SLA is past its maximum. Optional `from` and `to` (YYYY-MM-DD, 422 otherwise) and `region_id`.
+         */
+        get: operations["getTeamCalendar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports/site-compare": {
         parameters: {
             query?: never;
@@ -15240,7 +15401,7 @@ export interface paths {
          *     has an approved baseline date before today; `late` is either of them.
          *     **Coordinates.** `has_coordinates` is true when latitude is between 18 and 34.5 and longitude between 8 and 26 (as OV-12); `counts.without_coordinates` counts the
          *     other active, not cancelled sites (`GET /sites?coordinates=missing` lists them).
-         *     The list is not paged: 1000 sites answer in well under 2 s (CLAUDE.md). The filters of the map (status, region, sub-region, site owner, scenario, stream, milestone,
+         *     The list is not paged: 1000 sites answer in well under 2 s (owner-answers-2026-11-04.md). The filters of the map (status, region, sub-region, site owner, scenario, stream, milestone,
          *     cluster, late only, search) are applied in the browser.
          */
         get: operations["getDashboardSiteMap"];
@@ -17143,17 +17304,24 @@ export interface components {
             }[];
         };
         IssueStoppedRow: {
+            /** Format: uuid */
+            site_id?: string;
             site_code: string;
             /** Format: uuid */
-            task_id?: string;
-            task_code: string;
-            task_name_en?: string;
+            task_id?: string | null;
+            /** @description null on a row that is only an uplink row (0.15.4153). */
+            task_code: string | null;
+            task_name_en?: string | null;
             task_name_ar?: string | null;
-            stage_code: string;
-            stage_name?: string;
+            stage_code: string | null;
+            stage_name?: string | null;
             state: string;
             /** @enum {string} */
-            why: "late" | "rejected" | "suspended";
+            why: "late" | "rejected" | "suspended" | "uplink_not_ready";
+            /** @description 0.15.4153. True when the uplink site of this site is not On-Air. */
+            uplink_not_ready?: boolean;
+            uplink_site_code?: string | null;
+            uplink_site_name?: string | null;
             working_days_elapsed?: number | null;
             category: string;
             blocker_reason?: string | null;
@@ -17165,6 +17333,7 @@ export interface components {
             counts: {
                 total: number;
                 not_classified: number;
+                uplink_not_ready?: number;
             };
         };
         IssueTaskMapItem: {
@@ -17779,6 +17948,22 @@ export interface components {
             pending: number;
             /** Format: date-time */
             last_extracted_at: string | null;
+            /** @description 0.15.892: the OCR switch `documents.ocr_enabled` (default off). */
+            ocr_enabled: boolean;
+            /** @description 0.15.892: the version of the OCR switch, sent as If-Match to `PUT /admin/document-search-index/ocr-enabled`. */
+            ocr_version: number;
+            /** @description 0.15.892: files whose text came from OCR. */
+            ocr_done: number;
+            /** @description 0.15.892: clean-scan image files and text-less scanned PDF files still to OCR (switch on or off). */
+            ocr_pending: number;
+        };
+        DocumentSearchOcrSettings: {
+            enabled: boolean;
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            /** Format: uuid */
+            updated_by: string | null;
         };
         SearchGroup: {
             type: components["schemas"]["SearchType"];
@@ -17909,6 +18094,11 @@ export interface components {
             followed_changed: number;
             /** @description The window of followed_changed (ui.features section my_day; 1 to 30). */
             change_days: number;
+        };
+        /** @description 0.15.1068: 0.15.1068: hover quick actions on a list row and key C for a new row (Settings > Screens > Interface). */
+        UiRowQuick: {
+            hover_actions?: boolean;
+            add_key?: boolean;
         };
         /** @description 0.15.1461: item 14: dates a form can work out from other dates, and template tokens (Settings > Interface). Off by default; the person can always override. */
         UiDerivedDates: {
@@ -18887,7 +19077,7 @@ export interface components {
             revoked_by?: components["schemas"]["UserRef"];
         };
         /**
-         * @description Delegation goes to anyone (CLAUDE.md "Delegation covers anything, to anyone"). Every active member of a role or group holds the delegated rights while they are members; each action is logged "X on behalf of System Admin". Joining the target cannot be used to grant oneself the rights; adding oneself to a target group, or assigning oneself a target role, is refused with `self_beneficiary` unless done by a System Admin acting without delegation.
+         * @description Delegation goes to anyone (owner-answers-2026-11-04.md "Delegation covers anything, to anyone"). Every active member of a role or group holds the delegated rights while they are members; each action is logged "X on behalf of System Admin". Joining the target cannot be used to grant oneself the rights; adding oneself to a target group, or assigning oneself a target role, is refused with `self_beneficiary` unless done by a System Admin acting without delegation.
          * @enum {string}
          */
         DelegationTargetKind: "user" | "role" | "group";
@@ -19324,7 +19514,7 @@ export interface components {
             last_activity_at?: string | null;
             /** @description 0.15.30 (F2). The "stale" badge: `idle_working_days` is at least `stale_after_wd`. */
             stale?: boolean;
-            /** @description 0.15.30 (F2). The idle limit in force: the setting `stale_idle_days` of the dashboard settings (default 2, CLAUDE.md B12b). */
+            /** @description 0.15.30 (F2). The idle limit in force: the setting `stale_idle_days` of the dashboard settings (default 2, owner-answers-2026-11-04.md B12b). */
             stale_after_wd?: number;
             /** @description Why the task is locked (empty when it is not), so "Why locked?" needs no extra call. */
             lock_reasons?: components["schemas"]["LockReason"][];
@@ -20332,7 +20522,7 @@ export interface components {
             pending_confirmation?: boolean;
         };
         /**
-         * @description 0.12.0. Where the clock ends when it is not the actual date of the task: the GECOL installation finish (C-2) and the HLC installation date (C-4) keep the Master end events during the parallel run (Q54); `hlc.in_service_date` is the C-4 end after the parallel run (Q136); `task.layout_submitted_date` is the Layout Submitted Date of B6 (Q13), never filled from another date.
+         * @description 0.12.0. Where the clock ends when it is not the actual date of the task: the GECOL installation finish (C-2) and the HLC installation date (C-4) keep the Master end events (Q54); `hlc.in_service_date` is the C-4 end after the switch (Q136); `task.layout_submitted_date` is the Layout Submitted Date of B6 (Q13), never filled from another date.
          * @enum {string}
          */
         SlaEndEvent: "gecol.installation_finish" | "hlc.installation_date" | "hlc.in_service_date" | "task.layout_submitted_date";
@@ -21363,7 +21553,7 @@ export interface components {
             template_id: string;
             template_version: number;
             /**
-             * @description `master_template`: a part of a TPL-MASTER file (the parallel-run import path).
+             * @description `master_template`: a part of a TPL-MASTER file (the Master import path).
              * @enum {string}
              */
             source?: "template" | "master_import" | "legacy_master" | "master_template";
@@ -21505,7 +21695,7 @@ export interface components {
              * @description The site the Site ID of the row resolved to (null for an error row whose site is unknown). With `task_id` it opens the task: /sites/{site_id}?task={task_id}.
              */
             site_id?: string | null;
-            /** @description Where the row came from in the file, `Sheet!row` (the comparison report of the parallel run). */
+            /** @description Where the row came from in the file, `Sheet!row` (the comparison report). */
             source_ref?: string | null;
             /** @description Never blocking: `sla_negative`, `sla_late`, `date_order`, `calculated_column`, `held_predecessor`, `held_open_submission`, `held_gate_locked` (0.12.8). */
             warnings?: {
@@ -21947,6 +22137,11 @@ export interface components {
             status: "mapped" | "ambiguous" | "unmapped";
             is_active: boolean;
             note?: string | null;
+            /**
+             * @description 0.15.1630. learned: made by accepting the name in the review queue (DI-4).
+             * @enum {string}
+             */
+            source?: "manual" | "learned";
             /** Format: date-time */
             updated_at?: string;
         };
@@ -22657,6 +22852,8 @@ export interface components {
             zebra: boolean;
             /** @description 0.15.561 (0652). The count and status distribution bar on the header of each group of a grouped table (My Work). Optional in a PUT (an older client that does not send it keeps working); the GET always returns it (default true). */
             groupbar?: boolean;
+            /** @description 0.15.852 (0852). The most rows one select-all may take on a register table. Optional in a PUT (an older client keeps working); the GET always returns it (default 2000). */
+            select_all_max?: number;
             /** @description 0.15.832 (0832). Range copy, paste and fill-down on the Site Master grid. Optional in a PUT (an older client that does not send it keeps working); the GET always returns it (default true). */
             rangeedit?: boolean;
         };
@@ -22970,6 +23167,15 @@ export interface components {
             center_lat: number;
             center_lon: number;
             default_zoom: number;
+            /**
+             * @description off: no note. manual: the office-written note (weather_note_en/ar), nothing leaves the server. forecast: the field screen shows the days of its site from the server forecast cache of the weather overlay (GET /weather/forecast, setting weather.config); the browser never contacts a weather host.
+             * @enum {string}
+             */
+            weather_mode: "off" | "manual" | "forecast";
+            /** @description The manual weather and access note in English (mode manual). */
+            weather_note_en: string;
+            /** @description The manual weather and access note in Arabic (mode manual). */
+            weather_note_ar: string;
             /** @description 0.15.863. The map link of the route planner: empty (the built-in default) or an https address with {points}. Optional in a stored section. */
             route_link_url?: string;
         };
@@ -22989,6 +23195,7 @@ export interface components {
             new_badge: components["schemas"]["UiNewBadge"];
             inbox: components["schemas"]["UiInbox"];
             data_hub: components["schemas"]["UiDataHub"];
+            row_quick: components["schemas"]["UiRowQuick"];
             dash_number_format: components["schemas"]["UiDashNumberFormat"];
             dash_empty_state?: components["schemas"]["UiDashEmptyState"];
             dash_default_filter?: components["schemas"]["UiDashDefaultFilter"];
@@ -23014,6 +23221,7 @@ export interface components {
             new_badge?: components["schemas"]["UiNewBadge"];
             inbox?: components["schemas"]["UiInbox"];
             data_hub?: components["schemas"]["UiDataHub"];
+            row_quick?: components["schemas"]["UiRowQuick"];
             dash_number_format?: components["schemas"]["UiDashNumberFormat"];
             dash_empty_state?: components["schemas"]["UiDashEmptyState"];
             dash_default_filter?: components["schemas"]["UiDashDefaultFilter"];
@@ -23787,12 +23995,12 @@ export interface components {
             active: boolean;
             /**
              * Format: date
-             * @description Pilot start.
+             * @description Start of the window.
              */
             starts_on?: string | null;
             /**
              * Format: date
-             * @description End of the parallel-run month.
+             * @description End of the window.
              */
             ends_on?: string | null;
             lifted?: boolean;
@@ -26729,9 +26937,9 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "webhook" | "email";
+            kind: "webhook" | "email" | "chat";
             label: string;
-            /** @description The https URL or the email address. */
+            /** @description The https URL or the email address. For a `chat` destination (0.15.2785) the host with a masked path; the URL itself is stored encrypted and cannot be read back. */
             target: string;
             has_secret: boolean;
             events: string[];
@@ -26747,10 +26955,10 @@ export interface components {
         };
         OutboundDestinationInput: {
             /** @enum {string} */
-            kind: "webhook" | "email";
+            kind: "webhook" | "email" | "chat";
             label: string;
             target: string;
-            /** @description Webhook only. Write-only. */
+            /** @description Webhook only. Write-only. Not used by `chat`: its `target` is the Slack or Teams incoming-webhook URL (host hooks.slack.com, *.webhook.office.com, *.logic.azure.com or *.environment.api.powerplatform.com); on an edit, the masked value returned by the list keeps the saved URL. */
             secret?: string;
             events: string[];
             /** @description 0.15.860. Existing register keys; empty or absent means every register. */
@@ -26955,6 +27163,56 @@ export interface components {
             default_green: number;
             /** @description The suggested amber (not stored). */
             default_amber: number;
+        };
+        WeatherConfigInput: {
+            enabled: boolean;
+            /** @enum {string} */
+            provider: "open_meteo" | "met_no";
+            days: number;
+            refresh_minutes: number;
+            rain_mm: number;
+            wind_kmh: number;
+            heat_c: number;
+        };
+        /** @description 0.15.2770. The setting weather.config (off by default). */
+        WeatherConfig: components["schemas"]["WeatherConfigInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        WeatherDay: {
+            /** Format: date */
+            date: string;
+            /** @enum {string} */
+            cond: "clear" | "partly" | "cloudy" | "fog" | "rain" | "storm" | "snow" | "dust";
+            tmax: number | null;
+            tmin: number | null;
+            rain_mm: number | null;
+            /** @description Percent. Null for MET Norway. */
+            rain_prob: number | null;
+            wind_kmh: number | null;
+            gust_kmh: number | null;
+        };
+        WeatherForecast: {
+            enabled: boolean;
+            /** @enum {string} */
+            provider: "open_meteo" | "met_no";
+            days: number;
+            thresholds: {
+                rain_mm: number;
+                wind_kmh: number;
+                heat_c: number;
+            };
+            sites: {
+                /** Format: uuid */
+                site_id: string;
+                /** @enum {string} */
+                provider: "open_meteo" | "met_no";
+                /** Format: date-time */
+                fetched_at: string;
+                days: components["schemas"]["WeatherDay"][];
+            }[];
         };
         WarrantyDefaultMonthsInput: {
             rows: {
@@ -27736,6 +27994,14 @@ export interface components {
             pending_lines?: number;
             /** @description Only on GET /warehouse/dispatch-status/{site_id}. */
             lines?: components["schemas"]["SiteDispatchLine"][];
+        };
+        /** @description 0.15.1541. A supplier of a warehouse item. */
+        WarehouseItemSupplier: {
+            /** Format: uuid */
+            supplier_party_id: string;
+            supplier: string;
+            is_preferred: boolean;
+            is_active: boolean;
         };
         /** @description 0.15.342. The reorder limit of an item and the available stock against it. */
         ReorderLimit: {
@@ -29233,6 +29499,7 @@ export interface components {
                 wrap?: boolean;
                 zebra?: boolean;
                 groupbar?: boolean;
+                select_all_max?: number;
                 rangeedit?: boolean;
             };
             /** @description 0.15.590: the conditional formatting rules of the view (display only: a condition on one column and a colour for the cell or the row). A rule on a column the reader may not see is removed from what that reader gets and counted in `stripped_columns`. */
@@ -31993,6 +32260,43 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    setDocumentSearchOcrEnabled: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentSearchOcrSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     authLogin: {
         parameters: {
             query?: {
@@ -33593,6 +33897,30 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getMenuCounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        approvals: number | null;
+                        my_work: number | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     listMyTasks: {
@@ -50058,6 +50386,86 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getWeatherConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeatherConfig"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setWeatherConfig: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["WeatherConfigInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeatherConfig"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getWeatherForecast: {
+        parameters: {
+            query?: {
+                /** @description Comma list of site ids. */
+                site_ids?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The forecast. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeatherForecast"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
     lookupWarrantyDefaultMonths: {
         parameters: {
             query: {
@@ -54851,6 +55259,69 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    listWarehouseItemSuppliers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The suppliers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["WarehouseItemSupplier"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    putWarehouseItemSupplier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+                party_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & {
+                    /** @enum {string} */
+                    state: "listed" | "preferred" | "removed";
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listWarehouseRma: {
         parameters: {
             query?: {
@@ -56026,6 +56497,76 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getWarehousePacSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The source, as_built (default) or net, with its version (seconds of the last change, 0 when never changed). */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        qty_source: "as_built" | "net";
+                        version: number;
+                        /** Format: date-time */
+                        updated_at?: string | null;
+                        /** Format: uuid */
+                        updated_by?: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putWarehousePacSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & {
+                    qty_source: "as_built" | "net";
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        qty_source: "as_built" | "net";
+                        version: number;
+                        /** Format: date-time */
+                        updated_at?: string | null;
+                        /** Format: uuid */
+                        updated_by?: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listStockLevels: {
@@ -57640,6 +58181,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StageTimesReport"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getTeamCalendar: {
+        parameters: {
+            query?: {
+                region_id?: number;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Planned open tasks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            task_id: string;
+                            /** Format: uuid */
+                            site_id: string;
+                            site_code: string;
+                            name_en: string;
+                            /** Format: date */
+                            date: string;
+                            late: boolean;
+                            holder: components["schemas"]["UserRef"] | null;
+                        }[];
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
