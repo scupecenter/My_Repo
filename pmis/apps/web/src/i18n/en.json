@@ -3951,6 +3951,7 @@
     "t_approval_reminder": "Approval reminder",
     "t_approval_escalated": "Approval escalated",
     "t_task_idle": "Task idle",
+    "t_a_linked_record_was_voided_or_cancelled": "A linked record was voided or cancelled",
     "t_test_notification": "Test notification",
     "t_level_has_no_holder": "Level has no holder",
     "p_escalation_notice": "Escalated: {{x}}",
