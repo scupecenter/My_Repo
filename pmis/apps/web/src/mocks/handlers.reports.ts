@@ -2,7 +2,7 @@
 // shape the real API gives over a small fixed sample (the grouping, totals and chart are computed the same way the server does).
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
-import type { ReportSchedule, ReportScheduleInput, ReportDeliveries, ReportLibrary, ReportRun, ReportSendInput } from '@/api/reports';
+import type { ReportsSettings, ReportSchedule, ReportScheduleInput, ReportDeliveries, ReportLibrary, ReportRun, ReportSendInput } from '@/api/reports';
 import { guard, problem } from './handlers';
 
 const B = API_BASE;
@@ -18,6 +18,9 @@ const GROUPS: ReportLibrary['groups'] = [
 ];
 const DELIVERIES: ReportDeliveries['items'] = [];
 let SCHEDULES: ReportSchedule[] = [];
+const CFG = { logo: false, header_en: '', header_ar: '', formats: {} as Record<string, ('csv' | 'pdf' | 'email')[]>, row_limit: 5000, hidden: [] as string[], retention_days: 365, version: 1, updated_at: null as string | null };
+const cfgBody = (): ReportsSettings => ({ ...CFG, roles: [{ code: 'PM', name_en: 'Project Manager', name_ar: 'مدير المشروع' }, { code: 'CW', name_en: 'Civil Works', name_ar: 'الأعمال المدنية' }],
+  reports: ITEMS.map((i) => ({ key: i.key, title_en: i.title_en, title_ar: i.title_ar })), allowed_formats: ['csv', 'pdf', 'email'], updated_by: null, can_edit: true });
 const SAMPLE = [['entry', 'T-101', 1], ['approved', 'T-102', 1], ['approved', 'T-103', 2], ['in_review', 'T-104', 2]] as const;
 
 export const reportsHandlers = [
@@ -88,5 +91,15 @@ export const reportsHandlers = [
     if (!SCHEDULES.some((x) => x.id === params.id)) return problem(404, 'not_found', 'Not found');
     SCHEDULES = SCHEDULES.filter((x) => x.id !== params.id);
     return new HttpResponse(null, { status: 204 });
+  }),
+  http.get(`${B}/settings/reports`, () => { const g = guard(); if (g) return g; return HttpResponse.json(cfgBody(), { headers: { ETag: `"${CFG.version}"` } }); }),
+  http.put(`${B}/settings/reports`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (request.headers.get('If-Match') !== `"${CFG.version}"`) return problem(412, 'precondition_failed', 'Stale');
+    const b = (await request.json().catch(() => ({}))) as { reason?: string; row_limit?: number; retention_days?: number } & Partial<typeof CFG>;
+    if (!b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required' }] });
+    if (!Number.isInteger(b.row_limit) || (b.row_limit as number) < 100 || (b.row_limit as number) > 5000) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/row_limit', code: 'out_of_range' }] });
+    Object.assign(CFG, { logo: !!b.logo, header_en: b.header_en ?? '', header_ar: b.header_ar ?? '', formats: b.formats ?? {}, row_limit: b.row_limit, hidden: b.hidden ?? [], retention_days: b.retention_days ?? 365, version: CFG.version + 1, updated_at: new Date().toISOString() });
+    return HttpResponse.json(cfgBody(), { headers: { ETag: `"${CFG.version}"` } });
   }),
 ];
