@@ -2099,7 +2099,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Module keys of current assignments that name no module (read only) */
+        /**
+         * Module keys of current assignments that name no module (read only)
+         * @description Gap 33. Lists each module key held by a current assignment that is neither a built-in module nor a custom register (matched on the part before the first dot, like the database), with the number
+         *     of assignments and people holding it. Such a key grants nothing. Needs `admin.users` view. Nothing is changed. Writes refuse the same keys with 422 `unknown_module` (bulk-assign, bulk-update, copy).
+         */
         get: operations["listUnknownAssignmentModules"];
         put?: never;
         post?: never;
@@ -5372,7 +5376,7 @@ export interface paths {
         /**
          * Derived "stopped at" issue rows (computed, never stored)
          * @description 0.15.87. One row per stopped site: the site is not finished (not completed or cancelled, On-Air milestone MS6 not approved) and has an open task that is late
-         *     (SLA colour red) or blocked (rejected or suspended). The row shows the LATEST such task in workflow order. `category` and `blocker_reason` come from the map
+         *     (SLA colour red) or blocked (rejected or suspended). The row shows the LATEST such task in workflow order. 0.15.4153: a site whose uplink site (a site code of the file) is not On-Air is stopped by that cause too, category `Telecom`, reason `Uplink Site Not Ready`, `why` `uplink_not_ready`; still one row per site (a site that also has a late or blocked task keeps that row and gets `uplink_not_ready` true). `category` and `blocker_reason` come from the map
          *     `/settings/issue-task-map`; a task without a map row shows `Other` and `not_classified` true. Read only; the caller's regions of `issues` apply.
          */
         get: operations["listIssueStoppedRows"];
@@ -9299,30 +9303,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/schedules/late-after": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * How long a job may go without a good run, and which jobs are late (0.15.2778)
-         * @description 0.15.2778. The setting `jobs.late_after`; `status` has one row per job (ok, late, never, switched_off). Reads need `admin.settings` view.
-         */
-        get: operations["getJobLateAfter"];
-        /**
-         * Save the lateness limits (reason, If-Match, audited)
-         * @description 0.15.2778. All five limits are sent, each 1 to 168 hours. One audit row `job_late_after_update`.
-         */
-        put: operations["setJobLateAfter"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/settings/schedules/run-now": {
         parameters: {
             query?: never;
@@ -9338,6 +9318,33 @@ export interface paths {
          *     Logs > Job runs like any other. `code` is one of `daily`, `notification_policy`, `storage_purge`, `malware_rescan`, `integrity`. A job already running is not started twice.
          */
         post: operations["runScheduleNow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/schedules/late-after": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How long a job may go without a good run, and which jobs are late (0.15.2778)
+         * @description 0.15.2778. The setting `jobs.late_after`: `daily`, `notification_policy`, `storage_purge`, `malware_rescan` and `integrity`, each a whole number of hours 1 to 168 (defaults 26, 3, 26, 26, 26, repeated in `defaults`).
+         *     `status` has one row per job: `state` is `late` when the last run with outcome ok finished more than the limit ago, `never` when there is no good run yet, `switched_off` when the job is off in the job registry,
+         *     otherwise `ok`. The check only reports. `version` is 0 until the first save (the ETag). Reads need `admin.settings` view.
+         */
+        get: operations["getJobLateAfter"];
+        /**
+         * Save the lateness limits (reason, If-Match, audited)
+         * @description 0.15.2778. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). All five limits are sent. Field errors (422 `validation_failed`, code `invalid` or `unknown_key`)
+         *     name the path. One audit row `job_late_after_update` with before and after values and the reason.
+         */
+        put: operations["setJobLateAfter"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -14129,7 +14136,10 @@ export interface paths {
         };
         /** Where the CW PAC form takes its quantities (RG-ASB, migration 2912) */
         get: operations["getWarehousePacSettings"];
-        /** Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions) */
+        /**
+         * Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions)
+         * @description `If-Match` is optional; when it is sent, a stale version answers 412. A reason is required; the change is audited (`pac_qty_source_update`) with before and after.
+         */
         put: operations["putWarehousePacSettings"];
         post?: never;
         delete?: never;
@@ -35085,35 +35095,6 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
-    listUnknownAssignmentModules: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The keys, possibly none. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: {
-                            module_key: string;
-                            assignments: number;
-                            users: number;
-                        }[];
-                        total: number;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     listAssignments: {
         parameters: {
             query?: {
@@ -35141,6 +35122,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PageEnvelope"] & {
                         items?: components["schemas"]["Assignment"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listUnknownAssignmentModules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The keys, possibly none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            module_key: string;
+                            assignments: number;
+                            users: number;
+                        }[];
+                        total: number;
                     };
                 };
             };
@@ -48363,6 +48373,39 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    runScheduleNow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & {
+                    /** @enum {string} */
+                    code: "daily" | "notification_policy" | "storage_purge" | "malware_rescan" | "integrity";
+                };
+            };
+        };
+        responses: {
+            /** @description Started. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        job: string;
+                        started: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getJobLateAfter: {
         parameters: {
             query?: never;
@@ -48417,39 +48460,6 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    runScheduleNow: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WithReason"] & {
-                    /** @enum {string} */
-                    code: "daily" | "notification_policy" | "storage_purge" | "malware_rescan" | "integrity";
-                };
-            };
-        };
-        responses: {
-            /** @description Started. */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        job: string;
-                        started: boolean;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
         };
     };
     getFileLimits: {
@@ -57126,6 +57136,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
                         qty_source: "as_built" | "net";
                         version: number;
                         /** Format: date-time */
@@ -57151,6 +57162,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["WithReason"] & {
+                    /** @enum {string} */
                     qty_source: "as_built" | "net";
                 };
             };
@@ -57164,6 +57176,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
                         qty_source: "as_built" | "net";
                         version: number;
                         /** Format: date-time */

@@ -35459,8 +35459,8 @@ components:
         required: [version, updated_at, updated_by, defaults, status]
         properties:
           version: {type: integer, minimum: 0}
-          updated_at: {type: string, format: date-time, nullable: true}
-          updated_by: {allOf: [{$ref: '#/components/schemas/UserRef'}], nullable: true}
+          updated_at: {type: [string, 'null'], format: date-time}
+          updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
           defaults: {$ref: '#/components/schemas/JobLateAfterInput'}
           status:
             type: array
@@ -35471,10 +35471,10 @@ components:
                 code: {type: string, enum: [daily, notification_policy, storage_purge, malware_rescan, integrity]}
                 state: {type: string, enum: [ok, late, never, switched_off]}
                 late_after_hours: {type: integer}
-                hours_since_ok: {type: number, nullable: true}
-                last_ok_at: {type: string, format: date-time, nullable: true}
-                last_run_at: {type: string, format: date-time, nullable: true}
-                last_outcome: {type: string, nullable: true}
+                hours_since_ok: {type: [number, 'null']}
+                last_ok_at: {type: [string, 'null'], format: date-time}
+                last_run_at: {type: [string, 'null'], format: date-time}
+                last_outcome: {type: [string, 'null']}
     FileLimitsInput:
       type: object
       required: [company_file_max_mb, media_export_max_items, presence_minutes, finance_scan_max_rows]

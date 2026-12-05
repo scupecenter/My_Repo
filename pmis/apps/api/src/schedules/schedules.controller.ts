@@ -31,8 +31,8 @@ export class SchedulesController {
   }
 
   @Get('settings/schedules/late-after')
-  async getLate(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
-    const r = await this.svc.getLate(auth);
+  async getLate(@Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.getLate();
     res.setHeader('ETag', etagHeader(r.version));
     return r;
   }

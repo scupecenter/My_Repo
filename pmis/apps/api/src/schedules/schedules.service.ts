@@ -140,7 +140,7 @@ export class SchedulesService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** GET /settings/schedules/late-after: the limits and, for each job, whether its last good run is older than the limit (Settings review item 26). */
-  async getLate(_auth: AuthContext) {
+  async getLate() {
     await this.access.requireAdmin('admin.settings', 'view');
     const r = await this.db.tx.$queryRaw<{ j: LateJson }[]>`SELECT job_late_after_json() AS j`;
     return this.lateDto(r[0]!.j);
