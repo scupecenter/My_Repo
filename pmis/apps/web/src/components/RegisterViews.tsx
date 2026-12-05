@@ -294,7 +294,7 @@ export function RegisterBoard({ def, records, by, lane, regionName, onOpen, part
  * The map of a register (W2 item 3, only on a register whose records carry a site): the Site Master map, narrowed to the sites of the records of
  * the current filters. The map reads the sites the caller may see (GET /dashboard/site-map), so a record's site outside them is never drawn.
  */
-export function RegisterMap({ records, regionId, partial }: { records: RegisterRecord[]; regionId: string; partial: { shown: number; total: number } | null }) {
+export function RegisterMap({ records, regionId, partial, registerKey }: { records: RegisterRecord[]; regionId: string; partial: { shown: number; total: number } | null; /** the register's key: the map/list choice is kept for it on this device (Unification 2) */ registerKey?: string }) {
   const { t } = useTranslation();
   const codes = [...new Set(records.map((r) => r.site_code).filter((c): c is string => !!c))].sort();
   const noSite = records.filter((r) => !r.site_code).length;
@@ -305,7 +305,7 @@ export function RegisterMap({ records, regionId, partial }: { records: RegisterR
         {noSite > 0 && <span className="chip bg-card2" data-testid="register-map-no-site">{t('regviews.map_no_site', { count: noSite })}</span>}
         {partial && <span className="chip bg-waitBg text-waitInk" role="note" data-testid="register-map-partial">{t('regviews.partial', { shown: partial.shown, total: partial.total })}</span>}
       </div>
-      <SiteMap testid="register-map" height={560} outer={{ region_id: regionId || undefined, site_codes: codes }} />
+      <SiteMap testid="register-map" height={560} screen={registerKey ? `register:${registerKey}` : undefined} outer={{ region_id: regionId || undefined, site_codes: codes }} />
     </div>
   );
 }
@@ -358,6 +358,7 @@ export function RegisterCalendar({ def, records, field, onOpen, partial, onMove,
     <section className="card p-3" data-testid="register-calendar-card" aria-label={t('calview.title')}>
       <CalendarGrid testid="register-calendar" items={items} onOpen={onOpen}
         onMove={onMove ? (id, date) => { const r = records.find((x) => x.id === id); if (r) onMove(r, date); } : undefined}
+        screen={`register:${def.register_key}`}
         head={partial ? <span className="chip bg-waitBg text-waitInk" role="note" data-testid="register-calendar-partial">{t('regviews.partial', { shown: partial.shown, total: partial.total })}</span> : undefined} />
     </section>
   );
