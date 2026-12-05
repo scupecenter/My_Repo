@@ -12,6 +12,7 @@ import { Home } from '@/components/Home';
 import { Portal, guestAssignment } from '@/pages/Portal';
 import { PeopleAdminLayout } from '@/components/PeopleAdmin';
 import { Approvals } from '@/pages/Approvals';
+import { RegisterApprovals } from '@/pages/RegisterApprovals';
 import { Field } from '@/pages/Field';
 import { Inbox } from '@/pages/Inbox';
 import { LinkProposals } from '@/pages/LinkProposals';
@@ -152,6 +153,7 @@ function staffRoutes() {
         <Route path="my-work/daily-plan" element={<DailyPlan />} />
         <Route path="my-work/timesheet" element={<Timesheet />} />
         <Route path="approvals" element={<Approvals />} />
+        <Route path="approvals/registers" element={<RegisterApprovals />} />
         <Route path="inbox" element={<Inbox />} />
         <Route path="link-proposals" element={<LinkProposals />} />
         <Route path="field" element={<Field />} />

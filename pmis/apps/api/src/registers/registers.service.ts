@@ -295,6 +295,47 @@ export class RegistersService {
     return { items };
   }
 
+  /**
+   * G-C12: the register approvals inbox. The latest version of every record, in any register the caller may view, that waits at a review or approve
+   * level where the caller is a holder (reg_is_eligible, the same test as the record's own action buttons). Oldest wait first. Read only: the actions
+   * stay on the record. Task approvals keep their own inbox (GET /approvals).
+   */
+  async approvalsInbox(auth: AuthContext, q: Record<string, unknown>): Promise<{ items: unknown[]; counts: { total: number; review: number; approve: number }; by_register: { register_key: string; count: number }[] }> {
+    const tab = oneParam(q, 'tab') ?? 'all';
+    if (!['all', 'review', 'approve'].includes(tab)) throw problems.validation([{ path: '/tab', code: 'invalid', message: 'tab is all, review or approve.' }]);
+    const only = oneParam(q, 'register_key');
+    const limitRaw = oneParam(q, 'limit');
+    const limit = limitRaw === undefined ? 100 : Number(limitRaw);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 200) throw problems.validation([{ path: '/limit', code: 'invalid', message: 'limit is 1 to 200.' }]);
+    const defs = await this.db.tx.$queryRaw<DefRow[]>(Prisma.sql`
+      SELECT register_key, name_en, name_ar, module_key, site_scoped, multiple_per_site, record_types, approval_levels, triage_enabled
+      FROM register_definitions WHERE is_active AND enabled ORDER BY sort_order`);
+    const regionsOf = new Map<string, number[] | null | false>();
+    const scopes: Prisma.Sql[] = [];
+    for (const d of defs) {
+      if (only !== undefined && d.register_key !== only) continue;
+      if (!regionsOf.has(d.module_key)) regionsOf.set(d.module_key, (await this.access.hasGrant(auth, d.module_key, 'view')) ? await this.access.regions(d.module_key, 'view') : false);
+      const regs = regionsOf.get(d.module_key);
+      if (regs === false || regs === undefined) continue;
+      scopes.push(Prisma.sql`(r.register_key = ${d.register_key} AND ${this.visibility(regs)})`);
+    }
+    if (only !== undefined && !defs.some((d) => d.register_key === only)) throw problems.notFound();
+    if (scopes.length === 0) return { items: [], counts: { total: 0, review: 0, approve: 0 }, by_register: [] };
+    const latest = Prisma.sql`NOT EXISTS (SELECT 1 FROM register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)`;
+    const base = [Prisma.sql`(${Prisma.join(scopes, ' OR ')})`, Prisma.sql`r.state IN ('in_review', 'in_approval')`, latest, Prisma.sql`(k.is_holder IS TRUE OR (${auth.state.isAdmin}::boolean AND k.has_holder = false))`,
+      Prisma.sql`(r.ball_in_court_user_id IS NULL OR r.ball_in_court_user_id = ${auth.user.id}::uuid OR NOT reg_is_eligible(r.id, k.kind, r.ball_in_court_user_id))`];
+    const all = await this.db.tx.$queryRaw<RecordRow[]>(this.baseSelect(auth, Prisma.join(base, ' AND '), Prisma.sql`ORDER BY coalesce(r.level_opened_at, r.submitted_at, r.updated_at), r.id`));
+    const mine = tab === 'all' ? all : all.filter((r) => r.kind === tab);
+    const by = new Map<string, number>();
+    for (const r of mine) by.set(r.register_key, (by.get(r.register_key) ?? 0) + 1);
+    const page = mine.slice(0, limit);
+    return {
+      items: await this.dtos(auth, page),
+      counts: { total: all.length, review: all.filter((r) => r.kind === 'review').length, approve: all.filter((r) => r.kind === 'approve').length },
+      by_register: [...by.entries()].map(([register_key, count]) => ({ register_key, count })),
+    };
+  }
+
   private async entryPermitTypes(): Promise<unknown[]> {
     const rows = await this.db.tx.$queryRaw<{ r: unknown[] | null }[]>(Prisma.sql`SELECT reg_entry_permit_types() AS r`);
     return rows[0]?.r ?? [];

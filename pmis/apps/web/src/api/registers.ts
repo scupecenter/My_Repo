@@ -320,6 +320,11 @@ export function useColumnLock(key: string) {
   });
 }
 
+/** G-C12 (0.15.4995): register records waiting for the caller at a review or approve level, across the registers (read only). */
+export type RegisterApprovalsInbox = { items: RegisterRecord[]; counts: { total: number; review: number; approve: number }; by_register: { register_key: string; count: number }[] };
+export const useRegisterApprovalsInbox = (tab: 'all' | 'review' | 'approve') =>
+  useQuery({ queryKey: ['register-approvals-inbox', tab], queryFn: () => api.get<RegisterApprovalsInbox>('/registers/approvals-inbox', { query: { tab } }) });
+
 /** 0.15.88: the companies a Procurement / GECOL / HLC record can name as its Contractor (record column external_party_id). */
 export type ContractorCompany = { id: string; name: string; type: string; scopes: string[] | null };
 export const useContractorCompanies = (enabled = true) =>

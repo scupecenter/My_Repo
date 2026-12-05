@@ -7093,6 +7093,21 @@
     "billing_after": "The billing conversion follows (contract event)",
     "billing_none": "No check (not set in the contract yet)"
   },
+  "registerApprovals": {
+    "title": "Register approvals",
+    "note": "Register records waiting for you at a review or approve level, across all registers, oldest first. Open a record to decide. Task approvals are on the Approvals page.",
+    "task_inbox": "Task approvals",
+    "tab_all": "All",
+    "tab_review": "To review",
+    "tab_approve": "To approve",
+    "empty": "No register records are waiting for you.",
+    "register": "Register",
+    "site": "Site",
+    "level": "Level",
+    "waiting_since": "Waiting since",
+    "level_review": "Review",
+    "level_approve": "Approve"
+  },
   "p4c": {
     "save_warn_title": "Check before saving",
     "save_warn_note": "This is a warning only. You can still save.",

@@ -93,7 +93,7 @@ export function Approvals() {
 
   return (
     <div data-testid="page-approvals">
-      <div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-bold">{t('approvals.title')}</h1><span className="ms-auto"><ScreenSettingsLink screen="approvals" /></span></div>
+      <div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-bold">{t('approvals.title')}</h1><Link className="btn ms-auto" to="/approvals/registers" data-testid="approvals-registers-link">{t('registerApprovals.title')}</Link><ScreenSettingsLink screen="approvals" /></div>
       <p className="mb-4 text-mute">{t('approvals.subtitle')}</p>
       <StandInPrompt waiting={list.data?.counts?.total ?? items.length} />
       {/* W8: the shared toolbar (a master-detail list: no column chooser; the Display options apply to the list) */}
