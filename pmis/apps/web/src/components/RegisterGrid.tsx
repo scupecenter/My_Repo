@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { RegisterRecord } from '@/api/types';
 import { EvidenceDot } from './EvidenceDot';
+import { DataTable } from '@/components/DataTable';
 
 export interface GridColumn { id: string; label: string }
 
@@ -25,37 +26,18 @@ export function RegisterGrid({ columns, rows, cell, onOpen, canEdit, editing, on
   const { t } = useTranslation();
   return (
     <div className="card relative max-h-[calc(100vh-18rem)] min-h-40 overflow-auto" data-testid={testid}>
-      <table className="w-full border-collapse text-sm">
-        <caption className="sr-only">{t('viewMode.grid')}</caption>
-        <thead className="sticky top-0 z-10 bg-card">
-          <tr>
-            <th scope="col" data-col="#" className="whitespace-nowrap border-b border-line px-2 py-2 text-end font-semibold">#</th>
-            {columns.map((c, i) => (
-              <th key={c.id} scope="col" data-col={c.id} className={`whitespace-nowrap border-b border-line px-2 py-2 text-start font-semibold ${i === 0 ? 'sticky start-0 bg-card' : ''}`}>{c.label}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r, idx) => (
-            <tr key={r.id} data-testid={`reg-grid-row-${r.id}`} data-state={r.state} tabIndex={0} className="cursor-pointer border-b border-line hover:bg-hover focus-visible:bg-hover"
-              onClick={() => onOpen(r.id)}
-              onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); onOpen(r.id); } }}>
-              <td data-testid="reg-grid-no" className="px-2 py-2 text-end tabular-nums text-mute">{idx + 1}<EvidenceDot docs={r.docs} testid={`${testid}-dot-${r.id}`} /></td>
-              {columns.map((c, i) => {
-                const on = editing?.id === r.id && editing.col === c.id;
-                const editable = !!onStartEdit && !on && !!canEdit?.(c.id, r);
-                return (
-                  <td key={c.id} data-col={c.id} data-editable={editable || undefined}
-                    onClick={editable ? (e) => { e.stopPropagation(); onStartEdit?.(r.id, c.id); } : undefined}
-                    className={`min-w-0 px-2 py-2 align-middle ${i === 0 ? 'sticky start-0 bg-card' : ''} ${editable ? 'cursor-text' : ''}`}>
-                    {on && renderEditor ? renderEditor(c.id, r) : cell(c.id, r)}
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <DataTable<{ r: RegisterRecord; idx: number }> className="w-full border-collapse text-sm" caption={t('viewMode.grid')} headClass="sticky top-0 z-10 bg-card" thClass="whitespace-nowrap border-b border-line px-2 py-2 font-semibold" tdClass=""
+        rows={rows.map((r, idx) => ({ r, idx }))} rowKey={({ r }) => r.id} rowClass="cursor-pointer border-b border-line hover:bg-hover focus-visible:bg-hover" rowTestId={({ r }) => `reg-grid-row-${r.id}`} rowAttrs={({ r }) => ({ 'data-state': r.state })}
+        rowProps={({ r }) => ({ tabIndex: 0, onKeyDown: (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); onOpen(r.id); } } })} onRowClick={({ r }) => onOpen(r.id)}
+        cols={[
+          { id: '#', head: '#', th: 'text-end', thAttrs: { 'data-col': '#' }, td: 'px-2 py-2 text-end tabular-nums text-mute', tdAttrs: () => ({ 'data-testid': 'reg-grid-no' }), cell: ({ r, idx }) => <>{idx + 1}<EvidenceDot docs={r.docs} testid={`${testid}-dot-${r.id}`} /></> },
+          ...columns.map((c, i) => ({
+            id: c.id, head: c.label, th: `text-start ${i === 0 ? 'sticky start-0 bg-card' : ''}`, thAttrs: { 'data-col': c.id },
+            td: ({ r }: { r: RegisterRecord; idx: number }) => { const on = editing?.id === r.id && editing.col === c.id; const editable = !!onStartEdit && !on && !!canEdit?.(c.id, r); return `min-w-0 px-2 py-2 align-middle ${i === 0 ? 'sticky start-0 bg-card' : ''} ${editable ? 'cursor-text' : ''}`; },
+            tdAttrs: ({ r }: { r: RegisterRecord; idx: number }) => { const on = editing?.id === r.id && editing.col === c.id; const editable = !!onStartEdit && !on && !!canEdit?.(c.id, r); return { 'data-col': c.id, 'data-editable': editable ? 'true' : undefined, onClick: editable ? (e: MouseEvent<HTMLTableCellElement>) => { e.stopPropagation(); onStartEdit?.(r.id, c.id); } : undefined }; },
+            cell: ({ r }: { r: RegisterRecord; idx: number }) => { const on = editing?.id === r.id && editing.col === c.id; return on && renderEditor ? renderEditor(c.id, r) : cell(c.id, r); },
+          })),
+        ]} />
     </div>
   );
 }
