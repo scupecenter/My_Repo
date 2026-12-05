@@ -7,6 +7,7 @@ import { useMe } from '@/api/hooks';
 import { useDeactivateUser, useDeletedUsers, useDeleteUser, usePurgeUser, useRestoreUser } from '@/api/settings';
 import type { DeletedUser, User } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { AssignDialog } from '@/components/AssignDialog';
 import { InvitationsTab } from '@/components/InvitationsTab';
@@ -87,6 +88,7 @@ function DeletedTab() {
               </td>
             </tr>
           ))}
+          {!q.data && <tr><td colSpan={5} className="p-2"><QueryFallback queries={[q]} testid="deleted-loading" /></td></tr>}
           {q.isSuccess && !items.length && <tr><td colSpan={5} className="p-6 text-center text-mute" data-testid="deleted-empty">{t('users.deleted_empty')}</td></tr>}
         </tbody>
       </table>
@@ -260,6 +262,7 @@ export function Users() {
                   <button className="btn" data-testid={`user-delete-${u.employee_id ?? u.id}`} disabled={u.id === me.data?.user.id} title={u.id === me.data?.user.id ? t('errors.self_beneficiary') : undefined} onClick={() => setAct({ kind: 'delete', user: u })}><Trash2 size={14} />{t('users.delete')}</button></span></td>
               </tr>
             ))}
+            {!users.data && <tr><td colSpan={7} className="p-2"><QueryFallback queries={[users]} testid="users-loading" /></td></tr>}
             {users.isSuccess && !items.length && <tr><td colSpan={7} className="p-6 text-center text-mute" data-testid="users-empty">{t('users.empty')}</td></tr>}
           </tbody>
         </table>
