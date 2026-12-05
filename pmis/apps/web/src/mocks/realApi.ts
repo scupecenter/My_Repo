@@ -305,7 +305,7 @@ export const REAL_API_AUTH_USERS = [
   ['patch', '/me/profile'],
   ['get', '/entity-locks/overview'],
   ['get', '/admin/document-search-index'],
-  ['put', '/admin/document-search-index/ocr'],
+  ['put', '/admin/document-search-index/ocr-enabled'],
   ['get', '/me/push'],
   ['get', '/me/calendar-feed'],
   ['post', '/me/calendar-feed'],
@@ -520,6 +520,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/calendar-confirmation'],
   ['get', '/settings/calendar/reminder-days'],
   ['put', '/settings/calendar/reminder-days'],
+  ['get', '/settings/calendar/engine'],
+  ['put', '/settings/calendar/engine'],
   ['get', '/settings/mail-policy'],
   ['put', '/settings/mail-policy'],
   // Contract 0.15.660: project start checklist
