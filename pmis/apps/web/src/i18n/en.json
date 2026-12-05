@@ -10526,6 +10526,11 @@
     "reset": "Reset screen to defaults",
     "reset_note": "Resets the layout, panel, background and frozen notice to the defaults. Images are kept but no longer shown unless you pick Images again. The change is audited with your reason."
   },
+  "setmark": {
+    "changed": "Changed from default",
+    "reset": "Reset to default",
+    "reset_tip": "Reset this setting to its default"
+  },
   "totals": {"label": "Totals", "sum": "Sum", "avg": "Average", "count": "Count", "min": "Min", "max": "Max", "of_rows": "Total of {{count}} loaded rows", "fn_for": "Function for the total of {{col}}"},
   "ui": {
     "draft_found": "A draft of what you typed here was kept.",
