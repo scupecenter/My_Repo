@@ -2,6 +2,7 @@ import { Camera } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
+import { QueryError } from './States';
 import { api } from '@/api/client';
 import { dailyPlanPhotoTarget, statusPhotoTarget, useDailyPlanPhotos, useNewPhoto, useStatusPhotos, type ScreenPhotos, type SlotTarget } from '@/api/documents';
 import { SlotList, uploadMessage } from './DocSlots';
@@ -12,11 +13,12 @@ import { useToast } from './Toast';
  * Same slots as every document: versions, withdraw (hidden, never deleted), audit, Media gallery. Shown only when its document type is on in
  * Settings > Documents; the minimum and the formats come from that type. A missing photo only informs, it blocks nothing.
  */
-export function PhotoField({ data, target, sites, testid }: { data: ScreenPhotos | undefined; target: SlotTarget; sites: { id: string; label: string }[]; testid: string }) {
+export function PhotoField({ data, error, onRetry, target, sites, testid }: { data: ScreenPhotos | undefined; error?: unknown; onRetry?: () => void; target: SlotTarget; sites: { id: string; label: string }[]; testid: string }) {
   const { t } = useTranslation();
   const toast = useToast();
   const add = useNewPhoto(target);
   const [site, setSite] = useState('');
+  if (error) return <QueryError error={error} onRetry={onRetry} testid={`${testid}-error`} />;
   if (!data || !data.enabled) return null;
   const items = data.items;
   const label = (id: string) => sites.find((s) => s.id === id)?.label ?? '';
@@ -67,10 +69,10 @@ function useRegionSites(region: number | null) {
 export function StatusUpdatePhotos({ updateId, region }: { updateId: string; region: number | null }) {
   const q = useStatusPhotos(updateId);
   const sites = useRegionSites(region);
-  return <PhotoField data={q.data} target={statusPhotoTarget(updateId)} sites={sites.data ?? []} testid={`status-photos-${updateId}`} />;
+  return <PhotoField data={q.data} error={q.isError ? q.error : undefined} onRetry={() => void q.refetch()} target={statusPhotoTarget(updateId)} sites={sites.data ?? []} testid={`status-photos-${updateId}`} />;
 }
 
 export function DailyPlanPhotos({ region, date, sites }: { region: number; date: string; sites: { id: string; label: string }[] }) {
   const q = useDailyPlanPhotos(region, date);
-  return <PhotoField data={q.data} target={dailyPlanPhotoTarget(region, date)} sites={sites} testid={`daily-plan-photos-${region}`} />;
+  return <PhotoField data={q.data} error={q.isError ? q.error : undefined} onRetry={() => void q.refetch()} target={dailyPlanPhotoTarget(region, date)} sites={sites} testid={`daily-plan-photos-${region}`} />;
 }
