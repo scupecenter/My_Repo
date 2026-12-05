@@ -313,7 +313,7 @@ describe('security alerts', () => {
     const { api } = await adminApi(app, db);
     const cur = await api.call('get', '/settings/security-alerts');
     expect(cur.status).toBe(200);
-    const body = { reason: 'tighten for the pilot', failed_sign_ins: { count: 2, minutes: 15 }, failed_by_ip: { count: 20, minutes: 15 }, large_export_rows: 100, new_ip: true };
+    const body = { reason: 'tighten the limits', failed_sign_ins: { count: 2, minutes: 15 }, failed_by_ip: { count: 20, minutes: 15 }, large_export_rows: 100, new_ip: true };
     const bad = await api.call('put', '/settings/security-alerts', body, { 'If-Match': String(cur.headers.etag) });
     expect(bad.status).toBe(422);
     expect(bad.body.errors).toContainEqual(expect.objectContaining({ path: '/failed_sign_ins/count' }));

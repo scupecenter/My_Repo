@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
 
@@ -65,15 +65,26 @@ export class MaterialsFlowService {
           AND NOT EXISTS (SELECT 1 FROM public.register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no) GROUP BY 1`);
       for (const r of rows) inst.set(r.item, Number(r.qty));
     }
+    // G-10 (migration 3900): without the reconciliation register, installed is the quantity of the approved As-Built records of the sites in the caller's regions
+    // (warehouse_site_qty.installed, linked items only). With the register present, its figure stays the one shown.
+    const asBuilt = new Map<string, number>();
+    if (!installedIncluded) {
+      const wr = await this.access.regions('warehouse', 'view');
+      const rows = await this.db.tx.$queryRaw<{ item_id: string; qty: unknown }[]>(Prisma.sql`
+        SELECT q.item_id::text AS item_id, sum(q.installed) AS qty FROM public.warehouse_site_qty q
+        WHERE ${wr === null ? Prisma.sql`true` : Prisma.sql`q.region_id = ANY(${wr}::int[])`} GROUP BY 1`);
+      for (const r of rows) asBuilt.set(r.item_id, Number(r.qty));
+    }
+    const installedKnown = installedIncluded || asBuilt.size > 0;
     const ids = [...new Set([...mov.map((x) => x.item_id), ...boq.keys()])];
-    if (ids.length === 0) return { orders_included: bv !== null, installed_included: installedIncluded, items: 0, flagged: 0, rows: [], truncated: false };
+    if (ids.length === 0) return { orders_included: bv !== null, installed_included: installedKnown, items: 0, flagged: 0, rows: [], truncated: false };
     const items = await this.db.tx.$queryRaw<{ id: string; code: string; name: string; name_ar: string | null; unit: string | null }[]>(Prisma.sql`
       SELECT id::text, item_code AS code, name, name_ar, unit FROM public.warehouse_items WHERE id::text = ANY(${ids}::text[]) ORDER BY item_code`);
     const sum = (id: string, kind: string) => Number(mov.find((x) => x.item_id === id && x.kind === kind)?.qty ?? 0);
     const rows: MaterialFlowRow[] = items.map((it) => {
       const received = sum(it.id, 'receipt'), issued = sum(it.id, 'issue'), returned = sum(it.id, 'return');
       const b = boq.has(it.id) ? boq.get(it.id)! : null;
-      const installed = installedIncluded ? inst.get(it.name.toLowerCase().trim()) ?? inst.get(it.code.toLowerCase()) ?? 0 : null;
+      const installed = installedIncluded ? inst.get(it.name.toLowerCase().trim()) ?? inst.get(it.code.toLowerCase()) ?? 0 : installedKnown ? asBuilt.get(it.id) ?? 0 : null;
       const o = ordered.has(it.id) ? ordered.get(it.id)! : null;
       const onSite = issued - returned;
       const flags: MaterialFlowRow['flags'] = [];
@@ -86,6 +97,6 @@ export class MaterialsFlowService {
       return { item_id: it.id, item_code: it.code, name: it.name, name_ar: it.name_ar, unit: it.unit, boq: b, ordered: o, received, issued, returned, installed, on_hand_site: onSite, flags };
     });
     rows.sort((a, b) => b.flags.length - a.flags.length || a.item_code.localeCompare(b.item_code));
-    return { orders_included: bv !== null, installed_included: installedIncluded, items: rows.length, flagged: rows.filter((r) => r.flags.length > 0).length, rows: rows.slice(0, MAX_ROWS), truncated: rows.length > MAX_ROWS };
+    return { orders_included: bv !== null, installed_included: installedKnown, items: rows.length, flagged: rows.filter((r) => r.flags.length > 0).length, rows: rows.slice(0, MAX_ROWS), truncated: rows.length > MAX_ROWS };
   }
 }
