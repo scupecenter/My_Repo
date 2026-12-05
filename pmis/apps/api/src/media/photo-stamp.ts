@@ -87,8 +87,8 @@ export async function serverStamp(
            (SELECT td.code || ' ' || td.name_en FROM task_instances ti JOIN task_definitions td ON td.id = ti.task_def_id WHERE ti.id = ${task.taskId}::uuid) AS task
     FROM sites si WHERE si.site_code = ${siteCode}`);
   const r = rows[0];
-  const { site_id: _a, site_name: _b, address: _c, site_lat: _d, site_lon: _e, engineer: _f, task: _g, ...kept } = stamp;
-  const out: Stamp = { ...kept };
+  const out: Stamp = { ...stamp };
+  for (const k of ['site_id', 'site_name', 'address', 'site_lat', 'site_lon', 'engineer', 'task'] as const) delete out[k];
   if (r) {
     out.site_id = r.site_code;
     if (r.name) out.site_name = r.name;
