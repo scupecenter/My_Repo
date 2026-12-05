@@ -257,7 +257,8 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
       try {
         await this.db.client.$transaction(async (tx) => {
           await applyContext(tx, jobContext("outbound_send"));
-          await tx.$queryRaw(Prisma.sql`SELECT outbound_mark_channel(${d.id}::uuid, ${r.ok}::boolean, ${r.retry}::boolean, ${r.id ?? null}::text, ${r.http ?? null}::int, ${r.error ?? null}::text)`);
+          // The function returns void: $executeRaw, not $queryRaw (a void column cannot be read back, and the throw rolled the mark back).
+          await tx.$executeRaw(Prisma.sql`SELECT outbound_mark_channel(${d.id}::uuid, ${r.ok}::boolean, ${r.retry}::boolean, ${r.id ?? null}::text, ${r.http ?? null}::int, ${r.error ?? null}::text)`);
         });
       } catch (e) {
         this.log.warn(`channel mark failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`);
