@@ -52,6 +52,13 @@ export type TaskDetailDto = TaskSummaryDto & {
   overrides: OverrideDto[];
   /** Migration 0088: the caller may override a date of this task (a System Admin; the task is not N/A or skipped). */
   can_override: boolean;
+  /** Migration 1779: the task type of this task and its number inside the site (1 unless the type is repeatable). */
+  task_def_id: string;
+  instance_no: number;
+  /** Migration 1779: the task type is repeatable (several tasks of the type inside one site). */
+  repeatable: boolean;
+  /** Migration 1779: the caller may add the next task of this repeatable type on the site (a System Admin; the server checks the real right). */
+  can_add_instance: boolean;
 };
 
 @Injectable()
@@ -86,6 +93,8 @@ export class TaskDetailService {
     const [path, slots, missing, allowed] = await Promise.all([this.approvalPath(auth, row), this.slots(auth, row.id), this.missingForSubmit(row), this.allowedActions(auth, row)]);
     return {
       ...summary,
+      task_def_id: row.task_def_id,
+      instance_no: row.instance_no,
       baseline_date: row.baseline_date,
       planned_start: row.planned_start,
       actual_start: row.actual_start,
@@ -105,7 +114,14 @@ export class TaskDetailService {
       historical_load: await this.historicalLoad(row),
       overrides: await this.overrides(row.id),
       can_override: !['na', 'skipped'].includes(row.state) && (await this.isAdmin(auth)),
+      ...(await this.repeatableFlags(auth, row)),
     };
+  }
+
+  private async repeatableFlags(auth: AuthContext, row: TaskRow): Promise<{ repeatable: boolean; can_add_instance: boolean }> {
+    const r = await this.db.tx.$queryRaw<{ r: boolean }[]>(Prisma.sql`SELECT repeatable AS r FROM task_definitions WHERE id = ${row.task_def_id}::uuid`);
+    const repeatable = r[0]?.r === true;
+    return { repeatable, can_add_instance: repeatable && (await this.isAdmin(auth)) };
   }
 
   private async overrides(taskId: string): Promise<OverrideDto[]> {
