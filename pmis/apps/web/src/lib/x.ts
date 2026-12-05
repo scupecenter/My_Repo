@@ -48,7 +48,7 @@ export function mentionTokens(text: string): string[] {
 export function splitMentions(text: string): { text: string; token: boolean }[] {
   const out: { text: string; token: boolean }[] = [];
   let last = 0;
-  for (const m of text.matchAll(/(^|[\s(])(@\d{4})\b/g)) {
+  for (const m of text.matchAll(/(^|[\s(])(@\d{4}\b|@group:[a-z0-9-]{1,60}(?![a-z0-9-]))/g)) {
     const start = (m.index ?? 0) + (m[1] as string).length;
     if (start > last) out.push({ text: text.slice(last, start), token: false });
     out.push({ text: m[2] as string, token: true });
