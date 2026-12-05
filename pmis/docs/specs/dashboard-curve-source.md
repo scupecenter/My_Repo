@@ -1,5 +1,7 @@
 # Progress curve source (contract 0.15.1190)
 
+Status (checked against main 2026-12-04): appears built, 7 of 7 identifiers and paths it names exist in the code.
+
 The dashboard progress curve (planned against actual, weekly velocity, forecast date) used to read only the frozen weekly Project Status snapshots. Those carry central items typed by hand (manual values and manual plan points).
 
 - Setting `dashboard.curve_source`: `snapshots` (default, the former behaviour), `tasks` (computed from task data) or `tasks_reports` (task data plus the Site Daily Reports once that register is present). Changed in Settings > Dashboard with a reason; audited as `curve_source_update`.
