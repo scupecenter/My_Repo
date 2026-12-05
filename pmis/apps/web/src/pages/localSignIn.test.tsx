@@ -368,6 +368,7 @@ describe('hybrid mode list', () => {
       'DELETE /me/drafts/:key',
       // contract 0.13.2: follow-up group C (Q267 cancel of a mistaken Quality snag record)
       'POST /registers/quality/records/:id/cancel-snag',
+      'GET /registers/meetings/records/:id/carry-state', 'POST /registers/meetings/records/:id/carry-actions',
       // contract 0.14.0: site creation (Q460): the draft and its life
       'POST /sites', 'GET /site-drafts', 'GET /site-drafts/:id', 'PATCH /site-drafts/:id', 'DELETE /site-drafts/:id', 'POST /site-drafts/:id/submit', 'POST /site-drafts/:id/decide',
       // contract 0.14.2: the official calendar confirmation (Q440) and the mail notification kinds (Q441)
@@ -389,7 +390,7 @@ describe('hybrid mode list', () => {
       // contract 0.15.41: Settings, Identity & themes
       'GET /settings/identity', 'PUT /settings/identity',
       // contract 0.15.97: Settings, Screens, Login page and its public read
-      'GET /settings/login-page', 'PUT /settings/login-page', 'GET /settings/ops-limits', 'PUT /settings/ops-limits', 'GET /settings/file-limits', 'PUT /settings/file-limits', 'GET /settings/system-values/:group', 'PUT /settings/system-values/:group', 'GET /settings/schedules', 'PUT /settings/schedules', 'POST /settings/schedules/run-now', 'GET /settings/training-mode', 'PUT /settings/training-mode', 'GET /settings/login-page/public', 'GET /settings/login-page/background/:slot', 'PUT /settings/login-page/background/:slot', 'PATCH /settings/login-page/background/:slot',
+      'GET /settings/login-page', 'PUT /settings/login-page', 'GET /settings/ops-limits', 'PUT /settings/ops-limits', 'GET /settings/file-limits', 'PUT /settings/file-limits', 'GET /settings/meeting-carry-over', 'PUT /settings/meeting-carry-over', 'GET /settings/system-values/:group', 'PUT /settings/system-values/:group', 'GET /settings/schedules', 'PUT /settings/schedules', 'POST /settings/schedules/run-now', 'GET /settings/training-mode', 'PUT /settings/training-mode', 'GET /settings/login-page/public', 'GET /settings/login-page/background/:slot', 'PUT /settings/login-page/background/:slot', 'PATCH /settings/login-page/background/:slot',
       // contract 0.15.595: resource capacity planning
       'GET /settings/capacity-plan', 'PUT /settings/capacity-plan', 'GET /capacity/plan',
       // contract 0.15.292: the media gallery

@@ -1779,7 +1779,8 @@
     "section_data_training": "Training mode",
     "section_data_schedules": "Schedules",
     "section_data_values": "System values",
-    "section_data_file-limits": "Files and exports limits"
+    "section_data_file-limits": "Files and exports limits",
+    "section_registers_meeting-carry": "Carry open actions"
   },
   "scopeMatch": {
     "title": "Team / scope match (Procurement)",
@@ -11228,6 +11229,26 @@
     "domains": "Internal domains (comma separated)",
     "domains_note": "An address whose domain is not listed is external. With no domain listed every address counts as internal.",
     "confirm_note": "The change is audited and applies to the next mail."
+  },
+  "meetingCarry": {
+    "title": "Carry open actions (meetings)",
+    "note": "When on, a meeting in entry shows a Carry open actions button. It copies the open actions of the previous meeting of the same title and region into this meeting, once per action. Off by default.",
+    "enabled": "Show the Carry open actions button",
+    "enabled_note": "The copy goes through the normal edit of the meeting, so the usual edit rights, region, lock and field rules apply.",
+    "never": "Never changed.",
+    "updated": "Last changed by {{name}}, {{when}}.",
+    "readonly": "Only an administrator can change this.",
+    "confirm": "Save the new setting.",
+    "load_error": "The setting could not be read.",
+    "btn": "Carry open actions",
+    "btn_busy": "Carrying...",
+    "info": "{{open}} open from {{title}} ({{date}}), {{carried}} already carried.",
+    "none": "No earlier meeting with open actions to carry.",
+    "done": "{{carried}} actions carried.",
+    "unavailable": "Carrying open actions is not available yet.",
+    "carried_to": "Carried to: {{title}} ({{date}})",
+    "recurrence": "Recurrence of",
+    "recurrence_title": "The previous occurrence of this record"
   },
   "systemValues": {
     "group_timing": "Timing",
