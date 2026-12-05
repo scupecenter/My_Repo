@@ -1,5 +1,5 @@
 # grype configuration (read automatically from the repository root by the Security workflow).
-# Temporary accepted-risk exceptions, owner decision 2026-11-13. Review by 2026-12-13.
-# The deepmerge-ts exception was removed in PR #392: Prisma 7.10.1 pulls deepmerge-ts 8.0.2
-# (via @prisma/config 7.10.1), so GHSA-ggr8-5vv4-36mx (deepmerge-ts < 8) no longer applies.
-ignore:
+# No accepted-risk exceptions. The zod (GHSA-mrhx-c7xc-m3w5) and deepmerge-ts (GHSA-ggr8-5vv4-36mx)
+# exceptions were retired on 2026-11-30: main already resolves zod 4.6.7 and deepmerge-ts 8.0.2.
+# pmis/tools/check-security-dependency-floors.cjs keeps those versions from regressing.
+ignore: []
