@@ -12,6 +12,7 @@ import { loadPref, savePref } from '@/lib/localPref';
 import { quickCreateItems, recordClaimOps, siteContext } from '@/lib/quickCreate';
 import { useRecordMemory } from '@/lib/recordMemory';
 import { SEARCH_GROUP_ORDER, useGlobalSearch, useSiteIdLookup, type SearchHit, type SearchType } from '@/api/search';
+import { matches as settingsMatch, settingsIndex } from '@/pages/settings/SettingsSearch';
 
 const MAX_IDS = 500;
 /** A Site ID token: letters or digits with - . _ / inside, and at least one digit. */
@@ -98,7 +99,7 @@ export const loadPages = (): string[] => {
 export const pushPage = (list: string[], key: string): string[] => [key, ...list.filter((k) => k !== key)].slice(0, PAGES_MAX);
 
 export function CommandPalette({ open, onOpenChange, items }: { open: boolean; onOpenChange: (o: boolean) => void; items: { key: string; to: string; group?: string }[] }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const nav = useNavigate();
   const loc = useLocation();
   const toast = useToast();
@@ -167,6 +168,23 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
     for (const g of groupOrder) {
       const options = matched.filter((i) => (i.group ?? 'other') === g).map((i) => navOption(i));
       sections.push({ key: g === 'other' ? 'nav' : `nav-${g}`, heading: g === 'other' ? t('palette.nav') : t(`nav.group_${g}`, { defaultValue: t('palette.nav') }), options });
+    }
+    // DS-7 (after SL-1, #676): a typed word also hits the Settings tabs and sections, the same index the Settings search box uses.
+    if (term !== '') {
+      const sHits = settingsIndex(t, i18n.language, !!me.data?.is_system_admin).filter((h) => settingsMatch(term, h.haystack)).slice(0, 8);
+      if (sHits.length > 0) {
+        sections.push({
+          key: 'settings',
+          heading: t('palette.settings'),
+          options: sHits.map((h): Option => ({
+            testid: `palette-settings-${h.tab}${h.section ? `-${h.section}` : ''}`,
+            run: () => go(h.to),
+            content: h.section ? `${t(`settings.tab_${h.tab}`)} › ${t(`settings.section_${h.tab}_${h.section}`)}` : t(`settings.tab_${h.tab}`),
+            icon: 'settings',
+            badge: t('palette.type_settings'),
+          })),
+        });
+      }
     }
     const qc = quickCreateItems(me.data, new Set(me.data?.effective.nav ?? []), t, siteContext(loc.pathname, [...memory.pins, ...memory.recent])).filter((i) => i.label.toLowerCase().includes(term.toLowerCase()));
     if (qc.length > 0) sections.push({ key: 'create', heading: t('palette.create'), options: qc.map((i): Option => ({ testid: `palette-create-${i.key}`, run: () => go(i.to), content: i.label, icon: CREATE_ICON[i.key] ?? 'site', badge: t('palette.type_create') })) });
