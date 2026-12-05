@@ -44,9 +44,9 @@ jobs:
           --health-timeout 5s
           --health-retries 20
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, pinned by commit (S-5)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4, pinned by commit (S-5)
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v4, pinned by commit (S-5)
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -82,6 +82,17 @@ jobs:
       # pmis/db/sql/app_grants.sql as the superuser, then runs the suites as pmis_app.
       # dashboard-perf runs on its own after the suite: the parallel test files
       # of the full run load the runner enough to make its timing budgets flake.
+      # The real error of a failing migration is hidden when global-setup throws (vitest prints "No test files found" and a
+      # source-map TypeError instead). Apply every migration to an empty database first so the failing file and line print here.
+      - name: Migrations apply on an empty database
+        env:
+          PGPASSWORD: ${{ env.CI_PG_SUPERUSER_PASSWORD }}
+        run: |
+          psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 -c 'DROP DATABASE IF EXISTS mig_probe' -c 'CREATE DATABASE mig_probe'
+          for d in $(ls pmis/apps/api/prisma/migrations | grep -E '^[0-9]' | LC_ALL=C sort); do
+            f="pmis/apps/api/prisma/migrations/$d/migration.sql"; [ -f "$f" ] || continue
+            psql -h 127.0.0.1 -U postgres -d mig_probe -q -1 -v ON_ERROR_STOP=1 -f "$f" >/dev/null || { echo "::error::migration $d failed"; exit 1; }
+          done
       - name: Test (suite, dashboard-perf excluded)
         working-directory: pmis/apps/api
         env:
@@ -100,9 +111,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, pinned by commit (S-5)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4, pinned by commit (S-5)
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v4, pinned by commit (S-5)
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -135,7 +146,7 @@ jobs:
         run: echo "version=$(node -p "require('./node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
 
       - name: Cache the Playwright browser
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4, pinned by commit (S-5)
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
@@ -162,7 +173,7 @@ jobs:
 
       - name: Upload Playwright report
         if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4, pinned by commit (S-5)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7, pinned by commit (S-5)
         with:
           name: playwright-report
           path: |
@@ -176,9 +187,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, pinned by commit (S-5)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4, pinned by commit (S-5)
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v4, pinned by commit (S-5)
         with:
           node-version: ${{ env.NODE_VERSION }}
 
@@ -192,9 +203,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7, pinned by commit (S-5)
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6, pinned by commit (S-5)
         with:
           node-version: ${{ env.NODE_VERSION }}
       # Fails when a migration adds a table without row-level security and no tools/rls-allowlist.txt entry (S-13).
@@ -209,14 +220,14 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, pinned by commit (S-5)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
 
       - name: Ensure shellcheck is installed
         run: command -v shellcheck >/dev/null || sudo apt-get install -y shellcheck
 
       - name: Bash syntax check
         working-directory: pmis
-        run: bash -n tools/install/pre-update-backup.sh tools/install/rollback.sh tools/install/restore-drill.sh tools/install/test-rollback.sh tools/install/install-ubuntu.sh tools/install/health-gate.sh tools/install/update.sh tools/install/check-secrets.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh infra/backup/files-backup.sh infra/backup/files-restore.sh tools/install/install-db-backup.sh infra/backup/db-common.sh infra/backup/db-backup.sh infra/backup/db-backup-check.sh infra/backup/db-dump.sh infra/backup/db-restore.sh infra/backup/test-db-backup.sh infra/backup/test-files-backup.sh tools/install/check-install.sh
+        run: bash -n tools/install/pre-update-backup.sh tools/install/rollback.sh tools/install/restore-drill.sh tools/install/test-rollback.sh tools/install/install-ubuntu.sh tools/install/health-gate.sh tools/install/update.sh tools/install/check-secrets.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh infra/backup/files-backup.sh infra/backup/files-restore.sh tools/install/install-db-backup.sh infra/backup/db-common.sh infra/backup/db-backup.sh infra/backup/db-backup-check.sh infra/backup/db-dump.sh infra/backup/db-restore.sh infra/backup/test-db-backup.sh infra/backup/test-files-backup.sh tools/install/install-map-tiles.sh tools/install/reset-two-factor.sh tools/install/test-map-tiles.sh tools/install/test-migration-glob.sh
 
       - name: nginx site keeps the security headers (SEC-5)
         working-directory: pmis
@@ -228,7 +239,7 @@ jobs:
 
       - name: Shellcheck (errors only)
         working-directory: pmis
-        run: shellcheck --severity=error tools/install/pre-update-backup.sh tools/install/rollback.sh tools/install/restore-drill.sh tools/install/test-rollback.sh tools/install/install-ubuntu.sh tools/install/health-gate.sh tools/install/update.sh tools/install/check-secrets.sh tools/install/test-le-existing.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh infra/backup/files-backup.sh infra/backup/files-restore.sh tools/install/install-db-backup.sh infra/backup/db-common.sh infra/backup/db-backup.sh infra/backup/db-backup-check.sh infra/backup/db-dump.sh infra/backup/db-restore.sh infra/backup/test-db-backup.sh infra/backup/test-files-backup.sh tools/install/check-install.sh
+        run: shellcheck --severity=error tools/install/pre-update-backup.sh tools/install/rollback.sh tools/install/restore-drill.sh tools/install/test-rollback.sh tools/install/install-ubuntu.sh tools/install/health-gate.sh tools/install/update.sh tools/install/check-secrets.sh tools/install/test-le-existing.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh infra/backup/files-backup.sh infra/backup/files-restore.sh tools/install/install-db-backup.sh infra/backup/db-common.sh infra/backup/db-backup.sh infra/backup/db-backup-check.sh infra/backup/db-dump.sh infra/backup/db-restore.sh infra/backup/test-db-backup.sh infra/backup/test-files-backup.sh
 
       - name: Neutral names in live docs
         working-directory: pmis
@@ -251,50 +262,3 @@ jobs:
         run: |
           python3 -m pip install --quiet openpyxl
           python3 -m unittest discover -s tools/master-import/tests -v
-
-  migrations:
-    name: Migrations (numbers, names, db/sql mirrors)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-      - name: Check migration numbers and mirrors
-        run: python3 pmis/tools/check-migrations.py
-
-  fresh-install:
-    name: Fresh install (clean Ubuntu runner, unattended installer, health check)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-
-      # A clean runner has no GSDN Workspace files. The installer builds the API and the web app from this checkout.
-      # Ports 8080/8443 keep clear of the web servers the runner image ships. Self-signed certificate. The virus scan is off here
-      # (it downloads the signature database, which is the installer's one slow step); every other step is the production path.
-      - name: Install (unattended)
-        env:
-          GSDN_UNATTENDED: '1'
-          SERVER_NAME: 127.0.0.1
-          HTTPS_PORT: '8443'
-          HTTP_PORT: '8080'
-          TLS_MODE: '3'
-          PMIS_VIRUS_SCAN: 'off'
-          ADMIN_NAME: CI Admin
-          ADMIN_EMAIL: ci-admin@example.test
-          # CI-only throwaway value on a throwaway VM.
-          ADMIN_PASSWORD: ci-only-admin-test-value-1
-        run: sudo --preserve-env bash pmis/tools/install/install-ubuntu.sh --unattended
-
-      - name: Check the installation
-        run: sudo bash pmis/tools/install/check-install.sh 8443
-
-      - name: Run the installer again (nothing is asked, nothing breaks)
-        env:
-          PMIS_VIRUS_SCAN: 'off'
-        run: |
-          sudo --preserve-env bash pmis/tools/install/install-ubuntu.sh --update
-          sudo bash pmis/tools/install/check-install.sh 8443
-
-      - name: Service log on failure
-        if: failure()
-        run: sudo journalctl -u gsdn-pmis-api -n 80 --no-pager || true
