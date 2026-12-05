@@ -694,6 +694,9 @@ const tokDto = (k: TokRow) => ({ id: k.id, name: k.name, prefix: k.prefix, scope
 
 // N-062 (0833): the switch of comment replies and field comments (on by default); handlers.sites.ts and handlers.x.ts read it through commentThreadsOn()
 // N-062 (0833): the switch of comment replies and field comments (on by default), kept in commentThreads.ts for the comment handlers
+/** The workload limits (contract 0.15.4132): the setting workload.limits; 0 means no limit. */
+const WL_RANGES = { open_per_person: { default: 0, min: 0, max: 500 }, late_per_person: { default: 0, min: 0, max: 200 } };
+let wlState = { open_per_person: 0, late_per_person: 0, version: 0, updated_at: null as string | null, updated_by: null };
 
 export const settingsHandlers = [
   http.get(`${B}/import-header-aliases`, ({ request }) => {
@@ -1925,6 +1928,20 @@ export const settingsHandlers = [
     Object.assign(training, { on: b.on as boolean, text_en: en, text_ar: ar, version: training.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
     const j = trainingView();
     return HttpResponse.json(j, tag(j.version));
+  }),
+  // ------------------------------------------------------------------ workload limits (contract 0.15.4132)
+  http.get(`${B}/settings/workload-limits`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ...wlState, ranges: WL_RANGES }, tag(wlState.version)); }),
+  http.put(`${B}/settings/workload-limits`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, wlState.version); if (p) return p;
+    const b = (await request.json()) as Record<string, unknown> & { reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    for (const [k, r] of Object.entries(WL_RANGES)) { const v = b[k]; if (!Number.isInteger(v) || (v as number) < r.min || (v as number) > r.max) errs.push({ path: `/${k}`, code: 'invalid' }); }
+    if (errs.length) return fields(...errs);
+    wlState = { ...wlState, open_per_person: b.open_per_person as number, late_per_person: b.late_per_person as number, version: wlState.version + 1, updated_at: new Date().toISOString() };
+    return HttpResponse.json({ ...wlState, ranges: WL_RANGES }, tag(wlState.version));
   }),
   // ------------------------------------------------------------------ files and exports limits (contract 0.15.2771)
   http.get(`${B}/settings/file-limits`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ...flState, ranges: FL_RANGES, environment: flEnv }, tag(flState.version)); }),

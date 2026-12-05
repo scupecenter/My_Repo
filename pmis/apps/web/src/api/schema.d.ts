@@ -9272,6 +9272,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/workload-limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The workload limits (0.15.4132)
+         * @description 0.15.4132. The setting `workload.limits`: `open_per_person` (0 to 500) and `late_per_person` (0 to 200), the most open and the most late tasks one person should hold on the workload view. 0 means no limit and is the default. `ranges` repeats the default and range of each key. `version` is 0 until the first save and moves on every save (the ETag). Reads need `admin.settings` view.
+         */
+        get: operations["getWorkloadLimits"];
+        /**
+         * Save the workload limits (reason, If-Match, audited)
+         * @description 0.15.4132. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Both numbers are sent. Field errors (422 `validation_failed`,
+         *     code `invalid` or `unknown_key`) name the path. One audit row `workload_limits_update` with before and after values and the reason. A saved value applies within 30 seconds.
+         */
+        put: operations["setWorkloadLimits"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/schedules": {
         parameters: {
             query?: never;
@@ -26335,6 +26360,25 @@ export interface components {
             malware_rescan: number;
             integrity: number;
         };
+        WorkloadLimits: components["schemas"]["WorkloadLimitsInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: components["schemas"]["UserRef"] | null;
+            ranges: {
+                open_per_person: components["schemas"]["WorkloadLimitRange"];
+                late_per_person: components["schemas"]["WorkloadLimitRange"];
+            };
+        };
+        WorkloadLimitsInput: {
+            open_per_person: number;
+            late_per_person: number;
+        };
+        WorkloadLimitRange: {
+            default: number;
+            min: number;
+            max: number;
+        };
         Schedules: components["schemas"]["SchedulesInput"] & {
             version: number;
             /** Format: date-time */
@@ -30238,7 +30282,16 @@ export interface components {
                     review?: number;
                     approve?: number;
                 };
+                /** @description 0.15.4132. The person holds more open tasks than the limit (false when the limit is 0). */
+                over_open?: boolean;
+                /** @description 0.15.4132. The person holds more late tasks than the limit (false when the limit is 0). */
+                over_late?: boolean;
             }[];
+            /** @description 0.15.4132. The workload limits in force (0 = no limit). */
+            limits?: {
+                open_per_person?: number;
+                late_per_person?: number;
+            };
             no_holder: {
                 open: number;
                 late: number;
@@ -48252,6 +48305,62 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getWorkloadLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkloadLimits"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setWorkloadLimits: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["WorkloadLimitsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkloadLimits"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
