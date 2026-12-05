@@ -1002,7 +1002,7 @@
     "stream_na": "This phase does not apply to this site.",
     "dismantle_todo": "Dismantle has no stream in the API yet (owner decision Q41), so there are no tasks to show here.",
     "dismantle_count": "{{count}} Dismantle records",
-    "dismantle_open": "Open in the Dismantle register",
+    "dismantle_gantt": "Work window per record", "dismantle_open": "Open in the Dismantle register",
     "dismantle_denied": "You do not have access to the Dismantle register.",
     "linked_tab": "Linked records",
     "linked_hint": "Every register with records at this site, and the records they point to. Read only.",
@@ -9944,7 +9944,8 @@
     "critical": "Critical path",
     "critical_hint": "Mark the longest chain of dependent tasks, the one that sets the end date",
     "critical_note": "{{count}} tasks on the critical path",
-    "slack": "slack {{count}} days"
+    "sla_hint": "Suggested by the SLA: start to its due date. Never written.",
+    "slack": "slack {{count}} working days"
   },
   "gantt": {
     "title": "Timeline (read only)",
@@ -9977,7 +9978,7 @@
     "view_timeline": "Timeline",
     "view_network": "Network",
     "view_tasks": "Tasks",
-    "network_legend": "Each box waits for the one before it. An arrow is red when the later stage is dated before the stage it waits for.",
+    "critical_stage": "On the critical path", "network_legend": "Each box waits for the one before it. An arrow is red when the later stage is dated before the stage it waits for.",
     "dep_conflict": "Dated before the stage it waits for"
   },
   "siteActivity": {

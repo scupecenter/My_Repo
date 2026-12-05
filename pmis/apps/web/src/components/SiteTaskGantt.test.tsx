@@ -18,6 +18,25 @@ describe('SiteTaskGantt (ENG-11)', () => {
     expect(screen.getByTestId('tgantt-today')).toBeInTheDocument();
   });
 
+  it('draws a dashed suggested bar from the SLA days, never written (item 28)', async () => {
+    await signIn('pm');
+    renderApp(<SiteTaskGantt siteId={siteMeta(0).id} canCritical={false} today="2026-10-25" />);
+    await screen.findByTestId('site-task-gantt');
+    const n = document.querySelectorAll('[data-testid^="tgantt-sla-"]').length;
+    expect(n).toBeGreaterThan(0);
+    expect(n).toBeLessThanOrEqual(document.querySelectorAll('[data-testid^="tgantt-bar-"]').length);
+  });
+
+  it('links a task bar to the register record it reads from (item 28)', async () => {
+    await signIn('pm');
+    renderApp(<SiteTaskGantt siteId={siteMeta(0).id} canCritical={false} today="2026-10-25" />);
+    await screen.findByTestId('site-task-gantt');
+    const links = await screen.findAllByTestId(/^tgantt-src-/);
+    expect(links.length).toBeGreaterThan(0);
+    for (const a of links) expect(a.getAttribute('href')).toMatch(/^\/registers\/[a-z_]+\?record=.+/);
+    expect(screen.getByTestId('tgantt-src-B1').getAttribute('href')).toMatch(/^\/registers\/procurement\?record=/);
+  });
+
   it('the Critical path switch marks the chain, and is absent when the setting leaves it out', async () => {
     await signIn('pm');
     const id = siteMeta(0).id;
