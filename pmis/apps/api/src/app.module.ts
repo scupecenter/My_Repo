@@ -399,7 +399,7 @@ GuestAccessController,
       CspReportController, // SEC-3
       DuplicateRowsSettingsController,
       ScenarioSettingsController, SiteApplicabilityController, // P1 (0052)
-      MailController, HealthController, MailInboundController, MailInboundReceiveController, // 0.15.4250 (own line: FT-15 email-in)
+      MailController, HealthController, MailInboundController, MailInboundReceiveController, // 0.15.4267 (own line: FT-15 email-in)
       ListCataloguesController,
       MasterImportController, TemplateMappingController,
       ContractorsController,
