@@ -5366,6 +5366,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/sla-rules/repoint": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move the open tasks of an SLA rule to another version of the same task
+         * @description 0.15.2793. The door `admin_repoint_sla` (migration 0005) owns the change and existed without a route until now: every task keeps the rule it opened with unless an admin re-points. Only open tasks move (an approved task keeps its rule); both rules must exist and belong to the same task definition (422 `validation_failed`); the caller needs `sla_rules` edit for every region an affected task lies in (403); a reason is required; the change is audited (`sla_repoint`). Answers the number of moved tasks.
+         */
+        post: operations["repointSlaRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/issues/stopped-rows": {
         parameters: {
             query?: never;
@@ -21028,6 +21048,23 @@ export interface components {
             end_event?: components["schemas"]["SlaEndEvent"] | null;
             /** @description 0.12.0 (Q135). Pending SLA Confirmation. */
             pending_confirmation?: boolean;
+        };
+        SlaRepointBody: {
+            /**
+             * Format: uuid
+             * @description The rule whose open tasks move.
+             */
+            from_rule_id: string;
+            /**
+             * Format: uuid
+             * @description Another version of the same task definition.
+             */
+            to_rule_id: string;
+            reason: string;
+        };
+        SlaRepointResult: {
+            /** @description How many open tasks moved. */
+            moved: number;
         };
         WeightItem: {
             code: string;
@@ -41098,6 +41135,33 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    repointSlaRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SlaRepointBody"];
+            };
+        };
+        responses: {
+            /** @description The number of moved tasks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlaRepointResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listIssueStoppedRows: {
