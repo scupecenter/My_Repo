@@ -133,7 +133,7 @@ export function AuthShell({ children, wide = false }: { children: ReactNode; wid
   }, [cfg.data?.default_locale, preview]);
   return (
     <div className={`auth-shell relative grid min-h-screen ${split ? (endSide ? 'lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]' : 'lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]') : ''}`} data-testid="auth-shell" data-anim={anim ? '1' : '0'} data-layout={split ? 'split' : 'single'} data-side={endSide ? 'end' : 'start'}>
-      {split && <aside className={`relative hidden overflow-hidden bg-accent p-10 text-accentInk lg:flex lg:flex-col lg:justify-between ${endSide ? 'lg:order-2' : ''}`} data-testid="auth-panel">
+      {split && <aside className={`auth-panel relative hidden overflow-hidden p-10 text-accentInk lg:flex lg:flex-col lg:justify-between ${endSide ? 'lg:order-2' : ''}`} data-testid="auth-panel">
         <div className="auth-brand-art pointer-events-none absolute inset-0" aria-hidden><NetworkArt className="h-full w-full" /></div>
         <div className="auth-enter relative flex items-center gap-3 text-xl font-bold">
           <LoginLogo className="h-10 w-10 rounded-lg bg-white/15 object-contain p-0.5" fallback={<span className="grid h-10 w-10 place-items-center rounded-lg bg-white/15 text-lg">G</span>} />{t('app.name')}
