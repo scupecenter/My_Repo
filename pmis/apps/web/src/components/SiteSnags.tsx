@@ -1,6 +1,6 @@
 import { Camera, Check, Download, FileUp, Pencil, Plus, Trash2, Undo2 } from 'lucide-react';
 import { EntityRelatedButton } from './EntityRelated';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { downloadDocument } from '@/api/documents';
@@ -8,6 +8,7 @@ import { useDecideEvidence, useRaiseSnag, useSiteSnags, useSnagOp, useSnagPhoto,
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { AnnotatePhoto } from './AnnotatePhoto';
 import { DictateButton } from './DictateButton';
+import { FormDialog } from './FormDialog';
 import { RecordVideo } from './RecordVideo';
 import { RejectDialog } from './RejectDialog';
 import { useTablePrefs } from './TableKit';
@@ -32,7 +33,7 @@ export function snagError(t: (k: string, o?: Record<string, unknown>) => string,
   return taskErrorMessage(t as never, e) || t('snags.err.failed');
 }
 
-function SnagCard({ snag, siteId }: { snag: Snag; siteId: string }) {
+function SnagCard({ snag, siteId, highlight }: { snag: Snag; siteId: string; highlight?: boolean }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const up = useSnagPhoto(siteId), del = useWithdrawSnagPhoto(siteId), op = useSnagOp(siteId), ev = useDecideEvidence(siteId);
@@ -40,16 +41,17 @@ function SnagCard({ snag, siteId }: { snag: Snag; siteId: string }) {
   const shots = rules.shot_types ?? [];
   const [shot, setShot] = useState(shots[0] ?? '');
   const [rejecting, setRejecting] = useState(false);
+  const [deciding, setDeciding] = useState<{ photoId: string; decision: 'accept' | 'reject' } | null>(null);
   const [annotate, setAnnotate] = useState<File | null>(null);
   const camRef = useRef<HTMLInputElement>(null);
   const annRef = useRef<HTMLInputElement>(null);
   const can = (a: string) => (snag.allowed_actions ?? []).includes(a as never);
   const typeName = (i18n.language === 'ar' && snag.snag_type.name_ar) || snag.snag_type.name_en;
   const busy = up.isPending || del.isPending || op.isPending || ev.isPending;
-  const decide = (photoId: string, decision: 'accept' | 'reject') => {
-    const note = window.prompt(t(`snags.evidence_${decision}_prompt`)) ?? '';
-    if (note.trim().length < 3) return;
-    ev.mutate({ snag, photoId, decision, note: note.trim() }, { onSuccess: () => toast(t(`snags.evidence_${decision}ed`)), onError: (e) => toast(snagError(t, e), 'err') });
+  const decide = (note: string) => {
+    if (!deciding) return;
+    const { photoId, decision } = deciding;
+    ev.mutate({ snag, photoId, decision, note }, { onSuccess: () => { setDeciding(null); toast(t(`snags.evidence_${decision}ed`)); }, onError: (e) => toast(snagError(t, e), 'err') });
   };
   const sevName = (i18n.language === 'ar' && snag.severity_label?.name_ar) || snag.severity_label?.name_en || snag.severity;
   const accept = (rules.formats ?? ['JPG', 'PNG', 'HEIC']).map((f) => `.${f.toLowerCase()}`).join(',');
@@ -62,7 +64,7 @@ function SnagCard({ snag, siteId }: { snag: Snag; siteId: string }) {
     op.mutate({ snag, op: o, note }, { onSuccess: () => { setRejecting(false); toast(t(`snags.done_${o}`)); }, onError: (e) => { setRejecting(false); toast(snagError(t, e), 'err'); } });
   const photos = snag.photos ?? [];
   return (
-    <li className="rounded-md border border-line p-3" data-testid={`snag-${snag.id}`} data-state={snag.state}>
+    <li className={`rounded-md border p-3 ${highlight ? 'border-accent bg-accentSoft ring-1 ring-accent' : 'border-line'}`} data-testid={`snag-${snag.id}`} data-state={snag.state}>
       <div className="flex flex-wrap items-center gap-2">
         <b>{snag.title}</b>
         <span className="chip bg-card2">{snag.scope}</span>
@@ -98,8 +100,8 @@ function SnagCard({ snag, siteId }: { snag: Snag; siteId: string }) {
             {p.status === 'pending_evidence' && <span className="chip bg-waitBg text-waitInk" data-testid={`snag-photo-pending-${p.id}`}>{t('snags.pending_evidence')}</span>}
             {p.status === 'pending_evidence' && can('decide_evidence') && (
               <>
-                <button type="button" className="btn px-1 py-0.5 text-xs" data-testid={`snag-evidence-accept-${p.id}`} disabled={busy} onClick={() => decide(p.id, 'accept')}>{t('snags.evidence_accept')}</button>
-                <button type="button" className="btn btn-danger px-1 py-0.5 text-xs" data-testid={`snag-evidence-reject-${p.id}`} disabled={busy} onClick={() => decide(p.id, 'reject')}>{t('snags.evidence_reject')}</button>
+                <button type="button" className="btn px-1 py-0.5 text-xs" data-testid={`snag-evidence-accept-${p.id}`} disabled={busy} onClick={() => setDeciding({ photoId: p.id, decision: 'accept' })}>{t('snags.evidence_accept')}</button>
+                <button type="button" className="btn btn-danger px-1 py-0.5 text-xs" data-testid={`snag-evidence-reject-${p.id}`} disabled={busy} onClick={() => setDeciding({ photoId: p.id, decision: 'reject' })}>{t('snags.evidence_reject')}</button>
               </>
             )}
             {can('upload') && p.status !== 'rejected' && (
@@ -142,7 +144,11 @@ function SnagCard({ snag, siteId }: { snag: Snag; siteId: string }) {
         {can('submit') && <button className="btn btn-primary ms-auto" data-testid={`snag-submit-${snag.id}`} disabled={busy} onClick={() => run('submit')}><Check size={14} />{t('snags.submit')}</button>}
         {can('approve') && <button className="btn btn-primary ms-auto" data-testid={`snag-approve-${snag.id}`} disabled={busy} onClick={() => run('approve')}><Check size={14} />{t('snags.approve')}</button>}
       </div>
+
       <div className="mt-2"><EntityRelatedButton kind="snag" id={snag.id} testid={`snag-related-${snag.id}`} /></div>
+
+      <FormDialog open={!!deciding} onClose={() => setDeciding(null)} title={t(`snags.evidence_${deciding?.decision ?? 'accept'}_prompt`)} testid="snag-evidence-dialog" busy={ev.isPending} onSubmit={decide} />
+
       <RejectDialog open={rejecting} title={t('snags.reject_title', { title: snag.title ?? '' })} onClose={() => setRejecting(false)} onSend={(note) => run('reject', note)} />
     </li>
   );
@@ -204,7 +210,7 @@ function RaiseForm({ siteId, onDone }: { siteId: string; onDone: () => void }) {
 }
 
 /** The QC snags of a site (owner answers Q131 / Q132): photos of the fix by L1, approval by L2 closes the snag; an open snag blocks its stream's PAC / FAC. */
-export function SiteSnags({ siteId }: { siteId: string }) {
+export function SiteSnags({ siteId, highlightId }: { siteId: string; highlightId?: string | null }) {
   const { t, i18n } = useTranslation();
   const q = useSiteSnags(siteId);
   const [raising, setRaising] = useState(false);
@@ -213,6 +219,11 @@ export function SiteSnags({ siteId }: { siteId: string }) {
   const tbl = useTablePrefs('site-snags', SNAG_DEFS);
   const typeLabel = (x: Snag) => (i18n.language === 'ar' && x.snag_type.name_ar) || x.snag_type.name_en;
   const all = q.data?.items ?? [];
+  // A-07: a ?snag= link opens this snag: bring its card into view once the list loads.
+  useEffect(() => {
+    if (!highlightId || !q.isSuccess) return;
+    document.querySelector(`[data-testid="snag-${highlightId}"]`)?.scrollIntoView?.({ block: 'nearest' });
+  }, [highlightId, q.isSuccess, q.data]);
   const needle = search.trim().toLowerCase();
   const items = needle ? all.filter((s) => [s.title, s.scope, s.state, s.severity ?? '', typeLabel(s)].join(' ').toLowerCase().includes(needle)) : all;
   return (
@@ -229,7 +240,7 @@ export function SiteSnags({ siteId }: { siteId: string }) {
         : q.isError ? <p role="alert" className="text-lateInk" data-testid="snags-error">{t('snags.load_failed')}</p>
           : (
             <ul className="space-y-2" data-testid="snag-list" {...displayAttrs(tbl.display)}>
-              {items.map((s) => <SnagCard key={`${s.id}-${s.version}`} snag={s} siteId={siteId} />)}
+              {items.map((s) => <SnagCard key={`${s.id}-${s.version}`} snag={s} siteId={siteId} highlight={s.id === highlightId} />)}
               {!items.length && <li className="text-mute">{t('snags.none')}</li>}
             </ul>
           )}
