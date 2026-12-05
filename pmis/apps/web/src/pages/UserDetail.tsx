@@ -164,7 +164,7 @@ export function UserDetailPage() {
       <Link to="/admin/users" className="text-sm text-mute">{t('users.back')}</Link>
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-bold" data-testid="user-name">{u.display_name}</h1>
-        {u.employee_id && <span className="mono rounded bg-card2 px-1 text-sm">{u.employee_id}</span>}
+        {u.employee_id && <span data-testid="user-staff-link"><PersonTag name={u.display_name} employeeId={u.employee_id} status={u.status} /></span>}
         <span className={`chip ${STATUS_TONE[u.status]}`} data-testid="user-status">{t(`userStatus.${u.status}`)}</span>
         <LocalBadges user={u} />
         <TwoFactorBadge user={u} />

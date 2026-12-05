@@ -110,13 +110,25 @@ describe('GET /staff-registry/{employee_id}: the hover card', () => {
     expect(etag(r)).toBe('"1"');
     expect(r.body).toEqual({
       employee_id: row.id, name_en: `Test Staff ${row.id}`, name_ar: 'موظف تجريبي', position: 'Site Engineer (CW)', team: 'cw', region: 'Tripoli',
-      status: 'active', email: row.email, phone: row.phone, hidden_fields: [], version: 1,
+      status: 'active', email: row.email, phone: row.phone, user_id: null, hidden_fields: [], version: 1,
     });
     expect((await new Api(app).raw('get', `/staff-registry/${row.id}`)).status).toBe(401);
     for (const id of ['0001', '12a4', '12345']) {
       const x = await card(plain, id);
       expect(x.status, id).toBe(404);
       expect(x.body.code).toBe('not_found');
+    }
+  });
+
+  it('ML-08: names the linked user account to the registry administrators only; null for everyone else and when there is no account', async () => {
+    const row = await freeRow(db);
+    expect((await card(admin, row.id)).body.user_id).toBeNull();
+    await db.query('UPDATE users SET employee_id = $1 WHERE id = $2', [row.id, plain.user.id]);
+    try {
+      expect((await card(admin, row.id)).body.user_id).toBe(plain.user.id);
+      expect((await card(plain, row.id)).body.user_id).toBeNull();
+    } finally {
+      await db.query('UPDATE users SET employee_id = $1 WHERE id = $2', [plain.user.employeeId, plain.user.id]);
     }
   });
 

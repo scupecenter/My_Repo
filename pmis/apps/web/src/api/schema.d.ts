@@ -21522,6 +21522,11 @@ export interface components {
             /** Format: email */
             email?: string | null;
             phone?: string | null;
+            /**
+             * Format: uuid
+             * @description The linked user account (same employee_id, never purged); null when the person has no account or the caller is not a registry administrator.
+             */
+            user_id?: string | null;
             hidden_fields: components["schemas"]["StaffField"][];
             /** @description Row version for If-Match (admins). */
             version: number;
