@@ -1,6 +1,9 @@
 # Stories: mobile readiness (design now, build later)
 
-Source: CLAUDE.md, "Mobile app". These stories set API and data requirements for v1 so that the later mobile app needs no schema change.
+Source: owner-answers-2026-11-04.md, "Mobile app". These stories set API and data requirements for v1 so that the later mobile app needs no schema change.
+Status (checked against main 2026-12-04): a requirements or decisions record (rules, stories, questions, answers). It has no single piece of code to check; the code and the tests are the current truth.
+
+Source: owner-answers-2026-11-04.md, "Mobile app". These stories set API and data requirements for v1 so that the later mobile app needs no schema change.
 
 ## MB-01 My tasks only
 - **Given** a site engineer on the mobile client
@@ -35,4 +38,4 @@ Source: CLAUDE.md, "Mobile app". These stories set API and data requirements for
   **And** the EXIF rule (DL-06) uses the capture time.
 
 ## MB-06 Deferred features
-- HSE incidents and clock-in are deferred to the mobile app. No v1 screens are built for them (CLAUDE.md).
+- HSE incidents and clock-in are deferred to the mobile app. No v1 screens are built for them (owner-answers-2026-11-04.md).

@@ -2,7 +2,7 @@ import { GeoService } from '../media/geo.service';
 import { readMediaGeo } from '../media/geo';
 import { burnStamp, parseStamp } from '../media/photo-stamp';
 import { Inject, Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
@@ -22,7 +22,7 @@ import { StorageService, newObjectKey } from '../documents/storage.service';
 import { MatrixAssigneeDto, TaskViewService, accountStatus } from '../workflow/task-view.service';
 
 /**
- * QC snags and the photos of their fix (owner answers Q131 / Q132, CLAUDE.md "Documents and QC"), with the P6 follow-up of the owner answers of
+ * QC snags and the photos of their fix (owner answers Q131 / Q132, owner-answers-2026-11-04.md "Documents and QC"), with the P6 follow-up of the owner answers of
  * 2026-11-04 (migration 0056): severity and the blocking rule (Q233), finder / fixer / approver and the Quality - TE row (Q230), no self-approval of a
  * snag (D230b), all-members L2 (Q231), the EXIF tolerance setting and pending evidence (Q232), and the link with the Quality register record (Q234).
  * Every write is a SECURITY DEFINER function (qc_*); this service only checks the bytes and reads.

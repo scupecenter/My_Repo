@@ -12,7 +12,7 @@ let db: PgClient;
 let admin: Api;
 const R = 7;
 let e: Actor;
-let i: Actor;
+
 let siteId = '';
 let typeId = '';
 
@@ -21,7 +21,7 @@ beforeAll(async () => {
   db = await superDb();
   admin = (await adminApi(app, db)).api;
   e = await actor(app, db, { level: 'entry', regions: [R], grants: [...G('quality', 'view', 'create', 'edit'), ['sites', 'view'], ['sites', 'edit'], ['sites.documents', 'download_documents']] });
-  i = await actor(app, db, { level: 'entry', regions: [R], grants: G('quality', 'view', 'create') });
+  await actor(app, db, { level: 'entry', regions: [R], grants: G('quality', 'view', 'create') });
   const a = await actor(app, db, { level: 'approve', regions: [R], grants: G('quality', 'view', 'approve') });
   await regCell(db, 'quality', R, 'entry', { user: [e.user.id] });
   await regCell(db, 'quality', R, 'approve', { user: [a.user.id] });
