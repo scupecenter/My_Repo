@@ -6199,7 +6199,14 @@
     "prefill_title": "Prefill {{code}} from the latest record",
     "prefill_note": "On a new record with a chosen site, the form fills this column from the latest record of that site and shows it as prefilled; the person can change it. The server never fills it in by itself (imports and API calls are unchanged).",
     "prefill_turn_on": "Switch on",
-    "prefill_turn_off": "Switch off"
+    "prefill_turn_off": "Switch off",
+    "width": "Width",
+    "width_edit": "Set the grid width of {{code}}",
+    "width_title": "Grid width of {{code}}",
+    "width_px": "Width in pixels (60 to 600)",
+    "width_note": "The register grid starts this column at this width. It only changes how the column looks: no record, template or export changes. A person who resizes the column in their own grid keeps their own width. Leave it empty for the screen default.",
+    "width_invalid": "Enter a whole number from 60 to 600, or leave it empty.",
+    "width_clear": "Use the screen default"
   },
   "regions": {
     "sites_count_one": "{{count}} site",
