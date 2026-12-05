@@ -228,3 +228,46 @@ describe('GET /search: risks, issues, invoices and linked records', () => {
     }
   });
 });
+
+describe('GET /search comments (0.15.1456, off by default)', () => {
+  const setOption = (on: boolean) =>
+    db.query(`INSERT INTO settings (key, value, description, updated_at) VALUES ('search.include_comments', $1::jsonb, 'test', now())
+      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [JSON.stringify({ enabled: on })]);
+  it('has no comments group while the option is off, and finds a task comment only for people who can open the task', async () => {
+    const mine = await makeSite(db, R, { prefix: 'CMT' });
+    const def = await db.query(
+      "SELECT td.code FROM task_definitions td JOIN workflow_definitions w ON w.id = td.workflow_id AND w.version = 1 WHERE td.is_active ORDER BY td.code LIMIT 1");
+    const taskId = await makeTask(db, mine, def.rows[0].code as string);
+    const author = (await db.query('SELECT id FROM users ORDER BY created_at LIMIT 1')).rows[0].id as string;
+    const word = `cmtprobe${Date.now()}`;
+    await db.query('INSERT INTO comments (task_id, region_id, author_id, body) VALUES ($1, $2, $3, $4)', [taskId, R, author, `Please check the ${word} on site`]);
+    try {
+      await setOption(false);
+      expect((await admin.api.call('get', `/search?q=${word}&types=comments`)).body.groups).toEqual([]);
+      await setOption(true);
+      const res = await inRegion.api.call('get', `/search?q=${word}&types=comments`);
+      expect(res.status).toBe(200);
+      const hit = (res.body.groups[0]?.items as { href: string; subtitle: string }[] | undefined)?.[0];
+      expect(hit?.href).toBe(`/sites/${mine.id}?task=${taskId}`);
+      expect((await nothing.api.call('get', `/search?q=${word}&types=comments`)).body.groups).toEqual([]);
+    } finally {
+      await setOption(false);
+    }
+  });
+  it('also finds meeting minutes (step 3; status updates cannot be removed again, so they are not seeded here) while the option is on, and nothing while it is off', async () => {
+    const word = `cmtstep3${Date.now()}`;
+    const meet = (await db.query(`INSERT INTO meetings (title, meeting_date, region_id, minutes) VALUES ($1, now(), $2, $3) RETURNING id::text AS id`, [`Step3 meeting ${word}`, R, `Decision: ${word} approved`])).rows[0].id as string;
+    try {
+      await setOption(false);
+      expect((await admin.api.call('get', `/search?q=${word}&types=comments`)).body.groups).toEqual([]);
+      await setOption(true);
+      const res = await admin.api.call('get', `/search?q=${word}&types=comments`);
+      expect(res.status).toBe(200);
+      const items = (res.body.groups[0]?.items ?? []) as { id: string; href: string }[];
+      expect(items.find((x) => x.id === meet)?.href).toBe('/registers/meetings');
+    } finally {
+      await setOption(false);
+      await db.query('DELETE FROM meetings WHERE id = $1', [meet]);
+    }
+  });
+});
