@@ -12,7 +12,10 @@ const inviteFromUsersPage = async (email: string) => {
   await signIn('pm');
   const u = userEvent.setup();
   renderApp(<App />, { route: '/admin/users' });
-  await u.click(await screen.findByTestId('users-invite'));
+  // StandardTable swaps its whole tree when the users query settles (loading fragment -> loaded div), which eats a click that
+  // started on the loading toolbar. Wait for the loaded table so the Invite button keeps its node.
+  await screen.findByTestId('users-list');
+  await u.click(screen.getByTestId('users-invite'));
   await u.type(screen.getByTestId('invite-name'), 'Layla Test');
   await u.type(screen.getByTestId('invite-email'), email);
   await u.click(screen.getByTestId('invite-add-role'));
