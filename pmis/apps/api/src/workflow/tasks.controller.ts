@@ -220,6 +220,23 @@ export class TasksController {
     return body;
   }
 
+  /**
+   * The two numbers beside Approvals and My Work in the menu (N-002, N-024): one call instead of two list calls. Each number is the `counts.total` the matching
+   * list already answers (same scope, same rights, nothing new); a number the caller may not read is null. No row is returned.
+   */
+  @Get('me/menu-counts')
+  async menuCounts(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
+    const total = async (f: () => Promise<{ counts: { total: number } }>): Promise<number | null> => {
+      try { return (await f()).counts.total; } catch (e) { if (e instanceof ProblemException && e.getStatus() === 403) return null; throw e; }
+    };
+    const [approvals, my_work] = await Promise.all([
+      total(() => this.approvals.list(auth, { tab: 'all', limit: '1' }) as Promise<{ counts: { total: number } }>),
+      total(() => this.myWork.list(auth, { bucket: 'do_now', limit: '1' })),
+    ]);
+    res.setHeader('Cache-Control', 'private, no-store');
+    return { approvals, my_work };
+  }
+
   @Get('approvals')
   inbox(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
     return this.approvals.list(auth, q);
