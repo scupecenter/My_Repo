@@ -64,7 +64,7 @@ export function SlaTasksPanel() {
                 <td className="flex flex-wrap gap-2 p-2">
                   {r.mode !== 'none' && r.mode !== 'set' && <button className="btn" data-testid={`sla-task-none-${r.task_code}`} onClick={() => { setWhy(''); setDlg({ task: r, no_sla: true }); }}>{t('slaTasks.mark_none')}</button>}
                   {r.mode === 'none' && <button className="btn" data-testid={`sla-task-clear-${r.task_code}`} onClick={() => { setWhy(''); setDlg({ task: r, no_sla: false }); }}>{t('slaTasks.clear_none')}</button>}
-                  {r.in_draft ? <Link className="btn" to="/admin/workflow" data-testid={`sla-task-edit-${r.task_code}`}>{t('slaTasks.edit_draft')}</Link> : r.mode === 'undecided' && <span className="text-xs text-mute">{t('slaTasks.set_below')}</span>}
+                  {r.in_draft ? <Link className="btn" to="/admin/settings/workflow" data-testid={`sla-task-edit-${r.task_code}`}>{t('slaTasks.edit_draft')}</Link> : r.mode === 'undecided' && <span className="text-xs text-mute">{t('slaTasks.set_below')}</span>}
                 </td>
               </tr>
             ))}

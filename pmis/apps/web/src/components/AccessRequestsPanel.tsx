@@ -1,10 +1,56 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAccessRequests, useCatalogue, useDecideAccessRequest, useProfiles, useReplaceProfile, type AccessRequest } from '@/api/admin';
-import type { PermissionProfileInput } from '@/api/types';
+import { useAccessRequests, useCatalogue, useDecideAccessRequest, useEffectiveAccess, useProfiles, useReplaceProfile, type AccessRequest } from '@/api/admin';
+import type { PermissionProfile, PermissionProfileInput } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { Select } from '@/components/Select';
+
+/** The body of the existing profile PUT with View on one module added (nothing else changes; a profile that has it already is sent as it is). */
+export function profileWithView(profile: PermissionProfile, moduleKey: string, reason: string): PermissionProfileInput {
+  const has = profile.grants.some((g) => g.module_key === moduleKey && g.action === 'view');
+  const grants = profile.grants.map((g) => ({ module_key: g.module_key, action: g.action }));
+  return {
+    code: profile.code, name_en: profile.name_en, ...(profile.name_ar ? { name_ar: profile.name_ar } : {}), ...(profile.description ? { description: profile.description } : {}), is_active: profile.is_active,
+    grants: (has ? grants : [...grants, { module_key: moduleKey, action: 'view' }]) as PermissionProfileInput['grants'],
+    field_rules: (profile.field_rules ?? []).map((r) => ({ field_id: r.field_id, access: r.access })),
+    reason,
+  };
+}
+
+/**
+ * N-045G: one click. View on the requested module goes to the profile the requester already holds (their active assignments name exactly one), through the same
+ * profile PUT as Approve (step-up, reason, audit), then the decision is recorded. When the requester holds no profile or several, or the request names no module,
+ * the dialog says so and Approve (with its choice of profile) is the way. A profile is shared: everyone who holds it gets the View, and the dialog says so.
+ */
+function GrantViewDialog({ req, profiles, onClose }: { req: AccessRequest; profiles: PermissionProfile[]; onClose: () => void }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const eff = useEffectiveAccess(req.user_id);
+  const replace = useReplaceProfile();
+  const decide = useDecideAccessRequest();
+  const [err, setErr] = useState<string | null>(null);
+  const held = new Set((eff.data?.assignments ?? []).filter((a) => a.is_active_now).flatMap((a) => a.profile_ids ?? []));
+  const mine = profiles.filter((p) => held.has(p.id) && p.is_active);
+  const target = mine.length === 1 ? mine[0]! : null;
+  const moduleKey = req.module_key;
+  const submit = (reason: string) => {
+    if (!target || !moduleKey) return;
+    replace.mutate({ profile: target, body: profileWithView(target, moduleKey, reason) }, {
+      onSuccess: () => decide.mutate({ id: req.id, status: 'granted', profile_id: target.id, reason }, { onSuccess: () => { toast(t('accessReq.decided')); onClose(); }, onError: (e) => setErr(errText(e, t)) }),
+      onError: (e) => setErr(errText(e, t)),
+    });
+  };
+  return (
+    <FormDialog open onClose={onClose} testid="access-grant-dialog" title={t('accessReq.grant_title', { name: req.user_name })}
+      disabled={!target || !moduleKey || eff.isPending} busy={replace.isPending || decide.isPending} error={err} onSubmit={submit}>
+      <p className="text-sm">{req.area}</p>
+      {eff.isPending ? null : target && moduleKey
+        ? <p className="text-sm" data-testid="access-grant-target">{t('accessReq.grant_note', { module: moduleKey, profile: target.name_en })}</p>
+        : <p className="text-sm" role="alert" data-testid="access-grant-unresolved">{t('accessReq.grant_unresolved')}</p>}
+    </FormDialog>
+  );
+}
 
 /**
  * N-045 option B, admin side: the open access requests. Approve picks a profile and a module, adds View to that profile through the existing profile
@@ -18,13 +64,13 @@ export function AccessRequestsPanel() {
   const cat = useCatalogue();
   const replace = useReplaceProfile();
   const decide = useDecideAccessRequest();
-  const [dlg, setDlg] = useState<null | { req: AccessRequest; kind: 'approve' | 'decline' }>(null);
+  const [dlg, setDlg] = useState<null | { req: AccessRequest; kind: 'approve' | 'decline' | 'grant' }>(null);
   const [profileId, setProfileId] = useState('');
   const [moduleKey, setModuleKey] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const items = q.data ?? [];
   if (items.length === 0) return null;
-  const open = (req: AccessRequest, kind: 'approve' | 'decline') => { setDlg({ req, kind }); setProfileId(''); setModuleKey(req.module_key ?? ''); setErr(null); };
+  const open = (req: AccessRequest, kind: 'approve' | 'decline' | 'grant') => { setDlg({ req, kind }); setProfileId(''); setModuleKey(req.module_key ?? ''); setErr(null); };
   const close = () => setDlg(null);
   const finish = (req: AccessRequest, status: 'granted' | 'declined', reason: string, profile?: string) =>
     decide.mutate({ id: req.id, status, ...(profile ? { profile_id: profile } : {}), reason }, { onSuccess: () => { toast(t('accessReq.decided')); close(); }, onError: (e) => setErr(errText(e, t)) });
@@ -33,13 +79,7 @@ export function AccessRequestsPanel() {
     if (dlg.kind === 'decline') return finish(dlg.req, 'declined', reason);
     const profile = profiles.data?.find((p) => p.id === profileId);
     if (!profile || !moduleKey) return;
-    const has = profile.grants.some((g) => g.module_key === moduleKey && g.action === 'view');
-    const body: PermissionProfileInput = {
-      code: profile.code, name_en: profile.name_en, ...(profile.name_ar ? { name_ar: profile.name_ar } : {}), ...(profile.description ? { description: profile.description } : {}), is_active: profile.is_active,
-      grants: has ? profile.grants.map((g) => ({ module_key: g.module_key, action: g.action })) as PermissionProfileInput['grants'] : [...profile.grants.map((g) => ({ module_key: g.module_key, action: g.action })), { module_key: moduleKey, action: 'view' }] as PermissionProfileInput['grants'],
-      field_rules: (profile.field_rules ?? []).map((r) => ({ field_id: r.field_id, access: r.access })),
-      reason,
-    };
+    const body = profileWithView(profile, moduleKey, reason);
     replace.mutate({ profile, body }, { onSuccess: () => finish(dlg.req, 'granted', reason, profile.id), onError: (e) => setErr(errText(e, t)) });
   };
   return (
@@ -48,11 +88,13 @@ export function AccessRequestsPanel() {
       <ul className="space-y-1">{items.map((r) => (
         <li key={r.id} data-testid={`access-request-${r.id}`} className="flex flex-wrap items-center gap-2">
           <span>{r.user_name}: <span className="mono" dir="ltr">{r.area}</span></span>
+          {r.module_key && <button type="button" className="btn" data-testid={`access-grant-${r.id}`} onClick={() => open(r, 'grant')}>{t('accessReq.grant')}</button>}
           <button type="button" className="btn" data-testid={`access-approve-${r.id}`} onClick={() => open(r, 'approve')}>{t('accessReq.approve')}</button>
           <button type="button" className="btn" data-testid={`access-decline-${r.id}`} onClick={() => open(r, 'decline')}>{t('accessReq.decline')}</button>
         </li>
       ))}</ul>
-      {dlg && (
+      {dlg?.kind === 'grant' && <GrantViewDialog req={dlg.req} profiles={(profiles.data ?? [])} onClose={close} />}
+      {dlg && dlg.kind !== 'grant' && (
         <FormDialog open onClose={close} testid="access-dialog" title={t(dlg.kind === 'approve' ? 'accessReq.approve_title' : 'accessReq.decline_title', { name: dlg.req.user_name })}
           disabled={dlg.kind === 'approve' && (!profileId || !moduleKey)} busy={replace.isPending || decide.isPending} error={err} onSubmit={submit}>
           <p className="text-sm">{dlg.req.area}</p>

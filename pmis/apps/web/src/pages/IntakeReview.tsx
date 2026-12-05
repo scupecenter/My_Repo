@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
+import { DraftRegion } from '@/components/DraftRegion';
 import { useDecideIntake, useIntakeQueue, useStageIntake, type IntakeRow } from '@/api/masterImport';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -49,6 +50,7 @@ export function IntakeReview() {
   };
   return (
     <section className="space-y-3" data-testid="intake-review">
+      <DraftRegion id="intake-review" scope="pages">
       <p className="text-sm text-mute">{t('tmap.review_hint')}</p>
       <form className="card grid gap-2 p-3 sm:grid-cols-[10rem_1fr_auto]" data-testid="intake-stage-form" onSubmit={(e) => { e.preventDefault(); send(); }}>
         <label className="text-sm">{t('tmap.review_kind')}
@@ -103,6 +105,7 @@ export function IntakeReview() {
         </table>
         {!items.length && <EmptyState title={t('tmap.review_empty')} />}
       </div>
+      </DraftRegion>
     </section>
   );
 }
