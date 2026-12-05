@@ -4,6 +4,7 @@ import { DndRoot, DragItem, DropZone } from './dnd/Dnd';
 import { useTranslation } from 'react-i18next';
 import { monthGrid, type DayItem } from '@/lib/monthGrid';
 
+const TONES = ['bg-openBg text-openInk', 'bg-waitBg text-waitInk', 'bg-doneBg text-doneInk', 'bg-lockBg text-lockInk'];
 export type CalView = 'month' | 'week' | 'day' | 'agenda';
 const VIEWS: CalView[] = ['month', 'week', 'day', 'agenda'];
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -53,7 +54,7 @@ export function CalendarGrid({ testid, items, onOpen, head, onMove, onResize }: 
     const last = endOf(i);
     const cont = day !== i.date;
     const handle = !!onResize && !!i.resizable && day === last && draggable;
-    const tone = i.late ? 'bg-lateBg text-lateInk' : 'bg-openBg text-openInk';
+    const tone = i.late ? 'bg-lateBg text-lateInk' : (TONES[(i.tone ?? 0) % TONES.length] ?? TONES[0]);
     const keyResize = (e: React.KeyboardEvent) => {
       if (!handle || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') || !(e.target as HTMLElement).closest('[data-resize-handle]')) return;
       e.preventDefault();
