@@ -794,6 +794,7 @@
     "tab_priority": "Priority"
   },
   "common": {
+    "add": "Add",
     "pref_save_failed": "Your choice could not be saved. It stays on this screen only.",
     "name_ar_missing": "Arabic name is empty: Arabic users will see the English name.",
     "pick_date": "Pick a date from the calendar",
@@ -2428,6 +2429,8 @@
     "confirm": "Save the messaging settings? The change applies at once and is audited with your reason."
   },
   "messages": {
+    "deleted": "This message was deleted.",
+    "edit": "Edit",
     "new": "New message",
     "unread": "Unread",
     "unread_only": "Unread only",
@@ -11924,6 +11927,11 @@
     "off": "Ask is off. A System Admin turns it on in Settings > Ask.",
     "placeholder": "Ask a question about the workspace data",
     "send": "Ask",
+    "chat_private": "Only you see this answer. Nothing is sent to the chat unless you tap Share in chat.",
+    "chat_about": "About",
+    "chat_about_none": "No record",
+    "chat_share": "Share in chat",
+    "chat_share_head": "Ask:",
     "engine_kpi": "Figures",
     "engine_view": "Saved views",
     "engine_search": "Search",

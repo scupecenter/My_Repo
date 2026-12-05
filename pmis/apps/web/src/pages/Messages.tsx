@@ -13,6 +13,7 @@ import { useSites } from '@/api/sites';
 import { useRegisterDefs } from '@/api/registers';
 import type { MessageItem, MessageLink, MessageLinkInput, MessageThread, MessageThreadSummary, MessagingFeaturesState, UserPickerItem } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { ChatAsk } from '@/components/ChatAsk';
 import { PeoplePicker } from '@/components/PeoplePicker';
 import { SavedViews } from '@/components/SavedViews';
 import { PersonTag } from '@/components/PersonTag';
@@ -271,6 +272,7 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
   const read = useMarkRead();
   const reply = useReply(id);
   const [body, setBody] = useState('');
+  const [askReq, setAskReq] = useState<{ question: string; nonce: number } | null>(null);
   const [extras, setExtras] = useState<{ files: { id: string; name: string }[]; links: MessageLinkInput[] }>({ files: [], links: [] });
   // Opening a thread marks it read, once per thread.
   const { mutate: markRead } = read;
@@ -285,6 +287,8 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
   const send = () => {
     const text = body.trim();
     if (!text) return;
+    const asked = /^\/ask\s+(.{3,})$/s.exec(text); // ASK-5: "/ask <question>" asks Ask privately, it is never sent as a message
+    if (open && asked) { setAskReq({ question: asked[1]!.trim(), nonce: Date.now() }); setBody(''); return; }
     const ex: MessageExtras = open ? { attachment_ids: extras.files.map((f) => f.id), links: extras.links } : {};
     setBody('');
     setExtras({ files: [], links: [] });
@@ -307,6 +311,8 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
         <textarea id="reply-body" data-testid="reply-body" className="input mt-1 min-h-20" maxLength={BODY_MAX} placeholder={t('messages.reply_placeholder')} value={body} onChange={(e) => setBody(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } }} />
         {open && <ComposerExtras extras={extras} setExtras={setExtras} testid="reply" features={features} />}
+        {open && <ChatAsk links={[th.original, ...th.replies].flatMap((m) => m.links ?? [])} request={askReq} sharing={reply.isPending}
+          onShare={(text) => reply.mutate({ body: text, author })} />}
         {reply.isError && <p role="alert" data-testid="reply-error" className="mt-1 text-lateInk">{errText(reply.error, t)}</p>}
         <div className="mt-2 flex justify-end"><button className="btn btn-accent" data-testid="reply-send" disabled={!body.trim() || reply.isPending} onClick={send}><Send size={14} className="rtl:-scale-x-100" />{t('messages.send')}</button></div>
       </div>
