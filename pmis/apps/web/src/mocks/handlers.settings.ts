@@ -358,6 +358,12 @@ const training: { on: boolean; text_en: string; text_ar: string; version: number
   { on: false, text_en: '', text_ar: '', version: 1, updated_at: null, updated_by: null };
 const trainingView = () => ({ ...training, can_edit: isAdmin() });
 const locksView = () => ({ ...locks, can_edit: isAdmin() });
+/** 0.15.894 (N-108): the maintenance window, in memory, unset by default. */
+const maint: { starts_at: string | null; ends_at: string | null; text_en: string; text_ar: string; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
+  { starts_at: null, ends_at: null, text_en: '', text_ar: '', version: 1, updated_at: null, updated_by: null };
+const maintView = () => ({ starts_at: maint.starts_at, ends_at: maint.ends_at, text_en: maint.text_en, text_ar: maint.text_ar,
+  show: !!maint.starts_at && !!maint.ends_at && new Date(maint.ends_at).getTime() > Date.now(),
+  updated_at: maint.updated_at, updated_by: maint.updated_by, version: maint.version, can_edit: isAdmin() });
 /** 0.15.899 (N-092): the who-viewed log setting, in memory, everything off by default. */
 const viewLog: { entity_types: string[]; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { entity_types: [], version: 1, updated_at: null, updated_by: null };
@@ -1499,6 +1505,27 @@ export const settingsHandlers = [
   }),
 
   // ------------------------------------------------------------------ 0.15.190: admin lock keys (block public sharing, disable export), both off by default
+  http.get(`${B}/settings/maintenance-window`, () => { const g = guard(); if (g) return g; const j = maintView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/maintenance-window`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ starts_at?: string | null; ends_at?: string | null; text_en?: string; text_ar?: string; reason?: string }>(request);
+    const errs: { path: string; code: string }[] = [];
+    if (b.starts_at === undefined) errs.push({ path: '/starts_at', code: 'required' });
+    if (b.ends_at === undefined) errs.push({ path: '/ends_at', code: 'required' });
+    if ((b.starts_at === null) !== (b.ends_at === null)) errs.push({ path: '/ends_at', code: 'required' });
+    if (b.starts_at && b.ends_at && new Date(b.ends_at) <= new Date(b.starts_at)) errs.push({ path: '/ends_at', code: 'invalid_order' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, maint.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    if (b.starts_at === maint.starts_at && b.ends_at === maint.ends_at && (b.text_en ?? '') === maint.text_en && (b.text_ar ?? '') === maint.text_ar) return problem(409, 'invalid_transition', 'This is already the maintenance window in force.');
+    const v = viewer()!;
+    Object.assign(maint, { starts_at: b.starts_at ?? null, ends_at: b.ends_at ?? null, text_en: b.text_en ?? '', text_ar: b.text_ar ?? '', version: maint.version + 1, updated_at: new Date().toISOString(),
+      updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
+    const j = maintView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
   /** 0.15.899 (N-092): access transparency, in memory; the who-viewed types start empty. */
   http.get(`${B}/settings/access-explanation`, ({ request }) => {
     const g = guard(); if (g) return g;
