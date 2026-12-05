@@ -75,6 +75,13 @@ const SENDERS = new Map<string, Sender>();
 export const registerFieldSender = (kind: string, send: Sender): void => { SENDERS.set(kind, send); };
 export const clearFieldSenders = (): void => { SENDERS.clear(); };
 
+/** Field forms (0.15.596): sent like the snag kinds, the action id as Idempotency-Key; a replay returns the first row. */
+SENDERS.set('form_submit', async (a) => {
+  if (!a.siteId || !a.formCode) return { kind: 'skip', note: 'no form' };
+  await api.post(`/sites/${a.siteId}/field-forms`, { body: { client_id: a.id, form_code: a.formCode, answers: a.answers ?? {}, signature: a.signature ?? null, signer_name: a.signerName ?? null, captured_at: a.capturedAt ?? a.createdAt, ...(a.photos && Object.keys(a.photos).length ? { photos: a.photos } : {}) }, idempotencyKey: a.id });
+  return { kind: 'ok' };
+});
+
 /** The shared error mapping of a sender: 401 stops the run, the refusal codes need attention with the server's words, anything else is tried again later. */
 export function outcomeOfError(e: unknown): SendOutcome {
   if (e instanceof ApiError) {

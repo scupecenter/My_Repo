@@ -38,7 +38,16 @@ export interface FieldAction {
   lat?: number | null;
   lon?: number | null;
   inAppCamera?: boolean;
+  // field form (0.15.596): the site, the kind, the answers and the signature drawn on the device (a PNG data URL)
+  siteId?: string;
+  formCode?: string;
+  answers?: Record<string, unknown>;
+  signature?: string | null;
+  signerName?: string | null;
+  /** Visit checklist photos (0.15.831): check item key to a small JPEG data URL, taken on the device. */
+  photos?: Record<string, string>;
 }
+
 
 /** The group an action is ordered and blocked by. */
 export const groupOf = (a: Pick<FieldAction, 'groupId' | 'snagId' | 'id'>): string => a.groupId ?? a.snagId ?? a.id;

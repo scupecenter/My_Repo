@@ -56,6 +56,8 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Dashboard number format | `apps/web/src/lib/dashFormat.ts`, `api/dashNumberFormat.ts`, `pages/settings/DashNumberFormatSettings.tsx`; `db/sql/1071_dash_number_format.sql` | `fmtNum` / `fmtPct` behind `dashboardBits.num` / `pct`; the Dashboard sets the format from ui.features section `dash_number_format` (`grouping` true, `arabic_digits` false). Replaces the ad-hoc `toFixed` and `Intl.NumberFormat` calls of the dashboard files. |
 | Installer | `tools/install/` | `install-ubuntu.sh` and `update.sh`, the Ubuntu installer scripts. |
 | Capacity sizer | `tools/capacity-sizer/index.html` | Customer sizing tool, a single HTML page (Arabic, RTL). |
+| Field forms | `apps/api/src/field-forms/`, setting `field.forms` | Offline forms (0667); stacked on field mode; customer text `docs/customer/05-field-mode.md`. |
+| Visit checklists | `docs/plans/2026-11-29-visit-checklists.md` | A tick-list item with a photo per item in the field forms (migration 0831, contract 0.15.831); stacked on field forms |
 | Anomaly alerts | `db/sql/800_anomaly_alerts.sql`, `docs/spec/anomaly-alerts.md` | Three kinds of the generic alert rules (region progress drop, stuck site, contractor rejection spike), notifications only. Built with migration 0801. |
 | Display extras | `apps/web/src/lib/uiExtras.ts`, `components/DisplayExtrasCard.tsx` | Per-device switches for small display features; plan `docs/plans/2026-11-28-display-extras.md`, customer text `docs/customer/display-extras.md`. |
 | Capacity planning | `docs/plans/2026-11-28-capacity-planning.md` | Migration 0666 views and functions; no new table. |
