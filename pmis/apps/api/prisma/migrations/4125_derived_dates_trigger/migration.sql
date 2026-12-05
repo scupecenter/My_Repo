@@ -31,7 +31,7 @@ BEGIN
     blk := E'BEGIN\n'
       || E'  -- 4125 (T-3): the derived dates of item 14, folded into the computed host (see migration 4125_derived_dates_trigger). Gated by the\n'
       || E'  -- ui.features.derived_dates flags (both OFF by default); a typed date always wins over a derived one.\n'
-      || E'  IF NEW.register_key IN (''warranty_dlp'', ''tools_equipment'') THEN\n'
+      || E'  IF NEW.register_key IN (''warranty_dlp'', ''tools_equipment'') AND (TG_OP = ''INSERT'' OR NEW.data IS DISTINCT FROM OLD.data) THEN\n'
       || E'    -- one source of the defaults: derived_dates_cfg() (4215, server derived dates, defaults on since 4222) when it exists, else the stored setting alone\n'
       || E'    IF to_regprocedure(''public.derived_dates_cfg()'') IS NOT NULL THEN\n'
       || E'      EXECUTE ''SELECT public.derived_dates_cfg()'' INTO dd_cfg;\n'
