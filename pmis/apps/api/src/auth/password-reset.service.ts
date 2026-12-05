@@ -19,7 +19,6 @@ import { UserStateService } from './user-state.service';
 /** "Forgot password" by email (migration 0162). Every choice is listed in the pull request. */
 /** The counts and the window are the limits reset.* (migration 4007; defaults 10, 3, 20 and 60 minutes). */
 const resetWindowMs = (): number => limit('reset.window_minutes') * 60_000;
-export const RESET_MINUTES = 30;
 
 const requestSchema = z.object({ identifier: z.string().trim().min(1).max(254) }).strict();
 /** The token is 32 random bytes as base64url (43 characters). Anything else is refused before it reaches the database. */
@@ -79,7 +78,7 @@ export class PasswordResetService {
             await this.mail.sendToUser(row.user_id, {
               kind: 'identity.password_reset',
               subject: 'GSDN Workspace: reset your password',
-              text: `Someone asked to reset the password of your GSDN Workspace account.\n\nOpen this link to choose a new password. It works once and expires in ${RESET_MINUTES} minutes:\n\n{{app_url}}/reset-password#token=${token}\n\n`
+              text: `Someone asked to reset the password of your GSDN Workspace account.\n\nOpen this link to choose a new password. It works once and expires in ${limit('reset.link_minutes')} minutes:\n\n{{app_url}}/reset-password#token=${token}\n\n`
                 + 'If you did not ask for this, ignore this message: your password has not changed. The link does not sign you in.',
               sensitive: true,
             });
