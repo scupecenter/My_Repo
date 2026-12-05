@@ -189,7 +189,7 @@ export function InterfaceSettings() {
         </div>
         <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-guard-enabled" checked={v.unsaved_guard.enabled} onChange={(e) => set('unsaved_guard', { enabled: e.target.checked })} />{t('ui.guard_enabled')}</label>
         <div className="grid gap-1 sm:grid-cols-2">
-          {(['settings', 'dialogs', 'drawers', 'inline', 'composers', 'navigation'] as const).map((k) => (
+          {(['settings', 'dialogs', 'drawers', 'inline', 'composers', 'navigation', 'pages'] as const).map((k) => (
             <label key={k} className="flex items-center gap-2 text-sm" title={t(`ui.guard_${k}_hint`)}><input type="checkbox" disabled={!can || !v.unsaved_guard.enabled} data-testid={`ui-guard-${k}`} checked={v.unsaved_guard[k]} onChange={(e) => set('unsaved_guard', { [k]: e.target.checked })} />{t(`ui.guard_${k}`)}</label>
           ))}
         </div>
