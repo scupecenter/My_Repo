@@ -391,3 +391,5 @@ Planned for the end of the build, after the open work above is merged: multi-pro
 - 2026-12-04 (MB-03 geofence flag, migration 7220): a snag fix photo upload now writes the distance to the site, the geofence result (inside, outside, no_gps) and the radius in force; the radius is the new setting qc.geofence_radius_m (default 300 m, Settings > Documents > Media > Photo proof, in GET and PUT /settings/documents-qc). The photo is accepted either way and an outside one shows a chip for the reviewer. No role, grant or permission key change.
 
 > **I-6, formula breadth (2026-12-05, migration 4219):** typed expressions (number, text, date, test), chaining of computed columns with a cycle check at save, composes with #1489. Plan `docs/plans/2026-12-05-formula-breadth.md`.
+
+> **I-6 port (2026-12-05, migration 4219, #3171):** from #3133: upper, trim, left, right, substr, today, year, month, day and link parts (read-time, region-checked) with a cross-register loop check; no second evaluator. Plan `docs/plans/2026-12-05-formula-breadth.md`.

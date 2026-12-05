@@ -2,9 +2,10 @@
 // Operators: + - * / and parentheses. Functions: min(a,b,...), max(a,b,...), round(x) or round(x, digits). Names are column codes. Limits match the database: 40 parts, 6 levels.
 // Wider formulas (4219): text "abc" and dates date("2026-12-01") are values too; tests are = != > >= < <= and and(), or(), not(); if(test, a, b) chooses; functions abs(x), len(t), lower(t),
 // concat(t, ...), add_days(d, n), days_between(from, to), year(d), month(d), day(d), dow(d). Types come from the columns; the result of the whole formula must be a number.
+// More text and date (ported from #3133): upper(t), trim(t), left(t, n), right(t, n), substr(t, from, count), today(). A linked record's field: link(link_field, source_field), typed from the linked register.
 export type VType = 'number' | 'text' | 'date';
-export type Op = 'add' | 'sub' | 'mul' | 'div' | 'min' | 'max' | 'round' | 'abs' | 'days_between' | 'date_part' | 'len' | 'add_days' | 'concat' | 'lower' | 'eq' | 'ne' | 'gt' | 'ge' | 'lt' | 'le' | 'and' | 'or' | 'not' | 'if';
-export type ExprNode = { field: string } | { const: number | string } | { date: string } | { op: Op; args: ExprNode[]; digits?: number; part?: 'year' | 'month' | 'day' | 'dow'; as?: VType };
+export type Op = 'add' | 'sub' | 'mul' | 'div' | 'min' | 'max' | 'round' | 'abs' | 'days_between' | 'date_part' | 'len' | 'add_days' | 'concat' | 'lower' | 'upper' | 'trim' | 'left' | 'right' | 'substr' | 'today' | 'eq' | 'ne' | 'gt' | 'ge' | 'lt' | 'le' | 'and' | 'or' | 'not' | 'if';
+export type ExprNode = { field: string } | { const: number | string } | { date: string } | { link: { field: string; source: string } } | { op: Op; args: ExprNode[]; digits?: number; part?: 'year' | 'month' | 'day' | 'dow'; as?: VType };
 export type ParseResult = { ok: true; expr: ExprNode } | { ok: false; error: 'empty' | 'syntax' | 'unknown_column' | 'too_big' | 'type'; detail?: string };
 
 type Tok = { t: 'num'; v: number } | { t: 'str'; v: string } | { t: 'id'; v: string } | { t: 'sym'; v: string };
@@ -28,7 +29,7 @@ export function size(n: ExprNode): number { return 1 + ('args' in n ? n.args.red
 export function depth(n: ExprNode): number { return 1 + ('args' in n ? Math.max(0, ...n.args.map(depth)) : 0); }
 
 const NUM_FN: Record<string, Op> = { abs: 'abs', min: 'min', max: 'max' };
-const ARITY: Record<string, [number, number]> = { abs: [1, 1], min: [2, 8], max: [2, 8], len: [1, 1], lower: [1, 1], concat: [2, 8], add_days: [2, 2], days_between: [2, 2], year: [1, 1], month: [1, 1], day: [1, 1], dow: [1, 1], and: [2, 8], or: [2, 8], not: [1, 1], if: [3, 3], date: [1, 1], round: [1, 2] };
+const ARITY: Record<string, [number, number]> = { abs: [1, 1], min: [2, 8], max: [2, 8], len: [1, 1], lower: [1, 1], upper: [1, 1], trim: [1, 1], left: [2, 2], right: [2, 2], substr: [3, 3], today: [0, 0], concat: [2, 8], add_days: [2, 2], days_between: [2, 2], year: [1, 1], month: [1, 1], day: [1, 1], dow: [1, 1], and: [2, 8], or: [2, 8], not: [1, 1], if: [3, 3], date: [1, 1], round: [1, 2] };
 const CMP: Record<string, Op> = { '=': 'eq', '!=': 'ne', '>': 'gt', '>=': 'ge', '<': 'lt', '<=': 'le' };
 
 /** The type of a part (bool for a test), or null when the parts do not fit. */
@@ -36,6 +37,7 @@ export function typeOf(n: ExprNode, types: Record<string, VType>): VType | 'bool
   if ('field' in n) return types[n.field] ?? null;
   if ('const' in n) return typeof n.const === 'number' ? 'number' : 'text';
   if ('date' in n) return 'date';
+  if ('link' in n) return types[linkKey(n.link.field, n.link.source)] ?? null;
   const t = n.args.map((a) => typeOf(a, types));
   if (t.some((x) => x === null)) return null;
   const all = (k: string) => t.every((x) => x === k);
@@ -45,13 +47,19 @@ export function typeOf(n: ExprNode, types: Record<string, VType>): VType | 'bool
     case 'date_part': return t[0] === 'date' ? 'number' : null;
     case 'len': return t[0] === 'text' ? 'number' : null;
     case 'add_days': return t[0] === 'date' && t[1] === 'number' ? 'date' : null;
-    case 'concat': case 'lower': return all('text') ? 'text' : null;
+    case 'concat': case 'lower': case 'upper': case 'trim': return all('text') ? 'text' : null;
+    case 'left': case 'right': return t[0] === 'text' && t[1] === 'number' ? 'text' : null;
+    case 'substr': return t[0] === 'text' && t[1] === 'number' && t[2] === 'number' ? 'text' : null;
+    case 'today': return 'date';
     case 'eq': case 'ne': case 'gt': case 'ge': case 'lt': case 'le': return t[0] === t[1] && t[0] !== 'bool' ? 'bool' : null;
     case 'and': case 'or': case 'not': return all('bool') ? 'bool' : null;
     case 'if': return t[0] === 'bool' && t[1] === t[2] && t[1] !== 'bool' ? (t[1] as VType) : null;
   }
   return null;
 }
+
+/** The key under which the type of a link part is given: `link:<link field>.<source field>`. */
+export const linkKey = (field: string, source: string) => `link:${field}.${source}`;
 
 export function parseFormula(src: string, codes: string[], types?: Record<string, VType>): ParseResult {
   if (!src.trim()) return { ok: false, error: 'empty' };
@@ -87,9 +95,12 @@ export function parseFormula(src: string, codes: string[], types?: Record<string
   };
   const unary = (): ExprNode => (eat('-') ? bin('sub', { const: 0 }, unary()) : atom());
   const call = (name: string): ExprNode => {
-    const args: ExprNode[] = [cmp()];
-    while (eat(',')) args.push(cmp());
-    if (!eat(')')) fail('syntax');
+    const args: ExprNode[] = [];
+    if (!eat(')')) {
+      args.push(cmp());
+      while (eat(',')) args.push(cmp());
+      if (!eat(')')) fail('syntax');
+    }
     const [lo, hi] = ARITY[name];
     if (args.length < lo || args.length > hi) return fail('syntax', name);
     if (name === 'round') {
@@ -117,6 +128,14 @@ export function parseFormula(src: string, codes: string[], types?: Record<string
       return fail('syntax');
     }
     const next = peek();
+    if (k.v === 'link' && next && next.t === 'sym' && next.v === '(' && !codes.includes('link')) {
+      p += 1;
+      const f = toks[p], comma = toks[p + 1], sc = toks[p + 2], close = toks[p + 3];
+      if (!f || f.t !== 'id' || !comma || comma.t !== 'sym' || comma.v !== ',' || !sc || sc.t !== 'id' || !close || close.t !== 'sym' || close.v !== ')') return fail('syntax', 'link');
+      p += 4;
+      if (!ty[linkKey(f.v, sc.v)]) return fail('unknown_column', `${f.v}.${sc.v}`);
+      return { link: { field: f.v, source: sc.v } };
+    }
     if (next && next.t === 'sym' && next.v === '(' && ARITY[k.v] && !codes.includes(k.v)) { p += 1; return call(k.v); }
     if (!codes.includes(k.v)) return fail('unknown_column', k.v);
     return { field: k.v };
@@ -137,6 +156,7 @@ export function formulaText(n: ExprNode): string {
   if ('field' in n) return n.field;
   if ('const' in n) return typeof n.const === 'string' ? `"${n.const}"` : String(n.const);
   if ('date' in n) return `date("${n.date}")`;
+  if ('link' in n) return `link(${n.link.field}, ${n.link.source})`;
   const sym = { add: '+', sub: '-', mul: '*', div: '/', eq: '=', ne: '!=', gt: '>', ge: '>=', lt: '<', le: '<=' } as const;
   const a = n.args.map(formulaText);
   if (n.op in sym) return `(${a[0]}${sym[n.op as keyof typeof sym]}${a[1]})`;

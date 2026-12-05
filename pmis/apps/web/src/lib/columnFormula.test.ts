@@ -47,4 +47,21 @@ describe('parseFormula', () => {
     expect(parseFormula('lower(title)', cs, types)).toMatchObject({ ok: false, error: 'type' });
     expect(parseFormula('date("2026-13-xx")', cs, types)).toMatchObject({ ok: false });
   });
+  it('parses the text and date breadth: upper, trim, left, right, substr, today, and link parts typed from the linked register', () => {
+    const types = { title: 'text', due: 'date', qty: 'number', 'link:site.price': 'number', 'link:site.name': 'text' } as const;
+    const cs = ['title', 'due', 'qty'];
+    expect(parseFormula('len(upper(trim(title))) + len(left(title, 2))', cs, types).ok).toBe(true);
+    expect(parseFormula('len(right(title, 2)) + len(substr(title, 2, 3))', cs, types).ok).toBe(true);
+    expect(parseFormula('days_between(today(), due)', cs, types).ok).toBe(true);
+    expect(parseFormula('year(today()) + month(due) + day(due)', cs, types).ok).toBe(true);
+    const r = parseFormula('qty * link(site, price)', cs, types);
+    expect(r).toEqual({ ok: true, expr: { op: 'mul', args: [{ field: 'qty' }, { link: { field: 'site', source: 'price' } }] } });
+    expect(formulaText(r.ok ? r.expr : { const: 0 })).toBe('(qty*link(site, price))');
+    expect(parseFormula('len(link(site, name))', cs, types).ok).toBe(true);
+    expect(parseFormula('link(site, nope)', cs, types)).toMatchObject({ ok: false, error: 'unknown_column', detail: 'site.nope' });
+    expect(parseFormula('link(site)', cs, types)).toMatchObject({ ok: false, error: 'syntax' });
+    expect(parseFormula('left(title)', cs, types)).toMatchObject({ ok: false, error: 'syntax' });
+    expect(parseFormula('left(qty, 2)', cs, types)).toMatchObject({ ok: false, error: 'type' });
+    expect(parseFormula('today()', cs, types)).toMatchObject({ ok: false, error: 'type' });
+  });
 });

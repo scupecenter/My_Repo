@@ -7,9 +7,10 @@ const sql = readFileSync(join(__dirname, '../../../db/sql/4219_formula_breadth.s
 const mirror = readFileSync(join(__dirname, '../prisma/migrations/4219_formula_breadth/migration.sql'), 'utf8');
 
 describe('4219 formula breadth', () => {
-  it('is additive and mirrored, with no table, trigger, grant or permission change', () => {
+  it('is additive and mirrored, with no new table or trigger and no permission change (only read grants for the definer)', () => {
     expect(mirror).toBe(sql);
     expect(sql).not.toMatch(/DROP\s+(TABLE|COLUMN)|CREATE\s+(TABLE|TRIGGER)|ALTER\s+TABLE|INSERT\s+INTO\s+(permissions|roles)/i);
+    expect(sql.match(/^GRANT .*$/gm)).toEqual(['GRANT SELECT ON register_records, register_links, register_fields TO pmis_definer;']);
   });
   it('keeps the 0954 names the trigger and the back-fill call', () => {
     expect(sql).toContain('FUNCTION reg_expr_eval(p_node jsonb, p_data jsonb) RETURNS numeric');
@@ -29,7 +30,8 @@ describe('4219 formula breadth', () => {
     expect(sql.match(/changed nothing/g)?.length).toBe(2);
     expect(sql).toContain('expected 2 formula checks');
   });
-  it('leaves cross-register inputs out (I-2)', () => {
-    expect(sql).not.toMatch(/register_records[^;]{0,80}register_key\s*=\s*p_node/);
+  it('takes link parts and the text and date breadth, and checks loops across registers', () => {
+    for (const x of ["'upper'", "'trim'", "'left'", "'right'", "'substr'", "'today'", "'year'", "'month'", "'day'", 'rcol_expr_refs', 'rcol_formula_refs', 'app_region_read']) expect(sql).toContain(x);
+    expect(sql).toContain("reg_expr_eval(fm -> ''expr'', NEW.data, NEW.register_key)");
   });
 });
