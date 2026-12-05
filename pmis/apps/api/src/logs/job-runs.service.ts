@@ -33,6 +33,11 @@ export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
     bk.unref();
     this.timers.push(bk);
     setTimeout(() => void this.backupMissingCheck(), 120_000).unref();
+    // 6206 (ML-05): the data quality checks raise one in-app alert per check with a count (once a day per System Admin; every run after the first of the day is a no-op)
+    const dq = setInterval(() => void this.dataQualityAlert(), BACKUP_CHECK_EVERY_MS);
+    dq.unref();
+    this.timers.push(dq);
+    setTimeout(() => void this.dataQualityAlert(), 180_000).unref();
     dp.unref();
     this.timers.push(dp);
     a.unref();
@@ -116,6 +121,11 @@ export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
   /** 0240: raises the security alert `backup_missing` when no backup succeeded in the last 24 hours (once a calendar day). */
   backupMissingCheck(): Promise<number | null> {
     return this.run('backup_check', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT backup_missing_check() AS n`)[0]?.n ?? 0));
+  }
+
+  /** 6206 (ML-05): the enabled data quality checks (Settings > Data > Quality) raise one in-app alert per check with a count above 0 for the System Admins, once a day. */
+  dataQualityAlert(): Promise<number | null> {
+    return this.run('data_quality_alert', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT data_quality_job_run() AS n`)[0]?.n ?? 0));
   }
 
   purge(): Promise<number | null> {
