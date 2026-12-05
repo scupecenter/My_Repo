@@ -98,8 +98,8 @@ describe("N-129 earned value cost indicators (contract 0.15.3180)", () => {
     expect(put.status).toBe(200);
     // approved project progress 50%
     const ws = await db.query(
-      `INSERT INTO weight_sets (code, version, effective_from, status, reason, changed_by)
-       VALUES ('project_status', 1, '2026-01-01', 'published', 'N-129 test', '00000000-0000-4000-a000-000000000001') RETURNING id`,
+      `INSERT INTO weight_sets (code, version, effective_from, status, published_at, reason, changed_by)
+       VALUES ('project_status', 1, '2026-01-01', 'published', now(), 'N-129 test', '00000000-0000-4000-a000-000000000001') RETURNING id`,
     );
     await db.query(
       `INSERT INTO progress_snapshots (snapshot_date, weight_set_id, region_id, is_global, actual_pct, planned_pct, spi, values)
