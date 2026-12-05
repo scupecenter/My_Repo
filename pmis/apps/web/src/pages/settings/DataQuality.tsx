@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { DQ_CHECKS, DQ_FIELDS, useDataQualityReport, useDataQualitySettings, useSetDataQualitySettings, type DataQualityInput } from '@/api/dataQuality';
 import { useRegions } from '@/api/sites';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -20,7 +20,9 @@ export function DataQualityScreen() {
   const toast = useToast();
   const q = useDataQualitySettings(), set = useSetDataQualitySettings();
   const regs = useRegions().data ?? [];
-  const [check, setCheck] = useState('');
+  const [params] = useSearchParams();
+  const asked = params.get('check') ?? '';
+  const [check, setCheck] = useState((DQ_CHECKS as readonly string[]).includes(asked) ? asked : '');
   const [region, setRegion] = useState('');
   const [draft, setDraft] = useState<Draft | null>(null);
   const [open, setOpen] = useState(false);
