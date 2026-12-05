@@ -1,5 +1,5 @@
--- 2777_import_chunk_failures (contract 0.15.2777, settings review item 6): the files and exports limits (files.limits, migration 2771) gain `import_max_chunk_failures`, how many times in a row a chunk of a template import run may fail before the run is abandoned.
--- Mirror: db/sql/2777_import_chunk_failures.sql (kept identical).
+-- 5091_import_chunk_failures (contract 0.15.2777, settings review item 6): the files and exports limits (files.limits, migration 2771) gain `import_max_chunk_failures`, how many times in a row a chunk of a template import run may fail before the run is abandoned.
+-- Mirror: db/sql/5091_import_chunk_failures.sql (kept identical).
 --
 -- Why: IMPORT_MAX_CHUNK_FAILURES = 3 sat in the import job runner (the last of the five numbers of item 6 without a setting; the others are files.limits company_file_max_mb and media_export_max_items, Security > Limits register_import.max_rows, and the 200 MB hard ceiling, which stays in code).
 -- The default stays 3, so nothing changes until an admin saves another number (1 to 10).

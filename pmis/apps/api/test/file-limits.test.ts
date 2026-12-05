@@ -5,7 +5,7 @@ import { applyFileLimits, fileLimit, FILE_LIMIT_DEFAULTS, FILE_LIMIT_RANGES, res
 import { fileLimitsPutSchema } from '../src/file-limits/file-limits.schema';
 
 /** Settings review item 5 (migrations 2771 and 2777, the latter holds the full key list): the files and exports limits. Pure checks, no database. */
-const sql = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '2777_import_chunk_failures', 'migration.sql'), 'utf8');
+const sql = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '5091_import_chunk_failures', 'migration.sql'), 'utf8');
 const keys = Object.keys(FILE_LIMIT_DEFAULTS) as FileLimitKey[];
 
 describe('file limits', () => {

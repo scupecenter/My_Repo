@@ -1,5 +1,5 @@
--- 2776_export_days_from_ops_limit (contract 0.15.2776, settings review item 6): how many days a finished zip export stays available is the Ops limit export.download_days (Settings > Security > Limits), the one place for this number.
--- Mirror: db/sql/2776_export_days_from_ops_limit.sql (kept identical).
+-- 5090_export_days_from_ops_limit (contract 0.15.5090, settings review item 6): how many days a finished zip export stays available is the Ops limit export.download_days (Settings > Security > Limits), the one place for this number.
+-- Mirror: db/sql/5090_export_days_from_ops_limit.sql (kept identical).
 --
 -- Why: the 7 days sat in doc_job_update (migration 037). Other branches made the same number a setting too; one authoritative knob was chosen: the Ops limit. files.limits gets no export number, so Settings shows it once.
 -- The default stays 7 (min 1, max 30), so nothing changes until an admin saves another number. No table, no new setting key, no permission key, no role.
