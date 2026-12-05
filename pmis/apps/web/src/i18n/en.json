@@ -5884,6 +5884,12 @@
     "change_title": "Change: {{rule}}"
   },
   "links": {
+    "labels": "Label fields",
+    "record_type": "Record type",
+    "any_type": "Any record type",
+    "edit_labels": "Labels",
+    "labels_title": "Labels and record type",
+    "labels_hint": "One to six fields of the target register, separated by commas. \"a|b\" uses the first that is not empty, \"field>key\" reads a key of the record that field points to, \"@party\" is the company.",
     "empty": "No register links",
     "empty_hint": "Links between registers appear here once they are defined.",
     "title": "Register links",

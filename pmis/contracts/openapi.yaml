@@ -9,6 +9,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.4332 (2026-12-03): links review gap 35 (migration 4332, mirror `db/sql/4332_register_link_labels_admin.sql`). Additive. Settings > Register links edits the label fields and the target record type of a link: `RegisterLinkEntry` gains `label_fields` (1 to 6 tokens, the 0409 syntax `a|b`, `field>key`, `@party`; a plain token must be a field of the target register) and its `target_record_type` is writable (a record type of the target register, null = any). Both are validated when they change, both bump the link's rev and land in the same audit row. `target_state` stays read only. No new endpoint, table, column, key or permission.
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
@@ -27726,8 +27727,9 @@ components:
         from_register: { type: string }
         field: { type: string }
         to_register: { type: string }
-        target_record_type: { type: [string, 'null'], description: 'Read only.' }
+        target_record_type: { type: [string, 'null'], description: 'A record type of the target register; null = any type. Writable since 0.15.4332.' }
         target_state: { type: string, description: 'Read only: the state a record must have to be picked or accepted.' }
+        label_fields: { type: array, items: { type: string }, description: '0.15.4332: the label fields of the picker, in order (a|b alternates, field>key, @party); a plain token is a field of the target register.' }
         same_site: { type: boolean }
         enforce: { type: boolean, description: 'Check the id in entry (D60).' }
         enabled: { type: boolean, description: 'Declared and active (register_links.is_active).' }
