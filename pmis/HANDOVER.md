@@ -189,6 +189,8 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 
 - Company score (K5, 0878): computed on read, nothing typed. `GET /reports/company-score`, `GET /companies/{id}/score`, `GET/PUT /settings/company-score` (weights, adjustment cap 5, 10, 20 or no limit, default 10, delay ceiling, start grace, cost ceiling), `POST /companies/{id}/score/adjustment` (bounded, reason). Factors: SLA tasks (schedule, delays), penalty rate and PO value (cost of delay), access permit to first start (responsiveness), plus the contractor performance numbers. Spec: `docs/plans/specs/k5-company-score-engine.md`.
 | What's new and short guide | `apps/web/src/content/whatsNew.ts`, `pages/WhatsNew.tsx`, `pages/Guide.tsx`, spec `docs/plans/specs/gap-6-whats-new-and-guide.md` | User menu screens `/whats-new` and `/guide` (EN/AR); a feature adds its own note |
+- 2026-12-04 (PR #2199, branch `feat/final-u1-tables-pages-1`): FINAL-U1 pages batch 1: Delegation..Reconciliation on StandardTable. Spec: docs/plans/specs/pr-2199-feat-final-u1-tables-pages-1.md.
+- 2026-12-04 (PR #2199, branch `feat/final-u1-tables-pages-1`): FINAL-U1 pages batch 1: Delegation..Reconciliation on StandardTable. Spec: docs/plans/specs/pr-2199-feat-final-u1-tables-pages-1.md.
 - 2026-12-04 (S-5, migration 2771): files and exports limits in Settings.
 - 2026-12-04 (PR #2818, branch `fix/navlink-unglue`): test(nav-layout): unglue the logs.system expect from the catalogue-count comment. Spec: docs/plans/specs/pr-2818-fix-navlink-unglue.md.
 - 2026-12-04 (PR #2168, branch `fix/mirror-0772-register-link-fills`): Rename db/sql mirror to 0772_register_link_fills.sql to match its migration (byte-identical). Spec: docs/plans/specs/pr-2168-fix-mirror-0772-register-link-fills.md.

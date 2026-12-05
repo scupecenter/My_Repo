@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { errText } from '@/components/FormDialog';
 import { EmptyState, LoadingSkeleton } from '@/components/States';
 import { FINANCE_HUB_IDS, HubGrid, HubWidget, type HubWidgetDef } from '@/components/HubWidget';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 
 function Stat({ label, value, testid, tone }: { label: string; value: ReactNode; testid: string; tone?: 'late' }) {
   return (
@@ -19,41 +20,31 @@ function Stat({ label, value, testid, tone }: { label: string; value: ReactNode;
 const fmtAmount = (n: number, lang: string) => new Intl.NumberFormat(lang === 'ar' ? 'ar-LY' : 'en-US', { maximumFractionDigits: 2 }).format(n);
 
 /** Planned against actual cost per site and per contractor (0.15.673): the actual is the Invoices register, the planned is the setting finance.budgets. */
+type BL = NonNullable<ReturnType<typeof useFinanceBudget>['data']>['lines'][number];
+
 function BudgetCard() {
   const { t, i18n } = useTranslation();
   const q = useFinanceBudget();
   const r = q.data;
   if (!r || !r.available || r.lines.length === 0) return null;
   const cur = r.currency;
+  const bcols: StdCol<BL>[] = [
+    { id: 'for', label: t('fhub.budget_for'), w: 260, pinned: true, cell: (l) => <><span className="chip me-1">{t(`fhub.budget_scope_${l.scope}`)}</span>{l.label}</>, text: (l) => `${t(`fhub.budget_scope_${l.scope}`)} ${l.label}` },
+    { id: 'planned', label: t('fhub.budget_planned'), w: 120, cell: (l) => <span className="block text-end tnum">{fmtAmount(l.planned, i18n.language)}</span>, text: (l) => fmtAmount(l.planned, i18n.language) },
+    { id: 'actual', label: t('fhub.budget_actual'), w: 120, cell: (l) => <span className="block text-end tnum">{fmtAmount(l.actual, i18n.language)}</span>, text: (l) => fmtAmount(l.actual, i18n.language) },
+    { id: 'paid', label: t('fhub.budget_paid'), w: 120, cell: (l) => <span className="block text-end tnum">{fmtAmount(l.paid, i18n.language)}</span>, text: (l) => fmtAmount(l.paid, i18n.language) },
+    { id: 'variance', label: t('fhub.budget_variance'), w: 120, cell: (l) => <span className={`block text-end tnum ${l.over ? 'font-bold text-lateInk' : ''}`} data-testid={`fh-budget-var-${l.scope}-${l.ref}`}>{fmtAmount(l.variance, i18n.language)}</span>, text: (l) => fmtAmount(l.variance, i18n.language) },
+    { id: 'used', label: t('fhub.budget_used'), w: 90, cell: (l) => <span className={`block text-end tnum ${l.over ? 'font-bold text-lateInk' : ''}`}>{l.used_pct == null ? '—' : `${l.used_pct}%`}</span>, text: (l) => (l.used_pct == null ? '' : `${l.used_pct}%`) },
+    { id: 'progress', label: t('fhub.ev_progress'), w: 90, cell: (l) => <span className="block text-end tnum">{l.progress_pct == null ? '—' : `${l.progress_pct}%`}</span>, text: (l) => (l.progress_pct == null ? '' : `${l.progress_pct}%`) },
+    { id: 'ev', label: t('fhub.ev_ev'), w: 110, cell: (l) => <span className="block text-end tnum">{l.ev == null ? '—' : fmtAmount(l.ev, i18n.language)}</span>, text: (l) => (l.ev == null ? '' : fmtAmount(l.ev, i18n.language)) },
+    { id: 'cpi', label: t('fhub.ev_cpi'), w: 80, cell: (l) => <span className={`block text-end tnum ${l.cpi != null && l.cpi < 1 ? 'font-bold text-lateInk' : ''}`} data-testid={`fh-budget-cpi-${l.scope}-${l.ref}`}>{l.cpi == null ? '—' : l.cpi.toFixed(2)}</span>, text: (l) => (l.cpi == null ? '' : l.cpi.toFixed(2)) },
+    { id: 'eac', label: t('fhub.ev_eac'), w: 110, cell: (l) => <span className={`block text-end tnum ${l.eac != null && l.eac > l.planned ? 'font-bold text-lateInk' : ''}`} data-testid={`fh-budget-eac-${l.scope}-${l.ref}`}>{l.eac == null ? '—' : fmtAmount(l.eac, i18n.language)}</span>, text: (l) => (l.eac == null ? '' : fmtAmount(l.eac, i18n.language)) },
+  ];
   return (
     <section className="card flex flex-col gap-2 p-4 md:col-span-2" data-testid="fh-card-budget" aria-labelledby="fh-c-budget">
       <h2 id="fh-c-budget" className="text-base font-bold" title={t('fhub.budget_hint')}>{t('fhub.budget_title')}</h2>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm" data-testid="fh-budget-table">
-          <thead><tr className="text-start text-xs text-mute">
-            <th className="p-1 text-start">{t('fhub.budget_for')}</th><th className="p-1 text-end">{t('fhub.budget_planned')}</th><th className="p-1 text-end">{t('fhub.budget_actual')}</th>
-            <th className="p-1 text-end">{t('fhub.budget_paid')}</th><th className="p-1 text-end">{t('fhub.budget_variance')}</th><th className="p-1 text-end">{t('fhub.budget_used')}</th>
-            <th className="p-1 text-end" title={t('fhub.ev_hint')}>{t('fhub.ev_progress')}</th><th className="p-1 text-end" title={t('fhub.ev_hint')}>{t('fhub.ev_ev')}</th>
-            <th className="p-1 text-end" title={t('fhub.cpi_hint')}>{t('fhub.ev_cpi')}</th><th className="p-1 text-end" title={t('fhub.eac_hint')}>{t('fhub.ev_eac')}</th>
-          </tr></thead>
-          <tbody>
-            {r.lines.map((l) => (
-              <tr key={`${l.scope}:${l.ref}`} className="border-t border-line" data-testid={`fh-budget-row-${l.scope}-${l.ref}`}>
-                <td className="p-1"><span className="chip me-1">{t(`fhub.budget_scope_${l.scope}`)}</span>{l.label}</td>
-                <td className="p-1 text-end tnum">{fmtAmount(l.planned, i18n.language)}</td>
-                <td className="p-1 text-end tnum">{fmtAmount(l.actual, i18n.language)}</td>
-                <td className="p-1 text-end tnum">{fmtAmount(l.paid, i18n.language)}</td>
-                <td className={`p-1 text-end tnum ${l.over ? 'font-bold text-lateInk' : ''}`} data-testid={`fh-budget-var-${l.scope}-${l.ref}`}>{fmtAmount(l.variance, i18n.language)}</td>
-                <td className={`p-1 text-end tnum ${l.over ? 'font-bold text-lateInk' : ''}`}>{l.used_pct == null ? '—' : `${l.used_pct}%`}</td>
-                <td className="p-1 text-end tnum">{l.progress_pct == null ? '—' : `${l.progress_pct}%`}</td>
-                <td className="p-1 text-end tnum">{l.ev == null ? '—' : fmtAmount(l.ev, i18n.language)}</td>
-                <td className={`p-1 text-end tnum ${l.cpi != null && l.cpi < 1 ? 'font-bold text-lateInk' : ''}`} data-testid={`fh-budget-cpi-${l.scope}-${l.ref}`}>{l.cpi == null ? '—' : l.cpi.toFixed(2)}</td>
-                <td className={`p-1 text-end tnum ${l.eac != null && l.eac > l.planned ? 'font-bold text-lateInk' : ''}`} data-testid={`fh-budget-eac-${l.scope}-${l.ref}`}>{l.eac == null ? '—' : fmtAmount(l.eac, i18n.language)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <StandardTable<BL> screen="finance-budget" testid="fh-budget" cols={bcols} rows={r.lines} rowId={(l) => `${l.scope}:${l.ref}`} rowTestId={(l) => `fh-budget-row-${l.scope}-${l.ref}`}
+        empty="" exportName="finance-budget" noun="items" />
       <p className="text-xs text-mute">{t('fhub.budget_note', { currency: cur })}</p>
     </section>
   );
