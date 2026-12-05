@@ -16839,7 +16839,8 @@ export interface components {
             template_code: string;
             /** @enum {string} */
             on: "task_close" | "movement_posted";
-            streams: ("CW" | "TE")[];
+            /** @description CW and or TE. TI is accepted in a request as the name of TE and is stored and returned as TE (follow-up to 0.15.3620). */
+            streams: ("CW" | "TE" | "TI")[];
             kinds?: ("issue" | "receipt" | "return")[];
         };
         HandoverAutogenRuleState: components["schemas"]["HandoverAutogenRule"] & {

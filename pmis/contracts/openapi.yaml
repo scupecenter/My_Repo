@@ -26062,7 +26062,7 @@ components:
       properties:
         template_code: {type: string}
         on: {type: string, enum: [task_close, movement_posted]}
-        streams: {type: array, items: {type: string, enum: [CW, TE]}}
+        streams: {type: array, items: {type: string, enum: [CW, TE, TI]}, description: 'CW and or TE. TI is accepted in a request as the name of TE and is stored and returned as TE (follow-up to 0.15.3620).'}
         kinds: {type: array, items: {type: string, enum: [issue, receipt, return]}}
     HandoverAutogenRuleState:
       allOf:
