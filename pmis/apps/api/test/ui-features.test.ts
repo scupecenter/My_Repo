@@ -211,4 +211,23 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     await db.query('RESET ROLE');
     expect((await db.query("SELECT count(*)::int AS n FROM settings WHERE key = 'ui.features'")).rows[0].n).toBe(before === undefined ? 0 : 1);
   });
+
+  it('the fixed lists of the register inline options (1419, audit B3): seeded, critical, and their codes cannot be added, removed or deactivated', async () => {
+    for (const [code, n] of [['ContractStatus', 4], ['PermitStream', 4], ['ExecutionMode', 2], ['Delivery', 3], ['YesMarker', 1], ['ApprovalMarker', 1]] as const) {
+      const r = await db.query('SELECT count(*)::int AS n FROM list_values WHERE catalogue_code = $1 AND is_active', [code]);
+      expect(r.rows[0].n).toBe(n);
+      const c = await db.query('SELECT critical FROM list_catalogues WHERE code = $1', [code]);
+      expect(c.rows[0].critical).toBe(true);
+      await db.query('SET ROLE pmis_app');
+      await expect(db.query('DELETE FROM list_values WHERE catalogue_code = $1', [code])).rejects.toThrow();
+      await expect(db.query("INSERT INTO list_values (catalogue_code, code, label_en) VALUES ($1, 'Zzz', 'Zzz')", [code])).rejects.toThrow();
+      await expect(db.query('UPDATE list_values SET is_active = false WHERE catalogue_code = $1', [code])).rejects.toThrow();
+      await db.query('RESET ROLE');
+    }
+    for (const [reg, field, cat] of [['contractors', 'contract_status', 'ContractStatus'], ['permits_hse', 'permit_stream', 'PermitStream'], ['dismantle', 'execution_mode', 'ExecutionMode'], ['procurement', 'delivery', 'Delivery'], ['change_control', 'withdrawn', 'YesMarker'], ['as_built', 'part_not_applicable', 'YesMarker'], ['change_control', 'approval', 'ApprovalMarker']] as const) {
+      const f = await db.query('SELECT list_catalogue, options FROM register_fields WHERE register_key = $1 AND code = $2', [reg, field]);
+      expect(f.rows[0].list_catalogue).toBe(cat);
+      expect(f.rows[0].options).toBeNull();
+    }
+  });
 });
