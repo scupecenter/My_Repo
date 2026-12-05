@@ -23,6 +23,57 @@ import { Login, USE_MOCKS } from '@/pages/Login';
 import { ForgotPassword } from '@/pages/ForgotPassword';
 import { ResetPassword } from '@/pages/ResetPassword';
 import { MockM365, MockStepUp, StepUpDone } from '@/pages/MockM365';
+import { MatrixPage } from '@/pages/Matrix';
+import { MyWork } from '@/pages/MyWork';
+import { DailyPlan } from '@/pages/DailyPlan';
+import { Timesheet } from '@/pages/Timesheet';
+import { RegisterPage, RegisterRecordPage } from '@/pages/Register';
+import { Companies } from '@/pages/Companies';
+import { CompanyPage } from '@/pages/CompanyPage';
+import { RegisterBatch } from '@/pages/RegisterBatch';
+import { DataHubPage } from '@/pages/DataHub';
+import { ReportBuilderPage } from '@/pages/ReportBuilder';
+import { FinanceHubPage } from '@/pages/FinanceHub';
+import { CustomRegistersHub } from './pages/CustomRegistersHub';
+import { TemplatesPage } from '@/pages/Templates';
+import { LibraryForms } from '@/pages/library/Forms';
+import { LibraryTemplates } from '@/pages/library/Templates';
+import { ArchiveList, LibraryArchive } from '@/pages/library/Archive';
+import { LibraryMedia } from '@/pages/library/Media';
+import { ReconciliationPage } from '@/pages/Reconciliation';
+import { AsBuiltItems } from '@/pages/AsBuiltItems';
+import { MenuGroup } from './pages/MenuGroup';
+import { Warehouse } from '@/pages/Warehouse';
+import { Site } from '@/pages/Site';
+import { Sites } from '@/pages/Sites';
+import { NewSite } from '@/pages/NewSite';
+import { Absence } from '@/pages/Absence';
+import { AnnouncementResults } from '@/pages/AnnouncementResults';
+import { Announcements } from '@/pages/Announcements';
+import { Messages } from '@/pages/Messages';
+import { Delegation } from '@/pages/Delegation';
+import { Groups } from '@/pages/Groups';
+import { MyLabels } from '@/pages/MyLabels';
+import { Assignments } from '@/pages/Assignments';
+import { Profiles } from '@/pages/Profiles';
+import { Roles } from '@/pages/Roles';
+import { UserDetailPage } from '@/pages/UserDetail';
+import { Users } from '@/pages/Users';
+import { Pending } from '@/pages/Pending';
+import { Profile } from '@/pages/Profile';
+import { WhatsNew } from '@/pages/WhatsNew';
+import { Guide } from '@/pages/Guide';
+import { SecurityLog } from '@/pages/SecurityLog';
+import { ActivityReport } from '@/pages/logs/ActivityReport';
+import { AuditLog } from '@/pages/logs/AuditLog';
+import { FieldChanges } from '@/pages/logs/FieldChanges';
+import { Deployments, JobRuns } from '@/pages/logs/JobRuns';
+import { OnlineSessions } from '@/pages/logs/OnlineSessions';
+import { SecurityAlerts } from '@/pages/logs/SecurityAlerts';
+import { MailDelivery } from '@/pages/logs/MailDelivery';
+import { IntegrityRuns } from '@/pages/logs/IntegrityRuns';
+import { SystemLog } from '@/pages/logs/SystemLog';
+import { SettingsRoutes } from '@/pages/settings/Settings';
 import { FaviconSync } from '@/components/PublicLogo';
 
 // N-020: each page is its own chunk, loaded when its route opens (the sign-in screens and the shell stay in the first load)
@@ -157,6 +208,7 @@ function staffRoutes() {
         <Route path="guide" element={<Guide />} />
         <Route path="my-work" element={<MyWork />} />
         <Route path="my-work/daily-plan" element={<DailyPlan />} />
+        <Route path="my-work/timesheet" element={<Timesheet />} />
         <Route path="approvals" element={<Approvals />} />
         <Route path="inbox" element={<Inbox />} />
         <Route path="link-proposals" element={<LinkProposals />} />
