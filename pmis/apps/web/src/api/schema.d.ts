@@ -29877,6 +29877,8 @@ export interface components {
              * @enum {string|null}
              */
             to_state?: "entry" | "in_review" | "in_approval" | "voided" | null;
+            /** @description true: the event sends a notice to the entry holders and opens no draft. Default false. */
+            notice_only?: boolean | null;
             /** @description A record type of register_key. */
             record_type?: string | null;
             map?: {
