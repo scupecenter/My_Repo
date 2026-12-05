@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/PageHeader';
 import { DashboardFlowPanel } from './dashboardFlow';
 import { useFlowSettings } from '@/api/dashboardFlow';
 import { CardToolsHost } from "@/components/CardTools";
@@ -52,7 +53,6 @@ import { errText } from "@/components/FormDialog";
 import { Pipeline } from "@/components/Pipeline";
 import { SiteMap } from "@/components/SiteMap";
 import { CustomWidgetCard } from "./dashboardCustomWidget";
-import { ScreenSettingsLink } from "@/components/ScreenSettingsLink";
 import { DashboardSkeleton } from "./DashboardSkeleton";
 import { DashboardAlertsStrip } from "./DashboardAlertsStrip";
 import { EmptyState } from "@/components/States";
@@ -1059,7 +1059,7 @@ export function Dashboard() {
   if (dash.isError && !d) {
     return (
       <div data-testid="page-dashboard">
-        <div className="mb-3 flex flex-wrap items-center gap-2"><h1 className="text-2xl font-bold">{t("dash.title")}</h1><span className="ms-auto"><ScreenSettingsLink screen="dashboard" /></span></div>
+        <PageHeader title={t("dash.title")} settings="dashboard" />
         <EmptyState
           title={
             dash.error instanceof Error &&
@@ -1180,9 +1180,7 @@ export function Dashboard() {
         <p className="hidden print:block" data-print-filter="1" data-testid="dash-print-filter">{printFilter}</p>
       )}
       {userId && <CardToolsHost userId={userId} filterText={dashPrint.filter_header ? printFilter : undefined} csv={dashPrint.card_csv} />}
-      <header>
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl font-bold">{t("dash.title")}</h1>
+      <PageHeader title={t("dash.title")} subtitle={t("dash.subtitle")} settings="dashboard" context={<>
           {basis && (
             <span
               className={`chip ${basis.source === "live" ? "bg-doneBg text-doneInk" : "bg-waitBg text-waitInk"}`}
@@ -1197,10 +1195,7 @@ export function Dashboard() {
               {t("common.loading")}
             </span>
           )}
-          <span className="ms-auto print:hidden"><ScreenSettingsLink screen="dashboard" /></span>
-        </div>
-        <p className="text-mute">{t("dash.subtitle")}</p>
-      </header>
+        </>} />
       <DashboardAlertsStrip />
 
       {/* F6: the three sections, as tabs (the tab sets the view filter) */}

@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/PageHeader';
 import { Building2, Copy, KeyRound, Lock, Pencil, RotateCcw, ShieldCheck, ShieldOff, UserMinus, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -162,8 +163,7 @@ export function UserDetailPage() {
   return (
     <div data-testid="page-user-detail" className="space-y-4">
       <Link to="/admin/users" className="text-sm text-mute">{t('users.back')}</Link>
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-bold" data-testid="user-name">{u.display_name}</h1>
+      <PageHeader title={u.display_name} titleTestid="user-name" context={<>
         {u.employee_id && <span className="mono rounded bg-card2 px-1 text-sm">{u.employee_id}</span>}
         <span className={`chip ${STATUS_TONE[u.status]}`} data-testid="user-status">{t(`userStatus.${u.status}`)}</span>
         <LocalBadges user={u} />
@@ -171,7 +171,7 @@ export function UserDetailPage() {
         <MfaBadge user={u} />
         <span className="text-mute" dir="ltr">{u.email}</span>
         {isSysAdmin && <span className="chip bg-openBg text-openInk" data-testid="sysadmin-badge">{t('sysAdmin.badge')}</span>}
-        <div className="ms-auto flex flex-wrap gap-2">
+      </>} actions={<>
         {isAdmin(me.data) && adminGroupId && (
           <button className="btn" data-testid={isSysAdmin ? 'sysadmin-remove' : 'sysadmin-make'} disabled={u.id === me.data?.user.id}
             title={u.id === me.data?.user.id ? t('sysAdmin.self') : undefined} onClick={() => setDlg(isSysAdmin ? 'unadmin' : 'admin')}>
@@ -183,8 +183,7 @@ export function UserDetailPage() {
         {isAdmin(me.data) && (
           <button className="btn" data-testid="user-reset-password" disabled={u.id === me.data?.user.id} title={u.id === me.data?.user.id ? t('resetPw.self') : undefined} onClick={() => setDlg('reset')}><KeyRound size={16} />{t('resetPw.open')}</button>
         )}
-        </div>
-      </div>
+      </>} />
       <section className="card p-4">
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <h2 className="me-auto font-bold">{t('users.assignments')}</h2>

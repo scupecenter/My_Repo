@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/PageHeader';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -65,8 +66,8 @@ export function AsBuiltItems() {
 
   return (
     <div data-testid="page-asbuilt-items">
+      <PageHeader title={t('asb.title')} />
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <h1 className="me-3 text-2xl font-bold">{t('asb.title')}</h1>
         <select className="input w-auto" aria-label={t('asb.section')} data-testid="asb-filter-section" value={section} onChange={(e) => setSection(e.target.value)}>
           <option value="">{t('asb.all_sections')}</option><option value="cw">{t('asb.cw')}</option><option value="te">{t('asb.te')}</option>
         </select>
