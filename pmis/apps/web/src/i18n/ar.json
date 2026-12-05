@@ -5185,7 +5185,9 @@
       "inbox_panel": "لوحة الإشعارات",
       "inbox_anchor": "ركن اللوحة العائمة",
       "more_menu": "قائمة المزيد",
-      "settings_mode": "وضع الإعدادات"
+      "settings_mode": "وضع الإعدادات",
+      "chart_palette": "ألوان الرسوم البيانية",
+      "chart_text": "حجم نص الرسوم البيانية"
     },
     "opt": {
       "density": {
@@ -5249,6 +5251,16 @@
       "settings_mode": {
         "basic": "أساسي (إخفاء التبويبات النادرة)",
         "advanced": "متقدم (كل التبويبات)"
+      },
+      "chart_palette": {
+        "default": "ألوان السمة (الافتراضي)",
+        "colourblind": "آمنة لعمى الألوان",
+        "mono": "درجات الرمادي"
+      },
+      "chart_text": {
+        "small": "صغير",
+        "standard": "قياسي",
+        "large": "كبير"
       }
     }
   },

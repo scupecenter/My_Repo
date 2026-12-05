@@ -5153,7 +5153,9 @@
       "inbox_panel": "Notification panel",
       "inbox_anchor": "Floating panel corner",
       "more_menu": "More menu",
-      "settings_mode": "Settings mode"
+      "settings_mode": "Settings mode",
+      "chart_palette": "Chart colours",
+      "chart_text": "Chart text size"
     },
     "opt": {
       "density": {
@@ -5217,6 +5219,16 @@
       "settings_mode": {
         "basic": "Basic (hide rarely used tabs)",
         "advanced": "Advanced (every tab)"
+      },
+      "chart_palette": {
+        "default": "Theme colours (default)",
+        "colourblind": "Colour-blind safe",
+        "mono": "Greys"
+      },
+      "chart_text": {
+        "small": "Small",
+        "standard": "Standard",
+        "large": "Large"
       }
     }
   },

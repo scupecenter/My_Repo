@@ -25477,6 +25477,16 @@ export interface components {
              */
             more_menu?: "list" | "grid";
             /**
+             * @description 0.15.998 (0998): the chart colours: the theme colours (default), a colour-blind safe set, or greys.
+             * @enum {string}
+             */
+            chart_palette?: "default" | "colourblind" | "mono";
+            /**
+             * @description 0.15.998 (0998): the text size inside charts (labels, legends, axes).
+             * @enum {string}
+             */
+            chart_text?: "small" | "standard" | "large";
+            /**
              * @description 0.15.842 (0842): Settings shows every tab (advanced, default) or hides the rarely used ones (basic).
              * @enum {string}
              */
