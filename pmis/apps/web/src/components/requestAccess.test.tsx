@@ -80,8 +80,7 @@ describe('Access requests: one-click grant (N-045G)', () => {
   it('the unopenable-modules note offers one click on its suggested profile and sends the same profile PUT; the note empties after the save', async () => {
     const u = userEvent.setup();
     const seen = captured();
-    let granted = false; // after the profile PUT the module has its View, so the note's next read is empty
-    server.use(http.get(`${API_BASE}/permissions/unopenable-modules`, () => HttpResponse.json({ items: granted ? [] : [{ module_key: 'invoices', name_en: 'Invoices', suggested_profile: { id: PROFILE, code: 'ENTRY_STD', name_en: 'Data entry standard' } }] })));
+    server.use(http.get(`${API_BASE}/permissions/unopenable-modules`, () => HttpResponse.json({ items: seen.put ? [] : [{ module_key: 'invoices', name_en: 'Invoices', suggested_profile: { id: PROFILE, code: 'ENTRY_STD', name_en: 'Data entry standard' } }] }))); // after the profile PUT the module has its View, so the note's next read is empty
     await signIn('pm');
     renderApp(<UnopenableModulesNote />);
     await u.click(await screen.findByTestId('unopenable-grant-invoices'));
@@ -91,7 +90,6 @@ describe('Access requests: one-click grant (N-045G)', () => {
     await vi.waitFor(() => expect(seen.put).not.toBeNull());
     expect(seen.put?.body.grants).toContainEqual({ module_key: 'invoices', action: 'view' });
     expect(seen.decision).toBeNull(); // no request is involved
-    granted = true;
     await vi.waitFor(() => expect(screen.queryByTestId('unopenable-modules')).toBeNull()); // useReplaceProfile refreshes unopenable-modules
   });
 });
