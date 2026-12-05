@@ -733,6 +733,7 @@ export const useUpdateAssignmentRule = () => {
   const qc = useQueryClient();
   return useMutation<import('./types').AssignmentRuleSaved, ApiError, { id: string; version: number; body: import('./types').AssignmentRuleInput }>({
     mutationFn: ({ id, version, body }) => api.patch(`/settings/assignment-rules/${id}`, { version, body }),
+    onSettled: () => refresh(qc, 'assignmentRules'),
   });
 };
 
