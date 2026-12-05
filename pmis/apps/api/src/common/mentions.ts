@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import type { Tx } from '../db/db.service';
 import { mapDbError } from './db-errors';
 
