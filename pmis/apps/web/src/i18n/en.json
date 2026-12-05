@@ -1685,6 +1685,7 @@
     "section_registers_contractors": "Contractor rules",
     "section_registers_derive": "Derived values (between registers)",
     "section_registers_gecol": "GECOL order warnings",
+    "section_registers_hlc": "HLC order warnings",
     "section_registers_issue-map": "Issue category by task",
     "section_registers_team-scope": "Team / scope match",
     "section_documents_library": "Document Library",
@@ -5032,6 +5033,7 @@
     "hlc_prs_not_linked": "The site has several HLC purchase requests: name the ones this record covers.",
     "pr_exception_used": "Emergency exception: execution without the approved HLC purchase request(s).",
     "gecol_order": "{{field}} is before {{other}}.",
+    "hlc_order": "{{field}} is before {{other}}.",
     "billing_before_event": "The billing conversion is before {{other}} (the contract event it follows).",
     "execution_mode_missing": "No execution mode: the contractor is typed, not taken from the Procurement order.",
     "order_not_chosen": "Choose the Procurement order of this work before you submit.",
@@ -7092,6 +7094,15 @@
     "add_chain": "Add a chain",
     "billing_after": "The billing conversion follows (contract event)",
     "billing_none": "No check (not set in the contract yet)"
+  },
+  "hlcOrder": {
+    "title": "HLC order warnings",
+    "note": "Each chain lists HLC fiber dates in their expected order. A step without a date is skipped; a later step dated before an earlier one warns the reviewer and never blocks. The two blocking rules (TX test before installation, in service before TX test) stay as they are. The order is to be confirmed by the HLC team, so the warnings are off by default.",
+    "enabled": "Warn the reviewer when the HLC dates are out of order",
+    "chain": "Chain {{n}}",
+    "add_step": "Add a step…",
+    "remove_chain": "Remove this chain",
+    "add_chain": "Add a chain"
   },
   "p4c": {
     "save_warn_title": "Check before saving",

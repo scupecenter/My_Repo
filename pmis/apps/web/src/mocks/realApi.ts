@@ -742,6 +742,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/site-merge'],
   ['get', '/settings/gecol-order-warnings'],
   ['put', '/settings/gecol-order-warnings'],
+  ['get', '/settings/hlc-order-warnings'],
+  ['put', '/settings/hlc-order-warnings'],
   ['get', '/settings/derive-rules'],
   ['put', '/settings/derive-rules'],
   ['get', '/settings/structural-freeze'],

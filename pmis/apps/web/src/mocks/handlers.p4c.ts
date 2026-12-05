@@ -8,7 +8,7 @@ const ORDER_LINKS: Record<string, string> = { warehouse: 'procurement_order_id',
 import { db, save, stepUpValid, viewer } from './db';
 import { guard, problem, stepUp } from './handlers';
 import { toRecord } from './handlers.registers';
-import { dismantleOrders, gecolCfg } from './p4cData';
+import { dismantleOrders, gecolCfg, hlcCfg } from './p4cData';
 import { siteIndex, siteMeta } from './sites';
 
 const B = API_BASE;
@@ -26,6 +26,13 @@ const gecolJson = () => {
   const c = gecolCfg();
   return { enabled: c.enabled, chains: c.chains, billing_after: c.billing_after, version: c.version, updated_at: null, updated_by: null,
     fields: gecolDates().map((f) => ({ code: f.code, label_en: f.label_en, label_ar: f.label_ar ?? null })) };
+};
+
+const hlcDates = () => (REGISTER_DEFS.find((d) => d.register_key === 'hlc')?.fields ?? []).filter((f) => f.type === 'date' && f.code !== 'request_date');
+const hlcJson = () => {
+  const c = hlcCfg();
+  return { enabled: c.enabled, chains: c.chains, version: c.version, updated_at: null, updated_by: null,
+    fields: hlcDates().map((f) => ({ code: f.code, label_en: f.label_en, label_ar: f.label_ar ?? null })) };
 };
 
 const deriveSeed = () => ({ version: 1, rules: [
@@ -223,6 +230,29 @@ export const p4cHandlers = [
     Object.assign(c, { enabled: b.enabled as boolean, chains: b.chains as string[][], billing_after: (b.billing_after as string | null) ?? null, version: c.version + 1 });
     save();
     const j = gecolJson();
+    return HttpResponse.json(j, { headers: { ETag: `"${j.version}"` } });
+  }),
+  http.get(`${B}/settings/hlc-order-warnings`, () => { const g = guard(); if (g) return g; const j = hlcJson(); return HttpResponse.json(j, { headers: { ETag: `"${j.version}"` } }); }),
+  http.put(`${B}/settings/hlc-order-warnings`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!isAdmin()) return problem(403, 'action_forbidden', 'Administrators only');
+    const m = ifMatch(request, hlcCfg().version); if (m) return m;
+    const b = await body<{ reason?: string; enabled?: unknown; chains?: unknown; billing_after?: unknown } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = [];
+    for (const k of Object.keys(b)) if (!['reason', 'enabled', 'chains'].includes(k)) errs.push({ path: `/${k}`, code: 'unknown_key' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    const dates = hlcDates().map((f) => f.code);
+    if (!Array.isArray(b.chains) || b.chains.length > 10) errs.push({ path: '/chains', code: 'invalid' });
+    else (b.chains as unknown[]).forEach((c, i) => {
+      if (!Array.isArray(c) || c.length < 2 || c.length > 20) { errs.push({ path: `/chains/${i}`, code: 'invalid' }); return; }
+      c.forEach((x, j) => { if (typeof x !== 'string' || !dates.includes(x)) errs.push({ path: `/chains/${i}/${j}`, code: 'unknown_field' }); else if (c.indexOf(x) !== j) errs.push({ path: `/chains/${i}/${j}`, code: 'duplicate' }); });
+    });
+    if (errs.length) return fields(...errs);
+    const c = hlcCfg();
+    Object.assign(c, { enabled: b.enabled as boolean, chains: b.chains as string[][], version: c.version + 1 });
+    save();
+    const j = hlcJson();
     return HttpResponse.json(j, { headers: { ETag: `"${j.version}"` } });
   }),
   http.get(`${B}/settings/derive-rules`, () => { const g = guard(); if (g) return g; const j = deriveJson(); return HttpResponse.json(j, { headers: { ETag: `"${j.version}"` } }); }),
