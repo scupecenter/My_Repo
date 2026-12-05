@@ -127,7 +127,7 @@ describe('roles', () => {
       return HttpResponse.json({ id: 'a0000000-0000-4000-8000-000000000001', code: 'FLAT_ONE', name_en: 'Flat one', is_active: true, can_hold_matrix_levels: true, version: 1 }, { status: 201 });
     }));
     renderApp(<Roles />);
-    const list = await screen.findByTestId('roles-list');
+    const list = await screen.findByTestId('roles-body');
     await waitFor(() => expect(within(list).getAllByTestId(/^role-row-/).length).toBeGreaterThan(3));
     expect(list.textContent).not.toMatch(/sub-role|دور فرعي/i);
     for (const row of within(list).getAllByTestId(/^role-row-/)) expect(row.className).not.toMatch(/ps-8/);
@@ -152,7 +152,7 @@ describe('roles', () => {
       return HttpResponse.json({ id: 'a0000000-0000-4000-8000-000000000002', code: 'X', name_en: 'X', is_active: true, can_hold_matrix_levels: true, version: 2 });
     }));
     renderApp(<Roles />);
-    const list = await screen.findByTestId('roles-list');
+    const list = await screen.findByTestId('roles-body');
     await waitFor(() => expect(within(list).getAllByTestId(/^role-row-/).length).toBeGreaterThan(3));
     const free = within(list).getAllByTestId(/^role-row-/)[0].getAttribute('data-testid')!.replace('role-row-', '');
     expect(isBuiltInRoleCode('PM')).toBe(true);
