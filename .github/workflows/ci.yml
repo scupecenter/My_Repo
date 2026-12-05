@@ -245,6 +245,10 @@ jobs:
         working-directory: pmis
         run: bash tools/checks/check-neutral-docs.sh
 
+      - name: Neutral names in code and mirrors (baseline-guarded, C-04)
+        working-directory: pmis
+        run: bash tools/checks/check-neutral-code.sh
+
       - name: Register read-visibility report (report only)
         working-directory: pmis
         run: node tools/check-register-visibility.mjs
