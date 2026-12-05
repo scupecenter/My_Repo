@@ -19,22 +19,60 @@ import { outboundArchiveSchema, outboundDestinationSchema, outboundEnabledPutSch
 const EVERY_MS = 30_000;
 const TIMEOUT_MS = 10_000;
 
-/** True for an address a webhook must never reach: loopback, private, link-local, unspecified, multicast, carrier-grade NAT, unique-local. */
+/**
+ * True for an address a webhook must never reach: loopback, private, link-local, unspecified, multicast, carrier-grade NAT, unique-local,
+ * documentation, benchmarking and the other non-global ranges. An IPv6 form that embeds an IPv4 address (mapped `::ffff:7f00:1`,
+ * translated, NAT64, 6to4) is judged by the embedded address: a URL parser writes `[::ffff:127.0.0.1]` in the hex form, so the dotted
+ * spelling alone is not enough. Anything that is not an address at all fails closed.
+ */
 export function isBlockedAddress(addr: string): boolean {
-  const v4 = addr.startsWith("::ffff:") ? addr.slice(7) : addr;
-  if (isIP(v4) === 4) {
-    const [a, b] = v4.split(".").map(Number) as [number, number];
+  const a = addr.toLowerCase().replace(/^\[|\]$/g, "").split("%")[0]!;
+  if (isIP(a) === 4) {
+    const [x, y, z] = a.split(".").map(Number) as [number, number, number];
     return (
-      a === 0 || a === 10 || a === 127 || a >= 224 ||
-      (a === 100 && b >= 64 && b <= 127) ||
-      (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) ||
-      (a === 192 && b === 0)
+      x === 0 || x === 10 || x === 127 || x >= 224 ||
+      (x === 100 && y >= 64 && y <= 127) ||
+      (x === 169 && y === 254) ||
+      (x === 172 && y >= 16 && y <= 31) ||
+      (x === 192 && (y === 168 || y === 0)) ||
+      (x === 198 && (y === 18 || y === 19 || (y === 51 && z === 100))) ||
+      (x === 203 && y === 0 && z === 113)
     );
   }
-  const l = addr.toLowerCase();
-  return l === "::" || l === "::1" || l.startsWith("fc") || l.startsWith("fd") || l.startsWith("fe8") || l.startsWith("fe9") || l.startsWith("fea") || l.startsWith("feb") || l.startsWith("ff");
+  if (isIP(a) !== 6) return true;
+  const g = ipv6Groups(a);
+  const embedded = (hi: number, lo: number): boolean => isBlockedAddress(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`);
+  const head = (...want: number[]): boolean => want.every((w, i) => g[i] === w);
+  if (head(0, 0, 0, 0, 0, 0xffff)) return embedded(g[6]!, g[7]!); // IPv4-mapped
+  if (head(0, 0, 0, 0, 0xffff, 0)) return embedded(g[6]!, g[7]!); // IPv4-translated
+  if (head(0x64, 0xff9b, 0, 0, 0, 0)) return embedded(g[6]!, g[7]!); // NAT64 well-known prefix
+  if (g[0] === 0x2002) return embedded(g[1]!, g[2]!); // 6to4
+  return (
+    g.every((v) => v === 0) || // unspecified
+    (g.slice(0, 7).every((v) => v === 0) && g[7] === 1) || // loopback
+    head(0x100, 0, 0, 0) || // discard-only
+    (g[0] === 0x64 && g[1] === 0xff9b && g[2] === 1) || // local-use NAT64
+    (g[0] === 0x2001 && g[1]! < 0x200) || // IETF special-purpose (Teredo, benchmarking, ORCHID, ...)
+    (g[0] === 0x2001 && g[1] === 0xdb8) || // documentation
+    g[0] === 0x5f00 || // SRv6 segment IDs
+    (g[0]! & 0xfe00) === 0xfc00 || // unique-local
+    (g[0]! & 0xffc0) === 0xfe80 || // link-local
+    (g[0]! & 0xff00) === 0xff00 // multicast
+  );
+}
+
+/** The eight 16-bit groups of an IPv6 address, with a dotted IPv4 tail expanded. The caller has checked `isIP(addr) === 6`. */
+function ipv6Groups(addr: string): number[] {
+  let s = addr;
+  const dot = s.lastIndexOf(":");
+  if (s.includes(".")) {
+    const [x, y, z, w] = s.slice(dot + 1).split(".").map(Number) as [number, number, number, number];
+    s = `${s.slice(0, dot)}:${((x << 8) | y).toString(16)}:${((z << 8) | w).toString(16)}`;
+  }
+  const [left, right] = s.split("::") as [string, string | undefined];
+  const l = left === "" ? [] : left.split(":").map((v) => parseInt(v, 16));
+  const r = right === undefined || right === "" ? [] : right.split(":").map((v) => parseInt(v, 16));
+  return [...l, ...Array.from({ length: 8 - l.length - r.length }, () => 0), ...r];
 }
 
 /** The URL is https and every address its host resolves to is public. Returns an error text, or null when it may be called. */
@@ -47,7 +85,7 @@ export async function checkWebhookUrl(raw: string): Promise<string | null> {
   }
   if (u.protocol !== "https:") return "https only";
   if (u.username || u.password) return "no credentials in the URL";
-  const host = u.hostname.replace(/^\[|\]$/g, "");
+  const host = u.hostname.replace(/^\[|\]$/g, "").toLowerCase().replace(/\.$/, "");
   if (isIP(host)) return isBlockedAddress(host) ? "address not allowed" : null;
   if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) return "address not allowed";
   try {
@@ -236,13 +274,8 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     const bad = chatUrlProblem(url) ?? (await checkWebhookUrl(url));
     if (bad) return { ok: false, http: null, error: bad };
     const title = String((d.payload as { title?: unknown } | null)?.title ?? "").slice(0, 300);
-    const res = await fetch(url, {
-      method: "POST",
-      redirect: "manual",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ text: title }),
-    });
+    // same guarded connection as the webhook sender: the name is resolved and checked at connect time, no redirect is followed
+    const res = await postGuarded(url, { "content-type": "application/json" }, JSON.stringify({ text: title }), TIMEOUT_MS, (a) => !isBlockedAddress(a));
     return res.status >= 200 && res.status < 300 ? { ok: true, http: res.status, error: null } : { ok: false, http: res.status, error: `HTTP ${res.status}` };
   }
 }
