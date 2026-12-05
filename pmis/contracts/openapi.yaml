@@ -43,11 +43,8 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
-<<<<<<< HEAD
-    - 0.15.4072 (2026-12-03): a general confirmation before deleting or cancelling important items (DAY1-13; migration 4072, mirror `db/sql/4072_confirm_delete.sql`). Additive. The interface features setting gains the section `confirm_delete` (`UiConfirmDelete`): the master switch `enabled` (default on), one switch per area (`registers`, `plans`, `personal`, `field`, `lists`, `documents`; all on) and `countdown_seconds` (0-30, default 0 = off) for the wait before OK can be pressed on a high-risk confirmation. A stored value without the section takes the seed, so nothing changes until an administrator saves it; the write still goes only through `admin_set_ui_features` (guard, reason, If-Match, audit). No new path, table, grant, role or permission change.
-=======
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
->>>>>>> origin/main
+    - 0.15.4072 (2026-12-03): a general confirmation before deleting or cancelling important items (DAY1-13; migration 4072, mirror `db/sql/4072_confirm_delete.sql`). Additive. The interface features setting gains the section `confirm_delete` (`UiConfirmDelete`): the master switch `enabled` (default on), one switch per area (`registers`, `plans`, `personal`, `field`, `lists`, `documents`; all on) and `countdown_seconds` (0-30, default 0 = off) for the wait before OK can be pressed on a high-risk confirmation. A stored value without the section takes the seed, so nothing changes until an administrator saves it; the write still goes only through `admin_set_ui_features` (guard, reason, If-Match, audit). No new path, table, grant, role or permission change.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
     - 0.15.3150 (2026-12-02): ENG-28, one shared calendar engine (migration 3150, mirror `db/sql/3150_calendar_engine.sql`). Additive. New `GET /settings/calendar/engine` (`getCalendarEngine`, every signed-in user; `CalendarEngine`: `enabled`, `version` the ETag, `can_edit`) and `PUT /settings/calendar/engine` (`setCalendarEngine`, `CalendarEngineInput`: `enabled` and a `reason`; If-Match; a System Admin or a delegate of `calendars` edit for all regions, the door the calendar settings already use; audited as `calendar_engine_update`). The switch is off by default and with it off every behaviour is the one before. On, the escalation of the notification policy counts working days with the shared engine (the default calendar, holidays taken out) and the dashboard calendar flag is read from the same engine. No new permission, table or role. Spec `docs/specs/eng-28-calendar-engine.md`.
     - 0.15.4991 (2026-12-04): Uplink Site Not Ready as an issue cause, automatic for every in-delivery site (no migration; plan `docs/plans/2026-12-04-uplink-not-ready-issues.md`). Additive. `GET /issues/stopped-rows` also returns, for an active site that is not finished and not On-Air, a row when its uplink site (a site code of the file) is not On-Air: `why` `uplink_not_ready`, category `Telecom`, reason `Uplink Site Not Ready`. One row per site: a site that also has a late or blocked task keeps that row and gets `uplink_not_ready` true with `uplink_site_code` and `uplink_site_name`. `IssueStoppedRow.task_code`, `stage_code` and the task name fields can be null on an uplink-only row; `counts.uplink_not_ready` is new. Computed, never stored; no table, setting, route or permission change.
@@ -32560,7 +32557,7 @@ components:
         inline: { type: boolean }
         composers: { type: boolean }
         navigation: { type: boolean }
-<<<<<<< HEAD
+        pages: { type: boolean }
     UiConfirmDelete:
       type: object
       description: '0.15.4072 (4072): the confirmation before deleting or cancelling important items: the master switch, one switch per area and the countdown length (0 = off) for high-risk confirmations.'
@@ -32575,9 +32572,6 @@ components:
         lists: { type: boolean }
         documents: { type: boolean }
         countdown_seconds: { type: integer, minimum: 0, maximum: 30 }
-=======
-        pages: { type: boolean }
->>>>>>> origin/main
     UiFeatures:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
