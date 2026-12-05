@@ -6,7 +6,7 @@ import { startApp, superDb } from './helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
 /** Migration 0741, contract 0.15.621: personal record templates. */
-/** Migration 4250, contract 0.15.4250 (FT-19): shared record templates and the default per register. */
+/** Migration 4260, contract 0.15.4260 (FT-19): shared record templates and the default per register. */
 const TAG = randomBytes(3).toString('hex');
 let app: NestExpressApplication;
 let db: PgClient;
