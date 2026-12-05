@@ -20,6 +20,7 @@ For the person who runs the server. Nobody deploys without the owner's permissio
 ## Feature notes (what an operator needs to know)
 
 [`custom-registers.md`](custom-registers.md), [`daily-delay.md`](daily-delay.md), [`data-quality.md`](data-quality.md), [`map-tiles.md`](map-tiles.md), [`notification-policy.md`](notification-policy.md), [`photo-fields.md`](photo-fields.md), [`register-rules.md`](register-rules.md), [`signed-stamped-copies.md`](signed-stamped-copies.md), [`site-pack.md`](site-pack.md), [`structure-by-template.md`](structure-by-template.md), [`thumbnail-limit.md`](thumbnail-limit.md), [`tools-equipment.md`](tools-equipment.md), [`walkthrough.md`](walkthrough.md).
+- [register-links-enforce-runbook.md](register-links-enforce-runbook.md): the orphan check and switching on the declared register links
 
 ## Non-functional requirements
 
