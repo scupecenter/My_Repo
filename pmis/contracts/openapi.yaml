@@ -4,6 +4,7 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.4254 (2026-12-05): FT-11, notification grouping by source record (no migration; plan `docs/plans/2026-12-05-ft11-notification-grouping.md`). Additive. New `GET /notifications/grouped` (`listNotificationGroups`): the caller's visible notifications in one group per source record — a task (`task_id`), else a link, else one personal group — newest group first, each with its count, unread count, latest title and date, the date bucket of its latest item (`today`, `yesterday`, `last_week`, `older`; Tripoli days) and its items, newest first. Same visibility and `unread_only`, `snoozed` and `kind` filters as `GET /notifications`; the answer covers the 200 most recent visible notifications and returns at most `limit` groups. No permission, role or grant change; read, unread and snooze stay per notification.
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
@@ -22770,6 +22771,40 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /notifications/grouped:
+    get:
+      tags: [notifications]
+      operationId: listNotificationGroups
+      summary: My in-app notifications, grouped by source record
+      description: 'FT-11 (0.15.4254). The caller''s visible notifications in one group per source record — a task (task_id), else a link, else one personal group — newest group first, each with its count, unread count, latest title and date, the date bucket of its latest item (today, yesterday, last_week, older; Tripoli days) and its items, newest first. Same visibility and filters as `GET /notifications`; the answer covers the 200 most recent visible notifications and returns at most `limit` groups.'
+      parameters:
+      - name: unread_only
+        in: query
+        schema: {type: boolean, default: false}
+      - name: snoozed
+        in: query
+        description: 'hide (default): a snoozed notification is hidden until its date. only: just the snoozed ones. include: both.'
+        schema: {type: string, enum: [hide, only, include], default: hide}
+      - name: kind
+        in: query
+        schema: {$ref: '#/components/schemas/NotificationKind'}
+      - {$ref: '#/components/parameters/Limit'}
+      responses:
+        '200':
+          description: Grouped notifications.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [groups, unread_count]
+                properties:
+                  groups:
+                    type: array
+                    items: {$ref: '#/components/schemas/NotificationGroup'}
+                  unread_count: {type: integer}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /notifications/{notification_id}/read:
     parameters:
     - {$ref: '#/components/parameters/NotificationId'}
@@ -38581,6 +38616,23 @@ components:
         created_at: { type: string, format: date-time }
         read_at: { type: [string, 'null'], format: date-time }
         snoozed_until: { type: [string, 'null'], format: date-time, description: '0.4.10. Hidden from the default list until then.' }
+    NotificationGroup:
+      type: object
+      required: [key, title, count, unread_count, latest_at, date_bucket, items]
+      description: 'FT-11 (0.15.4254). One inbox row per source record: a task (key is the task id), else a link, else `personal`.'
+      properties:
+        key: { type: string, description: 'The task id, the link, or `personal`.' }
+        entity_type: { type: [string, 'null'] }
+        entity_id: { type: [string, 'null'] }
+        link: { type: [string, 'null'], description: 'App-relative path.' }
+        title: { type: string, description: 'The title of the group''s latest notification.' }
+        count: { type: integer }
+        unread_count: { type: integer }
+        latest_at: { type: string, format: date-time }
+        date_bucket: { type: string, enum: [today, yesterday, last_week, older], description: 'The bucket of the group''s latest item, in Tripoli days.' }
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Notification'}
     WorkflowVia:
       type: string
       enum: [button, drag, bulk]
