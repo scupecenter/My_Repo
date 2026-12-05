@@ -8813,13 +8813,33 @@ export interface paths {
          * @description The `security.view_log` setting (migration 0899). Empty `entity_types` by default: nothing is recorded until a System Admin turns types on.
          */
         get: operations["getViewLogSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/security-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
         /**
-         * Set which sensitive reads are recorded (System Admin, reason, step-up, If-Match, audited) (0.15.899)
-         * @description System Admin only (403 `action_forbidden` otherwise). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required.
-         *     Allowed values: `staff`, `site`, `audit` (422 `invalid` otherwise). Saving the setting already in force is 409 `invalid_transition`.
-         *     Audited `security_view_log_update` with before and after.
+         * The upload malware scan and page policy options (0.15.1121)
+         * @description Every signed-in user may read it. `can_edit` is true for a System Admin only. Both options are `false` until a System Admin turns one on. `csp_enforce` flips the served policy on this server (report-only while off). `notices` lists what an administrator must be told.
          */
-        put: operations["setViewLogSettings"];
+        get: operations["getSecurityOptions"];
+        /**
+         * Turn the upload scan and page policy enforcement on or off (System Admin, reason, step-up, If-Match, audited) (0.15.1121)
+         * @description System Admin only (403 `action_forbidden` otherwise, a delegate included). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412)
+         *     are required. Unknown keys and non-boolean values are 422. Saving the values already in force is 409 `invalid_transition`. Audited `security_options_update` with both options
+         *     before and after. Turning an option off is as easy as turning it on.
+         */
+        put: operations["setSecurityOptions"];
         post?: never;
         delete?: never;
         options?: never;
@@ -26160,6 +26180,24 @@ export interface components {
             /** @description A System Admin only. */
             can_edit: boolean;
         };
+        /** @description 0.15.1121. The upload malware scan and page policy options (setting `security.options`, migration 1121). Both are off by default. */
+        SecurityOptions: {
+            /** @description true: every upload is scanned with clamd. false (default): uploads are stored without the scan. */
+            malware_scan: boolean;
+            /** @description The administrator's choice. false (default): report-only. true: enforce. It is a record only: the nginx header is set by the installer (CSP_MODE) and this value does not change it. */
+            csp_enforce: boolean;
+            /** @description clamd is configured on the server. Without it the scan switch has nothing to turn on. */
+            malware_scanner_installed: boolean;
+            /** @description What an administrator must be told: `malware_scan_off` while the scan switch is off, `csp_report_only` while the policy enforcement is off. */
+            notices: ("malware_scan_off" | "csp_report_only")[];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            /** @description A System Admin only. */
+            can_edit: boolean;
+        };
         ViewLogSettingsInput: components["schemas"]["WithReason"] & {
             entity_types: ("staff" | "site" | "audit")[];
         };
@@ -26178,6 +26216,10 @@ export interface components {
             }[];
             /** @description The types currently recorded. */
             entity_types: string[];
+        };
+        SecurityOptionsInput: components["schemas"]["WithReason"] & {
+            malware_scan: boolean;
+            csp_enforce: boolean;
         };
         /** @description 0.15.191. The support access setting (`security.support_access`, migration 0291). */
         SupportAccessSetting: {
@@ -47444,7 +47486,29 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
-    setViewLogSettings: {
+    getSecurityOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The options. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityOptions"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setSecurityOptions: {
         parameters: {
             query?: never;
             header: {
@@ -47456,7 +47520,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ViewLogSettingsInput"];
+                "application/json": components["schemas"]["SecurityOptionsInput"];
             };
         };
         responses: {
@@ -47467,7 +47531,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ViewLogSettings"];
+                    "application/json": components["schemas"]["SecurityOptions"];
                 };
             };
             401: components["responses"]["Unauthorized"];

@@ -492,6 +492,7 @@ info:
     - 0.15.865 (2026-11-29): typo-tolerant global search (work item N-090, trigram half; no migration - the GIN indexes of 0099 and 0255 serve it). Additive and read only. When the exact substring match of a search group finds nothing, `GET /search` answers that group with the pg_trgm similarity match (same visibility rules; sites, registers, documents, meetings, people and contractors take part, the unindexed groups keep the exact search only), and the group carries `fuzzy: true` (`SearchGroup.fuzzy`).
 
     - 0.15.851 (2026-11-29): ISDP material gate log and demand from the plan (work item N-101; migration 0851, mirror `db/sql/851_gate_log_demand.sql`). Additive. (1) `GET /warehouse/gate-log` (`GateLogList`) and `POST /warehouse/gate-log` (`GateLogInput`): one row each time a posted delivery or return note passes the gate of its site, in or out, with vehicle, driver and note; the write needs the warehouse create grant of the movement's region and is audited (`warehouse_gate_log`); the list reads under the warehouse region scope. (2) `GET /warehouse/demand` (`WarehouseDemand`, `days` 1-365, default 90): the confirmed material need of the sites with open planned tasks in the window, aggregated per need group from the existing need lines, with the short quantities; read only. No permission or role change.
+    - 0.15.1121 (2026-11-30): the upload malware scan and the page policy become Settings options, both off by default (migration 1121, mirror `db/sql/1121_security_options.sql`). Additive. New paths `GET` and `PUT /settings/security-options` (`getSecurityOptions`, `setSecurityOptions`, schemas `SecurityOptions`, `SecurityOptionsInput`). Every signed-in user reads the state; only a System Admin changes it, with a reason, a step-up and `If-Match`, audited `security_options_update`. The `csp_enforce` switch flips the served policy on the server through the systemd policy unit; a failed apply answers 503 and the setting is not changed. `notices` lists what an administrator must be told. No existing path, field or permission changes.
     - 0.15.1190 (2026-11-29): where the dashboard progress curve reads its figures is a Settings choice (migration 1190, mirror `db/sql/1190_curve_source.sql`). Additive. `GET /settings/dashboard/curve-source` (`getCurveSource`, needs `dashboard.view`) and `PUT /settings/dashboard/curve-source` (`setCurveSource`, `admin.settings` edit for all regions, reason, If-Match, audited as `curve_source_update`): the new setting `dashboard.curve_source`, `snapshots` (default, the former behaviour), `tasks` (computed from task data) or `tasks_reports` (task data plus the Site Daily Reports once that register is present). New `GET /dashboard/progress-curve` (`getProgressCurve`, needs `dashboard.view`): weekly points of planned and actual progress computed on read from task data, with the typed central values (manual values and manual plan points) left out and the weights of the rest renormalised; empty with `snapshots`. The typed values stay in Project Status as an override. Nothing is stored or rewritten. No new table.
     - 0.15.1293 (2026-12-01): spec only for the dashboard Compare with places left out of DB-P10 (DB-P10b; no migration, no path, no schema change). The planned optional `ref_date` of `GET /dashboard/ops` is not part of this label.
     - 0.15.1517 (2026-12-01): supplier link on the supplier return (RMA) and a prefill (WH-11; migration 1517, mirror `db/sql/1517_wh_rma_supplier_party.sql`). Additive. `POST /warehouse/rma` takes an optional `supplier_party_id` (active supplier party; the supplier text is filled from its name when empty, and is no longer required when a party is given); `WarehouseRma` gains `supplier_party_id`. New `GET /warehouse/rma/suppliers` (the picker list) and `GET /warehouse/rma/prefill?item_id` (the latest returned-to-supplier exit of the item and the last supplier; read only). New column `wh_rma.supplier_party_id`; the EXECUTE of `wh_rma_create` moves to its 7-argument form (same role, no new door); no permission change.
@@ -13803,23 +13804,39 @@ paths:
               schema: {$ref: '#/components/schemas/ViewLogSettings'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/security-options:
+    get:
+      tags: [settings]
+      operationId: getSecurityOptions
+      summary: The upload malware scan and page policy options (0.15.1121)
+      description: Every signed-in user may read it. `can_edit` is true for a System Admin only. Both options are `false` until a System Admin turns one on. `csp_enforce` flips the served policy on this server (report-only while off). `notices` lists what an administrator must be told.
+      x-db-path: security_options_state
+      responses:
+        '200':
+          description: The options.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SecurityOptions'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
     put:
       tags: [settings]
-      operationId: setViewLogSettings
-      summary: Set which sensitive reads are recorded (System Admin, reason, step-up, If-Match, audited) (0.15.899)
+      operationId: setSecurityOptions
+      summary: Turn the upload scan and page policy enforcement on or off (System Admin, reason, step-up, If-Match, audited) (0.15.1121)
       description: |
-        System Admin only (403 `action_forbidden` otherwise). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required.
-        Allowed values: `staff`, `site`, `audit` (422 `invalid` otherwise). Saving the setting already in force is 409 `invalid_transition`.
-        Audited `security_view_log_update` with before and after.
+        System Admin only (403 `action_forbidden` otherwise, a delegate included). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412)
+        are required. Unknown keys and non-boolean values are 422. Saving the values already in force is 409 `invalid_transition`. Audited `security_options_update` with both options
+        before and after. Turning an option off is as easy as turning it on.
       x-step-up: true
-      x-db-path: admin_set_view_log
+      x-db-path: admin_set_security_options
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
       requestBody:
         required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/ViewLogSettingsInput'}
+            schema: {$ref: '#/components/schemas/SecurityOptionsInput'}
       responses:
         '200':
           description: Saved.
@@ -13827,7 +13844,7 @@ paths:
             ETag: {$ref: '#/components/headers/ETag'}
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/ViewLogSettings'}
+              schema: {$ref: '#/components/schemas/SecurityOptions'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
@@ -35192,6 +35209,22 @@ components:
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         version: { type: integer, description: The ETag value. }
         can_edit: { type: boolean, description: A System Admin only. }
+    SecurityOptions:
+      type: object
+      description: '0.15.1121. The upload malware scan and page policy options (setting `security.options`, migration 1121). Both are off by default.'
+      required: [malware_scan, csp_enforce, malware_scanner_installed, notices, version, can_edit]
+      properties:
+        malware_scan: { type: boolean, description: 'true: every upload is scanned with clamd. false (default): uploads are stored without the scan.' }
+        csp_enforce: { type: boolean, description: 'The administrator''s choice. false (default): report-only. true: enforce. It is a record only: the nginx header is set by the installer (CSP_MODE) and this value does not change it.' }
+        malware_scanner_installed: { type: boolean, description: 'clamd is configured on the server. Without it the scan switch has nothing to turn on.' }
+        notices:
+          type: array
+          description: 'What an administrator must be told: `malware_scan_off` while the scan switch is off, `csp_report_only` while the policy enforcement is off.'
+          items: { type: string, enum: [malware_scan_off, csp_report_only] }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean, description: A System Admin only. }
     ViewLogSettingsInput:
       allOf:
         - $ref: '#/components/schemas/WithReason'
@@ -35217,6 +35250,14 @@ components:
               site_id: { type: [string, 'null'], format: uuid }
               region_id: { type: [integer, 'null'] }
         entity_types: { type: array, items: { type: string }, description: The types currently recorded. }
+    SecurityOptionsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [malware_scan, csp_enforce]
+          properties:
+            malware_scan: { type: boolean }
+            csp_enforce: { type: boolean }
     SupportAccessSetting:
       type: object
       description: '0.15.191. The support access setting (`security.support_access`, migration 0291).'

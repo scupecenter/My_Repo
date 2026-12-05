@@ -613,6 +613,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/view-log-settings'],
   ['put', '/settings/view-log-settings'],
   ['get', '/settings/view-log'],
+  // Contract 0.15.1121 (migration 1121; apps/api: settings): the upload malware scan and page policy options (Settings, Security, Scan and page policy).
+  ['get', '/settings/security-options'],
+  ['put', '/settings/security-options'],
   ['get', '/settings/security-pages-access'],
   ['get', '/settings/security-role-access'],
   ['put', '/settings/security-role-access'],

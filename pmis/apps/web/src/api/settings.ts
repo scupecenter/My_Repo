@@ -6,7 +6,7 @@ import type { LoginPageInput, CapacityPlan, CapacityPlanSettings, OpsLimits, Tra
   AccessExplanation, AccessReview, ViewLogSettings, ViewLog,
 } from './types';
 
-import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess } from './types';
+import type { DuplicateRowsSettings, SecurityOptions, SecurityPagesAccess, SecurityRoleAccess } from './types';
 
 const refresh = (qc: QueryClient, ...ks: string[]) => ks.forEach((k) => void qc.invalidateQueries({ queryKey: [k] }));
 type Snap = { rollback: () => void };
@@ -145,6 +145,14 @@ export const useSetSecurityLocks = () => {
   const qc = useQueryClient();
   return useMutation<SecurityLocks, ApiError, { version: number; block_public_sharing: boolean; disable_export: boolean; reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/security-locks', { version, body }), onSettled: () => refresh(qc, 'security-locks'),
+  });
+};
+/** 0.15.1121 (migration 1121): the upload malware scan and page policy options (setting security.options), both off by default. Read by everyone, changed by a System Admin only. */
+export const useSecurityOptions = () => useQuery({ queryKey: ['security-options'], queryFn: () => api.get<SecurityOptions>('/settings/security-options') });
+export const useSetSecurityOptions = () => {
+  const qc = useQueryClient();
+  return useMutation<SecurityOptions, ApiError, { version: number; malware_scan: boolean; csp_enforce: boolean; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/security-options', { version, body }), onSettled: () => refresh(qc, 'security-options'),
   });
 };
 /** 0.15.893 (migration 0893, N-050): may the signed-in user open the security settings pages, and the per-role allowlist a System Admin manages. */

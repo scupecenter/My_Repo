@@ -106,6 +106,7 @@ describes how to rotate them.
   Keep a copy offline: without it the stored files cannot be read.
 - **ClamAV virus scan** (on by default since owner answer Q195: installed without a question; `PMIS_VIRUS_SCAN=off` on the command line, or `MALWARE_SCAN=off` in `pmis.env`, skips it; `install-clamav.sh` can also be run alone): installs `clamav-daemon` and
   `clamav-freshclam`, sets `MALWARE_SCAN=clamd` and `SCAN_FAILURE=fail_closed` in `pmis.env`, and makes the API start after clamd.
+  Since 2026-11-30 the installed scanner is used only while a System Admin switches **Settings > Security > Scan and page policy > Scan uploaded files for malware** on (off by default). Until then uploads are stored without a scan, and administrators see a notice in Settings. The page policy switch there flips the served header on the server (report-only by default; the `gsdn-pmis-csp.path` unit applies it to nginx); see `docs/ops/https-headers.md`.
 - **Backup of the stored files** (optional; `install-file-backup.sh`): installs restic, asks for the repository (another building: an absolute
   path on another disk, or `sftp:`), creates the repository password file once, and installs the nightly timer `gsdn-pmis-files-backup` at 02:30
   (retention 14 daily, 8 weekly, 12 monthly).

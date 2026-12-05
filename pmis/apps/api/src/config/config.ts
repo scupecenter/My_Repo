@@ -39,6 +39,8 @@ const schema = z.object({
   CLAMD_PORT: z.coerce.number().int().min(1).max(65535).optional(),
   CLAMD_TIMEOUT_MS: z.coerce.number().int().min(1000).max(900000).optional(),
   SCAN_FAILURE: z.enum(['fail_closed', 'fail_open']).optional(),
+  // Page policy apply (SEC-3, migration 1121): the API writes the chosen mode here and the systemd unit gsdn-pmis-csp.path applies it to nginx. Default /etc/gsdn-pmis/csp-mode.
+  CSP_STATE_FILE: z.string().optional(),
   // Web Push (item 13, contract 0.15.156). Off unless all three are set. The keys come only from the environment; the app never creates or stores them.
   VAPID_PUBLIC_KEY: z.string().optional(),
   VAPID_PRIVATE_KEY: z.string().optional(),
@@ -124,6 +126,8 @@ export interface AppConfig {
   fileEnc: MasterKeys;
   /** The virus scan of uploads. */
   scan: ScanConfig;
+  /** Where the page policy mode is written for the systemd apply unit (CSP_STATE_FILE, default /etc/gsdn-pmis/csp-mode). */
+  cspStateFile?: string;
   /** Outbound mail (migration 0055). Absent or enabled=false: mails are recorded in the outbox as `logged`, never sent. */
   mail?: MailConfig;
   /** Base of the links in mails. */
@@ -232,6 +236,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     storage: storageFrom(v),
     fileEnc: fileEncFrom(v),
     scan: scanFrom(v),
+    cspStateFile: v.CSP_STATE_FILE && v.CSP_STATE_FILE.trim() !== '' ? v.CSP_STATE_FILE.trim() : undefined,
     mail: mailFrom(v),
     webPush: webPushFrom(v),
     appBaseUrl: (() => { const u = (v.APP_BASE_URL ?? '').trim() || (v.APP_URL ?? '').trim(); return u ? u.replace(/\/+$/, '') : undefined; })(),
