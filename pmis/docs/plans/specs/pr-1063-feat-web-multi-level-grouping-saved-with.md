@@ -51,7 +51,7 @@ Code:
 - `apps/web/src/lib/tablePrefs.ts`
 - `contracts/openapi.yaml`
 - `db/sql/0992_view_group_levels.sql`
-- `db/sql/992_view_group_levels.sql`
+- `db/sql/0992_view_group_levels.sql`
 Tests:
 - `apps/api/test/view-group-levels.test.ts`
 - `apps/web/src/pages/logs/logs.test.tsx`
