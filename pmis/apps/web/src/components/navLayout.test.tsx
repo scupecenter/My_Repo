@@ -21,15 +21,16 @@ const editItems = (id: string) => [...screen.getByTestId(`nav-edit-heading-${id}
 const key = (ref: string, k: string) => fireEvent.keyDown(screen.getByTestId(`nav-edit-handle-${ref}`), { key: k });
 const live = () => screen.getByTestId('nav-edit-live').textContent ?? '';
 
+/** The default with its sub-headings opened up: the editing tests start from plain lists of screens. */
+const flat = (): Layout => ({ headings: defaultLayout().headings.map((h) => ({ ...h, children: h.children.flatMap((c) => (typeof c === 'string' ? [c] : c.children)).sort((a, b) => NAV_SIDE.findIndex((n) => n.key === a) - NAV_SIDE.findIndex((n) => n.key === b)) })) });
+
 describe('the layout model (lib/navLayout)', () => {
   it('the default is the seven groups of the code with their screens in NAV order', () => {
     const d = defaultLayout();
-    expect(d.headings.map((h) => h.id)).toEqual(['home', 'work', 'site_register', 'registers', 'data', 'library', 'admin', 'logs']);
+    expect(d.headings.map((h) => h.id)).toEqual(['home', 'work', 'site_register', 'registers', 'data', 'library', 'logs', 'admin']);
     expect(d.headings[0]!.children).toEqual(['dashboard']); // Dashboard is the first main entry on its own (owner, 2026-11-25)
     expect(d.headings[2]).toMatchObject({ name_en: 'Site Master', name_ar: 'سجل المواقع', children: ['sites'] });
-
-    expect(d.headings[1]!.children).toEqual(['my_work', 'daily_plan', 'inbox', 'approvals', 'workload', 'status_updates', 'messages', 'capacity', 'absence', 'timesheet', 'field']);
-
+    expect(d.headings[1]!.children).toEqual(['my_work', 'daily_plan', 'inbox', 'approvals', 'messages', 'capacity', 'timesheet', 'field', { id: 'work_team', name_en: 'Team', name_ar: 'الفريق', icon: null, children: ['workload', 'status_updates', 'absence'] }]);
     expect(resolveLayout(null)).toEqual(d);
   });
 
@@ -44,7 +45,8 @@ describe('the layout model (lib/navLayout)', () => {
     expect(added).toEqual([{ key: 'logs.system', group: 'logs' }, { key: 'daily_plan', group: 'work' }, { key: 'library.forms', group: 'library' }, { key: 'library.archive', group: 'library' }, { key: 'incidents', group: 'registers' }, { key: 'lessons_learned', group: 'registers' }, { key: 'invoices', group: 'registers' }, { key: 'deliverables', group: 'registers' }, { key: 'tools_equipment', group: 'registers' }, { key: 'contract_boq', group: 'registers' }, { key: 'warranty_dlp', group: 'registers' }, { key: 'data_hub', group: 'data' }, { key: 'master_import', group: 'data' }, { key: 'column_mapping', group: 'data' }, { key: 'data_reset', group: 'data' }, { key: 'recycle_bin', group: 'data' }, { key: 'finance_hub', group: 'registers' }, { key: 'field', group: 'work' }, { key: 'registers.custom', group: 'registers' }, { key: 'capacity', group: 'work' }, { key: 'timesheet', group: 'work' }]);    // contractor_reports stays in the catalogue (hidden, never deleted): its screen is a tab of the Companies page
 
     expect([...list, ...added.map((a) => a.key)].filter((k) => k !== 'contractor_reports').sort()).toEqual(NAV_SIDE.map((n) => n.key).sort());
-    for (const a of added) expect(NAV_SIDE.find((n) => n.key === a.key)?.group).toBe(a.group);
+    const moved: Record<string, string> = { master_import: 'admin', column_mapping: 'admin', data_reset: 'admin', recycle_bin: 'admin', 'logs.system': 'admin' }; // the migration put them elsewhere; the menu now lists them under Admin
+    for (const a of added) expect(NAV_SIDE.find((n) => n.key === a.key)?.group).toBe(moved[a.key] ?? a.group);
     expect(cleanNavLayout(defaultLayout()).errors).toEqual([]);
   });
 
@@ -61,7 +63,7 @@ describe('the layout model (lib/navLayout)', () => {
     expect(logs.children[0]).toBe('logs.mail');
     expect(logs.children.filter((c) => c === 'logs.mail')).toHaveLength(1);
     expect(logs.children).not.toContain('gone_screen');
-    expect(logs.children.at(-1)).toBe('logs.integrity'); // missing from the saved layout: appended, in NAV order
+    expect(logs.children.at(-1)).toBe('logs.activity_report'); // missing from the saved layout: appended, in NAV order
     expect(r.headings.find((h) => h.id === 'mine')!.icon).toBeNull(); // an icon the code does not know is ignored
     expect(r.headings.find((h) => h.id === 'mine')!.children[0]).toEqual({ id: 'sub', name_en: 'Sub', name_ar: 'فرعي', icon: null, children: ['inbox'] });
     const other = r.headings.find((h) => h.id === OTHER_ID)!;
@@ -72,7 +74,7 @@ describe('the layout model (lib/navLayout)', () => {
   });
 
   it('moves with the keyboard: into and out of a sub-heading, across main headings, and stops at the ends', () => {
-    let l: Layout = addSub(defaultLayout(), 'work', { name_en: 'Talk', name_ar: 'تواصل', icon: null });
+    let l: Layout = addSub(flat(), 'work', { name_en: 'Talk', name_ar: 'تواصل', icon: null });
     const sub = (l.headings[1]!.children.at(-1) as { id: string }).id;
     l = keyMove(l, itemRef('field'), 1)!; // the last item steps into the sub-heading below it
     expect(l.headings[1]!.children.at(-1)).toMatchObject({ id: sub, children: ['field'] });
@@ -81,14 +83,14 @@ describe('the layout model (lib/navLayout)', () => {
     l = keyMove(l, itemRef('field'), 1)!; // into the next main heading, first
     expect(l.headings[2]!.children[0]).toBe('field');
     expect(keyMove(l, headRef('home'), -1)).toBeNull();
-    expect(keyMove(l, headRef('logs'), 1)).toBeNull();
-    expect(keyMove(l, headRef('logs'), -1)!.headings.map((h) => h.id).slice(-2)).toEqual(['logs', 'admin']);
+    expect(keyMove(l, headRef('admin'), 1)).toBeNull();
+    expect(keyMove(l, headRef('admin'), -1)!.headings.map((h) => h.id).slice(-2)).toEqual(['admin', 'logs']);
     const s2 = keyMove(l, headRef(sub), 1)!; // a sub-heading moves to the next main heading
     expect(s2.headings[2]!.children[0]).toMatchObject({ id: sub });
   });
 
   it('drops with the pointer: reorders, moves into another heading or sub-heading, moves a sub-heading under another main heading, never into itself', () => {
-    let l = addSub(defaultLayout(), 'registers', { name_en: 'Power', name_ar: 'الطاقة', icon: 'power' });
+    let l = addSub(flat(), 'registers', { name_en: 'Power', name_ar: 'الطاقة', icon: 'power' });
     const sub = (l.headings[3]!.children.at(-1) as { id: string }).id;
     l = dropOn(l, itemRef('gecol'), `end:${sub}`)!;
     expect(l.headings[3]!.children).not.toContain('gecol');
@@ -98,19 +100,20 @@ describe('the layout model (lib/navLayout)', () => {
     l = dropOn(l, itemRef('templates'), itemRef('sites'))!; // another list: before the target
     expect(l.headings[2]!.children).toEqual(['templates', 'sites']);
     l = dropOn(l, headRef(sub), headRef('logs'))!;
-    expect(l.headings[7]!.children.at(-1)).toMatchObject({ id: sub });
+    expect(l.headings[6]!.children.at(-1)).toMatchObject({ id: sub });
     expect(dropOn(l, headRef(sub), itemRef('gecol'))).toBeNull();
-    expect(dropOn(l, headRef('work'), headRef('logs'))!.headings.map((h) => h.id).at(-1)).toBe('work');
+    expect(dropOn(l, headRef('work'), headRef('admin'))!.headings.map((h) => h.id).at(-1)).toBe('work');
   });
 
   it('deleting a heading never deletes a screen: a sub-heading gives its screens to its main heading, a main heading to Other', () => {
-    let l = addSub(defaultLayout(), 'admin', { name_en: 'People', name_ar: 'الأشخاص', icon: null });
-    const sub = (l.headings[6]!.children.at(-1) as { id: string }).id;
+    let l = addSub(flat(), 'admin', { name_en: 'People', name_ar: 'الأشخاص', icon: null });
+    const sub = (l.headings[7]!.children.at(-1) as { id: string }).id;
     l = dropOn(l, itemRef('admin.users'), `end:${sub}`)!;
     l = removeHeading(l, sub)!;
-    expect(l.headings[6]!.children).toEqual(['admin.settings', 'announcements', 'admin.users']);
+    const adminKeys = flat().headings[7]!.children;
+    expect(l.headings[7]!.children).toEqual([...adminKeys.filter((k) => k !== 'admin.users'), 'admin.users']);
     l = removeHeading(l, 'admin')!;
-    expect(l.headings.at(-1)).toMatchObject({ id: OTHER_ID, children: ['admin.settings', 'announcements', 'admin.users'] });
+    expect(l.headings.at(-1)).toMatchObject({ id: OTHER_ID, children: [...adminKeys.filter((k) => k !== 'admin.users'), 'admin.users'] });
     expect(removeHeading(l, OTHER_ID)).toBeNull(); // Other with screens stays
     expect(addMain(l, { name_en: 'X', name_ar: 'س', icon: null }).headings.at(-1)!.id).toMatch(/^h\d+$/);
   });
@@ -126,7 +129,7 @@ describe('the side menu with a shared layout', () => {
   });
 
   it('moves dismantle out of the heading that holds sites to the end of Registers & Logs, and touches nothing else (owner request 2026-11-22)', () => {
-    const d = defaultLayout();
+    const d = flat();
     const saved = {
       headings: d.headings.map((h) => (h.id === 'site_register' ? { ...h, name_en: 'SITE 360', children: ['sites', 'dismantle'] } : h.id === 'registers' ? { ...h, children: h.children.filter((k) => k !== 'dismantle').reverse() } : h)),
     };
@@ -211,13 +214,13 @@ describe('the side menu with a shared layout', () => {
     expect(screen.getByTestId('nav-editor')).toBeInTheDocument();
     expect(editItems('work').slice(0, 4)).toEqual(['my_work', 'daily_plan', 'inbox', 'approvals']);
     key('i:approvals', ' ');
-    expect(live()).toMatch(/Approvals picked up: position 4 of 11 in Work/);
+    expect(live()).toMatch(/Approvals picked up: position 4 of 9 in My Work/);
     key('i:approvals', 'ArrowUp');
     key('i:approvals', 'ArrowUp');
     key('i:approvals', 'ArrowUp');
-    expect(live()).toMatch(/Approvals: position 1 of 11 in Work/);
+    expect(live()).toMatch(/Approvals: position 1 of 9 in My Work/);
     key('i:approvals', ' ');
-    expect(live()).toMatch(/Approvals dropped at position 1 of 11 in Work/);
+    expect(live()).toMatch(/Approvals dropped at position 1 of 9 in My Work/);
     expect(editItems('work').slice(0, 4)).toEqual(['approvals', 'my_work', 'daily_plan', 'inbox']);
     expect(screen.getByTestId('nav-edit-handle-i:approvals')).toHaveFocus();
     // Escape puts a move back
@@ -231,7 +234,7 @@ describe('the side menu with a shared layout', () => {
     key('h:logs', 'ArrowUp');
     key('h:logs', 'Enter');
     expect([...screen.getByTestId('nav-edit-tree').children].map((li) => li.getAttribute('data-testid'))).toEqual(
-      ['home', 'work', 'site_register', 'registers', 'data', 'library', 'logs', 'admin'].map((id) => `nav-edit-heading-${id}`));
+      ['home', 'work', 'site_register', 'registers', 'data', 'logs', 'library', 'admin'].map((id) => `nav-edit-heading-${id}`));
 
     await u.click(screen.getByTestId('nav-edit-save'));
     const dlg = await screen.findByTestId('nav-edit-confirm');
@@ -313,7 +316,7 @@ describe('the side menu with a shared layout', () => {
     app('ar');
     await u.click(await screen.findByTestId('nav-edit'));
     expect(screen.getByTestId('nav-edit-add-main')).toHaveTextContent('إضافة عنوان رئيسي');
-    expect(screen.getByTestId('nav-edit-name-registers')).toHaveTextContent('السجلات والقيود');
+    expect(screen.getByTestId('nav-edit-name-registers')).toHaveTextContent('السجلات');
     key('i:inbox', ' ');
     expect(live()).toMatch(/^التُقط/);
     key('i:inbox', 'Escape');
