@@ -158,8 +158,7 @@ export function MyWork() {
       {cm.toggle}
       <div className={cm.cards ? '' : 'card gx relative overflow-auto'} {...displayAttrs(tbl.display)} data-testid="my-work-table" data-view={cm.cards ? 'cards' : 'table'}>
         {!cm.cards && <div className="sticky top-0 z-20"><HeaderRow api={tbl} label={label} testid="my-work-head" /></div>}
-        <div style={cm.cards ? undefined : { minWidth: totalWidth(tbl.cols, false) }} className={cm.cards ? 'space-y-2' : undefined}>
-
+        <div role="list" style={cm.cards ? undefined : { minWidth: totalWidth(tbl.cols, false) }} className={cm.cards ? 'space-y-2' : undefined}>
           {BUCKETS.map(([id, Icon]) => {
             const all = qs[id].data?.items ?? [];
             const items = slaPick ? all.filter((x) => slaOf(x) === slaPick) : all;

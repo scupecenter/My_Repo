@@ -23357,15 +23357,6 @@ export interface components {
             center_lat: number;
             center_lon: number;
             default_zoom: number;
-            /**
-             * @description off: no note. manual: the office-written note (weather_note_en/ar), nothing leaves the server. forecast: the field screen shows the days of its site from the server forecast cache of the weather overlay (GET /weather/forecast, setting weather.config); the browser never contacts a weather host.
-             * @enum {string}
-             */
-            weather_mode: "off" | "manual" | "forecast";
-            /** @description The manual weather and access note in English (mode manual). */
-            weather_note_en: string;
-            /** @description The manual weather and access note in Arabic (mode manual). */
-            weather_note_ar: string;
             /** @description 0.15.863. The map link of the route planner: empty (the built-in default) or an https address with {points}. Optional in a stored section. */
             route_link_url?: string;
         };
@@ -23375,6 +23366,15 @@ export interface components {
             lines?: {
                 [key: string]: string[];
             };
+            /**
+             * @description off: no note. manual: the office-written note (weather_note_en/ar), nothing leaves the server. forecast: the field screen shows the days of its site from the server forecast cache of the weather overlay (GET /weather/forecast, setting weather.config); the browser never contacts a weather host.
+             * @enum {string}
+             */
+            weather_mode: "off" | "manual" | "forecast";
+            /** @description The manual weather and access note in English (mode manual). */
+            weather_note_en: string;
+            /** @description The manual weather and access note in Arabic (mode manual). */
+            weather_note_ar: string;
             /** @description 0.15.863. The map link of the route planner: empty (the built-in default) or an https address with {points}. Optional in a stored section. */
             route_link_url?: string;
         };
