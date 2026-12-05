@@ -77,6 +77,19 @@ export const useDashboardOps = (q: DashboardQuery, enabled = true) => {
   });
 };
 
+export type DashboardProgressGroups = S['DashboardProgressGroups'];
+/** R2-3, read only: planned against earned progress per region or contractor (contract 0.15.950). */
+export const useDashboardProgressGroups = (q: DashboardQuery, group: 'region' | 'contractor', enabled = true) => {
+  const query = { ...clean({ region_id: q.region_id, project_phase: q.project_phase }), group };
+  return useQuery({
+    queryKey: ['dashboard-progress-groups', query],
+    staleTime: 30_000,
+    enabled,
+    placeholderData: keepPreviousData,
+    queryFn: () => api.get<DashboardProgressGroups>('/dashboard/progress-groups', { query }),
+  });
+};
+
 // ---------------------------------------------------------------- 0.7.2: the saved weekly Project Status snapshots (the S-curve card, dashboard proposals item 2)
 export type ProjectStatusSnapshot = S['ProjectStatusSnapshot'];
 type PageEnvelope = { page?: { limit: number; next_cursor: string | null; total?: number } };

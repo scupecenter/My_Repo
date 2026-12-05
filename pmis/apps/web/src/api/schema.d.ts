@@ -15380,6 +15380,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboard/progress-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Planned against earned progress per region or contractor (0.15.950, R2-3)
+         * @description Read only; not audited (a read, like `GET /dashboard`). Needs `dashboard.view` (403 `module_forbidden` otherwise); the tab rule of 0.15.80 applies. The caller's `dashboard.view`
+         *     regions limit every figure, and `region_id`, `project_phase` and `ref_date` (default today) narrow it like the other dashboard reads.
+         *     **Unit.** One milestone of one site with an approved baseline date (the latest approved baseline version, as the site pipeline). It is *planned* by its baseline date and
+         *     *earned* by the date of its approved milestone task. Every unit weighs the same (the arithmetic accepts per-milestone weights; their setting is a follow-up).
+         *     `planned_pct` is the share of units whose baseline date is on or before `ref_date`, `earned_pct` the share whose actual date is, both over all baselined units of the group;
+         *     `spi` is earned over planned (null when planned is 0). Units without a baseline are not counted (`unbaselined`). `points` is the weekly curve up to `ref_date`.
+         *     **Groups.** `region`: the site's region. `contractor`: the party of the site's newest Procurement record that names one; sites with none are one group with an empty `group_key` and `name`.
+         *     Groups are listed worst SPI first.
+         */
+        get: operations["getDashboardProgressGroups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dashboard/milestone-pipeline": {
         parameters: {
             query?: never;
@@ -26554,6 +26581,34 @@ export interface components {
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        /** @description 0.15.950 (R2-3): planned against earned progress per region or contractor. */
+        DashboardProgressGroups: {
+            /** Format: date-time */
+            as_of: string;
+            /** Format: date */
+            ref_date: string;
+            /** @enum {string} */
+            group: "region" | "contractor";
+            scope_regions: number[] | null;
+            groups: {
+                /** @description Region id or party id as text; empty for sites with no contractor. */
+                group_key: string;
+                name: string;
+                sites: number;
+                /** @description Baselined milestone units counted. */
+                units: number;
+                unbaselined: number;
+                planned_pct: number | null;
+                earned_pct: number | null;
+                spi: number | null;
+                points: {
+                    /** Format: date */
+                    date: string;
+                    planned_pct: number;
+                    earned_pct: number;
+                }[];
+            }[];
         };
         /** @description 0.15.106: the follow-up sections of the dashboard (owner approval 2026-11-26). */
         DashboardOps: {
@@ -59288,6 +59343,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DashboardOps"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDashboardProgressGroups: {
+        parameters: {
+            query?: {
+                group?: "region" | "contractor";
+                region_id?: components["schemas"]["RegionId"];
+                ref_date?: string;
+                /** @description 0.15.368: keep only the sites of these project phases (values of `sites.project_phase`, from `filters.phases` of `GET /dashboard`), comma-separated, 1 to 24 distinct values of 1 to 60 characters (422 `validation_failed` otherwise). It only narrows, like the filter tree: the caller's regions, row security and every other filter still apply, and a section row that belongs to no site counts only when no phase filter is given. */
+                project_phase?: components["parameters"]["DashboardProjectPhase"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The groups. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardProgressGroups"];
                 };
             };
             401: components["responses"]["Unauthorized"];

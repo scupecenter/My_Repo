@@ -4825,6 +4825,21 @@
       "chart_label": "Progress curve: {{list}}",
       "basis": "{{n}} saved weekly snapshots, values frozen at their dates."
     },
+    "progress_groups": {
+      "title": "Progress by region and contractor",
+      "hint": "Planned (approved baseline dates) against earned (approved milestone dates), per group. Read only.",
+      "by_region": "Region",
+      "by_contractor": "Contractor",
+      "group": "Group",
+      "sites": "Sites",
+      "planned": "Planned",
+      "earned": "Earned",
+      "spi": "Plan index",
+      "no_contractor": "No contractor",
+      "empty": "No site has an approved baseline yet.",
+      "unbaselined": "{{n}} milestone dates have no baseline and are left out.",
+      "chart_label": "Earned progress per group: {{list}}"
+    },
     "pins": {
       "title": "Pinned views",
       "hint": "Your pinned views; the counter is what you may see there.",
