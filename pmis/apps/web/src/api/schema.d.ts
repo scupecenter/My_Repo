@@ -2724,6 +2724,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sites/{site_id}/cancel-impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * What cancelling the site touches (SC-1, 0.15.5084)
+         * @description Read-only counts for the warning on the Cancellation approval screen: the site's open tasks and open snags, and the record count
+         *     of every register the caller can see (the same visibility as the Linked records view). Display only; no side effects.
+         */
+        get: operations["getSiteCancelImpact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sites/{site_id}/change-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change the Site ID (0.15.5084)
+         * @description System Admin only, and only with the right `sites.edit_site_code` (administer), which is seeded granted to nobody; plus a reason and a
+         *     step-up (403 `action_forbidden` / `step_up_required`). Audited `site_code_changed` with before and after and flagged as an admin override
+         *     (kind `site_code_change`); reversing it is a second change. Records and tasks link by the site's id and are untouched. 409
+         *     `duplicate_active_site` when an active site holds the new Site ID (a Site ID held only by cancelled sites is allowed), with the active
+         *     site's id, code and names in `extra`. Restoring a cancelled site whose Site ID an active site took fails with the same error.
+         */
+        post: operations["changeSiteCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/site-drafts": {
         parameters: {
             query?: never;
@@ -18240,6 +18289,12 @@ export interface components {
              * @description 0.4.5. With `duplicate` on a register record: the record that exists already (GECOL and HLC have one per site; make a new version of it).
              */
             existing_id?: string;
+            /** @description 0.15.1504. With `duplicate_active_site`: the Site ID of the active site that holds the code. */
+            existing_code?: string;
+            /** @description 0.15.1504. With `duplicate_active_site`: the English name of that site. */
+            existing_name_en?: string;
+            /** @description 0.15.1504. With `duplicate_active_site`: the Arabic name of that site. */
+            existing_name_ar?: string | null;
             /**
              * Format: uuid
              * @description 0.15.3. With `upload_processing`: the upload of the same file still being checked (open `GET /import-batches/{upload_id}`).
@@ -18638,7 +18693,7 @@ export interface components {
          * @description Closed list for partial delegation (ADR 0003 §5).
          * @enum {string}
          */
-        DelegableRight: "unlock" | "skip" | "mark_na" | "accept_without_document" | "accept_without_workflow" | "reopen" | "edit_date" | "reassign" | "users.edit" | "assignments.edit" | "groups.edit" | "matrix.edit" | "roles.edit" | "profiles.edit" | "settings.edit" | "documents.edit" | "templates.edit" | "fields.edit" | "workflow.edit" | "workflow.publish" | "workflow.migrate" | "warehouse.items.edit" | "users.two_factor" | "views.share" | "views.manage";
+        DelegableRight: "unlock" | "skip" | "mark_na" | "accept_without_document" | "accept_without_workflow" | "reopen" | "edit_date" | "reassign" | "users.edit" | "assignments.edit" | "groups.edit" | "matrix.edit" | "roles.edit" | "profiles.edit" | "settings.edit" | "documents.edit" | "templates.edit" | "fields.edit" | "workflow.edit" | "workflow.publish" | "workflow.migrate" | "warehouse.items.edit" | "users.two_factor" | "views.share" | "views.manage" | "sites.edit_site_code";
         /** @description The id of a region: an integer from 1 to 99. 1 Tripoli, 2 Middle, 3 WM, 4 Zawia, 5 Benghazi, 6 GM, 7 Sebha are the seeded regions; a region added in Settings, Lists (list Regions, N-109) takes the next free id. */
         RegionId: number;
         EmployeeId: string;
@@ -19636,6 +19691,7 @@ export interface components {
             /** Format: uuid */
             site_id: string;
             site_code: string;
+            site_cancelled: boolean;
             region_id?: components["schemas"]["RegionId"];
             task_code: string;
             name_en: string;
@@ -20173,6 +20229,28 @@ export interface components {
         SiteAdminEdits: {
             active_count: number;
             items: components["schemas"]["Override"][];
+        };
+        SiteCancelImpact: {
+            /** Format: uuid */
+            site_id: string;
+            site_code: string;
+            overall_status: components["schemas"]["OverallStatus"];
+            /** @description Open tasks of the site. */
+            open_tasks: number;
+            /** @description Open snags of the site. */
+            open_snags: number;
+            /** @description Record count of every register the caller can see (the Linked records visibility). */
+            registers: {
+                register_key: string;
+                name_en: string;
+                name_ar: string;
+                count: number;
+            }[];
+        };
+        SiteChangeCodeRequest: {
+            /** @description The new Site ID. 409 `duplicate_active_site` when an active site holds it; a Site ID held only by cancelled sites is allowed. */
+            new_code: string;
+            reason: string;
         };
         ApprovalItem: {
             task: components["schemas"]["TaskSummary"];
@@ -36361,6 +36439,67 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getSiteCancelImpact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The impact counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteCancelImpact"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    changeSiteCode: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteChangeCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description The site after the change. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];

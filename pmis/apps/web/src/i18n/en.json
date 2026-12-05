@@ -1522,7 +1522,8 @@
     "warehouse.items.edit": "Edit warehouse items",
     "users.two_factor": "Turn two-factor on or off for users",
     "views.share": "Share saved views",
-    "views.manage": "Manage everyone's shared views"
+    "views.manage": "Manage everyone's shared views",
+    "sites.edit_site_code": "Change the Site ID of a site (with a System Admin)"
   },
   "absence": {
     "title": "Absence & cover",
@@ -2565,6 +2566,8 @@
     "n_grants": "{{count}} grants"
   },
   "taskErrors": {
+    "duplicate_active_site": "An active site has this Site ID.",
+    "duplicate_active_site_at": "An active site has this Site ID: {{code}}.",
     "open_snags": "This task cannot be approved while snags are still open. Clear them first.",
     "mandatory_fields_missing": "Fill the mandatory fields first.",
     "mandatory_fields_missing_list": "Fill the mandatory fields first: {{list}}.",
@@ -5685,6 +5688,7 @@
     "decided_by": "decided by {{name}}"
   },
   "batchWarn": {
+    "duplicate_cancelled": "A cancelled site with this Site ID exists. The row is still added.",
     "sla_negative": "The actual date is before the SLA start: the duration is negative and raises a data-quality alert.",
     "sla_late": "The actual date is after the SLA limit: the task is late.",
     "date_order": "The actual start is after the actual date.",
@@ -7430,6 +7434,7 @@
     },
     "warn": {
       "saved_title": "{{code}} is saved. Check these before it is sent:",
+      "duplicate_cancelled": "A cancelled site with this Site ID exists. The new site is still added.",
       "similar_site_code": "Another Site ID is almost the same.",
       "duplicate_name": "A site with this name exists.",
       "close_coordinates": "These coordinates are within 100 metres of another site.",
@@ -8053,6 +8058,14 @@
     "reverted": "Site edit reverted",
     "badge_title": "This site has an active direct admin edit."
   },
+  "siteChangeCode": {
+    "title": "Change Site ID",
+    "open": "Change Site ID",
+    "new_code": "New Site ID",
+    "apply": "Change",
+    "applied": "The Site ID was changed.",
+    "note": "The Site ID changes at once, with your reason and a password confirmation, and is recorded as an admin override. Records, tasks and documents keep pointing to the site. To reverse it, change it back the same way."
+  },
   "docsGrid": {
     "title": "Documents grid",
     "toggle_list": "List",
@@ -8107,6 +8120,34 @@
     "studio_note": "This list has every Master column, whatever feeds it. A column fed by a task can also be renamed, retyped, deactivated or added from that task in the",
     "studio_link": "Workflow editor"
   },
+  "cancelImpact": {
+    "title": "Open work of this site",
+    "lead": "The site will leave the execution scope. This is the work still open on it.",
+    "lead_site": "{{code}} will leave the execution scope. This is the work still open on it.",
+    "none": "No open tasks, issues or register records.",
+    "tasks": "open tasks",
+    "issues": "open issues and snags",
+    "note": "For information. Nothing is blocked or unlinked."
+  },
+  "siteIdRestore": {
+    "title": "The Site ID is now used by another site",
+    "body": "An active site already holds {{code}}, so this site cannot come back with the same Site ID.",
+    "option_change": "Change the Site ID of the site being restored, then restore it.",
+    "option_leave": "Or leave it cancelled.",
+    "change_button": "Change Site ID",
+    "ask_admin": "Changing a Site ID needs a System Admin with that permission."
+  },
+  "changeSiteCode": {
+    "title": "Change the Site ID of {{code}}",
+    "new_code": "New Site ID",
+    "note": "The links of the site (tasks, records, documents) stay with it. The change is audited with your reason. A code held only by cancelled sites is allowed.",
+    "saved": "Site ID changed to {{code}}.",
+    "clash": "An active site already holds this Site ID ({{code}}).",
+    "stale": "The site changed meanwhile. Reload and try again.",
+    "invalid": "This Site ID is not valid.",
+    "required": "Enter the new Site ID.",
+    "forbidden": "You cannot change a Site ID."
+  },
   "timing": {
     "late": "+{{count}} wd late",
     "left": "{{count}} wd left",
@@ -8115,6 +8156,8 @@
     "held_title": "With the current holders since {{date}}: {{count}} working days (weekends and holidays not counted).",
     "party_title": "External party responsible",
     "stale": "Stale",
+    "site_cancelled": "Site cancelled",
+    "site_cancelled_title": "The site of this task is cancelled. The task returns to the lists if the cancellation is withdrawn.",
     "stale_title": "No activity for {{count}} working days (limit {{limit}}).",
     "filter_stale": "Stale",
     "filter_amber": "Near the SLA limit",
