@@ -12,7 +12,7 @@ import { LibraryTabs } from './LibraryTabs';
 import { PageHeader } from '@/components/PageHeader';
 import { LayoutPanel } from '@/components/LayoutPanel';
 import { SavedViews } from '@/components/SavedViews';
-import { EmptyState, QueryFallback } from '@/components/States';
+import { EmptyState, QueryFallback, LoadingSkeleton } from '@/components/States';
 import { ColumnMenu, Empty, HeaderRow, pin, rowPad, totalWidth, tracks, Trunc, useTablePrefs, type TableApi } from '@/components/TableKit';
 import { displayAttrs, PastedChip, ROWNO_COL, RowNo, SearchBox, ShownFooter, TableCount, TableToolbar, toCsv } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
@@ -94,7 +94,7 @@ function FilePreview({ row, onClose }: { row: LibraryArchiveRow; onClose: () => 
           <Dialog.Description className="sr-only">{t('lib.preview_file')}</Dialog.Description>
           {!ok ? <p className="text-sm text-mute">{t('lib.no_preview')}</p> : err ? <p className="text-sm text-lateInk">{err}</p> : url
             ? (row.mime_type === 'application/pdf' ? <iframe title={row.file_name ?? ''} sandbox="" src={url} className="h-[75vh] w-full rounded border border-line" /> : <img src={url} alt={row.file_name ?? ''} className="mx-auto max-h-[75vh]" />)
-            : <p className="text-sm text-mute">{t('common.loading')}</p>}
+            : <LoadingSkeleton rows={3} />}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

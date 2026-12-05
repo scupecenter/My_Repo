@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
 import { NoAccess } from "./dashboardNoAccess";
+import { LoadingSkeleton } from '@/components/States';
 
 type Ops = DashboardOps | undefined;
 type Quality = NonNullable<NonNullable<Ops>["quality"]>;
@@ -19,9 +20,7 @@ export function OpsQualityCard({ ops }: { ops: Ops }) {
   const { t } = useTranslation();
   if (!ops)
     return (
-      <p className="text-mute" role="status" data-testid="dash-quality-loading">
-        {t("common.loading")}
-      </p>
+      <LoadingSkeleton rows={3} testid="dash-quality-loading" height={109} />
     );
   const q: Quality = ops.quality;
   return (
