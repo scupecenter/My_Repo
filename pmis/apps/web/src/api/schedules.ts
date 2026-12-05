@@ -27,3 +27,18 @@ export function useRunNow() {
     onSettled: () => { void qc.invalidateQueries({ queryKey: ["job-runs"] }); },
   });
 }
+
+/** 0.15.2778 (settings review item 26): how long a job may go without a good run, and the state of each job. The setting is `jobs.late_after`. */
+export type JobLateAfter = S["JobLateAfter"];
+export type JobLateAfterInput = S["JobLateAfterInput"];
+
+export const useJobLateAfter = () =>
+  useQuery({ queryKey: ["job-late-after"], queryFn: () => api.get<JobLateAfter>("/settings/schedules/late-after") });
+
+export function useSetJobLateAfter() {
+  const qc = useQueryClient();
+  return useMutation<JobLateAfter, ApiError, { version: number; body: JobLateAfterInput & { reason: string } }>({
+    mutationFn: ({ version, body }) => api.put("/settings/schedules/late-after", { version, body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ["job-late-after"] }); },
+  });
+}

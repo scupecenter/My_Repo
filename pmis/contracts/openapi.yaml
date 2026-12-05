@@ -14577,6 +14577,56 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/schedules/late-after:
+    get:
+      tags: [settings]
+      operationId: getJobLateAfter
+      summary: How long a job may go without a good run, and which jobs are late (0.15.2778)
+      description: |
+        0.15.2778. The setting `jobs.late_after`: `daily`, `notification_policy`, `storage_purge`, `malware_rescan` and `integrity`, each a whole number of hours 1 to 168 (defaults 26, 3, 26, 26, 26, repeated in `defaults`).
+        `status` has one row per job: `state` is `late` when the last run with outcome ok finished more than the limit ago, `never` when there is no good run yet, `switched_off` when the job is off in the job registry,
+        otherwise `ok`. The check only reports. `version` is 0 until the first save (the ETag). Reads need `admin.settings` view.
+      responses:
+        '200':
+          description: The limits and the state of each job.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobLateAfter'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setJobLateAfter
+      summary: Save the lateness limits (reason, If-Match, audited)
+      description: |
+        0.15.2778. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). All five limits are sent. Field errors (422 `validation_failed`, code `invalid` or `unknown_key`)
+        name the path. One audit row `job_late_after_update` with before and after values and the reason.
+      x-db-path: admin_save_job_late_after
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/JobLateAfterInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobLateAfter'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/file-limits:
     get:
       tags: [settings]
@@ -35396,6 +35446,37 @@ components:
             type: array
             items: {type: string}
           enabled: {type: boolean}
+    JobLateAfterInput:
+      type: object
+      required: [daily, notification_policy, storage_purge, malware_rescan, integrity]
+      additionalProperties: false
+      properties:
+        daily: {type: integer, minimum: 1, maximum: 168}
+        notification_policy: {type: integer, minimum: 1, maximum: 168}
+        storage_purge: {type: integer, minimum: 1, maximum: 168}
+        malware_rescan: {type: integer, minimum: 1, maximum: 168}
+        integrity: {type: integer, minimum: 1, maximum: 168}
+    JobLateAfter:
+      allOf:
+      - {$ref: '#/components/schemas/JobLateAfterInput'}
+      - type: object
+        required: [version, updated_at, updated_by, defaults, status]
+        properties:
+          version: {type: integer, minimum: 0}
+          defaults: {$ref: '#/components/schemas/JobLateAfterInput'}
+          status:
+            type: array
+            items:
+              type: object
+              required: [code, state, late_after_hours, hours_since_ok, last_ok_at, last_run_at, last_outcome]
+              properties:
+                code: {type: string, enum: [daily, notification_policy, storage_purge, malware_rescan, integrity]}
+                state: {type: string, enum: [ok, late, never, switched_off]}
+                late_after_hours: {type: integer}
+                hours_since_ok: {type: [number, 'null']}
+                last_ok_at: {type: [string, 'null'], format: date-time}
+                last_run_at: {type: [string, 'null'], format: date-time}
+                last_outcome: {type: [string, 'null']}
     FileLimitsInput:
       type: object
       required: [company_file_max_mb, media_export_max_items, presence_minutes, finance_scan_max_rows]

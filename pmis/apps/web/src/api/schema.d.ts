@@ -9299,6 +9299,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/schedules/late-after": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How long a job may go without a good run, and which jobs are late (0.15.2778)
+         * @description 0.15.2778. The setting `jobs.late_after`; `status` has one row per job (ok, late, never, switched_off). Reads need `admin.settings` view.
+         */
+        get: operations["getJobLateAfter"];
+        /**
+         * Save the lateness limits (reason, If-Match, audited)
+         * @description 0.15.2778. All five limits are sent, each 1 to 168 hours. One audit row `job_late_after_update`.
+         */
+        put: operations["setJobLateAfter"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/schedules/run-now": {
         parameters: {
             query?: never;
@@ -26343,6 +26367,33 @@ export interface components {
             defaults: components["schemas"]["SchedulesInput"];
             run_now: string[];
             enabled: boolean;
+        };
+        JobLateAfterInput: {
+            daily: number;
+            notification_policy: number;
+            storage_purge: number;
+            malware_rescan: number;
+            integrity: number;
+        };
+        JobLateAfter: components["schemas"]["JobLateAfterInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: components["schemas"]["UserRef"] | null;
+            defaults: components["schemas"]["JobLateAfterInput"];
+            status: {
+                /** @enum {string} */
+                code: "daily" | "notification_policy" | "storage_purge" | "malware_rescan" | "integrity";
+                /** @enum {string} */
+                state: "ok" | "late" | "never" | "switched_off";
+                late_after_hours: number;
+                hours_since_ok: number | null;
+                /** Format: date-time */
+                last_ok_at: string | null;
+                /** Format: date-time */
+                last_run_at: string | null;
+                last_outcome: string | null;
+            }[];
         };
         FileLimitsInput: {
             company_file_max_mb: number;
@@ -48309,6 +48360,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Schedules"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getJobLateAfter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The limits and the state of each job. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobLateAfter"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setJobLateAfter: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["JobLateAfterInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobLateAfter"];
                 };
             };
             401: components["responses"]["Unauthorized"];
