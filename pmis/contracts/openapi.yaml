@@ -21650,6 +21650,8 @@ paths:
       parameters:
       - {name: item_id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '200':
           description: The serials.
           content:
@@ -21679,6 +21681,8 @@ paths:
       - {name: item_id, in: query, required: false, schema: {type: string, format: uuid}}
       - {name: site_id, in: query, required: false, schema: {type: string, format: uuid}}
       responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '200':
           description: The bins.
           content:
@@ -21720,6 +21724,8 @@ paths:
                 bin_location: {type: string, maxLength: 60}
                 reason: {type: string, minLength: 3, maxLength: 1000}
       responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '200':
           description: The saved bin.
           content:
@@ -21750,6 +21756,8 @@ paths:
                 max_level: {type: [number, 'null'], minimum: 0}
                 reason: {type: string, minLength: 3, maxLength: 1000}
       responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '200':
           description: The saved top level.
           content:
@@ -21766,6 +21774,8 @@ paths:
       operationId: getWarehouseBinsSetting
       summary: Whether bins per store are on (0.15.1491, System Admin)
       responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '200':
           description: The setting (off by default).
           content:
@@ -21787,6 +21797,8 @@ paths:
                 enabled: {type: boolean}
                 reason: {type: string, minLength: 3, maxLength: 1000}
       responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '200':
           description: The saved setting.
           content:

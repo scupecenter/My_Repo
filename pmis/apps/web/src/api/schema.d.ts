@@ -57252,6 +57252,8 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     listWarehouseBins: {
@@ -57287,6 +57289,8 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     saveWarehouseBin: {
@@ -57324,6 +57328,8 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     saveWarehouseReorderMax: {
@@ -57358,6 +57364,8 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getWarehouseBinsSetting: {
@@ -57378,6 +57386,8 @@ export interface operations {
                     "application/json": components["schemas"]["WarehouseBinsSetting"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     saveWarehouseBinsSetting: {
@@ -57405,6 +57415,8 @@ export interface operations {
                     "application/json": components["schemas"]["WarehouseBinsSetting"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getLocksOverview: {
