@@ -26,6 +26,8 @@ export const MODULES: ModuleDef[] = [
   { key: 'my_work', name_en: 'My Work', actions: ['view'] },
   // 2210 (M6): the call log of the VoIP section; the doors of 2210 check app_can('calls.log', 'view'). No grant is seeded; a System Admin grants it per role.
   { key: 'calls.log', name_en: 'Call log', actions: ['view'] },
+  // 0.15.1452 (ENG-12): time.view lets a person see the submitted timesheets of the regions of the grant (approving still needs approvals.approve)
+  { key: 'time', name_en: 'Time tracking', actions: ['view'] },
   // 0149 (W7): My Work > Daily Plan; who edits and who locks is the Matrix row daily_plan (L1, L2), the unlock is the override overrides.unlock
   { key: 'daily_plan', name_en: 'Daily Plan', actions: ['view', 'export'] },
   { key: 'dashboard', name_en: 'Dashboard', actions: READ_ONLY },
