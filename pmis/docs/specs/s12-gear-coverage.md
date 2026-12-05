@@ -1,0 +1,3 @@
+# S12: settings gear on more screens
+Web only. Eight screens that had no gear now map to an existing Settings section (SCREEN_SETTINGS rows): job runs and deployments, system log, integrity runs (Data > Health), mail delivery (Alerts > Mail), field changes (Security > Retention, view link only), media library (Documents > Media), report builder (Data > Export). Admin-only sections keep adminOnly. No table, key, permission or migration.
+Not yet mapped: screens with no matching settings section (workload, status updates, online sessions, activity report); they need a decision on where their settings live.
