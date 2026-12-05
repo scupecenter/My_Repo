@@ -549,6 +549,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/imports/match/test'],
   ['get', '/settings/template-change-notice'],
   ['put', '/settings/template-change-notice'],
+  ['get', '/settings/integration-switches'],
+  ['put', '/settings/integration-switches'],
   // Contract 0.15.1 (migration 0081; apps/api: settings): the shared layout of the side menu.
   ['get', '/settings/nav-layout'],
   ['put', '/settings/nav-layout'],
