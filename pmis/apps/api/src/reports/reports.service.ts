@@ -7,6 +7,7 @@ import { parseIfMatch } from '../common/etag';
 import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { CompanyScoreService } from '../contractors/company-score.service';
 import { MailService } from '../mail/mail.service';
 import { RegistersService } from '../registers/registers.service';
 import { REPORT_GROUPS, REPORTS, reportByKey, type ReportBy, type ReportDef } from './report-catalogue';
@@ -64,7 +65,7 @@ const BUILT_IN: Col[] = [
  */
 @Injectable()
 export class ReportsService {
-  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly registers: RegistersService, private readonly mail: MailService) {}
+  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly registers: RegistersService, private readonly mail: MailService, private readonly score: CompanyScoreService) {}
 
   private async configJson(): Promise<ConfigJson> {
     const r = await this.db.tx.$queryRaw<{ j: ConfigJson }[]>(Prisma.sql`SELECT reports_config_json() AS j`);
@@ -123,16 +124,16 @@ export class ReportsService {
   /** The ready reports the caller may run: the register must be one the caller can view in at least one region. */
   async library(): Promise<{ groups: { key: string; label_en: string; label_ar: string }[]; items: Omit<ReportDef, 'register'>[] }> {
     const items: Omit<ReportDef, 'register'>[] = [];
-    const modules = await this.moduleOf(REPORTS.map((r) => r.register));
+    const modules = await this.moduleOf(REPORTS.filter((r) => !r.source).map((r) => r.register));
     const cfg = (await this.configJson()).config;
     for (const r of REPORTS) {
       if (cfg.hidden.includes(r.key)) continue;
-      const mod = modules.get(r.register);
+      const mod = r.source ? 'contractors' : modules.get(r.register);
       if (!mod) continue;
       const regs = await this.access.regions(mod, 'view');
       if (regs !== null && regs.length === 0) continue;
-      const { register: _register, ...pub } = r;
-      void _register;
+      const { register: _register, source: _source, ...pub } = r;
+      void _register; void _source;
       items.push(pub);
     }
     const groups = Object.entries(REPORT_GROUPS).map(([key, [label_en, label_ar]]) => ({ key, label_en, label_ar }));
@@ -190,6 +191,7 @@ export class ReportsService {
     const cfg = (await this.configJson()).config;
     if (!def || cfg.hidden.includes(key)) throw problems.notFound();
     const p = parse(runBody, raw ?? {});
+    if (def.source === 'company_score') return this.rankingRun(auth, def, cfg, p.group_by ?? def.group_by);
     const by: ReportBy = p.group_by ?? def.group_by;
     const columns = await this.columnsOf(def.register);
     const rows: Item[] = [];
@@ -235,6 +237,43 @@ export class ReportsService {
   }
 
   /** Built-in columns, then the register's list columns (active, shown in the list), numbers marked so they total. */
+  /**
+   * The contractor and company ranking (step 6): the first ready report. It reads the scoring engine of K5 (the same numbers as the Companies ranking and the
+   * dashboard scorecard), best total first. Nothing is typed here: every figure is computed on read, so the as-of stamp is the time of the read. Needs the
+   * contractors view. The band (Strong 80 to 100, Fair 60 to 79, Weak 0 to 59, No data) is the grouping.
+   */
+  private async rankingRun(auth: AuthContext, def: ReportDef, cfg: ReportsConfig, by: ReportBy): Promise<ReportRun> {
+    const r = await this.score.ranking(auth);
+    const band = (t: number | null) => (t === null ? 'No data' : t >= 80 ? 'Strong 80 to 100' : t >= 60 ? 'Fair 60 to 79' : 'Weak 0 to 59');
+    const FACTOR_LABELS: Record<string, [string, string]> = {
+      schedule: ['Schedule', 'الجدول الزمني'], quality: ['Quality', 'الجودة'], snags: ['Snags', 'الملاحظات'], delays: ['Delays', 'التأخير'],
+      cost_of_delay: ['Cost of delay', 'كلفة التأخير'], completed_work: ['Completed work', 'الأعمال المنجزة'], compliance: ['Compliance', 'الالتزام'], responsiveness: ['Responsiveness', 'سرعة الاستجابة'],
+    };
+    const columns: Col[] = [
+      { code: 'rank', label_en: 'Rank', label_ar: 'الترتيب', kind: 'text' },
+      { code: 'name', label_en: 'Company', label_ar: 'الشركة', kind: 'text' },
+      { code: 'total', label_en: 'Score', label_ar: 'التقييم', kind: 'text' },
+      { code: 'state', label_en: 'Band', label_ar: 'الفئة', kind: 'text' },
+      ...Object.keys(FACTOR_LABELS).map((f) => ({ code: f, label_en: `${FACTOR_LABELS[f]![0]} (${(r.weights as Record<string, number>)[f] ?? 0}%)`, label_ar: `${FACTOR_LABELS[f]![1]} (${(r.weights as Record<string, number>)[f] ?? 0}%)`, kind: 'text' as const })),
+      { code: 'adjustment', label_en: 'Manual adjustment', label_ar: 'التعديل اليدوي', kind: 'text' },
+    ];
+    const rows: Item[] = r.items.slice(0, cfg.row_limit).map((s, i) => {
+      const row: Item = { rank: s.total === null ? '' : String(i + 1), name: s.name, total: s.total === null ? '' : String(s.total), state: band(s.total), adjustment: s.adjustment ? `${s.adjustment.points > 0 ? '+' : ''}${s.adjustment.points}` : '' };
+      for (const f of s.factors) row[f.factor] = f.value === null ? '' : String(f.value);
+      return row;
+    });
+    const groups = new Map<string, number>();
+    for (const x of rows) groups.set(String(x.state), (groups.get(String(x.state)) ?? 0) + 1);
+    const list = [...groups.entries()].map(([k, n]) => ({ key: k, label: k, count: n, sums: {} as Record<string, number> })).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+    return {
+      key: def.key, title_en: def.title_en, title_ar: def.title_ar, as_of: r.as_of, freshness: 'live',
+      params: { region_id: null, from: null, to: null, company_id: null, group_by: by },
+      brand: { logo: cfg.logo, header_en: cfg.header_en, header_ar: cfg.header_ar },
+      columns, rows, truncated: r.items.length > rows.length, groups: list, totals: { count: rows.length, sums: {} },
+      chart: { type: 'bar', series: list.map((g) => ({ label: g.label, value: g.count })) },
+    };
+  }
+
   private async columnsOf(register: string): Promise<Col[]> {
     const rf = await this.db.tx.$queryRaw<{ code: string; label_en: string; label_ar: string | null; field_type: string }[]>(Prisma.sql`
       SELECT code, label_en, label_ar, field_type FROM register_fields
