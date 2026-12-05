@@ -52,8 +52,8 @@ export function SitesBulkEdit({ menu, rows, onClose, onRefresh }: { menu: SiteMa
   return (
     <Dialog.Root open onOpenChange={(o) => { if (!o && phase !== 'running') onClose(phase === 'done' ? failed.map((f) => f.code) : undefined); }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[70] bg-scrim/60" />
-        <Dialog.Content data-testid="bulk-edit" className="card fixed inset-x-0 top-[6vh] z-[70] mx-auto max-h-[88vh] w-[min(560px,94vw)] space-y-3 overflow-y-auto p-5">
+        <Dialog.Overlay className="mo-overlay fixed inset-0 z-[70] bg-scrim/60" />
+        <Dialog.Content data-testid="bulk-edit" className="mo-dialog card fixed inset-x-0 top-[6vh] z-[70] mx-auto max-h-[88vh] w-[min(560px,94vw)] space-y-3 overflow-y-auto p-5">
           <Dialog.Title className="text-lg font-bold">{t('sites.wide_bulk_title', { count: rows.length })}</Dialog.Title>
           <Dialog.Description className="text-sm text-mute">{t('sites.wide_bulk_rights')}</Dialog.Description>
           {phase === 'form' && (

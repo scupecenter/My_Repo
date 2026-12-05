@@ -97,8 +97,8 @@ function FieldDialog({ field, onClose }: { field: Partial<TemplateTaskField>; on
   return (
     <Dialog.Root open onOpenChange={(o) => { if (!o) onClose(); }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[70] bg-scrim/60" />
-        <Dialog.Content data-testid="tmap-dialog" className="card fixed inset-x-0 top-[8vh] z-[70] mx-auto max-h-[84vh] w-[min(560px,94vw)] space-y-3 overflow-y-auto p-5">
+        <Dialog.Overlay className="mo-overlay fixed inset-0 z-[70] bg-scrim/60" />
+        <Dialog.Content data-testid="tmap-dialog" className="mo-dialog card fixed inset-x-0 top-[8vh] z-[70] mx-auto max-h-[84vh] w-[min(560px,94vw)] space-y-3 overflow-y-auto p-5">
           <Dialog.Title className="text-lg font-bold">{isNew ? t('tmap.add') : `${field.task_code} · ${field.field_key}`}</Dialog.Title>
           <Dialog.Description className="text-sm text-mute">{t('tmap.dialog_hint')}</Dialog.Description>
           <DraftRegion id="template-mapping" scope="pages" drop={savedTick || undefined}>

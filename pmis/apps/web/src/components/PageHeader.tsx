@@ -82,7 +82,7 @@ export function MoreMenu({ items, settings }: { items: MoreItem[]; settings?: Sc
         <Popover.Trigger asChild><button type="button" className="btn" data-testid="more-menu" aria-label={t('table.more')}><Ellipsis size={16} /></button></Popover.Trigger>
       </Tip>
       <Popover.Portal>
-        <Popover.Content align="end" sideOffset={6} role="menu" className={`card z-50 p-1 shadow-lg ${grid ? 'w-[min(22rem,92vw)]' : 'min-w-48'}`} data-testid="more-panel" data-mode={grid ? 'grid' : 'list'}>
+        <Popover.Content align="end" sideOffset={6} role="menu" className={`mo-popover mo-menu card z-50 p-1 shadow-lg ${grid ? 'w-[min(22rem,92vw)]' : 'min-w-48'}`} data-testid="more-panel" data-mode={grid ? 'grid' : 'list'}>
           {grid ? (
             <>
               <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('table.more_search')} aria-label={t('table.more_search')} className="input mb-1 w-full" data-testid="more-search" />

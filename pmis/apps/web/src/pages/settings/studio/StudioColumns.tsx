@@ -124,7 +124,7 @@ export function RowActions({ c, col, del, onDialog }: { c: ColCtx; col: ColumnAd
         <button type="button" className="btn min-h-11 min-w-11" aria-haspopup="menu" aria-label={t('studio.columns.row_actions', { col: col.letter })} data-testid={`studio-col-actions-${ord}`}><MoreHorizontal size={16} aria-hidden /></button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align="end" sideOffset={6} role="menu" aria-label={t('studio.columns.row_actions', { col: col.letter })} className="card z-[60] w-60 p-1 shadow-lg" data-testid={`studio-col-menu-${ord}`}>
+        <Popover.Content align="end" sideOffset={6} role="menu" aria-label={t('studio.columns.row_actions', { col: col.letter })} className="mo-popover card z-[60] w-60 p-1 shadow-lg" data-testid={`studio-col-menu-${ord}`}>
           <Item ord={ord} id="rename" label={t('studio.columns.act_rename')} why={off} onClick={done('rename')} />
           <Item ord={ord} id="type" label={t('studio.columns.act_type')} why={prot} onClick={done('type')} />
           <Item ord={ord} id="list" label={t('studio.columns.act_list')} why={notList} onClick={done('list')} />
