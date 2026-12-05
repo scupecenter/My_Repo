@@ -24,3 +24,8 @@ Additive migrations only. A relation never changes a record by itself: it inform
 
 ## 5. Risks
 Overlap with the automation recipes work (I-1, #3061): stage 3 should write its proposals through the same proposal log rather than a new one. Cross-register visibility: the relation list must apply the module view right and region of both ends. Existing `register_links` stay untouched; `record_related()` unions the new relations in, as it did for declared links.
+
+## 6. Update 2026-12-05 (stage 2 and stage 3 rulings)
+- Stage 2 (sub-records) is not built. Sub-items under a register record already exist in #586 (Sub-tasks tab in the record drawer, parent = the logical record by entity_id, roll-up of done and progress) and #1824 (records linked by configured link types count as checklist sub-items). Reuse, never duplicate. The only delta from this spec: a reviewer warning when a parent record is approved while its sub-tasks are still open. Do it as a small wrap of the reviewer warnings (same pattern as `blocked_by_open`, 4208) after #586 lands.
+- Stage 1 and 1b shipped in #3073: the relation types are a Settings catalogue (`registers.relation_types`), and the `blocked_by_open` warning is in 4208.
+- Stage 3 writes its proposals to a sibling table `relation_shift_proposals` (same shape as `link_trigger_proposals`, which needs a trigger id and so cannot hold them). #3061 has no proposal log.
