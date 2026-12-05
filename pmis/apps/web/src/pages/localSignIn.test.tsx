@@ -390,10 +390,7 @@ describe('hybrid mode list', () => {
       'GET /settings/identity', 'PUT /settings/identity',
       // contract 0.15.97: Settings, Screens, Login page and its public read
       'GET /settings/login-page', 'PUT /settings/login-page', 'GET /settings/currencies', 'PUT /settings/currencies', 'GET /settings/org-currency', 'PUT /settings/org-currency',
-      'GET /settings/ops-limits', 'PUT /settings/ops-limits', 'GET /settings/file-limits', <<<<<<< /tmp/tok_o
-'PUT /settings/file-limits',
-      'GET /settings/schedules', =======
-'PUT /settings/file-limits', 'GET /settings/system-values/:group', 'PUT /settings/system-values/:group', 'GET /settings/schedules', >>>>>>> /tmp/tok_t
+      'GET /settings/ops-limits', 'PUT /settings/ops-limits', 'GET /settings/file-limits', 'PUT /settings/file-limits', 'GET /settings/system-values/:group', 'PUT /settings/system-values/:group', 'GET /settings/schedules',
 'PUT /settings/schedules', 'POST /settings/schedules/run-now', 'GET /settings/training-mode',
       'PUT /settings/training-mode', 'GET /settings/login-page/public', 'GET /settings/login-page/background/:slot', 'PUT /settings/login-page/background/:slot',
       'PATCH /settings/login-page/background/:slot',
