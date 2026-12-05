@@ -3,7 +3,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 
-/** Migration 4135 (records review P1): contractors contact details, bank/payment details and contract value/currency.
+/** Migration 8010 (records review P1): contractors contact details, bank/payment details and contract value/currency.
  * Licence numbers and capacity stay out (owner decision D26). */
 let app: NestExpressApplication;
 let db: PgClient;
@@ -22,7 +22,7 @@ afterAll(async () => {
   await app.close();
 });
 
-describe('contractors P1 fields (4135)', () => {
+describe('contractors P1 fields (8010)', () => {
   it('seeds the new contractor fields with their types and sections', async () => {
     const f = await db.query(
       `SELECT code, field_type, section FROM register_fields WHERE register_key = 'contractors' AND code IN

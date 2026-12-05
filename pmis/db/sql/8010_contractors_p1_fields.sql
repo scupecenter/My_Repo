@@ -1,5 +1,5 @@
 -- Contractors P1 fields (records review 2026-12-05, docs/plans/2026-12-05-contractors-p1-fields.md). Additive data seeds; no table, no contract path.
--- Mirror: apps/api/prisma/migrations/4135_contractors_p1_fields/migration.sql (byte-identical).
+-- Mirror: apps/api/prisma/migrations/8010_contractors_p1_fields/migration.sql (byte-identical).
 -- Contact details, bank/payment details and contract value/currency. Licence numbers and capacity stay out (owner decision D26).
 -- company_type/team_type/specialization are already Settings lists (056: CompanyType, TeamType, TeamSpecialization) - nothing to convert.
 SELECT set_config('app.region_ids', '*', true);

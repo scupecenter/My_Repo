@@ -1,6 +1,6 @@
 # Contractors P1 fields — records review 2026-12-05
 
-Source: the registers best-practice review of 2026-12-05 (section 1.3, contractors). Migration 4135, mirror `db/sql/4135_contractors_p1_fields.sql`. Additive: no table, no contract path, no permission, role or grant change; nothing already recorded changes.
+Source: the registers best-practice review of 2026-12-05 (section 1.3, contractors). Migration 8010, mirror `db/sql/8010_contractors_p1_fields.sql`. Additive: no table, no contract path, no permission, role or grant change; nothing already recorded changes.
 
 - **Contact details** (section Company): `contact_email`, `contact_phone`, `address`.
 - **Contract money** (section Contract): `contract_value`, `contract_currency` (list LYD/USD/EUR).
