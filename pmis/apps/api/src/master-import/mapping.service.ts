@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -140,14 +140,14 @@ export class MappingService {
           FROM entity_aliases a JOIN master_columns m ON m.letter = a.target_key WHERE a.kind = 'master_header' ORDER BY m.ord, a.alias`)
       : kind === 'region'
       ? await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
-          SELECT 'region' AS kind, a.alias, a.label, a.region_id::text AS target, r.name_en AS target_name, 'mapped' AS status, a.is_active, a.note, a.updated_at
+          SELECT 'region' AS kind, a.alias, a.label, a.region_id::text AS target, r.name_en AS target_name, 'mapped' AS status, a.is_active, a.note, a.updated_at, 'manual' AS source
           FROM region_aliases a JOIN regions r ON r.id = a.region_id ORDER BY r.id, a.alias`)
       : kind === 'role'
         ? await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
-          SELECT 'role' AS kind, a.alias, a.label, ro.code AS target, ro.name_en AS target_name, a.status, a.is_active, a.note, a.updated_at
+          SELECT 'role' AS kind, a.alias, a.label, ro.code AS target, ro.name_en AS target_name, a.status, a.is_active, a.note, a.updated_at, 'manual' AS source
           FROM role_aliases a LEFT JOIN roles ro ON ro.id = a.role_id ORDER BY a.label`)
         : await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
-          SELECT a.kind, a.alias, a.label, t.code AS target, t.name AS target_name, 'mapped' AS status, a.is_active, a.note, a.updated_at
+          SELECT a.kind, a.alias, a.label, t.code AS target, t.name AS target_name, 'mapped' AS status, a.is_active, a.note, a.updated_at, a.source
           FROM entity_aliases a CROSS JOIN LATERAL (
             SELECT s.site_code::text AS code, s.name::text AS name FROM sites s WHERE a.kind = 'site' AND s.id = a.target_id
             UNION ALL SELECT e.name::text, e.name::text FROM external_parties e WHERE a.kind = 'contractor' AND e.id = a.target_id
