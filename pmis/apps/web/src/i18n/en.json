@@ -4128,6 +4128,25 @@
           "ind_expired": "Expired",
           "ind_quality_gaps": "Data quality gaps"
     },
+    "slastats": {
+          "title": "SLA statistics",
+          "empty": "No completed or overdue SLA clocks yet.",
+          "legend": "Working days. Within max: green from {{green}}%, amber from {{amber}}%, red below.",
+          "by_step": "Per step",
+          "by_contractor": "Per contractor",
+          "by_region": "Per region",
+          "name": "Name",
+          "count": "Count",
+          "avg": "Avg",
+          "median": "Median",
+          "max": "Max",
+          "within_pct": "Within max %",
+          "over": "Over max",
+          "open_over": "Open over max",
+          "colour_green": "Green",
+          "colour_amber": "Amber",
+          "colour_red": "Red"
+    },
     "whunits": {
           "title": "WH complete units",
           "empty": "No need unit has a confirmed rule yet.",

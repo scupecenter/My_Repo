@@ -144,7 +144,7 @@ The config is at LD L917–L930.
 | SC-02, SC-03 | Prime and sub milestone | msAgg, as OV-04 | pipeline nodes | G-D02 |
 | SC-04 | In work now | Sites whose next milestone is in the section with state `due`; meta: count `wait` | **none** | G-D02 (due vs wait). Drill by ids (G-D10) |
 | SC-05 | Behind baseline | Sites whose next milestone is in the section with overdue > 0; meta: median days | **none** | Working days (DF-02). `/sites?bucket=late` is task-based, not milestone baseline |
-| SC-06 | SLA within max | Σ within ÷ Σ completed over the section's SLA steps (SC-20); meta: open issues | **none** | G-D11 |
+| SC-06 | SLA within max | Σ within ÷ Σ completed over the section's SLA steps (SC-20); meta: open issues | `GET /dashboard/sla` (card `slastats`, 0.15.7216) | G-D11 closed |
 | SC-07 | Section pipeline | OV-09 limited to the section milestones | pipeline | G-D02 |
 | SC-08 | Prime burn-up | OV-10 for one milestone, with forecast | **none** | G-D03 |
 | SC-09 | Weekly throughput | Milestones achieved per week, last 12 weeks, one bar series per section milestone (except Site Release) | **none** | G-D03. **Built: `GET /dashboard/throughput` (migration 7207), card `throughput`.** |
