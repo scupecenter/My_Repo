@@ -299,6 +299,7 @@ function HeaderMenu({ col, name, items }: { col: string; name: string; items: He
           sideOffset={4}
           role="menu"
           className="card z-50 min-w-48 p-1 shadow-lg"
+          data-sheet-mobile=""
           data-testid={`col-menu-panel-${col}`}
         >
           {items.map((i) => (
@@ -481,6 +482,7 @@ export function ColumnMenu({
           align="end"
           sideOffset={6}
           className="card z-50 w-80 p-3 text-sm shadow-lg"
+          data-sheet-mobile=""
           data-testid="cols-panel"
         >
           <ul className="max-h-72 space-y-1 overflow-y-auto">
