@@ -694,6 +694,9 @@
     "switch_hint": "Shows what changes before each settings save. Personal, kept on this device."
   },
   "errors": {
+    "week_locked": "This week is submitted and locked.",
+    "timer_running": "A timer is already running. Stop it first.",
+    "timer_not_running": "No timer is running.",
     "cancelled": "Not saved.",
     "export_locked": "Export is switched off by a System Admin (Settings > Security > Lock keys).",
     "download_locked": "This download is switched off by a System Admin (Settings > Security > Lock keys).",
