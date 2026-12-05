@@ -232,6 +232,7 @@ export class WarehouseConfigService {
       Prisma.sql`SELECT admin_save_store(${rawId}::uuid, ${b.code}::text, ${b.name_en}::text, ${b.name_ar ?? null}::text, ${b.region_id}::int, ${b.is_active ?? null}::boolean, ${b.reason}::text, ${version}::int) AS r`,
     );
   }
+
   // ------------------------------------------------------------------ suppliers per item (contract 0.15.1541)
   /** The suppliers of an item, the preferred one first. Needs the warehouse view. */
   async listItemSuppliers(rawItem: string): Promise<{ items: unknown[] }> {

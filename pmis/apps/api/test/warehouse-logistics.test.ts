@@ -66,6 +66,7 @@ describe("Stores (1540)", () => {
     expect((await admin.api.call("put", `/warehouse/stores/${made.body.id}`, { code, name_en: "Stale", region_id: 1, reason: "Stale" }, { "If-Match": '"1"' })).status).toBe(412);
   });
 });
+
 describe("Suppliers per item (1541)", () => {
   it("lists a supplier, prefers another (one preferred at most), removes one; only supplier parties; a viewer reads only", async () => {
     const mk = async (type: string) => (await db.query(`INSERT INTO external_parties (name, type) VALUES ('Item sup ' || gen_random_uuid()::text, $1) RETURNING id::text AS id`, [type])).rows[0].id as string;
