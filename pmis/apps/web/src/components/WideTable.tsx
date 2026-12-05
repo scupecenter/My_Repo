@@ -5,7 +5,7 @@ import { ApiError } from '@/api/client';
 import { errText } from '@/components/FormDialog';
 import { EmptyState, NoResults } from '@/components/States';
 import { displayAttrs } from '@/components/TableStandard';
-import { pin, rowPad } from '@/components/TableKit';
+import { pin, rowPad, totalWidth, tracks } from '@/components/TableKit';
 import type { Display } from '@/lib/tablePrefs';
 import { DateInput } from '@/components/DateInput';
 
@@ -35,6 +35,8 @@ export interface WideCell {
   target?: boolean;
 }
 
+/** The wide table is LTR in both locales: the right-to-left marks the Arabic date and number formats carry would scramble 10/03/2026 into 102026/03/ there. */
+const noMarks = (v: string) => v.replace(/[\u200e\u200f\u061c]/g, '');
 const HEAD = 30; // px: height of one header row, so the second and third header rows stick right under the first
 const NUM_W = 80, ID_W = 110;
 // the two frozen identity columns (row number, site code) use TableKit's pin offsets, so they sit exactly as in every other grid
@@ -105,55 +107,67 @@ export function WideTable<R extends WideTableRow>({
     }
   };
   const stick = (id: 'num' | 'site', z: number) => ({ position: 'sticky' as const, insetInlineStart: pin(FROZEN.find((c) => c.id === id)!, false, FROZEN).style?.insetInlineStart, zIndex: z });
-  const th = 'border-b border-e border-line bg-card2 px-2 text-xs font-semibold whitespace-nowrap';
+  const th = 'border-b border-e border-line bg-card2 px-2 text-xs font-semibold whitespace-nowrap overflow-hidden text-ellipsis';
   const minW = (c: WideColumn) => c.minWidth ?? 150;
-  const name = (c: WideColumn, top: number, extra = '') => (
-    <th key={c.key} scope="col" title={c.title} className={`${th} text-start ${extra}`} style={{ position: 'sticky', top, zIndex: 30, height: HEAD, minWidth: minW(c) }} data-testid={`wide-col-${c.key}`}>{c.header}</th>
+  // N-019: one column track per column (TableKit tracks): the # and Site ID columns pinned, then every data column. Header cells are placed by
+  // grid line, so a section or group spans its columns (aria-colspan) and a column without a group spans the group and name rows (aria-rowspan).
+  const trackCols = [...FROZEN, ...cols.map((c) => ({ id: c.key, px: minW(c) }))];
+  const template = tracks(trackCols, false);
+  const width = totalWidth(trackCols, false);
+  const at = new Map(cols.map((c, i) => [c.key, i + 3]));
+  const place = (col: number, span: number, row: number, rows = 1) => ({ gridColumn: `${col} / span ${span}`, gridRow: `${row} / span ${rows}` });
+  const name = (c: WideColumn, row: number, extra = '', rows = 1) => (
+    <div key={c.key} role="columnheader" title={c.title} className={`${th} flex items-center text-start ${extra}`} style={{ ...place(at.get(c.key)!, 1, row, rows), minWidth: 0 }} data-testid={`wide-col-${c.key}`} {...(rows > 1 ? { 'aria-rowspan': rows, 'data-span-rows': rows } : {})}>{c.header}</div>
   );
+  let gstart = 3;
+  const groupCells = groups.map((g, i) => { const col = gstart; gstart += g.n; return { g, i, col }; });
+  let mstart = 3;
+  const midCells = mids.map((g) => { const col = mstart; mstart += g.n; return { g, col }; });
   return (
     <div className="card overflow-hidden" data-testid={testid} {...(display ? displayAttrs(display) : {})}>
       {/* dir=ltr on the scroller too: in the Arabic UI an RTL scroller would open the LTR table at its right end (the last columns) */}
       <div dir="ltr" className="overflow-auto" style={{ maxHeight: height }} data-testid={scrollTestid}>
-        <table dir="ltr" aria-label={label} className="border-separate border-spacing-0 text-sm" data-menu={dataMenu} data-depth={levels} data-testid={tableTestid}>
-          <thead>
-            <tr style={{ height: HEAD }}>
-              <th rowSpan={levels} scope="col" className={`${th} text-center`} style={{ ...stick('num', 40), top: 0, width: NUM_W, minWidth: NUM_W }} data-testid="wide-col-num"><span className="flex items-center justify-center gap-1"><input type="checkbox" className="h-4 w-4" aria-label={t('table.select_all')} data-testid="wide-select-all" checked={rows.length > 0 && rows.every((r) => picked.has(r.key ?? r.code))} onChange={onPickAll} />#</span></th>
-              <th rowSpan={levels} scope="col" className={`${th} text-start`} style={{ ...stick('site', 40), top: 0, width: ID_W, minWidth: ID_W }} data-testid="wide-col-site">{idHeader}</th>
+        <div dir="ltr" role="table" aria-label={label} aria-colcount={cols.length + 2} className="text-sm" style={{ minWidth: width }} data-menu={dataMenu} data-depth={levels} data-testid={tableTestid}>
+          <div role="rowgroup" className="sticky top-0 z-sticky-hi grid" style={{ gridTemplateColumns: template, gridTemplateRows: `repeat(${levels}, ${HEAD}px)` }}>
+            <div role="row" style={{ display: 'contents' }}>
+              <div role="columnheader" aria-rowspan={levels} className={`${th} text-center`} style={{ ...place(1, 1, 1, levels), ...stick('num', 40) }} data-testid="wide-col-num"><span className="flex h-full items-center justify-center gap-1"><input type="checkbox" className="h-4 w-4" aria-label={t('table.select_all')} data-testid="wide-select-all" checked={rows.length > 0 && rows.every((r) => picked.has(r.key ?? r.code))} onChange={onPickAll} />#</span></div>
+              <div role="columnheader" aria-rowspan={levels} className={`${th} flex items-center text-start`} style={{ ...place(2, 1, 1, levels), ...stick('site', 40) }} data-testid="wide-col-site">{idHeader}</div>
               {levels === 1
-                ? cols.map((c) => name(c, 0))
-                : groups.map((g, i) => <th key={i} colSpan={g.n} scope="colgroup" className={`${th} text-start text-mute`} style={{ position: 'sticky', top: 0, zIndex: 30, height: HEAD }} data-testid="wide-group">{g.top}</th>)}
-            </tr>
-            {levels === 2 && <tr style={{ height: HEAD }}>{cols.map((c) => name(c, HEAD, 'font-normal'))}</tr>}
+                ? cols.map((c) => name(c, 1))
+                : groupCells.map(({ g, i, col }) => <div key={i} role="columnheader" aria-colspan={g.n} className={`${th} flex items-center text-start text-mute`} style={place(col, g.n, 1)} data-testid="wide-group">{g.top}</div>)}
+            </div>
+            {levels === 2 && <div role="row" style={{ display: 'contents' }}>{cols.map((c) => name(c, 2, 'font-normal'))}</div>}
             {levels === 3 && (
               <>
-                <tr style={{ height: HEAD }}>
-                  {mids.map((g) => {
-                    const col = cols.find((c) => c.key === g.key)!;
+                <div role="row" style={{ display: 'contents' }}>
+                  {midCells.map(({ g, col }) => {
+                    const c = cols.find((x) => x.key === g.key)!;
                     return g.mid === null
-                      ? <th key={g.key} rowSpan={2} scope="col" title={col.title} className={`${th} text-start`} style={{ position: 'sticky', top: HEAD, zIndex: 30, height: HEAD * 2, minWidth: minW(col) }} data-testid={`wide-col-${col.key}`} data-span-rows="2">{col.header}</th>
-                      : <th key={g.key} colSpan={g.n} scope="colgroup" className={`${th} text-start`} style={{ position: 'sticky', top: HEAD, zIndex: 30, height: HEAD }} data-testid="wide-subgroup" data-span={g.n}>{g.mid}</th>;
+                      ? name(c, 2, '', 2)
+                      : <div key={g.key} role="columnheader" aria-colspan={g.n} className={`${th} flex items-center text-start`} style={place(col, g.n, 2)} data-testid="wide-subgroup" data-span={g.n}>{g.mid}</div>;
                   })}
-                </tr>
-                <tr style={{ height: HEAD }}>{cols.filter((c) => !noGroup.has(c.key)).map((c) => name(c, HEAD * 2, 'font-normal'))}</tr>
+                </div>
+                <div role="row" style={{ display: 'contents' }}>{cols.filter((c) => !noGroup.has(c.key)).map((c) => name(c, 3, 'font-normal'))}</div>
               </>
             )}
-          </thead>
-          <tbody>
+          </div>
+          <div role="rowgroup">
             {rows.map((r, i) => {
               const k = r.key ?? r.code;
               const cur = !!sel && sel === k;
               const bg = cur ? 'bg-accentSoft' : i % 2 && display?.zebra !== false ? 'bg-card2' : 'bg-card';
               const n = r.rowNo ?? i + 1;
               return (
-                <tr key={r.id} data-testid={`wide-row-${k}`} data-selected={cur || undefined} className={`hover:bg-hover ${bg}`}>
-                  <td className={`border-b border-e border-line px-2 text-center text-mute ${bg}`} style={stick('num', 20)}><span className="flex items-center justify-center gap-1"><input type="checkbox" className="h-4 w-4" aria-label={t('table.select_row', { code: r.code })} data-testid={`wide-select-${k}`} checked={picked.has(k)} onChange={() => onPick(k)} /><span data-wide-row-no={n}>{n}</span></span></td>
-                  <td className={`border-b border-e border-line px-2 ${bg}`} style={stick('site', 20)}><span className="flex items-center gap-1"><b className="mono">{r.code}</b>{idCell?.(r)}</span></td>
+                <div role="row" key={r.id} style={{ gridTemplateColumns: template }} data-testid={`wide-row-${k}`} data-selected={cur || undefined} className={`grid hover:bg-hover ${bg}`}>
+                  <div role="cell" className={`border-b border-e border-line px-2 text-center text-mute ${bg}`} style={stick('num', 20)}><span className="flex items-center justify-center gap-1"><input type="checkbox" className="h-4 w-4" aria-label={t('table.select_row', { code: r.code })} data-testid={`wide-select-${k}`} checked={picked.has(k)} onChange={() => onPick(k)} /><span data-wide-row-no={n}>{n}</span></span></div>
+                  <div role="cell" className={`border-b border-e border-line px-2 ${bg}`} style={stick('site', 20)}><span className="flex items-center gap-1"><b className="mono">{r.code}</b>{idCell?.(r)}</span></div>
                   {cols.map((c) => {
                     const x = cell(r, c);
-                    const shown = x.node ?? <span className={x.text ? '' : 'text-mute'}>{x.text || t('sites.wide_not_entered')}</span>;
+                    // Node wins whenever present (also on an empty cell, so the coordinates editor can open there); main's noMarks stays on the text path.
+                    const shown = x.node ?? <span className={x.text ? '' : 'text-mute'}>{noMarks(x.text) || t('sites.wide_not_entered')}</span>;
                     const isEditing = !!x.edit && editing?.row === r.id && editing.col === c.key;
                     return (
-                      <td key={c.key} data-col={c.key} data-editable={x.edit ? 'true' : undefined} title={x.reason} className={`border-b border-e border-line px-2 ${rowPad(display?.density ?? 'comfortable')} ${display?.wrap ? 'max-w-72 whitespace-normal' : 'whitespace-nowrap'}`} data-testid={x.target ? `wide-cell-${k}-${c.key}` : undefined}>
+                      <div role="cell" key={c.key} data-col={c.key} data-editable={x.edit ? 'true' : undefined} title={x.reason ?? (x.text || undefined)} className={`min-w-0 ${isEditing ? 'overflow-visible' : 'overflow-hidden text-ellipsis'} border-b border-e border-line px-2 ${rowPad(display?.density ?? 'comfortable')} ${display?.wrap ? 'max-w-72 whitespace-normal' : 'whitespace-nowrap'}`} data-testid={x.target ? `wide-cell-${k}-${c.key}` : undefined}>
                         {isEditing && x.edit && editing ? (
                           <span className="flex flex-col gap-0.5">
                           <span className="flex items-center gap-1">
@@ -192,14 +206,14 @@ export function WideTable<R extends WideTableRow>({
                             {shown}<Pencil size={12} className="ms-auto text-mute opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" aria-hidden />
                           </button>
                         ) : shown}
-                      </td>
+                      </div>
                     );
                   })}
-                </tr>
+                </div>
               );
             })}
-          </tbody>
-        </table>
+          </div>
+        </div>
         {loaded && !rows.length && (filtered ? <NoResults testid={emptyTestid} onClear={onClear} /> : <EmptyState testid={emptyTestid} title={emptyTitle} />)}
       </div>
       {hasMore && <button type="button" className="btn m-2" data-testid={moreTestid} disabled={loadingMore} onClick={onMore}>{t('siteMaster.more')}</button>}
