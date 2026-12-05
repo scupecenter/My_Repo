@@ -1,0 +1,375 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Prisma } from '../generated/prisma/client';
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { z } from 'zod';
+import { AccessService } from '../access/access.service';
+import type { AuthContext } from '../auth/auth.types';
+import { decryptSecret, encryptSecret, parseEncKey } from '../auth/totp';
+import { ProblemException, problems } from '../common/problem';
+import { parse, uuidSchema } from '../common/zod';
+import { APP_CONFIG, AppConfig } from '../config/config';
+import { DbService } from '../db/db.service';
+import { RegistersService } from '../registers/registers.service';
+import type { TaskSummaryDto } from '../workflow/task-view.service';
+import { TaskDetailService } from '../workflow/task-detail.service';
+import { WorkflowService } from '../workflow/workflow.service';
+
+const SLACK_API = 'https://slack.com/api';
+const TIMEOUT_MS = 10_000;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const saveSchema = z.object({
+  id: z.string().uuid().optional(),
+  team_id: z.string().trim().min(1).max(40),
+  team_name: z.string().trim().max(200).optional(),
+  bot_token: z.string().trim().min(1).max(300).optional(),
+  signing_secret: z.string().trim().min(1).max(300).optional(),
+  default_register_key: z.string().trim().min(1).max(60).optional(),
+  title_column: z.string().trim().min(1).max(80).nullable().optional(),
+  body_column: z.string().trim().min(1).max(80).nullable().optional(),
+  enabled: z.boolean().optional(),
+  reason: z.string().trim().min(3).max(1000),
+}).strict();
+
+const deleteSchema = z.object({ reason: z.string().trim().min(3).max(1000) }).strict();
+const linkUserSchema = z.object({ slack_user_id: z.string().trim().min(1).max(40), user_id: z.string().uuid() }).strict();
+const postSchema = z.object({ channel: z.string().trim().min(1).max(40), text: z.string().trim().min(1).max(3000) }).strict();
+
+interface WorkspaceRow {
+  id: string; team_id: string; team_name: string; bot_token_enc: string; signing_secret_enc: string;
+  default_register_key: string; title_column: string | null; body_column: string | null; enabled: boolean; created_by: string | null;
+}
+
+export class SlackApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number | null,
+  ) {
+    super(message);
+    this.name = 'SlackApiError';
+  }
+}
+
+/** Compares the `X-Slack-Signature` header against the expected value, in constant time. Pure. */
+export function verifySlackSignature(signingSecret: string, timestamp: string | undefined, signature: string | undefined, rawBody: Buffer, nowMs: number = Date.now()): boolean {
+  if (!signature || !timestamp || !/^\d+$/.test(timestamp)) return false;
+  if (Math.abs(nowMs / 1000 - Number(timestamp)) > 300) return false;
+  const expect = Buffer.from(`v0=${createHmac('sha256', signingSecret).update(`v0:${timestamp}:`).update(rawBody).digest('hex')}`, 'utf8');
+  const got = Buffer.from(signature, 'utf8');
+  return expect.length === got.length && timingSafeEqual(expect, got);
+}
+
+/** The task id of an app task link (`/tasks/<uuid>`), or null when the URL is not one. Pure. */
+export function parseTaskUrl(raw: string): string | null {
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return null;
+  }
+  const m = /^\/tasks\/([0-9a-f-]{36})\/?$/i.exec(u.pathname);
+  return m && UUID_RE.test(m[1] as string) ? (m[1] as string) : null;
+}
+
+/** The Block Kit unfurl of a task: title, facts, and the Open / Assign-to-me quick actions. Pure. */
+export function buildUnfurlBlocks(task: TaskSummaryDto, appBaseUrl: string | undefined): Record<string, unknown>[] {
+  const url = `${appBaseUrl ?? ''}/tasks/${task.id}`;
+  const line = (label: string, value: string | null): Record<string, unknown> => ({ type: 'mrkdwn', text: `*${label}:* ${value ?? '—'}` });
+  return [
+    {
+      type: 'section',
+      text: { type: 'mrkdwn', text: `*<${url}|${task.site_code} ${task.task_code} — ${task.name_en}>*` },
+      fields: [line('Stage', task.stage_code), line('State', task.state), line('Planned', task.planned_date), line('Due', task.sla?.due_date ?? null)],
+    },
+    {
+      type: 'actions',
+      elements: [
+        { type: 'button', text: { type: 'plain_text', text: 'Open' }, url, action_id: 'slack_open_task' },
+        { type: 'button', text: { type: 'plain_text', text: 'Assign to me' }, value: task.id, action_id: 'slack_assign_to_me' },
+      ],
+    },
+  ];
+}
+
+/** Native Slack app (FT-18, contract 0.15.4268, migration 4268): task unfurl + create-from-message + channel posting. */
+@Injectable()
+export class SlackService {
+  private readonly log = new Logger('Slack');
+
+  constructor(
+    private readonly db: DbService,
+    private readonly access: AccessService,
+    private readonly registers: RegistersService,
+    private readonly detail: TaskDetailService,
+    private readonly workflow: WorkflowService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+  ) {}
+
+  private key(): Buffer {
+    const k = parseEncKey(this.config.totpEncKey);
+    if (!k) throw problems.badRequest('The encryption key is not configured.');
+    return k;
+  }
+
+  private appUrl(): string | undefined {
+    return this.config.appBaseUrl;
+  }
+
+  // ------------------------------------------------------------------ admin
+  /** GET /settings/integrations/slack (System Admin). Secrets are never returned. */
+  async list(auth: AuthContext) {
+    await this.access.requireAdmin('admin.settings', 'view');
+    void auth;
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT slack_workspaces_json() AS j`);
+    return r[0]!.j as { items: unknown[] };
+  }
+
+  /** POST /settings/integrations/slack and PUT .../:id. Tokens are pasted from the Slack app settings and stored encrypted. */
+  async save(auth: AuthContext, id: string | undefined, raw: unknown) {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    void auth;
+    const b = parse(saveSchema, raw);
+    if (id && b.id && b.id !== id) throw problems.validation([{ path: '/id', code: 'invalid', message: 'The id in the body must match the URL.' }]);
+    const wid = (id ?? b.id ?? randomUUID()) as string;
+    const enc = (t: string | undefined): string | undefined => (t ? encryptSecret(this.key(), wid, Buffer.from(t, 'utf8')) : undefined);
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT slack_workspace_save(${JSON.stringify({
+      id: wid, team_id: b.team_id, team_name: b.team_name ?? undefined,
+      ...(enc(b.bot_token) ? { bot_token_enc: enc(b.bot_token) } : {}),
+      ...(enc(b.signing_secret) ? { signing_secret_enc: enc(b.signing_secret) } : {}),
+      default_register_key: b.default_register_key ?? undefined,
+      ...(b.title_column !== undefined ? { title_column: b.title_column } : {}),
+      ...(b.body_column !== undefined ? { body_column: b.body_column } : {}),
+      ...(b.enabled !== undefined ? { enabled: b.enabled } : {}),
+      reason: b.reason,
+    })}::jsonb) AS j`);
+    return r[0]!.j;
+  }
+
+  /** POST /settings/integrations/slack/:id/delete (System Admin, audited). */
+  async remove(auth: AuthContext, id: string, raw: unknown) {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    void auth;
+    const b = parse(deleteSchema, raw);
+    const u = parse(uuidSchema, id);
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT slack_workspace_delete(${u}::uuid, ${b.reason}::text) AS j`);
+    return r[0]!.j as { items: unknown[] };
+  }
+
+  /** POST /settings/integrations/slack/:id/link-user (System Admin): links a Slack user to a system user. */
+  async linkUser(auth: AuthContext, id: string, raw: unknown) {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    void auth;
+    const u = parse(uuidSchema, id);
+    const b = parse(linkUserSchema, raw);
+    const ws = await this.db.tx.$queryRaw<{ j: { team_id: string } | null }[]>(Prisma.sql`SELECT (SELECT jsonb_build_object('team_id', w.team_id) FROM public.slack_workspaces w WHERE w.id = ${u}::uuid) AS j`);
+    const teamId = (ws[0]?.j as { team_id?: string } | null)?.team_id;
+    if (!teamId) throw problems.notFound('The workspace does not exist.');
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT slack_user_link_save(${teamId}::text, ${b.slack_user_id}::text, ${b.user_id}::uuid) AS j`);
+    return r[0]!.j as Record<string, unknown>;
+  }
+
+  /** POST /settings/integrations/slack/:teamId/post (System Admin): posts one message to a channel with the bot token. */
+  async postMessage(auth: AuthContext, teamId: string, raw: unknown) {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    void auth;
+    const b = parse(postSchema, raw);
+    const ws = await this.lookup(teamId);
+    if (!ws || !ws.enabled) throw problems.notFound('The workspace does not exist or is disabled.');
+    await this.slackCall(ws, 'chat.postMessage', { channel: b.channel, text: b.text });
+    return { team_id: teamId, channel: b.channel, posted: true };
+  }
+
+  // ------------------------------------------------------------------ Slack requests
+  /**
+   * POST /integrations/slack/events (public: the signing secret is the credential). Answers the URL verification during setup,
+   * unfurls task links for linked users, and ignores everything else.
+   */
+  async handleEvent(rawBody: Buffer, signature: string | undefined, timestamp: string | undefined, body: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const teamId = typeof body.team_id === 'string' ? body.team_id : '';
+    if (body.type === 'url_verification' && typeof body.challenge === 'string') {
+      const ws = teamId ? await this.lookup(teamId) : null;
+      if (ws && !verifySlackSignature(this.decrypt(ws.signing_secret_enc, ws.id), timestamp, signature, rawBody)) {
+        throw new ProblemException(401, 'unauthorized', { detail: 'The Slack signature is not valid.' });
+      }
+      return { challenge: body.challenge };
+    }
+    if (body.type !== 'event_callback' || typeof body.event !== 'object' || body.event === null) return { ok: true, ignored: true };
+    const ws = await this.lookup(teamId);
+    if (!ws || !ws.enabled) throw new ProblemException(401, 'unauthorized', { detail: 'Unknown workspace.' });
+    if (!verifySlackSignature(this.decrypt(ws.signing_secret_enc, ws.id), timestamp, signature, rawBody)) {
+      throw new ProblemException(401, 'unauthorized', { detail: 'The Slack signature is not valid.' });
+    }
+    const event = body.event as Record<string, unknown>;
+    if (event.type !== 'link_shared' || !Array.isArray(event.links)) return { ok: true, ignored: true };
+    const channel = typeof event.channel === 'string' ? event.channel : '';
+    const ts = typeof event.message_ts === 'string' ? event.message_ts : '';
+    const slackUserId = typeof event.user === 'string' ? event.user : '';
+    const userId = slackUserId ? await this.linkedUser(ws.team_id, slackUserId) : null;
+    if (!userId || !channel || !ts) return { ok: true, unfurled: 0 };
+    const auth = { user: { id: userId } } as unknown as AuthContext;
+    const unfurls: Record<string, unknown> = {};
+    for (const l of event.links as { url?: unknown }[]) {
+      const taskId = typeof l.url === 'string' ? parseTaskUrl(l.url) : null;
+      if (!taskId) continue;
+      try {
+        const task = await this.detail.get(auth, taskId);
+        unfurls[l.url as string] = { blocks: buildUnfurlBlocks(task, this.appUrl()) };
+      } catch {
+        // a task the user may not see is simply not unfurled
+      }
+    }
+    if (Object.keys(unfurls).length > 0) {
+      await this.slackCall(ws, 'chat.unfurl', { channel, ts, unfurls });
+    }
+    return { ok: true, unfurled: Object.keys(unfurls).length };
+  }
+
+  /**
+   * POST /integrations/slack/interactions (public: the signing secret is the credential). Handles the "Assign to me" quick action
+   * and the "Create task" message shortcut. Answers are ephemeral, through the response_url.
+   */
+  async handleInteraction(rawBody: Buffer, signature: string | undefined, timestamp: string | undefined, form: Record<string, unknown>): Promise<{ ok: boolean }> {
+    if (typeof form.payload !== 'string') throw problems.validation([{ path: '/payload', code: 'required', message: 'A Slack interaction payload.' }]);
+    let payload: Record<string, unknown>;
+    try {
+      payload = JSON.parse(form.payload) as Record<string, unknown>;
+    } catch {
+      throw problems.validation([{ path: '/payload', code: 'invalid', message: 'Not JSON.' }]);
+    }
+    const team = payload.team as { id?: unknown } | undefined;
+    const teamId = typeof team?.id === 'string' ? team.id : '';
+    const ws = await this.lookup(teamId);
+    if (!ws || !ws.enabled) throw new ProblemException(401, 'unauthorized', { detail: 'Unknown workspace.' });
+    if (!verifySlackSignature(this.decrypt(ws.signing_secret_enc, ws.id), timestamp, signature, rawBody)) {
+      throw new ProblemException(401, 'unauthorized', { detail: 'The Slack signature is not valid.' });
+    }
+    const user = payload.user as { id?: unknown } | undefined;
+    const slackUserId = typeof user?.id === 'string' ? user.id : '';
+    const responseUrl = typeof payload.response_url === 'string' ? payload.response_url : null;
+    if (payload.type === 'block_actions' && Array.isArray(payload.actions)) {
+      const action = (payload.actions as { action_id?: unknown; value?: unknown }[])[0];
+      if (action?.action_id === 'slack_assign_to_me' && typeof action.value === 'string') {
+        await this.assignToMe(ws, slackUserId, action.value, responseUrl);
+        return { ok: true };
+      }
+      return { ok: true };
+    }
+    if ((payload.type === 'message_action' || payload.type === 'shortcut') && payload.callback_id === 'slack_create_task') {
+      await this.createFromMessage(ws, slackUserId, payload, responseUrl);
+      return { ok: true };
+    }
+    return { ok: true };
+  }
+
+  // ------------------------------------------------------------------ helpers
+  private async lookup(teamId: string): Promise<WorkspaceRow | null> {
+    if (!teamId) return null;
+    const r = await this.db.tx.$queryRaw<{ j: WorkspaceRow | null }[]>(Prisma.sql`SELECT slack_workspace_lookup(${teamId}::text) AS j`);
+    return r[0]?.j ?? null;
+  }
+
+  private decrypt(enc: string, id: string): string {
+    if (!enc) return '';
+    return decryptSecret(this.key(), id, enc).toString('utf8');
+  }
+
+  private async linkedUser(teamId: string, slackUserId: string): Promise<string | null> {
+    const r = await this.db.tx.$queryRaw<{ u: string | null }[]>(Prisma.sql`SELECT slack_user_link_lookup(${teamId}::text, ${slackUserId}::text) AS u`);
+    return r[0]?.u ?? null;
+  }
+
+  /** One Slack Web API call with the bot token. Never logs the token; a Slack error becomes a short error. */
+  private async slackCall(ws: WorkspaceRow, method: string, body: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const token = this.decrypt(ws.bot_token_enc, ws.id);
+    if (!token) throw new ProblemException(409, 'invalid_transition', { detail: 'The workspace has no bot token.' });
+    let res: Response;
+    try {
+      res = await fetch(`${SLACK_API}/${method}`, {
+        method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS),
+        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json; charset=utf-8', accept: 'application/json' },
+        body: JSON.stringify(body),
+      });
+    } catch (e) {
+      throw new SlackApiError(e instanceof Error && e.name === 'TimeoutError' ? `Slack ${method}: the provider did not answer` : `Slack ${method}: could not reach the provider`, null);
+    }
+    const data = (await res.json().catch(() => ({}))) as { ok?: unknown; error?: unknown };
+    if (!res.ok || data.ok !== true) throw new SlackApiError(`Slack ${method}: ${typeof data.error === 'string' ? data.error : `HTTP ${res.status}`}`.slice(0, 200), res.status);
+    return data as Record<string, unknown>;
+  }
+
+  private async replyEphemeral(responseUrl: string | null, text: string): Promise<void> {
+    if (!responseUrl) return;
+    try {
+      await fetch(responseUrl, {
+        method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS),
+        headers: { 'content-type': 'application/json' }, body: JSON.stringify({ response_type: 'ephemeral', text: text.slice(0, 2000) }),
+      });
+    } catch {
+      // an unanswered shortcut is not worth failing the action
+    }
+  }
+
+  private async assignToMe(ws: WorkspaceRow, slackUserId: string, taskId: string, responseUrl: string | null): Promise<void> {
+    const userId = slackUserId ? await this.linkedUser(ws.team_id, slackUserId) : null;
+    if (!userId) {
+      await this.replyEphemeral(responseUrl, 'Your Slack user is not linked to a workspace user yet — ask a System Admin to link it (Settings > Integrations > Slack).');
+      return;
+    }
+    const auth = { user: { id: userId } } as unknown as AuthContext;
+    try {
+      const task = await this.detail.get(auth, taskId);
+      await this.workflow.claim(auth, taskId, undefined);
+      await this.replyEphemeral(responseUrl, `Assigned to you: ${task.site_code} ${task.task_code} — ${task.name_en}.`);
+    } catch (e) {
+      await this.replyEphemeral(responseUrl, `Could not assign the task: ${e instanceof ProblemException ? (e.getResponse() as { detail?: string }).detail ?? e.message : 'failed'}`.slice(0, 500));
+    }
+  }
+
+  /**
+   * Files a Slack message as a register record. Workflow tasks are instances of the published workflow and cannot be created ad hoc,
+   * so the record is the tracked work item; it goes through the normal register write path.
+   */
+  private async createFromMessage(ws: WorkspaceRow, slackUserId: string, payload: Record<string, unknown>, responseUrl: string | null): Promise<void> {
+    const userId = slackUserId ? await this.linkedUser(ws.team_id, slackUserId) : null;
+    if (!userId) {
+      await this.replyEphemeral(responseUrl, 'Your Slack user is not linked to a workspace user yet — ask a System Admin to link it (Settings > Integrations > Slack).');
+      return;
+    }
+    if (!ws.title_column || !ws.body_column) {
+      await this.replyEphemeral(responseUrl, 'This workspace has no title/body columns configured for created records (Settings > Integrations > Slack).');
+      return;
+    }
+    const message = payload.message as { text?: unknown; ts?: unknown } | undefined;
+    const channel = payload.channel as { id?: unknown } | undefined;
+    const text = typeof message?.text === 'string' ? message.text.trim() : '';
+    const ts = typeof message?.ts === 'string' ? message.ts : '';
+    const channelId = typeof channel?.id === 'string' ? channel.id : '';
+    if (!text || !ts || !channelId) {
+      await this.replyEphemeral(responseUrl, 'This message has no text to file.');
+      return;
+    }
+    const existing = await this.db.tx.$queryRaw<{ j: { record_id: string; register_key: string } | null }[]>(Prisma.sql`
+      SELECT slack_created_record_lookup(${ws.team_id}::text, ${channelId}::text, ${ts}::text) AS j`);
+    if (existing[0]?.j) {
+      await this.replyEphemeral(responseUrl, `This message was already filed: ${this.appUrl() ?? ''}/registers/${existing[0].j.register_key}/records/${existing[0].j.record_id}`);
+      return;
+    }
+    const auth = { user: { id: userId } } as unknown as AuthContext;
+    const firstLine = text.split('\n')[0] ?? text;
+    try {
+      const made = await this.registers.create(auth, ws.default_register_key, {
+        data: {
+          [ws.title_column]: firstLine.slice(0, 500),
+          [ws.body_column]: `${text}\n\nSource: Slack message in <#${channelId}> (ts ${ts}).`.slice(0, 20000),
+        },
+      });
+      const recordId = (made as { id?: unknown }).id;
+      if (typeof recordId !== 'string') throw new Error('The register did not return the created record.');
+      await this.db.tx.$queryRaw(Prisma.sql`SELECT slack_created_record_add(${ws.team_id}::text, ${channelId}::text, ${ts}::text,
+        ${ws.default_register_key}::text, ${recordId}::uuid, ${userId}::uuid)`);
+      await this.replyEphemeral(responseUrl, `Filed as a ${ws.default_register_key} record: ${this.appUrl() ?? ''}/registers/${ws.default_register_key}/records/${recordId}`);
+    } catch (e) {
+      await this.replyEphemeral(responseUrl, `Could not file the message: ${e instanceof ProblemException ? (e.getResponse() as { detail?: string }).detail ?? e.message : 'failed'}`.slice(0, 500));
+    }
+  }
+}

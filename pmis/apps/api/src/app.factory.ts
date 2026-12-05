@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
-import { json } from 'express';
+import { json, urlencoded } from 'express';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { appModuleFor } from './app.module';
@@ -8,6 +9,11 @@ import { MaintenanceService } from './settings/maintenance.service';
 import type { AppConfig } from './config/config';
 
 export const API_PREFIX = 'api/v1';
+
+/** Keeps the raw request body on the request, so a webhook receiver (Slack, FT-18) can verify the provider's signature over the exact bytes. */
+const keepRawBody = (req: IncomingMessage, _res: ServerResponse, buf: Buffer): void => {
+  (req as unknown as { rawBody?: Buffer }).rawBody = buf;
+};
 
 /** Builds the HTTP app. main.ts listens on it; the tests call it with a test configuration. */
 export async function createApp(config: AppConfig, opts: { logger?: boolean } = {}): Promise<NestExpressApplication> {
@@ -18,7 +24,9 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
   app.disable('x-powered-by');
   // nginx sits in front on this host: believe X-Forwarded-For from the loopback address only.
   app.set('trust proxy', 'loopback');
-  app.useBodyParser('json', { limit: '100kb' });
+  app.useBodyParser('json', { limit: '100kb', verify: keepRawBody });
+  // FT-18: Slack interactivity (slash commands, shortcuts, buttons) posts form-encoded, not JSON.
+  app.use(`/${API_PREFIX}/integrations/slack/interactions`, urlencoded({ extended: true, limit: '100kb', verify: keepRawBody }));
   // SEC-3: browsers send CSP reports as application/csp-report or application/reports+json. Parsed on that one path only; every other route keeps JSON only.
   app.use(`/${API_PREFIX}/csp-report`, json({ type: ['application/csp-report', 'application/reports+json'], limit: '16kb' }));
   app.use(requestIdMiddleware);
