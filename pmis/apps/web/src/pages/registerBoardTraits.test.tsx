@@ -83,4 +83,13 @@ describe('Register board and list traits', () => {
     expect(screen.queryByTestId('whatsnew-register-board-preview-2026-11')).toBeNull();
     expect(localStorage.getItem('pmis.whatsnew.register-board-preview-2026-11')).toBe('true');
   }, T);
+
+  it('Add card at the foot of a column opens the new-record form (1105)', async () => {
+    const u = userEvent.setup();
+    await openBoard(u);
+    const adds = await screen.findAllByTestId(/^board-add-/);
+    expect(adds.length).toBeGreaterThan(0);
+    await u.click(adds[0]!);
+    expect(await screen.findByTestId('reg-submit')).toBeInTheDocument();
+  }, T);
 });
