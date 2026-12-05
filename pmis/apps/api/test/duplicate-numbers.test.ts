@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { superDb } from './helpers';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { normaliseNumber } from '../src/registers/duplicate-numbers';
@@ -17,5 +18,17 @@ describe('B2 duplicate PR / PO number warning', () => {
     expect(sql).toContain('admin_reg_field_warn_duplicates_set');
     for (const pair of ["'procurement', 'pr_no'", "'procurement', 'po_wo_no'", "'gecol', 'pr_no'", "'gecol', 'meter_no'", "'car_dispatcher', 'plate_no'", "'tools_equipment', 'equipment_no'", "'tools_equipment', 'serial_no'", "'invoices', 'invoice_no'"]) expect(sql).toContain(`(${pair})`);
     expect(readFileSync(join(__dirname, '../prisma/migrations/8005_register_warn_duplicates/migration.sql'), 'utf8')).toBe(sql);
+  });
+  it('8005 patches rcol_json in place: the keys of 0776, 0955 and 0956 stay next to warn_duplicates', async () => {
+    const sql = readFileSync(join(__dirname, '../../../db/sql/8005_register_warn_duplicates.sql'), 'utf8');
+    expect(sql).not.toContain('CREATE OR REPLACE FUNCTION rcol_json');
+    const db = await superDb();
+    try {
+      const def = (await db.query(`SELECT pg_get_functiondef('public.rcol_json(public.register_fields)'::regprocedure) AS d`)).rows[0].d as string;
+      for (const key of ['prefill_from_last', 'auto_number', 'currency', 'warn_duplicates']) expect(def).toContain(`'${key}'`);
+      expect(def.match(/'warn_duplicates'/g)).toHaveLength(1);
+    } finally {
+      await db.end();
+    }
   });
 });

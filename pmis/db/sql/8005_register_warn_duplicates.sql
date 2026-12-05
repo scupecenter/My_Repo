@@ -11,12 +11,17 @@
 ALTER TABLE register_fields ADD COLUMN warn_duplicates boolean NOT NULL DEFAULT false;
 COMMENT ON COLUMN register_fields.warn_duplicates IS '8005 (C3-19): warn on the form and on the record when another current record of the register holds the same value (false = off); warn only, never blocks.';
 
-CREATE OR REPLACE FUNCTION rcol_json(f public.register_fields) RETURNS jsonb
-LANGUAGE sql STABLE SET search_path = pg_catalog, public AS $$
-  SELECT jsonb_build_object('code', f.code, 'label_en', f.label_en, 'label_ar', f.label_ar, 'type', public.rcol_eff_type(f.field_type, f.options), 'required', f.required,
-    'list_catalogue', f.list_catalogue, 'section', f.section, 'sort_order', f.sort_order, 'in_list', f.in_list, 'in_filter', f.in_filter, 'in_template', f.in_template,
-    'in_export', f.in_export, 'is_active', f.is_active, 'is_system', f.is_system, 'default_value', f.default_value, 'import_aliases', to_jsonb(f.import_aliases), 'prefill_from_last', f.prefill_from_last, 'warn_duplicates', f.warn_duplicates, 'version', f.version)
-$$;
+-- rcol_json is an accumulating function (0776 prefill_from_last, 0955 auto_number, 0956 currency): it is patched in place (anchored on the version key,
+-- idempotent), never redefined whole, so the keys other migrations added stay.
+DO $$
+DECLARE def text; marker text := '''version'', f.version)';
+BEGIN
+  def := pg_get_functiondef('public.rcol_json(public.register_fields)'::regprocedure);
+  IF position('''warn_duplicates''' IN def) = 0 THEN
+    IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'rcol_json() has no version key to patch'; END IF;
+    EXECUTE replace(def, marker, '''warn_duplicates'', f.warn_duplicates, ' || marker);
+  END IF;
+END $$;
 
 CREATE OR REPLACE FUNCTION admin_reg_field_warn_duplicates_set(p_register text, p_code text, p_enabled boolean, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$

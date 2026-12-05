@@ -466,6 +466,8 @@ describe('warn about a duplicate number per column (8005, C3-19)', () => {
     expect((await check('c_dup_text', 'X1')).status).toBe(200);
     const first = await rec({ pr_no: `GW-${Date.now()}`, request_date: '2026-01-05', c_dup_text: 'SAME-77' });
     expect(first.entity_id ?? first.id).toBeTruthy();
+    // the check reads current records: the fixture record is made current (approving it needs every required column filled by earlier cases)
+    await db.query('UPDATE register_records SET is_current = true WHERE id = $1', [first.id]);
     expect((await check('c_dup_text', ' same-77 ')).body.count).toBeGreaterThanOrEqual(1);
     // If-Match guards a stale read; audited
     expect((await warn('c_dup_text', false, admin, { 'If-Match': '"999"' })).status).toBe(412);
