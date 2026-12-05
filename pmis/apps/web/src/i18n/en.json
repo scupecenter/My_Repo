@@ -1363,6 +1363,9 @@
     "empty": "No assignments.",
     "total": "{{count}} assignments",
     "load_more": "Load more",
+    "unknown_title": "{{count}} module key(s) in current assignments name no module",
+    "unknown_note": "They grant nothing. Fix them with a bulk update; nothing is changed automatically.",
+    "unknown_counts": "{{assignments}} assignment(s), {{users}} person(s)",
     "title_page": "Assignments",
     "subtitle": "Who holds which role. Pick a role, select many people, preview, then confirm.",
     "select_row": "Select row"
@@ -1773,6 +1776,7 @@
     "section_data_changes": "Configuration changes",
     "section_data_training": "Training mode",
     "section_data_schedules": "Schedules",
+    "section_data_values": "System values",
     "section_data_file-limits": "Files and exports limits"
   },
   "scopeMatch": {
@@ -10504,6 +10508,7 @@
     "reset": "Reset screen to defaults",
     "reset_note": "Resets the layout, panel, background and frozen notice to the defaults. Images are kept but no longer shown unless you pick Images again. The change is audited with your reason."
   },
+  "totals": {"label": "Totals", "sum": "Sum", "avg": "Average", "count": "Count", "min": "Min", "max": "Max", "of_rows": "Total of {{count}} loaded rows", "fn_for": "Function for the total of {{col}}"},
   "ui": {
     "gadgets_title": "Navigation gadgets",
     "gadgets_note": "Small helpers on every page. These switches are for this browser only and change nothing for other people.",
@@ -10576,6 +10581,8 @@
     "extra_filter_folders_hint": "Adds a folder for saved views and a list of the filters used lately on each screen.",
     "extra_table_options": "Table sort and pin options",
     "extra_table_options_hint": "Adds Then-sort in the column menu (several sort columns), pinning a row to the top, and arrow keys between rows.",
+    "extra_totals_row": "Totals row in grids",
+    "extra_totals_row_hint": "Shows a totals row (sum, average, count, min or max, your choice per column) at the foot of a register grid with number columns.",
     "guard_title": "Unsaved changes",
     "guard_note": "Ask before anything with unsaved input is closed or left: the choices are Save and leave, Discard and leave, or Stay.",
     "guard_enabled": "Ask before leaving unsaved changes",
@@ -11216,6 +11223,19 @@
     "domains": "Internal domains (comma separated)",
     "domains_note": "An address whose domain is not listed is external. With no domain listed every address counts as internal.",
     "confirm_note": "The change is audited and applies to the next mail."
+  },
+  "systemValues": {
+    "group_timing": "Timing",
+    "group_timing_note": "Numbers the system already used. The value in force before is the default, so nothing changes until you save.",
+    "key_invitations_expiry_hours": "Invitation link validity (hours)",
+    "hint_invitations_expiry_hours": "From {{min}} to {{max}}. Default {{def}}.",
+    "key_drafts_retention_days": "Keep drafts (days)",
+    "hint_drafts_retention_days": "From {{min}} to {{max}}. A draft not saved again in this time is removed. Default {{def}}.",
+    "key_dashboard_snapshot_catchup_days": "Snapshot catch-up (days)",
+    "hint_dashboard_snapshot_catchup_days": "From {{min}} to {{max}}. A weekly or month-end dashboard snapshot missed within this many days is taken by the daily job. Default {{def}}.",
+    "key_mail_retry_minutes": "Mail retry waits (minutes)",
+    "hint_mail_retry_minutes": "{{min_items}} to {{max_items}} numbers separated by commas, each from {{min}} to {{max}}. One wait before each new attempt of a failed mail; after the last one the mail is given up. Default {{def}}.",
+    "invalid": "A value is outside its limits."
   },
   "fileLimits": {
     "title": "Files and exports limits",
