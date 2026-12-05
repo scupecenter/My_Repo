@@ -24207,7 +24207,7 @@ export interface components {
             effective_from: string;
         };
         /** @enum {string} */
-        RegisterColumnType: "text" | "long_text" | "number" | "currency" | "percentage" | "date" | "datetime" | "yes_no" | "list" | "multi_list" | "user" | "multi_user" | "site" | "multi_site" | "external_party" | "warehouse_item" | "email" | "phone" | "link" | "document" | "computed" | "auto_number" | "scan" | "child_list";
+        RegisterColumnType: "text" | "long_text" | "number" | "currency" | "percentage" | "date" | "datetime" | "yes_no" | "list" | "multi_list" | "user" | "multi_user" | "site" | "multi_site" | "external_party" | "warehouse_item" | "email" | "phone" | "link" | "document" | "computed" | "auto_number" | "scan" | "lookup" | "child_list";
         /** @description Settings of an `auto_number` column: a new record without a value gets prefix, the year when `yearly`, and the next number padded to `pad` digits (the highest used with the same head plus one, at least `start`). */
         RegisterColumnAutoNumber: {
             /** @default  */
@@ -24218,6 +24218,13 @@ export interface components {
             yearly: boolean;
             /** @default 1 */
             start: number;
+        };
+        /** @description Settings of a `lookup` column: the value of `source_field` of the record that the declared link `link_field` of this register points to. Read when the record is read, never stored. */
+        RegisterColumnLookup: {
+            /** @description A declared link of this register (Settings > Register links); a link to Financial Advances is refused. */
+            link_field: string;
+            /** @description An active column of the register the link points to; not a table */
+            source_field: string;
         };
         /** @description A computed column over other columns, as the two-column form (`days_between` over two date columns, the others over two number columns) or as an expression over number columns. */
         RegisterColumnFormula: {
@@ -24267,6 +24274,7 @@ export interface components {
             is_system: boolean;
             system_reason?: string | null;
             auto_number?: components["schemas"]["RegisterColumnAutoNumber"];
+            lookup?: components["schemas"]["RegisterColumnLookup"];
             /** @description Currency code (ISO, three capitals) of a `currency` column; a label the API returns for screens and exports, nothing is converted. Null clears it. */
             currency?: string | null;
             derived?: boolean;
@@ -24314,6 +24322,7 @@ export interface components {
             new_list?: components["schemas"]["RegisterColumnNewList"];
             formula?: components["schemas"]["RegisterColumnFormula"];
             auto_number?: components["schemas"]["RegisterColumnAutoNumber"];
+            lookup?: components["schemas"]["RegisterColumnLookup"];
             /** @description Currency code (ISO, three capitals) of a `currency` column; a label the API returns for screens and exports, nothing is converted. Null clears it. */
             currency?: string | null;
             /** @description Only for child_list. */
@@ -24338,6 +24347,7 @@ export interface components {
             new_list?: components["schemas"]["RegisterColumnNewList"];
             formula?: components["schemas"]["RegisterColumnFormula"];
             auto_number?: components["schemas"]["RegisterColumnAutoNumber"];
+            lookup?: components["schemas"]["RegisterColumnLookup"];
             /** @description Currency code (ISO, three capitals) of a `currency` column; a label the API returns for screens and exports, nothing is converted. Null clears it. */
             currency?: string | null;
             is_active?: boolean;

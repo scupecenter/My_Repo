@@ -500,6 +500,7 @@ info:
     - 0.15.1367 (2026-12-01): the warehouse item has an optional expiry date, and the expiry radar reads it (FINAL-T4, decision 4 item 4; migration 1367, mirror `db/sql/1367_warehouse_item_expiry.sql`; spec `docs/plans/specs/final-t4-expiry-and-auto-snag.md`). Additive. `WarehouseItemFields` and the item answer gain `expiry_date` (date or null; `POST` and `PATCH /warehouse/items`). The setting `expiry.radar` gains the entry `warehouse` (field `expiry_date`, 30, 14 and 7 days). No path, permission or table change.
     - 0.15.1414 (2026-12-01): FINAL-H4, the materials flow per item. Additive, no migration. `GET /warehouse/materials-flow` (BOQ, ordered, received, issued, returned, installed and the differences; derived, read only, null without the Warehouse register). Shown as the Flow tab of the Warehouse screen.
     - 0.15.1450 (2026-12-01): the expiry radar entries carry three optional per-source options, `enabled`, `recipients` (matrix, responsible or both) and `repeat_days` (0 = off), on `GET` and `PUT /settings/expiry-radar` (REN-1 step 1; migration 1450, mirror `db/sql/1450_expiry_radar_sources.sql`). A reminder goes only to people who already have access to the record, else the Matrix holders, else the System Admins. Five new sources are added off. A register may have more than one date field (the same register key in several rows, each field once) and `overdue_days` adds an optional notice after the date. Additive.
+    - 0.15.3904 (2026-12-02): a `lookup` register column (migration 3904, mirror `db/sql/3904_register_lookup_column.sql`). Additive. `RegisterColumnType` gains `lookup`; create and patch take `lookup` (`RegisterColumnLookup`: `link_field`, a declared link of the register, and `source_field`, a column of the register that link points to) and `RegisterColumn.lookup` returns it. The column shows that value of the linked record. It is read when the record is read and never stored, so it is current in the record, the list, the export, the saved views, the filter and the list search (`q`). The reader needs the view right of the linked register in the record's region, otherwise the value is empty. People cannot type it (derived). Not covered: the global search (it reads the stored values) and a sort by the column (the register list has no column sort). No new table, no permission change.
     - 0.15.1380 (2026-11-30): the rate limiter keeps its windows in PostgreSQL instead of the API process (S-4, migration 1380, mirror `db/sql/1380_rate_limit_store.sql`). No route, schema or response shape changes. The table `rate_limit_events` (key, kind, at_ms) holds the counted attempts and failed sign-ins; limit values stay in Settings > Security > Limits. If the database cannot be read, the limited routes answer a server error instead of running without a limit.
 
     - 0.15.4967 (2026-12-01): test-only diagnostic of the dashboard export time (no migration, no path, no schema change). Additive and informational; the label is a history entry only.
@@ -33280,7 +33281,7 @@ components:
     # ---------------------------------------------------------- register columns admin (0.15.13)
     RegisterColumnType:
       type: string
-      enum: [text, long_text, number, currency, percentage, date, datetime, yes_no, list, multi_list, user, multi_user, site, multi_site, external_party, warehouse_item, email, phone, link, document, computed, auto_number, scan, child_list]
+      enum: [text, long_text, number, currency, percentage, date, datetime, yes_no, list, multi_list, user, multi_user, site, multi_site, external_party, warehouse_item, email, phone, link, document, computed, auto_number, scan, lookup, child_list]
     RegisterColumnAutoNumber:
       type: object
       description: 'Settings of an `auto_number` column: a new record without a value gets prefix, the year when `yearly`, and the next number padded to `pad` digits (the highest used with the same head plus one, at least `start`).'
@@ -33289,6 +33290,14 @@ components:
         pad: { type: integer, minimum: 1, maximum: 10, default: 4 }
         yearly: { type: boolean, default: false }
         start: { type: integer, minimum: 1, maximum: 999999999, default: 1 }
+    RegisterColumnLookup:
+      type: object
+      required: [link_field, source_field]
+      description: 'Settings of a `lookup` column: the value of `source_field` of the record that the declared link `link_field` of this register points to. Read when the record is read, never stored.'
+      properties:
+        link_field: { type: string, pattern: '^[a-z][a-z0-9_]{0,40}$', description: 'A declared link of this register (Settings > Register links); a link to Financial Advances is refused.' }
+        source_field: { type: string, pattern: '^[a-z][a-z0-9_]{0,40}$', description: 'An active column of the register the link points to; not a table, a file or another lookup.' }
+      additionalProperties: false
     RegisterColumnFormula:
       description: A computed column over other columns, as the two-column form (`days_between` over two date columns, the others over two number columns) or as an expression over number columns.
       oneOf:
@@ -33341,6 +33350,7 @@ components:
         is_system: { type: boolean, description: 'Protected: code or a derived rule depends on it.' }
         system_reason: { type: [string, 'null'] }
         auto_number: { $ref: '#/components/schemas/RegisterColumnAutoNumber' }
+        lookup: { $ref: '#/components/schemas/RegisterColumnLookup' }
         currency: { type: [string, 'null'], pattern: '^[A-Z]{3}$', description: 'Currency code (ISO, three capitals) of a `currency` column; a label the API returns for screens and exports, nothing is converted. Null clears it.' }
         derived: { type: boolean }
         usage: { $ref: '#/components/schemas/RegisterColumnUsage' }
@@ -33400,6 +33410,7 @@ components:
         new_list: { $ref: '#/components/schemas/RegisterColumnNewList' }
         formula: { $ref: '#/components/schemas/RegisterColumnFormula' }
         auto_number: { $ref: '#/components/schemas/RegisterColumnAutoNumber' }
+        lookup: { $ref: '#/components/schemas/RegisterColumnLookup' }
         currency: { type: [string, 'null'], pattern: '^[A-Z]{3}$', description: 'Currency code (ISO, three capitals) of a `currency` column; a label the API returns for screens and exports, nothing is converted. Null clears it.' }
         columns: { type: array, description: 'Only for child_list.', items: { type: object } }
         in_list: { type: boolean }
@@ -33423,6 +33434,7 @@ components:
         new_list: { $ref: '#/components/schemas/RegisterColumnNewList' }
         formula: { $ref: '#/components/schemas/RegisterColumnFormula' }
         auto_number: { $ref: '#/components/schemas/RegisterColumnAutoNumber' }
+        lookup: { $ref: '#/components/schemas/RegisterColumnLookup' }
         currency: { type: [string, 'null'], pattern: '^[A-Z]{3}$', description: 'Currency code (ISO, three capitals) of a `currency` column; a label the API returns for screens and exports, nothing is converted. Null clears it.' }
         is_active: { type: boolean }
         in_list: { type: boolean }
