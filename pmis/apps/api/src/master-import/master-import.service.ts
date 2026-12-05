@@ -138,7 +138,7 @@ export class MasterImportService {
     try {
       wb = new OoxmlWorkbook(source, ['Master', 'Setting']);
     } catch (e) {
-      if (e instanceof OoxmlError) return this.reject(auth, requestId, 'not_xlsx', 'The file could not be read as an Excel workbook.', ctx);
+      if (e instanceof OoxmlError) return this.reject(auth, requestId, 'not_xlsx', 'The file could not be read as a spreadsheet workbook.', ctx);
       throw e;
     }
     if (wb.sheetNames.includes(TPL_SHEET)) {
@@ -469,7 +469,7 @@ export class MasterImportService {
     try {
       wb = new OoxmlWorkbook(source, registerSheetNames(maps));
     } catch (e) {
-      if (e instanceof OoxmlError) throw new ProblemException(422, 'template_rejected', { detail: 'The file could not be read as an Excel workbook.', extra: { reason: 'not_xlsx' } });
+      if (e instanceof OoxmlError) throw new ProblemException(422, 'template_rejected', { detail: 'The file could not be read as a spreadsheet workbook.', extra: { reason: 'not_xlsx' } });
       throw e;
     }
     return { file_sha256: sha, ...readRegisterSheets(wb, maps, new Map(tpl.map((t) => [t.template_id, t])), limit('register_import.max_rows')) };

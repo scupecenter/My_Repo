@@ -6,7 +6,7 @@ import { MoreMenu } from '@/components/PageHeader';
 import { renderApp, signIn } from '@/test/utils';
 
 const items = (pick: () => void) => [
-  { id: 'a', label: 'Export to Excel', testid: 'it-export', onSelect: pick },
+  { id: 'a', label: 'Export to spreadsheet', testid: 'it-export', onSelect: pick },
   { id: 'b', label: 'Copy summary', testid: 'it-copy', onSelect: () => undefined },
   { id: 'c', label: 'Print list', testid: 'it-print', onSelect: () => undefined },
 ];
