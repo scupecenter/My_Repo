@@ -5,6 +5,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 import { actor, makeSite, makeTask, Site } from './wf-helpers';
 
+/** A counter, not a random draw: two calls in one file can never get the same suffix. */
+let seqNo = 0;
+const nextSeq = (): string => String(++seqNo).padStart(4, '0');
+
 /**
  * Migration 0121 (contract 0.15.35, CHANGELOG 160): P1 Master. The source of each Master cell (GET /site-master/sites/{site_id}/sources), the kind of
  * source of each column in the menus, and a source for the columns that were always blank. Synthetic sites and records only.
@@ -193,7 +197,7 @@ describe('the columns that were always blank now have a source', () => {
   });
 
   it('EN is the cluster and EQ validates the KPI source of the cluster', async () => {
-    const code = `${TAG}-CL-${randomBytes(2).toString('hex')}`;
+    const code = `${TAG}-CL-${nextSeq()}`;
     const cl = (await db.query(`INSERT INTO clusters (cluster_code, name, region_id) VALUES ($1, 'ms cluster', 1) RETURNING id`, [code])).rows[0].id;
     const s1 = await site(1, { cluster: cl });
     const s2 = await site(1, { cluster: cl });

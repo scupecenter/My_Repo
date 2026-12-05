@@ -5,6 +5,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 import { actor, makeSite, makeTask, plainAdmin, Site } from './wf-helpers';
 
+/** A counter, not a random draw: two calls in one file can never get the same suffix. */
+let seqNo = 0;
+const nextSeq = (): string => String(++seqNo).padStart(4, '0');
+
 /** F3 (migration 0117, contract 0.15.31): the AND/OR filter builder of saved views, compiled on the server, and views shared with a region. */
 const TAG = randomBytes(3).toString('hex').toUpperCase();
 let app: NestExpressApplication;
@@ -146,7 +150,7 @@ describe('the whitelist and the limits', () => {
 
   it('a saved view with a tree is checked on save: shape, fields and values', async () => {
     const a = await actor(app, db, { grants: SITES });
-    const save = (advanced: unknown) => a.api.call('post', '/saved-views', { screen_key: 'sites', name: `T ${TAG} ${randomBytes(2).toString('hex')}`, filters: { advanced } });
+    const save = (advanced: unknown) => a.api.call('post', '/saved-views', { screen_key: 'sites', name: `T ${TAG} ${nextSeq()}`, filters: { advanced } });
     expect((await save({ op: 'and', items: [{ field: 'nope', operator: 'is', value: 'x' }] })).body.errors[0]).toMatchObject({ path: '/filters/advanced/items/0/field', code: 'unknown_field' });
     expect((await save({ op: 'and', items: [{ op: 'or', items: [{ op: 'and', items: [] }] }] })).status).toBe(422);
     const ok = await save({ op: 'or', items: [{ field: 'region_id', operator: 'in', value: ['1', '4'] }, { op: 'and', items: [{ field: 'tower_height_m', operator: 'gte', value: 50 }] }] });
