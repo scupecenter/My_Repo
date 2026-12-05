@@ -11848,7 +11848,7 @@
     "column": "QR",
     "serial_labels": "Serial labels",
     "no_serials": "This item has no serial numbers yet.",
-    "serials_truncated": "Only the first 2000 serials are shown.",
+    "serials_truncated": "Only the first 2000 serials are shown."
   },
   "noAccess": {
     "line": "No access"
