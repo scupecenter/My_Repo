@@ -27,6 +27,8 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'registers/derive': { en: 'Values copied or calculated from one register into another when a record is saved.', ar: 'قيم تُنسخ أو تُحسب من سجل إلى آخر عند حفظ السجل.' },
   'registers/team-scope': { en: 'Whether a Procurement order that names a team is accepted: the team specializations and contract against the order scope.', ar: 'قبول طلب مشتريات يسمّي فريقًا: تخصصات الفريق وعقده مقابل نطاق الطلب.' },
   'registers/issue-map': { en: 'The issue category suggested when an issue is raised from a task.', ar: 'فئة المشكلة المقترحة عند رفع مشكلة من مهمة.' },
+  'registers/link-health': { en: 'Broken and missing links between register records, checked on the register link column and by the final check.', ar: 'الروابط المعطلة والمفقودة بين سجلات السجلات، تُفحص في عمود ربط السجل وفي الفحص النهائي.' },
+  'registers/final-check': { en: 'The full data check run before handover: its results on the final check screen and the export it signs off.', ar: 'الفحص الكامل للبيانات قبل التسليم: نتائجه في شاشة الفحص النهائي والتصدير الذي يعتمد عليه.' },
   'registers/recycle': { en: 'Deleted records kept for restore. Read and restore only.', ar: 'السجلات المحذوفة المحفوظة للاسترجاع. قراءة واسترجاع فقط.' },
   'documents/types': { en: 'The document slots of tasks, the document library, the upload checks and the dashboard document figures.', ar: 'خانات مستندات المهام ومكتبة المستندات وفحوص الرفع وأرقام المستندات في لوحة المعلومات.' },
   'documents/forms': { en: 'The form templates people fill in on tasks and records.', ar: 'قوالب النماذج التي يملؤها الناس في المهام والسجلات.' },
