@@ -19,10 +19,9 @@ for (const c of CASES) {
     });
 
     test('off by default, switched on in Settings, draws the task bars and marks the critical path', async ({ page }) => {
-      await page.goto('/sites?layout=timeline');
-      const href = await page.locator('[data-testid^="timeline-row-"] a').first().getAttribute('href');
-      expect(href).toMatch(/\/sites\//);
-      await page.goto(href!);
+      // a real site of the mock (the Site Master rows behind /sites?layout=timeline are synthetic S360 sites with no site page)
+      const href = '/sites/50000000-0000-4000-8000-000000000001';
+      await page.goto(href);
       await page.getByTestId('site-gantt').locator('summary').click();
       await expect(page.getByTestId('gantt-view-timeline')).toBeVisible();
       await expect(page.getByTestId('gantt-view-tasks')).toHaveCount(0);
@@ -35,7 +34,7 @@ for (const c of CASES) {
       await page.getByTestId('sg-dialog-submit').click();
       await expect(page.getByTestId('sg-save')).toBeDisabled();
 
-      await page.goto(href!);
+      await page.goto(href);
       await page.getByTestId('site-gantt').locator('summary').click();
       await page.getByTestId('gantt-view-tasks').click();
       await expect(page.getByTestId('site-task-gantt')).toBeVisible();
