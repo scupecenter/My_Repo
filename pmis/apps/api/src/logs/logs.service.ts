@@ -1,7 +1,7 @@
 import { fileLimit } from '../file-limits/file-limits';
 import { limit as opsLimit } from '../ops/ops-limits';
 import { Injectable, Logger, StreamableFile } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { isIP } from 'node:net';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
