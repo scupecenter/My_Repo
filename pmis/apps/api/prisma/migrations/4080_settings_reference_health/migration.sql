@@ -94,4 +94,6 @@ $$;
 ALTER FUNCTION public.settings_reference_health() OWNER TO pmis_definer;
 REVOKE ALL ON FUNCTION public.settings_reference_health() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.settings_reference_health() TO pmis_definer, pmis_app;
+-- the function runs as pmis_definer: it reads role_default_modules for the module check, the same SELECT grant 701 gives for the other identity tables it reads
+GRANT SELECT ON public.role_default_modules TO pmis_definer;
 COMMENT ON FUNCTION public.settings_reference_health() IS '4080: read only list of settings that point at a field, register, module, role, group or user that no longer exists. Writes nothing.';
