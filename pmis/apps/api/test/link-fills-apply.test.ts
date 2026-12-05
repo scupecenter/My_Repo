@@ -7,7 +7,7 @@ import { makeSite } from './wf-helpers';
  * Contract 0.15.648 (migration 0772, automation item 9): the trigger itself. When a current record gets its final approval, each active rule copies the
  * source field into the target field of the record it links to, only when that field is empty, only on an entry-state current record, never on another
  * state change. Everything runs in a transaction that is rolled back.
- * GAP-6 (migration 4204, contract 0.15.4204): the fill also notifies the owner of the filled record (kind `register_link_fill`, linked to it).
+ * GAP-6 (migration 4246, contract 0.15.4246): the fill also notifies the owner of the filled record (kind `register_link_fill`, linked to it).
  */
 const REGION = 7;
 let db: PgClient;
@@ -52,7 +52,7 @@ describe('link fill trigger', () => {
     expect(await val(empty.id)).toBe('copied');
     await db.query(`UPDATE register_records SET state = 'approved' WHERE id = $1`, [src2.id]);
     expect(await val(full.id)).toBe('kept');
-    // GAP-6 (4204): the owner of the filled record is notified, linked to the filled record; the record that was not filled (its field
+    // GAP-6 (4246): the owner of the filled record is notified, linked to the filled record; the record that was not filled (its field
     // was already set) notifies nobody — exactly one notice, from the first approval only.
     expect(await notes()).toEqual([{ kind: 'register_link_fill', link: `/registers/${p.target_register}/records/${empty.id}` }]);
     await db.query('ROLLBACK');
