@@ -23332,6 +23332,8 @@ export interface components {
             center_lat: number;
             center_lon: number;
             default_zoom: number;
+            /** @description 0.15.863. The map link of the route planner: empty (the built-in default) or an https address with {points}. Optional in a stored section. */
+            route_link_url?: string;
         };
         /** @description 0.15.996 (migration 0996). The phone card mode: `off` lists the screens that keep the full table on a phone, `lines` maps a screen key to up to 2 column ids shown as the key lines of its cards. */
         UiCards: {
