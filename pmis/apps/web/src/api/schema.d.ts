@@ -27102,6 +27102,11 @@ export interface components {
             id: string;
             /** @enum {string} */
             kind: "webhook" | "email" | "chat";
+            /**
+             * @description 0.15.2785. signed = a webhook or an email; slack or teams = a `chat` destination, worked out from the URL host (no column).
+             * @enum {string}
+             */
+            format: "signed" | "slack" | "teams";
             label: string;
             /** @description The https URL or the email address. For a `chat` destination (0.15.2785) the host with a masked path; the URL itself is stored encrypted and cannot be read back. */
             target: string;
@@ -27120,6 +27125,11 @@ export interface components {
         OutboundDestinationInput: {
             /** @enum {string} */
             kind: "webhook" | "email" | "chat";
+            /**
+             * @description 0.15.2785. Optional. slack or teams for a `chat` destination, checked against the URL host; signed for a webhook or an email. Cannot change after create.
+             * @enum {string}
+             */
+            format?: "signed" | "slack" | "teams";
             label: string;
             target: string;
             /** @description Webhook only. Write-only. Not used by `chat`: its `target` is the Slack or Teams incoming-webhook URL (host hooks.slack.com, *.webhook.office.com, *.logic.azure.com or *.environment.api.powerplatform.com); on an edit, the masked value returned by the list keeps the saved URL. */
