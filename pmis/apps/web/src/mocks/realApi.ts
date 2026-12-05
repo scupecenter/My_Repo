@@ -1032,6 +1032,11 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/library-archive'],
   ['get', '/settings/document-marks'],
   ['put', '/settings/document-marks/:code'],
+  ['get', '/settings/library-retention'],
+  ['put', '/settings/library-retention/:doc_type_id'],
+  ['get', '/library/disposal-due'],
+  ['get', '/library/files/:file_id/sha256'],
+
   ['get', '/legal-holds'],
   ['post', '/legal-holds'],
   ['post', '/legal-holds/:id/release'],
