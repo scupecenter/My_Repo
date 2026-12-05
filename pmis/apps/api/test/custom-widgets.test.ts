@@ -54,7 +54,8 @@ describe("custom metric widgets (contract 0.15.594)", () => {
     expect(val.body.href).toBe("/registers/procurement");
     for (const x of val.body.by_state as { state: string; href: string }[]) expect(x.href).toBe(`/registers/procurement?state=${x.state}`);
     const filtered = { ...item, code: "custom_2", filter: { op: "and", items: [{ field: "f:order_status", operator: "is", value: "Open" }] } };
-    expect((await admin.api.call("put", "/settings/dashboard/custom-widgets", { items: [item, filtered], reason: "A filtered widget" })).status).toBe(200);
+    const cur2 = await admin.api.call("get", "/settings/dashboard/custom-widgets");
+    expect((await admin.api.call("put", "/settings/dashboard/custom-widgets", { items: [item, filtered], reason: "A filtered widget" }, { "If-Match": cur2.headers.etag as string })).status).toBe(200);
     const val2 = await admin.api.call("get", "/dashboard/custom-widgets/custom_2");
     expect(val2.status, JSON.stringify(val2.body)).toBe(200);
     expect(val2.body.href).toBe(`/registers/procurement?adv=${encodeURIComponent(JSON.stringify(filtered.filter))}`);
