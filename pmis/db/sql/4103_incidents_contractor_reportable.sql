@@ -8,9 +8,9 @@
 INSERT INTO register_fields (register_key, code, label_en, label_ar, field_type, required, is_actual, derived, options, in_list, section, sort_order, list_catalogue)
 SELECT v.register_key, v.code, v.label_en, v.label_ar, v.field_type, v.required, v.is_actual, v.derived, v.options, v.in_list, v.section, v.sort_order, v.list_catalogue
   FROM (VALUES
-    ('incidents', 'reportable',              'Authority-reportable', 'بلاغ للجهة',              'yes_no', false, false, false, NULL, false, 'Incident', 36,  NULL),
-    ('incidents', 'authority_notified_date', 'Authority notified on', 'تاريخ إبلاغ الجهة',       'date',   false, true,  false, NULL, false, 'Incident', 37,  NULL),
-    ('incidents', 'contractor_record_id',    'Contractor',           'المقاول',                 'text',   false, false, false, NULL, false, 'Links',    110, NULL)
+    ('incidents', 'reportable',              'Authority-reportable', 'بلاغ للجهة',              'yes_no', false, false, false, NULL::jsonb, false, 'Incident', 36,  NULL),
+    ('incidents', 'authority_notified_date', 'Authority notified on', 'تاريخ إبلاغ الجهة',       'date',   false, true,  false, NULL::jsonb, false, 'Incident', 37,  NULL),
+    ('incidents', 'contractor_record_id',    'Contractor',           'المقاول',                 'text',   false, false, false, NULL::jsonb, false, 'Links',    110, NULL)
   ) AS v(register_key, code, label_en, label_ar, field_type, required, is_actual, derived, options, in_list, section, sort_order, list_catalogue)
  WHERE NOT EXISTS (SELECT 1 FROM register_fields f WHERE f.register_key = v.register_key AND f.code = v.code);
 
