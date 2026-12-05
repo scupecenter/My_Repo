@@ -155,8 +155,10 @@ import { DashboardOpsController } from './dashboard/dashboard-ops.controller';
 import { DashboardTargetPolicyController } from './dashboard/dashboard-target-policy.controller';
 import { DashboardTargetPolicyService } from './dashboard/dashboard-target-policy.service';
 import { DashboardOpsService } from './dashboard/dashboard-ops.service';
+import { DashboardEvmController } from './dashboard/dashboard-evm.controller';
 import { DashboardFinanceController } from './dashboard/dashboard-finance.controller';
 import { DashboardFinanceService } from './dashboard/dashboard-finance.service';
+import { DashboardEvmService } from './dashboard/dashboard-evm.service';
 import { DelayPeriodsController } from './dashboard/delay-periods.controller';
 import { DelayPeriodsService } from './dashboard/delay-periods.service';
 import { TaskChecklistController } from './workflow/task-checklist.controller';
@@ -368,6 +370,7 @@ GuestAccessController,
       CapacityController,
       PartialCreditController, // 0.15.269 progress standards
       DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
+      DashboardEvmController, // 0.15.3180 (own line: the earned value cost indicators switch)
       IssuesTrendController, // 0.15.869 (own line)
       TaskChecklistController, // 0.15.887 (own line)
       TimeController, // 0.15.1452 (own line)
@@ -441,6 +444,7 @@ GuestAccessService,
       TimeService, // 0.15.1452 (own line)
       MediaExportService, // media export (own line)
       DashboardFinanceService, // 0.15.206 (own line)
+      DashboardEvmService, // 0.15.3180 (own line)
       MediaService, // 0.15.292
       GeoService, // 0.15.539 (own line)
       DataQualityService, // 0.15.538
