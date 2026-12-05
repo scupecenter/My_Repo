@@ -56,6 +56,10 @@ export const uiNavSchema = z.object({
   pins: navKeyList(20).optional(),
   /** 0527: pinned (the menu stays open, default) or autohide (a rail that opens on hover, focus or the shortcut). */
   mode: z.enum(UI_NAV_MODES).optional(),
+  /** 0995 (N6 part 2): a screen the person shows under another heading (menu key to heading id; at most 200). */
+  moves: z.record(z.string().regex(NAV_KEY), z.string().regex(/^[a-z0-9_.-]{1,60}$/)).refine((m) => Object.keys(m).length <= 200).optional(),
+  /** 0995: the person's order of the main headings (at most 100). */
+  heading_order: z.array(z.string().regex(/^[a-z0-9_.-]{1,60}$/)).max(100).optional(),
 }).strict();
 export type UiNav = z.infer<typeof uiNavSchema>;
 
