@@ -11,6 +11,7 @@ Scripts and small programs that support the project. Each folder or file below h
 | [`workbook-generator/`](workbook-generator/README.md) | Generates the governed Excel workbooks. |
 | [`staff-registry/`](staff-registry/) | `check_registry.py` validates the staff registry CSV files in `db/seed/`. |
 | [`walkthrough/`](walkthrough/) | `start.sh` and `stop.sh` run a scratch database, the API and the web app for screenshots; `seed.cjs` and `builddb.sh` prepare the data. |
+| [`work-status/`](work-status/build-snapshot.py) | Builds the snapshot behind Settings > Data > Work status from a master list export (CSV). |
 | [`checks/`](checks/) | CI checks: package licenses, migration mirrors, neutral wording of the live docs. |
 | [`precommit-scan/`](precommit-scan/) | `quick.sh` scans staged changes for secrets; `scan.sh` runs the full scan set on a worktree. |
 | `check-rls.mjs`, `rls-allowlist.txt` | Row-level security coverage guard: every table must have it, or be on the allow list. |
