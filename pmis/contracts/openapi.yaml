@@ -32766,8 +32766,8 @@ components:
           required: [audit_all, model_endpoint, updated_at, updated_by, version, can_edit]
           properties:
             audit_all: { type: boolean }
-            model_endpoint: { type: string, nullable: true }
-            updated_at: { type: string, nullable: true }
+            model_endpoint: { type: [string, 'null'] }
+            updated_at: { type: [string, 'null'] }
             updated_by: { $ref: '#/components/schemas/UserRef' }
             version: { type: integer }
             can_edit: { type: boolean }
@@ -32780,7 +32780,7 @@ components:
         tier: { type: string, enum: [deterministic, local_model] }
         audit_all: { type: boolean }
         confirm_query: { type: boolean }
-        model_endpoint: { type: string, maxLength: 500, nullable: true }
+        model_endpoint: { type: [string, 'null'], maxLength: 500 }
         reason: { type: string, minLength: 3, maxLength: 500 }
     AskAnswer:
       type: object
@@ -32797,7 +32797,7 @@ components:
             properties:
               code: { type: string }
               unit: { type: string }
-              value: { type: number, nullable: true }
+              value: { type: [number, 'null'] }
               colour: { type: string }
         views:
           type: array
@@ -32823,7 +32823,7 @@ components:
                   required: [title, subtitle, href]
                   properties:
                     title: { type: string }
-                    subtitle: { type: string, nullable: true }
+                    subtitle: { type: [string, 'null'] }
                     href: { type: string }
         count:
           type: object
@@ -32848,7 +32848,7 @@ components:
               kind: { type: string, enum: [expiry, failed_jobs, link_health, team_certs] }
               register_key: { type: string }
               name_en: { type: string }
-              name_ar: { type: string, nullable: true }
+              name_ar: { type: [string, 'null'] }
               expired: { type: integer }
               soon: { type: integer }
               lead_days: { type: integer }
@@ -32859,9 +32859,9 @@ components:
           type: object
           required: [term, href, matched]
           properties:
-            term: { type: string, nullable: true }
+            term: { type: [string, 'null'] }
             href: { type: string }
-            matched: { type: string, nullable: true }
+            matched: { type: [string, 'null'] }
         links:
           type: array
           items:
