@@ -1707,8 +1707,8 @@ export function Dashboard() {
                   <OpsCompareCard ops={ops.data} regions={d.regions.items} />
                 </>
               ),
-              sites_treemap: <SitesTreemapCard d={d} />,
-              pipeline_funnel: <PipelineFunnelCard d={d} />,
+              sites_treemap: <SitesTreemapBody d={d} />,
+              pipeline_funnel: <PipelineFunnelBody d={d} />,
               hub_cards: <HubCardsCard ops={ops.data} />,
 
               kpi_disciplines: (
