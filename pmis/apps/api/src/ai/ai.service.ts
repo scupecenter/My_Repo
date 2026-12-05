@@ -97,7 +97,7 @@ export class AiService {
     return { items: await this.one<unknown[]>(Prisma.sql`SELECT ai_calls_of_day(${day ?? null}::date) AS r`) };
   }
 
-  private encKey() {
+  encKey() {
     const k = parseEncKey(this.config.totpEncKey);
     if (!k) throw problems.badRequest("The encryption key is not configured.");
     return k;
@@ -112,6 +112,36 @@ export class AiService {
       keys[kind] = enc[0]?.r ? decryptSecret(this.encKey(), "ai_provider", enc[0].r).toString("utf8") : null;
     }
     return { cfg, keys };
+  }
+
+  /**
+   * The write side's model call (migration 2020): the model only drafts a proposal. Uses the scope's own write token for the
+   * active provider (and the fallback provider while fallback is on and external is allowed), under the same endpoint locks as
+   * a read call. No ai_calls row: the proposal itself is the audit row (ai_write_requests). Throws when no model answers.
+   */
+  async runWrite(scope: string, prompt: string): Promise<{ text: string; provider: AiProviderKind; model: string }> {
+    const cfg = await this.one<AiConfig>(Prisma.sql`SELECT ai_cfg() AS r`);
+    const enc = await this.db.tx.$queryRaw<{ r: string | null }[]>(Prisma.sql`SELECT ai_write_key_enc(${scope}::text) AS r`);
+    if (!enc[0]?.r) throw new ProblemException(409, 'invalid_transition', { detail: "This scope has no write token yet." });
+    const token = decryptSecret(this.encKey(), "ai_write_keys", enc[0].r).toString("utf8");
+    const clean = redactText(prompt, cfg.redact ?? []);
+    const order: AiProviderKind[] = cfg.fallback ? [cfg.provider, cfg.provider === "local" ? "external" : "local"] : [cfg.provider];
+    let lastCode = "error";
+    for (const kind of order) {
+      const p = cfg.providers[kind];
+      const model = providerModel(p);
+      if (!p?.endpoint_url || !model) { lastCode = `${kind}: not configured`; continue; }
+      if (kind === "external" && !cfg.external_allowed) { lastCode = "external locked"; continue; }
+      const endpointError = await checkAiEndpoint(kind, p.endpoint_url);
+      if (endpointError) { lastCode = `${kind}: endpoint ${endpointError}`.slice(0, 60); continue; }
+      try {
+        const reply = await callModel(kind, p, model, token, clean, {});
+        return { text: reply.text, provider: kind, model };
+      } catch (e) {
+        lastCode = e instanceof Error ? e.message.slice(0, 60) : "error";
+      }
+    }
+    throw new ProblemException(502, 'internal_error', { detail: `The model could not be reached (${lastCode}).` });
   }
 
   /**
