@@ -17125,6 +17125,8 @@ export interface components {
             data: {
                 [key: string]: components["schemas"]["RecordTemplateValue"];
             };
+            /** @description 0.15.4283. Keys of data that name a field of the register which is now retired. Those values fill nothing. Keys that are no field row are not listed. */
+            retired_keys?: string[];
             /** Format: date-time */
             created_at: string;
         };
