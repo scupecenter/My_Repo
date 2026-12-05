@@ -1,5 +1,5 @@
--- 5141_mail_attachments_reset: data reset coverage for mail_attachments, the stored file of a queued report mail that 4121_report_contact_attachments created.
--- Mirror: db/sql/5141_mail_attachments_reset.sql (kept identical).
+-- 5150_mail_attachments_reset: data reset coverage for mail_attachments, the stored file of a queued report mail that 4121_report_contact_attachments created.
+-- Mirror: db/sql/5150_mail_attachments_reset.sql (kept identical).
 --
 -- Why: the data reset refuses a table without a decision. mail_attachments had none, so the reset raised "tables without a decision: mail_attachments", a run failed and left its request row.
 -- The file belongs to a mail of mail_outbox (a log, KEEP in every scope), so it is a log too. data_reset_plan() is an accumulating function: patched in place and idempotently, never redefined from an old base.
