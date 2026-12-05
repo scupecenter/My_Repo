@@ -66,9 +66,9 @@ export const HistoryPanel = HistoryDialog;
 export type DocumentsTarget = { kind: 'record'; record: RegisterRecord } | { kind: 'site'; siteId: string; stages: ComponentProps<typeof SiteDocuments>['stages'] };
 
 /** The one Documents panel: the target's own slots with the same upload, versions, withdraw, download and audit everywhere. */
-export function DocumentsPanel({ target }: { target: DocumentsTarget }) {
+export function DocumentsPanel({ target, highlightId }: { target: DocumentsTarget; highlightId?: string | null }) {
   if (target.kind === 'record') return <RecordDocuments record={target.record} />;
-  return <SiteDocuments siteId={target.siteId} stages={target.stages} />;
+  return <SiteDocuments siteId={target.siteId} stages={target.stages} highlightId={highlightId} />;
 }
 
 export type LinkedRecordsTarget = { kind: 'site'; siteId: string };
