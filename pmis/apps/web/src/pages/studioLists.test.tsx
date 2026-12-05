@@ -96,4 +96,21 @@ describe('Workflow Studio lists', () => {
     await u.click(screen.getByTestId('studio-show-lists'));
     expect(await screen.findByTestId('studio-unsaved-count')).toHaveTextContent('1 change waiting');
   }, 60_000);
+
+  it('C3-07 bulk edit: selecting two tasks and applying one patch writes both with one reason', async () => {
+    const u = userEvent.setup();
+    await open();
+    await screen.findByTestId('studio-lists');
+    expect(screen.queryByTestId('studio-bulk')).toBeNull();
+    await u.click(screen.getByTestId('studio-select-A1'));
+    await u.click(screen.getByTestId('studio-select-B2'));
+    expect(screen.getByTestId('studio-bulk-count')).toHaveTextContent('2 selected');
+    await u.selectOptions(screen.getByTestId('studio-bulk-field'), 'counts_toward_milestone');
+    await u.selectOptions(screen.getByTestId('studio-bulk-value'), 'false');
+    await u.click(screen.getByTestId('studio-bulk-apply'));
+    await reasonAndSave(u);
+    await waitFor(() => expect(screen.queryByTestId('studio-bulk')).toBeNull());
+    expect(screen.getByTestId('studio-trow-A1')).toBeInTheDocument();
+    expect(screen.getByTestId('studio-trow-B2')).toBeInTheDocument();
+  }, 60_000);
 });
