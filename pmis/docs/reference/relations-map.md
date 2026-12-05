@@ -293,6 +293,11 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 
 **Route planner (0863, N-081).** No table. `ui.features` section `map` gains the optional text `route_link_url`. The route itself is browser only and is never stored.
 **Record-event webhooks (0860).** `register_records` (trigger `z_outbound_record`) to `outbound_deliveries` through `outbound_destinations` (`events`, new `registers` text[] of `register_definitions.register_key`, empty means all). Payload holds ids, the register key, the time and a link path only. Signing, retry and log are the existing D8 ones.
+
+**Inbox triage (0945, UX-2).** No new table and no new link: the section `triage` {keys, later, group} of the setting `ui.features` sets the Inbox keys, the Later preset and the default grouping; Done calls `POST /notifications/{id}/read` and Later `POST /notifications/{id}/snooze`, both unchanged.
+
+**My Work bulk actions (UX-2).** No new table or link: ticked tasks call `POST /tasks/{id}/{claim|release|start|submit}`, `PATCH /tasks/{id}` and `POST /tasks/reassign` one by one; the confirmation limit is `ui.features` triage.bulk_confirm.
+**Inbox pattern (Settings > Screens > Inbox pattern, migration 1048).** `InboxShell` lays out the list and the preview of `Inbox` (notifications), `Approvals`, `MyWork` (`tasks`) and the email and phone change requests in `Users` (`requests`); `ui.features.inbox_pattern` {`preview`, `auto_select`, `tasks`, `requests`}. Row actions (Done, Later, snooze, bulk bar) are the triage ones of #909; approval actions and rights are unchanged. The task drawer of My Work and the decision dialogs of the requests are the existing ones.
 **Warehouse materials flow (FINAL-H4).** Contract 0.15.1414, no migration. `GET /warehouse/materials-flow` joins posted `wh_movements` (receipt, issue, return) per item with the Contract Quantities lines (`warehouse_item_id`) and, when installed, the Site Material Reconciliation register (`installed_qty`). Flow tab of the Warehouse screen. Read only.
 
 
