@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { startApp, superDb } from './helpers';
 import { type Actor, makeSite, plainAdmin, type Site } from './wf-helpers';
 
-/** Migration 4151 (records review 2026-12-05; G-B20, G-B21): entry-time link checks for incidents / lessons_learned /
+/** Migration 4159 (records review 2026-12-05; G-B20, G-B21): entry-time link checks for incidents / lessons_learned /
  * contract_boq / warranty_dlp (settings row links.entry_checks, default on) and custom_validate triggers for 12 more registers. */
 let app: NestExpressApplication;
 let db: PgClient;
@@ -28,7 +28,7 @@ afterAll(async () => {
   await app.close();
 });
 
-describe('trigger coverage (4151)', () => {
+describe('trigger coverage (4159)', () => {
   it('creates custom_validate triggers for the 12 registers that lacked one (G-B21)', async () => {
     const t = await db.query(
       `SELECT tgname FROM pg_trigger WHERE tgrelid = 'register_records'::regclass AND tgname LIKE 'custom_validate_%'`,

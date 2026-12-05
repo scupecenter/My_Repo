@@ -6,13 +6,13 @@
 -- warranty_dlp.as_built_record_id/snag_record_id, using each field's declared register_links row (target, state, record type, same_site).
 -- Settings row links.entry_checks switches each register's check (default on).
 -- G-B21: the generic custom-field check (custom_validate) now fires for the 12 enabled registers that had no custom_validate trigger.
--- Mirror: apps/api/prisma/migrations/4151_trigger_coverage/migration.sql (byte-identical).
+-- Mirror: apps/api/prisma/migrations/4159_trigger_coverage/migration.sql (byte-identical).
 SELECT set_config('app.region_ids', '*', true);
 
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('links.entry_checks',
         '{"incidents": true, "lessons_learned": true, "contract_boq": true, "warranty_dlp": true}'::jsonb,
-        'Entry-time link checks per register (G-B20, migration 4151): false switches the check off for that register.',
+        'Entry-time link checks per register (G-B20, migration 4159): false switches the check off for that register.',
         now())
 ON CONFLICT (key) DO NOTHING;
 
