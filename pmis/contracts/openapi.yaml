@@ -50,6 +50,7 @@ info:
     - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
     - 0.15.1477 (2026-12-01): consistency alert for register links (migration 1477, mirror `db/sql/1477_link_conflict_alert.sql`). Additive, notifications only. New alert rule kind `link_conflict` {register_key?, field_code?, min_rows 1..100000}: once a week, for every declared register link with at least `min_rows` approved current rows whose linked record in the target register is still open (neither approved nor voided), a notification to the audience of the rule; `AlertRuleInput.kind` and `AlertRule.kind` gain `link_conflict`, `GET /settings/alert-rules` lists the kind and a template. No record is changed. No grant, role or permission change.
 
+    - 0.15.1903 (2026-12-01): item 7, private notes on a record (migration 1903, mirror `db/sql/1903_private_notes.sql`, table `private_notes`). Additive. `GET /me/private-notes/{entity_type}/{entity_id}` (`getPrivateNote`) and `PUT /me/private-notes/{entity_type}/{entity_id}` (`putPrivateNote`, body `{body}` up to 4000 characters) read and write the caller's own note on a task (`task`) or a register record (`register_record`). Nobody else can read it, no role included; a record that does not exist answers 404; an empty text keeps the row (hide, never delete). No grant, role, visibility or audit change; data reset keeps the table.
     - 0.15.1541 (2026-12-01): suppliers per warehouse item (WH-10; migration 1541, mirror `db/sql/1541_wh_item_suppliers.sql`). Additive. `GET /warehouse/items/{item_id}/suppliers` (preferred first) and `PUT /warehouse/items/{item_id}/suppliers/{party_id}` (`state` listed, preferred or removed; System Admin or a delegate of warehouse.items.edit for all regions, a reason, audited; at most one preferred per item). New schema `WarehouseItemSupplier`. New admin function `admin_save_item_supplier` (same door and role as the reorder limit).
 
     - 0.15.1494 (2026-12-01): compare two sites side by side (migration 1494, mirror `db/sql/1494_site_compare.sql`; spec `docs/plans/2026-11-28-spec-compare-sites.md`). Additive, read only, no table. `GET /reports/site-compare?a=&b=` (needs `view` on `sites`, caller's regions; a site outside them answers 404 for the pair, the same site twice is 422). Per site the identity, the task counts that apply, approved, open and overdue with the worst delay in calendar days, and the stages of `getSiteStageTimes` merged by code with the days of each side and the difference (b minus a). No grant, role or permission change.
@@ -643,6 +644,47 @@ tags:
     description: "Saved views of the list screens, shared with roles, groups, users or everyone (Q117), and the caller's server-side drafts (Q115)."
 
 paths:
+  /me/private-notes/{entity_type}/{entity_id}:
+    parameters:
+    - {name: entity_type, in: path, required: true, schema: {type: string, enum: [task, register_record]}}
+    - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [me]
+      operationId: getPrivateNote
+      summary: My private note on a task or a record (0.15.1903)
+      description: 0.15.1903 (migration 1903). Always the caller's own note; an empty body and a null `updated_at` when there is none. Nobody else can read it.
+      responses:
+        '200':
+          description: The note.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PrivateNote'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [me]
+      operationId: putPrivateNote
+      summary: Save my private note on a task or a record (0.15.1903)
+      description: 0.15.1903 (migration 1903). Replaces the caller's note; an empty text clears it (the row stays). The record must exist (404 otherwise); more than 4000 characters is 422.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              additionalProperties: false
+              properties:
+                body: {type: string, maxLength: 4000}
+      responses:
+        '200':
+          description: The saved note.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PrivateNote'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /me/notification-prefs:
     get:
       tags: [notifications]
@@ -26117,6 +26159,15 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    PrivateNote:
+      type: object
+      required: [entity_type, entity_id, body, updated_at]
+      additionalProperties: false
+      properties:
+        entity_type: {type: string, enum: [task, register_record]}
+        entity_id: {type: string, format: uuid}
+        body: {type: string, maxLength: 4000}
+        updated_at: {type: [string, 'null'], format: date-time}
     ApiTokenSetting:
       type: object
       description: '0.15.731. The API token setting (`security.api_tokens`, migration 0890).'

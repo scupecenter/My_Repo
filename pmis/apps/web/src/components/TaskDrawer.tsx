@@ -11,6 +11,7 @@ import { useAddComment, useComments, useDatePatch, useHistory, useTaskOp, type T
 import type { TaskDetail, TaskRegisterField } from '@/api/types';
 import { DocSlots } from './DocSlots';
 import { DraftBar, useDraft } from './DraftBar';
+import { RelDue } from './RelDue';
 import { DrawerFrame, DrawerTabs, panelProps, useReportDirty, type DrawerNav } from './DrawerFrame';
 import { EditingNotice } from './EditingNotice';
 import { useCommentReaction, useCommentResolved } from '@/api/x';
@@ -162,7 +163,7 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
             : <div className="font-semibold">{task.sla?.min_wd ?? '–'}–{task.sla?.max_wd ?? '–'} {t('approvals.wd')} <span className={`chip ${task.sla?.colour === 'red' ? 'bg-lateBg text-lateInk' : 'bg-doneBg text-doneInk'}`}>{task.sla?.elapsed_wd ?? 0}</span>
               {task.sla?.pending_confirmation && <span className="chip ms-1 bg-waitBg text-waitInk" data-testid="drawer-sla-pending">{t('sla.pending_confirmation')}</span>}
               <span className="ms-1"><SlaOverrun task={task} testid="drawer-overrun" /></span></div>}</div>
-          {task.sla?.due_date && <div><span className="text-mute">{t('sla.due_date')}</span><div className="mono font-semibold" data-testid="drawer-due-date">{task.sla.due_date}
+          {task.sla?.due_date && <div><span className="text-mute">{t('sla.due_date')}</span><div className="mono font-semibold" data-testid="drawer-due-date">{task.sla.due_date}</div><div className="mt-1"><RelDue date={task.sla.due_date} done={task.state === 'approved'} testid="drawer-reldue" />
             {task.sla.due_date_tentative && <span className="chip ms-1 bg-waitBg text-waitInk" data-testid="drawer-due-tentative" title={t('sla.tentative_title', { dates: (task.sla.tentative_holidays ?? []).join(', ') })}>{t('sla.tentative_date')}</span>}</div></div>}
           {task.task_code === 'B6' && (
             /* 0.12.0 (Q13): the Layout Submitted Date, its own field (never taken from another date) */
@@ -215,7 +216,7 @@ export function TaskDrawer({ taskId, onClose, registerFields = [], nav, intent }
   const { t } = useTranslation();
   const q = useTask(taskId);
   return (
-    <DrawerFrame name="task" testid="task-drawer" link={q.data ? `/sites/${q.data.site_id}?task=${q.data.id}` : undefined} open={!!taskId} onClose={onClose} nav={nav && { ...nav, current: taskId }}>
+    <DrawerFrame name="task" testid="task-drawer" note={q.data ? { type: "task", id: q.data.id } : undefined} link={q.data ? `/sites/${q.data.site_id}?task=${q.data.id}` : undefined} open={!!taskId} onClose={onClose} nav={nav && { ...nav, current: taskId }}>
       {q.data ? <Body key={`${q.data.id}:${intent ?? ''}`} task={q.data} regFields={registerFields} intent={intent} /> : <div className="p-4"><Dialog.Title className="font-bold">{t('common.loading')}</Dialog.Title></div>}
     </DrawerFrame>
   );
