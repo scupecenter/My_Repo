@@ -137,7 +137,7 @@ export function AutomationCentre() {
           { id: 'actor', label: t('automation.col_actor'), w: 120, cell: () => <>{t('automation.system')}</>, text: () => t('automation.system') },
         ] as StdCol<NonNullable<ReturnType<typeof useAlertRuleRuns>['data']>['runs'][number]>[])} rows={runs.data?.runs ?? []} rowId={(r) => String(r.id)} loading={runs.isPending} rowTestId={(r) => `au-run-${r.id}`}
           empty={t('automation.no_runs')} exportName="automation-runs" noun="records" />
-        <Link className="text-xs underline" to="/admin/logs/audit" data-testid="au-audit-link">{t('automation.audit_link')}</Link>
+        <Link className="text-xs underline" to="/audit" data-testid="au-audit-link">{t('automation.audit_link')}</Link>
       </div>
 
       {pick && (
