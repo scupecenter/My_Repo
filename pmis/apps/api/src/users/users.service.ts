@@ -398,8 +398,10 @@ export class UsersService {
     const rows = await this.db.tx.$queryRaw<{ s: string; e: Date | null }[]>`
       SELECT r_state AS s, r_expires AS e FROM idm_reset_two_factor(${user.id}::uuid, ${body.reason}::text, ${fresh.hash}::text)`;
     await this.db.tx.$executeRaw`SET CONSTRAINTS ALL IMMEDIATE`;
+    // 0911 (S-9): the reset signs the user out everywhere, so a session a thief still holds dies with it (the password change does the same).
+    const ended = await this.sessions.revokeAll(user.id, auth.user.id, 'two_factor_reset');
     this.states.invalidate(user.id);
-    await this.syslog.write('info', 'two_factor_reset_by_admin', { target_user: user.id }, auth.user.id);
+    await this.syslog.write('info', 'two_factor_reset_by_admin', { target_user: user.id, sessions_ended: ended }, auth.user.id);
     return changeOf(rows[0]!, fresh.code);
   }
 
