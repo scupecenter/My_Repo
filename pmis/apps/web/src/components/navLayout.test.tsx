@@ -27,7 +27,9 @@ describe('the layout model (lib/navLayout)', () => {
     expect(d.headings.map((h) => h.id)).toEqual(['home', 'work', 'site_register', 'registers', 'data', 'library', 'admin', 'logs']);
     expect(d.headings[0]!.children).toEqual(['dashboard']); // Dashboard is the first main entry on its own (owner, 2026-11-25)
     expect(d.headings[2]).toMatchObject({ name_en: 'Site Master', name_ar: 'سجل المواقع', children: ['sites'] });
-    expect(d.headings[1]!.children).toEqual(['my_work', 'daily_plan', 'inbox', 'approvals', 'workload', 'status_updates', 'messages', 'capacity', 'absence', 'field']);
+
+    expect(d.headings[1]!.children).toEqual(['my_work', 'daily_plan', 'inbox', 'approvals', 'workload', 'status_updates', 'messages', 'capacity', 'absence', 'timesheet', 'field']);
+
     expect(resolveLayout(null)).toEqual(d);
   });
 
@@ -36,9 +38,9 @@ describe('the layout model (lib/navLayout)', () => {
     const list = /unnest\(\s*ARRAY\[([^\]]+)\]/.exec(read('0081_nav_layout'))![1]!.match(/'([^']+)'/g)!.map((s) => s.slice(1, -1));
     // Later releases add their screens in their own migration (0082: the System Log), one INSERT ... VALUES row per key: (key, default group, ord, added_in).
     // 0149: My Work > Daily Plan; 0151 (W5): Library > Forms and Archive (two rows of one INSERT)
-    const added = ['0082_nav_system_log', '0149_daily_plan', '0151_library', '0183_incidents_register', '0184_lessons_learned_register', '0185_invoices_register', '0326_deliverables_register', '0597_tools_equipment_register', '5064_site_daily_reports_register', '1130_contract_boq_register', '1137_warranty_dlp_register', '0400_data_hub', '0406_finance_hub', '0411_field_pwa', '0592_custom_registers', '0666_capacity_plan'].flatMap((m) => [...read(m).matchAll(/INSERT INTO nav_item_catalogue[^;]*?VALUES([^;]*);/g)]
+    const added = ['0082_nav_system_log', '0149_daily_plan', '0151_library', '0183_incidents_register', '0184_lessons_learned_register', '0185_invoices_register', '0326_deliverables_register', '0597_tools_equipment_register', '1130_contract_boq_register', '1137_warranty_dlp_register', '5064_site_daily_reports_register', '0400_data_hub', '0406_finance_hub', '0411_field_pwa', '0592_custom_registers', '0666_capacity_plan', '1452_time_tracking'].flatMap((m) => [...read(m).matchAll(/INSERT INTO nav_item_catalogue[^;]*?VALUES([^;]*);/g)]
       .flatMap((x) => [...x[1]!.matchAll(/\('([^']+)',\s*'([^']+)'/g)].map((y) => ({ key: y[1]!, group: y[2]! }))));
-    expect(added).toEqual([{ key: 'logs.system', group: 'logs' }, { key: 'daily_plan', group: 'work' }, { key: 'library.forms', group: 'library' }, { key: 'library.archive', group: 'library' }, { key: 'incidents', group: 'registers' }, { key: 'lessons_learned', group: 'registers' }, { key: 'invoices', group: 'registers' }, { key: 'deliverables', group: 'registers' }, { key: 'tools_equipment', group: 'registers' }, { key: 'site_daily_reports', group: 'registers' }, { key: 'contract_boq', group: 'registers' }, { key: 'warranty_dlp', group: 'registers' }, { key: 'data_hub', group: 'data' }, { key: 'master_import', group: 'data' }, { key: 'column_mapping', group: 'data' }, { key: 'data_reset', group: 'data' }, { key: 'recycle_bin', group: 'data' }, { key: 'finance_hub', group: 'registers' }, { key: 'field', group: 'work' }, { key: 'registers.custom', group: 'registers' }, { key: 'capacity', group: 'work' }]);    // contractor_reports stays in the catalogue (hidden, never deleted): its screen is a tab of the Companies page
+    expect(added).toEqual([{ key: 'logs.system', group: 'logs' }, { key: 'daily_plan', group: 'work' }, { key: 'library.forms', group: 'library' }, { key: 'library.archive', group: 'library' }, { key: 'incidents', group: 'registers' }, { key: 'lessons_learned', group: 'registers' }, { key: 'invoices', group: 'registers' }, { key: 'deliverables', group: 'registers' }, { key: 'tools_equipment', group: 'registers' }, { key: 'contract_boq', group: 'registers' }, { key: 'warranty_dlp', group: 'registers' }, { key: 'site_daily_reports', group: 'registers' }, { key: 'data_hub', group: 'data' }, { key: 'master_import', group: 'data' }, { key: 'column_mapping', group: 'data' }, { key: 'data_reset', group: 'data' }, { key: 'recycle_bin', group: 'data' }, { key: 'finance_hub', group: 'registers' }, { key: 'field', group: 'work' }, { key: 'registers.custom', group: 'registers' }, { key: 'capacity', group: 'work' }, { key: 'timesheet', group: 'work' }]);    // contractor_reports stays in the catalogue (hidden, never deleted): its screen is a tab of the Companies page
     // contractor_reports stays in the catalogue (hidden, never deleted): its screen is a tab of the Companies page
     expect([...list, ...added.map((a) => a.key)].filter((k) => k !== 'contractor_reports').sort()).toEqual(NAV_SIDE.map((n) => n.key).sort());
     for (const a of added) expect(NAV_SIDE.find((n) => n.key === a.key)?.group).toBe(a.group);
@@ -208,13 +210,13 @@ describe('the side menu with a shared layout', () => {
     expect(screen.getByTestId('nav-editor')).toBeInTheDocument();
     expect(editItems('work').slice(0, 4)).toEqual(['my_work', 'daily_plan', 'inbox', 'approvals']);
     key('i:approvals', ' ');
-    expect(live()).toMatch(/Approvals picked up: position 4 of 10 in Work/);
+    expect(live()).toMatch(/Approvals picked up: position 4 of 11 in Work/);
     key('i:approvals', 'ArrowUp');
     key('i:approvals', 'ArrowUp');
     key('i:approvals', 'ArrowUp');
-    expect(live()).toMatch(/Approvals: position 1 of 10 in Work/);
+    expect(live()).toMatch(/Approvals: position 1 of 11 in Work/);
     key('i:approvals', ' ');
-    expect(live()).toMatch(/Approvals dropped at position 1 of 10 in Work/);
+    expect(live()).toMatch(/Approvals dropped at position 1 of 11 in Work/);
     expect(editItems('work').slice(0, 4)).toEqual(['approvals', 'my_work', 'daily_plan', 'inbox']);
     expect(screen.getByTestId('nav-edit-handle-i:approvals')).toHaveFocus();
     // Escape puts a move back
