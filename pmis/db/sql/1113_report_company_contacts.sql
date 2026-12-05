@@ -16,6 +16,26 @@ INSERT INTO settings (key, value, description, updated_at)
 VALUES ('reports.company_contacts', '{"version": 0, "enabled": false, "reports": ["company_score"]}'::jsonb,
         'Reports to company contacts: the switch (off by default) and the reports that may be sent (see migration 1113).', now())
 ON CONFLICT (key) DO NOTHING;
+-- Reconcile with 0854 (the first writer of this key, shape {"enabled": ...}): when 0854 ran first the row above was skipped, so complete its shape here. The 1113 shape wins
+-- (version, enabled, reports); an existing enabled/version is kept, the missing keys are added. Safe to run twice.
+UPDATE settings SET value = '{"version": 0, "reports": ["company_score"]}'::jsonb || value
+ WHERE key = 'reports.company_contacts' AND NOT (value ? 'version' AND value ? 'reports');
+
+-- and the 0854 switch (admin_set_reports_company_contacts) must not wipe the other keys when it saves {"enabled": ...}: it merges the switch into the stored object
+-- (patched in place; skipped when 0854 is not there or the patch is already applied).
+DO $$
+DECLARE def text;
+BEGIN
+  IF to_regprocedure('public.admin_set_reports_company_contacts(boolean,text,integer)') IS NOT NULL THEN
+    def := pg_get_functiondef('public.admin_set_reports_company_contacts(boolean,text,integer)'::regprocedure);
+    IF position('SET value = coalesce(value, ''{}''::jsonb) ||' IN def) = 0 THEN
+      IF position('SET value = jsonb_build_object(''enabled'', p_enabled),' IN def) = 0 THEN RAISE EXCEPTION 'admin_set_reports_company_contacts: anchor not found'; END IF;
+      def := replace(def, 'SET value = jsonb_build_object(''enabled'', p_enabled),', 'SET value = coalesce(value, ''{}''::jsonb) || jsonb_build_object(''enabled'', p_enabled),');
+      EXECUTE def;
+    END IF;
+  END IF;
+END $$;
+
 
 CREATE OR REPLACE FUNCTION report_contact_catalogue() RETURNS jsonb
 LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, public AS $$ SELECT '["company_score"]'::jsonb $$;
