@@ -145,6 +145,8 @@ import { WeatherController } from './weather/weather.controller';
 import { WeatherService } from './weather/weather.service';
 import { WarrantyDefaultMonthsController } from './dashboard/warranty-default-months.controller';
 import { WarrantyDefaultMonthsService } from './dashboard/warranty-default-months.service';
+import { HandoverCloseController } from './warehouse/handover-close.controller';
+import { HandoverCloseService } from './warehouse/handover-close.service';
 import { GoalsController } from './dashboard/goals.controller';
 import { GoalsService } from './dashboard/goals.service';
 import { DashboardActivityService } from './dashboard/dashboard-activity.service';
@@ -391,6 +393,7 @@ GuestAccessController,
       SystemValuesController, // 0.15.2785 (own line)
       WeatherController, // 0.15.2770 (own line)
       SchedulesController, // 0.15.2772 (own line)
+      HandoverCloseController, // 0.15.3640 (own line)
       PasskeySettingController, PasskeyController, // S4
       SecurityPagesController, // 0.15.893 (own line: N-050 security settings role access)
       TemplateNoticeSettingsController,
@@ -460,6 +463,7 @@ GuestAccessService,
       WeatherService, // 0.15.2770 (own line)
       SchedulesService, // 0.15.2772 (own line)
       FileLimitsService, // 0.15.2771 (own line)
+      HandoverCloseService, // 0.15.3640 (own line)
       PasskeyService, // S4
       DuplicateRowsSettingsService,
       TemplateNoticeSettingsService,
