@@ -7,14 +7,14 @@ Every document folder of the project and what it holds. Start with the first thr
 | [`../../README.md`](../../README.md) | What the product is, features, how to run it. |
 | [`../../ARCHITECTURE.md`](../../ARCHITECTURE.md) | The system map: components, layers, data model, diagrams, counts. |
 | [`../HANDOVER.md`](../HANDOVER.md) | Current state and the reading order for implementers. |
-| [`../CLAUDE.md`](../CLAUDE.md) | The binding project rules and owner decisions. |
 | [`../CHANGELOG.md`](../CHANGELOG.md) | Every change, newest first (Arabic). The record of what exists. |
+| [`STATUS.md`](STATUS.md) | One row per tracked item: status (Done, In progress, Missing) and the pull requests carrying it. |
 
 ## Folders
 
 | Folder | Holds | Audience |
 |---|---|---|
-| [`adr/`](adr/) | Architecture decision records, 0001 to 0018. A rule in `CLAUDE.md` changes only through an ADR. | Developers, owner |
+| [`adr/`](adr/) | Architecture decision records, 0001 to 0018. A project rule changes only through an ADR. | Developers, owner |
 | [`spec/`](spec/) | Business rules, task catalogue, user stories, owner answers, technical decisions. | Developers, analysts |
 | [`specs/`](specs/) and [`plans/specs/`](plans/specs/) | Focused specs of single features. | Developers |
 | [`plans/`](plans/) | Plans and designs by date, with the owner decisions behind each. | Developers, owner |
@@ -23,7 +23,7 @@ Every document folder of the project and what it holds. Start with the first thr
 | [`customer/`](customer/README.md) | Guides for the customer (Arabic and English): overview, architecture, admin guide, training. | Customer staff, IT |
 | [`test-plans/`](test-plans/) | Test plan and user acceptance plan. | Testers |
 | [`walkthrough/`](walkthrough/) | Screenshots that prove features on the real stack. | Reviewers |
-| [`archive/`](archive/) | Finished material kept for the record, not maintained: the database gaps note of 2026-10-26 (`db-gaps.md`) and the document drafts workbook (`document-drafts-stages-4-10.xlsx`). | Developers, reviewers |
+| [`archive/`](archive/) | Finished material kept for the record, not maintained: the database gaps note of 2026-10-26 (`db-gaps.md`) and the document drafts workbook (`document-drafts-stages-4-10.xlsx`), and the status lines of open pull requests not yet in main (`status-lines-from-open-prs-2026-12-04.md`). | Developers, reviewers |
 
 ## Where a new document goes
 
@@ -49,3 +49,7 @@ Outside this folder:
 ## Keeping the docs current
 
 Every pull request updates the documents it touches (see ADR 0018). After each batch of merges the maintainer checks that these stay true: the counts in `ARCHITECTURE.md` section 8, the status lines of `HANDOVER.md`, the feature list in the root `README.md`, and the ADR list above.
+
+## Status lines in plans, specs and ADRs
+
+Many files under `plans/`, `specs/`, `spec/`, `adr/` and `reference/` start with a line that begins "Status (checked against main 2026-12-04)". It says whether the code named in the file exists on `main` (with file paths or PR numbers), or that the file is a record with no code to check. It is a snapshot of that date, not a guarantee: the code and the tests are the current truth. When you finish work a file describes, update its status line in the same pull request.
