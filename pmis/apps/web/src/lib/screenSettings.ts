@@ -28,7 +28,11 @@ export const SCREEN_SETTINGS = {
   data_hub: { tab: 'screens', section: 'data-hub' },
   field_forms: { tab: 'screens', section: 'field-forms' },
   field_pwa: { tab: 'screens', section: 'field-mode' },
+
   capacity: { tab: 'screens', section: 'capacity' },
+
+  time_tracking: { tab: 'screens', section: 'time-tracking' },
+
   site_map: { tab: 'screens', section: 'map' },
   finance_hub: { tab: 'screens', section: 'finance-hub' },
   audit_log: { tab: 'security', section: 'retention' },
