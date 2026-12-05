@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -26,6 +26,12 @@ async function open({ lift = false } = {}) {
   await screen.findByTestId('studio-ms-MS1');
 }
 const expand = (u: U, ms: string) => u.click(screen.getByTestId(`studio-ms-toggle-${ms}`));
+
+/** Pick an option from a ChooserSelect: open it, then click the option. */
+const pickChooser = async (u: ReturnType<typeof userEvent.setup>, testid: string, id: string) => {
+  await u.click(screen.getByTestId(testid));
+  await u.click(await screen.findByTestId(`${testid}-opt-${id}`));
+};
 
 describe('Workflow Studio', () => {
   beforeEach(() => resetWorkflowEditorMock());
@@ -96,6 +102,33 @@ describe('Workflow Studio', () => {
     expect(screen.getByTestId('studio-task-A1')).toHaveTextContent('Site acceptance report');
   }, 60_000);
 
+  it('keeps the reason tooltip on the locked milestone chooser of a published version, and drops it in a draft', async () => {
+    await signIn('pm');
+    await api.post('/__mock/step-up');
+    await api.post('/workflow/versions', { body: { parent_version: 1, reason: REASON } });
+    const f = await api.get<{ version: number }>('/settings/structural-freeze');
+    await api.put('/settings/structural-freeze', { version: f.version, body: { starts_on: '2026-12-01', ends_on: '2026-12-31', reason: REASON } });
+    page();
+    await screen.findByTestId('studio-tree');
+    await screen.findByTestId('studio-ms-MS1');
+    const u = userEvent.setup();
+    await u.click(await screen.findByTestId('studio-ms-toggle-MS1'));
+    await u.click(screen.getByTestId('studio-task-A1'));
+    const locked = await screen.findByTestId('studio-stage');
+    expect(locked).toBeDisabled();
+    expect(locked).toHaveAttribute('title', expect.stringMatching(/locked until/));
+    cleanup();
+    const f2 = await api.get<{ version: number }>('/settings/structural-freeze');
+    await api.post('/settings/structural-freeze/lift', { version: f2.version, body: { reason: REASON, confirm_text: 'structural-freeze' } });
+    page();
+    await screen.findByTestId('studio-ms-MS1');
+    await expand(u, 'MS1');
+    await u.click(screen.getByTestId('studio-task-A1'));
+    const editable = await screen.findByTestId('studio-stage');
+    expect(editable).toBeEnabled();
+    expect(editable).toHaveAttribute('title', 'Milestone');
+  }, 60_000);
+
   it('opens the add menu: the Site Master column is on (it is not part of the draft); task, milestone and gate are off while the structure is locked', async () => {
     const u = userEvent.setup();
     await open();
@@ -112,9 +145,9 @@ describe('Workflow Studio', () => {
     await expand(u, 'MS1');
     await u.click(await waitForEnabled('studio-add-task-MS1'));
     expect(await screen.findByTestId('studio-add-task')).toBeInTheDocument();
-    expect(screen.getByTestId('studio-add-stage')).toHaveValue('MS1');
-    await u.selectOptions(screen.getByTestId('studio-add-after'), 'A1');
-    await u.selectOptions(screen.getByTestId('studio-add-before'), 'A2');
+    expect((screen.getByTestId('studio-add-stage') as HTMLInputElement).value).toContain('MS1');
+    await pickChooser(u, 'studio-add-after', 'A1');
+    await pickChooser(u, 'studio-add-before', 'A2');
     await u.click(screen.getByTestId('studio-add-rewire'));
     expect(await screen.findByTestId('studio-add-rewire-A2')).toHaveTextContent('A1 → ? → A2');
     await u.type(screen.getByTestId('studio-add-code'), 'NEW1');
@@ -190,8 +223,8 @@ describe('Workflow Studio', () => {
     await open({ lift: true });
     await u.click(screen.getByTestId('studio-gate-G1'));
     expect(await screen.findByTestId('studio-gate-move-save')).toBeDisabled();
-    await u.selectOptions(screen.getByTestId('studio-gate-from'), 'MS2');
-    await u.selectOptions(screen.getByTestId('studio-gate-to'), 'MS1');
+    await pickChooser(u, 'studio-gate-from', 'MS2');
+    await pickChooser(u, 'studio-gate-to', 'MS1');
     await u.click(await waitForEnabled('studio-gate-move-save'));
     await reasonAndSave(u);
     await waitFor(async () => {

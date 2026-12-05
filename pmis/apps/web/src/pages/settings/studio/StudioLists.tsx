@@ -7,6 +7,7 @@ import { useErr } from '../wf/useErr';
 import type { G, M, P } from '../wf/model';
 import type { Ctx } from './studioCtx';
 import { Select } from '@/components/Select';
+import { ChooserSelect } from '@/components/ui';
 
 export type ListKind = 'tasks' | 'milestones' | 'gates';
 type Edit = { name_en?: string; name_ar?: string; sla_min?: number; sla_max?: number; weight?: number };
@@ -171,9 +172,9 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {kind !== 'milestones' && (
-          <label className="text-sm"><span className="sr-only">{t('studio.milestone')}</span>
-            <Select className="input min-h-10 w-auto" data-testid="studio-filter-ms" value={ms} onChange={(e) => setMs(e.target.value)}>
-              <option value="">{t('studioLists.all_ms')}</option>{c.milestones.map((m) => <option key={m.code} value={m.code}>{m.code} {c.nm(m)}</option>)}</Select></label>
+          <span className="text-sm"><span className="sr-only">{t('studio.milestone')}</span>
+            <ChooserSelect testid="studio-filter-ms" label={t('studio.milestone')} value={ms} onChange={setMs} placeholder={t('studioLists.all_ms')} noneLabel={t('studioLists.all_ms')} width="w-auto"
+              options={c.milestones.map((m) => ({ id: m.code, label: `${m.code} ${c.nm(m)}` }))} /></span>
         )}
         <label className="text-sm"><span className="sr-only">{t('studioLists.status')}</span>
           <Select className="input min-h-10 w-auto" data-testid="studio-filter-status" value={status} onChange={(e) => setStatus(e.target.value as typeof status)}>
