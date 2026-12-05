@@ -25,12 +25,12 @@ export function SlaTasksPanel() {
   const [dlg, setDlg] = useState<null | { task: SlaTaskItem; no_sla: boolean }>(null);
   const [why, setWhy] = useState('');
   const d = q.data;
-  if (!d) return <section className="card p-4" data-testid="sla-tasks"><QueryFallback queries={[q]} testid="sla-tasks-loading" /></section>;
+  if (!d) return <section className="card p-4" data-testid="sla-tasks"><QueryFallback queries={[q]} testid="sla-tasks-loading" variant="table" /></section>;
   const rows = d.items.filter((i) => filter === 'all' || (filter === 'draft' ? i.in_draft : i.mode === filter));
   const chip = (m: string) => (m === 'set' ? 'bg-doneBg text-doneInk' : m === 'none' ? 'bg-waitBg text-waitInk' : 'bg-lateBg text-lateInk');
   const cols: StdCol<SlaTaskItem>[] = [
     { id: 'task', label: t('slaTasks.col_task'), w: 280, pinned: true, card: 'title', text: (r) => `${r.task_code} ${r.name_en}`, cell: (r) => <><span className="font-mono">{r.task_code}</span> {r.name_en}</> },
-    { id: 'stage', label: t('slaTasks.col_stage'), w: 100, card: 'line', text: (r) => r.stage_code, cell: (r) => r.stage_code },
+    { id: 'stage', label: t('slaTasks.col_stage'), w: 100, card: 'line', text: (r) => r.stage_code ?? '', cell: (r) => r.stage_code },
     { id: 'where', label: t('slaTasks.col_where'), w: 150, card: 'line', text: (r) => (r.in_draft ? t('slaTasks.draft', { v: r.workflow_version }) : t('slaTasks.live')), cell: (r) => (r.in_draft ? t('slaTasks.draft', { v: r.workflow_version }) : t('slaTasks.live')) },
     { id: 'status', label: t('slaTasks.col_status'), w: 130, card: 'status', text: (r) => t(`slaTasks.s_${r.mode}`), cell: (r) => <span className={`chip ${chip(r.mode)}`} title={r.none_reason ?? undefined}>{t(`slaTasks.s_${r.mode}`)}</span> },
     { id: 'sla', label: t('slaTasks.col_sla'), w: 100, text: (r) => (r.mode === 'set' ? `${r.min_working_days}-${r.max_working_days}` : ''), cell: (r) => <span className="tabular-nums">{r.mode === 'set' ? `${r.min_working_days}-${r.max_working_days}` : ''}</span> },

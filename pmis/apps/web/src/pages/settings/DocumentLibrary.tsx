@@ -222,7 +222,7 @@ export function DocumentLibrary() {
       <>
 {r.code}
       </>) },
-    { id: 'name', label: t('docs.lib.name'), w: 220, card: 'line', text: (r) => (i18n.language === 'ar' && r.name_ar) || r.name_en, cell: (r) => (
+    { id: 'name', label: t('docs.lib.name'), w: 220, card: 'line', text: (r) => (i18n.language === 'ar' && r.name_ar) || r.name_en || '', cell: (r) => (
       <>
 {(i18n.language === 'ar' && r.name_ar) || r.name_en}
       </>) },
