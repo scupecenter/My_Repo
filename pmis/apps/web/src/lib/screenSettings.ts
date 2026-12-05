@@ -27,6 +27,7 @@ export const SCREEN_SETTINGS = {
   library_templates: { tab: 'documents', section: 'types' },
   data_hub: { tab: 'screens', section: 'data-hub' },
   field_pwa: { tab: 'screens', section: 'field-mode' },
+  site_scope: { tab: 'screens', section: 'site-scope' },
 
   capacity: { tab: 'screens', section: 'capacity' },
 
