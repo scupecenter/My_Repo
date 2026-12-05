@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { DashboardOps } from "@/api/dashboard";
 import { Bar, Card, pct } from "./dashboardBits";
+import { DataTable } from '@/components/DataTable';
 
 type Ops = DashboardOps | undefined;
 
@@ -46,33 +47,28 @@ export function OpsPhaseCard({ ops }: { ops: Ops }) {
             </span>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm" data-testid="dash-phase-table">
-              <thead>
-                <tr className="text-xs text-mute">
-                  <th className="py-1 pe-2 text-start font-medium">{t("dash.phase.col_phase")}</th>
-                  <th className="px-2 text-end font-medium" title={t("dash.phase.total_hint")}>{t("dash.phase.col_sites")}</th>
-                  <th className="px-2 text-end font-medium" title={t("dash.phase.onair_hint")}>{t("dash.phase.col_on_air")}</th>
-                  <th className="px-2 text-end font-medium">{t("dash.phase.col_progress")}</th>
-                  <th className="ps-2 text-end font-medium" title={t("dash.phase.target_hint")}>{t("dash.phase.col_target")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {p.phases.map((r, i) => (
-                  <tr key={r.phase ?? "none"} className="border-t border-line" data-testid={`dash-phase-row-${i}`}>
-                    <td className="py-1 pe-2 font-semibold">{label(r.phase)}</td>
-                    <td className="px-2 text-end tnum">{r.sites}</td>
-                    <td className="px-2 text-end tnum">{r.on_air}</td>
-                    <td className="w-40 px-2">
-                      <div className="flex items-center gap-2">
+            <DataTable
+  testid="dash-phase-table"
+  headRowClass="text-xs text-mute"
+  rows={p.phases}
+  rowKey={(r) => r.phase ?? "none"}
+  rowClass="border-t border-line"
+  rowTestId={(r) => `dash-phase-row-${p.phases.indexOf(r)}`}
+  thClass="font-medium"
+  tdClass=""
+  cols={[
+    { id: 'c0', head: t("dash.phase.col_phase"), th: 'py-1 pe-2 text-start', td: 'py-1 pe-2 font-semibold', cell: (r) => label(r.phase) },
+    { id: 'c1', head: t("dash.phase.col_sites"), th: 'px-2 text-end', td: 'px-2 text-end tnum', thAttrs: { 'title': t("dash.phase.total_hint") }, cell: (r) => r.sites },
+    { id: 'c2', head: t("dash.phase.col_on_air"), th: 'px-2 text-end', td: 'px-2 text-end tnum', thAttrs: { 'title': t("dash.phase.onair_hint") }, cell: (r) => r.on_air },
+    { id: 'c3', head: t("dash.phase.col_progress"), th: 'px-2 text-end', td: 'w-40 px-2', cell: (r) => (
+<div className="flex items-center gap-2">
                         <span className="min-w-0 flex-1"><Bar value={r.progress_pct ?? 0} tone="bg-open" /></span>
                         <b className="tnum w-14 text-end">{pct(r.progress_pct)}</b>
                       </div>
-                    </td>
-                    <td className="ps-2 text-end tnum">{r.target_sites}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+) },
+    { id: 'c4', head: t("dash.phase.col_target"), th: 'ps-2 text-end', td: 'ps-2 text-end tnum', thAttrs: { 'title': t("dash.phase.target_hint") }, cell: (r) => r.target_sites },
+  ]}
+/>
           </div>
         </>
       )}
