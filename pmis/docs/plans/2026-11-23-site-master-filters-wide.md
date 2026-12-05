@@ -1,5 +1,7 @@
 # Site Master: unified filter, wide view, direct editing (progress)
 
+Status (checked against main 2026-12-04): built, code found: `ChoiceList` and `list_parent_mismatch` in code, `apps/api/src/site-master/site-master-columns-sql.ts`.
+
 Owner request (2026-11-22/23): Site Master and its sub-menus show everything required, with direct editing and full filtering. PRs merge in this order.
 
 | # | PR | Content | Status |
