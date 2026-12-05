@@ -1,0 +1,51 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { systemValuesGroupSchema, systemValuesPutSchema } from '../src/settings/system-values.schema';
+
+/** SETTINGS-GAP A (migration 2785): the System values door. Pure checks, no database. */
+const root = join(__dirname, '..', '..', '..');
+const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '2785_system_values_timing', 'migration.sql'), 'utf8');
+const mirror = readFileSync(join(root, 'db', 'sql', '2785_system_values_timing.sql'), 'utf8');
+const catalogue = JSON.parse(/SELECT '(\[[\s\S]*?\])'::jsonb/.exec(mig)![1]!) as { group: string; key: string; kind: string; min: number; max: number; default: unknown }[];
+
+describe('system values', () => {
+  it('the migration and its mirror are identical', () => {
+    expect(mig).toBe(mirror);
+  });
+
+  it('the timing catalogue has the four keys with the limits their readers clamp to', () => {
+    const by = Object.fromEntries(catalogue.map((c) => [c.key, c]));
+    expect(Object.keys(by).sort()).toEqual(['dashboard.snapshot_catchup_days', 'drafts.retention_days', 'invitations.expiry_hours', 'mail.retry_minutes']);
+    expect([by['invitations.expiry_hours']!.min, by['invitations.expiry_hours']!.max, by['invitations.expiry_hours']!.default]).toEqual([1, 720, 72]);
+    expect([by['drafts.retention_days']!.min, by['drafts.retention_days']!.max, by['drafts.retention_days']!.default]).toEqual([1, 365, 30]);
+    expect([by['dashboard.snapshot_catchup_days']!.min, by['dashboard.snapshot_catchup_days']!.max, by['dashboard.snapshot_catchup_days']!.default]).toEqual([1, 31, 7]);
+    expect([by['mail.retry_minutes']!.min, by['mail.retry_minutes']!.max, by['mail.retry_minutes']!.default]).toEqual([1, 1440, [1, 5, 15, 60, 240]]);
+  });
+
+  it('the readers clamp to the same limits', () => {
+    const sql = (f: string) => readFileSync(join(root, 'db', 'sql', f), 'utf8');
+    expect(sql('090_user_invitations.sql')).toContain('least(720');
+    expect(sql('064_p10_saved_views.sql')).toContain('BETWEEN 1 AND 365');
+    expect(sql('045_dashboard_owner_answers.sql')).toContain('greatest(1, least(31');
+    expect(sql('054_p9_logs_mail.sql')).toContain('least(greatest(coalesce((steps ->> (m.attempts - 1))::int, 60), 1), 1440)');
+  });
+
+  it('the door is owned by pmis_definer, closed to PUBLIC and open to pmis_app, with no table', () => {
+    expect(mig).toMatch(/OWNER TO pmis_definer/);
+    expect(mig).toMatch(/REVOKE ALL ON FUNCTION %s FROM PUBLIC/);
+    expect(mig).toMatch(/GRANT EXECUTE ON FUNCTION %s TO pmis_app/);
+    expect(mig).not.toMatch(/CREATE TABLE/i);
+    expect(mig).toContain("calc_require_admin('admin.settings', true)");
+  });
+
+  it('the PUT body is strict: a reason and at least one key', () => {
+    expect(systemValuesPutSchema.safeParse({ reason: 'Because', values: { 'drafts.retention_days': 20 } }).success).toBe(true);
+    expect(systemValuesPutSchema.safeParse({ reason: 'Because', values: { 'mail.retry_minutes': [1, 2] } }).success).toBe(true);
+    expect(systemValuesPutSchema.safeParse({ reason: 'Because', values: {} }).success).toBe(false);
+    expect(systemValuesPutSchema.safeParse({ reason: '', values: { a: 1 } }).success).toBe(false);
+    expect(systemValuesPutSchema.safeParse({ reason: 'Because', values: { a: 1 }, extra: 1 }).success).toBe(false);
+    expect(systemValuesGroupSchema.safeParse('timing').success).toBe(true);
+    expect(systemValuesGroupSchema.safeParse('../x').success).toBe(false);
+  });
+});
