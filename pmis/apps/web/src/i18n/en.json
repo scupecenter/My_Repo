@@ -5608,6 +5608,20 @@
     "remove": "Remove item",
     "ticked_by": "Ticked by {{name}} {{at}}"
   },
+  "ttpl": {
+    "title": "Task templates",
+    "save": "Save as template",
+    "name_placeholder": "Template name",
+    "include": "Apply:",
+    "description": "Description",
+    "checklist": "Checklist",
+    "dates": "Dates",
+    "items": "items",
+    "none": "No templates for this task yet.",
+    "apply": "Apply",
+    "hide": "Hide template",
+    "applied": "Template applied ({{n}} checklist items added)."
+  },
   "siteCompare": {
     "title": "Compare with another site",
     "tip": "Pick a second site to see both side by side. You see only sites your regions cover.",

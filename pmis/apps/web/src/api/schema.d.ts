@@ -19983,6 +19983,49 @@ export interface components {
             total: number;
             items: components["schemas"]["TaskChecklistItem"][];
         };
+        TaskTemplate: {
+            /** Format: uuid */
+            id: string;
+            /** @description FT-21 (0.15.4261): the workflow task the template was saved from. */
+            task_code: string;
+            name: string;
+            /** @description FT-21 (0.15.4261): the entry values of the source task. */
+            description: {
+                [key: string]: unknown;
+            };
+            /** @description FT-21 (0.15.4261): the labels of the source task's checklist items, in order. The tick state is not carried. */
+            checklist: string[];
+            /** Format: date */
+            planned_date?: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        TaskTemplateSaveInput: {
+            /** Format: uuid */
+            task_id: string;
+            name: string;
+        };
+        TaskTemplateApplyInput: {
+            /** Format: uuid */
+            task_id: string;
+            include?: {
+                /** @description FT-21 (0.15.4261): carry the entry values over. On when omitted. */
+                description?: boolean;
+                /** @description FT-21 (0.15.4261): carry the checklist labels over. On when omitted. */
+                checklist?: boolean;
+                /** @description FT-21 (0.15.4261): carry the planned date over. On when omitted. */
+                dates?: boolean;
+            };
+        };
+        TaskTemplateApplyResult: {
+            task: components["schemas"]["TaskDetail"];
+            applied: {
+                description: boolean;
+                /** @description FT-21 (0.15.4261): how many labels were added (labels already on the target are skipped). */
+                checklist: number;
+                dates: boolean;
+            };
+        };
         PlanFreeze: {
             /** Format: uuid */
             id: string;
