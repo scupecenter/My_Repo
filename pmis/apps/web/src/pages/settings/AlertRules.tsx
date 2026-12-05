@@ -9,7 +9,7 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { alertRuleTargetHref } from '@/lib/alertRuleTargets';
 import { fmtDateTime } from '@/lib/time';
-import { QueryFallback } from '@/components/States';
+import { QueryFallback, EmptyState } from '@/components/States';
 
 /**
  * Settings, Alerts, Rules (admin only): the generic if/then alert rules (contract 0.15.242, migration 0342; item 13 of the 2026-11-27
@@ -210,7 +210,7 @@ export function AlertRules() {
               </Fragment>
             );
           })}
-          {rules.length === 0 && <tr><td colSpan={7} className="p-2 text-center text-mute" data-testid="ar-empty">{t('alertRules.empty')}</td></tr>}
+          {rules.length === 0 && <tr><td colSpan={7}><EmptyState testid="ar-empty" title={t('alertRules.empty')} /></td></tr>}
         </tbody>
       </table>
       {!v && <button className="btn btn-accent" data-testid="ar-new" onClick={() => setF(EMPTY)}>{t('alertRules.new')}</button>}

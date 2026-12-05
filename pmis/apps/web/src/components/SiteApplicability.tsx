@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { AlertTriangle, History, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -74,7 +75,7 @@ export function SiteApplicability({ siteId }: { siteId: string }) {
         </div>
         <div data-testid="scope-tasks"><StandardTable screen="site-scope-tasks" testid="scope-tasks-table" cols={taskCols} rows={a.tasks.filter((x) => x.source !== 'none' || !x.sla_measured)} rowId={(x) => x.task_id}
           rowTestId={(x) => `scope-task-${x.task_code}`} rowAttrs={(x) => ({ 'data-applies': String(x.applies) })} exportName="site-scope-tasks" noun="tasks" /></div>
-        {naByScenario.length === 0 && active.length === 0 && <p className="mt-2 text-sm text-mute" data-testid="scope-no-scenario-na">{t('scope.none_by_scenario')}</p>}
+        {naByScenario.length === 0 && active.length === 0 && <EmptyState testid="scope-no-scenario-na" title={t('scope.none_by_scenario')} />}
       </section>
 
       {a.exceptions.length > 0 && (
@@ -102,7 +103,7 @@ export function SiteApplicability({ siteId }: { siteId: string }) {
               {g.shifted ? ` · ${t('scope.shifted')}` : ''}{g.cause.length ? ` — ${g.cause.map((c) => c.message).join(' ')}` : ''}
             </li>
           ))}
-          {ev.isSuccess && !ev.data.length && <li className="text-mute" data-testid="gate-history-empty">{t('scope.no_events')}</li>}
+          {ev.isSuccess && !ev.data.length && <li className="list-none" data-testid="gate-history-empty"><EmptyState compact testid="gate-history-empty-state" title={t('scope.no_events')} /></li>}
         </ol>
       </section>
 

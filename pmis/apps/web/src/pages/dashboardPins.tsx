@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { useQuery } from "@tanstack/react-query";
 import { Pin } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -64,7 +65,7 @@ export function PinnedViewsCard() {
       {pins.isLoading ? (
         <p className="text-mute" role="status" data-testid="dash-pins-loading">{t("common.loading")}</p>
       ) : items.length === 0 ? (
-        <p className="text-sm text-mute" data-testid="dash-pins-empty">{t("dash.pins.empty")}</p>
+        <EmptyState compact testid="dash-pins-empty" title={t("dash.pins.empty")} />
       ) : (
         <ul className="space-y-0.5" data-testid="dash-pins-list">
           {items.map((p) => <PinRow key={p.view_id} pin={p} />)}

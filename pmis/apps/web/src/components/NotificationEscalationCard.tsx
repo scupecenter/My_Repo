@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNotificationEscalation, useSetNotificationEscalation, type EscalationStep, type NotificationEscalation } from '@/api/notificationPersonal';
 import { errText, FormDialog } from '@/components/FormDialog';
-import { QueryFallback } from '@/components/States';
+import { QueryFallback, EmptyState } from '@/components/States';
 import { useToast } from '@/components/Toast';
 
 /**
@@ -38,7 +38,7 @@ function Card({ s }: { s: NotificationEscalation }) {
     <section className="card space-y-3 p-4" data-testid="np-escalation">
       <h2 className="font-bold">{t('npp.esc_title')}</h2>
       <p className="text-sm text-mute">{t('npp.esc_note')}</p>
-      {rows.length === 0 && <p className="text-sm text-mute" data-testid="esc-empty">{t('npp.esc_empty')}</p>}
+      {rows.length === 0 && <EmptyState testid="esc-empty" title={t('npp.esc_empty')} />}
       {rows.map((r, i) => (
         <div key={i} className="flex flex-wrap items-end gap-3" data-testid={`esc-row-${i}`}>
           <label className="text-sm">{t('npp.esc_kind')}

@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { SettingsChangeLog } from "./SettingsChangeLog";
 import { MissingArabicHint } from '@/components/MissingArabicHint';
 import { Plus, Trash2 } from "lucide-react";
@@ -142,7 +143,7 @@ export function GoalsSettings() {
               </tr>
             ))}
             {rows.length === 0 && (
-              <tr><td colSpan={8} className="py-3 text-mute" data-testid="goals-empty">{t("goals.none")}</td></tr>
+              <tr><td colSpan={8}><EmptyState testid="goals-empty" title={t("goals.none")} /></td></tr>
             )}
           </tbody>
         </table>

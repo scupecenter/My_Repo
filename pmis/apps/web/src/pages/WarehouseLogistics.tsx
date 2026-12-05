@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
@@ -61,7 +62,7 @@ export function ReorderLimits() {
             ))}
           </tbody>
         </table>
-        {lim.isSuccess && !rows.length && <p className="p-6 text-center text-mute" data-testid="wh-rl-empty">{t('wh.rl_empty')}</p>}
+        {lim.isSuccess && !rows.length && <EmptyState testid="wh-rl-empty" title={t('wh.rl_empty')} />}
         {lim.isError && <p role="alert" className="p-6 text-center text-lateInk">{t('errors.generic')}</p>}
       </div>
       {dlg && (
@@ -125,7 +126,7 @@ export function SupplierReturns() {
             ))}
           </tbody>
         </table>
-        {list.isSuccess && !list.data?.items.length && <p className="p-6 text-center text-mute" data-testid="wh-rma-empty">{t('wh.rma_empty')}</p>}
+        {list.isSuccess && !list.data?.items.length && <EmptyState testid="wh-rma-empty" title={t('wh.rma_empty')} />}
         {list.isError && <p role="alert" className="p-6 text-center text-lateInk">{t('errors.generic')}</p>}
       </div>
       {add && (

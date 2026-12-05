@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useLinkProposalOps, useLinkProposals } from '@/api/settings';
-import { QueryFallback } from '@/components/States';
+import { QueryFallback, EmptyState } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { errText } from '@/components/FormDialog';
 
@@ -23,7 +23,7 @@ export function LinkProposals() {
         <h1 className="text-xl font-semibold">{t('linkProposals.title')}</h1>
         <p className="text-sm text-mute">{t('linkProposals.intro')}</p>
       </header>
-      {q.data.length === 0 ? <p className="text-sm text-mute" data-testid="lp-empty">{t('linkProposals.empty')}</p> : (
+      {q.data.length === 0 ? <EmptyState testid="lp-empty" title={t('linkProposals.empty')} /> : (
         <ul className="space-y-2" data-testid="lp-list">
           {q.data.map((p) => (
             <li key={p.id} className="flex flex-wrap items-center gap-3 rounded border border-line p-3 text-sm" data-testid={`lp-row-${p.id}`}>

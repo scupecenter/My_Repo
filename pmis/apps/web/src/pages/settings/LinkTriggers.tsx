@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLinkTriggers, usePreviewLinkTrigger, useSaveLinkTrigger, type LinkTriggerPreview } from '@/api/settings';
-import { QueryFallback } from '@/components/States';
+import { QueryFallback, EmptyState } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { errText } from '@/components/FormDialog';
 
@@ -35,7 +35,7 @@ export function LinkTriggers() {
         <h2 className="text-lg font-semibold">{t('linkTriggers.title')}</h2>
         <p className="text-sm text-mute">{t('linkTriggers.intro')}</p>
       </header>
-      {q.data.triggers.length === 0 ? <p className="text-sm text-mute" data-testid="lt-empty">{t('linkTriggers.empty')}</p> : (
+      {q.data.triggers.length === 0 ? <EmptyState testid="lt-empty" title={t('linkTriggers.empty')} /> : (
         <ul className="space-y-2" data-testid="lt-list">
           {q.data.triggers.map((x) => (
             <li key={x.id} className="rounded border border-line p-3 text-sm" data-testid={`lt-row-${x.id}`}>

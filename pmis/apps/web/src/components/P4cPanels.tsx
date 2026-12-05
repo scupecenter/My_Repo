@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { CheckCircle2, Clock, Eye } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -207,7 +208,7 @@ export function OrderReceipts({ entityId }: { entityId: string }) {
     <section aria-labelledby="rs-receipts" data-testid="reg-section-receipts" className="space-y-2">
       <h3 id="rs-receipts" className="font-semibold">{t('p4c.receipts_title')}</h3>
       {items.length === 0
-        ? <p className="text-sm text-mute" data-testid="reg-receipts-empty">{t('p4c.receipts_none')}</p>
+        ? <EmptyState testid="reg-receipts-empty" title={t('p4c.receipts_none')} />
         : (
           <ul className="space-y-1 text-sm" data-testid="reg-receipts">
             {items.map((r) => (
@@ -257,7 +258,7 @@ export function RiskIssues({ entityId }: { entityId: string }) {
     <section aria-labelledby="rs-risk-issues" data-testid="reg-section-risk-issues" className="space-y-2">
       <h3 id="rs-risk-issues" className="font-semibold">{t('p4c.risk_issues_title')}</h3>
       {items.length === 0
-        ? <p className="text-sm text-mute" data-testid="reg-risk-issues-empty">{t('p4c.risk_issues_none')}</p>
+        ? <EmptyState testid="reg-risk-issues-empty" title={t('p4c.risk_issues_none')} />
         : (
           <ul className="space-y-1 text-sm" data-testid="reg-risk-issues">
             {items.map((r) => (
@@ -297,7 +298,7 @@ export function HlcLegacyDialog({ open, onClose }: { open: boolean; onClose: () 
                 {i.date_dropped && <span className="chip ms-1 bg-waitBg text-waitInk">{t('p4c.date_dropped')}</span>}
               </li>
             ))}
-            {!shown.items.length && <li className="text-mute">{t('p4c.legacy_none')}</li>}
+            {!shown.items.length && <li className="list-none"><EmptyState compact testid="state-empty-compact" title={t('p4c.legacy_none')} /></li>}
           </ul>
         </div>
       )}

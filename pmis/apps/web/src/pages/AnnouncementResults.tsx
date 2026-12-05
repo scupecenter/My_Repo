@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { Download } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -71,7 +72,7 @@ export function AnnouncementResults() {
                 <td className="p-2 text-mute">{fmtDateTime(r.responded_at, i18n.language)}</td>
               </tr>
             ))}
-            {rows.isSuccess && !items.length && <tr><td colSpan={5} className="p-6 text-center text-mute" data-testid="ann-resp-empty">{t('ann.no_rows')}</td></tr>}
+            {rows.isSuccess && !items.length && <tr><td colSpan={5}><EmptyState testid="ann-resp-empty" title={t('ann.no_rows')} /></td></tr>}
           </tbody>
         </table>
       </div>

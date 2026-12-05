@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { Camera, Check, Download, FileUp, Pencil, Plus, Trash2, Undo2 } from 'lucide-react';
 import { EntityRelatedButton } from './EntityRelated';
 import { useEffect, useRef, useState } from 'react';
@@ -111,7 +112,7 @@ function SnagCard({ snag, siteId, highlight }: { snag: Snag; siteId: string; hig
             )}
           </li>
         ))}
-        {!photos.length && <li className="text-mute">{t('snags.no_photos')}</li>}
+        {!photos.length && <li className="list-none"><EmptyState compact testid="state-empty-compact" title={t('snags.no_photos')} /></li>}
       </ul>
       {can('upload') && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -242,7 +243,7 @@ export function SiteSnags({ siteId, highlightId }: { siteId: string; highlightId
           : (
             <ul className="space-y-2" data-testid="snag-list" {...displayAttrs(tbl.display)}>
               {items.map((s) => <SnagCard key={`${s.id}-${s.version}`} snag={s} siteId={siteId} highlight={s.id === highlightId} />)}
-              {!items.length && <li className="text-mute">{t('snags.none')}</li>}
+              {!items.length && <li className="list-none"><EmptyState compact testid="state-empty-compact" title={t('snags.none')} /></li>}
             </ul>
           )}
     </div>

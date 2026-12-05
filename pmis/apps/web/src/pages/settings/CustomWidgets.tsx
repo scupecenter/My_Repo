@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { nextCustomCode, useCustomWidgets, useSetCustomWidgets, type CustomWidget } from "@/api/customWidgets";
@@ -46,7 +47,7 @@ export function CustomWidgets({ addOpen, onAddClose }: { addOpen: boolean; onAdd
       <legend className="px-1 text-sm font-semibold">{t("customWidgets.title")}</legend>
       <p className="text-xs text-mute">{t("customWidgets.note")}</p>
       {s.items.length === 0 ? (
-        <p className="text-sm text-mute" data-testid="custom-widgets-empty">{t("customWidgets.empty")}</p>
+        <EmptyState compact testid="custom-widgets-empty" title={t("customWidgets.empty")} />
       ) : (
         <ul className="space-y-1 text-sm">
           {s.items.map((w) => (

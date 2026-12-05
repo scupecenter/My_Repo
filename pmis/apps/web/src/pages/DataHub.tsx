@@ -54,7 +54,7 @@ export function DataHubPage() {
   const hubDefs: HubWidgetDef[] = [
     { id: 'batches', enabled: w.batches, render: () => (
             <HubWidget ids={DATA_HUB_IDS} id="batches" icon="waiting" title={t('dhub.w_batches')} badge={s?.batches.count} link={{ to: '/templates', label: t('dhub.open_all') }}>
-              {summary.isLoading ? <LoadingSkeleton /> : summary.isError ? <ErrorState onRetry={() => void summary.refetch()} /> : !s?.batches.items.length ? <p className="text-sm text-mute" data-testid="hub-batches-empty">{t('dhub.batches_none')}</p> : (
+              {summary.isLoading ? <LoadingSkeleton /> : summary.isError ? <ErrorState onRetry={() => void summary.refetch()} /> : !s?.batches.items.length ? <EmptyState testid="hub-batches-empty" title={t('dhub.batches_none')} /> : (
                 <ul className="space-y-1 text-sm">{s.batches.items.map((b) => (
                   <li key={b.id} className="flex items-center gap-2">
                     <Link className="min-w-0 flex-1 truncate text-link" to={batchPath({ id: b.id, register_key: b.register_key ?? null, stream: b.stream ?? null })}>{b.file_name}</Link>
@@ -64,7 +64,7 @@ export function DataHubPage() {
     ) },
     { id: 'template_changes', enabled: w.template_changes, render: () => (
             <HubWidget ids={DATA_HUB_IDS} id="template_changes" icon="templateChanged" title={t('dhub.w_changes')} link={{ to: '/templates', label: t('dhub.open_templates') }}>
-              {!s?.template_changes.length ? <p className="text-sm text-mute" data-testid="hub-changes-empty">{t('dhub.changes_none')}</p> : (
+              {!s?.template_changes.length ? <EmptyState testid="hub-changes-empty" title={t('dhub.changes_none')} /> : (
                 <ul className="space-y-1 text-sm">{s.template_changes.map((c) => (
                   <li key={c.template_id} data-testid={`hub-change-${c.template_id}`}>
                     <span className="font-semibold">{nameOf(c)}</span> v{c.version} <span className="text-xs text-mute">{dateOf(c.issued_at)}</span>
@@ -74,7 +74,7 @@ export function DataHubPage() {
     ) },
     { id: 'recent', enabled: w.recent, render: () => (
             <HubWidget ids={DATA_HUB_IDS} id="recent" icon="upload" title={t('dhub.w_recent')} link={{ to: '/templates', label: t('dhub.open_all') }}>
-              {!recent.length && !exps.length ? <p className="text-sm text-mute" data-testid="hub-recent-empty">{t('dhub.recent_none')}</p> : (
+              {!recent.length && !exps.length ? <EmptyState testid="hub-recent-empty" title={t('dhub.recent_none')} /> : (
                 <ul className="space-y-1 text-sm">
                   {recent.map((b) => <li key={b.id} className="flex gap-2"><Link className="min-w-0 flex-1 truncate text-link" to={batchPath(b)}>{b.file_name}</Link><span className="text-xs text-mute">{b.status}</span></li>)}
                   {exps.map((e) => <li key={e.id} className="flex gap-2"><span className="min-w-0 flex-1 truncate">{t('dhub.export_row', { kind: e.kind })}</span><span className="text-xs text-mute">{e.status} · {dateOf(e.created_at)}</span></li>)}

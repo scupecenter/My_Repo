@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { Plus, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -62,7 +63,7 @@ export function ExpiryRadar() {
         {q.data.updated_by && q.data.updated_at && <p className="text-xs text-mute" data-testid="radar-last-changed">{t('radar.last_changed', { name: q.data.updated_by.display_name, when: fmtDateTime(q.data.updated_at, i18n.language) })}</p>}
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="radar-enabled" checked={v.enabled} onChange={(e) => setF({ ...v, enabled: e.target.checked })} />{t('radar.enabled')}</label>
         <FieldErr errs={errs} path="/enabled" />
-        {v.rows.length === 0 && <p className="text-sm text-mute" data-testid="radar-empty">{t('radar.empty')}</p>}
+        {v.rows.length === 0 && <EmptyState testid="radar-empty" title={t('radar.empty')} />}
         <ul className="space-y-3">
           {v.rows.map((r, i) => (
             <li key={`${r.register_key}#${r.field}`} className="space-y-2 rounded-md border border-line p-3" data-testid={`radar-row-${id(r, i)}`}>

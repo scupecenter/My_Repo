@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { useBlockedBy, useTimeInState } from '@/api/x';
 import { fmtDateTime } from '@/lib/time';
 import { fmtDuration } from '@/lib/x';
-import { ErrorState, LoadingSkeleton } from './States';
+import { ErrorState, LoadingSkeleton, EmptyState } from './States';
 import { PersonTag } from './PersonTag';
 
 /** The unit words of `fmtDuration` in the language of the screen. */
@@ -39,7 +39,7 @@ export function TimeInStatePanel({ taskId }: { taskId: string }) {
           ))}
         </tbody>
       </table>
-      {none ? <p className="mt-2 text-mute" data-testid="tis-none">{t('tis.none')}</p> : (
+      {none ? <EmptyState testid="tis-none" title={t('tis.none')} /> : (
         <ol className="mt-3 space-y-1 text-sm" data-testid="tis-segments">
           {d.segments.map((s, i) => (
             <li key={i} data-state={s.state} className="flex flex-wrap items-baseline gap-2">

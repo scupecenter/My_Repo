@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -202,7 +203,7 @@ export function FilterTreeEditor({ tree, fields, onChange, screen }: { tree: Fil
         <OpToggle id="filter-root" value={tree.op} onChange={(op) => onChange({ ...tree, op })} />
         <span className="text-mute">{t('filterBuilder.match_suffix')}</span>
       </div>
-      {tree.items.length === 0 && <p className="text-sm text-mute" data-testid="filter-empty">{t('filterBuilder.empty')}</p>}
+      {tree.items.length === 0 && <EmptyState testid="filter-empty" title={t('filterBuilder.empty')} />}
       <ol className="space-y-2">
         {tree.items.map((it, i) => isGroup(it) ? (
           <li key={i} className="space-y-2 rounded border border-line p-2 ps-3" data-testid={`filter-group-${i}`}>

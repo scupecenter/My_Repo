@@ -141,7 +141,7 @@ export function FinanceHubPage() {
       const rows = outstanding.data?.rows ?? [];
       return (
             <HubWidget ids={FINANCE_HUB_IDS} id="outstanding" icon="financeHub" title={t('fhub.out_title')} link={{ to: '/registers/financial_advances?record_type=advance', label: t('fhub.open_register') }}>
-              {rows.length === 0 && <p className="text-sm text-mute" data-testid="fh-out-empty">{t('fhub.out_empty')}</p>}
+              {rows.length === 0 && <EmptyState testid="fh-out-empty" title={t('fhub.out_empty')} />}
               {rows.map((r, i) => (
                 <div key={r.custodian_user_id ?? `none-${r.site_id ?? i}`} className="flex items-baseline justify-between gap-2 border-t border-line pt-1 first:border-t-0 first:pt-0" data-testid={`fh-out-row-${i}`}>
                   <span className="min-w-0 flex-1 truncate text-sm text-mute">

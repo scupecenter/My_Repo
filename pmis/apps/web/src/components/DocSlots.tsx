@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { FormDialog } from './FormDialog';
 import { RequiredMark } from './RequiredMark';
 import { Camera, Download, Eye, FilePlus2, FileUp, History, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
@@ -305,7 +306,7 @@ export function SlotList({ slots, target, edit, suggestFor, generate }: { slots:
             onDeclare={() => act(add.mutateAsync({ doc_code: s.doc_code, candidate_label: s.candidate_label ?? null }))}
             onAddCandidate={(label) => act(add.mutateAsync({ doc_code: s.doc_code, candidate_label: label }))} />
         ))}
-        {!slots.length && <li className="text-mute">{t('drawer.no_slots')}</li>}
+        {!slots.length && <li className="list-none"><EmptyState compact testid="state-empty-compact" title={t('drawer.no_slots')} /></li>}
       </ul>
       {optional.length > 0 && (
         <details className="mt-3" data-testid="slot-optional">

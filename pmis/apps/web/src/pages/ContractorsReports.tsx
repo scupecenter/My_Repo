@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
@@ -30,7 +31,7 @@ export function ContractorsReports({ section }: { section?: CompanySection } = {
         <section className="card space-y-2 p-4" data-testid="cr-mismatch">
           <h2 className="font-bold">{t('contractorReports.mismatch')}</h2>
           <p className="text-sm text-mute">{t('contractorReports.mismatch_note')}</p>
-          {mm.data && !mm.data.items.length && <p className="text-sm" data-testid="cr-mismatch-empty">{t('contractorReports.none')}</p>}
+          {mm.data && !mm.data.items.length && <EmptyState testid="cr-mismatch-empty" title={t('contractorReports.none')} />}
           {!!mm.data?.items.length && (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
@@ -73,7 +74,7 @@ export function ContractorsReports({ section }: { section?: CompanySection } = {
               {cc.data.teams.map((x) => <li key={x.team_id} data-testid={`cr-team-${x.name}`}><b>{x.name}</b> ({x.party.name}): {x.issues.map((i) => t(`contractorReports.code.${i}`)).join(', ')}</li>)}
               {cc.data.parties.map((x) => <li key={x.party_id} data-testid={`cr-party-${x.name}`}><b>{x.name}</b>: {x.issues.map((i) => t(`contractorReports.code.${i}`)).join(', ')}</li>)}
               {cc.data.contracts.map((x) => <li key={x.contract_id} data-testid={`cr-contract-${x.contract_ref ?? x.contract_id}`}><b>{x.contract_ref ?? '—'}</b> ({x.party.name}): {x.issues.map((i) => t(`contractorReports.code.${i}`)).join(', ')}</li>)}
-              {!cc.data.teams.length && !cc.data.parties.length && !cc.data.contracts.length && <li>{t('contractorReports.none')}</li>}
+              {!cc.data.teams.length && !cc.data.parties.length && !cc.data.contracts.length && <li className="list-none"><EmptyState compact testid="state-empty-compact" title={t('contractorReports.none')} /></li>}
             </ul>
           )}
         </section>

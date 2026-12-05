@@ -5,7 +5,7 @@ import {
   type DigestFrequency, type NotificationPrefs, useMyNotificationDecisions, useMyNotificationPrefs, useSaveNotificationPrefs, useSnoozeNotifications, useTestNotification,
 } from '@/api/notificationPersonal';
 import { errText } from '@/components/FormDialog';
-import { ErrorState, LoadingSkeleton } from '@/components/States';
+import { ErrorState, LoadingSkeleton, EmptyState } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { Tip } from '@/components/Tip';
 import { fmtDateTime } from '@/lib/time';
@@ -138,7 +138,7 @@ function Body({ p, title }: { p: NotificationPrefs; title: string }) {
       <div data-testid="npp-decisions">
         <h3 className="text-sm font-semibold">{t('npp.held')}</h3>
         <p className="text-xs text-mute">{t('npp.held_note', { minutes: p.org.dedupe_minutes })}</p>
-        {!decisions.data || decisions.data.length === 0 ? <p className="mt-1 text-sm text-mute" data-testid="npp-held-none">{t('npp.held_none')}</p> : (
+        {!decisions.data || decisions.data.length === 0 ? <EmptyState testid="npp-held-none" title={t('npp.held_none')} /> : (
           <ul className="mt-1 space-y-1 text-sm">
             {decisions.data.map((d) => (
               <li key={d.id} className="flex flex-wrap gap-x-2" data-testid={`npp-held-${d.id}`}>

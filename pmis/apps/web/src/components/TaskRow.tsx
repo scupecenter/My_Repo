@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { SiteTasks } from '@/api/types';
@@ -19,7 +20,7 @@ export function TaskRow({ stages, onOpen, selected, onVisible }: { stages: SiteT
   );
   const dash = <span className="text-mute">—</span>;
   const date = (d?: string | null) => (d ? <span className="mono" dir="ltr">{d}</span> : dash);
-  if (!tasks.length) return <p className="card p-6 text-mute">{t('site.no_tasks')}</p>;
+  if (!tasks.length) return <EmptyState title={t('site.no_tasks')} />;
   return (
     <div className="card gx relative max-h-[70vh] overflow-auto" data-testid="task-row">
       <table className="w-max min-w-full border-separate border-spacing-0 text-sm">

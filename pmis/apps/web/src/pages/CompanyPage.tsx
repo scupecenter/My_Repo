@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
@@ -53,13 +54,13 @@ export function CompanyPage() {
             <div><dt className="text-xs text-mute">{t('contractorPerf.contract')}</dt><dd className="text-xl font-bold" data-testid="company-contract">{contractText}</dd></div>
             <div><dt className="text-xs text-mute">{t('company.scopes')}</dt><dd className="text-sm" data-testid="company-scopes">{company?.scopes?.length ? company.scopes.join(', ') : '—'}</dd></div>
           </dl>
-          {!row && !(perf.error instanceof ApiError) && <p className="text-sm text-mute">{t('company.no_perf')}</p>}
+          {!row && !(perf.error instanceof ApiError) && <EmptyState title={t('company.no_perf')} />}
           {perf.error instanceof ApiError && perf.error.status === 403 && <p className="text-sm text-mute">{t('company.perf_forbidden')}</p>}
         </section>
       )}
       {tab === 'performance' && (
         <section className="card space-y-2 p-4" data-testid="company-performance">
-          {!row ? <p className="text-sm text-mute">{t('company.no_perf')}</p> : (
+          {!row ? <EmptyState title={t('company.no_perf')} /> : (
             <table className="w-full text-sm"><tbody>
               <tr><th className="p-2 text-start">{t('contractorPerf.delay_days')}</th><td className="p-2">{row.delay_days} <span className="text-xs text-mute">({t('contractorPerf.open_note', { open: row.issues_open, total: row.issues_total })})</span></td></tr>
               <tr><th className="p-2 text-start">{t('contractorPerf.overdue')}</th><td className="p-2"><Chip level={row.snags.overdue_level} label={pctText(row.snags.overdue_pct)} /> <span className="text-xs text-mute">{t('contractorPerf.open_note', { open: row.snags.open, total: row.snags.total })}</span></td></tr>

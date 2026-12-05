@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -98,7 +99,7 @@ export function OutboundSettings() {
         <button className="btn" data-testid="outbound-add" aria-label={t("outbound.add")} onClick={() => openDest(null)}>
           {t("outbound.add")}
         </button>
-        {s.destinations.length === 0 && <p className="text-sm text-mute">{t("outbound.none")}</p>}
+        {s.destinations.length === 0 && <EmptyState compact testid="state-empty-compact" title={t("outbound.none")} />}
         <ul className="space-y-2">
           {s.destinations.map((d) => (
             <li key={d.id} className="rounded border border-line p-2 text-sm" data-testid={`outbound-dest-${d.id}`}>

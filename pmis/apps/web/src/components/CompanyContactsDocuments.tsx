@@ -5,7 +5,7 @@ import {
   downloadCompanyDocument, useCompanyCompliance, useCompanyContacts, useCompanyDocuments, useCompanyDocumentTypes, useSaveCompanyContact, useSaveCompanyDocument,
   type CompanyContact, type CompanyDocument,
 } from '@/api/companies';
-import { QueryFallback } from './States';
+import { QueryFallback, EmptyState } from './States';
 import { errText } from './FormDialog';
 import { useToast } from './Toast';
 import { fieldErrors } from '@/lib/fields';
@@ -37,7 +37,7 @@ function Contacts({ party, canEdit }: { party: string; canEdit: boolean }) {
     <section className="space-y-2" data-testid="company-contacts">
       <h3 className="font-semibold">{t('companyDocs.contacts')}</h3>
       <p className="text-sm text-mute">{t('companyDocs.contacts_note')}</p>
-      {q.data.length === 0 && <p className="text-mute" data-testid="company-contacts-none">{t('companyDocs.contacts_none')}</p>}
+      {q.data.length === 0 && <EmptyState testid="company-contacts-none" title={t('companyDocs.contacts_none')} />}
       <ul className="divide-y">
         {q.data.map((c) => (
           <li key={c.id} className={`flex flex-wrap items-center gap-3 py-2 ${c.is_active ? '' : 'opacity-60'}`} data-testid={`company-contact-${c.id}`}>
@@ -90,7 +90,7 @@ function Documents({ party, canEdit }: { party: string; canEdit: boolean }) {
     <section className="space-y-2" data-testid="company-documents">
       <h3 className="font-semibold">{t('companyDocs.documents')}</h3>
       <p className="text-sm text-mute">{t('companyDocs.documents_note')}</p>
-      {q.data.length === 0 && <p className="text-mute" data-testid="company-docs-none">{t('companyDocs.documents_none')}</p>}
+      {q.data.length === 0 && <EmptyState testid="company-docs-none" title={t('companyDocs.documents_none')} />}
       <ul className="divide-y">
         {q.data.map((d) => (
           <li key={d.id} className={`flex flex-wrap items-center gap-3 py-2 ${d.is_active ? '' : 'opacity-60'}`} data-testid={`company-doc-${d.id}`}>

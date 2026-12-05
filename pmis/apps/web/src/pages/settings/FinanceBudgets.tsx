@@ -5,7 +5,7 @@ import { useContractorCompanies } from '@/api/registers';
 import type { FinanceBudgets } from '@/api/types';
 import { SitePicker } from '@/components/RegisterFields';
 import { errText, FormDialog } from '@/components/FormDialog';
-import { QueryFallback } from '@/components/States';
+import { QueryFallback, EmptyState } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 
@@ -37,7 +37,7 @@ export function FinanceBudgets() {
     <section className="card space-y-3 p-4" data-testid="page-finance-budgets">
       <h2 className="font-bold">{t('fbudget.title')}</h2>
       <p className="text-sm text-mute">{t('fbudget.note', { currency })}</p>
-      {cur.length === 0 && <p className="text-sm text-mute" data-testid="fb-empty">{t('fbudget.empty')}</p>}
+      {cur.length === 0 && <EmptyState testid="fb-empty" title={t('fbudget.empty')} />}
       <ul className="space-y-2">
         {cur.map((l, i) => (
           <li key={`${l.scope}:${l.ref}`} className="flex flex-wrap items-center gap-2" data-testid={`fb-line-${l.scope}-${l.ref}`}>

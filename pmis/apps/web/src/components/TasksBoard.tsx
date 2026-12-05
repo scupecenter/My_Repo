@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type DragEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -96,7 +97,7 @@ export function TasksBoard({ query }: { query: Record<string, string | boolean |
               <h3 id={`board-tcol-h-${c.key}`} className="mb-2 flex items-center gap-2 font-bold">{t(`board.col_${c.key}`)}<span className="chip ms-auto border border-line" data-testid={`board-tcol-count-${c.key}`}>{c.count}</span></h3>
               <ul className="space-y-2">
                 {c.items.map((x) => <Card key={x.id} task={x} column={c.key} onMove={(task, to) => void move(task, to)} onOpen={(id) => setOpen({ id })} />)}
-                {!c.items.length && <li className="p-3 text-center text-sm text-mute">{t('myWork.nothing')}</li>}
+                {!c.items.length && <li className="list-none"><EmptyState compact testid="state-empty-compact" title={t('myWork.nothing')} /></li>}
               </ul>
               {c.more && <p className="mt-1 text-xs text-mute" data-testid={`board-tcol-more-${c.key}`}>{t('board.more', { count: c.count - c.items.length })}</p>}
             </section>

@@ -1,5 +1,5 @@
 import { Lock, Pencil, Plus } from 'lucide-react';
-import { QueryFallback } from '@/components/States';
+import { QueryFallback, EmptyState } from '@/components/States';
 import { EntityRelatedButton } from '@/components/EntityRelated';
 import { ScanButton } from '@/components/ScanButton';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
@@ -430,7 +430,7 @@ function GapBox({ k, rows }: { k: string; rows: string[] }) {
   return (
     <section className="card p-3" data-testid={`wh-gaps-${k}`}>
       <h2 className="mb-2 font-semibold">{t(`wh.gaps_${k}`)} <span className="text-mute">({rows.length})</span></h2>
-      {rows.length ? <ul className="list-disc ps-5 text-sm">{rows.map((r) => <li key={r}>{r}</li>)}</ul> : <p className="text-sm text-mute">{t('wh.gaps_none')}</p>}
+      {rows.length ? <ul className="list-disc ps-5 text-sm">{rows.map((r) => <li key={r}>{r}</li>)}</ul> : <EmptyState title={t('wh.gaps_none')} />}
     </section>
   );
 }
@@ -523,7 +523,7 @@ function GateLog() {
                 <td>{g.driver ?? '—'}</td>
               </tr>
             ))}
-            {(list.data?.items ?? []).length === 0 && <tr><td colSpan={6} className="py-3 text-center text-mute" data-testid="wh-gate-empty">{t('wh.gate_empty')}</td></tr>}
+            {(list.data?.items ?? []).length === 0 && <tr><td colSpan={6}><EmptyState testid="wh-gate-empty" title={t('wh.gate_empty')} /></td></tr>}
           </tbody>
         </table>
       )}
@@ -577,7 +577,7 @@ function Demand() {
                   <td className="text-end">{g.sites}</td>
                 </tr>
               ))}
-              {q.data!.items.length === 0 && <tr><td colSpan={5} className="py-3 text-center text-mute" data-testid="wh-demand-empty">{t('wh.demand_empty')}</td></tr>}
+              {q.data!.items.length === 0 && <tr><td colSpan={5}><EmptyState testid="wh-demand-empty" title={t('wh.demand_empty')} /></td></tr>}
             </tbody>
           </table>
         </>

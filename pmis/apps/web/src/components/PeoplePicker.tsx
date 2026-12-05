@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -32,7 +33,7 @@ export function PeoplePicker({ value, onChange, single, blockId, blockHint, id =
           <button type="button" className="btn mt-1" data-testid={`${id}-add-all`} onClick={() => { onChange([...value, ...found.filter((u) => !picked.has(u.id) && u.id !== blockId)]); setQ(''); }}>{t('assign.add_all')}</button>
         )}
         <ul className="card mt-1 max-h-40 overflow-y-auto" role="listbox" aria-label={t('picker.results')}>
-          {found.length === 0 && <li className="p-2 text-sm text-mute">{t('picker.none')}</li>}
+          {found.length === 0 && <li className="list-none"><EmptyState compact testid="state-empty-compact" title={t('picker.none')} /></li>}
           {found.map((u) => {
             const blocked = u.id === blockId;
             return (

@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { ArrowDown, ArrowUp, Star, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { usePinList } from "@/api/pins";
@@ -62,7 +63,7 @@ export function PinnedCardsCard() {
       {!ready ? (
         <p className="text-mute" role="status" data-testid="dash-card-pins-loading">{t("common.loading")}</p>
       ) : keys.length === 0 ? (
-        <p className="text-sm text-mute" data-testid="dash-card-pins-empty">{t("dash.pins.cards_empty")}</p>
+        <EmptyState compact testid="dash-card-pins-empty" title={t("dash.pins.cards_empty")} />
       ) : (
         <ul className="space-y-0.5" data-testid="dash-card-pins-list">
           {keys.map((key, i) => {
