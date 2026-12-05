@@ -24,6 +24,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'registers/lists': { en: 'The drop-down choices used by register forms, filters and imports.', ar: 'خيارات القوائم المنسدلة في نماذج السجلات والمرشحات والاستيراد.' },
   'registers/contractors': { en: 'Which order statuses close an order, used by the contractor performance report and the dashboard procurement card.', ar: 'حالات الطلب التي تُغلقه، وتستخدمها تقارير أداء المقاولين وبطاقة المشتريات.' },
   'registers/gecol': { en: 'The warnings shown on GECOL orders when a record is saved.', ar: 'التحذيرات الظاهرة على طلبات GECOL عند حفظ السجل.' },
+  'registers/hlc': { en: 'The warnings shown on HLC fiber records when the dates are out of order.', ar: 'التحذيرات الظاهرة على سجلات ألياف HLC عندما يكون ترتيب التواريخ خاطئاً.' },
   'registers/derive': { en: 'Values copied or calculated from one register into another when a record is saved.', ar: 'قيم تُنسخ أو تُحسب من سجل إلى آخر عند حفظ السجل.' },
   'registers/team-scope': { en: 'Whether a Procurement order that names a team is accepted: the team specializations and contract against the order scope.', ar: 'قبول طلب مشتريات يسمّي فريقًا: تخصصات الفريق وعقده مقابل نطاق الطلب.' },
   'registers/issue-map': { en: 'The issue category suggested when an issue is raised from a task.', ar: 'فئة المشكلة المقترحة عند رفع مشكلة من مهمة.' },
