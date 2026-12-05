@@ -1610,6 +1610,15 @@
     "deactivated": "deactivated",
     "deleted": "deleted"
   },
+  "dqc": {
+    "title": "Photo and QC rules",
+    "exif_hours": "EXIF tolerance of a fix photo (hours)",
+    "exif_hours_note": "How far before the snag was raised the photo date may be, and how far ahead of now. The camera clock is read in {{zone}}. Default 24, from 0 to 168.",
+    "exif_hours_bad": "A whole number of hours from 0 to 168.",
+    "inherit": "A new version keeps the approvals of unchanged documents",
+    "inherit_note": "When on, a new version of an approved register record keeps the approval of its unchanged document slots. Off by default: every approved slot goes back to review.",
+    "updated": "Last saved {{at}}."
+  },
   "weekday": {
     "0": "Sunday",
     "1": "Monday",
@@ -1701,6 +1710,7 @@
     "section_documents_types": "Document types",
     "section_documents_forms": "Form templates",
     "section_documents_search": "Search index",
+    "section_documents_qc": "Photo and QC rules",
     "section_documents_archive": "Archive",
     "section_documents_numbering": "Numbering",
     "section_data_counts": "GECOL / HLC counts",
