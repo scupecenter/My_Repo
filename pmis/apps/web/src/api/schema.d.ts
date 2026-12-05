@@ -31485,6 +31485,11 @@ export interface components {
             risk_owner?: string | null;
             region_id?: number | null;
             is_global: boolean;
+            /**
+             * Format: uuid
+             * @description ML-01. The Risk Register record this row was projected from (the source link of the change-control feed); null for a row with no source record. The dashboard links the risk code to it.
+             */
+            record_id?: string | null;
         };
         DashboardDataQuality: {
             available: boolean;

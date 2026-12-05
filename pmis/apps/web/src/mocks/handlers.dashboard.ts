@@ -179,10 +179,10 @@ export const dashboardHandlers = [
     const g = guard(); if (g) return g;
     if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
     const risks = [
-      { risk_code: 'RSK-001', statement: 'Access permit delay near the airport', probability: 4, impact: 4, status: 'open', risk_owner: 'Project Manager', region_id: 1, is_global: false },
-      { risk_code: 'RSK-002', statement: 'Vendor crew shortage in the south', probability: 3, impact: 5, status: 'in_progress', risk_owner: 'TE Team Lead', region_id: 7, is_global: false },
-      { risk_code: 'RSK-003', statement: 'Power supply interruptions at two sites', probability: 2, impact: 3, status: 'open', risk_owner: 'Power Engineer', region_id: null, is_global: true },
-      { risk_code: 'RSK-004', statement: 'Late delivery of warehouse items', probability: 2, impact: 2, status: 'open', risk_owner: 'Inventory Supervisor', region_id: 2, is_global: false },
+      { risk_code: 'RSK-001', statement: 'Access permit delay near the airport', probability: 4, impact: 4, status: 'open', risk_owner: 'Project Manager', region_id: 1, is_global: false, record_id: '5a1d0000-0000-4000-8000-000000000001' },
+      { risk_code: 'RSK-002', statement: 'Vendor crew shortage in the south', probability: 3, impact: 5, status: 'in_progress', risk_owner: 'TE Team Lead', region_id: 7, is_global: false, record_id: null },
+      { risk_code: 'RSK-003', statement: 'Power supply interruptions at two sites', probability: 2, impact: 3, status: 'open', risk_owner: 'Power Engineer', region_id: null, is_global: true, record_id: null },
+      { risk_code: 'RSK-004', statement: 'Late delivery of warehouse items', probability: 2, impact: 2, status: 'open', risk_owner: 'Inventory Supervisor', region_id: 2, is_global: false, record_id: null },
     ];
     const cells = Array.from({ length: 25 }, (_, i) => {
       const probability = Math.floor(i / 5) + 1; const impact = (i % 5) + 1; const score = probability * impact;
