@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useKanbanWip, useSetKanbanWip } from '@/api/boards';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { QueryFallback } from '@/components/States';
 
 const MIN = 1;
@@ -29,25 +30,21 @@ export function KanbanWip() {
   const dirty = draft !== null && !invalid && cur.columns.some((c) => (cur.limits[c.code] ?? null) !== next[c.code]);
   const when = cur.updated_at ? new Date(cur.updated_at).toLocaleString(i18n.language === 'ar' ? 'ar-LY-u-nu-latn' : 'en-GB') : null;
   const name = (c: (typeof cur.columns)[number]) => (i18n.language === 'ar' && c.name_ar) || t(`stage.${c.code}`, { defaultValue: c.name_en });
+  type Col = (typeof cur.columns)[number];
+  const cols: StdCol<Col>[] = [
+    { id: 'column', label: t('board.wip_column'), w: 260, pinned: true, card: 'title', text: (c) => `${name(c)} ${c.code}`,
+      cell: (c) => <><label htmlFor={`wip-${c.code}`}>{name(c)}</label> <span className="mono text-xs text-mute" dir="ltr">{c.code}</span></> },
+    { id: 'limit', label: t('board.wip_limit_label'), w: 140, card: 'line', edit: true, text: (c) => values[c.code] ?? '',
+      cell: (c) => (
+        <input id={`wip-${c.code}`} className="input w-28" type="number" inputMode="numeric" min={MIN} max={MAX} step={1} dir="ltr" data-testid={`wip-${c.code}`}
+          placeholder={t('board.wip_none')} value={values[c.code] ?? ''} disabled={!cur.can_edit} aria-invalid={bad(values[c.code] ?? '')}
+          onChange={(e) => setDraft({ ...values, [c.code]: e.target.value })} />) },
+  ];
   return (
     <section className="card space-y-3 p-4" data-testid="page-kanban-wip">
       <h2 className="font-bold">{t('board.wip_title')}</h2>
       <p className="text-sm text-mute">{t('board.wip_note')}</p>
-      <table className="text-sm">
-        <thead><tr><th className="pe-4 text-start">{t('board.wip_column')}</th><th className="text-start">{t('board.wip_limit_label')}</th></tr></thead>
-        <tbody>
-          {cur.columns.map((c) => (
-            <tr key={c.code}>
-              <td className="pe-4 py-1"><label htmlFor={`wip-${c.code}`}>{name(c)}</label> <span className="mono text-xs text-mute" dir="ltr">{c.code}</span></td>
-              <td className="py-1">
-                <input id={`wip-${c.code}`} className="input w-28" type="number" inputMode="numeric" min={MIN} max={MAX} step={1} dir="ltr" data-testid={`wip-${c.code}`}
-                  placeholder={t('board.wip_none')} value={values[c.code] ?? ''} disabled={!cur.can_edit} aria-invalid={bad(values[c.code] ?? '')}
-                  onChange={(e) => setDraft({ ...values, [c.code]: e.target.value })} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <StandardTable<Col> screen="kanban-wip" testid="wip-table" cols={cols} rows={cur.columns} rowId={(c) => c.code} rowTestId={(c) => `wip-row-${c.code}`} noun="items" exportName="kanban-wip" />
       {invalid && <p role="alert" className="text-sm text-lateInk" data-testid="wip-error">{t('board.wip_range', { min: MIN, max: MAX })}</p>}
       <p className="text-xs text-mute" data-testid="wip-updated">
         {cur.updated_by && when ? t('importsSettings.updated', { name: cur.updated_by.display_name, id: cur.updated_by.employee_id ?? '', when }) : t('importsSettings.never')}
