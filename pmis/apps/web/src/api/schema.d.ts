@@ -2099,7 +2099,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Module keys of current assignments that name no module (read only) */
+        /**
+         * Module keys of current assignments that name no module (read only)
+         * @description Gap 33. Lists each module key held by a current assignment that is neither a built-in module nor a custom register (matched on the part before the first dot, like the database), with the number
+         *     of assignments and people holding it. Such a key grants nothing. Needs `admin.users` view. Nothing is changed. Writes refuse the same keys with 422 `unknown_module` (bulk-assign, bulk-update, copy).
+         */
         get: operations["listUnknownAssignmentModules"];
         put?: never;
         post?: never;
@@ -5372,7 +5376,7 @@ export interface paths {
         /**
          * Derived "stopped at" issue rows (computed, never stored)
          * @description 0.15.87. One row per stopped site: the site is not finished (not completed or cancelled, On-Air milestone MS6 not approved) and has an open task that is late
-         *     (SLA colour red) or blocked (rejected or suspended). The row shows the LATEST such task in workflow order. `category` and `blocker_reason` come from the map
+         *     (SLA colour red) or blocked (rejected or suspended). The row shows the LATEST such task in workflow order. 0.15.4153: a site whose uplink site (a site code of the file) is not On-Air is stopped by that cause too, category `Telecom`, reason `Uplink Site Not Ready`, `why` `uplink_not_ready`; still one row per site (a site that also has a late or blocked task keeps that row and gets `uplink_not_ready` true). `category` and `blocker_reason` come from the map
          *     `/settings/issue-task-map`; a task without a map row shows `Other` and `not_classified` true. Read only; the caller's regions of `issues` apply.
          */
         get: operations["listIssueStoppedRows"];
@@ -7979,6 +7983,30 @@ export interface paths {
          * @description 0.15.345. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden`). A register key that does not exist is 422 (`unknown_register`), a reason and If-Match are required. Saving the values in force is 409 `invalid_transition`. Audited as `imp_duplicate_policy_update` with the values before and after.
          */
         put: operations["setDuplicateRowsSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/existing-rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What an upload does with a row that matches an existing record (imports.existing_rows)
+         * @description 0.15.4231 (DAY1-8). `update` (default, today's behaviour: the record is updated and the preview shows the per-field old -> new diff), `skip` (the row is set aside as an error row with the code `duplicate_skipped`, listed in the batch review and the error report, never approved, saved or exported) or `create` (a new record, the last value of the matched unique key suffixed with ` (2)`). `registers` overrides the default per register key. Covers every register import through the shared upload path; master, sites, stream, list-values and holiday templates are not covered. `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.
+         */
+        get: operations["getExistingRowsSettings"];
+        /**
+         * Change what a row that matches an existing record does (reason, If-Match, audited)
+         * @description 0.15.4231. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden`). A register key that does not exist is 422 (`unknown_register`), a reason and If-Match are required. Saving the values in force is 409 `invalid_transition`. Audited as `imp_existing_policy_update` with the values before and after.
+         */
+        put: operations["setExistingRowsSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -12617,6 +12645,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/import-batches/{batch_id}/rows/{row_id}/action": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Import batch. */
+                batch_id: components["parameters"]["BatchId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * DAY1-8 (0.15.4231): override one staged row of the preview: update, skip or create (reason, audited)
+         * @description For a row that matches an existing record, the uploader (the import right on the row's region, 403 `region_forbidden`) overrides what the upload policy staged: `update` (the record is updated, the per-field old -> new diff is shown), `skip` (the row is set aside as an error row with the code `duplicate_skipped`, never approved, saved or exported) or `create` (a new record, the last value of the matched unique key suffixed with ` (2)`). Only a pending row of a batch that is not finished (409 `invalid_transition`), and only a row that matches an existing record. A reason of at least 3 characters is required (422 `validation_failed`); audited as `imp_row_action`. The previous values are kept in the row's `payload._policy` (`ImportRow.policy_override`), so an override is never lost and is always reversible. The answer is the batch counts.
+         */
+        post: operations["setImportRowAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/import-batches/{batch_id}/decisions": {
         parameters: {
             query?: never;
@@ -14105,7 +14156,10 @@ export interface paths {
         };
         /** Where the CW PAC form takes its quantities (RG-ASB, migration 2912) */
         get: operations["getWarehousePacSettings"];
-        /** Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions) */
+        /**
+         * Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions)
+         * @description `If-Match` is optional; when it is sent, a stale version answers 412. A reason is required; the change is audited (`pac_qty_source_update`) with before and after.
+         */
         put: operations["putWarehousePacSettings"];
         post?: never;
         delete?: never;
@@ -21796,6 +21850,8 @@ export interface components {
                 overridden?: number;
                 /** @description 0365 (P4): of the `error` rows, those refused because the same record is already in the file (`duplicate_in_file`). Counted inside `error`, shown as a category of its own. */
                 duplicate?: number;
+                /** @description 0.15.4231: of the `error` rows, those set aside because the row matches an existing record and the policy (or a per-row override) is `skip` (`duplicate_skipped`). Counted inside `error`; 0 while the policy is `update`. */
+                skipped?: number;
             };
             /** @description Always null (a big upload reports its progress in `progress`, 0.15.3). */
             job_id?: string | null;
@@ -21887,6 +21943,11 @@ export interface components {
              * @enum {string}
              */
             decision: "pending" | "approved" | "rejected" | "pending_previous_approval" | "saved";
+            /**
+             * @description 0.15.4231 (DAY1-8): the per-row override in force on this row (`POST /import-batches/{batch_id}/rows/{row_id}/action`); null when none.
+             * @enum {string|null}
+             */
+            policy_override?: "skip" | "create" | "null" | null;
             /**
              * @description Why a row is held `pending_previous_approval`.
              * @enum {string}
@@ -25229,6 +25290,35 @@ export interface components {
             registers: {
                 [key: string]: "first" | "last";
             };
+            reason: string;
+        };
+        /** @description 0.15.4231. The setting `imports.existing_rows`. */
+        ExistingRowsSettings: {
+            /** @enum {string} */
+            default: "skip" | "update" | "create";
+            /** @description Register key to mode; a register not listed uses `default`. */
+            registers: {
+                [key: string]: "skip" | "update" | "create";
+            };
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        ExistingRowsSettingsInput: {
+            /** @enum {string} */
+            default: "skip" | "update" | "create";
+            registers: {
+                [key: string]: "skip" | "update" | "create";
+            };
+            reason: string;
+        };
+        /** @description 0.15.4231 (DAY1-8). The override of one staged row that matches an existing record. */
+        ImportRowActionInput: {
+            /** @enum {string} */
+            action: "skip" | "update" | "create";
             reason: string;
         };
         /** @description 0.14.6. The setting `imports.async_rows`: above this number of rows a send or a decision of a batch runs in the background. */
@@ -35035,35 +35125,6 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
-    listUnknownAssignmentModules: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The keys, possibly none. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: {
-                            module_key: string;
-                            assignments: number;
-                            users: number;
-                        }[];
-                        total: number;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     listAssignments: {
         parameters: {
             query?: {
@@ -35091,6 +35152,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PageEnvelope"] & {
                         items?: components["schemas"]["Assignment"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listUnknownAssignmentModules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The keys, possibly none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            module_key: string;
+                            assignments: number;
+                            users: number;
+                        }[];
+                        total: number;
                     };
                 };
             };
@@ -45949,6 +46039,62 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getExistingRowsSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExistingRowsSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setExistingRowsSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExistingRowsSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExistingRowsSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getTemplateChangeNotice: {
         parameters: {
             query?: never;
@@ -53905,6 +54051,11 @@ export interface operations {
                      * @enum {string}
                      */
                     mode?: "submit" | "draft";
+                    /**
+                     * @description DAY1-8 (4232): what this upload does with a row that matches an existing record; register templates only (422 otherwise). Without it the register mode of `GET /settings/existing-rows` applies, then its default. A single row can still be overridden in the preview.
+                     * @enum {string}
+                     */
+                    existing_rows?: "skip" | "update" | "create";
                     /** @description Q462 (0.14.3): marks the batch "historical load: accept without documents". A System Admin only, with a step-up, while `GET /settings/historical-waiver` is open; a Site Register stream template in submit mode only (422 `validation_failed` otherwise; 403 `action_forbidden` for anyone else; 409 `invalid_transition` when the waiver is closed). The rows whose task has an actual date on or before the cutoff date are not refused for missing documents (warning `historical_no_documents`); the batch is sent by the same System Admin (the uploader). */
                     historical_load_reason?: string;
                 };
@@ -54116,6 +54267,57 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    setImportRowAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Import batch. */
+                batch_id: components["parameters"]["BatchId"];
+                row_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportRowActionInput"];
+            };
+        };
+        responses: {
+            /** @description The batch counts after the override (the same object as `ImportBatch.counts`, plus `status`). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status: string;
+                        c_create: number;
+                        c_update: number;
+                        c_unchanged: number;
+                        c_error: number;
+                        c_pending: number;
+                        c_approved: number;
+                        c_rejected: number;
+                        c_held: number;
+                        c_saved: number;
+                        c_duplicate: number;
+                        c_overridden: number;
+                        c_skipped: number;
+                        c_admin_approved?: number;
+                        c_incomplete?: number;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     decideImportBatch: {
@@ -57020,6 +57222,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
                         qty_source: "as_built" | "net";
                         version: number;
                         /** Format: date-time */
@@ -57045,6 +57248,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["WithReason"] & {
+                    /** @enum {string} */
                     qty_source: "as_built" | "net";
                 };
             };
@@ -57058,6 +57262,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
                         qty_source: "as_built" | "net";
                         version: number;
                         /** Format: date-time */

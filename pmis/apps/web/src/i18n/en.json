@@ -2807,6 +2807,7 @@
     "prefilled_hint": "Filled from the default set in Settings; change it if it does not apply."
   },
   "regErrors": {
+    "duplicate_skipped": "This row matches an existing record and is skipped.",
     "overridden_by_later_row": "A later row of the same record in this file replaced this one. It is kept here and in the error report.",
     "register_locked": "This is locked: only a System Admin can change it until it is unlocked.",
     "required": "{{field}} is required.",
@@ -2924,6 +2925,14 @@
     "upload_processing": "This file is already being checked. Wait until it ends, then open its batches."
   },
   "batch": {
+    "row_override": "Row action",
+    "row_override_update": "Update the record",
+    "row_override_skip": "Skip the row",
+    "row_override_create": "Create a new record",
+    "row_override_title": "Override this row",
+    "row_override_confirm": "The policy stages this row as \"{{from}}\". Change it to \"{{to}}\"? The preview shows the per-field diff; the change is audited.",
+    "row_overridden": "Overridden: {{mode}}",
+    "skipped_count": "Skipped: {{count}}",
     "older_title": "This file was made from version {{file}} of the template (the current one is {{current}}). It is read by its column codes.",
     "older_removed": "Ignored, no longer in the register ({{count}}): {{list}}",
     "older_added": "New columns, left empty ({{count}}): {{list}}",
@@ -3143,6 +3152,7 @@
     "show_overridden": "Replaced",
     "hint_overridden": "Rows set aside because the same record appears again later in the file and the setting \"last row wins\" is on. Nothing is lost: they stay listed here and in the error report.",
     "kpi_overridden": "Replaced by a later row",
+    "kpi_skipped": "Skipped",
     "kpis": "Upload counts",
     "kpi_rows": "Rows checked",
     "kpi_rows_sub": "{{pct}}% valid",
@@ -3759,6 +3769,12 @@
     "mode_submit_hint": "Every row is entered and submitted for L2, with its actual date and documents.",
     "mode_draft": "Save Draft / Planning",
     "mode_draft_hint": "The planned dates and values are saved without submitting. Nothing goes to L2 and no milestone moves.",
+    "existing_title": "Rows that match an existing record",
+    "existing_default": "As set in Settings (the register, then the default)",
+    "existing_update": "Update the record",
+    "existing_skip": "Skip the row (listed, not saved)",
+    "existing_create": "Create a new record (key gets \" (2)\")",
+    "existing_hint": "Applies to this upload only. You can still change any single row in the review.",
     "kind_sites": "New sites",
     "kind_daily_plan": "Daily Plan (download here, upload on the Daily Plan page)",
     "kind_company": "Company template (download here, upload on the Companies page)",
@@ -7539,6 +7555,19 @@
     "hint": "Applies to register templates only.",
     "excluded": "Not covered, the first row still wins: Master, sites, stream, list-values and holiday templates.",
     "confirm": "Duplicate rows in a file: {{mode}}."
+  },
+  "existRows": {
+    "title": "Rows that match an existing record",
+    "note": "When an uploaded row matches an existing record, the record is updated by default and the preview shows the per-field old → new diff. Choose \"skip\" to set such rows aside (they stay listed in the review and the error report, never approved, saved or exported) or \"create\" to add a new record whose unique key gets the suffix \" (2)\". A single row can still be overridden in the batch preview.",
+    "default": "For every register",
+    "update": "Update the record (default)",
+    "skip": "Skip the row",
+    "create": "Create a new record",
+    "use_default": "Use the default",
+    "per_register": "Per register ({{count}} set)",
+    "hint": "Applies to register templates only.",
+    "excluded": "Not covered, a matching row still updates the record: master, sites, stream, list-values and holiday templates.",
+    "confirm": "Save the policy \"{{mode}}\"? Every register upload follows it until a row is overridden by hand in the preview."
   },
   "importsSettings": {
     "match_title": "Matching of written names",

@@ -681,6 +681,8 @@ const PM_CATALOGUE = { registers: [{ key: 'procurement', name_en: 'Procurement',
 const pmView = () => ({ ...pmState, today: tripoliToday(), catalogue: PM_CATALOGUE });
 
 const DR = { default: 'first' as 'first' | 'last', registers: {} as Record<string, 'first' | 'last'>, version: 1, updated_at: null as string | null };
+const ER = { default: 'update' as 'skip' | 'update' | 'create', registers: {} as Record<string, 'skip' | 'update' | 'create'>, version: 1, updated_at: null as string | null };
+const existRowsView = () => ({ default: ER.default, registers: ER.registers, updated_at: ER.updated_at, updated_by: null, version: ER.version, can_edit: viewer()?.key === 'admin' || !!viewer()?.nav.includes('settings') });
 const dupRowsView = () => ({ default: DR.default, registers: DR.registers, updated_at: DR.updated_at, updated_by: null, version: DR.version, can_edit: viewer()?.key === 'admin' || !!viewer()?.nav.includes('settings') });
 /** 0.15.731: API tokens (off by default) and the tokens, kept in memory. A token is read-only with an end date; the secret is shown once. */
 const tokCfg: { enabled: boolean; max_days: number; max_per_user: number; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
@@ -1270,6 +1272,23 @@ export const settingsHandlers = [
     if (DR.default === b.default && JSON.stringify(DR.registers) === JSON.stringify(b.registers ?? {})) return problem(409, 'invalid_transition', 'These values are already set.');
     Object.assign(DR, { default: b.default as 'first' | 'last', registers: (b.registers ?? {}) as Record<string, 'first' | 'last'>, version: DR.version + 1, updated_at: new Date().toISOString() });
     return HttpResponse.json(dupRowsView(), tag(DR.version));
+  }),
+
+  // ------------------------------------------------------------------ 0.15.4231 (4231): rows that match an existing record (Settings, Imports)
+  http.get(`${B}/settings/existing-rows`, () => { const g = guard(); if (g) return g; return HttpResponse.json(existRowsView(), tag(ER.version)); }),
+  http.put(`${B}/settings/existing-rows`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, ER.version); if (p) return p;
+    const b = await body<{ default?: string; registers?: Record<string, string>; reason?: string }>(request);
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (b.default !== 'skip' && b.default !== 'update' && b.default !== 'create') errs.push({ path: '/default', code: 'invalid' });
+    Object.entries(b.registers ?? {}).forEach(([k, v]) => { if (v !== 'skip' && v !== 'update' && v !== 'create') errs.push({ path: `/registers/${k}`, code: 'invalid' }); });
+    if (errs.length) return fields(...errs);
+    if (ER.default === b.default && JSON.stringify(ER.registers) === JSON.stringify(b.registers ?? {})) return problem(409, 'invalid_transition', 'These values are already set.');
+    Object.assign(ER, { default: b.default as 'skip' | 'update' | 'create', registers: (b.registers ?? {}) as Record<string, 'skip' | 'update' | 'create'>, version: ER.version + 1, updated_at: new Date().toISOString() });
+    return HttpResponse.json(existRowsView(), tag(ER.version));
   }),
 
   // ------------------------------------------------------------------ 0.15.322: the upload policy of the imports (D49 part 3)

@@ -3,13 +3,15 @@ import { ArrowRight, Check, Send, ShieldCheck, Trash2, Undo2 } from 'lucide-reac
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
-import { downloadErrorReport, useBatch, useBatches, useBatchRows, useDecideBatch, useParseJob, useRegisterDefs, useUndoBatch, useSubmitBatch } from '@/api/registers';
+import { downloadErrorReport, useBatch, useBatches, useBatchRows, useDecideBatch, useParseJob, useRegisterDefs, useUndoBatch, useSetRowAction, useSubmitBatch } from '@/api/registers';
 import { batchPath, type ImportBatch, type ImportBatchOutcome, type ImportRow, type RegisterDefinition } from '@/api/types';
 import { batchTotals, BatchProgress } from '@/components/BatchProgress';
 import { BatchEmpty, BatchKpiCards, BatchSkeleton, BatchStepper, BatchToolbar, filterRows, searchRows, SelectionBar, sortRows, type BatchShow, type BatchSort } from '@/components/BatchReview';
 import { useBatchValueFormat, type ShowValue } from '@/components/batchFormat';
 import { AdminApproveDialog } from '@/components/AdminApproveDialog';
 import { RejectDialog } from '@/components/RejectDialog';
+import { FormDialog, errText } from '@/components/FormDialog';
+import { isSkipped } from '@/components/BatchReview';
 import { UploadStaging } from '@/components/UploadStaging';
 import { fieldLabel, showValue } from '@/components/RegisterFields';
 import { useToast } from '@/components/Toast';
@@ -74,6 +76,20 @@ export function RowErrors({ row, site }: { row: ImportRow; site?: boolean }) {
   );
 }
 
+/** DAY1-8 (0.15.4231): the per-row override of a staged row that matches an existing record (update <-> skip <-> create), with a reason; the row keeps its diff either way. */
+function RowOverride({ row, busy, onPick }: { row: ImportRow; busy: boolean; onPick: (row: ImportRow, action: 'skip' | 'update' | 'create') => void }) {
+  const { t } = useTranslation();
+  const current = isSkipped(row) ? 'skip' : row.action === 'create' && row.policy_override === 'create' ? 'create' : 'update';
+  return (
+    <span className="flex flex-wrap gap-1" data-testid={`batch-override-${rowId(row)}`}>
+      {(['update', 'skip', 'create'] as const).filter((a) => a !== current).map((a) => (
+        <button key={a} className="btn px-2 py-0.5 text-xs" data-testid={`batch-override-${rowId(row)}-${a}`} disabled={busy} onClick={() => onPick(row, a)}>{t(`batch.row_override_${a}`)}</button>
+      ))}
+      {row.policy_override && <span className="chip bg-waitBg text-waitInk" data-testid={`batch-override-flag-${rowId(row)}`}>{t('batch.row_overridden', { mode: t(`batch.row_override_${row.policy_override}`) })}</span>}
+    </span>
+  );
+}
+
 /** The warnings of a task row (never blocking): an SLA that is negative or late, a calculated column that was not read, a row that waits for a predecessor. */
 export function RowWarnings({ row }: { row: ImportRow }) {
   const { t } = useTranslation();
@@ -112,6 +128,8 @@ export function RegisterBatch() {
   const [reportBusy, setReportBusy] = useState(false);
   const [returning, setReturning] = useState<'all' | 'selected' | string | null>(null);
   const [adminOpen, setAdminOpen] = useState(false);
+  const rowAct = useSetRowAction();
+  const [overriding, setOverriding] = useState<{ row: ImportRow; action: 'skip' | 'update' | 'create' } | null>(null);
   const admin = isAdmin(useMe(true).data);
   const [outcome, setOutcome] = useState<(ImportBatchOutcome & { held: NonNullable<ImportBatchOutcome['held']>; failed: NonNullable<ImportBatchOutcome['failed']> }) | null>(null);
   const def = useRegisterDefs().data?.find((d) => d.register_key === key);
@@ -124,7 +142,8 @@ export function RegisterBatch() {
   const validN = c.valid, invalidN = c.error, heldN = c.held, decidableN = c.create + c.update, openN = c.pending;
   const held = filterRows(all, 'held');
   const shown = sortRows(searchRows(filterRows(all, show), query), sort);
-  const tabCounts: Record<BatchShow, number> = { all: totalRowsOf(c), valid: validN, invalid: Math.max(0, invalidN - (b?.counts.duplicate ?? 0) - (b?.counts.overridden ?? 0)), duplicate: b?.counts.duplicate ?? 0, overridden: b?.counts.overridden ?? 0, held: heldN, warnings: all.filter((r) => !!r.warnings?.length).length };
+  const xc = (b?.counts ?? {}) as Record<string, number | undefined>;
+  const tabCounts: Record<BatchShow, number> = { all: totalRowsOf(c), valid: validN, invalid: Math.max(0, invalidN - (xc.duplicate ?? 0) - (xc.overridden ?? 0) - (xc.skipped ?? 0)), duplicate: xc.duplicate ?? 0, overridden: xc.overridden ?? 0, skipped: xc.skipped ?? 0, held: heldN, warnings: all.filter((r) => !!r.warnings?.length).length };
   const sent = !!b && SENT.includes(b.status);
   // a big batch (a New sites file of ~500 rows) is windowed: only the rows in view are drawn
   const BIG = 300, ROW_H = 76, virtual = shown.length > BIG;
@@ -290,6 +309,10 @@ export function RegisterBatch() {
                           {r.record_id && <Link className="btn px-2 py-0.5 text-xs" data-testid={`batch-open-record-${rowId(r)}`} to={`/registers/${key}?record=${r.record_id}`}>{t('batch.open_record')}</Link>}
                           {siteBatch && r.site_id && <Link className="btn px-2 py-0.5 text-xs" data-testid={`batch-open-site-${rowId(r)}`} to={`/sites/${r.site_id}`}>{t('batch.open_site')}</Link>}
                           {r.task_id && r.site_id && <Link className="btn px-2 py-0.5 text-xs" data-testid={`batch-open-task-${rowId(r)}`} to={`/sites/${r.site_id}?task=${r.task_id}`}>{t('batch.open_task')}</Link>}
+                          {!stream && !siteBatch && b && ['validated', 'in_approval', 'partially_approved'].includes(b.status) && r.decision === 'pending'
+                            && (r.action === 'update' || isSkipped(r) || (r.action === 'create' && r.policy_override === 'create')) && (
+                            <RowOverride row={r} busy={rowAct.isPending} onPick={(row, action) => setOverriding({ row, action })} />
+                          )}
                           {canDecide && r.decision === 'pending' && (r.record_id || stream || siteBatch) && (
                             <>
                               <button className="btn px-2 py-0.5 text-xs" data-testid={`batch-row-approve-${rowId(r)}`} disabled={decide.isPending} onClick={() => act(b, { action: 'approve', scope: 'rows', rows: [{ row_id: r.id, decision: 'approved' }] }, t('approvals.done'))}><Check size={12} />{t('approvals.approve')}</button>
@@ -310,6 +333,12 @@ export function RegisterBatch() {
             {!rows.isSuccess && !rows.isError && <BatchSkeleton />}
             {rows.complete && !shown.length && <BatchEmpty show={show} query={query} onClear={clearFilters} />}
           </div>
+          {overriding && (
+            <FormDialog open onClose={() => setOverriding(null)} testid="batch-override-dialog" title={t('batch.row_override_title')} busy={rowAct.isPending} error={rowAct.isError ? errText(rowAct.error, t) : null}
+              onSubmit={(reason) => { const o = overriding; rowAct.mutate({ batchId: b!.id, rowId: o.row.id, action: o.action, reason }, { onSuccess: () => { toast(t('settings.audited')); setOverriding(null); }, onError: fail }); }}>
+              <p className="text-sm text-mute">{t('batch.row_override_confirm', { from: t(`batch.row_override_${isSkipped(overriding.row) ? 'skip' : overriding.row.action === 'create' && overriding.row.policy_override === 'create' ? 'create' : 'update'}`), to: t(`batch.row_override_${overriding.action}`) })}</p>
+            </FormDialog>
+          )}
           <AdminApproveDialog open={adminOpen} count={openN} busy={decide.isPending} onClose={() => setAdminOpen(false)}
             onSend={(note) => { setAdminOpen(false); act(b, { action: 'admin_approve', scope: 'all', note }, t('batch.admin_done')); }} />
           <RejectDialog open={returning !== null} title={returning === 'all' ? t('batch.reject_all_title') : returning === 'selected' ? t('batchReview.return_selected_title', { count: picks.length }) : t('batch.return_row_title')} onClose={() => setReturning(null)}

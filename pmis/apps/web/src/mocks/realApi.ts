@@ -540,6 +540,9 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/imports'],
   ['get', '/settings/duplicate-rows'],
   ['put', '/settings/duplicate-rows'],
+  // Contract 0.15.4231 (migration 4231; apps/api: settings): what a row that matches an existing record does (imports.existing_rows) in Settings, Imports.
+  ['get', '/settings/existing-rows'],
+  ['put', '/settings/existing-rows'],
   // Contract 0.15.322 (migration 0492; apps/api: settings): the upload policy of the imports (D49 part 3).
   ['get', '/settings/imports/upload-policy'],
   ['put', '/settings/imports/upload-policy'],

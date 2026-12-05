@@ -16,6 +16,7 @@ info:
     - 0.15.2785 (2026-12-03): N-094, a Slack or Microsoft Teams incoming-webhook destination (migration 5066, mirror `db/sql/5066_chat_webhook.sql`). Additive. The outbound destination kind `chat` (`OutboundDestinationInput.kind`, `OutboundDestination.kind`) and the notification kinds `approval_due` and `sla_escalation` in `event_kinds`. A chat destination listens to those two kinds only (422 `validation_failed` on `/events` otherwise; no other kind may list them). Its URL is stored encrypted (the URL is the secret) and the list shows the host with a masked path. The message is `{text: <notice title>}`; no link, id or body. Same switch, `disable_export` lock, queue, retries, log and audit as 0.15.475. SMS and calendar sync are not built. No table, permission key, role or grant change; the worker door `outbound_claim` also returns the kind.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
+    - 0.15.4231 (2026-12-04): DAY1-8, what an upload does with a row that matches an existing record (migration 4231, mirror `db/sql/4231_import_existing_policy.sql`). Additive. (1) The setting `imports.existing_rows` with `GET`/`PUT /settings/existing-rows` (read by every signed-in user; changed by a System Admin or an all-regions delegate of `settings` edit, a reason and If-Match, audited `imp_existing_policy_update`): `update` (default, the record is updated, the preview shows the per-field old -> new diff, today's behaviour), `skip` (the row is set aside as an error row with the code `duplicate_skipped`, its cells and diff stay in the review and the error report, it is never approved, saved or exported) or `create` (a new record, the last value of the matched unique key suffixed with ` (2)`); a default for every register and an override per register. Every register import through the shared upload path (the sync and the background staging) reads it. (2) `POST /import-batches/{batch_id}/rows/{row_id}/action` (`setImportRowAction`, function `imp_set_row_action`): the uploader (import right on the row's region) overrides one pending row of a batch that is not finished (update <-> skip <-> create), with a reason, audited `imp_row_action`; the previous values are kept in the row's `payload._policy`, so an override is never lost and is always reversible. `ImportRow.policy_override` shows it. `ImportBatch.counts.skipped` counts the skipped rows (inside `error`). Register templates only; master, sites, stream, list-values and holiday templates are unchanged. No table, permission key or grant change.
     ## Conventions
     - **Base path** `/api/v1`. JSON property names are snake_case (ADR 0001).
     - **Auth**: session cookie `pmis_session` created by the local password sign-in (ADR 0012) or the Entra OIDC flow (ADR 0002). Unsafe methods (POST, PUT, PATCH, DELETE)
@@ -12545,6 +12546,50 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/existing-rows:
+    get:
+      tags: [settings]
+      operationId: getExistingRowsSettings
+      summary: What an upload does with a row that matches an existing record (imports.existing_rows)
+      description: |
+        0.15.4231 (DAY1-8). `update` (default, today's behaviour: the record is updated and the preview shows the per-field old -> new diff), `skip` (the row is set aside as an error row with the code `duplicate_skipped`, listed in the batch review and the error report, never approved, saved or exported) or `create` (a new record, the last value of the matched unique key suffixed with ` (2)`). `registers` overrides the default per register key. Covers every register import through the shared upload path; master, sites, stream, list-values and holiday templates are not covered. `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExistingRowsSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setExistingRowsSettings
+      summary: Change what a row that matches an existing record does (reason, If-Match, audited)
+      description: |
+        0.15.4231. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden`). A register key that does not exist is 422 (`unknown_register`), a reason and If-Match are required. Saving the values in force is 409 `invalid_transition`. Audited as `imp_existing_policy_update` with the values before and after.
+      x-db-path: admin_set_imp_existing_policy
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExistingRowsSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExistingRowsSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/template-change-notice:
     get:
       tags: [settings]
@@ -19220,6 +19265,7 @@ paths:
                 template_id: {type: string, description: The template the user selected.}
                 task_id: {type: string, format: uuid, description: 'Set when uploading from beside a task (per-task template). The batch response then carries `task_id` and its `site_id`; the template must be one the task uses, else 422.'}
                 mode: {type: string, enum: [submit, draft], default: submit, description: 'Q206 (0.12.8): `draft` = Save Draft / Planning (stream templates and the Master sheet only; a register file is always submitted, 422 otherwise).'}
+                existing_rows: {type: string, enum: [skip, update, create], description: 'DAY1-8 (4232): what this upload does with a row that matches an existing record; register templates only (422 otherwise). Without it the register mode of `GET /settings/existing-rows` applies, then its default. A single row can still be overridden in the preview.'}
                 historical_load_reason: {type: string, minLength: 3, maxLength: 2000, description: 'Q462 (0.14.3): marks the batch "historical load: accept without documents". A System Admin only, with a step-up, while `GET /settings/historical-waiver` is open; a Site Register stream template in submit mode only (422 `validation_failed` otherwise; 403 `action_forbidden` for anyone else; 409 `invalid_transition` when the waiver is closed). The rows whose task has an actual date on or before the cutoff date are not refused for missing documents (warning `historical_no_documents`); the batch is sent by the same System Admin (the uploader).'}
       responses:
         '202':
@@ -19398,6 +19444,56 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /import-batches/{batch_id}/rows/{row_id}/action:
+    parameters:
+    - {$ref: '#/components/parameters/BatchId'}
+    post:
+      tags: [templates]
+      operationId: setImportRowAction
+      summary: 'DAY1-8 (0.15.4231): override one staged row of the preview: update, skip or create (reason, audited)'
+      description: |
+        For a row that matches an existing record, the uploader (the import right on the row's region, 403 `region_forbidden`) overrides what the upload policy staged: `update` (the record is updated, the per-field old -> new diff is shown), `skip` (the row is set aside as an error row with the code `duplicate_skipped`, never approved, saved or exported) or `create` (a new record, the last value of the matched unique key suffixed with ` (2)`). Only a pending row of a batch that is not finished (409 `invalid_transition`), and only a row that matches an existing record. A reason of at least 3 characters is required (422 `validation_failed`); audited as `imp_row_action`. The previous values are kept in the row's `payload._policy` (`ImportRow.policy_override`), so an override is never lost and is always reversible. The answer is the batch counts.
+      x-db-path: imp_set_row_action
+      parameters:
+      - name: row_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ImportRowActionInput'}
+      responses:
+        '200':
+          description: The batch counts after the override (the same object as `ImportBatch.counts`, plus `status`).
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                required: [status, c_create, c_update, c_unchanged, c_error, c_pending, c_approved, c_rejected, c_held, c_saved, c_duplicate, c_overridden, c_skipped]
+                properties:
+                  status: { type: string }
+                  c_create: { type: integer }
+                  c_update: { type: integer }
+                  c_unchanged: { type: integer }
+                  c_error: { type: integer }
+                  c_pending: { type: integer }
+                  c_approved: { type: integer }
+                  c_rejected: { type: integer }
+                  c_held: { type: integer }
+                  c_saved: { type: integer }
+                  c_duplicate: { type: integer }
+                  c_overridden: { type: integer }
+                  c_skipped: { type: integer }
+                  c_admin_approved: { type: integer }
+                  c_incomplete: { type: integer }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /import-batches/{batch_id}/decisions:
     parameters:
     - {$ref: '#/components/parameters/BatchId'}
@@ -30891,6 +30987,7 @@ components:
             incomplete: { type: integer, description: '0087: of those, the rows approved with missing data (flagged `incomplete`).' }
             overridden: { type: integer, description: '0432: of the `error` rows, those set aside because a later row of the same record in the file won (`overridden_by_later_row`, setting `imports.duplicate_rows` = last). Counted inside `error`; 0 while the setting is `first`.' }
             duplicate: { type: integer, description: '0365 (P4): of the `error` rows, those refused because the same record is already in the file (`duplicate_in_file`). Counted inside `error`, shown as a category of its own.' }
+            skipped: { type: integer, description: '0.15.4231: of the `error` rows, those set aside because the row matches an existing record and the policy (or a per-row override) is `skip` (`duplicate_skipped`). Counted inside `error`; 0 while the policy is `update`.' }
         job_id: { type: [string, 'null'], description: 'Always null (a big upload reports its progress in `progress`, 0.15.3).' }
         upload_id: { type: string, format: uuid, description: '0.15.3: the upload staged in the background that produced this batch (or that this answer is, while `parsing`).' }
         upload: { $ref: '#/components/schemas/ImportUploadInfo' }
@@ -30949,6 +31046,7 @@ components:
               code: { type: string, description: 'For example `site_not_in_scope`, `invalid_date`, `not_in_list`, `required`, `duplicate_in_file`, `formula_not_allowed`, `not_entry_holder`, `action_forbidden`, `stale_base`; a task row also `task_not_on_site`, `task_not_open`, `task_approved`, `actual_date_required`, `actual_start_required` (Q209), `ambiguous_mapping` (Q205), `mandatory_slots_missing`, `future_date`; or a register rule (`in_house_with_pr`).' }
               message: { type: string }
         decision: { type: string, enum: [pending, approved, rejected, pending_previous_approval, saved], description: '`saved`: a Save Draft / Planning row was saved without submission (0.12.8).' }
+        policy_override: { type: [string, 'null'], enum: [skip, create, 'null'], description: '0.15.4231 (DAY1-8): the per-row override in force on this row (`POST /import-batches/{batch_id}/rows/{row_id}/action`); null when none.' }
         hold_reason: { type: string, enum: [open_version, open_submission, predecessor_open, gate_locked], description: Why a row is held `pending_previous_approval`. }
         decided_by: { $ref: '#/components/schemas/UserRef' }
         note: { type: [string, 'null'] }
@@ -34242,6 +34340,33 @@ components:
       properties:
         default: { type: string, enum: [first, last] }
         registers: { type: object, additionalProperties: { type: string, enum: [first, last] } }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    ExistingRowsSettings:
+      type: object
+      description: '0.15.4231. The setting `imports.existing_rows`.'
+      required: [default, registers, version, can_edit]
+      properties:
+        default: { type: string, enum: [skip, update, create] }
+        registers: { type: object, additionalProperties: { type: string, enum: [skip, update, create] }, description: 'Register key to mode; a register not listed uses `default`.' }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean }
+    ExistingRowsSettingsInput:
+      type: object
+      additionalProperties: false
+      required: [default, registers, reason]
+      properties:
+        default: { type: string, enum: [skip, update, create] }
+        registers: { type: object, additionalProperties: { type: string, enum: [skip, update, create] } }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    ImportRowActionInput:
+      type: object
+      additionalProperties: false
+      required: [action, reason]
+      description: '0.15.4231 (DAY1-8). The override of one staged row that matches an existing record.'
+      properties:
+        action: { type: string, enum: [skip, update, create] }
         reason: { type: string, minLength: 3, maxLength: 1000 }
     ImportsSettings:
       type: object
