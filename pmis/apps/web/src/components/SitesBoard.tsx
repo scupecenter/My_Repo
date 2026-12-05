@@ -110,7 +110,7 @@ export function SitesBoard({ query, swimlane, size = 'md' }: { query: Record<str
         </div>
       )}
       {b && (
-        <BoardGrid onDropTo={onDropTo} dragId={(x) => x.id} size={size} testid="sites-board-scroll" emptyTestid="sites-board-empty" empty={t('board.empty')} total={b.total} showLanes={swimlane !== 'none'}
+        <BoardGrid<Board["cells"][number]["cards"][number]> onDropTo={onDropTo} dragId={(x) => x.id} size={size} testid="sites-board-scroll" emptyTestid="sites-board-empty" empty={t('board.empty')} total={b.total} showLanes={swimlane !== 'none'}
           columns={b.columns.map((c) => ({ key: c.key, name: colName(c), count: c.count, wip: c.wip_limit !== null ? { limit: c.wip_limit, over: !!c.over_wip, text: c.over_wip ? t('board.wip_over', { count: c.count, limit: c.wip_limit }) : t('board.wip_limit', { limit: c.wip_limit }) } : null }))}
           lanes={b.lanes.map((l) => ({ key: l.key, name: laneName(l), count: l.count }))}
           label={(c, l) => `${c.name} · ${l.name}`}
