@@ -10,7 +10,7 @@ export function PacQtySource() {
   const q = usePacSettings();
   const save = useSavePacSettings();
   const [open, setOpen] = useState(false);
-  const [src, setSrc] = useState<'as_built' | 'net'>('as_built');
+  const [src, setSrc] = useState<'as_built' | 'net'>('net');
   const cur = q.data;
   if (!cur) return null;
   return (
