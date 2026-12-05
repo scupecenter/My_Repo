@@ -13,13 +13,16 @@ export const DEMO = {
 export type DemoAccount = keyof typeof DEMO;
 
 /** Local sign-in through the one box. */
-export async function login(page: Page, account: DemoAccount) {
+export async function login(page: Page, account: DemoAccount, opts: { keepTour?: boolean } = {}) {
   // The "Review the change" step before a settings save is a personal option; the end-to-end flows save directly.
   await page.addInitScript(() => { if (localStorage.getItem('pmis.settingsPreview') === null) localStorage.setItem('pmis.settingsPreview', 'off'); });
   await page.goto('/login');
   await page.getByTestId('login-identifier').fill(DEMO[account].id);
   await page.getByTestId('login-password').fill(DEMO[account].password);
   await page.getByTestId('login-submit').click();
+  // Item 12: the first-use tour card opens by itself on a first sign-in. Skip it (it is remembered per person) so it does not sit over the page the test drives;
+  // the mobile shell spec keeps it on purpose.
+  if (!opts.keepTour) await page.getByTestId('tour-skip').click({ timeout: 6000 }).catch(() => undefined);
 }
 
 /** Answers the step-up dialog of a local session with the account's password. */
