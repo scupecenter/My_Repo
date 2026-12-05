@@ -89,3 +89,4 @@ The seed document names are in the `documents` column of `task-catalogue.csv`. I
   **When** it is uploaded
   **Then** it closes its task through the task workflow.
   **And** it is never used to close a snag, and QC photos are never used to close a task.
+- **Built (migration 7223, guard and test only):** nothing links the two today and nothing is changed. `qc_dl10_leaks()` lists any stored function that changes a snag and reads the document tables, or changes a task and reads the snag photos; `test/dl10-separation.test.ts` requires the list to be empty (and proves the scan detects a coupling), and checks that a QC photo upload changes no task row and only moves the snag to the review step. Limit: the scan covers stored database functions; the closing of an acceptance task through its document is covered by the task workflow tests.
