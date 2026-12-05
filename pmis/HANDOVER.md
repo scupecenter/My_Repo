@@ -31,6 +31,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Money in the field tile (B4) | `apps/api/prisma/migrations/0816_finance_hub_outstanding`, `apps/web/src/pages/FinanceHub.tsx` | Finance hub tile of open advances per custodian and site; rows are exactly what the register screen shows the caller, each amount follows `fin_amounts_visible()` (null when hidden); widget `outstanding` in Settings > Screens > Finance hub. Read only; no permission change. |
 |---|---|---|
 | OCR of scanned documents (N-090) | `apps/api/prisma/migrations/0892_ocr_scanned_documents`, `apps/web/src/pages/settings/DocumentSearchIndex.tsx` | OCR text extraction for scanned documents with bundled AR/EN language data and a Document search index settings screen; off by default behind a System Admin switch. |
+| Plan row to work link (PW-1) | `apps/api/prisma/migrations/1533`, `1534`, `1535` | Link a daily plan row to a work type and task list by readiness point with task counts in the plan and carry-over of unfinished tasks; new table `daily_plan_row_tasks`, execution permissions documented in migration 1534. |
 | Data model | `apps/api/prisma/schema.prisma` | Prisma schema (144 models and 34 enums on 2026-12-04) |
 | Migrations | `apps/api/prisma/migrations/0001`–`5066` | 0001 init to 5066 chat webhook (471 folders). Each mirrors a file in `db/sql/` where one exists; keep both copies identical. |
 | Row-level security, identity writes | `db/sql/002`–`008` | Region RLS, config write checks, `idm_*` functions. Read ADR 0003 before touching them. |

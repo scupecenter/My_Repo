@@ -6320,6 +6320,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/daily-plans/rows/{row_id}/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The task checklist of a plan row
+         * @description Every task of the work type stage at the row site, and every task ticked by hand, with its state, whether it is ready, whether it is done and whether it is ticked. Also the site blockers of the field-trip request. Needs the view right on the Daily Plan of the region.
+         */
+        get: operations["getDailyPlanRowTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/daily-plans/rows/{row_id}/work-type": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the work type of a plan row
+         * @description L1 of the Matrix row `daily_plan` in the region, or a System Admin; unlocked day (409 `plan_locked`). Drops the earlier default ticks and ticks the tasks of the new stage that are still to do (Settings: select_all_default). Ticks added by hand stay. null clears the type. Audited.
+         */
+        put: operations["setDailyPlanRowWorkType"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/daily-plans/rows/{row_id}/tasks/{task_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Tick or untick one task on a plan row
+         * @description Same rights as the work type. A task of the site that the work type does not list is added by hand. Audited.
+         */
+        put: operations["setDailyPlanRowTask"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/daily-plans/{date}/regions/{region_id}/sites": {
         parameters: {
             query?: never;
@@ -23595,6 +23655,10 @@ export interface components {
              * @description The stored row (null until the row is saved or added); the target of a row lock (0.15.409).
              */
             row_id?: string | null;
+            /** @description 1535 (PW-1). The stage code chosen as the work type of the row; null on rows that never chose one. */
+            work_type?: string | null;
+            /** @description 1535. True when the row has ticked tasks: its planned and actual items and counts then come from them. */
+            tasks_managed?: boolean;
             region_id: number;
             /** Format: uuid */
             site_id: string;
@@ -23736,6 +23800,37 @@ export interface components {
              */
             company_party_id?: string | null;
         };
+        DailyPlanRowTasks: {
+            /** Format: uuid */
+            row_id: string;
+            work_type: string | null;
+            /** @description trip_blockers of the site (procurement, access): true = the field-trip request is closed for that reason. */
+            blockers: {
+                [key: string]: boolean;
+            };
+            tasks: {
+                /** Format: uuid */
+                task_id: string;
+                code: string;
+                name_en: string;
+                name_ar?: string | null;
+                stage: string;
+                state: string;
+                /** Format: date */
+                planned_date?: string | null;
+                /** Format: date */
+                actual_date?: string | null;
+                selected: boolean;
+                /** @enum {string|null} */
+                source?: "default" | "added" | null;
+                /** @description Copied from the previous working day. */
+                carried?: boolean;
+                /** @description The task can be worked now (open, entry or returned). */
+                ready: boolean;
+                /** @description Submitted with an actual date. */
+                done: boolean;
+            }[];
+        };
         DailyPlanSettingsInput: {
             columns: {
                 progress: components["schemas"]["DailyPlanColumn"][];
@@ -23756,6 +23851,20 @@ export interface components {
                 /** @description Block while the site has no registered access permit or permit request (422 permit_missing). */
                 access?: boolean;
             };
+            /** @description 1534 (PW-1). Optional (absent keeps the stored value): the work types of a plan row, each a stage code. Empty = one work type per stage of each stream. */
+            work_types?: {
+                /** @description The stage code (for example MS3). */
+                code: string;
+                label_en: string;
+                label_ar?: string | null;
+                stream?: string | null;
+            }[];
+            /** @description 1534. Optional, true by default: choosing a work type ticks every task of that stage that is still to do. */
+            select_all_default?: boolean;
+            /** @description 1534. Optional, true by default: unfinished ticked tasks are copied to the next working day. */
+            carry_over?: boolean;
+            /** @description 1534. Optional, true by default: the checklist shows a ready dot per task. */
+            ready_check?: boolean;
         };
         DailyPlanSettings: components["schemas"]["DailyPlanSettingsInput"] & {
             version: number;
@@ -42903,6 +43012,98 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDailyPlanRowTasks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                row_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The checklist. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyPlanRowTasks"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setDailyPlanRowWorkType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                row_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description A code of the work type list (Settings > My Work > Daily Plan), or null. */
+                    work_type: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The checklist after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyPlanRowTasks"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setDailyPlanRowTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                row_id: string;
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    selected: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The checklist after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyPlanRowTasks"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     addDailyPlanSite: {

@@ -1,5 +1,6 @@
 import { WeatherBadge } from '@/components/WeatherBadge';
 import { ChevronLeft, ChevronRight, ClipboardCopy, Download, FileSpreadsheet, ListPlus, Lock, LockOpen, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
+import { RowTasksPanel } from './DailyPlanTasks';
 import { RequiredMark } from '@/components/RequiredMark';
 import { Fragment, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -217,6 +218,7 @@ export function DailyPlan() {
                       return (
                         <td key={id} className={`${table.density === 'compact' ? 'p-1' : 'p-2'} whitespace-pre-line`} data-testid={`daily-plan-cell-${r.site_code}-${id}`}>
                           {id === 'site_code' ? <Link className="mono font-semibold text-accentText hover:underline" to={`/sites/${r.site_id}`}>{v}</Link> : v}
+                          {id === 'site_code' && r.work_type && <span className="chip ms-1" data-testid={`daily-plan-work-type-${r.site_code}`}>{r.work_type}</span>}
                           {id === 'site_code' && <TripDots siteId={r.site_id} testid={`daily-plan-dots-${r.site_code}`} />}
                           {id === 'site_code' && shownDate && <WeatherBadge siteId={r.site_id} date={shownDate} testid={`daily-plan-weather-${r.site_code}`} />}
                           {manual && <span className="ms-1 inline-block align-middle text-accentText" title={t('dailyPlan.manual_value', { auto: (r.auto as Record<string, string | null>)[id] ?? '' })} data-testid={`daily-plan-manual-${r.site_code}-${id}`}><Pencil size={11} aria-label={t('dailyPlan.manual')} /></span>}
@@ -347,6 +349,7 @@ function RowDialog({ row, tab, onClose, onSave, busy, error }: {
           <textarea className="input mt-1 min-h-12 font-normal" data-testid="daily-plan-field-reason" aria-required={below} value={reason} onChange={(e) => setReason(e.target.value)} />
           {below && !reason.trim() && <span role="alert" className="text-xs font-normal text-lateInk" data-testid="daily-plan-reason-required">{t('dailyPlan.reason_required')}</span>}
         </label>
+        <RowTasksPanel rowId={row.row_id ?? null} canEdit />
         <label className="text-sm font-semibold">{t('dailyPlan.col.plan_type')}
           <select className="input mt-1 font-normal" data-testid="daily-plan-field-plan_type" value={planType} onChange={(e) => setPlanType(e.target.value)}>
             <option value="">{t('dailyPlan.empty_value')}</option>

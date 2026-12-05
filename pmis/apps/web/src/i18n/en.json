@@ -9327,6 +9327,18 @@
     "result_no_backup": "This reset ran without a backup: no backup restores the database to the moment before it. Only the files in the quarantine can be put back."
   },
   "dailyPlan": {
+    "work_save_first": "Save the row once, then choose its work type.",
+    "work_type": "Work type",
+    "work_tasks": "Tasks of this row",
+    "work_none": "No work type",
+    "work_no_tasks": "No task to show for this work type.",
+    "work_ready": "Ready to work",
+    "work_not_ready": "Not ready yet",
+    "work_done": "Done",
+    "work_carried": "Carried over",
+    "work_blocked_procurement": "No approved procurement yet",
+    "work_blocked_access": "No access request yet",
+    "work_choose": "Choose a work type to list its tasks.",
     "template": "Download template (this day)",
     "import": "Import from template",
     "import_apply": "Apply file",
@@ -9419,6 +9431,12 @@
     "company_unavailable": "The companies list needs the Procurement, GECOL or HLC view."
   },
   "dailyPlanSettings": {
+    "work": "Work types",
+    "work_types": "Work types of a plan row",
+    "work_types_hint": "One per line: code | English | Arabic. Leave empty to use one work type per stage of each stream.",
+    "select_all": "Choosing a work type ticks every task of that stage that is still to do",
+    "carry_over": "Carry unfinished ticked tasks to the next working day",
+    "ready_check": "Show a ready dot beside each task",
     "title": "Daily Plan",
     "note": "The columns of each tab and their order, the regions the screen opens with, the time after which today's plan locks itself, and the hour of the reminder to the L1 holders when the next working day is still empty. Export and Copy for email always keep the column order of the owner's sheet.",
     "move_up": "Move {{col}} up",
