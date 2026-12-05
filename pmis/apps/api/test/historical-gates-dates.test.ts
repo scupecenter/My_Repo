@@ -349,7 +349,9 @@ describe('0127: gates the site moved past are open, milestones with no date take
       ['D1', 'locked'], ['D2', 'locked'], ['D3', 'locked'], ['D4', 'locked'], ['D4b', 'locked'], ['D5', 'locked'], ['D6', 'locked'], ['MS5', 'locked']]);
     await db.query(`UPDATE task_instances t SET lock_reason = 'gate_closed:G3' FROM task_definitions td WHERE td.id = t.task_def_id AND td.code = 'MS3' AND t.site_id = $1`, [sw.id]);
     // a stop work in force on PTW - TE (the stop-work condition of G5 and G7; G3 holds CW) before the load
-    await db.query(`INSERT INTO permit_records (site_id, region_id, permit_type, status, has_expiry, stop_work) VALUES ($1, $2, 'PTW - TE', 'Approved', false, true)`, [sw.id, R]);
+    await db.query(`INSERT INTO register_records (entity_id, version_no, register_key, site_id, region_id, state, is_current, data, approved_at, current_level)
+       VALUES (gen_random_uuid(), 1, 'permits_hse', $1, $2, 'approved', true,
+               '{"permit_type": "PTW - TE", "status": "Approved", "has_expiry": false, "stop_work": true}'::jsonb, now(), 3)`, [sw.id, R]);
     await load(admin, await masterFile([{ A: 1, B: sw.code, BV: day('2026-03-01'), CC: day('2026-03-10'), CJ: day('2026-03-20'), CS: day('2026-03-25') }]));
 
     // G3 (PTW - CW) is not touched by the TE stop work: it opens on the evidence of B8, as without it
@@ -363,17 +365,19 @@ describe('0127: gates the site moved past are open, milestones with no date take
     expect((await tasks(sw.id)).MS5!.state).toBe('locked');
 
     // the stop work is lifted: the next catch-up opens the gate on the same evidence (D2)
-    await db.query(`UPDATE permit_records SET stop_lifted_date = '2026-03-16' WHERE site_id = $1 AND stop_lifted_date IS NULL`, [sw.id]);
+    await db.query(`UPDATE register_records SET data = data || '{"stop_lifted_date": "2026-03-16"}'::jsonb WHERE register_key = 'permits_hse' AND site_id = $1 AND is_current AND voided_at IS NULL AND coalesce(data ->> 'stop_lifted_date', '') = ''`, [sw.id]);
     await catchUp();
     expect(await gate(sw.id, 'G5')).toMatchObject({ status: 'open' });
     const ov5 = (await overrides(sw.id, 'historical_gate_open')).find((o) => o.after.gate === 'G5')!;
     expect(ov5.after).toMatchObject({ evidence_task: 'D2', evidence_date: '2026-03-10' });
 
     // a stop work in force holds even a gate the rule already opened: gate_eval keeps it blocked while the override stands
-    await db.query(`INSERT INTO permit_records (site_id, region_id, permit_type, status, has_expiry, stop_work) VALUES ($1, $2, 'PTW - TE', 'Approved', false, true)`, [sw.id, R]);
+    await db.query(`INSERT INTO register_records (entity_id, version_no, register_key, site_id, region_id, state, is_current, data, approved_at, current_level)
+       VALUES (gen_random_uuid(), 1, 'permits_hse', $1, $2, 'approved', true,
+               '{"permit_type": "PTW - TE", "status": "Approved", "has_expiry": false, "stop_work": true}'::jsonb, now(), 3)`, [sw.id, R]);
     expect((await g5()).status).toBe('blocked');
     expect((await g5()).reasons.map((r) => r.kind)).toContain('stop_work');
-    await db.query(`UPDATE permit_records SET stop_lifted_date = '2026-03-17' WHERE site_id = $1 AND stop_lifted_date IS NULL`, [sw.id]);
+    await db.query(`UPDATE register_records SET data = data || '{"stop_lifted_date": "2026-03-17"}'::jsonb WHERE register_key = 'permits_hse' AND site_id = $1 AND is_current AND voided_at IS NULL AND coalesce(data ->> 'stop_lifted_date', '') = ''`, [sw.id]);
     expect(await gate(sw.id, 'G5')).toMatchObject({ status: 'open' });
   });
 });
