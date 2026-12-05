@@ -1,4 +1,4 @@
-import * as Dialog from '@radix-ui/react-dialog';
+import { FormDialog } from '@/components/FormDialog';
 import * as Popover from '@radix-ui/react-popover';
 import { Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -39,7 +39,7 @@ function AddHolder({ onAdd, onAddBoth, taken, otherLevel }: { onAdd: (a: MatrixA
                 <button type="button" className="flex min-w-0 flex-1 items-center gap-2 rounded-md p-1.5 text-start hover:bg-hover" data-testid={`matrix-opt-${o.kind}-${o.employee_id ?? o.ref_id}`} onClick={() => onAdd(o)}>
                   <span className="chip bg-card2">{t(`holder.${o.kind}`)}</span>{o.label}{o.employee_id && <span className="mono text-xs text-mute">{o.employee_id}</span>}
                 </button>
-                {/* the explicit option of CLAUDE.md: grant L1 and L2 together to one holder (a submission is then the final approval, B5) */}
+                {/* the explicit option of owner-answers-2026-11-04.md: grant L1 and L2 together to one holder (a submission is then the final approval, B5) */}
                 <button type="button" className="btn px-1.5 py-0.5 text-xs" title={t('matrix.grant_both_hint')} aria-label={t('matrix.grant_both_for', { name: o.label })}
                   data-testid={`matrix-both-${o.kind}-${o.employee_id ?? o.ref_id}`} onClick={() => onAddBoth(o)}>{t('matrix.grant_both', { other: otherLevel })}</button>
               </li>
@@ -124,21 +124,11 @@ function Overrides() {
           ))}
         </ul>
       )}
-      <Dialog.Root open={!!target} onOpenChange={(o) => { if (!o) setTarget(null); }}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-scrim/60" />
-          <Dialog.Content data-testid="matrix-override-dialog" className="card fixed inset-x-0 top-1/4 z-50 mx-auto w-[min(460px,92vw)] space-y-3 p-5">
-            <Dialog.Title className="font-bold">{t('matrix.override_delete_title')}</Dialog.Title>
-            <Dialog.Description className="text-sm text-mute">{t('matrix.override_delete_body')}</Dialog.Description>
-            <label htmlFor="mx-del-reason" className="text-sm font-semibold">{t('matrix.reason')}</label>
-            <textarea id="mx-del-reason" data-testid="matrix-override-reason" className="input min-h-20" value={why} onChange={(e) => setWhy(e.target.value)} />
-            <div className="flex justify-end gap-2">
-              <button className="btn" onClick={() => setTarget(null)}>{t('common.cancel')}</button>
-              <button className="btn btn-primary" data-testid="matrix-override-confirm" disabled={why.trim().length < 3 || del.isPending} onClick={confirm}>{t('matrix.override_delete')}</button>
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <FormDialog open={!!target} onClose={() => setTarget(null)} title={t('matrix.override_delete_title')} description={t('matrix.override_delete_body')} testid="matrix-override-dialog" withReason={false}
+        submitTestid="matrix-override-confirm" submitLabel={t('matrix.override_delete')} disabled={why.trim().length < 3 || del.isPending} onSubmit={confirm}>
+        <label htmlFor="mx-del-reason" className="block text-sm font-semibold">{t('matrix.reason')}</label>
+        <textarea id="mx-del-reason" data-testid="matrix-override-reason" className="input min-h-20" value={why} onChange={(e) => setWhy(e.target.value)} />
+      </FormDialog>
     </section>
   );
 }
@@ -266,21 +256,11 @@ export function MatrixPage() {
         {q.isLoading && <p className="p-4 text-mute">{t('common.loading')}</p>}
       </div>
       <Overrides />
-      <Dialog.Root open={asking} onOpenChange={setAsking}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-scrim/60" />
-          <Dialog.Content data-testid="matrix-publish-dialog" className="card fixed inset-x-0 top-1/4 z-50 mx-auto w-[min(460px,92vw)] space-y-3 p-5">
-            <Dialog.Title className="font-bold">{t('matrix.publish_title')}</Dialog.Title>
-            <Dialog.Description className="text-sm text-mute">{t('matrix.publish_body')}</Dialog.Description>
-            <label htmlFor="mx-reason" className="text-sm font-semibold">{t('matrix.reason')}</label>
-            <textarea id="mx-reason" data-testid="matrix-reason" className="input min-h-20" value={reason} onChange={(e) => setReason(e.target.value)} />
-            <div className="flex justify-end gap-2">
-              <button className="btn" onClick={() => setAsking(false)}>{t('common.cancel')}</button>
-              <button className="btn btn-primary" data-testid="matrix-publish-confirm" disabled={reason.trim().length < 3 || publish.isPending} onClick={send}>{t('matrix.publish')}</button>
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <FormDialog open={asking} onClose={() => setAsking(false)} title={t('matrix.publish_title')} description={t('matrix.publish_body')} testid="matrix-publish-dialog" withReason={false}
+        submitTestid="matrix-publish-confirm" submitLabel={t('matrix.publish')} disabled={reason.trim().length < 3 || publish.isPending} onSubmit={send}>
+        <label htmlFor="mx-reason" className="block text-sm font-semibold">{t('matrix.reason')}</label>
+        <textarea id="mx-reason" data-testid="matrix-reason" className="input min-h-20" value={reason} onChange={(e) => setReason(e.target.value)} />
+      </FormDialog>
     </div>
   );
 }
