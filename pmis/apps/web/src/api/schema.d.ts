@@ -11478,7 +11478,7 @@ export interface paths {
         get?: never;
         /**
          * Switch the duplicate-number warning of a register text column
-         * @description 0.15.5120 (C3-19). System Admin or a delegate of `fields.edit` (403 otherwise). A flagged text column warns, on the form and on the saved record, when another current record of the register holds the same value (trimmed, case-insensitive). Warn only, nothing is refused; `enabled` true on a column that is not text answers 422. If-Match (the column version) is optional. Audited (`register_field_warn_duplicates`). Setting the flag never changes a record.
+         * @description 0.15.8005 (C3-19). System Admin or a delegate of `fields.edit` (403 otherwise). A flagged text column warns, on the form and on the saved record, when another current record of the register holds the same value (trimmed, case-insensitive). Warn only, nothing is refused; `enabled` true on a column that is not text answers 422. If-Match (the column version) is optional. Audited (`register_field_warn_duplicates`). Setting the flag never changes a record.
          */
         put: operations["setRegisterFieldWarnDuplicates"];
         post?: never;
@@ -24289,7 +24289,7 @@ export interface components {
             default_value?: unknown;
             /** @description 0.15.731 (B3). On a new record the form prefills the column from the latest record of the chosen site (absent = no); never applied by the server. */
             prefill_from_last?: boolean;
-            /** @description 0.15.5120 (C3-19). The form and the record warn when another current record of the register holds the same value (absent = no); warn only. */
+            /** @description 0.15.8005 (C3-19). The form and the record warn when another current record of the register holds the same value (absent = no); warn only. */
             warn_duplicates?: boolean;
             is_active: boolean;
             /** @description Protected: code or a derived rule depends on it. */
@@ -24430,7 +24430,7 @@ export interface components {
             default_value?: unknown;
             /** @description 0.15.731 (B3). On a new record the form prefills the field from the latest record of the chosen site (absent = no); never applied by the server. */
             prefill_from_last?: boolean;
-            /** @description 0.15.5120 (C3-19). The form and the record warn when another current record of the register holds the same value (absent = no); warn only. */
+            /** @description 0.15.8005 (C3-19). The form and the record warn when another current record of the register holds the same value (absent = no); warn only. */
             warn_duplicates?: boolean;
             is_custom?: boolean;
             /** @description 0.4.6. The form section of a base field (for example `Request`, `Validity`, `PTW checks`), in English, in the order of the fields. Absent for custom fields. */

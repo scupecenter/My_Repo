@@ -311,7 +311,7 @@ export const REGISTER_DEFS: RegisterDefinition[] = [
 /** The template of each register (contract 0.7.0: one `TPL-*` per register, issued by the database). Only these four have a sample upload in the mock. */
 // 0.15.240: intake triage on the Issue Log and the Change Control Log (RegisterDefinition.triage_enabled)
 for (const d of REGISTER_DEFS) if (d.register_key === 'issues' || d.register_key === 'change_control') d.triage_enabled = true;
-// 5120 (C3-19): the number columns that warn about a duplicate (migration seed; an admin switches any text column in Settings > Register columns)
+// 8005 (C3-19): the number columns that warn about a duplicate (migration seed; an admin switches any text column in Settings > Register columns)
 for (const [reg, code] of [['procurement', 'pr_no'], ['procurement', 'po_wo_no'], ['gecol', 'pr_no'], ['gecol', 'meter_no'], ['car_dispatcher', 'plate_no'], ['tools_equipment', 'equipment_no'], ['tools_equipment', 'serial_no'], ['invoices', 'invoice_no']] as const) {
   const f = REGISTER_DEFS.find((d) => d.register_key === reg)?.fields.find((x) => x.code === code);
   if (f) (f as { warn_duplicates?: boolean }).warn_duplicates = true;

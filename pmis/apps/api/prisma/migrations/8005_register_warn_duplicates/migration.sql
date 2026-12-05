@@ -1,5 +1,5 @@
--- 5120_register_warn_duplicates: which number columns warn about a duplicate becomes a setting of the column (C3-19).
--- Mirror: prisma/migrations/5120_register_warn_duplicates/migration.sql (kept identical to db/sql/5120_register_warn_duplicates.sql).
+-- 8005_register_warn_duplicates: which number columns warn about a duplicate becomes a setting of the column (C3-19).
+-- Mirror: prisma/migrations/8005_register_warn_duplicates/migration.sql (kept identical to db/sql/8005_register_warn_duplicates.sql).
 --
 --   Additive. register_fields gets warn_duplicates (boolean, false = off). A flagged text column shows a soft note on the record form, and on the saved record,
 --   when another current record of the same register already holds the same value (trimmed, case-insensitive). The warning never blocks a save; nothing
@@ -9,7 +9,7 @@
 --   admin_reg_field_warn_duplicates_set(register, code, enabled, reason, version) is the one door (System Admin or a delegate of fields.edit, as
 --   admin_reg_field_prefill_set). Setting the flag never changes a record. No permission is widened.
 ALTER TABLE register_fields ADD COLUMN warn_duplicates boolean NOT NULL DEFAULT false;
-COMMENT ON COLUMN register_fields.warn_duplicates IS '5120 (C3-19): warn on the form and on the record when another current record of the register holds the same value (false = off); warn only, never blocks.';
+COMMENT ON COLUMN register_fields.warn_duplicates IS '8005 (C3-19): warn on the form and on the record when another current record of the register holds the same value (false = off); warn only, never blocks.';
 
 CREATE OR REPLACE FUNCTION rcol_json(f public.register_fields) RETURNS jsonb
 LANGUAGE sql STABLE SET search_path = pg_catalog, public AS $$

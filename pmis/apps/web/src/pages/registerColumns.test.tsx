@@ -164,7 +164,7 @@ describe('register columns (0.15.103): the default value of a column', () => {
   });
 });
 
-describe('register columns (5120, C3-19): the duplicate warning of a text column', () => {
+describe('register columns (8005, C3-19): the duplicate warning of a text column', () => {
   it('is admin only and text only, is seeded on for the numbers of B2, and is switched from the column list and served to the form', async () => {
     await signIn('engineer');
     expect(await errCode(api.put('/registers/gecol/fields/remark/warn-duplicates', { body: { enabled: true, reason: 'Warn on duplicates' } }))).toBe('403:action_forbidden');

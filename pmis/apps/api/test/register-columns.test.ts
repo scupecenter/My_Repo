@@ -446,7 +446,7 @@ describe('prefill from the latest record of the site (0776, B3)', () => {
   });
 });
 
-describe('warn about a duplicate number per column (5120, C3-19)', () => {
+describe('warn about a duplicate number per column (8005, C3-19)', () => {
   const warn = (code: string, enabled: boolean, who: Actor = admin, headers: Record<string, string> = {}) => who.api.call('put', `${F}/${code}/warn-duplicates`, { enabled, reason: REASON }, headers);
   const check = (code: string, value: string) => admin.api.call('get', `/registers/gecol/duplicate-check?field=${code}&value=${encodeURIComponent(value)}`);
   it('is a flag of a text column: admin only, audited, stale version refused, served to the form, and the check follows it', async () => {

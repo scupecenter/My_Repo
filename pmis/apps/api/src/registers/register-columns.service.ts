@@ -157,7 +157,7 @@ export class RegisterColumnsService {
     return this.door(Prisma.sql`SELECT admin_reg_field_prefill_set(${key}::text, ${field}::text, ${b.enabled}::boolean, ${b.reason}::text, ${this.optionalVersion(ifMatch)}::int) AS r`);
   }
 
-  /** 5120 (C3-19): the warn_duplicates flag of a text column; the form and the record warn when another current record of the register holds the same value (warn only). */
+  /** 8005 (C3-19): the warn_duplicates flag of a text column; the form and the record warn when another current record of the register holds the same value (warn only). */
   async setWarnDuplicates(key: string, field: string, ifMatch: string | undefined, raw: unknown): Promise<Json> {
     const b = parse(warnDuplicatesBody, raw);
     await this.access.requireAdmin('fields', 'edit');

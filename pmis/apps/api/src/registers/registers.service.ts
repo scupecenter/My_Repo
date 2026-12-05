@@ -770,7 +770,7 @@ export class RegistersService {
   }
 
   /**
-   * B2: a warning (never an error) on a record whose flagged number column (register_fields.warn_duplicates, 5120) is also held by another current record of
+   * B2: a warning (never an error) on a record whose flagged number column (register_fields.warn_duplicates, 8005) is also held by another current record of
    * the same register that the caller may see. One set-based query for the whole page. The message names the count only; the screens read the record list for the rest.
    */
   private async attachDuplicateWarnings(out: Record<string, unknown>[]): Promise<void> {
@@ -799,7 +799,7 @@ export class RegistersService {
     }
   }
 
-  /** 5120: the active text columns of the registers that are flagged to warn about a duplicate (Settings > Register columns), by register. */
+  /** 8005: the active text columns of the registers that are flagged to warn about a duplicate (Settings > Register columns), by register. */
   private async warnedFields(keys: string[]): Promise<Map<string, string[]>> {
     const m = new Map<string, string[]>();
     if (!keys.length) return m;
