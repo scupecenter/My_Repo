@@ -113,3 +113,46 @@ describe('Open sites in locks_open (4837)', () => {
     await db.query('ROLLBACK');
   });
 });
+
+describe('one check by kind (7112)', () => {
+  it('a locked register record refuses lock_check for a non-admin and passes again after the unlock', async () => {
+    await db.query('BEGIN');
+    const rec = (await db.query(`SELECT id, register_key, version FROM register_records WHERE is_current LIMIT 1`)).rows[0] as { id: string; register_key: string; version: number | null } | undefined;
+    if (rec) {
+      await as(adminId);
+      await db.query(`SELECT lock_set('register_record', $1::uuid, $2::int, true, 'u09 one-check probe')`, [rec.id, rec.version]);
+      await db.query(`SELECT set_config('app.user_id', $1, true)`, [userId]);
+      await expect(db.query(`SELECT lock_check('register_record', $1::uuid)`, [rec.id])).rejects.toBeTruthy();
+      await db.query(`SELECT set_config('app.user_id', $1, true)`, [adminId]);
+      await db.query(`SELECT lock_set('register_record', $1::uuid, $2::int, false, 'u09 one-check probe done')`, [rec.id, rec.version]);
+      await db.query(`SELECT set_config('app.user_id', $1, true)`, [userId]);
+      await expect(db.query(`SELECT lock_check('register_record', $1::uuid)`, [rec.id])).resolves.toBeTruthy();
+    }
+    await db.query('ROLLBACK');
+  });
+
+  it('an entity lock set through the door refuses lock_check for a non-admin', async () => {
+    await db.query('BEGIN');
+    const plan = (await db.query(`SELECT id FROM daily_plans LIMIT 1`)).rows[0] as { id: string } | undefined;
+    if (plan) {
+      await as(adminId);
+      await db.query(`SELECT lock_set('daily_plan', $1::uuid, NULL, true, 'u09 one-check probe')`, [plan.id]);
+      await db.query(`SELECT set_config('app.user_id', $1, true)`, [userId]);
+      await expect(db.query(`SELECT lock_check('daily_plan', $1::uuid)`, [plan.id])).rejects.toBeTruthy();
+      await db.query(`SELECT set_config('app.user_id', $1, true)`, [adminId]);
+      await db.query(`SELECT lock_set('daily_plan', $1::uuid, NULL, false, 'u09 one-check probe done')`, [plan.id]);
+    }
+    await db.query('ROLLBACK');
+  });
+
+  it('the site sequencing check: a locked site refuses, an Open site passes, an unknown kind is refused', async () => {
+    await db.query('BEGIN');
+    const site = await makeSite(db, 9, { prefix: 'U09C' });
+    await as(adminId);
+    await expect(db.query(`SELECT lock_check('site_workflow', $1::uuid)`, [site.id])).rejects.toBeTruthy();
+    await db.query(`SELECT lock_set('site_workflow', $1::uuid, NULL, false, 'u09 one-check open')`, [site.id]);
+    await expect(db.query(`SELECT lock_check('site_workflow', $1::uuid)`, [site.id])).resolves.toBeTruthy();
+    await expect(db.query(`SELECT lock_check('nope', $1::uuid)`, [site.id])).rejects.toBeTruthy();
+    await db.query('ROLLBACK');
+  });
+});
