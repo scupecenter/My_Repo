@@ -18,7 +18,8 @@ describe('Settings, automation centre', () => {
     expect(screen.getByTestId('au-tpl-weekly-status')).toBeTruthy();
     await waitFor(() => expect(screen.getByTestId('au-run-2')).toHaveTextContent('System'));
     expect(screen.getByTestId('au-last-weekly-status-missing')).toHaveTextContent('3 target(s)');
-    expect(screen.getByTestId('au-audit-link')).toBeTruthy();
+    // the link opens the audit log page (/audit), not a dead path
+    expect(screen.getByTestId('au-audit-link')).toHaveAttribute('href', '/audit');
   });
 
   it('adds a template as a normal alert rule after a reason', async () => {
