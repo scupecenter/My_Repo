@@ -107,9 +107,8 @@ import { FindReplaceDialog } from "@/components/FindReplaceDialog";
 import { BatchEditBar } from "@/components/BatchEditBar";
 import { useBatchEdit } from "@/lib/useBatchEdit";
 import { MoreMenu, PageHeader } from "@/components/PageHeader";
-import { EntityQrButton, entityLink, type QrLabel } from "@/components/EntityQr";
+import { EntityQrButton, recordLabel } from "@/components/EntityQr";
 import { Tip } from "@/components/Tip";
-import { recordLabel } from "@/components/EntityQr";
 import { displayAttrs, PastedChip, ROWNO_COL, RowNo, SearchBox, ShownFooter, TableCount, TableToolbar } from "@/components/TableStandard";
 import type { CountedPage } from "@/api/types";
 import {

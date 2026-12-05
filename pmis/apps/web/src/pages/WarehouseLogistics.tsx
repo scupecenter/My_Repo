@@ -3,9 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { useRegionVendors, useStock, useWhItems } from '@/api/warehouse';
 import { useSites } from '@/api/sites';
-import { useCreateRma, useReorderLimits, useRmaList, useSaveReorderLimit, useSaveReorderMax, useSetRmaStatus, type Rma } from '@/api/warehouseLogistics';
-import { useStock, useWhItems } from '@/api/warehouse';
-import { useCreateRma, useRmaSuppliers, fetchRmaPrefill, useReorderLimits, useRmaList, useSaveReorderLimit, useSetRmaStatus, type Rma } from '@/api/warehouseLogistics';
+import { useCreateRma, useRmaSuppliers, fetchRmaPrefill, useReorderLimits, useRmaList, useSaveReorderLimit, useSaveReorderMax, useSetRmaStatus, type Rma } from '@/api/warehouseLogistics';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { hasGrant, isAdmin } from '@/lib/perm';
@@ -117,7 +115,7 @@ export function SupplierReturns() {
   const [step, setStep] = useState<{ rma: Rma; to: 'replaced' | 'credited' | 'rejected' | 'closed' } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const items = (stock.data?.items ?? []).filter((s) => (s.quarantine ?? 0) > 0);
-  const ok = f.item_id !== '' && Number(f.qty) > 0 && f.supplier.trim() !== '';
+  const ok = f.item_id !== '' && Number(f.qty) > 0 && (f.supplier.trim() !== '' || f.party !== '');
   const vendors = useRegionVendors(add);
   const sites = useSites({ q: '', region_id: '', scenario: '', overall_status: '', stage_code: '' }, add);
   // Item 10d: pre-fill the supplier from the region vendor of the stock row's site; with no site match, the single configured vendor fills it. The field stays editable, and a manual edit is never overwritten.
@@ -140,7 +138,6 @@ export function SupplierReturns() {
     setF((cur) => (suggestion && (cur.supplier === '' || cur.supplier === lastAuto.current) ? { ...cur, supplier: suggestion } : cur));
     lastAuto.current = suggestion;
   }, [suggestion]);
-  const ok = f.item_id !== '' && Number(f.qty) > 0 && (f.supplier.trim() !== '' || f.party !== '');
   return (
     <div data-testid="wh-rma">
       <p className="mb-2 text-sm text-mute">{t('wh.rma_note')}</p>
