@@ -5,7 +5,7 @@ import { ENTITY_KINDS } from '../src/relations/entity-related.rules';
 import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
 import { actor } from './wf-helpers';
 
-/** FR-1 (migration 1671): the entity kinds catalogue, its Settings write, the resolver and the two foreign keys. */
+/** FR-1 (migration 0921): the entity kinds catalogue, its Settings write, the resolver and the two foreign keys. */
 let app: NestExpressApplication;
 let db: PgClient;
 beforeAll(async () => {

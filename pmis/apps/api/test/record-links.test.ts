@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
 import { actor } from './wf-helpers';
 
-/** FR-2 (migration 1672): the link types, the one link store kept in step with the Register links fields, and the read of one record's links. */
+/** FR-2 (migration 0922): the link types, the one link store kept in step with the Register links fields, and the read of one record's links. */
 let app: NestExpressApplication;
 let db: PgClient;
 beforeAll(async () => {
