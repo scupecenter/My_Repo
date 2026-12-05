@@ -29,9 +29,11 @@ export function OpsApprovalsCard({ ops }: { ops: Ops }) {
       testid="dash-ops-approvals"
       className="print:break-inside-avoid"
       aside={
-        <Link to="/approvals" className="text-sm text-accent underline">
-          {t("dash.ops.open_approvals")}
-        </Link>
+        a.available && (
+          <Link to="/approvals" className="text-sm text-accent underline">
+            {t("dash.ops.open_approvals")}
+          </Link>
+        )
       }
     >
       <p className="mb-3 text-sm text-mute">{t("dash.ops.approvals_hint")}</p>

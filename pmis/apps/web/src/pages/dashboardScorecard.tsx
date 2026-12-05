@@ -42,9 +42,11 @@ export function OpsScorecardCard({ ops }: { ops: Ops }) {
       testid="dash-ops-scorecard"
       className="xl:col-span-2 print:break-inside-avoid"
       aside={
-        <Link to="/companies?tab=ranking" className="text-sm text-accent underline">
-          {t("dash.ops.open_performance")}
-        </Link>
+        s.available && (
+          <Link to="/companies?tab=ranking" className="text-sm text-accent underline">
+            {t("dash.ops.open_performance")}
+          </Link>
+        )
       }
     >
       <p className="mb-3 text-sm text-mute">{t("dash.ops.scorecard_hint")}</p>

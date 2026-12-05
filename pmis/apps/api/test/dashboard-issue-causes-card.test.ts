@@ -19,6 +19,7 @@ describe("dashboard catalogue: Issues by cause card (0980)", () => {
     const codes = r.rows[0]!.codes;
     expect(codes.filter((c) => c === "ops_issue_causes")).toHaveLength(1);
     expect(codes.indexOf("ops_issue_causes")).toBeLessThan(codes.indexOf("regions"));
+    for (const keep of ["ops_gecol_hlc", "goals", "ops_scurve"]) expect(codes).toContain(keep);   // sites_treemap left the catalogue on main (0959: the treemap is a style of Region health)
     for (const keep of ["ops_gecol_hlc", "goals", "ops_scurve"]) expect(codes).toContain(keep);
   });
 });

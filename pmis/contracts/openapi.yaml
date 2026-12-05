@@ -26749,6 +26749,7 @@ components:
           properties:
             total: {type: integer}
             not_classified: {type: integer}
+            uplink_not_ready: {type: integer}
     IssueStageCauses:
       type: object
       required: [items, by_category, by_reason, counts]
