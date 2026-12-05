@@ -92,6 +92,7 @@ const PATTERNS: [RegExp, string][] = [
   [/^Photos below the minimum at (.+)$/, 'p_photos_below_min'],
   [/^A site moved to your region: (.+)$/, 'p_site_moved_region'],
   [/^Absence recorded: (.+)$/, 'p_absence_recorded'],
+  [/^Saved view alert: (.+)$/, 'p_saved_view_alert'],
   [/^Module without permissions: (.+)$/, 'p_module_no_grants'],
   [/^Weekly summary, week of (.+)$/, 'p_weekly_summary'],
   [/^Daily digest for (.+)$/, 'p_daily_digest'],
