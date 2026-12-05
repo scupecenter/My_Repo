@@ -9,9 +9,11 @@ import { useMapSettings } from '@/api/mapSettings';
 import { api } from '@/api/client';
 import type { Snag } from '@/api/qc';
 import type { TaskSummary } from '@/api/types';
+import { FieldComment } from '@/components/FieldComment';
 import { PageHeader } from '@/components/PageHeader';
 import { useToast } from '@/components/Toast';
 import { enqueue, indexedDbStore, labelOf, memoryStore, snapshotFresh, type FieldAction, type FieldStore } from '@/lib/fieldOutbox';
+import { commentAction } from '@/lib/fieldComments';
 import { apiSender, requeue, syncOutbox } from '@/lib/fieldSync';
 import { useWeatherForecast } from '@/api/weather';
 import { WeatherCredit } from '@/components/WeatherBadge';
@@ -147,6 +149,17 @@ export function Field() {
     toast(t('field.queued'));
     if (online) void sync();
   }
+  // WH-5: a comment on a task through the same queue, only while the setting is on
+  const commentsOn = cfg.comments_outbox === true;
+  async function addComment(x: TaskSummary, body: string): Promise<boolean> {
+    if (!store) return false;
+    const r = await enqueue(store, commentAction(x.id, body, `${x.site_code} ${x.name_en}`.trim()), cfg);
+    if (!r.ok) { toast(t(r.reason === 'queue_full' ? 'field.queue_full' : 'field.too_large', { max: cfg.max_photo_mb })); return false; }
+    await reload();
+    toast(t('field.queued'));
+    if (online) void sync();
+    return true;
+  }
   async function discard(a: FieldAction) { await store?.remove(a.id); await reload(); }
   /** The person takes an action that needed attention back into the queue and sends it right away when there is a connection. */
   async function retryAction(a: FieldAction) { if (!store) return; await requeue(store, a); await reload(); if (online) void sync(); }
@@ -201,6 +214,7 @@ export function Field() {
                 <Link to={`/sites/${x.site_id}`} className="font-mono text-link">{x.site_code}</Link>
                 <span>{x.name_en}</span><span className="chip bg-card text-ink">{x.state}</span>
                 {x.planned_date && <span className="text-mute">{x.planned_date}</span>}
+                {commentsOn && <FieldComment onQueue={(b) => addComment(x, b)} />}
               </li>
             ))}
           </ul>

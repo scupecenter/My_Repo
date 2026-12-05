@@ -4,7 +4,7 @@ import { disableFieldWorker, enableFieldWorker } from '@/lib/fieldPwa';
 
 /** Contract 0.15.340 (migration 0411): Field mode, a section of the interface features (Settings > Screens > Field mode). Off by default. */
 export type UiFieldPwa = UiFeatures['field_pwa'];
-export const FIELD_PWA_SEED: UiFieldPwa = { enabled: false, cache_hours: 24, max_queue: 50, max_photo_mb: 8, sync_seconds: 60, show_distance: true, distance_unit: 'km' };
+export const FIELD_PWA_SEED: UiFieldPwa = { enabled: false, cache_hours: 24, max_queue: 50, max_photo_mb: 8, sync_seconds: 60, show_distance: true, distance_unit: 'km', comments_outbox: false };
 
 export function useFieldPwaSettings(): UiFieldPwa {
   const d = useUiFeatures().field_pwa as Partial<UiFieldPwa> | undefined;
