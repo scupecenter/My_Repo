@@ -10,3 +10,6 @@ From the FR-6 spec (follows, tags, locks, activity). Stacked on the labels catal
 - Follows: only a count can be shown, and a person can read only their own follow rows today, so a count needs a new read rule. It is deferred until a kind needs it, and follows stay on the existing definer functions unchanged.
 - Locks: step 3, a separate non-active draft.
 - Test: feed order, comments in, plain call unchanged, paging, a stranger gets 404.
+
+## Web tab (U-15)
+The Related panel (`EntityRelated`, button dialog and inline section) renders the feed as an "Activity" list for the kinds that have it (the task; register records have their own Activity tab). `include=comments,links,locks` is always asked; the feed hides itself when empty or refused (a kind without the feed answers 404). No new setting: the tab follows the `entity_features` rows. Test: `components/EntityRelated.test.tsx`.

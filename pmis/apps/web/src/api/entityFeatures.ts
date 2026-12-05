@@ -29,6 +29,10 @@ export const useEntityLabels = (kind: string, id: string) =>
   useQuery({ queryKey: ['entity-labels', kind, id], enabled: !!kind && !!id, queryFn: () => api.get<{ items: Record<string, unknown>[] }>(ent(kind, id, 'labels')) });
 export const useEntityActivity = (kind: string, id: string) =>
   useQuery({ queryKey: ['entity-activity', kind, id], enabled: !!kind && !!id, queryFn: () => api.get<{ items: Record<string, unknown>[]; page: { limit: number; next_cursor: string | null } }>(ent(kind, id, 'activity')) });
+export type EntityFeedItem = { kind: 'history' | 'comment' | 'link' | 'lock'; at: string; id: string } & Record<string, unknown>;
+/** FR-6 step 2 (contract 0.15.927): one feed of history steps, comments, links and lock changes of a record, oldest first. Each source keeps its own read checks, so a kind without the feed answers 404 and the caller shows nothing. */
+export const useEntityFeed = (kind: string, id: string) =>
+  useQuery({ queryKey: ['entity-feed', kind, id], enabled: !!kind && !!id, retry: false, queryFn: () => api.get<{ items: EntityFeedItem[]; page: { limit: number; next_cursor: string | null } }>(`${ent(kind, id, 'activity')}?include=comments,links,locks`) });
 export const useEntityFollow = (kind: string, id: string) => {
   const qc = useQueryClient();
   const done = () => qc.invalidateQueries({ queryKey: ['follows'] });
