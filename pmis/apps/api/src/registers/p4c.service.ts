@@ -107,7 +107,7 @@ export class P4cService {
     return { items: r.items ?? [] };
   }
 
-  /** GET /registers/links/health (L3, 8015): per declared link the rows, the dangling ids and the rows with no value, with example records. System Admin only (the database checks). */
+  /** GET /registers/links/health (L3, 8019): per declared link the rows, the dangling ids and the rows with no value, with example records. System Admin only (the database checks). */
   async registerLinkHealth(auth: AuthContext): Promise<{ items: unknown[] }> {
     const r = await this.registers.call<{ items: unknown[] }>(auth, Prisma.sql`SELECT register_link_health(20) AS r`);
     return { items: r.items ?? [] };
@@ -194,7 +194,7 @@ export class P4cService {
     return { items };
   }
 
-  /** GET /registers/{key}/link-derive/{field}?entity_id= (L1, 8016): the values to copy from the picked record into empty fields, by the rules of Settings. Same rights as the picker. */
+  /** GET /registers/{key}/link-derive/{field}?entity_id= (L1, 8020): the values to copy from the picked record into empty fields, by the rules of Settings. Same rights as the picker. */
   async registerLinkDerive(auth: AuthContext, key: string, field: string, q: Record<string, unknown>): Promise<{ fills: { to_field: string; value: string }[] }> {
     if (!/^[a-z][a-z0-9_]{0,40}$/.test(key)) throw problems.validation([{ path: '/key', code: 'invalid', message: 'A register key.' }]);
     if (!/^[a-z][a-z0-9_]{0,40}$/.test(field)) throw problems.validation([{ path: '/field', code: 'invalid', message: 'A field code.' }]);

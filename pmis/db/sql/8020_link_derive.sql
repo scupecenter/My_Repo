@@ -1,5 +1,5 @@
--- 8016_link_derive: auto-fill of derived fields from a linked record (L1, the reverse direction of automation 9 / #654). Additive: one setting key and three functions, no table.
--- Mirror: db/sql/8016_link_derive.sql (kept identical to prisma/migrations/8016_link_derive/migration.sql).
+-- 8020_link_derive: auto-fill of derived fields from a linked record (L1, the reverse direction of automation 9 / #654). Additive: one setting key and three functions, no table.
+-- Mirror: db/sql/8020_link_derive.sql (kept identical to prisma/migrations/8020_link_derive/migration.sql).
 --
 -- Rules live in the guarded setting `registers.link_derive` (an array of {register_key, field, from_field, to_field, enabled}); a rule is switched off, never removed.
 --   1. link_derive_json(): the rules, version (seconds of the last change, 0 when never changed), updated_at, updated_by.

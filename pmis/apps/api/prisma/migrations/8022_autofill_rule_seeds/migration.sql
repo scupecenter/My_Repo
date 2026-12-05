@@ -1,8 +1,8 @@
--- 8018_autofill_rule_seeds (FINAL-S2, contract 0.15.8018): the rest of the default auto-fill rule set.
--- Mirror: db/sql/8018_autofill_rule_seeds.sql (kept byte-identical).
+-- 8022_autofill_rule_seeds (FINAL-S2, contract 0.15.8022): the rest of the default auto-fill rule set.
+-- Mirror: db/sql/8022_autofill_rule_seeds.sql (kept byte-identical).
 --
--- The auto-fill engine (8016, L1: guarded setting `registers.link_derive`, door admin_save_link_derive, Settings screen) was loaded with the
--- first default set by 8017 (FINAL-R2: PR/PO into invoices and warehouse, team into quality, the RN number into dismantle). This migration
+-- The auto-fill engine (8020, L1: guarded setting `registers.link_derive`, door admin_save_link_derive, Settings screen) was loaded with the
+-- first default set by 8021 (FINAL-R2: PR/PO into invoices and warehouse, team into quality, the RN number into dismantle). This migration
 -- loads the remaining default rules of the agreed set, ON (enabled), editable in Settings like the rest:
 --   car_dispatcher.parent_booking_id    -> car_dispatcher.engineer_user_id   -> engineer_user_id   (an extension booking starts with the engineer of the booking it continues)
 --   car_dispatcher.parent_booking_id    -> car_dispatcher.driver_user_id     -> driver_user_id     (and its driver)
@@ -10,12 +10,12 @@
 --   financial_advances.parent_advance_id -> financial_advances.custodian_user_id -> custodian_user_id (a top-up starts with the custodian of the advance it continues)
 --   financial_advances.parent_advance_id -> financial_advances.engineer_user_id  -> engineer_user_id  (and its engineer; the field is added here)
 --   hlc.procurement_record_id           -> procurement.team_id               -> team_id            (the HLC record starts with the team of its order; the field is added here)
--- The person can still change a filled value; only still-empty fields fill (8016).
+-- The person can still change a filled value; only still-empty fields fill (8020).
 --
 -- The other agreed themes are already ON and are NOT seeded here, on purpose:
 --   * contractor and PR/PO into gecol, hlc, car_dispatcher, financial_advances, warehouse, quality and issues: SHOW derive rules of 0363
 --     (extended for gecol by 1090), so the value is read from the order and never stored or typed; a copy would be a second entry.
---   * team into quality, PR/PO into invoices and warehouse, the RN number into dismantle: seeded by 8017.
+--   * team into quality, PR/PO into invoices and warehouse, the RN number into dismantle: seeded by 8021.
 -- The approval-fill engine (0772, register_link_fills, automation 9) stays seeded empty: none of the agreed themes has a target field on
 -- the pointed record for it to fill.
 --
@@ -40,7 +40,7 @@ DECLARE cur jsonb; r jsonb;
 BEGIN
   INSERT INTO public.settings (key, value, description, updated_at)
   VALUES ('registers.link_derive', '[]'::jsonb,
-          'Auto-fill rules (L1, 8016; defaults loaded by 8017 and 8018, FINAL-R2/S2): when a linked record is picked in a form, these fields of it fill the still-empty fields of the new record.',
+          'Auto-fill rules (L1, 8020; defaults loaded by 8021 and 8022, FINAL-R2/S2): when a linked record is picked in a form, these fields of it fill the still-empty fields of the new record.',
           now())
   ON CONFLICT (key) DO NOTHING;
   SELECT value INTO cur FROM public.settings WHERE key = 'registers.link_derive';

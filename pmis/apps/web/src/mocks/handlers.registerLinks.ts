@@ -18,7 +18,7 @@ export const resetRegisterLinks = () => { links = SEED.map((l) => ({ ...l })); v
 const isAdmin = () => viewer()?.key === 'pm';
 
 export const registerLinksHandlers = [
-  // L1 (0.15.8016): the auto-fill rules of the links
+  // L1 (0.15.8020): the auto-fill rules of the links
   http.get(`${B}/settings/register-link-derive`, () => {
     const g = guard();
     if (g) return g;
