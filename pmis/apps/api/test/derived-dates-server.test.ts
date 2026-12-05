@@ -45,6 +45,7 @@ describe('4222 derived dates on by default', () => {
     expect(onMirror).toBe(on);
     expect(on).not.toMatch(/DROP\s+(TABLE|COLUMN)|CREATE\s+TABLE|CREATE\s+TRIGGER/i);
     expect(on).toContain('"warranty_end": true, "equipment_next_due": true');
+    expect(on).toMatch(/ELSIF position\(new_s IN def\) = 0 THEN\s+RAISE EXCEPTION/);
     expect(on).not.toMatch(/template_tokens"?:\s*true/);
   });
   it('flips only a seeded false that no admin ever changed', () => {

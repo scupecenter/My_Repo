@@ -13,6 +13,8 @@ BEGIN
   def := pg_get_functiondef('public.ui_features_seed()'::regprocedure);
   IF position(old_s IN def) > 0 THEN
     EXECUTE replace(def, old_s, new_s);
+  ELSIF position(new_s IN def) = 0 THEN
+    RAISE EXCEPTION 'derived dates default on: the derived_dates seed anchor is not in ui_features_seed() (migration 1531 missing or changed)';
   END IF;
 END $$;
 
