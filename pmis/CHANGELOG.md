@@ -5,6 +5,10 @@
 المرجع الملزم لقواعد التسليم هو `docs/adr/0018-delivery-process.md` و`../CONTRIBUTING.md`؛ هذا الملف يروي متى ولماذا تغيّرت.
 
 
+## 2026-12-05 (pending list: plan-only items)
+**تعديل**
+- HANDOVER pending list now names the app marketplace as a later-phase, plan-only item alongside the mobile app and multi-project support, and states that `docs/STATUS.md` is a generated snapshot to regenerate from the master list, not hand-edit. Documentation only; no code, migration, contract, or permission change.
+
 ## 2026-12-04 (field trips test dates)
 إصلاح اختبار فقط: اختبار نقاط صف الرحلات الميدانية كان يعتمد على نافذة تاريخ ثابتة (1-3 ديسمبر 2026) وانتهت صلاحيتها بمرور الوقت، ففشل كل CI بعد منتصف الليل؛ النافذة الآن في ديسمبر 2027. لا تغيير في أي سلوك.
 اختبار نقاط خطة الرحلات الميدانية لم يعد يعتمد على تاريخ ثابت فيتحول إلى الأحمر مع مرور الوقت. تغيير في الاختبار فقط.
