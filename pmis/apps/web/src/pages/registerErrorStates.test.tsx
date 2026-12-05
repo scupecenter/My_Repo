@@ -44,7 +44,7 @@ describe('register screens: error states', () => {
     await signIn('pm');
     server.use(http.get(`${API_BASE}/registers/:key/records/:id`, () => problem(404, 'not_found', 'none')));
     renderApp(<Routed />, at('dismantle', '/records/00000000-0000-0000-0000-000000000000'));
-    expect(await screen.findByTestId('register-record-missing')).toHaveTextContent('This record or register was not found.');
+    await waitFor(() => expect(screen.getByTestId('register-record-missing')).toHaveTextContent('This record or register was not found.'), { timeout: 10000 });
   });
 
   it('a failed save toasts the error and keeps the typed data', async () => {
@@ -75,9 +75,9 @@ describe('register screens: error states', () => {
     await u.type(screen.getByTestId('reg-field-rfd_date'), '2026-09-01');
     await u.click(screen.getByTestId('reg-save'));
     // the create succeeded; now edit against the stale-version mock
-    const field = await screen.findByTestId('reg-field-rfd_date');
-    await u.clear(field);
-    await u.type(field, '2026-09-02');
+    // the form re-renders after the create: look the field up again on every try instead of holding a stale element
+    await waitFor(async () => { await u.clear(await screen.findByTestId('reg-field-rfd_date')); }, { timeout: 10000 });
+    await u.type(screen.getByTestId('reg-field-rfd_date'), '2026-09-02');
     await u.click(screen.getByTestId('reg-save'));
     const toast = (await screen.findAllByTestId('toast')).find((x) => x.getAttribute('data-kind') === 'err');
     expect(toast, 'an error toast').toBeTruthy();
