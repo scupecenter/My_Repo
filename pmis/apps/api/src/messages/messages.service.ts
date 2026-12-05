@@ -36,6 +36,16 @@ const startSchema = z.object({
 const replySchema = z.object({ body: z.string().trim().min(1).max(5000), ...extrasSchema }).strict();
 const editSchema = z.object({ body: z.string().trim().min(1).max(5000) }).strict();
 const forwardSchema = z.object({ to_user_id: z.guid() }).strict();
+const channelStartSchema = z.object({
+  member_ids: z.array(z.guid()).min(2).max(500),
+  subject: z.string().trim().min(1).max(200),
+  body: z.string().trim().min(1).max(5000),
+  ...extrasSchema,
+}).strict();
+const memberSchema = z.object({ user_id: z.guid() }).strict();
+const renameSchema = z.object({ subject: z.string().trim().min(1).max(200) }).strict();
+const archiveSchema = z.object({ archived: z.boolean() }).strict();
+const prefsSchema = z.object({ muted: z.boolean(), muted_until: z.iso.datetime().nullable().optional() }).strict();
 // Settings > Messaging (2100): the whole closed shape, every key optional (the door merges with what is in force).
 const featuresBody = z.object({
   reason: z.string().trim().min(3).max(500),
@@ -60,6 +70,9 @@ export interface MessageItemDto {
 }
 export interface MessageThreadDto {
   id: string;
+  kind: 'direct' | 'channel';
+  archived: boolean;
+  muted: boolean;
   subject: string;
   participants: UserRef[];
   original: MessageItemDto;
@@ -69,6 +82,9 @@ export interface MessageThreadDto {
 export interface MessageSearchHitDto { message_id: string; thread_id: string; subject: string; snippet: string; created_at: Date; author: UserRef }
 export interface MessageThreadSummaryDto {
   id: string;
+  kind: 'direct' | 'channel';
+  archived: boolean;
+  member_count: number;
   subject: string;
   other: UserRef;
   started_by_me: boolean;
@@ -84,6 +100,9 @@ const ref = (id: string, name: string, emp: string | null): UserRef => ({ id, di
 
 interface SummaryRow {
   id: string;
+  kind: 'direct' | 'channel';
+  archived: boolean;
+  member_count: bigint;
   subject: string;
   started_by_me: boolean;
   last_message_at: Date;
@@ -137,16 +156,19 @@ export class MessagesService {
       ? Prisma.sql`AND (t.last_message_at, t.id) < (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)`
       : Prisma.empty;
     const rows = await this.db.tx.$queryRaw<SummaryRow[]>(Prisma.sql`
-      SELECT t.id::text AS id, t.subject, (t.created_by = ${me}::uuid) AS started_by_me, t.last_message_at,
+      SELECT t.id::text AS id, t.subject, t.kind, (t.archived_at IS NOT NULL) AS archived,
+             (t.created_by = ${me}::uuid) AS started_by_me, t.last_message_at,
              ${Prisma.raw(TS_TEXT('t.last_message_at'))} AS cursor_ts,
              (SELECT count(*) FROM messages m WHERE m.thread_id = t.id AND NOT m.is_original) AS reply_count,
+             (SELECT count(*) FROM message_participants mp WHERE mp.thread_id = t.id AND mp.left_at IS NULL) AS member_count,
              ${unreadSql} AS unread,
-             o.id::text AS other_id, o.display_name AS other_name, trim(o.employee_id) AS other_emp,
+             coalesce(o.id, cu.id)::text AS other_id, coalesce(o.display_name, cu.display_name) AS other_name, trim(coalesce(o.employee_id, cu.employee_id)) AS other_emp,
              lm.body AS last_body, (lm.deleted_at IS NOT NULL) AS last_deleted, la.id::text AS author_id, la.display_name AS author_name, trim(la.employee_id) AS author_emp
       FROM message_threads t
-      JOIN message_participants p ON p.thread_id = t.id AND p.user_id = ${me}::uuid
-      JOIN message_participants po ON po.thread_id = t.id AND po.user_id <> ${me}::uuid
-      JOIN users o ON o.id = po.user_id
+      JOIN message_participants p ON p.thread_id = t.id AND p.user_id = ${me}::uuid AND p.left_at IS NULL
+      LEFT JOIN message_participants po ON po.thread_id = t.id AND po.user_id <> ${me}::uuid AND po.left_at IS NULL AND t.kind = 'direct'
+      LEFT JOIN users o ON o.id = po.user_id
+      JOIN users cu ON cu.id = t.created_by
       JOIN LATERAL (SELECT m.body, m.author_id, m.deleted_at FROM messages m WHERE m.thread_id = t.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) lm ON true
       JOIN users la ON la.id = lm.author_id
       WHERE ${unreadOnly ? unreadSql : Prisma.sql`true`} ${page}
@@ -156,6 +178,9 @@ export class MessagesService {
       WHERE ${unreadSql}`);
     const items = rows.slice(0, limit).map((r): MessageThreadSummaryDto => ({
       id: r.id,
+      kind: r.kind,
+      archived: r.archived,
+      member_count: Number(r.member_count),
       subject: r.subject,
       other: ref(r.other_id, r.other_name, r.other_emp),
       started_by_me: r.started_by_me,
@@ -177,14 +202,18 @@ export class MessagesService {
   /** The thread as the caller may see it (row-level security): null for a stranger or an unknown id. */
   async thread(auth: AuthContext, id: string): Promise<MessageThreadDto | null> {
     if (!uuidSchema.safeParse(id).success) return null;
-    const t = await this.db.tx.$queryRaw<{ id: string; subject: string; last_read_at: Date | null }[]>`
-      SELECT t.id::text AS id, t.subject, p.last_read_at FROM message_threads t
-      JOIN message_participants p ON p.thread_id = t.id AND p.user_id = ${auth.user.id}::uuid WHERE t.id = ${id}::uuid`;
+    const t = await this.db.tx.$queryRaw<{ id: string; subject: string; kind: 'direct' | 'channel'; archived: boolean; last_read_at: Date | null; muted: boolean }[]>`
+      SELECT t.id::text AS id, t.subject, t.kind, (t.archived_at IS NOT NULL) AS archived, p.last_read_at,
+             coalesce(pr.muted AND (pr.muted_until IS NULL OR pr.muted_until > now()), false) AS muted
+      FROM message_threads t
+      JOIN message_participants p ON p.thread_id = t.id AND p.user_id = ${auth.user.id}::uuid AND p.left_at IS NULL
+      LEFT JOIN message_thread_prefs pr ON pr.thread_id = t.id AND pr.user_id = ${auth.user.id}::uuid
+      WHERE t.id = ${id}::uuid`;
     const head = t[0];
     if (!head) return null;
     const people = await this.db.tx.$queryRaw<{ id: string; display_name: string; emp: string | null }[]>`
       SELECT u.id::text AS id, u.display_name, trim(u.employee_id) AS emp FROM message_participants p JOIN users u ON u.id = p.user_id
-      WHERE p.thread_id = ${id}::uuid ORDER BY (u.id = ${auth.user.id}::uuid) DESC, u.display_name`;
+      WHERE p.thread_id = ${id}::uuid AND p.left_at IS NULL ORDER BY (u.id = ${auth.user.id}::uuid) DESC, u.display_name`;
     const msgs = await this.db.tx.$queryRaw<{ id: string; body: string; created_at: Date; is_original: boolean; edited_at: Date | null; deleted_at: Date | null; forwarded_from: string | null; aid: string; aname: string; aemp: string | null }[]>`
       SELECT m.id::text AS id, m.body, m.created_at, m.is_original, m.edited_at, m.deleted_at, m.forwarded_from::text, u.id::text AS aid, u.display_name AS aname, trim(u.employee_id) AS aemp
       FROM messages m JOIN users u ON u.id = m.author_id WHERE m.thread_id = ${id}::uuid
@@ -221,6 +250,9 @@ export class MessagesService {
     if (!original) return null;
     return {
       id: head.id,
+      kind: head.kind,
+      archived: head.archived,
+      muted: head.muted,
       subject: head.subject,
       participants: people.map((p) => ref(p.id, p.display_name, p.emp)),
       original: item(original),
@@ -260,6 +292,95 @@ export class MessagesService {
   }
 
   // ---------------------------------------------------------------- M1 (2100): open messaging
+
+  /** M2 (2110): start a channel. Doors enforce the module switch, the member cap and membership rules. */
+  async startChannel(auth: AuthContext, raw: unknown): Promise<MessageThreadDto> {
+    const b = parse(channelStartSchema, raw);
+    try {
+      const rows = await this.db.tx.$queryRaw<{ id: string }[]>(
+        Prisma.sql`SELECT msg_start_channel(${b.member_ids}::uuid[], ${b.subject}::text, ${b.body}::text, ${b.attachment_ids ?? null}::uuid[], ${b.links ? JSON.stringify(b.links) : null}::jsonb)::text AS id`);
+      return this.get(auth, rows[0]!.id);
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  /** M2 (2110): add one member to a channel I administer. */
+  async channelAdd(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
+    const b = parse(memberSchema, raw);
+    if (!(await this.thread(auth, id))) throw problems.notFound();
+    try {
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_channel_add(${id}::uuid, ${b.user_id}::uuid)`);
+      return this.get(auth, id);
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  /** M2 (2110): remove one member (not the creator). */
+  async channelRemove(auth: AuthContext, id: string, userId: string): Promise<MessageThreadDto> {
+    if (!uuidSchema.safeParse(userId).success) throw problems.badRequest('The member id is not valid.');
+    if (!(await this.thread(auth, id))) throw problems.notFound();
+    try {
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_channel_remove(${id}::uuid, ${userId}::uuid)`);
+      return this.get(auth, id);
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  /** M2 (2110): leave a channel myself. */
+  async leave(auth: AuthContext, id: string): Promise<void> {
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    try {
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_leave_thread(${id}::uuid)`);
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  /** M2 (2110): rename a channel I administer. */
+  async rename(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
+    const b = parse(renameSchema, raw);
+    if (!(await this.thread(auth, id))) throw problems.notFound();
+    try {
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_channel_rename(${id}::uuid, ${b.subject}::text)`);
+      return this.get(auth, id);
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  /** M2 (2110): archive or restore a channel I administer. */
+  async archive(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
+    const b = parse(archiveSchema, raw);
+    if (!(await this.thread(auth, id))) throw problems.notFound();
+    try {
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_channel_archive(${id}::uuid, ${b.archived})`);
+      return this.get(auth, id);
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  /** M2 (2110): my per-thread preference (mute). */
+  async setPrefs(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
+    const b = parse(prefsSchema, raw);
+    if (!(await this.thread(auth, id))) throw problems.notFound();
+    try {
+      await this.db.tx.$executeRaw(
+        Prisma.sql`SELECT msg_set_thread_pref(${id}::uuid, ${b.muted}, ${b.muted_until ?? null}::timestamptz)`);
+      return this.get(auth, id);
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  /** M2 (2110): the channel feature switches (any signed-in user reads them; only admins write). */
+  async channelFeatures(): Promise<Record<string, unknown>> {
+    const rows = await this.db.tx.$queryRaw<{ f: Record<string, unknown> }[]>`SELECT public.channels_features() AS f`;
+    return rows[0]?.f ?? { enabled: false };
+  }
 
   private async showReadState(): Promise<boolean> {
     const rows = await this.db.tx.$queryRaw<{ f: { show_read_state?: boolean } }[]>`SELECT messaging_features() AS f`;
@@ -381,6 +502,29 @@ export class MessagesService {
     try {
       const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
         Prisma.sql`SELECT admin_set_messaging_features(${JSON.stringify(b.value)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
+      return rows[0]!.r;
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  /** Settings > Connect > Channels (2110): the whole channels shape with version, for admins. */
+  async channelsSettingsState(): Promise<Record<string, unknown>> {
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>`SELECT channels_features_state() AS r`;
+      return rows[0]!.r;
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  async setChannelsSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(featuresBody, raw);
+    const etag = parseIfMatch(ifMatch);
+    await this.stepUp.require(auth);
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
+        Prisma.sql`SELECT admin_set_channels_features(${JSON.stringify(b.value)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
       return rows[0]!.r;
     } catch (e) {
       throw mapDbError(e) ?? e;

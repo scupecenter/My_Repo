@@ -1,4 +1,4 @@
-import { ArrowLeft, Forward, Link2, Paperclip, Pencil, Send, SquarePen, Trash2, X } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowLeft, BellOff, Forward, Hash, Link2, LogOut, Paperclip, Pencil, Send, SquarePen, Trash2, UserPlus, UserMinus, Users, X } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,7 +6,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMe } from '@/api/hooks';
 import { downloadFile } from '@/api/client';
 import {
-  useDeleteMessage, useEditMessage, useForwardMessage, useMarkRead, useMessageContacts, useMessageFeatures, useMessageSearch, useMessageThreads, useReply, useStartThread, useThread, useUploadAttachment,
+  useArchiveChannel, useChannelAddMember, useChannelRemoveMember, useChannelsFeatures, useDeleteMessage, useEditMessage, useForwardMessage, useLeaveChannel, useMarkRead, useMessageContacts, useMessageFeatures, useMessageSearch, useMessageThreads, useRenameChannel, useReply, useSetThreadPrefs, useStartChannel, useStartThread, useThread, useUploadAttachment,
   type MessageExtras,
 } from '@/api/msg';
 import { useSites } from '@/api/sites';
@@ -176,7 +176,11 @@ function ThreadRow({ th, active }: { th: MessageThreadSummary; active: boolean }
           <span className={`min-w-0 flex-1 truncate ${th.unread ? 'font-bold' : 'font-semibold'}`} dir="auto" data-testid={`thread-subject-${th.id}`}>{th.subject}</span>
           <span className="shrink-0 text-xs text-mute">{fmtDateTime(th.last_message_at, i18n.language)}</span>
         </div>
-        <div className="mt-0.5 flex items-center gap-1 text-sm text-mute"><span className="truncate">{th.other.display_name}</span><IdChip id={th.other.employee_id} /></div>
+        <div className="mt-0.5 flex items-center gap-1 text-sm text-mute">
+          {th.kind === 'channel'
+            ? <span className="flex min-w-0 items-center gap-1" data-testid={`thread-kind-${th.id}`}><Hash size={12} aria-hidden /><span className="truncate">{t('channels.members_count', { count: th.member_count ?? 0 })}</span>{th.archived && <span className="shrink-0 rounded bg-waitBg px-1 text-xs text-waitInk" data-testid={`thread-archived-${th.id}`}>{t('channels.archived')}</span>}</span>
+            : <><span className="truncate">{th.other.display_name}</span><IdChip id={th.other.employee_id} /></>}
+        </div>
         {th.last_deleted
           ? <p className="mt-0.5 truncate text-sm italic text-mute" data-testid={`thread-deleted-${th.id}`}>{t('messages.deleted')}</p>
           : th.last_message_preview && <p className="mt-0.5 truncate text-sm text-mute" dir="auto" data-testid={`thread-preview-${th.id}`}>{th.last_message_preview}</p>}
@@ -263,6 +267,109 @@ function Bubble({ m, testid, label, meId, threadId, features, onForwarded, seenA
   );
 }
 
+/** M2 (2110): the channel header - members, add/remove (channel admin), rename, archive, mute and leave. Server doors enforce the rights; a refusal shows inline. */
+function ChannelBar({ th, meId }: { th: MessageThread; meId: string }) {
+  const { t } = useTranslation();
+  const nav = useNavigate();
+  const fx = useChannelsFeatures();
+  const add = useChannelAddMember(th.id);
+  const rem = useChannelRemoveMember(th.id);
+  const rename = useRenameChannel(th.id);
+  const archive = useArchiveChannel(th.id);
+  const prefs = useSetThreadPrefs(th.id);
+  const leave = useLeaveChannel();
+  const [showMembers, setShowMembers] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [picked, setPicked] = useState<UserPickerItem[]>([]);
+  const [renaming, setRenaming] = useState(false);
+  const [subject, setSubject] = useState(th.subject);
+  const err = add.error ?? rem.error ?? rename.error ?? archive.error ?? leave.error ?? prefs.error;
+  return (
+    <div className="card space-y-2 p-3" data-testid="channel-bar">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="flex items-center gap-1 rounded bg-sideOn px-2 py-0.5 text-xs font-semibold" data-testid="channel-badge"><Hash size={12} aria-hidden />{t('channels.badge')}</span>
+        {th.archived && <span className="rounded bg-waitBg px-2 py-0.5 text-xs font-semibold text-waitInk" data-testid="channel-archived">{t('channels.archived')}</span>}
+        <button type="button" className="btn px-2 py-0.5 text-xs" data-testid="channel-members" onClick={() => setShowMembers((v) => !v)}>
+          <Users size={12} aria-hidden />{t('channels.members_count', { count: th.participants.length })}</button>
+        <span className="ms-auto flex flex-wrap items-center gap-1">
+          <button type="button" className="btn px-2 py-0.5 text-xs" data-testid="channel-mute" aria-pressed={th.muted}
+            onClick={() => prefs.mutate({ muted: !th.muted })} title={t(th.muted ? 'channels.unmute' : 'channels.mute')}>
+            <BellOff size={12} aria-hidden />{t(th.muted ? 'channels.unmute' : 'channels.mute')}</button>
+          {fx.data?.allow_rename !== false && !th.archived && (
+            <button type="button" className="btn px-2 py-0.5 text-xs" data-testid="channel-rename" onClick={() => { setSubject(th.subject); setRenaming(true); }}>
+              <Pencil size={12} aria-hidden />{t('channels.rename')}</button>)}
+          {fx.data?.allow_archive !== false && (
+            <button type="button" className="btn px-2 py-0.5 text-xs" data-testid="channel-archive" onClick={() => archive.mutate({ archived: !th.archived })}>
+              {th.archived ? <ArchiveRestore size={12} aria-hidden /> : <Archive size={12} aria-hidden />}{t(th.archived ? 'channels.unarchive' : 'channels.archive')}</button>)}
+          <button type="button" className="btn px-2 py-0.5 text-xs" data-testid="channel-leave"
+            onClick={() => leave.mutate(th.id, { onSuccess: () => nav('/connect/chat') })}>
+            <LogOut size={12} className="rtl:-scale-x-100" aria-hidden />{t('channels.leave')}</button>
+        </span>
+      </div>
+      {showMembers && (
+        <div className="rounded border border-line p-2" data-testid="channel-member-list">
+          <ul className="space-y-1">
+            {th.participants.map((p) => (
+              <li key={p.id} className="flex items-center gap-2 text-sm" data-testid={`channel-member-${p.id}`}>
+                <PersonTag name={p.display_name} employeeId={p.employee_id} />
+                {p.id === th.original.author.id && <span className="rounded bg-sideOn px-1 text-xs text-mute">{t('channels.creator')}</span>}
+                {!th.archived && p.id !== th.original.author.id && p.id !== meId && (
+                  <button type="button" className="btn ms-auto px-1.5 py-0.5 text-xs" data-testid={`channel-remove-${p.id}`}
+                    onClick={() => rem.mutate(p.id)}><UserMinus size={12} aria-hidden />{t('channels.remove')}</button>)}
+              </li>))}
+          </ul>
+          {!th.archived && (adding ? (
+            <div className="mt-2 flex items-end gap-2">
+              <div className="flex-1"><PeoplePicker id="channel-add-picker" single value={picked} onChange={setPicked} /></div>
+              <button type="button" className="btn btn-accent px-2 py-1 text-xs" data-testid="channel-add-submit" disabled={!picked[0] || add.isPending}
+                onClick={() => add.mutate({ user_id: picked[0]!.id }, { onSuccess: () => { setPicked([]); setAdding(false); } })}>{t('channels.add')}</button>
+            </div>
+          ) : (
+            <button type="button" className="btn mt-2 px-2 py-0.5 text-xs" data-testid="channel-add" onClick={() => setAdding(true)}>
+              <UserPlus size={12} aria-hidden />{t('channels.add')}</button>
+          ))}
+        </div>
+      )}
+      {renaming && (
+        <FormDialog open onClose={() => setRenaming(false)} testid="channel-rename-dialog" withReason={false} title={t('channels.rename')} submitLabel={t('common.save')}
+          busy={rename.isPending} disabled={!subject.trim() || subject.trim() === th.subject} error={rename.isError ? errText(rename.error, t) : null}
+          onSubmit={() => rename.mutate({ subject: subject.trim() }, { onSuccess: () => setRenaming(false) })}>
+          <label className="block text-sm font-semibold">{t('messages.subject')}
+            <input className="input mt-1 font-normal" data-testid="channel-rename-subject" maxLength={SUBJECT_MAX} value={subject} onChange={(e) => setSubject(e.target.value)} /></label>
+        </FormDialog>
+      )}
+      {err && <p role="alert" className="text-sm text-lateInk" data-testid="channel-error">{errText(err, t)}</p>}
+    </div>
+  );
+}
+
+/** M2 (2110): start a channel - at least two other people, a subject and the first message. */
+function NewChannelDialog({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation();
+  const nav = useNavigate();
+  const features = useMessageFeatures();
+  const start = useStartChannel();
+  const [picked, setPicked] = useState<UserPickerItem[]>([]);
+  const [subject, setSubject] = useState('');
+  const [body, setBody] = useState('');
+  const [extras, setExtras] = useState<{ files: { id: string; name: string }[]; links: MessageLinkInput[] }>({ files: [], links: [] });
+  const open = features.data?.enabled === true;
+  return (
+    <FormDialog open onClose={onClose} testid="new-channel" withReason={false} title={t('channels.new')} submitLabel={t('channels.create')} busy={start.isPending}
+      disabled={picked.length < 2 || !subject.trim() || !body.trim()} error={start.isError ? errText(start.error, t) : null}
+      onSubmit={() => {
+        const ex: MessageExtras = open ? { attachment_ids: extras.files.map((f) => f.id), links: extras.links } : {};
+        start.mutate({ member_ids: picked.map((p) => p.id), subject: subject.trim(), body, ...ex }, { onSuccess: (th) => { onClose(); nav(`/connect/chat/${th.id}`); } });
+      }}>
+      <div><span className="text-sm font-semibold">{t('channels.members')}</span><PeoplePicker id="new-channel-picker" value={picked} onChange={setPicked} />
+        <span className="text-xs text-mute" data-testid="new-channel-hint">{t('channels.new_hint')}</span></div>
+      <label className="block text-sm font-semibold">{t('messages.subject')}<input className="input mt-1 font-normal" data-testid="new-channel-subject" maxLength={SUBJECT_MAX} value={subject} onChange={(e) => setSubject(e.target.value)} /></label>
+      <label className="block text-sm font-semibold">{t('messages.body')}<textarea className="input mt-1 min-h-28 font-normal" data-testid="new-channel-body" maxLength={BODY_MAX} value={body} onChange={(e) => setBody(e.target.value)} /></label>
+      {open && <ComposerExtras extras={extras} setExtras={setExtras} testid="new-channel" features={features.data} />}
+    </FormDialog>
+  );
+}
+
 function ThreadView({ id, features }: { id: string; features?: MessagingFeaturesState }) {
   const { t } = useTranslation();
   const me = useMe(true);
@@ -301,15 +408,17 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
         <h2 className="text-xl font-bold" dir="auto" data-testid="thread-title">{th.subject}</h2>
         <p className="flex flex-wrap items-center gap-1 text-sm text-mute">{t('messages.between')} {th.participants.map((p, i) => <span key={p.id}>{i > 0 && <span className="me-1">·</span>}<PersonTag name={p.display_name} employeeId={p.employee_id} /></span>)}</p>
       </div>
+      {th.kind === 'channel' && <ChannelBar th={th} meId={author.id} />}
       <Bubble m={th.original} testid="msg-original" label={t('messages.original')} meId={author.id} threadId={id} features={features} onForwarded={(tid) => nav(`/connect/chat/${tid}`)}  seenAt={myLast?.id === th.original.id ? seenAt : undefined} />
-      <div className="card p-3" data-testid="reply-box">
+      {th.archived && <p className="rounded-md bg-waitBg p-2 text-sm text-waitInk" data-testid="thread-readonly">{t('channels.archived_note')}</p>}
+      {!th.archived && <div className="card p-3" data-testid="reply-box">
         <label htmlFor="reply-body" className="text-sm font-semibold">{t('messages.reply')}</label>
         <textarea id="reply-body" data-testid="reply-body" className="input mt-1 min-h-20" maxLength={BODY_MAX} placeholder={t('messages.reply_placeholder')} value={body} onChange={(e) => setBody(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } }} />
         {open && <ComposerExtras extras={extras} setExtras={setExtras} testid="reply" features={features} />}
         {reply.isError && <p role="alert" data-testid="reply-error" className="mt-1 text-lateInk">{errText(reply.error, t)}</p>}
         <div className="mt-2 flex justify-end"><button className="btn btn-accent" data-testid="reply-send" disabled={!body.trim() || reply.isPending} onClick={send}><Send size={14} className="rtl:-scale-x-100" />{t('messages.send')}</button></div>
-      </div>
+      </div>}
       <section aria-label={t('messages.replies')} data-testid="reply-list" className="space-y-2">
         <h3 className="text-sm font-semibold text-mute">{t('messages.replies_newest', { count: replies.length })}</h3>
         {replies.length === 0 && <p className="text-sm text-mute" data-testid="replies-empty">{t('messages.no_replies')}</p>}
@@ -397,14 +506,18 @@ export function Messages() {
   const { t } = useTranslation();
   const { threadId } = useParams();
   const features = useMessageFeatures();
+  const chFeatures = useChannelsFeatures();
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [composing, setComposing] = useState(false);
+  const [channeling, setChanneling] = useState(false);
   const list = useMessageThreads(unreadOnly);
   const items = list.data?.items ?? [];
   return (
     <div data-testid="page-messages">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <h1 className="me-auto text-2xl font-bold">{t('connect.chat')}</h1>
+        {chFeatures.data?.enabled === true && (
+          <button className="btn" data-testid="messages-new-channel" onClick={() => setChanneling(true)}><Hash size={16} />{t('channels.new')}</button>)}
         <button className="btn btn-accent" data-testid="messages-new" onClick={() => setComposing(true)}><SquarePen size={16} />{t('messages.new')}</button>
       </div>
       <div className="card grid min-h-[calc(100dvh-9rem)] overflow-hidden md:grid-cols-[22rem_1fr]">
@@ -427,6 +540,7 @@ export function Messages() {
         </div>
       </div>
       {composing && <NewMessageDialog onClose={() => setComposing(false)} />}
+      {channeling && <NewChannelDialog onClose={() => setChanneling(false)} />}
     </div>
   );
 }
