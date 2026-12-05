@@ -57,7 +57,7 @@ export function useDraft<T extends Record<string, unknown>>(key: string | null, 
   return { offer: offer ? (offer.payload as T | undefined) ?? null : null, offerAt: offer?.saved_at ?? null, savedAt, error, clear, dismiss: () => setOfferOf(null) };
 }
 
-const time = (iso: string, lang: string) => formatInstant(new Date(iso), lang);
+export const time = (iso: string, lang: string) => formatInstant(new Date(iso), lang);
 
 /** "Last saved" indicator and the optional restore of a draft. */
 export function DraftBar<T extends Record<string, unknown>>({ draft, onRestore }: { draft: ReturnType<typeof useDraft<T>>; onRestore: (v: T) => void }) {
