@@ -121,6 +121,8 @@ import { IssuesTrendController } from './dashboard/issues-trend.controller';
 import { OnAirBoardController } from './dashboard/on-air-board.controller';
 import { DashboardUserWidgetsController } from './dashboard/dashboard-user-widgets.controller';
 import { DashboardUserWidgetsService } from './dashboard/dashboard-user-widgets.service';
+import { PsDeliverablesController } from './dashboard/ps-deliverables.controller';
+import { PsDeliverablesService } from './dashboard/ps-deliverables.service';
 import { SnapshotWeekdayController } from './dashboard/snapshot-weekday.controller';
 import { SnapshotWeekdayService } from './dashboard/snapshot-weekday.service';
 import { DashboardTabActivitiesController } from './dashboard/dashboard-tab-activities.controller';
@@ -378,6 +380,7 @@ GuestAccessController,
       DataQualityController, // 0.15.538
       SnapshotWeekdayController, // 0.15.430 (own line)
       DashboardTabActivitiesController, // 0.15.1220 (own line)
+      PsDeliverablesController, // 0.15.470 (own line)
       StageTimesController, // 0.15.482 (own line)
       ProgressRagController, // 0.15.432 (own line)
       ChangeLogController, // 0.15.433 (own line)
@@ -446,6 +449,7 @@ GuestAccessService,
       DataQualityService, // 0.15.538
       SnapshotWeekdayService, // 0.15.430 (own line)
       DashboardTabActivitiesService, // 0.15.1220 (own line)
+      PsDeliverablesService, // 0.15.470 (own line)
       StageTimesService, // 0.15.482 (own line)
       ProgressRagService, // 0.15.432 (own line)
       ChangeLogService, // 0.15.433 (own line)
