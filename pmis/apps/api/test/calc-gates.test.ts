@@ -33,7 +33,7 @@ const permit = async (site: Site, type: string, o: { status?: string; from?: str
   const r = await regRow(db, 'permits_hse', site.id, site.region, {
     permit_type: type, status: o.status ?? 'Approved', valid_from: o.from, valid_to: o.to, has_expiry: o.hasExpiry, na_reason: o.naReason, na_approved_by: o.naBy,
     stop_work: o.stop ?? false, stop_lifted_date: o.lifted });
-  return { rows: [{ id: r.id }] };
+  return { rows: [{ id: r.id }] as [{ id: string }] };
 };
 /** The has_expiry the calculation layer sees for a permit record: the record's value, else the default of its type. */
 const hasExpiry = async (id: string): Promise<boolean | null> =>
