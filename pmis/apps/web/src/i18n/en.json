@@ -8524,7 +8524,19 @@
     "partial": "Saving stopped after {{done}} writes. The rest is still waiting here.",
     "bad_row": "Check {{code}}: the English name is empty or the SLA minimum is above the maximum.",
     "save_first": "Save or discard the changes waiting in the lists first.",
-    "hint": "Click a cell to edit it. Enter keeps the change, Escape cancels it. The pen opens the full form for conditions, links and documents."
+    "hint": "Click a cell to edit it. Enter keeps the change, Escape cancels it. The pen opens the full form for conditions, links and documents.",
+    "bulk_title": "Change {{count}} selected tasks",
+    "bulk_hint": "The same change is applied to every selected task, one after the other, with one reason. It stops at the first refusal.",
+    "bulk_selected": "{{count}} selected",
+    "bulk_counts": "Counts toward the milestone",
+    "bulk_active": "Active",
+    "bulk_stage": "Move to milestone",
+    "bulk_keep": "No change",
+    "bulk_pending": "Save or discard the edits waiting in the table first.",
+    "bulk_clear": "Clear selection",
+    "bulk_apply": "Apply to selected",
+    "bulk_all": "Select all tasks in the list",
+    "bulk_row": "Select task {{code}}"
   },
   "handoverWarn": {
     "title": "Open items on this site",
@@ -11012,7 +11024,15 @@
     "min_rej": "Minimum returns",
     "min_rej_hint": "Least number of task returns in the window before a company is reported.",
     "factor": "Factor",
-    "factor_hint": "How many times higher than the window before the returns must be (1 means any rise)."
+    "factor_hint": "How many times higher than the window before the returns must be (1 means any rise).",
+    "col_last_fired": "Last fired",
+    "last_run": "Last run {{at}}: {{count}} target(s)",
+    "never_run": "Has not run yet",
+    "log": "Log",
+    "log_hide": "Hide log",
+    "log_loading": "Loading…",
+    "log_empty": "This rule has not fired yet.",
+    "log_failed": "Could not load. Try again."
   },
   "rel": {
     "today": "today",
