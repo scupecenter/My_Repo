@@ -5,6 +5,20 @@ function quote(v: string): string {
   return /[\t\r\n"]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
 }
 
+/** A selected rectangle of a grid: row and column indexes, corners already ordered. */
+export type CellRect = { r0: number; r1: number; c0: number; c1: number };
+
+/** The cells of a rectangle of a grid, row by row, read through the screen's own display text of a cell. */
+export function rectCells<R>(rows: R[], ncols: number, rect: CellRect, text: (r: number, c: number) => string): string[][] {
+  const out: string[][] = [];
+  for (let r = rect.r0; r <= Math.min(rect.r1, rows.length - 1); r++) {
+    const line: string[] = [];
+    for (let c = rect.c0; c <= Math.min(rect.c1, ncols - 1); c++) line.push(text(r, c));
+    out.push(line);
+  }
+  return out;
+}
+
 /** The text of a range, row by row. */
 export function toTsv(rows: string[][]): string {
   return rows.map((r) => r.map(quote).join('\t')).join('\n');
