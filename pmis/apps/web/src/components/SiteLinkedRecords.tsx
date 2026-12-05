@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { NoAccess } from './NoAccess';
 import { Link } from 'react-router-dom';
@@ -17,7 +18,7 @@ export function SiteLinkedRecords({ siteId }: { siteId: string }) {
   if (denied) return <div className="card p-6"><NoAccess testid="site-linked-denied" /></div>;
   if (q.isError) return <p role="alert" className="text-lateInk" data-testid="site-linked-error">{t('site.linked_failed')}</p>;
   const regs = q.data ?? [];
-  if (regs.length === 0) return <p className="card p-6 text-mute" data-testid="site-linked-empty">{t('site.linked_empty')}</p>;
+  if (regs.length === 0) return <EmptyState testid="site-linked-empty" title={t('site.linked_empty')} />;
   const name = (r: (typeof regs)[number]) => (i18n.language === 'ar' && r.name_ar) || r.name_en;
   const nameOf = (key: string) => { const r = regs.find((x) => x.register_key === key); return r ? name(r) : key; };
   return (

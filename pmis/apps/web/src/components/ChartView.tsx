@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EChart, type Palette } from '@/components/EChart';
@@ -47,7 +48,7 @@ export function ChartView({ testid, slices, kind, label, head, fmt }: {
   return (
     <div data-testid={testid}>
       {head}
-      {slices.length === 0 ? <p className="p-3 text-sm text-mute" data-testid={`${testid}-empty`}>{t('chartv.empty')}</p> : (
+      {slices.length === 0 ? <EmptyState testid={`${testid}-empty`} title={t('chartv.empty')} /> : (
         <>
           <EChart build={build} height={260} label={label} testid={`${testid}-chart`} />
           <ul className="mt-2 space-y-1 px-3 pb-3 text-sm" data-testid={`${testid}-slices`}>

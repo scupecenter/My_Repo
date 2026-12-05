@@ -4,7 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSiteMasterRows, useSiteMasterSections } from '@/api/siteMaster';
 import { useTeamCalendar } from '@/api/x';
 import { CalendarGrid } from './CalendarGrid';
-import { ErrorState, LoadingSkeleton } from './States';
+import { ErrorState, LoadingSkeleton, EmptyState } from './States';
 
 /**
  * Decision V2: the Site list on a month calendar, read only. One item per site on the chosen Master date column (the same rows, filters and visibility as the
@@ -40,7 +40,7 @@ export function SitesCalendar({ query }: { query: Record<string, string | undefi
 
   if (sections.isError || q.isError) return <ErrorState onRetry={() => { void sections.refetch(); void q.refetch(); }} testid="calendar-error" />;
   if (sections.isLoading || q.isLoading) return <LoadingSkeleton testid="calendar-loading" />;
-  if (!dateCols.length) return <div className="card p-3 text-sm text-mute" data-testid="sites-calendar-empty">{t('calview.no_columns')}</div>;
+  if (!dateCols.length) return <EmptyState testid="sites-calendar-empty" title={t('calview.no_columns')} />;
   return (
     <div className="card p-3">
       <label className="mb-2 flex items-center gap-2 text-sm"><input type="checkbox" data-testid="sites-calendar-team" checked={team} onChange={(e) => setTeam(e.target.checked)} />{t('teamCal.toggle')}</label>

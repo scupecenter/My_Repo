@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import * as Dialog from '@radix-ui/react-dialog';
 import { RequiredMark } from './RequiredMark';
 import { AlertTriangle, Copy, ArrowRightLeft, Ban, Check, FilePlus2, GitMerge, HandMetal, Inbox, Save, Undo2, UserMinus, X, Clock, Link2 } from 'lucide-react';
@@ -560,7 +561,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
             <h3 id="rg-history" className="mb-1 flex items-center gap-1 font-semibold"><Clock size={14} />{t('drawer.history')}</h3>
             <ol data-testid="reg-history" className="space-y-1 text-sm">
               {hist.data?.items.map((x) => <li key={x.id} data-previous-path={x.previous_path ? 'true' : undefined}>{t(`step.${x.action}`, { defaultValue: x.action })} · L{x.level} · {x.acted_by?.display_name}{x.self_approval ? ` · ${t('drawer.self_approval')}` : ''}{x.note ? ` — ${x.note}` : ''}{x.previous_path && <span className="chip ms-2 bg-lockBg text-lockInk" data-testid="history-previous-path">{t('drawer.previous_path')}</span>}</li>)}
-              {hist.isSuccess && !hist.data.items.length && <li className="text-mute">{t('drawer.no_history')}</li>}
+              {hist.isSuccess && !hist.data.items.length && <li className="list-none"><EmptyState compact testid="state-empty-compact" title={t('drawer.no_history')} /></li>}
               {hist.isError && <li className="text-mute">{t('registers.history_soon')}</li>}
             </ol>
             <ChangeDiff entityType="register_record" entityId={record.entity_id} />

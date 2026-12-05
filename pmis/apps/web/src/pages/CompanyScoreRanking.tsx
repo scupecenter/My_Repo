@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
@@ -58,7 +59,7 @@ export function CompanyScoreRanking() {
           ))}
         </div>
       )}
-      {q.data && !shown.length && <p className="text-sm">{t('companyScore.none')}</p>}
+      {q.data && !shown.length && <EmptyState title={t('companyScore.none')} />}
       {!!shown.length && view === 'table' && (
         <table className="w-full text-sm">
           <thead className="text-mute"><tr><th className="p-2 text-start">#</th><th className="p-2 text-start">{t('companyScore.company')}</th><th className="p-2 text-start">{t('companyScore.total')}</th><th className="p-2" /></tr></thead>

@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useEffect, useId, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -183,7 +184,7 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
               <span className="mono">{lookup.data.not_found.join(', ')}</span>
             </p>
           )}
-          {!loading && flat.length === 0 && term.length > 0 && <p className="p-2 text-mute">{t('palette.empty')}</p>}
+          {!loading && flat.length === 0 && term.length > 0 && <EmptyState compact testid="state-empty-compact" title={t('palette.empty')} />}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

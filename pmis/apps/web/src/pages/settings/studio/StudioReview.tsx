@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
@@ -91,7 +92,7 @@ export function StudioReview({ c, parent, parentSw, draftSw, frozen, onBack, onP
       </StudioCard>
       <StudioCard title={t('studio.changes_title', { count: changes.length })} testid="studio-review-changes">
         {!parentS && <p className="text-sm text-mute">{t('wfe.loading')}</p>}
-        {parentS && changes.length === 0 && <p className="text-sm text-mute" data-testid="studio-review-none">{t('wfe.prev.none')}</p>}
+        {parentS && changes.length === 0 && <EmptyState testid="studio-review-none" title={t('wfe.prev.none')} />}
         <ul className="divide-y divide-line">
           {changes.map((x) => (
             <li key={x.id} className="flex flex-wrap items-center gap-2 py-2 text-sm" data-testid={`studio-change-${x.id}`}>

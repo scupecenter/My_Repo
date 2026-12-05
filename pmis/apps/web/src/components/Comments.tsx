@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { Check, CornerDownRight, MessageSquare, ThumbsUp } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState, type ReactNode } from 'react';
@@ -153,7 +154,7 @@ export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggl
             </li>
           );
         })}
-        {loaded && !items?.length && <li className="text-mute">{t('drawer.no_comments')}</li>}
+        {loaded && !items?.length && <li className="list-none"><EmptyState compact testid="state-empty-compact" title={t('drawer.no_comments')} /></li>}
       </ul>
       {error && <p role="alert" className="mt-1 text-sm text-lateInk" data-testid="comment-error">{error}</p>}
       {threads && !!cells?.length && (

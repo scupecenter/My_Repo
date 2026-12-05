@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { History, Pencil, Plus, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -159,7 +160,7 @@ function Edit({ id, onClose }: { id: string | null; onClose: () => void }) {
       {id && (
         <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="doc-blank">
           <b>{t('docs.lib.blank_form')}</b>
-          {item.data?.doc.blank_form_file_id ? <button type="button" className="text-link hover:underline" data-testid="doc-blank-download" onClick={() => void downloadDocument(item.data!.doc.blank_form_file_id as string)}>{t('docs.lib.blank_download')}</button> : <span className="text-mute">{t('docs.lib.blank_none')}</span>}
+          {item.data?.doc.blank_form_file_id ? <button type="button" className="text-link hover:underline" data-testid="doc-blank-download" onClick={() => void downloadDocument(item.data!.doc.blank_form_file_id as string)}>{t('docs.lib.blank_download')}</button> : <EmptyState compact testid="state-empty-compact" title={t('docs.lib.blank_none')} />}
           <button type="button" className="btn ms-auto text-sm" data-testid="doc-blank-upload" disabled={blankForm.isPending} onClick={() => file.current?.click()}><Upload size={12} />{t('docs.lib.blank_upload')}</button>
           <input ref={file} type="file" className="sr-only" data-testid="doc-blank-input" accept=".pdf,.png,.jpg,.jpeg,.docx,.xlsx"
             onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) blankForm.mutate({ id, version: item.data!.etag, file: f, reason: t('docs.lib.blank_reason') }, { onSuccess: () => toast(t('settings.audited')), onError: () => toast(t('docs.lib.blank_failed'), 'err') }); }} />
@@ -203,7 +204,7 @@ function Versions({ id, onClose }: { id: string; onClose: () => void }) {
             <p className="text-mute">{x.reason}</p>
           </li>
         ))}
-        {v.isSuccess && !v.data.length && <li className="text-mute">{t('docs.lib.no_versions')}</li>}
+        {v.isSuccess && !v.data.length && <li className="list-none"><EmptyState compact testid="state-empty-compact" title={t('docs.lib.no_versions')} /></li>}
       </ol>
     </FormDialog>
   );
@@ -251,7 +252,7 @@ export function DocumentLibrary() {
                 </td>
               </tr>
             ))}
-            {q.isSuccess && !rows.length && <tr><td colSpan={7} className="p-4 text-mute">{t('docs.lib.empty')}</td></tr>}
+            {q.isSuccess && !rows.length && <tr><td colSpan={7}><EmptyState title={t('docs.lib.empty')} /></td></tr>}
           </tbody>
         </table>
       </div>

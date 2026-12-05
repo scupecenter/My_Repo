@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { Clock, MessageSquare, PenLine, Workflow } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -56,7 +57,7 @@ export function RegisterActivity({ registerKey, recordId, entityId, hasThread }:
             </li>
           );
         })}
-        {!list.length && (comments.isSuccess || hist.isSuccess || hist.isError) && <li className="text-mute" data-testid="activity-empty">{t('activity.empty')}</li>}
+        {!list.length && (comments.isSuccess || hist.isSuccess || hist.isError) && <li className="list-none" data-testid="activity-empty"><EmptyState compact testid="activity-empty-state" title={t('activity.empty')} /></li>}
       </ol>
     </section>
   );

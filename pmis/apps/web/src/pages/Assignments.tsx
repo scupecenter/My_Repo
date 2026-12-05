@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { UserPlus, UserMinus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -76,7 +77,7 @@ export function Assignments() {
               <td className="p-2"><span className={`chip ${a.is_active_now ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{a.is_active_now ? t('assign.status_active') : t('assign.status_ended')}</span></td>
             </tr>
           ))}
-          {list.isSuccess && !rows.length && <tr><td colSpan={8} className="p-6 text-center text-mute" data-testid="assignments-empty">{t('assign.empty')}</td></tr>}
+          {list.isSuccess && !rows.length && <tr><td colSpan={8}><EmptyState testid="assignments-empty" title={t('assign.empty')} /></td></tr>}
         </tbody>
       </table></div>
       {list.hasNextPage && <button className="btn mt-3" data-testid="assignments-more" disabled={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>{t('assign.load_more')}</button>}

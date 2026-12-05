@@ -1134,7 +1134,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
         <section className="card space-y-2 p-3" data-testid="register-history" aria-label={t("registers.history_title")}>
           <h2 className="text-sm font-bold">{t("registers.history_title")}</h2>
           {history.length === 0 ? (
-            <p className="text-sm text-mute" data-testid="register-history-empty">{t("registers.history_empty")}</p>
+            <EmptyState compact testid="register-history-empty" title={t("registers.history_empty")} />
           ) : (
             <ul className="divide-y divide-line">
               {history.map((h) => (

@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { Tag } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -55,7 +56,7 @@ export function LabelPicker({ kind, refId, context }: { kind: LabelKind; refId: 
                 <button type="button" className="text-xs text-mute underline" data-testid={`label-hide-${l.name}`} onClick={() => ops.archive.mutate(l.id, { onError: fail })}>{t('labels.hide')}</button>
               </li>
             ))}
-            {!labels.data.length && <li className="text-xs text-mute">{t('labels.none')}</li>}
+            {!labels.data.length && <li className="list-none"><EmptyState compact testid="state-empty-compact" title={t('labels.none')} /></li>}
           </ul>
           <div className="flex items-center gap-1 border-t border-line pt-2">
             <input className="input min-w-0 flex-1 py-1 text-xs" maxLength={40} value={name} placeholder={t('labels.new_name')} aria-label={t('labels.new_name')} data-testid="label-new-name"

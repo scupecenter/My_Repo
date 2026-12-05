@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -40,7 +41,7 @@ export function FormatRulesEditor({ testid, rules, cols, onChange }: { testid: s
   return (
     <div className="space-y-2 border-t border-line pt-2" data-testid={testid}>
       <div className="flex items-center gap-2 text-xs font-semibold text-mute">{t('fmt.title')}<Tip text={t('fmt.hint')}><span className="cursor-help rounded-full border border-line px-1.5 text-[10px]" tabIndex={0} aria-label={t('fmt.hint')}>?</span></Tip></div>
-      {rules.length === 0 && <p className="text-xs text-mute" data-testid={`${testid}-none`}>{t('fmt.none')}</p>}
+      {rules.length === 0 && <EmptyState testid={`${testid}-none`} title={t('fmt.none')} />}
       <ul className="space-y-1">
         {rules.map((r, i) => (
           <li key={r.id} className="flex items-center gap-1 text-sm" data-testid={`${testid}-rule-${i}`}>

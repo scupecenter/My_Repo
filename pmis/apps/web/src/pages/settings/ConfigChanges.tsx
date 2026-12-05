@@ -2,7 +2,7 @@ import { GitCompare } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSettingChanges } from '@/api/logs';
-import { QueryFallback } from '@/components/States';
+import { QueryFallback, EmptyState } from '@/components/States';
 import { diffConfig } from '@/lib/configDiff';
 import { fmtDateTime } from '@/lib/time';
 
@@ -28,7 +28,7 @@ export function ConfigChanges() {
         <label className="block text-sm font-semibold" htmlFor="cc-key">{t('configChanges.filter')}</label>
         <input id="cc-key" dir="ltr" className="input mt-1 w-full max-w-sm" data-testid="cc-key" placeholder="ops.limits" value={key} onChange={(e) => setKey(e.target.value)} />
       </div>
-      {q.isLoading || q.isError ? <QueryFallback queries={[q]} testid="configchanges-loading" /> : q.items.length === 0 ? <p className="text-sm text-mute" data-testid="cc-empty">{t('configChanges.empty')}</p> : (
+      {q.isLoading || q.isError ? <QueryFallback queries={[q]} testid="configchanges-loading" /> : q.items.length === 0 ? <EmptyState testid="cc-empty" title={t('configChanges.empty')} /> : (
         <ul className="space-y-3" data-testid="cc-list">
           {q.items.map((r) => {
             const lines = diffConfig(r.before, r.after);

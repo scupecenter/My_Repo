@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { ArrowDown, ArrowUp, Check, Diamond, Pencil, RotateCcw, Save, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -292,7 +293,7 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
             </tbody>
           </table>
         )}
-        {((kind === 'tasks' && !taskRows.length) || (kind === 'milestones' && !msRows.length) || (kind === 'gates' && !gateRows.length)) && <p className="p-6 text-center text-sm text-mute" data-testid="studio-list-empty">{t('studio.no_match')}</p>}
+        {((kind === 'tasks' && !taskRows.length) || (kind === 'milestones' && !msRows.length) || (kind === 'gates' && !gateRows.length)) && <EmptyState testid="studio-list-empty" title={t('studio.no_match')} />}
       </div>
       <p className="flex items-center gap-1 text-xs text-mute"><Check size={12} aria-hidden /><X size={12} aria-hidden className="hidden" />{t('studioLists.hint')}</p>
     </section>

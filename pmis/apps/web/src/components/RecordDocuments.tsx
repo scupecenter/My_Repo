@@ -1,5 +1,5 @@
 import { FileWarning, Link2 } from 'lucide-react';
-import { QueryFallback } from './States';
+import { QueryFallback, EmptyState } from './States';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { recordTarget, taskTarget, useRecordSlots, useTaskSlots } from '@/api/documents';
@@ -33,7 +33,7 @@ export function RecordDocuments({ record }: { record: RegisterRecord }) {
         <h3 id="rec-docs-own" className="mb-2 font-semibold">{t('recDocs.own')}</h3>
         {items.length ? <SlotList slots={items} target={recordTarget(key, record.id)} edit={record.state === 'entry'}
           generate={record.state === 'approved' ? { siteId: record.site_id, siteCode: record.site_code ?? '', taskCode: '', recordId: record.id } : undefined} />
-          : <p className="text-mute" data-testid="rec-docs-none">{t('recDocs.none')}</p>}
+          : <EmptyState testid="rec-docs-none" title={t('recDocs.none')} />}
       </section>
       {taskId && (
         <section aria-labelledby="rec-docs-task" data-testid="rec-docs-task">

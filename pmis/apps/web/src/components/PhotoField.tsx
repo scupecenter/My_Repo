@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { Camera } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -24,7 +25,7 @@ export function PhotoField({ data, target, sites, testid }: { data: ScreenPhotos
   return (
     <section className="card space-y-2 p-3" aria-label={t('photoField.title')} data-testid={testid}>
       <h3 className="flex items-center gap-2 text-sm font-semibold"><Camera size={14} aria-hidden />{t('photoField.title')}</h3>
-      {items.length === 0 && <p className="text-sm text-mute" data-testid={`${testid}-none`}>{t('photoField.none')}</p>}
+      {items.length === 0 && <EmptyState testid={`${testid}-none`} title={t('photoField.none')} />}
       {sites.map((s) => {
         const mine = items.filter((i) => i.site_id === s.id);
         if (mine.length === 0) return null;

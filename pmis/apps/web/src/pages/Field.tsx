@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Camera, CloudOff, Image as ImageIcon, Inbox, ListTodo, Navigation, RefreshCw, RotateCcw, Send, Trash2, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -178,7 +179,7 @@ export function Field() {
           <span className="chip bg-card text-ink" data-testid="field-waiting">{waiting}</span>
           <button type="button" className="btn ms-auto" disabled={!online || !waiting} onClick={() => void sync()} data-testid="field-sync"><RefreshCw size={14} aria-hidden />{t('field.sync_now')}</button>
         </div>
-        {queue.filter((a) => a.state !== 'done').length === 0 && <p className="text-sm text-mute">{t('field.queue_empty')}</p>}
+        {queue.filter((a) => a.state !== 'done').length === 0 && <EmptyState compact testid="state-empty-compact" title={t('field.queue_empty')} />}
         {queue.filter((a) => a.state !== 'done').map((a) => (
           <div key={a.id} className="flex flex-wrap items-center gap-2 border-t border-line pt-2 text-sm" data-testid={`field-action-${a.state}`}>
             <span>{t(a.kind === 'snag_photo' ? 'field.k_photo' : a.kind === 'snag_submit' ? 'field.k_submit' : `field.k_${a.kind}`, { defaultValue: a.kind })}</span>
@@ -194,7 +195,7 @@ export function Field() {
       {tab === 'tasks' && <section className="card space-y-2 p-4" data-testid="field-tasks">
         <h2 className="font-bold">{t('field.tasks_title')}</h2>
         {tasks.isError && <p role="alert" className="text-lateInk">{t('field.no_data')}</p>}
-        {tasks.data && (tasks.data.data.length === 0 ? <p className="text-sm text-mute">{t('field.tasks_none')}</p> : (
+        {tasks.data && (tasks.data.data.length === 0 ? <EmptyState compact testid="state-empty-compact" title={t('field.tasks_none')} /> : (
           <ul className="space-y-1">
             {tasks.data.data.slice(0, 60).map((x) => (
               <li key={x.id} className="flex flex-wrap items-center gap-2 text-sm" data-testid="field-task">
@@ -263,7 +264,7 @@ export function Field() {
             </article>
           );
         })}
-        {snags.data && snags.data.data.filter((s) => s.state === 'open' || s.state === 'fix_submitted').length === 0 && <p className="text-sm text-mute">{t('field.snags_none')}</p>}
+        {snags.data && snags.data.data.filter((s) => s.state === 'open' || s.state === 'fix_submitted').length === 0 && <EmptyState compact testid="state-empty-compact" title={t('field.snags_none')} />}
       </section>}
 
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur" aria-label={t('field.title')} data-testid="field-tabs">

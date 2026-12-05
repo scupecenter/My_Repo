@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -61,7 +62,7 @@ export function SettingsSearch() {
       />
       {q.trim() !== "" && (
         <ul className="card absolute z-20 mt-1 max-h-80 w-full overflow-auto p-1 text-sm" role="listbox" data-testid="settings-search-results">
-          {hits.length === 0 && <li className="p-2 text-mute" data-testid="settings-search-none">{t("settingsSearch.none")}</li>}
+          {hits.length === 0 && <li className="list-none" data-testid="settings-search-none"><EmptyState compact testid="settings-search-none-state" title={t("settingsSearch.none")} /></li>}
           {hits.map((h, i) => (
             <li key={h.to} role="option" aria-selected={i === active}>
               <Link to={h.to} data-testid={`settings-search-hit-${i}`} className={`block rounded px-2 py-1 ${i === active ? "bg-accentSoft text-accentText" : ""}`} onClick={() => setQ("")}>

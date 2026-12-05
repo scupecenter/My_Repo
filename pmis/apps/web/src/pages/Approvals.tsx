@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { Check, Clock, Undo2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -163,7 +164,7 @@ export function Approvals() {
                 <span className={`chip ${i.level_kind === 'approve' ? 'bg-waitBg text-waitInk' : 'bg-openBg text-openInk'}`}>{t(`approvals.level_${i.level_kind}`)}</span>
               </li>
             ))}
-            {list.isSuccess && !items.length && <li className="p-6 text-center text-mute" data-testid="approvals-empty">{t('approvals.empty')}</li>}
+            {list.isSuccess && !items.length && <li className="list-none" data-testid="approvals-empty"><EmptyState compact testid="approvals-empty-state" title={t('approvals.empty')} /></li>}
           </ul>
         </section>
         <section className="card self-start" data-testid="approval-detail">

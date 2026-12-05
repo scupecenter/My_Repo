@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { useTranslation } from "react-i18next";
 import type { Dashboard, DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
@@ -75,7 +76,7 @@ export function OpsCompareCard({ ops, regions }: { ops: Ops; regions: Region[] }
           <section aria-label={t("dash.ops.compare_contractors")}>
             <h4 className="mb-2 text-sm font-semibold">{t("dash.ops.compare_contractors")}</h4>
             {parties.length === 0 ? (
-              <p className="text-sm text-mute" data-testid="dash-compare-none">{t("dash.ops.compare_none")}</p>
+              <EmptyState compact testid="dash-compare-none" title={t("dash.ops.compare_none")} />
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm" data-testid="dash-compare-contractors">

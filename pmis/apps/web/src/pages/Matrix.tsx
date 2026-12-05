@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { FormDialog } from '@/components/FormDialog';
 import * as Popover from '@radix-ui/react-popover';
 import { Plus } from 'lucide-react';
@@ -44,7 +45,7 @@ function AddHolder({ onAdd, onAddBoth, taken, otherLevel }: { onAdd: (a: MatrixA
                   data-testid={`matrix-both-${o.kind}-${o.employee_id ?? o.ref_id}`} onClick={() => onAddBoth(o)}>{t('matrix.grant_both', { other: otherLevel })}</button>
               </li>
             ))}
-            {!opts.length && <li className="p-2 text-mute">{t('matrix.no_options')}</li>}
+            {!opts.length && <li className="list-none"><EmptyState compact testid="state-empty-compact" title={t('matrix.no_options')} /></li>}
           </ul>
         </Popover.Content>
       </Popover.Portal>
@@ -111,7 +112,7 @@ function Overrides() {
           </select>
         </label>
       </div>
-      {items.length === 0 ? <p className="text-sm text-mute" data-testid="matrix-overrides-empty">{t('matrix.overrides_none')}</p> : (
+      {items.length === 0 ? <EmptyState testid="matrix-overrides-empty" title={t('matrix.overrides_none')} /> : (
         <ul className="divide-y divide-line text-sm">
           {items.map(({ row, cell }) => (
             <li key={cell.id} className="flex flex-wrap items-center gap-2 py-1.5" data-testid={`matrix-override-${cell.id}`}>

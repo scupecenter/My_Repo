@@ -449,7 +449,7 @@ function F13Panel({
               </div>
             </dl>
             {(dq.by_kind ?? []).length === 0 ? (
-              <p className="mt-2 text-sm text-mute">{t("dash.f13.dq_none")}</p>
+              <EmptyState compact testid="state-empty-compact" title={t("dash.f13.dq_none")} />
             ) : (
               <ul className="mt-2 space-y-1 text-sm">
                 {(dq.by_kind ?? []).map((k) => (
@@ -2065,7 +2065,7 @@ export function Dashboard() {
                         </p>
                       )}
                     {nodes.length === 0 ? (
-                      <p className="text-mute">{t("dash.empty")}</p>
+                      <EmptyState compact testid="state-empty-compact" title={t("dash.empty")} />
                     ) : (
                       <PipelineByStyle
                         style={pipeStyle}
@@ -2492,7 +2492,7 @@ export function Dashboard() {
                         </span>
                       </div>
                       {d.sla.by_stage.length === 0 ? (
-                        <p className="text-mute">{t("dash.sla.none")}</p>
+                        <EmptyState compact testid="state-empty-compact" title={t("dash.sla.none")} />
                       ) : (
                         <EChart
                           build={slaBars}
@@ -2587,7 +2587,7 @@ export function Dashboard() {
                           {t("dash.gates.unavailable")}
                         </p>
                       ) : d.gates.items.length === 0 ? (
-                        <p className="text-mute">{t("dash.gates.none")}</p>
+                        <EmptyState compact testid="state-empty-compact" title={t("dash.gates.none")} />
                       ) : (
                         <ul className="space-y-2 text-sm">
                           {d.gates.items.slice(0, 8).map((g) => (
@@ -2795,7 +2795,7 @@ export function Dashboard() {
                               {!issuesTrend.data ? (
                                 <p className="text-mute" role="status">{t("common.loading")}</p>
                               ) : issuesTrend.data.items.length === 0 ? (
-                                <p className="text-mute" data-testid="dash-issues-trend-empty">{t("dash.issues.trend_empty")}</p>
+                                <EmptyState compact testid="dash-issues-trend-empty" title={t("dash.issues.trend_empty")} />
                               ) : (
                                 <EChart
                                   build={trendBars}
@@ -2838,7 +2838,7 @@ export function Dashboard() {
                       }
                     >
                       {d.delay.items.length === 0 ? (
-                        <p className="text-mute">{t("dash.delay.none")}</p>
+                        <EmptyState compact testid="state-empty-compact" title={t("dash.delay.none")} />
                       ) : (
                         <>
                           <EChart

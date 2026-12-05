@@ -6,7 +6,7 @@ import {
   type OnboardingState,
 } from '@/api/companies';
 import { registerErrorMessage } from '@/lib/registerErrors';
-import { QueryFallback } from './States';
+import { QueryFallback, EmptyState } from './States';
 import { useToast } from './Toast';
 
 export const ONBOARDING_STATES: OnboardingState[] = ['not_started', 'in_progress', 'approved'];
@@ -27,7 +27,7 @@ export function CompanyOnboarding({ party, canEdit }: { party: string; canEdit: 
     <section className="space-y-2" data-testid="company-onboarding">
       <h3 className="font-semibold">{t('companyOnb.title')}</h3>
       <p className="text-sm text-mute">{t('companyOnb.note')}</p>
-      {q.data.length === 0 && <p className="text-mute" data-testid="company-onb-none">{t('companyOnb.none')}</p>}
+      {q.data.length === 0 && <EmptyState testid="company-onb-none" title={t('companyOnb.none')} />}
       <ul className="divide-y">
         {q.data.map((i) => (
           <li key={i.code} className="flex flex-wrap items-center gap-3 py-2" data-testid={`company-onb-${i.code}`}>
