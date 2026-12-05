@@ -31,9 +31,20 @@ describe('public intake forms (4243)', () => {
            '["pr_no","order_status","scope","delivery","pr_date"]'::jsonb, '["pr_no","scope","delivery"]'::jsonb,
            $1::uuid, NULL, NULL, 'intake') AS r`, [site.id])).rows[0].r;
       expect(form.token).toMatch(/^[0-9a-f]{32}$/);
+      // the switch is off by default: both public doors answer "no such form"
+      await expect(anon.query(`SELECT public.public_form_json($1::text)`, [form.token])).rejects.toThrow(/./);
+      await expect(anon.query(`SELECT public.public_form_submit($1::text, '{}'::jsonb)`, [form.token])).rejects.toThrow(/./);
+      const on = (await db.query(`SELECT public.admin_set_public_forms_config(true, true, 20, 10, 200, 1000, 'switch on', NULL) AS r`)).rows[0].r;
+      expect(on.enabled).toBe(true);
       const def = (await anon.query(`SELECT public.public_form_json($1::text) AS r`, [form.token])).rows[0].r;
       expect(def.register_key).toBe('procurement');
       expect(def.fields.map((f: any) => f.code)).toContain('pr_no');
+      expect(def.site_id).toBeUndefined();
+      expect(def.token).toBeUndefined();
+      const big = { pr_no: 'x'.repeat(1001), scope: 'CW', delivery: 'Outsourced' };
+      await expect(anon.query(`SELECT public.public_form_submit($1::text, $2::jsonb)`, [form.token, JSON.stringify(big)])).rejects.toThrow(/./);
+      const huge = { pr_no: 'PR-1', scope: 'CW', delivery: 'Outsourced', order_status: 'y'.repeat(21000) };
+      await expect(anon.query(`SELECT public.public_form_submit($1::text, $2::jsonb)`, [form.token, JSON.stringify(huge)])).rejects.toThrow(/./);
       const bad = { pr_no: 'PR-EXT1', scope: 'CW', delivery: 'Outsourced', order_status: 'Open', unknown_field: 1 };
       await expect(anon.query(`SELECT public.public_form_submit($1::text, $2::jsonb)`, [form.token, JSON.stringify(bad)])).rejects.toThrow(/./);
       const missing = { scope: 'CW', delivery: 'Outsourced' };
@@ -50,6 +61,13 @@ describe('public intake forms (4243)', () => {
       const rej = (await db.query(`SELECT public.public_form_review($1::uuid, 'reject', 'not needed', 'intake review') AS r`, [sub2.id])).rows[0].r;
       expect(rej.status).toBe('rejected');
       await expect(db.query(`SELECT public.public_form_review($1::uuid, 'accept', 'again', 'intake review')`, [sub2.id])).rejects.toThrow(/./);
+      // the lists for the Settings screen and the review screen
+      const forms = (await db.query(`SELECT public.public_forms_list() AS r`)).rows[0].r;
+      expect(forms.length).toBeGreaterThan(0);
+      expect((await db.query(`SELECT public.public_form_submissions_list('rejected', 10) AS r`)).rows[0].r.length).toBe(1);
+      // switching off again closes the doors
+      await db.query(`SELECT public.admin_set_public_forms_config(false, true, 20, 10, 200, 1000, 'switch off', NULL)`);
+      await expect(anon.query(`SELECT public.public_form_json($1::text)`, [form.token])).rejects.toThrow(/./);
       await db.query('ROLLBACK');
     } catch (e) {
       await db.query('ROLLBACK');

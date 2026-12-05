@@ -929,6 +929,16 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/me/tasks.ics'],
   ['get', '/settings/comment-threads'],
   ['put', '/settings/comment-threads'],
+  // I-5 (migration 4243; apps/api: public-forms): public intake forms, the public read and submit, the settings door, the forms and the review.
+  ['get', '/public/forms/:token'],
+  ['post', '/public/forms/:token/submit'],
+  ['get', '/settings/public-forms'],
+  ['put', '/settings/public-forms'],
+  ['get', '/public-forms'],
+  ['post', '/public-forms'],
+  ['put', '/public-forms/:id'],
+  ['get', '/public-forms/submissions'],
+  ['post', '/public-forms/submissions/:id/review'],
   // Contract 0.15.34 (P1 of the 2026-11-17 audit; apps/api: exports): the Master-format export (parts, start, the caller's exports, download).
   ['get', '/exports/parts'],
   ['post', '/exports/master'],

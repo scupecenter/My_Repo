@@ -28,3 +28,11 @@ submission can never land as a record) or rejects it with a note.
   validation trigger.
 - No trigger added; no grant, role or permission key changes. Reset: forms are
   configuration ('keep'), submissions are evidence ('log').
+
+## Public page, endpoint and hardening (audit 2026-12-05)
+
+- Switch: Settings key `public_forms.config` (OFF by default; guarded by 3 triggers; System Admin, reason, If-Match, audited). While off, `public_form_json` and `public_form_submit` answer "no such form". Limits are admin-set: per form per hour (20), pending cap per form (200), longest value (1000 chars), per address per hour (10), honeypot (on).
+- Endpoint: `GET /public/forms/:token`, `POST /public/forms/:token/submit` (@Public, per-address rate limit, honeypot field `website`, 20000-byte body cap, flat values only). Public read never returns id, site or token. Page: `/forms/:token`. Admin: Settings, Registers, Public forms (switch, limits, forms, submission review).
+- Submit takes an advisory lock per form before counting, so concurrent calls cannot pass the hourly limit; the count includes every status.
+- A form needs a site on creation; accept is refused when the form has no site; accept runs `reg_clean_data` and is audited, as is reject.
+- New objects: 1 setting key, 3 triggers, 6 functions; no new tables, roles or permission keys.
