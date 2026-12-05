@@ -112,6 +112,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/matrix/coverage'],
   ['get', '/matrix/simulate'],
   ['get', '/matrix/levels'],
+  ['get', '/matrix/levels/resolve'],
+  ['get', '/matrix/levels/resolver'],
+  ['put', '/matrix/levels/resolver'],
   // Contract 0.4.5: the register framework and its first four registers (apps/api: registers; migration 0019), every action the API implements.
   ['get', '/recycle-bin'],
   ['put', '/recycle-bin/retention'],
