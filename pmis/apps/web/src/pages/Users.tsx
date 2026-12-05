@@ -21,6 +21,7 @@ import { type EmailChangeRequestAdmin, type PhoneChangeRequestAdmin, useDecideEm
 import { fmtDateTime } from '@/lib/time';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
 import { decodeFilter, encodeFilter } from '@/api/views';
+import { DataTable } from '@/components/DataTable';
 
 export const STATUS_TONE: Record<string, string> = { active: 'bg-doneBg text-doneInk', pending_assignment: 'bg-waitBg text-waitInk', suspended: 'bg-lateBg text-lateInk', disabled: 'bg-lockBg text-lockInk' };
 
@@ -71,25 +72,26 @@ function DeletedTab() {
   const items = q.data ?? [];
   return (
     <div className="card overflow-x-auto" data-testid="users-deleted">
-      <table className="w-full text-sm">
-        <thead className="border-b border-line bg-card2 text-mute"><tr><th className="p-2 text-start">{t('users.name')}</th><th className="p-2 text-start">{t('common.reason')}</th><th className="p-2 text-start">{t('users.deleted_by')}</th><th className="p-2 text-start">{t('users.deleted_at')}</th><th className="p-2" /></tr></thead>
-        <tbody>
-          {items.map((d) => (
-            <tr key={d.id} className="border-b border-line" data-testid={`deleted-row-${d.employee_id}`}>
-              <td className="p-2"><span className="inline-flex items-baseline gap-1">{d.display_name}{d.employee_id && <IdBadge employeeId={d.employee_id} />}</span></td>
-              <td className="p-2 text-mute">{d.delete_reason}</td>
-              <td className="p-2">{d.deleted_by?.display_name}</td>
-              <td className="mono p-2 text-xs">{d.deleted_at?.slice(0, 10)}</td>
-              <td className="p-2 text-end">
-                <button className="btn" data-testid={`user-restore-${d.employee_id}`} disabled={d.can_restore === false} title={d.restore_blocked_reason ? t(`users.restore_blocked_${d.restore_blocked_reason}`, { defaultValue: d.restore_blocked_reason }) : undefined} onClick={() => setAct({ kind: 'restore', deleted: d })}><RotateCcw size={14} />{t('users.restore')}</button>
+      <DataTable
+  headClass="border-b border-line bg-card2 text-mute"
+  rows={items}
+  rowKey={(d) => d.id}
+  rowClass="border-b border-line"
+  rowTestId={(d) => `deleted-row-${d.employee_id}`}
+  thClass="p-2"
+  emptyRow={q.isSuccess && !items.length && <tr><td colSpan={5} className="p-6 text-center text-mute" data-testid="deleted-empty">{t('users.deleted_empty')}</td></tr>}
+  cols={[
+    { id: 'c0', head: t('users.name'), th: 'text-start', cell: (d) => <span className="inline-flex items-baseline gap-1">{d.display_name}{d.employee_id && <IdBadge employeeId={d.employee_id} />}</span> },
+    { id: 'c1', head: t('common.reason'), th: 'text-start', td: 'text-mute', cell: (d) => d.delete_reason },
+    { id: 'c2', head: t('users.deleted_by'), th: 'text-start', cell: (d) => d.deleted_by?.display_name },
+    { id: 'c3', head: t('users.deleted_at'), th: 'text-start', td: 'mono text-xs', cell: (d) => d.deleted_at?.slice(0, 10) },
+    { id: 'c4', head: null, td: 'text-end', cell: (d) => (
+<><button className="btn" data-testid={`user-restore-${d.employee_id}`} disabled={d.can_restore === false} title={d.restore_blocked_reason ? t(`users.restore_blocked_${d.restore_blocked_reason}`, { defaultValue: d.restore_blocked_reason }) : undefined} onClick={() => setAct({ kind: 'restore', deleted: d })}><RotateCcw size={14} />{t('users.restore')}</button>
                 {isAdmin(me.data) && <button className="btn ms-2 text-lateInk" data-testid={`user-purge-${d.employee_id}`} onClick={() => setAct({ kind: 'purge', deleted: d })}><Eraser size={14} />{t('users.purge')}</button>}
-                {d.can_restore === false && <div className="mt-1 text-xs text-lateInk" data-testid={`restore-blocked-${d.employee_id}`}>{t(`users.restore_blocked_${d.restore_blocked_reason}`, { defaultValue: d.restore_blocked_reason ?? '' })}</div>}
-              </td>
-            </tr>
-          ))}
-          {q.isSuccess && !items.length && <tr><td colSpan={5} className="p-6 text-center text-mute" data-testid="deleted-empty">{t('users.deleted_empty')}</td></tr>}
-        </tbody>
-      </table>
+                {d.can_restore === false && <div className="mt-1 text-xs text-lateInk" data-testid={`restore-blocked-${d.employee_id}`}>{t(`users.restore_blocked_${d.restore_blocked_reason}`, { defaultValue: d.restore_blocked_reason ?? '' })}</div>}</>
+) },
+  ]}
+/>
       {act && <ActDialog act={act} onClose={() => setAct(null)} />}
     </div>
   );

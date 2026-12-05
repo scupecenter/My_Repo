@@ -75,30 +75,23 @@ export function OpsCompareCard({ ops, regions }: { ops: Ops; regions: Region[] }
               <p className="text-sm text-mute" data-testid="dash-compare-none">{t("dash.ops.compare_none")}</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-sm" data-testid="dash-compare-contractors">
-                  <thead>
-                    <tr className="text-mute">
-                      <th className="py-1 text-start font-semibold">{t("dash.ops.compare_party")}</th>
-                      <th className="py-1 text-start font-semibold">{t("dash.ops.compare_level")}</th>
-                      <th className="py-1 text-start font-semibold">{t("dash.ops.compare_delay")}</th>
-                      <th className="py-1 text-start font-semibold">{t("dash.ops.compare_snags")}</th>
-                      <th className="py-1 text-start font-semibold">{t("dash.ops.compare_quality")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {parties.map((p) => (
-                      <tr key={p.party_id} className="border-t border-line" data-testid={`dash-compare-party-${p.party_id}`}>
-                        <td className="py-1.5">{p.name}</td>
-                        <td className="py-1.5">
-                          <span className={`chip ${TONE[p.level as Level]}`}>{t(`dash.ops.compare_level_${p.level}`)}</span>
-                        </td>
-                        <td className="py-1.5 tnum">{p.delay_days}</td>
-                        <td className="py-1.5 tnum">{p.snags_open} / {p.snags_overdue}</td>
-                        <td className="py-1.5 tnum">{p.quality_failed}{p.quality_fail_pct !== null ? ` (${p.quality_fail_pct}%)` : ""}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                <DataTable
+  testid="dash-compare-contractors"
+  headRowClass="text-mute"
+  rows={parties}
+  rowKey={(p) => p.party_id}
+  rowClass="border-t border-line"
+  rowTestId={(p) => `dash-compare-party-${p.party_id}`}
+  thClass="py-1 text-start font-semibold"
+  tdClass="py-1.5"
+  cols={[
+    { id: 'c0', head: t("dash.ops.compare_party"), cell: (p) => p.name },
+    { id: 'c1', head: t("dash.ops.compare_level"), cell: (p) => <span className={`chip ${TONE[p.level as Level]}`}>{t(`dash.ops.compare_level_${p.level}`)}</span> },
+    { id: 'c2', head: t("dash.ops.compare_delay"), td: 'tnum', cell: (p) => p.delay_days },
+    { id: 'c3', head: t("dash.ops.compare_snags"), td: 'tnum', cell: (p) => <>{p.snags_open} / {p.snags_overdue}</> },
+    { id: 'c4', head: t("dash.ops.compare_quality"), td: 'tnum', cell: (p) => <>{p.quality_failed}{p.quality_fail_pct !== null ? ` (${p.quality_fail_pct}%)` : ""}</> },
+  ]}
+/>
               </div>
             )}
           </section>
