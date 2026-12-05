@@ -27090,6 +27090,10 @@ export interface components {
             };
             /** @description 0.15.29 (migration 0113): the working days a task may stay idle before the stale-task counter counts it (default 2). Optional on a save; absent keeps the stored value. */
             stale_idle_days?: number;
+            /** @description 0.15.2775 (migration 2775): the days an open risk or issue stays unchanged before the L4 ops card counts it as stale (default 30). Optional on a save; absent keeps the stored value. */
+            ops_stale_days?: number;
+            /** @description 0.15.2775 (migration 2775): an open invoice due within this many days counts as due soon on the L4 ops card (default 7). Optional on a save; absent keeps the stored value. */
+            invoice_due_soon_days?: number;
         };
         /** @description 0.15.475. The outbound switch and the destinations. `locked` is true while the disable_export lock is on. */
         OutboundOverview: {
