@@ -2,7 +2,7 @@ import { inflateRawSync } from 'node:zlib';
 import { strFromU8, strToU8, zipSync } from 'fflate';
 
 /**
- * Safety checks on an uploaded workbook before any library parses it (file upload safety, CLAUDE.md "Approved templates only"):
+ * Safety checks on an uploaded workbook before any library parses it (file upload safety, owner-answers-2026-11-04.md "Approved templates only"):
  * it must be a plain OOXML workbook (.xlsx), never a macro-enabled one (.xlsm, a renamed file with a VBA project), and it must not expand to
  * an unreasonable size (zip bomb). The zip directory is read by hand, so a hostile file never reaches the parser first.
  */
