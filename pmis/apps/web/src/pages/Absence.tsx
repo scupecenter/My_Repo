@@ -56,7 +56,7 @@ export function CoverDialog({ alert, decision, onClose, personOnly = false }: { 
   const req = (reason: string) => ({ scope, decision, reason, ...(scope === 'task' ? { task_id: alert.task?.id } : { from_user_id: from, ...(scope === 'site' ? { site_id: alert.task?.site_id } : {}) }), ...(decision === 'reassign' ? { to_user_id: to[0]?.id } : {}) }) as Record<string, unknown>;
   return (
     <FormDialog open onClose={onClose} testid="cover-dialog" title={t(`cover.decision_${decision}`)} disabled={decision === 'reassign' && !to.length} busy={m.isPending} error={m.isError ? errText(m.error, t) : null}
-      submitLabel={warned ? t('cover.assign_anyway') : t(`cover.do_${decision}`)} onSubmit={(reason) => m.mutate({ req: { ...req(reason), ...(warned ? { training_ack: true } : {}) } as never, hide }, { onSuccess: (r) => { toast(t('cover.done', { count: r.done.length })); onClose(); } })}>
+      submitLabel={warned ? t('cover.assign_anyway') : t(`cover.do_${decision}`)} onSubmit={(reason) => m.mutate({ req: { ...(req(reason) as object), ...(warned ? { training_ack: true } : {}) } as never, hide }, { onSuccess: (r) => { toast(t('cover.done', { count: r.done.length })); onClose(); } })}>
       {personOnly
         ? <p className="text-sm" data-testid="cover-person-only">{t('cover.scope_person')}: <b>{alert.holder?.display_name}</b></p>
         : <fieldset data-testid="cover-scope"><legend className="text-sm font-semibold">{t('cover.scope')}</legend>
