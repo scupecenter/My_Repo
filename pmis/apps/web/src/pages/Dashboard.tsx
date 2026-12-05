@@ -83,6 +83,7 @@ import { OpsScurveCard } from "./dashboardScurve";
 import { OpsPermitsCard } from "./dashboardPermits";
 import { OpsReadinessCard } from "./dashboardReadiness";
 import { KpiDisciplinesCard } from "./dashboardKpis";
+import { OpsIssueCausesCard } from "./dashboardIssueCauses";
 import { OpsScorecardCard } from "./dashboardScorecard";
 import { OpsQualityCard } from "./dashboardQuality";
 import { OpsApprovalsCard } from "./dashboardApprovals";
@@ -1658,6 +1659,13 @@ export function Dashboard() {
                 <>
                   {/* 0.15.200 (owner approval 2026-11-26, item 3): permit status mix, validity pressure, stop-work and the PTW check gaps */}
                   <OpsPermitsCard ops={ops.data} />
+                </>
+              ),
+
+              ops_issue_causes: (
+                <>
+                  {/* decision 6 item 2: every site in delivery by the cause of its current stage, with the manual issues beside it */}
+                  <OpsIssueCausesCard regionId={q.region_id} />
                 </>
               ),
 
