@@ -1,27 +1,24 @@
-# feat(import): unlink and re-link a written name (DI-9, re-land on current main)
+# PR 2090: unlink and re-link a written name (DI-9, re-land on current main)
 
-Spec note for PR #2090, written in the verification pass from the diff against its base branch (main). It states what the PR contains and adds no scope.
+Status: built. Web only. No migration, no contract change, no new permission.
 
-## Covering spec
-No separate spec document covers this slice; this note is its spec.
+## Problem
+In Settings > Template mapping, a name that a file import wrote (a site, contractor, person, region or role alias) could be edited but not switched off. A wrong link stayed active and files kept matching it.
 
-## What the PR changes
-- Title: feat(import): unlink and re-link a written name (DI-9, re-land on current main)
-- Base branch: `main`
-- Contract (`contracts/openapi.yaml`): not changed
-- Strings: en and ar changed
+## Change
+- Each alias row has an "Unlink" button. It opens the edit form with the alias switched off (`is_active: false`) and a note that saving stops files from matching it, that nothing is deleted and that the change is audited. A reason is required, as for any alias edit.
+- A switched-off alias shows struck through and greyed. Its button reads "Link again"; saving with a target re-activates it.
+- The form now carries `is_active` from the row instead of always sending `true`, so editing a switched-off alias no longer turns it back on by accident.
+- The mock handler accepts and stores `is_active`.
+- New strings: `tmap.unlink`, `tmap.relink`, `tmap.unlink_note` in EN and AR (3 each).
 
-## Files
-Web:
-- `apps/web/src/mocks/handlers.masterImport.ts`
-- `apps/web/src/pages/TemplateMapping.tsx`
+## Decisions
+- Unlink uses the existing `PUT /import-aliases` path and the existing right. No new route, no new permission, nothing is deleted, so the audit row of the edit is the record.
+- "Re-match" is the same form with a target and `is_active: true`.
+
+## Not done
+- No bulk unlink and no undo button beyond "Link again".
+- No change to how the match engine scores candidates.
 
 ## Tests
-- `apps/web/src/pages/masterImport.test.tsx`
-
-## Docs
-- `HANDOVER.md`
-- `docs/changelog-fragments/2026-11-29-di9-unlink.md`
-
-## Commits (without merges)
-- feat(import): unlink and re-link a written name (DI-9, re-land on current main)
+`apps/web/src/pages/masterImport.test.tsx`: unlink a name, see the note, give a reason, save, and the row shows struck through.
