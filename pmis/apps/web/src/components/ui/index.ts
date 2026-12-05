@@ -8,3 +8,4 @@ export { Chooser, type ChooserOption, type ChooserProps } from './Chooser';
 export { Field } from './Field';
 export { Menu, type MenuItem } from './Menu';
 export { Tooltip } from './Tooltip';
+export { Tabs, type TabItem } from './Tabs';

@@ -1,6 +1,7 @@
 import { FileDown, FileSpreadsheet, FileUp } from 'lucide-react';
 import { useDownloadGate } from '@/lib/downloadGate';
 import { Fragment, useState } from 'react';
+import { Tabs } from '@/components/ui';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMe } from '@/api/hooks';
@@ -61,6 +62,8 @@ export function TemplatesPage() {
           <Link className="btn px-2 py-1 text-xs" to="/admin/settings/data/mapping" data-testid="tpl-mapping-link">{t('tmap.title')}</Link>
           {isAdmin(me.data) && <Link className="btn px-2 py-1 text-xs" to="/templates/master-import" data-testid="tpl-master-import-link">{t('mi.title')}</Link>}
         </span>} />
+      <Tabs label={t('tpl.title')} testid="tpl-tabs" className="mb-4" value={tab} onChange={(k) => set('tab', k === 'templates' ? '' : k)}
+        tabs={(['templates', 'exports'] as const).map((k) => ({ key: k, label: t(`tpl.tab_${k}`), testid: `tpl-tab-${k}` }))} />
       <div role="tablist" aria-label={t('tpl.title')} className="mb-4 flex gap-1 border-b border-line overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap" data-testid="tpl-tabs">
         {(['templates', 'exports'] as const).map((k) => (
           <button key={k} role="tab" type="button" aria-selected={tab === k} data-testid={`tpl-tab-${k}`} className={`px-3 py-2 text-sm font-semibold ${tab === k ? 'border-b-2 border-accent text-ink' : 'text-mute'}`}

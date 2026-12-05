@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp, Eye, EyeOff, GripVertical, History, Pencil, Plus, TextCursorInput, Trash2, Undo2 } from 'lucide-react';
 import { InlineCell } from '@/components/InlineCell';
+import { Tabs } from '@/components/ui';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -46,6 +47,9 @@ function RegisterColumnsTabs({ register }: { register: string }) {
   const go = (x: 'columns' | 'structure') => setSp(x === 'structure' ? { register, tab: 'structure' } : { register }, { replace: true });
   return (
     <div className="space-y-3">
+      <Tabs label={t('regcols.title')} value={tab === 'structure' ? 'structure' : 'columns'} onChange={go}
+        tabs={[{ key: 'columns', label: t('struct.tab_columns'), testid: 'regcols-tab-columns' },
+          { key: 'structure', label: <>{t('struct.tab_structure')}{pending > 0 && <span className="ms-1 chip" data-testid="regcols-tab-structure-n">{pending}</span>}</>, testid: 'regcols-tab-structure' }]} />
       <div role="tablist" aria-label={t('regcols.title')} className="flex gap-1 border-b border-line overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap">
         <button type="button" role="tab" aria-selected={tab === 'columns'} className={`btn btn-ghost rounded-b-none ${tab === 'columns' ? 'border-b-2 border-accent font-bold' : ''}`} data-testid="regcols-tab-columns" onClick={() => go('columns')}>{t('struct.tab_columns')}</button>
         <button type="button" role="tab" aria-selected={tab === 'structure'} className={`btn btn-ghost rounded-b-none ${tab === 'structure' ? 'border-b-2 border-accent font-bold' : ''}`} data-testid="regcols-tab-structure" onClick={() => go('structure')}>

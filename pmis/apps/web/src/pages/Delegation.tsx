@@ -1,6 +1,7 @@
 import { Plus, Undo2 } from 'lucide-react';
 import { Switch } from '@/components/ui/Switch';
 import { useState } from 'react';
+import { Tabs } from '@/components/ui';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useCatalogue, useCreateDelegation, useDelegations, useGroups, useRevokeDelegation, useRoles } from '@/api/admin';
@@ -85,9 +86,7 @@ export function Delegation() {
         <div className="me-auto"><h2 className="text-lg font-bold">{t('deleg.title')}</h2><p className="text-mute">{t('deleg.subtitle')}</p></div>
         <button className="btn btn-accent" data-testid="deleg-new" onClick={() => setDlg('grant')}><Plus size={16} />{t('deleg.grant')}</button>
       </div>
-      <div role="tablist" className="mb-3 flex flex-wrap gap-1">
-        {STATES.map((s) => <button key={s} role="tab" aria-selected={state === s} data-testid={`deleg-tab-${s}`} className={`btn ${state === s ? 'btn-accent' : ''}`} onClick={() => setState(s)}>{t(`deleg.state_${s}`)}</button>)}
-      </div>
+      <Tabs variant="pill" label={t('deleg.title')} className="mb-3" value={state} onChange={setState} tabs={STATES.map((s) => ({ key: s, label: t(`deleg.state_${s}`), testid: `deleg-tab-${s}` }))} />
       <div className="card overflow-x-auto"><table className="w-full text-sm">
         <thead className="border-b border-line bg-card2 text-mute"><tr><th className="p-2 text-start">{t('deleg.to')}</th><th className="p-2 text-start">{t('deleg.scope')}</th><th className="p-2 text-start">{t('deleg.validity')}</th><th className="p-2 text-start">{t('users.status')}</th><th className="p-2 text-start">{t('common.reason')}</th><th className="p-2" /></tr></thead>
         <tbody data-testid="deleg-list">
