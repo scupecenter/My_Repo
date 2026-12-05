@@ -1,5 +1,5 @@
 import { deflateRawSync } from 'node:zlib';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type { Response } from 'express';
 import { Prisma } from '../generated/prisma/client';
@@ -54,6 +54,8 @@ interface IdpRow {
   jit_provision: boolean; enforce_sso: boolean; enabled: boolean;
 }
 
+/** How long a login redirect stays answerable (the user may spend a while at the IdP, MFA included). */
+const REQUEST_TTL_S = 15 * 60;
 const EMAIL_CLAIM = 'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress';
 const GIVEN_CLAIM = 'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/givenname';
 const SURNAME_CLAIM = 'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/surname';
@@ -150,9 +152,29 @@ export class SamlService {
   }
 
   /**
+   * The AuthnRequest ID is a token this server can recognise without storing it: `_` + 40 hex of random + 8 hex of the expiry (seconds) + 32 hex of a keyed signature over
+   * the random part, the expiry and the IdP id. The IdP echoes it as InResponseTo; the ACS accepts a Response only when the token is one we signed for that IdP and has not expired.
+   * A Response that answers no request of ours (unsolicited, or for another IdP) is refused.
+   */
+  private newRequestId(idpId: string): string {
+    const nonce = randomBytes(20).toString('hex');
+    const exp = Math.floor(Date.now() / 1000 + REQUEST_TTL_S).toString(16).padStart(8, '0');
+    return `_${nonce}${exp}${this.hmac.sign('saml-request', `${nonce}${exp}${idpId}`)}`;
+  }
+
+  private requestIdValid(id: string, idpId: string): boolean {
+    const m = /^_([0-9a-f]{40})([0-9a-f]{8})([0-9a-f]{32})$/.exec(id);
+    if (!m) return false;
+    const want = Buffer.from(this.hmac.sign('saml-request', `${m[1]}${m[2]}${idpId}`));
+    const got = Buffer.from(m[3]!);
+    if (want.length !== got.length || !timingSafeEqual(want, got)) return false;
+    return Number.parseInt(m[2]!, 16) * 1000 > Date.now();
+  }
+
+  /**
    * GET /auth/saml/login/:idp: the Redirect-binding AuthnRequest. The RelayState carries only the IdP id: the ACS
-   * validates the Response against that IdP (issuer, signature, audience), so a swapped RelayState is rejected
-   * rather than trusted. No server state is kept for the request.
+   * validates the Response against that IdP (issuer, signature, audience, InResponseTo), so a swapped RelayState is rejected
+   * rather than trusted. No server state is kept for the request: its ID is a signed, expiring token (newRequestId).
    */
   async loginUrl(idpId: string): Promise<string> {
     if (!/^[0-9a-f-]{36}$/i.test(idpId)) throw problems.notFound();
@@ -163,7 +185,7 @@ export class SamlService {
     );
     const idp = rows[0]?.j;
     if (!idp || !idp.enabled) throw problems.notFound();
-    const id = `_${randomBytes(20).toString('hex')}`;
+    const id = this.newRequestId(idpId);
     const instant = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
     const xml = `<samlp:AuthnRequest xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" ID="${id}" Version="2.0" IssueInstant="${instant}" Destination="${escapeXmlAttr(idp.sso_url)}" AssertionConsumerServiceURL="${escapeXmlAttr(sp.acs_url)}" ProtocolBinding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST"><saml:Issuer>${escapeXmlAttr(sp.entity_id)}</saml:Issuer><samlp:NameIDPolicy Format="${escapeXmlAttr(idp.nameid_format)}" AllowCreate="true"/></samlp:AuthnRequest>`;
     const encoded = deflateRawSync(Buffer.from(xml, 'utf8')).toString('base64');
@@ -229,6 +251,8 @@ export class SamlService {
         if (e instanceof SamlError) await fail(`saml_${e.code}`, issuer);
         throw e;
       }
+      // The Response must answer a request this service issued for this IdP.
+      if (!this.requestIdValid(assertion!.inResponseTo, idp.id)) await fail('bad_in_response_to', issuer);
       // A captured Response cannot be replayed inside its validity window.
       const seen = await this.db.tx.$queryRaw<{ seen: boolean }[]>(Prisma.sql`
         SELECT saml_assertion_seen(${assertion!.responseId}::text, ${assertion!.assertionId}::text, ${assertion!.notOnOrAfter.toISOString()}::timestamptz) AS seen`);

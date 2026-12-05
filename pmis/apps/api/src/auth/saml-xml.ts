@@ -387,6 +387,8 @@ export interface SamlAssertion {
   /** Attribute Name → first value. The service picks by the IdP's configured attribute names. */
   attributes: Record<string, string>;
   notOnOrAfter: Date;
+  /** The ID of the AuthnRequest this Response answers (Response InResponseTo). The caller proves it is one this service issued. */
+  inResponseTo: string;
 }
 
 export interface SamlVerifyInput {
@@ -419,6 +421,9 @@ export function verifySamlResponse(input: SamlVerifyInput): SamlAssertion {
   if (attr(root, 'Version') !== '2.0') fail('invalid_xml', 'Only SAML 2.0 is supported.');
   const responseId = attr(root, 'ID') ?? '';
   if (!responseId) fail('invalid_xml', 'The Response has no ID.');
+  // Only a Response to a request this service sent is accepted (no unsolicited, IdP-initiated Response): the ID must come back in InResponseTo.
+  const inResponseTo = attr(root, 'InResponseTo') ?? '';
+  if (!inResponseTo) fail('bad_conditions', 'The Response is not an answer to a request (no InResponseTo).');
   const issueInstant = parseInstant(attr(root, 'IssueInstant'), 'IssueInstant');
   if (Math.abs(now.getTime() - issueInstant.getTime()) > 24 * 3600_000) fail('bad_conditions', 'The Response IssueInstant is too far from now.');
   const status = child(root, SAMLP_NS, 'Status');
@@ -481,6 +486,8 @@ export function verifySamlResponse(input: SamlVerifyInput): SamlAssertion {
       const confNotOnOrAfter = parseInstant(confNotOnOrAfterRaw, 'SubjectConfirmationData NotOnOrAfter');
       if (now.getTime() >= confNotOnOrAfter.getTime() + SKEW_MS) fail('bad_conditions', 'The SubjectConfirmation has expired.');
     }
+    const confIrt = attr(confData, 'InResponseTo');
+    if (confIrt !== undefined && confIrt !== inResponseTo) fail('bad_conditions', 'The SubjectConfirmation answers another request.');
     const recipient = attr(confData, 'Recipient');
     if (recipient && recipient !== input.acsUrl) fail('bad_conditions', 'The SubjectConfirmation Recipient is not this ACS.');
   }
@@ -502,6 +509,7 @@ export function verifySamlResponse(input: SamlVerifyInput): SamlAssertion {
     nameIdFormat,
     attributes: Object.fromEntries(attrs),
     notOnOrAfter,
+    inResponseTo,
   };
 }
 
