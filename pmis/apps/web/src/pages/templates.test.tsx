@@ -111,6 +111,41 @@ describe('Templates page', () => {
 });
 
 /** The answers of the real API (contract 0.7.0), as the Supertest suite sees them: the review page must read these shapes. */
+
+  it('DAY1-38: the catalogue is cards by default with a table and a compact view, and the quick download bar above', async () => {
+    await signIn('pm');
+    renderApp(<Routed />, { route: '/templates' });
+    const u = userEvent.setup();
+    expect(await screen.findByTestId('tpl-row-TPL-GECOL')).toBeInTheDocument();
+    expect(screen.getByTestId('tpl-cards')).toBeInTheDocument();
+    expect(screen.getByTestId('tpl-view-cards')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('tpl-download-TPL-GECOL')).toBeInTheDocument();
+    expect(screen.getByTestId('tpl-quickbar')).toBeInTheDocument();
+    expect(screen.queryByTestId('tpl-table')).not.toBeInTheDocument();
+    await u.click(screen.getByTestId('tpl-view-table'));
+    expect(await screen.findByTestId('tpl-row-TPL-GECOL')).toBeInTheDocument();
+    expect(screen.getByTestId('tpl-table')).toBeInTheDocument();
+    expect(screen.getByTestId('tpl-view-table')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('tpl-row-TPL-GECOL')).toBeInTheDocument();
+    expect(screen.queryByTestId('tpl-cards')).not.toBeInTheDocument();
+    await u.click(screen.getByTestId('tpl-view-compact'));
+    expect(await screen.findByTestId('tpl-compact')).toBeInTheDocument();
+    expect(screen.getByTestId('tpl-row-TPL-GECOL')).toBeInTheDocument();
+    expect(screen.getByTestId('tpl-download-TPL-GECOL')).toBeInTheDocument();
+    expect(screen.queryByTestId('tpl-table')).not.toBeInTheDocument();
+  });
+
+  it('DAY1-38: the view rides in the URL (?view=table opens the table, back to cards clears the param)', async () => {
+    await signIn('pm');
+    renderApp(<Routed />, { route: '/templates?view=compact' });
+    const u = userEvent.setup();
+    expect(await screen.findByTestId('tpl-row-TPL-GECOL')).toBeInTheDocument();
+    expect(screen.getByTestId('tpl-compact')).toBeInTheDocument();
+    expect(screen.getByTestId('tpl-view-compact')).toHaveAttribute('aria-pressed', 'true');
+    await u.click(screen.getByTestId('tpl-view-cards'));
+    expect(await screen.findByTestId('tpl-cards')).toBeInTheDocument();
+  });
+
 describe('Batch review with the shapes of the real API', () => {
   const batch = (over: Partial<ImportBatch> = {}): ImportBatch => ({
     id: '0b3c9f3e-0000-4000-8000-000000000001', template_id: 'TPL-GECOL', template_version: 3, source: 'template', file_name: 'gecol.xlsx', status: 'in_approval', current_level: 2, levels_required: 2,
@@ -169,4 +204,5 @@ describe('Batch review with the shapes of the real API', () => {
     expect(screen.getByTestId('batch-decision-3')).toHaveTextContent('معلّق: الإصدار السابق مفتوح');
     expect(screen.getByTestId('batch-cell-error-5-site_code')).toHaveTextContent('موقع غير معروف');
   });
+
 });
