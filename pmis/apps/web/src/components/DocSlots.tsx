@@ -262,10 +262,12 @@ export function DocSlots({ task, edit }: { task: TaskDetail; edit: boolean }) {
  * The named slots of a task or of a register record (Q131): drag, click or camera into a slot, versions, withdraw, "this document applies", candidates.
  * `suggestFor`: the task whose multi-file suggestion endpoint is used (records have none: one file per slot).
  */
+import { useConfirm } from '@/lib/useConfirm';
 export function SlotList({ slots, target, edit, suggestFor, generate }: { slots: DocumentSlot[]; target: SlotTarget; edit: boolean; suggestFor?: string; generate?: GenerateContext }) {
   const { t } = useTranslation();
   const toast = useToast();
   const up = useSlotUpload(target), del = useWithdrawFile(target), add = useAddSlot(target);
+  const { ask: askConfirm, element: confirmEl } = useConfirm();
   const [multi, setMulti] = useState<File[] | null>(null);
   const [over, setOver] = useState(false);
   // Q226: a slot whose rule waits for a determination is shown with the active slots ("pending determination"), not as a confirmed "not required"
@@ -301,7 +303,7 @@ export function SlotList({ slots, target, edit, suggestFor, generate }: { slots:
             generate={generate}
             onFile={(f, m) => void send(s, f, m)}
             onReplace={(f, group) => void send(s, f, undefined, group)}
-            onWithdraw={(fileId) => act(del.mutateAsync({ slotId: s.id, fileId }))}
+            onWithdraw={(fileId) => void askConfirm({ title: t('confirm.withdraw_file'), confirmLabel: t('docs.withdraw'), scope: 'documents' }).then((ok) => { if (ok) act(del.mutateAsync({ slotId: s.id, fileId })); })}
             onDeclare={() => act(add.mutateAsync({ doc_code: s.doc_code, candidate_label: s.candidate_label ?? null }))}
             onAddCandidate={(label) => act(add.mutateAsync({ doc_code: s.doc_code, candidate_label: label }))} />
         ))}
@@ -318,6 +320,7 @@ export function SlotList({ slots, target, edit, suggestFor, generate }: { slots:
           </ul>
         </details>
       )}
+      {confirmEl}
       {multi && suggestFor && <SuggestDialog task={suggestFor} files={multi} slots={uploadable} onClose={() => setMulti(null)} onUpload={(rows) => void sendMany(rows)} />}
     </>
   );

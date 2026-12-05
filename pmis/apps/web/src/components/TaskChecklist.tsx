@@ -10,7 +10,10 @@ import { ErrorState, LoadingSkeleton } from './States';
  * N-067 part 2: the checklist of a task, in the task drawer. Anyone who can read the task sees the items and who ticked each; the server decides who may
  * add, tick or remove (`can_edit`: the sites edit right in the region of the task).
  */
+import { useConfirm } from '@/lib/useConfirm';
 export function TaskChecklistPanel({ taskId }: { taskId: string }) {
+  const { ask: askConfirm, element: confirmEl } = useConfirm();
+
   const { t, i18n } = useTranslation();
   const q = useTaskChecklist(taskId);
   const add = useAddChecklistItem(taskId);
@@ -40,10 +43,11 @@ export function TaskChecklistPanel({ taskId }: { taskId: string }) {
               <span className={i.done ? 'text-mute line-through' : ''}>{i.label}</span>
               {i.done && i.done_by && <div className="text-xs text-mute" data-testid={`tchk-by-${i.id}`}>{t('tchk.ticked_by', { name: i.done_by.display_name, at: i.done_at ? fmtDateTime(i.done_at, i18n.language) : '' })}</div>}
             </div>
-            {d.can_edit && <button type="button" className="btn btn-ghost" aria-label={t('tchk.remove')} data-testid={`tchk-remove-${i.id}`} disabled={del.isPending} onClick={() => del.mutate(i.id)}><X size={14} /></button>}
+            {d.can_edit && <button type="button" className="btn btn-ghost" aria-label={t('tchk.remove')} data-testid={`tchk-remove-${i.id}`} disabled={del.isPending} onClick={() => void askConfirm({ title: t('confirm.remove_named', { name: i.label }), confirmLabel: t('confirm.action_remove'), scope: 'lists' }).then((ok) => { if (ok) del.mutate(i.id); })}><X size={14} /></button>}
           </li>
         ))}
       </ul>
+      {confirmEl}
       {d.can_edit && (
         <form className="mt-2 flex gap-2" onSubmit={(e) => { e.preventDefault(); submit(); }}>
           <input className="input flex-1" data-testid="tchk-label" maxLength={200} value={label} placeholder={t('tchk.placeholder')} aria-label={t('tchk.placeholder')} onChange={(e) => setLabel(e.target.value)} />
