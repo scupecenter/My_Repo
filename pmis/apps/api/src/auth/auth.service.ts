@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { DbService } from '../db/db.service';
 import { ProblemException, problems } from '../common/problem';
@@ -146,18 +146,29 @@ export class AuthService {
     const ctx = signInCtx(ip, userAgent, requestId);
 
     const ipKey = `login:ip:${ip ?? 'unknown'}`;
-    const ipWait = this.limiter.progressiveWait(ipKey, loginLimits().perIp, loginLimits().windowMs, loginLimits().baseSeconds, loginLimits().maxSeconds);
-    const idWait = ipWait ? 0 : this.limiter.hit(`login:id:${masked}`, loginLimits().perIdentifier);
+    // Reserved before the first await: parallel attempts from one address count as failures until they end, so they cannot all pass the check below.
+    const release = this.limiter.progressiveBegin(ipKey);
+    let ipWait = 0;
+    let idWait = 0;
+    try {
+      ipWait = await this.limiter.progressiveWait(ipKey, loginLimits().perIp, loginLimits().windowMs, loginLimits().baseSeconds, loginLimits().maxSeconds, 1);
+      idWait = ipWait ? 0 : await this.limiter.hit(`login:id:${masked}`, loginLimits().perIdentifier);
+    } catch (e) {
+      release();
+      throw e;
+    }
     if (ipWait || idWait) {
+      release();
       await this.syslog.write('warn', 'local_sign_in_rate_limited', { identifier_hmac: masked, ip }, undefined, requestId);
       await this.securityLog.write({ event: 'sign_in_rate_limited', outcome: 'failure', identifier, ctx, detail: { by: ipWait ? 'ip' : 'identifier' } });
       throw problems.rateLimited(Math.max(ipWait, idWait));
     }
-    // Reserved before the first await: parallel attempts from one address count as failures until they end, so they cannot all pass the check above.
-    const release = this.limiter.progressiveBegin(ipKey);
-    const failed = (): void => {
-      this.limiter.progressiveFail(ipKey, loginLimits().windowMs);
-      release();
+    const failed = async (): Promise<void> => {
+      try {
+        await this.limiter.progressiveFail(ipKey, loginLimits().windowMs);
+      } finally {
+        release();
+      }
     };
     try {
       return await this.loginChecked(identifier, password, masked, ctx, ip, userAgent, requestId, failed, deviceCookie);
@@ -167,7 +178,7 @@ export class AuthService {
   }
 
   private async loginChecked(identifier: string, password: string, masked: string, ctx: ReturnType<typeof signInCtx>, ip: string | null,
-    userAgent: string | undefined, requestId: string, failed: () => void, deviceCookie?: string): Promise<LoginResult> {
+    userAgent: string | undefined, requestId: string, failed: () => Promise<void>, deviceCookie?: string): Promise<LoginResult> {
 
     const rows = await this.db.client.$queryRaw<LookupRow[]>(Prisma.sql`SELECT user_id::text AS user_id, password_hash, must_change, locked_until, status::text AS status
       FROM auth_local_lookup(${identifier})`);
@@ -181,13 +192,13 @@ export class AuthService {
     else await this.passwords.dummyVerify(password);
 
     if (!row) {
-      failed();
+      await failed();
       await this.syslog.write('warn', 'local_sign_in_failed', { identifier_hmac: masked, reason: 'no_match', ip }, undefined, requestId);
       await this.securityLog.write({ event: 'sign_in_failed', outcome: 'failure', identifier, ctx, detail: { reason: 'no_match' } });
       throw problems.invalidCredentials();
     }
     if (!eligible) {
-      failed();
+      await failed();
       await this.syslog.write('warn', 'local_sign_in_failed', { identifier_hmac: masked, reason: locked ? 'locked' : 'status', ip }, row.user_id, requestId);
       await this.securityLog.write({ event: 'sign_in_failed', outcome: 'failure', userId: row.user_id, identifier, ctx, detail: { reason: locked ? 'locked' : 'status' } });
       throw problems.invalidCredentials();
@@ -245,7 +256,7 @@ export class AuthService {
       throw problems.mfaRequired();
     }
     if (!created) {
-      failed();
+      await failed();
       await this.securityLog.write({ event: 'sign_in_failed', outcome: 'failure', userId: row.user_id, identifier, ctx, detail: { reason: 'bad_password' } });
       throw problems.invalidCredentials();
     }
@@ -270,7 +281,7 @@ export class AuthService {
     if (needCode && (!input || (body.code !== undefined && body.recovery_code !== undefined))) {
       throw problems.validation([{ path: '/code', code: 'required', message: 'Send the code from your authenticator app (or one recovery code).' }]);
     }
-    const wait = this.limiter.hit(`stepup:${auth.user.id}`, loginLimits().perIdentifier);
+    const wait = await this.limiter.hit(`stepup:${auth.user.id}`, loginLimits().perIdentifier);
     if (wait) throw problems.rateLimited(wait);
     await this.checkOwnPassword(auth, body.password, 'step_up');
     // 0143 (ADR 0002 items 3 and 6): the same MFA rule as sign-in; an MFA exemption in force skips it
@@ -296,7 +307,7 @@ export class AuthService {
   /** POST /auth/local/password. Needs the current password; ends the user's other sessions. */
   async changePassword(auth: AuthContext, rawBody: unknown): Promise<SessionBody> {
     const body = parse(changePasswordSchema, rawBody);
-    const wait = this.limiter.hit(`pwchange:${auth.user.id}`, limit('self.password_change_per_minute'));
+    const wait = await this.limiter.hit(`pwchange:${auth.user.id}`, limit('self.password_change_per_minute'));
     if (wait) throw problems.rateLimited(wait);
     const currentHash = await this.checkOwnPassword(auth, body.current_password, 'password_change');
 
@@ -343,10 +354,10 @@ export class AuthService {
     const body = parse(twoFactorSchema, rawBody);
     const input = codeInput(body);
     if (!input) throw problems.validation([{ path: '/code', code: 'required' }]);
-    const ipWait = this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
+    const ipWait = await this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
     if (ipWait) throw problems.rateLimited(ipWait);
     const { userId } = await this.pendingOf(pendingToken, 'two_factor');
-    const userWait = this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
+    const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
     if (userWait) throw problems.rateLimited(userWait);
 
     const out = await this.asUser(userId, async () => {
@@ -374,10 +385,10 @@ export class AuthService {
 
   /** POST /auth/local/2fa/passkey/options: the passkey challenge for the pending two-factor sign-in (empty when the account has none or the feature is off). */
   async passkeySignInOptions(pendingToken: string | undefined, ip: string | null, requestId: string): Promise<{ available: boolean; options: Record<string, unknown> | null }> {
-    const ipWait = this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
+    const ipWait = await this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
     if (ipWait) throw problems.rateLimited(ipWait);
     const { userId } = await this.pendingOf(pendingToken, 'two_factor');
-    const userWait = this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
+    const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
     if (userWait) throw problems.rateLimited(userWait);
     const options = await this.asUser(userId, () => this.passkeys.signInOptions(userId), signInCtx(ip, undefined, requestId));
     return { available: options !== null, options };
@@ -386,10 +397,10 @@ export class AuthService {
   /** POST /auth/local/2fa/passkey: a passkey instead of the code. Same pending sign-in, same single use, same session as the code path. */
   async passkeySignIn(pendingToken: string | undefined, rawBody: unknown, ip: string | null, userAgent: string | undefined, requestId: string): Promise<{ token: string; body: SessionBody }> {
     const body = parse(passkeySignInBody, rawBody);
-    const ipWait = this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
+    const ipWait = await this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
     if (ipWait) throw problems.rateLimited(ipWait);
     const { userId } = await this.pendingOf(pendingToken, 'two_factor');
-    const userWait = this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
+    const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
     if (userWait) throw problems.rateLimited(userWait);
     const out = await this.asUser(userId, async () => {
       const r = await this.passkeys.signInVerify(userId, body.response);
@@ -421,12 +432,12 @@ export class AuthService {
   async deviceCodeSignIn(pendingToken: string | undefined, rawBody: unknown, ip: string | null, userAgent: string | undefined, requestId: string): Promise<{ token: string; body: SessionBody }> {
     const body = deviceCodeBody.safeParse(rawBody);
     if (!body.success) throw problems.validation([{ path: '/code', code: 'invalid' }]);
-    const ipWait = this.limiter.hit(`devcode:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
+    const ipWait = await this.limiter.hit(`devcode:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
     if (ipWait) throw problems.rateLimited(ipWait);
     const found = await this.newDevice.loadChallenge(pendingToken);
     if (!found || !pendingToken) throw problems.unauthenticated('This sign-in has expired. Enter your password again.');
     const userId = found.userId;
-    const userWait = this.limiter.hit(`devcode:user:${userId}`, loginLimits().perIp);
+    const userWait = await this.limiter.hit(`devcode:user:${userId}`, loginLimits().perIp);
     if (userWait) throw problems.rateLimited(userWait);
     const out = await this.asUser(userId, async () => {
       const r = await this.newDevice.verify(userId, pendingToken, body.data.code, ip);
@@ -452,10 +463,10 @@ export class AuthService {
    */
   async enrolStart(pendingToken: string | undefined, rawBody: unknown, ip: string | null, requestId: string): Promise<Record<string, unknown>> {
     const { enrol_code } = parse(enrolStartSchema, rawBody);
-    const ipWait = this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
+    const ipWait = await this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
     if (ipWait) throw problems.rateLimited(ipWait);
     const { userId } = await this.pendingOf(pendingToken, 'enrol');
-    const userWait = this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
+    const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
     if (userWait) throw problems.rateLimited(userWait);
     const out = await this.asUser(userId, async () => {
       const rows = await this.db.tx.$queryRaw<{ email: string }[]>`SELECT email FROM users WHERE id = ${userId}::uuid`;
@@ -475,10 +486,10 @@ export class AuthService {
   /** POST /auth/local/2fa/enrol/confirm: the first code. Turns two-factor on for the user, returns the recovery codes once, and signs in. */
   async enrolConfirm(pendingToken: string | undefined, rawBody: unknown, ip: string | null, userAgent: string | undefined, requestId: string): Promise<{ token: string; body: SessionBody; recovery_codes: string[] }> {
     const { code, enrol_code } = parse(enrolConfirmSchema, rawBody);
-    const ipWait = this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
+    const ipWait = await this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
     if (ipWait) throw problems.rateLimited(ipWait);
     const { userId } = await this.pendingOf(pendingToken, 'enrol');
-    const userWait = this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
+    const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
     if (userWait) throw problems.rateLimited(userWait);
 
     const out = await this.asUser(userId, async () => {
@@ -512,7 +523,7 @@ export class AuthService {
     const { code } = parse(confirmSchema, rawBody);
     const tf = await this.twoFactor.state(auth.user.id);
     if (!tf.required || !tf.enrolled) throw new ProblemException(409, 'invalid_transition', { detail: 'Two-factor is not on for your account.' });
-    const wait = this.limiter.hit(`2fa:regen:${auth.user.id}`, loginLimits().perIdentifier);
+    const wait = await this.limiter.hit(`2fa:regen:${auth.user.id}`, loginLimits().perIdentifier);
     if (wait) throw problems.rateLimited(wait);
     const r = await this.twoFactor.check(auth.user.id, { code: code.replace(/\s/g, '') });
     if (!r.ok) {
@@ -539,8 +550,8 @@ export class AuthService {
    */
   async linkEmployeeId(auth: AuthContext, rawBody: unknown): Promise<never> {
     const { employee_id } = parse(employeeIdSchema, rawBody);
-    const ipWait = this.limiter.hit(`empid:ip:${auth.ip ?? 'unknown'}`, loginLimits().perIp);
-    const userWait = ipWait ? 0 : this.limiter.hit(`empid:user:${auth.user.id}`, loginLimits().perIdentifier);
+    const ipWait = await this.limiter.hit(`empid:ip:${auth.ip ?? 'unknown'}`, loginLimits().perIp);
+    const userWait = ipWait ? 0 : await this.limiter.hit(`empid:user:${auth.user.id}`, loginLimits().perIdentifier);
     if (ipWait || userWait) {
       await this.syslog.write('warn', 'employee_id_link_rate_limited', { ip: auth.ip }, auth.user.id);
       const rl = problems.rateLimited(Math.max(ipWait, userWait));
