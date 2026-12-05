@@ -30,6 +30,23 @@ interface MatchJson {
 
 const policySchema = z.object({ reason: z.string().trim().min(3).max(1000), policy: z.enum(['enforce', 'accept_incomplete']) }).strict();
 
+const recalcSchema = z.object({
+  reason: z.string().trim().min(3).max(1000),
+  default: z.boolean(),
+  external: z.boolean(),
+  registers: z.record(z.string().min(1).max(60), z.boolean()),
+}).strict();
+
+interface RecalcJson {
+  default: boolean;
+  external: boolean;
+  registers: Record<string, boolean>;
+  updated_at: string | null;
+  updated_by: string | null;
+  version: number;
+  can_edit: boolean;
+}
+
 interface PolicyJson {
   policy: 'enforce' | 'accept_incomplete';
   default_policy: string;
@@ -127,6 +144,26 @@ export class ImportsSettingsService {
     const r = await this.db.tx.$queryRaw<{ j: MatchJson }[]>(Prisma.sql`
       SELECT admin_set_imports_match(${b.auto}::int, ${b.review}::int, ${b.gap}::int, ${b.reason}::text, ${version}::int) AS j`);
     return this.matchDto(r[0]!.j);
+  }
+
+  private async recalcDto(j: RecalcJson) {
+    return { default: j.default, external: j.external, registers: j.registers, updated_at: j.updated_at, updated_by: await this.who(j.updated_by), version: j.version, can_edit: j.can_edit };
+  }
+
+  /** GET /settings/imports/recalculate-derivatives (migration 7290): recalculate derived values after an import is applied. */
+  async getRecalculate() {
+    const r = await this.db.tx.$queryRaw<{ j: RecalcJson }[]>(Prisma.sql`SELECT imp_recalculate_derivatives_json() AS j`);
+    return this.recalcDto(r[0]!.j);
+  }
+
+  /** PUT /settings/imports/recalculate-derivatives: internal on by default, external off by default, an override per register. */
+  async putRecalculate(ifMatch: string | undefined, raw: unknown) {
+    await this.access.requireAdmin('settings', 'edit');
+    const version = parseIfMatch(ifMatch);
+    const b = parse(recalcSchema, raw);
+    const r = await this.db.tx.$queryRaw<{ j: RecalcJson }[]>(Prisma.sql`
+      SELECT admin_set_imp_recalculate_derivatives(${b.default}::boolean, ${b.external}::boolean, ${JSON.stringify(b.registers)}::jsonb, ${b.reason}::text, ${version}::int) AS j`);
+    return this.recalcDto(r[0]!.j);
   }
 
   /** POST /settings/imports/match/test: try up to 50 written names against the engine (templates edit for all regions). Writes nothing. */
