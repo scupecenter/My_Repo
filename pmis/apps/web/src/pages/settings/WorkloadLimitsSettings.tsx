@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { UnsavedGuard } from "@/lib/unsavedGuard";
 import { useTranslation } from "react-i18next";
 import { useWorkloadLimits, useSetWorkloadLimits, type WorkloadLimitsInput } from "@/api/workloadLimits";
 import { errText, FormDialog } from "@/components/FormDialog";
@@ -40,6 +41,7 @@ export function WorkloadLimitsSettings() {
           </label>
         ))}
       </div>
+      {draft && !bad && <UnsavedGuard scope="settings" dirty needsReason label={t("ui.guard_settings")} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ version: s.version, body: { ...v, reason } }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />}
       {bad && <p role="alert" className="text-xs text-lateInk" data-testid="workload-limits-invalid">{t("workloadLimits.invalid")}</p>}
       {s.updated_by && <p className="text-xs text-mute">{t("tstd.settings_updated", { name: s.updated_by.display_name, at: s.updated_at ?? "" })}</p>}
       <div className="flex gap-2">
