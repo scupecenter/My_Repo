@@ -51,7 +51,7 @@ Code:
 - `apps/web/src/pages/settings/InterfaceSettings.tsx`
 - `contracts/openapi.yaml`
 - `db/sql/0993_board_card_fields.sql`
-- `db/sql/993_board_card_fields.sql`
+- `db/sql/0993_board_card_fields.sql`
 Tests:
 - `apps/api/test/ui-features.test.ts`
 - `apps/web/src/components/boardCardsEditor.test.tsx`
