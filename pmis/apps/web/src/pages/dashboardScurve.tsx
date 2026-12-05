@@ -125,7 +125,7 @@ export function OpsScurveCard({ snaps }: { snaps: { items?: ProjectStatusSnapsho
           <Link to={sitesLink(linkF)} className="text-sm text-accent hover:underline" data-testid="dash-scurve-sites">
             {t("dash.scurve.open_sites")}
           </Link>
-          <Link to="/settings/weight-sets" className="text-sm text-accent hover:underline">
+          <Link to="/admin/settings/sla/weights" className="text-sm text-accent hover:underline">
             {t("dash.scurve.open_project_status")}
           </Link>
         </span>
