@@ -92,6 +92,7 @@ info:
 
     - 0.15.1630 (2026-11-29): data intake DI-4, learned mappings (migration 5061, mirror `db/sql/5061_learned_mappings.sql`; builds on 1629). Additive. A name accepted in the review queue is kept as an entity alias with `source` `learned`, so the next file that writes it is known at once; `ImportAlias` gains the optional `source` (`manual` or `learned`). No permission change.
     - 0.15.1629 (2026-11-29): data intake DI-3, the staging table and the review queue (migration 1629, mirror `db/sql/1629_intake_staging.sql`; builds on 0930 and 0931). Additive. `GET /import-intake`, `POST /import-intake/stage` and `POST /import-intake/decide`, all for `templates` edit for all regions (403 `action_forbidden` otherwise; no permission added). Staging scores names with the match engine and links nothing. A match is pre-selected, there is no automatic acceptance; accepting writes only an entity alias (0930) and the decision on the row, and a name that already means another record becomes `conflict`.
+    - 0.15.4037 (2026-12-03): the project data reset can be narrowed to test or demo data (gap DAY1-33, the fourth narrowing of Data entry proposal P1; migration 4037, mirror `db/sql/4037_data_reset_test_batches.sql`). Additive and backward compatible. `import_batches.is_test` (default false) marks a batch as test data; `POST /settings/data-reset/import-batches/{id}/test` (`markDataResetBatchTest`, `{is_test, reason}`) sets or clears it (System Admin acting without delegation, step-up, audited; 404 `not_found`, 422 `validation_failed`). `DataResetNarrow` gains `test_data` (true): only the register entities that came in through a batch marked as test data (directly or through a row) go, together with the other keys; it is part of `scope_hash` and the scope never changes. `GET /settings/data-reset/plan` takes `test_data=true`; each batch of `narrow-options` carries `is_test`. Only data that came in through an import batch can be marked; a record typed by hand has no batch. No table, policy, grant or permission key added.
     - 0.15.931 (2026-11-29): data intake DI-2, the match engine with a confidence score (migration 0931, mirror `db/sql/931_data_match.sql`; builds on 0930). Additive. `GET` and `PUT /settings/imports/match` (`getImportsMatch`, `setImportsMatch`): the setting `imports.match`, three whole numbers `auto` (default 90), `review` (60) and `gap` (10); every signed-in user reads, a System Admin or an all-regions delegate of `settings` edit changes (reason, If-Match, audited `imports_match_update`). `POST /settings/imports/match/test` (`testImportsMatch`, same right as the import aliases): up to 50 written names of one kind (site, contractor, user) against the engine; each answer lists candidates with a score 0 to 100 and a reason (`code` 100, `alias` 98, `name` 95, `similar` up to 90) and a decision `match`, `review` or `none`. The decision is a label only; nothing is linked or changed. The engine itself (`data_match`) is not callable by the application role.
     - 0.15.930 (2026-11-29): data intake DI-1, one alias table and one normaliser (migration 0930, mirror `db/sql/930_entity_aliases.sql`). Additive. `GET /import-aliases` and `PUT /import-aliases` accept three more kinds, `site`, `contractor` and `user`: a written name and the one record it means (target: the Site ID or Site Owner ID, the contractor name, the email or employee id). The name is compared after `alias_norm` (Arabic letter forms, tashkeel, Arabic-Indic digits, accents, case and punctuation removed). Same right as the region and role aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); an alias is never a grant and is switched off, never deleted. `ImportAlias.kind` and `ImportAliasInput.kind` gain the three values; `ImportAliasInput.alias` allows 120 characters. No new path.
     - 0.15.873 (2026-11-29): access requests (N-045 option B; migration 0873, mirror `db/sql/873_access_requests.sql`). Additive. New table `access_requests` and three database doors. `POST /access-requests` (any active person; one open request per person and page; in-app notice to every active System Admin), `GET /access-requests` and `POST /access-requests/{request_id}/decision` (both need `permission_profiles` edit for all regions; the decision needs step-up and a reason, records granted or declined, tells the requester, audited as `access_request_decided`; nobody decides their own request). The decision grants nothing: View is added through the existing profile editor path (`PUT /permission-profiles/{id}`). The notice texts come from the setting `access_request.texts` (title, body, granted, declined; defaults built in), edited through `GET`/`PUT /access-requests/texts` (System Admin only, reason, If-Match, audited as `access_request_texts_update`; an empty text means the default). No permission evaluation, role or default changes.
@@ -12182,6 +12183,7 @@ paths:
       - {name: batches, in: query, required: false, description: '0.15.265. Narrow to the records that came from these import batches (comma-separated ids).', schema: {type: string}}
       - {name: from, in: query, required: false, description: '0.15.265. Narrow to entities first created on or after this day.', schema: {type: string, format: date}}
       - {name: to, in: query, required: false, description: '0.15.265. Narrow to entities first created on or before this day.', schema: {type: string, format: date}}
+      - {name: test_data, in: query, required: false, description: '0.15.4037. `true`: narrow to the records that came from an import batch marked as test data (`false` is the same as left out).', schema: {type: string, enum: ['true', 'false']}}
       responses:
         '200':
           description: The plan of the scope.
@@ -12208,6 +12210,43 @@ paths:
               schema: {$ref: '#/components/schemas/DataResetNarrowOptions'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/data-reset/import-batches/{batch_id}/test:
+    parameters:
+    - {name: batch_id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [settings]
+      operationId: markDataResetBatchTest
+      summary: Mark or unmark an import batch as test or demo data (System Admin only)
+      description: 0.15.4037 (migration 4037, `admin_import_batch_set_test`). A System Admin acting without delegation, a step-up and a reason (at least 3 characters). Sets or clears `import_batches.is_test` and writes an audit row `import_batch_mark_test`; it changes nothing else of the batch. A narrowing with `test_data` then takes the records of marked batches.
+      x-step-up: true
+      x-db-path: admin_import_batch_set_test
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [is_test, reason]
+              properties:
+                is_test: {type: boolean}
+                reason: {type: string, minLength: 3, maxLength: 2000}
+      responses:
+        '200':
+          description: The batch and its mark.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, file_name, is_test]
+                properties:
+                  id: {type: string, format: uuid}
+                  file_name: {type: string}
+                  is_test: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/data-reset/settings:
     put:
@@ -33089,6 +33128,7 @@ components:
         batches: {type: array, maxItems: 50, items: {type: string, format: uuid}, description: 'Import batch ids (any of): the record came from the batch directly or through a row.'}
         from: {type: string, format: date, description: 'First-created day, inclusive (Africa/Tripoli).'}
         to: {type: string, format: date, description: 'First-created day, inclusive (Africa/Tripoli).'}
+        test_data: {type: boolean, description: '0.15.4037. true: only the records that came from an import batch marked as test data.'}
         version: {type: integer, readOnly: true}
     DataResetNarrowOptions:
       type: object
@@ -33111,6 +33151,7 @@ components:
               status: {type: string}
               created_at: {type: string, format: date-time}
               historical_load: {type: boolean}
+              is_test: {type: boolean, description: '0.15.4037. The batch is marked as test data.'}
     DataResetPlan:
       type: object
       required: [tables, delete_rows, keep_rows, files, parts, scope]

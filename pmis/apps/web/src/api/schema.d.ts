@@ -7756,6 +7756,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/data-reset/import-batches/{batch_id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark or unmark an import batch as test or demo data (System Admin only)
+         * @description 0.15.4037 (migration 4037, `admin_import_batch_set_test`). A System Admin acting without delegation, a step-up and a reason (at least 3 characters). Sets or clears `import_batches.is_test` and writes an audit row `import_batch_mark_test`; it changes nothing else of the batch. A narrowing with `test_data` then takes the records of marked batches.
+         */
+        post: operations["markDataResetBatchTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/data-reset/settings": {
         parameters: {
             query?: never;
@@ -23982,6 +24004,8 @@ export interface components {
              * @description First-created day, inclusive (Africa/Tripoli).
              */
             to?: string;
+            /** @description 0.15.4037. true: only the records that came from an import batch marked as test data. */
+            test_data?: boolean;
             readonly version?: number;
         };
         DataResetNarrowOptions: {
@@ -24002,6 +24026,8 @@ export interface components {
                 /** Format: date-time */
                 created_at: string;
                 historical_load?: boolean;
+                /** @description 0.15.4037. The batch is marked as test data. */
+                is_test?: boolean;
             }[];
         };
         DataResetPlan: {
@@ -45519,6 +45545,8 @@ export interface operations {
                 from?: string;
                 /** @description 0.15.265. Narrow to entities first created on or before this day. */
                 to?: string;
+                /** @description 0.15.4037. `true`: narrow to the records that came from an import batch marked as test data (`false` is the same as left out). */
+                test_data?: "true" | "false";
             };
             header?: never;
             path?: never;
@@ -45562,6 +45590,44 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    markDataResetBatchTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    is_test: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The batch and its mark. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        file_name: string;
+                        is_test: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };

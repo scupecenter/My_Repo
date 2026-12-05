@@ -9132,6 +9132,16 @@
     "why_in_record": "Edit this field in the record"
   },
   "dr": {
+    "test_only": "Only test or demo data",
+    "test_only_hint": "Only the records that came in through an import batch marked as test data. Mark a batch with the button next to it.",
+    "test_none": "No batch is marked as test data yet, so nothing matches.",
+    "test_badge": "test data",
+    "test_mark": "Mark as test",
+    "test_unmark": "Unmark",
+    "test_mark_title": "Mark {{file}} as test data",
+    "test_unmark_title": "Unmark {{file}}",
+    "test_mark_note": "Records from this batch will match the test data filter. Nothing is deleted by marking.",
+    "test_unmark_note": "Records from this batch stop matching the test data filter.",
     "by_part": "Choose by part (advanced)",
     "cats_title": "Quick choice by category",
     "cat_registers": "Registers",
