@@ -9,6 +9,8 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.1570 (2026-12-01): R3 Due dates (migration 1570, mirror `db/sql/1570_due_date_alerts.sql`). Additive, off by default. The interface features setting gains the section `due_dates` (`enabled`, `lead_days`, five source switches, schema `UiDueDates`). The hourly notification step sends the in-app notice `due_date` from 07:00 for snag target dates, issue due dates, risk review and target dates, meeting action due dates and document expiry dates. Notify only. No other operation changes.
+    - 0.15.1560 (2026-12-01): SLA block, S1 (migration 1560, mirror `db/sql/1560_sla_start_alert.sql`). Additive, off by default. The interface features setting gains the section `sla_alerts` (`start_alert`, `start_after_pct`, `to_assignee`, `to_leads`, schema `UiSlaAlerts`). The hourly notification step sends the in-app notice `sla_not_started` for a step still not started after the set share of its SLA duration. No route, table, grant or permission change.
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
@@ -32431,6 +32433,46 @@ components:
       properties:
         card_keys: { type: boolean }
         still: { type: boolean }
+    UiDueDates:
+      type: object
+      description: '0.15.1570: due date reminders, off by default (Settings > Notifications > Due dates). `lead_days` (up to 6 values, 0 to 90) are the days before the due date; each source switch turns one source on or off.'
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
+        lead_days: { type: array, maxItems: 6, items: { type: integer, minimum: 0, maximum: 90 } }
+        snag: { type: boolean }
+        issue: { type: boolean }
+        risk: { type: boolean }
+        meeting_action: { type: boolean }
+        document: { type: boolean }
+    UiSlaAlerts:
+      type: object
+      description: '0.15.1560: SLA alerts, each one off by default (Settings > Notifications > SLA). `start_alert`: a step still not started after `start_after_pct` percent of its SLA duration alerts the assignee (`to_assignee`) and the Team Leads (`to_leads`). `missing_attachment` (after `missing_after_pct`), `warn_before_breach` (at `warn_at_pct`), `overdue_escalate` (after `overdue_after_days`) and `clocks` (per-register SLA clocks, up to 20) are the keys of the following parts of the block.'
+      additionalProperties: false
+      properties:
+        start_alert: { type: boolean }
+        start_after_pct: { type: integer, minimum: 1, maximum: 100 }
+        to_assignee: { type: boolean }
+        to_leads: { type: boolean }
+        missing_attachment: { type: boolean }
+        missing_after_pct: { type: integer, minimum: 1, maximum: 100 }
+        warn_before_breach: { type: boolean }
+        warn_at_pct: { type: integer, minimum: 1, maximum: 100 }
+        overdue_escalate: { type: boolean }
+        overdue_after_days: { type: integer, minimum: 1, maximum: 30 }
+        clocks:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            additionalProperties: false
+            required: [register_key, from_field, to_field, days]
+            properties:
+              register_key: { type: string }
+              from_field: { type: string }
+              to_field: { type: string }
+              days: { type: integer, minimum: 1, maximum: 365 }
+              enabled: { type: boolean }
     UiCalendarFeed:
       type: object
       description: '0.15.1444: ENG-8: which more kinds of dated lines the personal calendar feed carries (Settings > Interface). All off by default. Own rows only.'
@@ -32513,6 +32555,8 @@ components:
         calendar_feed: { $ref: '#/components/schemas/UiCalendarFeed' }
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
+        due_dates: { $ref: '#/components/schemas/UiDueDates' }
+        sla_alerts: { $ref: '#/components/schemas/UiSlaAlerts' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
         panel: { $ref: '#/components/schemas/UiPanel' }
@@ -32540,6 +32584,8 @@ components:
         calendar_feed: { $ref: '#/components/schemas/UiCalendarFeed' }
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
+        due_dates: { $ref: '#/components/schemas/UiDueDates' }
+        sla_alerts: { $ref: '#/components/schemas/UiSlaAlerts' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
         panel: { $ref: '#/components/schemas/UiPanel' }
