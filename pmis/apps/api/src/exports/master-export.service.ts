@@ -1,15 +1,17 @@
 import { Injectable, Logger, StreamableFile } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { createReadStream, promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { zipSync } from 'fflate';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
+import { RateLimiter } from '../auth/rate-limiter';
 import type { AuthContext } from '../auth/auth.types';
 import { SyslogService } from '../auth/syslog.service';
 import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
 import { IdempotencyService } from '../common/idempotency.service';
+import { limit } from '../ops/ops-limits';
 import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { ProjectStatusService } from '../dashboard/project-status.service';
@@ -37,7 +39,7 @@ const viewSchema = z.object({
 const bodySchema = z.object({
   parts: z.array(z.enum(PART_KEYS)).max(PART_KEYS.length).optional(),
   view: viewSchema.optional(),
-  regions: z.array(z.number().int().min(1).max(99)).min(1).max(7).optional(),
+  regions: z.array(z.number().int().min(1).max(99)).min(1).optional(),
   as_of: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   /** D5 (0.15.461): the site pack of one site: one workbook per part in a zip, only what the caller may export and read. */
   site_pack: z.object({ site_id: uuidSchema, parts: z.array(z.enum(PART_KEYS)).min(1).max(PART_KEYS.length).optional() }).strict().optional(),
@@ -111,7 +113,7 @@ const ymd = (d: Date) => d.toISOString().slice(0, 10).replace(/-/g, '');
 const letterCode = (letter: string) => `m_${letter.toLowerCase()}`;
 
 /**
- * Master-format export (contract 0.2.2, 0.2.3, 0.2.5, 0.15.34; CLAUDE.md "Full project export to a Master file, on demand"). The request checks the `export`
+ * Master-format export (contract 0.2.2, 0.2.3, 0.2.5, 0.15.34; owner-answers-2026-11-04.md "Full project export to a Master file, on demand"). The request checks the `export`
  * grant per part (B3) and records a job; the workbook is written after the response, outside the request transaction, by a worker that runs with the
  * requester's own verified context (so row-level security and the read paths limit the content exactly as they limit the screens), streams the file to a
  * temporary file with the exceljs streaming writer and stores it in object storage, encrypted. The caller downloads it for 7 days. Start, completion and
@@ -129,6 +131,7 @@ export class MasterExportService {
     private readonly storage: StorageService,
     private readonly idem: IdempotencyService,
     private readonly syslog: SyslogService,
+    private readonly limiter: RateLimiter,
     private readonly sites: SitesService,
     private readonly registers: RegistersService,
     private readonly projectStatus: ProjectStatusService,
@@ -271,6 +274,14 @@ export class MasterExportService {
   // ------------------------------------------------------------------ start
   /** `notify` (0659): the owner gets a mail (kind export_ready) when this export is done or failed; set only by a scheduled export whose `mail` flag is on. */
   async start(auth: AuthContext, raw: unknown, idemKey: string | undefined, onStarted: (go: () => void) => void, notify?: { name: string }): Promise<Record<string, unknown>> {
+    const perMinute = limit('rate.export_per_minute'); // 0913 (S-3)
+    if (perMinute > 0) {
+      const wait = await this.limiter.hit(`export:${auth.user.id}`, perMinute);
+      if (wait > 0) {
+        await this.syslog.write('warn', 'export_rate_limited', { limit: perMinute }, auth.user.id);
+        throw new ProblemException(429, 'rate_limited', { detail: 'Too many exports were started in the last minute. Try again later.', headers: { 'Retry-After': String(wait) }, commit: true });
+      }
+    }
     const body: Body = parse(bodySchema, raw ?? {});
     if (body.site_pack && (body.parts?.length || body.view || body.regions)) {
       throw problems.validation([{ path: '/site_pack', code: 'site_pack_exclusive', message: 'Send the site pack alone: not with parts, view or regions.' }]);
@@ -511,8 +522,8 @@ export class MasterExportService {
     await this.db.tx.$executeRaw`SAVEPOINT pmis_export_mail`;
     try {
       const nm = name.replace(/[\r\n]+/g, ' ').slice(0, 80);
-      const en = ok ? `Your scheduled export "${nm}" is ready (${rows} rows). Open Exports to download it: {{app_url}}/exports` : `Your scheduled export "${nm}" failed: ${error ?? 'unknown error'}. Open Exports to see it: {{app_url}}/exports`;
-      const ar = ok ? `التصدير المجدول "${nm}" جاهز (${rows} صفًا). افتح التصدير لتنزيله: {{app_url}}/exports` : `فشل التصدير المجدول "${nm}": ${error ?? 'خطأ غير معروف'}. افتح التصدير للاطلاع عليه: {{app_url}}/exports`;
+      const en = ok ? `Your scheduled export "${nm}" is ready (${rows} rows). Open Exports to download it: {{app_url}}/templates?tab=exports` : `Your scheduled export "${nm}" failed: ${error ?? 'unknown error'}. Open Exports to see it: {{app_url}}/templates?tab=exports`;
+      const ar = ok ? `التصدير المجدول "${nm}" جاهز (${rows} صفًا). افتح التصدير لتنزيله: {{app_url}}/templates?tab=exports` : `فشل التصدير المجدول "${nm}": ${error ?? 'خطأ غير معروف'}. افتح التصدير للاطلاع عليه: {{app_url}}/templates?tab=exports`;
       await this.mail.sendToUser(auth.user.id, { kind: 'export_ready', subject: ok ? `GSDN Workspace: export ready, ${nm}` : `GSDN Workspace: export failed, ${nm}`, text: `${en}\n\n${ar}`, dedupKey: `export_ready:${id}` });
       await this.db.tx.$executeRaw`RELEASE SAVEPOINT pmis_export_mail`;
     } catch {
