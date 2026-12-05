@@ -941,12 +941,11 @@ export class RegistersService {
         ${body.custom ? JSON.stringify(body.custom) : null}::jsonb, ${body.external_party_id ?? null}::uuid, false)::text AS r`,
     );
     void def;
+    await this.acceptanceFollowUps(auth, key, id);
+    await this.acceptanceRefresh(auth, key, id);
     const made = await this.get(auth, key, id);
     await this.paymentGuard(key, made);
     return made;
-    await this.acceptanceFollowUps(auth, key, id);
-    await this.acceptanceRefresh(auth, key, id);
-    return this.get(auth, key, id);
   }
 
   async update(auth: AuthContext, key: string, id: string, ifMatch: string | undefined, rawBody: unknown): Promise<Record<string, unknown>> {
@@ -958,12 +957,11 @@ export class RegistersService {
       Prisma.sql`SELECT reg_save_record(${key}::text, ${id}::uuid, ${version}::int, NULL::uuid, NULL::text, ${body.data ? JSON.stringify(body.data) : null}::jsonb,
         ${body.custom ? JSON.stringify(body.custom) : null}::jsonb, ${body.external_party_id ?? null}::uuid, ${body.external_party_id === null}::boolean)::text AS r`,
     );
+    await this.acceptanceFollowUps(auth, key, id);
+    await this.acceptanceRefresh(auth, key, id);
     const saved = await this.get(auth, key, id);
     await this.paymentGuard(key, saved);
     return saved;
-    await this.acceptanceFollowUps(auth, key, id);
-    await this.acceptanceRefresh(auth, key, id);
-    return this.get(auth, key, id);
   }
 
   /**
