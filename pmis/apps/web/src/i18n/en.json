@@ -8127,6 +8127,9 @@
     "filters": "Timing filters"
   },
   "board": {
+    "fold": "Fold column {{name}}",
+    "unfold": "Unfold column {{name}}",
+    "add": "Add a record in {{name}}",
     "layout": "Layout",
     "list": "List",
     "board": "Board",
@@ -10607,6 +10610,12 @@
     "guard_title": "Unsaved changes",
     "guard_note": "Ask before anything with unsaved input is closed or left: the choices are Save and leave, Discard and leave, or Stay.",
     "guard_enabled": "Ask before leaving unsaved changes",
+    "board_title": "Boards",
+    "board_note": "Options for the board view of every register.",
+    "board_collapse_columns": "Let a person fold a column",
+    "board_column_totals": "Show the total of the first listed number field in each column",
+    "board_quick_add": "Show a + in each column to add a record with that status",
+    "board_cover_image": "Show the newest image of the record on its card (from the Media gallery)",
     "guard_comment": "A comment you typed",
     "guard_message": "A message reply you typed",
     "guard_pages": "Full pages",

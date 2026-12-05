@@ -23344,6 +23344,14 @@ export interface components {
             /** @description 0.15.863. The map link of the route planner: empty (the built-in default) or an https address with {points}. Optional in a stored section. */
             route_link_url?: string;
         };
+        /** @description 0.15.844. Board options. `collapse_columns` (default true): a column can be folded; `column_totals` (default false): the total of the first listed number field in each column header; `quick_add` (default false): a + in each column header opens a new record with that status. */
+        UiBoard: {
+            collapse_columns: boolean;
+            column_totals: boolean;
+            quick_add: boolean;
+            /** @description Default false. The newest image of the record from the Media gallery (the same visibility) on its board card. */
+            cover_image: boolean;
+        };
         /** @description 0.15.262. The unsaved-changes guard: the master switch and one switch per area. */
         UiUnsavedGuard: {
             enabled: boolean;
@@ -23375,6 +23383,7 @@ export interface components {
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
             unsaved_guard: components["schemas"]["UiUnsavedGuard"];
+            board: components["schemas"]["UiBoard"];
             polling: components["schemas"]["UiPolling"];
             records: components["schemas"]["UiRecords"];
             charts: components["schemas"]["UiCharts"];
@@ -23400,6 +23409,7 @@ export interface components {
             finance_hub?: components["schemas"]["UiFinanceHub"];
             panel?: components["schemas"]["UiPanel"];
             unsaved_guard?: components["schemas"]["UiUnsavedGuard"];
+            board?: components["schemas"]["UiBoard"];
             polling?: components["schemas"]["UiPolling"];
             records?: components["schemas"]["UiRecords"];
             charts?: components["schemas"]["UiCharts"];
