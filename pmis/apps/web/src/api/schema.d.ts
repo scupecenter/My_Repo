@@ -17292,7 +17292,7 @@ export interface components {
             spec?: {
                 parts?: string[];
                 regions?: number[];
-                /** @description 0.15.584. One register or Master view, the body `view` of POST /exports/master (checked when the export starts). */
+                /** @description 0.15.584. One register or Master view, the body `view` of POST /exports/master (checked when the export starts); it takes the same optional `filter` tree (0.15.1492). */
                 view?: Record<string, never>;
                 /**
                  * @description 0.15.861. The executive weekly pack. Alone: not with parts, view or regions (422).
@@ -18539,6 +18539,8 @@ export interface components {
             filters: {
                 [key: string]: unknown;
             };
+            /** @description 0.15.1492: the F3 filter tree of the screen, handed to the list endpoint of `source` as its `filter` parameter and compiled there beside the quick parameters of `filters`. */
+            filter?: components["schemas"]["FilterTree"];
             /** @description Column codes of `source` from `GET /exports/parts?include_columns=true`, in screen order (the visible columns of the screen). A code that does not belong to `source` is 422 `validation_failed` with the path of the item; a column the caller cannot read is omitted. */
             columns: components["schemas"]["ExportColumnCode"][];
             /** @description Sort expression of the list endpoint. */
