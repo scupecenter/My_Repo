@@ -7,6 +7,7 @@ import type { SiteApplicability as Applicability } from '@/api/scenario';
 import { errText, FormDialog } from './FormDialog';
 import { StandardTable, type StdCol } from './StandardTable';
 import { useToast } from './Toast';
+import { Button } from '@/components/ui';
 
 type Dlg = null | { kind: 'apply' } | { kind: 'exception'; task_code: string } | { kind: 'revoke'; id: string; task_code: string };
 const SRC_TONE: Record<string, string> = { exception: 'bg-openBg text-openInk', scenario: 'bg-waitBg text-waitInk', flag: 'bg-card2', none: 'bg-lockBg text-lockInk' };
@@ -70,7 +71,7 @@ export function SiteApplicability({ siteId }: { siteId: string }) {
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <h3 className="me-auto font-semibold">{t('scope.tasks_title')}</h3>
           <span className="text-sm text-mute" data-testid="scope-pending-count">{t('scope.would_change', { count: pending.length })}</span>
-          <button className="btn btn-accent" data-testid="scope-apply" disabled={a.conflicts.length > 0} onClick={() => setDlg({ kind: 'apply' })}><ShieldCheck size={14} />{t('scope.apply')}</button>
+          <Button priority="accent" data-testid="scope-apply" disabled={a.conflicts.length > 0} onClick={() => setDlg({ kind: 'apply' })}><ShieldCheck size={14} />{t('scope.apply')}</Button>
         </div>
         <div data-testid="scope-tasks"><StandardTable screen="site-scope-tasks" testid="scope-tasks-table" cols={taskCols} rows={a.tasks.filter((x) => x.source !== 'none' || !x.sla_measured)} rowId={(x) => x.task_id}
           rowTestId={(x) => `scope-task-${x.task_code}`} rowAttrs={(x) => ({ 'data-applies': String(x.applies) })} exportName="site-scope-tasks" noun="tasks" /></div>

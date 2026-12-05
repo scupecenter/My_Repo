@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAskLeave, useUnsavedGuard, type GuardSource } from '@/lib/unsavedGuard';
+import { Button } from '@/components/ui';
 
 /**
  * Settings, edit in place: the same contract as FormDialog (same testids `<testid>-reason`, `-reason-error`, `-error`, `-submit`, same mandatory reason of
@@ -38,7 +39,7 @@ export function InlinePanel({ onClose, title, testid, children, onSubmit, submit
       {error && <p role="alert" data-testid={`${testid}-error`} className="text-lateInk">{error}</p>}
       <div className="flex justify-end gap-2">
         <button type="button" className="btn" onClick={close}>{t('common.cancel')}</button>
-        <button type="button" className="btn btn-accent" data-testid={`${testid}-submit`} disabled={busy || disabled} onClick={() => (short ? setTouched(true) : onSubmit(reason.trim()))}>{submitLabel ?? t('common.save')}</button>
+        <Button priority="accent" data-testid={`${testid}-submit`} disabled={busy || disabled} onClick={() => (short ? setTouched(true) : onSubmit(reason.trim()))}>{submitLabel ?? t('common.save')}</Button>
       </div>
     </Tag>
   );
