@@ -3958,6 +3958,16 @@
     "p_reminder": "Reminder: {{x}}",
     "p_photos_below_min": "Photos below the minimum at {{x}}"
   },
+  "rtis": {
+    "title": "Time in this state",
+    "now_at": "Now: {{state}}",
+    "days_one": "{{count}} working day",
+    "days_other": "{{count}} working days",
+    "since": "since {{date}}",
+    "none": "No recorded change yet.",
+    "created": "Created",
+    "override": "Admin override"
+  },
   "tis": {
     "tab": "Time",
     "title": "Time in each level",

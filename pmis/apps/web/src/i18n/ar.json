@@ -3974,6 +3974,20 @@
     "p_reminder": "تذكير: {{x}}",
     "p_photos_below_min": "صور أقل من الحد الأدنى في {{x}}"
   },
+  "rtis": {
+    "title": "المدة في هذه الحالة",
+    "now_at": "الآن: {{state}}",
+    "days_zero": "{{count}} يوم عمل",
+    "days_one": "يوم عمل واحد",
+    "days_two": "يومان من أيام العمل",
+    "days_few": "{{count}} أيام عمل",
+    "days_many": "{{count}} يوم عمل",
+    "days_other": "{{count}} يوم عمل",
+    "since": "منذ {{date}}",
+    "none": "لا تغيير مسجّل بعد.",
+    "created": "إنشاء",
+    "override": "تجاوز المدير"
+  },
   "tis": {
     "tab": "الزمن",
     "title": "الزمن في كل مستوى",
