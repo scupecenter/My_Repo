@@ -503,12 +503,14 @@ export class RegistersService {
     const counts = { total: Number(cn?.total ?? 0), filtered: Number(cn?.filtered ?? 0) };
     // found / not found: sites in the register's regions AND in the caller's Sites view regions (never a region where the caller cannot see sites)
     const pasted = search.kind === 'list' ? await pastedSearchResult(this.db.tx, search, siteScope(regs, await this.access.regions('sites', 'view'))) : undefined;
-    // D41 (rules.md section 10): the Issue Log lists open issues by Site Type (Core, MFN, FN, HUB, Terminal), then oldest first (oldest raised date = most working days); closed ones follow.
-    // Display order only. Every other register keeps newest first.
+    // D41 (rules.md section 10): open issues by Site Type in the SiteType catalogue order (Core, MFN, FN, HUB, Terminal; the site's type is the one its approved
+    // Site Design record set), then oldest first by working days since the Issue Raised Date (cal_workdays_between, default calendar); closed ones follow.
+    // Display order only, not a severity. Every other register keeps newest first.
     const d41 = key === 'issues';
     const D41_KEY = Prisma.sql`(CASE WHEN lower(coalesce(r.data ->> 'issue_status', '')) = 'closed' THEN '1' ELSE '0' END
-      || CASE s.site_type WHEN 'Core' THEN '0' WHEN 'MFN' THEN '1' WHEN 'FN' THEN '2' WHEN 'HUB' THEN '3' WHEN 'Terminal' THEN '4' ELSE '5' END
-      || coalesce(nullif(r.data ->> 'raised_date', ''), '9999-99-99'))`;
+      || lpad(coalesce((SELECT lv.sort_order FROM list_values lv WHERE lv.catalogue_code = 'SiteType' AND lv.code = s.site_type), 9999)::text, 5, '0')
+      || CASE WHEN nullif(r.data ->> 'raised_date', '') IS NULL THEN '999999'
+              ELSE lpad((500000 - least(greatest(coalesce(cal_workdays_between((r.data ->> 'raised_date')::date, cal_today()), 0), 0), 499999))::text, 6, '0') END)`;
     if (cursor) conds.push(d41
       ? Prisma.sql`(${D41_KEY}, r.id::text) > (${cursor[0] as string}::text, ${cursor[1] as string}::text)`
       : Prisma.sql`(r.created_at, r.id) < (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)`);
