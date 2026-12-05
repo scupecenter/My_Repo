@@ -1747,6 +1747,7 @@
     "section_workflow_levels": "Approval levels",
     "section_alerts_expiry": "Expiry radar",
     "section_alerts_automation": "Automation centre",
+    "section_alerts_automations": "Automation builder",
     "section_alerts_rules": "Alert rules",
     "section_alerts_triggers": "Link triggers",
     "section_documents_media": "Media",
@@ -10847,6 +10848,7 @@
     "apply": "Make the new version",
     "dismiss": "Dismiss"
   },
+  "automations": {"tab": "Automations", "title": "Automation builder", "note": "When something happens and the conditions match, notify the right people. The only action is an in-app notification: nothing is written into any record. Starter rules are off until you switch them on.", "new": "New rule", "starter": "Starter", "on": "On", "off": "Off", "switch": "Switch on", "switch_off": "Switch off", "preview": "Preview", "log": "Log", "preview_result": "Would act on {{count}} now", "log_empty": "Nothing fired yet", "empty": "No automation rules yet.", "readthrough": "Alert rules and link triggers (edited on their own screens)", "alert_rules": "Alert rules", "link_triggers": "Link triggers", "probe_failed": "Could not load.", "saved": "Saved", "trigger": "Trigger", "state": "State", "days": "Days", "register": "Register", "any_register": "Any register", "audience": "Audience", "code": "Code", "label_en": "Name (English)", "label_ar": "Name (Arabic)", "title_en": "Notification title (English)", "title_ar": "Notification title (Arabic)", "body_en": "Message (English)", "body_ar": "Message (Arabic)", "placeholders": "Placeholders", "new_title": "New automation rule", "edit_note": "A new rule is off until you switch it on.", "t_state_reached": "A record reaches a state", "t_version_created": "A new version is created", "t_date_reached": "A date is reached", "t_record_idle": "A record is idle", "t_weekly_status_missing": "The weekly status is missing", "a_system_admin": "System admins", "a_module": "A module", "a_entry_holders": "The holders of the entry", "a_ball_holder": "The ball holder", "a_group": "A group", "module": "Module", "group": "Group", "date_field": "Date field", "tab_note": "What the automation rules did for this record, and what watches its register.", "fired": "Fired for this record", "watching": "Watching this register", "tab_empty": "Nothing yet", "tab_failed": "Could not load the automations of this record."},
   "automation": {
     "title": "Automation centre",
     "note": "When something happens, tell the right people. Every automation here is an alert rule: the only action is a notification, and nothing is changed in any record, state or permission. The system runs them every day and writes each run to the Audit Log with no user.",

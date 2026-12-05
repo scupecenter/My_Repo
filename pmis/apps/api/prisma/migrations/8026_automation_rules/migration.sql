@@ -1,5 +1,5 @@
--- 8024_automation_rules (contract 0.15.8024): the no-code automation builder, stages 1 to 3 of docs/specs/i1-automation-builder.md (I-1, G-C10).
--- Mirror: db/sql/8024_automation_rules.sql (kept identical).
+-- 8026_automation_rules (contract 0.15.8026): the no-code automation builder, stages 1 to 3 of docs/specs/i1-automation-builder.md (I-1, G-C10).
+-- Mirror: db/sql/8026_automation_rules.sql (kept identical).
 --
 -- One rule = trigger + conditions + action, a Settings row: switchable, versioned (If-Match), audited with a reason, EN/AR labels, System Admin only.
 -- The strongest action is a notification. Nothing is written into a record. The older engines stay as they are and appear in the same Settings list

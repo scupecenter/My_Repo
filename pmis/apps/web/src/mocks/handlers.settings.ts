@@ -121,6 +121,10 @@ const isAdmin = () => viewer()?.key === 'pm';
 const targetPolicy: { manual_override: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { manual_override: false, version: 1, updated_at: null, updated_by: null };
 const targetPolicyView = () => ({ ...targetPolicy, can_edit: isAdmin() });
+const AUTOMATION_RULES = [{
+  id: '00000000-0000-4000-8000-000000008026', code: 'late-approval', label_en: 'Late approval reminder', label_ar: 'تذكير بالموافقة المتأخرة', trigger_kind: 'record_idle', trigger_params: { state: 'in_approval', days: 7 }, conditions: {},
+  action_kind: 'notify', audience: { type: 'ball_holder' }, title_en: 'Waiting', title_ar: 'بالانتظار', body_en: 'Waiting {{days}} days', body_ar: 'بالانتظار {{days}} يومًا', link: null, enabled: false, is_starter: true, version: 1,
+}];
 const needAdmin = () => guard() ?? (isAdmin() ? null : problem(403, 'action_forbidden', 'Administrators only'));
 const fields = (...errors: { path: string; code: string }[]) => problem(422, 'validation_failed', 'Validation failed', { errors });
 const reasonErr = (r?: string) => ((r ?? '').trim().length < 3 || (r ?? '').length > 1000 ? fields({ path: '/reason', code: 'required' }) : null);
@@ -2749,6 +2753,34 @@ export const settingsHandlers = [
     return HttpResponse.json({ id: p.id, status: 'dismissed' });
   }),
   // ------------------------------------------------------------------ alert rules (0.15.242, migration 0342): notifications only
+  http.get(`${B}/settings/automations`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({
+      rules: AUTOMATION_RULES, alert_rules: [], link_triggers: [],
+      catalogue: { triggers: [], states: ['entry', 'in_review', 'in_approval', 'approved', 'voided'], audiences: [], placeholders: [], registers: [], date_fields: [], groups: [], modules: [] },
+    });
+  }),
+  http.post(`${B}/settings/automations`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { code: string };
+    return HttpResponse.json({ id: `00000000-0000-4000-8000-0000000008${b.code.length}0`, version: 1 });
+  }),
+  http.put(`${B}/settings/automations/:id`, ({ params }) => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ id: String(params.id), version: 2 });
+  }),
+  http.get(`${B}/settings/automations/:id/preview`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ would_fire: 3, armed: true, targets: [] });
+  }),
+  http.get(`${B}/settings/automations/:id/log`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ fires: [{ period_key: 'once', target: 'record:1', notified: 2, fired_at: '2026-12-05T03:00:00Z' }] });
+  }),
+  http.get(`${B}/register-records/:id/automations`, () => HttpResponse.json({
+    fired: [{ code: 'late-approval', label_en: 'Late approval', label_ar: 'موافقة متأخرة', trigger_kind: 'record_idle', period_key: 'once', notified: 1, fired_at: '2026-12-05T03:00:00Z' }],
+    watching: [{ code: 'idle-entry', label_en: 'Idle entry', label_ar: 'إدخال خامل', trigger_kind: 'record_idle', trigger_params: { days: 14 } }],
+  })),
   http.get(`${B}/settings/alert-rules/link-orphans`, () => {
     const g = needAdmin(); if (g) return g;
     return HttpResponse.json({ links: [

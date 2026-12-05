@@ -720,6 +720,33 @@ export const useUpdateAlertRule = () => {
   });
 };
 
+// ---------------------------------------------------------------- automation builder (0.15.8026, migration 8026): I-1
+export type AutomationList = import('./schema').components['schemas']['AutomationList'];
+export type AutomationRule = import('./schema').components['schemas']['AutomationRule'];
+export type AutomationRuleInput = import('./schema').components['schemas']['AutomationRuleInput'];
+export type AutomationPreview = import('./schema').components['schemas']['AutomationPreview'];
+export type AutomationFire = import('./schema').components['schemas']['AutomationFire'];
+export type RecordAutomations = import('./schema').components['schemas']['RecordAutomations'];
+export const useAutomations = () => useQuery({ queryKey: ['automations'], queryFn: () => api.get<AutomationList>('/settings/automations') });
+export const getAutomationPreview = (id: string) => api.get<AutomationPreview>(`/settings/automations/${id}/preview`);
+export const getAutomationLog = (id: string) => api.get<{ fires: AutomationFire[] }>(`/settings/automations/${id}/log`);
+export const useRecordAutomations = (recordId: string | undefined, on: boolean) =>
+  useQuery({ queryKey: ['recordAutomations', recordId], enabled: on && !!recordId, queryFn: () => api.get<RecordAutomations>(`/register-records/${recordId}/automations`) });
+export const useCreateAutomation = () => {
+  const qc = useQueryClient();
+  return useMutation<{ id: string; version: number }, ApiError, AutomationRuleInput>({
+    mutationFn: (body) => api.post('/settings/automations', { body }),
+    onSettled: () => refresh(qc, 'automations'),
+  });
+};
+export const useUpdateAutomation = () => {
+  const qc = useQueryClient();
+  return useMutation<{ id: string; version: number }, ApiError, { id: string; version: number; body: AutomationRuleInput }>({
+    mutationFn: ({ id, version, body }) => api.put(`/settings/automations/${id}`, { version, body }),
+    onSettled: () => refresh(qc, 'automations'),
+  });
+};
+
 // ---------------------------------------------------------------- link triggers (0.15.488, migration 0629): proposals only
 export type LinkTriggersData = import('./schema').components['schemas']['LinkTriggersResponse'];
 export type LinkTriggerInput = import('./schema').components['schemas']['LinkTriggerInput'];

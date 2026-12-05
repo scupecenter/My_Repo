@@ -10,7 +10,7 @@ import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 
 /**
- * I-1 / G-C10 (migration 8024, contract 0.15.8024): the no-code automation builder. One rule = trigger + conditions + a notify action, a Settings row
+ * I-1 / G-C10 (migration 8026, contract 0.15.8026): the no-code automation builder. One rule = trigger + conditions + a notify action, a Settings row
  * (switchable, If-Match version, reason, audit, EN/AR labels), System Admin only. The database owns every check (automation_rule_errs,
  * admin_automation_rule_save); this service shapes the calls and composes the one list: the new rules, plus the alert rules and link triggers read through
  * from their own readers (not migrated). Nothing here writes into a record.

@@ -6555,13 +6555,13 @@ export interface paths {
         };
         /**
          * The automation builder list (I-1)
-         * @description 0.15.8024. System Admin. The automation rules, the alert rules and link triggers read through (not migrated) and the catalogues of the form.
+         * @description 0.15.8026. System Admin. The automation rules, the alert rules and link triggers read through (not migrated) and the catalogues of the form.
          */
         get: operations["listAutomations"];
         put?: never;
         /**
          * Create an automation rule (reason, audited)
-         * @description 0.15.8024. System Admin. A new rule is OFF unless `enabled` is true; switching a rule on arms it (state and version triggers only look at versions changed afterwards).
+         * @description 0.15.8026. System Admin. A new rule is OFF unless `enabled` is true; switching a rule on arms it (state and version triggers only look at versions changed afterwards).
          */
         post: operations["createAutomation"];
         delete?: never;
@@ -6582,7 +6582,7 @@ export interface paths {
         get?: never;
         /**
          * Update an automation rule (If-Match, reason, audited)
-         * @description 0.15.8024. System Admin. The code does not change.
+         * @description 0.15.8026. System Admin. The code does not change.
          */
         put: operations["updateAutomation"];
         post?: never;
@@ -6603,7 +6603,7 @@ export interface paths {
         };
         /**
          * Dry run of an automation rule (writes nothing)
-         * @description 0.15.8024. System Admin. How many records the rule would act on now (already-fired ones excluded) and the first 20.
+         * @description 0.15.8026. System Admin. How many records the rule would act on now (already-fired ones excluded) and the first 20.
          */
         get: operations["previewAutomation"];
         put?: never;
@@ -6625,7 +6625,7 @@ export interface paths {
         };
         /**
          * The latest fires of an automation rule
-         * @description 0.15.8024. System Admin. At most 50 fires, newest first.
+         * @description 0.15.8026. System Admin. At most 50 fires, newest first.
          */
         get: operations["getAutomationLog"];
         put?: never;
@@ -6647,7 +6647,7 @@ export interface paths {
         };
         /**
          * The Automations tab of a record (I-1)
-         * @description 0.15.8024. Runs as the caller: a record the caller cannot read answers 404. `fired` is what the automation rules did for the record, `watching` the enabled rules that match its register now.
+         * @description 0.15.8026. Runs as the caller: a record the caller cannot read answers 404. `fired` is what the automation rules did for the record, `watching` the enabled rules that match its register now.
          */
         get: operations["getRecordAutomations"];
         put?: never;
@@ -20823,7 +20823,7 @@ export interface components {
             inherited: boolean;
             note?: string | null;
         };
-        /** @description 0.15.8024 (I-1). trigger + conditions + a notify action. */
+        /** @description 0.15.8026 (I-1). trigger + conditions + a notify action. */
         AutomationRule: {
             /** Format: uuid */
             id: string;

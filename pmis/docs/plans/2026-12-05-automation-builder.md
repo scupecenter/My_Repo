@@ -1,6 +1,6 @@
 # Plan: automation builder (I-1, G-C10), stages 1 to 3 as far as safe
 
-Spec: `docs/specs/i1-automation-builder.md`. Migration 8024 (the registry gave 8024+ as free; the spec's 4200 range is not used). Contract 0.15.8024.
+Spec: `docs/specs/i1-automation-builder.md`. Migration 8026 (the registry gave 8026+ as free; the spec's 4200 range is not used). Contract 0.15.8026.
 
 ## Built
 - Tables `automation_rules` and `automation_fires` (RLS, select all, write only seeding), the admin writer `admin_automation_rule_save` (System Admin, reason, If-Match, audit), `automation_rule_preview`, `automation_rule_log`, `automation_rules_run` (daily job step), `record_automations_json` (invoker, so it follows the caller's rights).

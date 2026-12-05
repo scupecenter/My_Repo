@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Headers, Param, Post, Put } from '@nestjs/common';
 import { AutomationsService } from './automations.service';
 
-/** The automation builder (contract tag `settings`, 0.15.8024, migration 8024). The session guard is global; the database checks the rights. */
+/** The automation builder (contract tag `settings`, 0.15.8026, migration 8026). The session guard is global; the database checks the rights. */
 @Controller()
 export class AutomationsController {
   constructor(private readonly svc: AutomationsService) {}

@@ -31,7 +31,7 @@ export interface DailyJobResult {
   dailyDigests?: number;
   /** 0342: alert rule notifications (in-app only) written by this run */
   alertRules?: number;
-  /** 8024: automation rule notifications (in-app only) written by this run */
+  /** 8026: automation rule notifications (in-app only) written by this run */
   automationRules?: number;
   linkProposals?: number;
   /** 0702 (L8): first-time notices to the System Admins about a module with registers and no permission grants */
@@ -338,7 +338,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
 
   /** 0342: the generic alert rules, in-app notifications only; alert_rules_run finds the targets of the day and writes one notification per
    * recipient per rule per period and target (deduped), so a second run the same day adds nothing. A failure is logged and leaves the other steps alone. */
-  /** 8024: the automation builder rules (docs/specs/i1-automation-builder.md), in their own transaction and lock; a failure leaves the other steps alone. */
+  /** 8026: the automation builder rules (docs/specs/i1-automation-builder.md), in their own transaction and lock; a failure leaves the other steps alone. */
   private async automationRules(): Promise<number> {
     const n = await this.runs.run('automation_rules', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT automation_rules_run() AS n`)[0]?.n ?? 0));
     if (n === null) {
