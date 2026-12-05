@@ -2,9 +2,14 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
+import { readFileSync } from 'node:fs';
+
+/** The contract version (info.version of contracts/openapi.yaml): the system version a settings bundle file is stamped with. */
+const contractVersion = /^ {2}version:\s*([0-9.]+)\s*$/m.exec(readFileSync(path.resolve(__dirname, '../../contracts/openapi.yaml'), 'utf8').slice(0, 400))?.[1] ?? 'unknown';
 
 export default defineConfig({
   plugins: [react()],
+  define: { __CONTRACT_VERSION__: JSON.stringify(contractVersion) },
   resolve: { alias: { '@': path.resolve(__dirname, 'src') } },
   // Hybrid / real mode in `npm run dev`: set VITE_PROXY_TARGET (for example https://pmis.example.internal) to forward /api to that server.
   server: { port: 5173, proxy: process.env.VITE_PROXY_TARGET ? { '/api': { target: process.env.VITE_PROXY_TARGET, changeOrigin: true } } : undefined },
