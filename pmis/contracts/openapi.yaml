@@ -44,6 +44,7 @@ info:
 
     ## Versions
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
+    - 0.15.2002 (2026-12-02): the G-8 training check (setting `training.assignment`, 1147) now also runs on `POST /assignments/bulk-assign` and `POST /assignments/copy` (not a dry run) and `PATCH /matrix` (new assignees only: a person, the members of a group or the holders of a role). Additive: optional `training_ack` on those three bodies; new answers 409 `training_warning` and, while the Settings switch `block` is on, 422 `training_missing`. The check runs only after the setting was saved once on the Settings screen (`version` above 0); until then these paths behave exactly as before. Once saved: warn on, block off by default. No migration, table, key or grant.
     - 0.15.3150 (2026-12-02): ENG-28, one shared calendar engine (migration 3150, mirror `db/sql/3150_calendar_engine.sql`). Additive. New `GET /settings/calendar/engine` (`getCalendarEngine`, every signed-in user; `CalendarEngine`: `enabled`, `version` the ETag, `can_edit`) and `PUT /settings/calendar/engine` (`setCalendarEngine`, `CalendarEngineInput`: `enabled` and a `reason`; If-Match; a System Admin or a delegate of `calendars` edit for all regions, the door the calendar settings already use; audited as `calendar_engine_update`). The switch is off by default and with it off every behaviour is the one before. On, the escalation of the notification policy counts working days with the shared engine (the default calendar, holidays taken out) and the dashboard calendar flag is read from the same engine. No new permission, table or role. Spec `docs/specs/eng-28-calendar-engine.md`.
     - 0.15.4991 (2026-12-04): Uplink Site Not Ready as an issue cause, automatic for every in-delivery site (no migration; plan `docs/plans/2026-12-04-uplink-not-ready-issues.md`). Additive. `GET /issues/stopped-rows` also returns, for an active site that is not finished and not On-Air, a row when its uplink site (a site code of the file) is not On-Air: `why` `uplink_not_ready`, category `Telecom`, reason `Uplink Site Not Ready`. One row per site: a site that also has a late or blocked task keeps that row and gets `uplink_not_ready` true with `uplink_site_code` and `uplink_site_name`. `IssueStoppedRow.task_code`, `stage_code` and the task name fields can be null on an uplink-only row; `counts.uplink_not_ready` is new. Computed, never stored; no table, setting, route or permission change.
     - 0.15.4990 (2026-12-04): the table text alignment option takes a third value, `end` (migration 4990, mirror `db/sql/4990_table_align_end.sql`; plan `docs/plans/2026-12-04-table-align-end.md`). Additive. `TableDisplay.align` (GET/PUT `/settings/table-display`) and the `display.align` of a saved view accept `start`, `center` or `end`; a stored value reads as before. The option moves the data rows and the column headers together. `admin_set_table_display` is changed in place; no table, no route, no permission change.
@@ -3498,6 +3499,7 @@ paths:
               required: [from_user_id, to_user_ids, mode, reason]
               properties:
                 from_user_id: { type: string, format: uuid }
+                training_ack: { type: boolean, description: '0.15.2002 (G-8 b). The caller has seen the warning that a named person has no valid training for a required type (setting `training.assignment`). Without it the call answers 409 `training_warning` (only once the Settings screen was saved); with the Settings switch `block` on it answers 422 `training_missing`.' }
                 to_user_ids:
                   type: array
                   minItems: 1
@@ -22876,6 +22878,42 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/team-calendar:
+    get:
+      tags: [insights]
+      operationId: getTeamCalendar
+      summary: Open planned tasks with the person each is pinned to (N-087, read only)
+      description: 'N-087, no migration. Needs `view` on `sites` and on `reports`; only the caller''s regions (same rule as `/reports/workload`). Open tasks (open, entry, in_review, in_approval) with a planned date, at most 1000 rows, oldest date first. `holder` is the person the task is pinned to (the claimant), or null when nobody claimed it: an unclaimed task is not spread over everyone who could take it. `late` = the SLA is past its maximum. Optional `from` and `to` (YYYY-MM-DD, 422 otherwise) and `region_id`.'
+      parameters:
+      - {name: region_id, in: query, schema: {type: integer, minimum: 1, maximum: 7}}
+      - {name: from, in: query, schema: {type: string, format: date}}
+      - {name: to, in: query, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: Planned open tasks.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [task_id, site_id, site_code, name_en, date, late, holder]
+                      properties:
+                        task_id: {type: string, format: uuid}
+                        site_id: {type: string, format: uuid}
+                        site_code: {type: string}
+                        name_en: {type: string}
+                        date: {type: string, format: date}
+                        late: {type: boolean}
+                        holder:
+                          oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /reports/site-compare:
     get:
       tags: [insights]
@@ -28172,6 +28210,7 @@ components:
               required: [permission_level]
         reason: { $ref: '#/components/schemas/Reason' }
         dry_run: { type: boolean, default: false }
+        training_ack: { type: boolean, description: '0.15.2002 (G-8 b). The caller has seen the warning that a named person has no valid training for a required type (setting `training.assignment`). Without it the call answers 409 `training_warning` (only once the Settings screen was saved); with the Settings switch `block` on it answers 422 `training_missing`.' }
     PermissionCatalogue:
       type: object
       required: [modules, actions, delegable_rights]
@@ -29274,6 +29313,7 @@ components:
       required: [reason]
       minProperties: 2
       properties:
+        training_ack: { type: boolean, description: '0.15.2002 (G-8 b). The caller has seen the warning that a named person has no valid training for a required type (setting `training.assignment`). Without it the call answers 409 `training_warning` (only once the Settings screen was saved); with the Settings switch `block` on it answers 422 `training_missing`.' }
         workflow_version: { type: integer }
         stage_levels:
           type: array

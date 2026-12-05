@@ -10656,6 +10656,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/training-assignment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The training check before a task is handed to a person (0.15.2001)
+         * @description 0.15.2001. The setting `training.assignment` (G-8): `warn` shows a warning first (409 `training_warning`, sent again with `training_ack`), `block` refuses the hand-over (422 `training_missing`) and is OFF by default, `required_types` are TrainingType codes. `available_types` lists the TrainingType values for the form. `version` is 0 until the first save and moves on every save (the ETag).
+         */
+        get: operations["getTrainingAssignment"];
+        /**
+         * Save the training check (reason, If-Match, audited)
+         * @description 0.15.2001. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field errors (422 `validation_failed`): `invalid` at `/warn`, `/block` or `/required_types` (every entry is a code of the TrainingType list, at most 20). One audit row with before and after values and the reason.
+         */
+        put: operations["setTrainingAssignment"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/warranty-default-months": {
         parameters: {
             query?: never;
@@ -10720,30 +10744,6 @@ export interface paths {
          * @description 0.15.1190. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field error (422 `validation_failed`): `invalid` (`source` is `snapshots`, `tasks` or `tasks_reports`). One audit row with before and after values and the reason. Nothing stored is recomputed.
          */
         put: operations["setCurveSource"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/training-assignment": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The training check before a task is handed to a person (0.15.2001)
-         * @description 0.15.2001. The setting `training.assignment` (G-8): `warn` shows a warning first (409 `training_warning`, sent again with `training_ack`), `block` refuses the hand-over (422 `training_missing`) and is OFF by default, `required_types` are TrainingType codes. `available_types` lists the TrainingType values for the form. `version` is 0 until the first save and moves on every save (the ETag).
-         */
-        get: operations["getTrainingAssignment"];
-        /**
-         * Save the training check (reason, If-Match, audited)
-         * @description 0.15.2001. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field errors (422 `validation_failed`): `invalid` at `/warn`, `/block` or `/required_types` (every entry is a code of the TrainingType list, at most 20). One audit row with before and after values and the reason.
-         */
-        put: operations["setTrainingAssignment"];
         post?: never;
         delete?: never;
         options?: never;
@@ -18991,6 +18991,8 @@ export interface components {
             reason: components["schemas"]["Reason"];
             /** @default false */
             dry_run: boolean;
+            /** @description 0.15.2002 (G-8 b). The caller has seen the warning that a named person has no valid training for a required type (setting `training.assignment`). Without it the call answers 409 `training_warning` (only once the Settings screen was saved); with the Settings switch `block` on it answers 422 `training_missing`. */
+            training_ack?: boolean;
         };
         PermissionCatalogue: {
             modules: {
@@ -20205,6 +20207,8 @@ export interface components {
             }[];
         };
         MatrixPatch: {
+            /** @description 0.15.2002 (G-8 b). The caller has seen the warning that a named person has no valid training for a required type (setting `training.assignment`). Without it the call answers 409 `training_warning` (only once the Settings screen was saved); with the Settings switch `block` on it answers 422 `training_missing`. */
+            training_ack?: boolean;
             workflow_version?: number;
             stage_levels?: {
                 /** @description A stage code of the workflow version, or the code of a register or Dismantle row (0.4.6). */
@@ -34948,6 +34952,8 @@ export interface operations {
                 "application/json": {
                     /** Format: uuid */
                     from_user_id: string;
+                    /** @description 0.15.2002 (G-8 b). The caller has seen the warning that a named person has no valid training for a required type (setting `training.assignment`). Without it the call answers 409 `training_warning` (only once the Settings screen was saved); with the Settings switch `block` on it answers 422 `training_missing`. */
+                    training_ack?: boolean;
                     to_user_ids: string[];
                     /** @enum {string} */
                     mode: "add" | "replace";
@@ -50339,6 +50345,61 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getTrainingAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingAssignment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setTrainingAssignment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["TrainingAssignmentInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingAssignment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getWarrantyDefaultMonths: {
         parameters: {
             query?: never;
@@ -50469,61 +50530,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CurveSource"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    getTrainingAssignment: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The setting. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TrainingAssignment"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    setTrainingAssignment: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WithReason"] & components["schemas"]["TrainingAssignmentInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TrainingAssignment"];
                 };
             };
             401: components["responses"]["Unauthorized"];
