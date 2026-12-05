@@ -45,7 +45,7 @@ for (const locale of ['en', 'ar'] as const) {
       await page.getByTestId('settings-tab-workflow').click(); await page.getByTestId('settings-section-workflow-freeze').click();
       await page.getByTestId('freeze-lift').click();
       await page.getByTestId('freeze-confirm').fill('structural-freeze');
-      await page.getByTestId('freeze-dialog-reason').fill('Pilot ended early');
+      await page.getByTestId('freeze-dialog-reason').fill('Freeze ended early');
       await page.getByTestId('freeze-dialog-submit').click(); // step-up from the retention save is still valid
       await expect(page.getByTestId('freeze-status')).toHaveText(locale === 'ar' ? 'تم رفع التجميد.' : 'The freeze was lifted.');
     });
