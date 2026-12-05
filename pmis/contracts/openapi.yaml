@@ -2534,6 +2534,36 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /me/records:
+    get:
+      tags: [me]
+      operationId: listMyRecords
+      summary: My records (my queue across all registers)
+      description: 'FT-26 (0.15.4270): the records counterpart of My Work. No bucket: assigned and awaiting together. assigned = a user column of the record holds the caller, or the record is pinned to the caller; awaiting = the caller submitted it last and it now sits at a later level; created = the caller''s own open records. Open states only, latest version only, the caller''s regions per register module. Newest first, keyset paged.'
+      parameters:
+        - name: bucket
+          in: query
+          description: assigned = a user column holds me, or the record is pinned to me; awaiting = I submitted it last and it sits at a later level; created = my own open records.
+          schema: { type: string, enum: [assigned, awaiting, created] }
+        - $ref: '#/components/parameters/SiteSearch'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: 'Records. `counts.total` = the records of the bucket, `counts.filtered` = those matching the search.'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageEnvelope'
+                  - type: object
+                    properties:
+                      items: { type: array, items: { $ref: '#/components/schemas/MyRecord' } }
+                      counts: { $ref: '#/components/schemas/ListCounts' }
+                      search: { $ref: '#/components/schemas/PastedSearch' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   # ------------------------------------------------------------------ boards (F5, 0.15.32)
   /boards/sites:
     get:
@@ -33856,6 +33886,14 @@ components:
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
         version: { type: integer, description: 'ETag (If-Match).' }
+    MyRecord:
+      allOf:
+        - $ref: '#/components/schemas/RegisterRecord'
+        - type: object
+          description: 'FT-26 (0.15.4270): a record of the caller''s personal queue (GET /me/records).'
+          required: [queue_bucket]
+          properties:
+            queue_bucket: { type: string, enum: [assigned, awaiting, created], description: 'FT-26: why the record is in the caller''s queue — assigned: a user column of the record holds the caller, or the record is pinned to the caller; awaiting: the caller submitted it last and it now sits at a later level; created: the caller''s own open records.' }
     HlcPurchaseRequests:
       type: object
       description: '0.12.11 (Q150), HLC records only. `items` = the required requests (the named ones, or every submitted one while none is named; cancelled ones left out); `candidates` = every HLC request of the site the L1 may name.'
