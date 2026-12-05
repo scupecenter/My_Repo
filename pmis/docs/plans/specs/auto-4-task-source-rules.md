@@ -25,7 +25,7 @@ Register fields (conditions, date field), task definitions (the task), the recor
 
 ## G12: record-to-task for the other registers (migration 4275)
 
-Before this, 14 rows across 6 registers (procurement B1, B2, C3, MOB-1, MOB-2, MOB-5; permits_hse B3, D1; gecol C1, C2; hlc C4; acquisition A3; readiness_handover D17, Z1). Migration 4275 adds 6 rows (20 rows, 10 registers), each pinned by the task catalogue's Master column to a date field of the register:
+Before this, 14 rows across 6 registers (procurement B1, B2, C3, MOB-1, MOB-2, MOB-5; permits_hse B3, D1; gecol C1, C2; hlc C4; acquisition A3; readiness_handover D17, Z1). Migration 4275 adds 6 rows (20 rows, 10 registers), seeded inactive (switched on by the owner in Settings), each pinned by the task catalogue's Master column to a date field of the register:
 
 | Register | Task | Date field | Evidence |
 |---|---|---|---|

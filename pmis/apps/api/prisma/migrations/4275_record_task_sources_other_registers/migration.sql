@@ -7,6 +7,7 @@
 -- across 6 registers: procurement (B1, B2, C3, MOB-1, MOB-2, MOB-5), permits_hse (B3, D1), gecol (C1, C2),
 -- hlc (C4), acquisition (A3), readiness_handover (D17, Z1). Settings (0770, automation item 4) edits the same table.
 --
+-- The rows are seeded INACTIVE (is_active = false): nothing fires until the owner switches one on in Settings > Registers > Task source rules.
 -- This migration adds the 6 rows whose task code the task catalogue (pmis/docs/spec/task-catalogue.csv, master_columns)
 -- pins to a date field of the register, following the existing pattern exactly (one row per register and task, the date
 -- field itself is the guard: reg_source_matches refuses a record whose source date is empty, so no data_eq is needed
@@ -46,13 +47,13 @@
 --   readiness_handover, gecol, hlc, procurement, permits_hse: already mapped; their remaining dates feed gates and
 --     milestone conditions (G6 commissioning power safe, D10 / MS6 uplink ready), not tasks.
 -- The table stays in data_reset_plan() (config, KEEP); no new table, no function, no permission key, no role.
-INSERT INTO register_task_sources (register_key, task_code, date_field, data_eq, data_in, sort_order) VALUES
-  ('acquisition', 'A1',  'candidate_submitted_date', '{}'::jsonb, '{}'::jsonb, 5),
-  ('rf_design',   'A2',  'tssr_approved',            '{}'::jsonb, '{}'::jsonb, 10),
-  ('rf_design',   'A4',  'lld_approved_date',        '{}'::jsonb, '{}'::jsonb, 20),
-  ('rf_design',   'A5',  'mw_los_survey_date',       '{}'::jsonb, '{}'::jsonb, 30),
-  ('dismantle',   'E1',  'rfd_date',                 '{}'::jsonb, '{}'::jsonb, 10),
-  ('as_built',    'D15', 'as_built_date',            '{}'::jsonb, '{}'::jsonb, 10)
+INSERT INTO register_task_sources (register_key, task_code, date_field, data_eq, data_in, sort_order, is_active) VALUES
+  ('acquisition', 'A1',  'candidate_submitted_date', '{}'::jsonb, '{}'::jsonb, 5, false),
+  ('rf_design',   'A2',  'tssr_approved',            '{}'::jsonb, '{}'::jsonb, 10, false),
+  ('rf_design',   'A4',  'lld_approved_date',        '{}'::jsonb, '{}'::jsonb, 20, false),
+  ('rf_design',   'A5',  'mw_los_survey_date',       '{}'::jsonb, '{}'::jsonb, 30, false),
+  ('dismantle',   'E1',  'rfd_date',                 '{}'::jsonb, '{}'::jsonb, 10, false),
+  ('as_built',    'D15', 'as_built_date',            '{}'::jsonb, '{}'::jsonb, 10, false)
 ON CONFLICT (register_key, task_code) DO NOTHING;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
