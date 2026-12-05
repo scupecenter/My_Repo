@@ -1047,6 +1047,9 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/party-type-map'],
   ['get', '/settings/company-document-types'],
   ['put', '/settings/company-document-types'],
+  // U-22 (migration 4034): the read switch of the company document files.
+  ['get', '/settings/company-documents-storage'],
+  ['put', '/settings/company-documents-storage'],
   ['get', '/companies/compliance'],
   ['get', '/companies/:id/compliance'],
   ['get', '/companies/:id/contacts'],
