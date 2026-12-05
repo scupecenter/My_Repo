@@ -21,7 +21,7 @@ SELECT ps_manual_plan_set('8.1', '[{"date": "2026-01-01", "planned_pct": 100}]':
 -- @end
 
 -- @case P2-03
--- @title The Tripoli-only delegate sets a project-wide plan
+-- @title The City A-only delegate sets a project-wide plan
 -- @category dashboard
 -- @actor DEL_TRI
 -- @region 1

@@ -1,6 +1,6 @@
 -- Follow-up group A of the technical decisions of 2026-11-04 (migration 0066): Q300 the database refuses an overlapping assignment, Q303 an approved
 -- email change ends the user's sessions, Q307 log_audit_write takes the admin-override flag, Q292 the list TeamSpecialization mirrors the table of
--- team specializations. Alice holds one assignment (CW Team Lead, entry, Tripoli, module sites); Bob and Carol hold none.
+-- team specializations. Alice holds one assignment (CW Team Lead, entry, City A, module sites); Bob and Carol hold none.
 -- A refusal comes from the deferred trigger at "SET CONSTRAINTS ALL IMMEDIATE", exactly as a commit would fire it.
 
 -- ---------------------------------------------------------------------------------------------------------------------

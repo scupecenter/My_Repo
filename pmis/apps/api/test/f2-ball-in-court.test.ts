@@ -59,7 +59,7 @@ async function rule(taskCode: string, cal: string, min: number, max: number): Pr
   return r.rows[0].id as string;
 }
 
-/** A noon in Tripoli `ago` calendar days before today. */
+/** A noon in City A `ago` calendar days before today. */
 const noonAgo = (ago: number) => `((cal_today() - ${ago})::timestamp + interval '12 hours') AT TIME ZONE 'Africa/Tripoli'`;
 
 async function task(s: Site, code: string, state: string, o: { rule?: string | null; startAgo?: number; openedAgo?: number | null; elapsed?: number; level?: number } = {}): Promise<string> {

@@ -13,7 +13,7 @@ const DAYS = [0, 1, 2, 3, 4, 5, 6];
 
 /**
  * Settings, Dashboard, weekly snapshot day (contract 0.15.430, settings review gap 3): the weekday on which the nightly job takes the weekly dashboard snapshot
- * (setting `dashboard.snapshot_weekday`; 0 = Sunday ... 6 = Saturday, Tripoli dates). The month-end snapshot has no setting. `dashboard.snapshot_every_days` is
+ * (setting `dashboard.snapshot_weekday`; 0 = Sunday ... 6 = Saturday, City A dates). The month-end snapshot has no setting. `dashboard.snapshot_every_days` is
  * not shown: it has been unused since migration 0046, so a field for it would change nothing. Own save, reason and audit row. A change applies from the next
  * snapshot and never moves a stored one.
  */

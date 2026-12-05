@@ -30,7 +30,7 @@ const DEFS: ColDef[] = [
 const TONE: Record<string, string> = { error: 'bg-lateBg text-lateInk', warn: 'bg-waitBg text-waitInk', info: 'bg-openBg text-openInk' };
 
 const TRIPOLI = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Tripoli', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
-/** `YYYY-MM-DD HH:mm:ss` on the Tripoli clock (digits always Latin, so the column lines up in both languages). */
+/** `YYYY-MM-DD HH:mm:ss` on the City A clock (digits always Latin, so the column lines up in both languages). */
 export function tripoliStamp(iso?: string | null): string {
   if (!iso) return '—';
   const d = new Date(iso);

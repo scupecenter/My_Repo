@@ -57,7 +57,7 @@ describe('visibility: region RLS and the module scope (B3)', () => {
     expect(codes(list.body)).not.toContain(benghazi.code);
     expect((await api.call('get', `/sites/${benghazi.id}`)).status).toBe(404);
 
-    // add Benghazi for the sites module as well: now both
+    // add City B for the sites module as well: now both
     await addAssignment(db, user.id, { level: 'entry', regions: [5], modules: ['sites'], grants: [['sites', 'view']] });
     const both = await api.call('get', `/sites?q=${PREFIX}&limit=200`);
     expect(codes(both.body)).toEqual(expect.arrayContaining([tripoli.code, benghazi.code]));

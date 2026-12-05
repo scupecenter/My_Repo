@@ -59,7 +59,7 @@ describe('System Log: the page', () => {
     await waitFor(() => expect(rows().length).toBe(6));
     const first = rows()[0]!;
     expect(first).toHaveAttribute('data-testid', 'syslog-table-row-81');
-    expect(first).toHaveTextContent('2026-11-09 10:12:44'); // 08:12:44Z on the Tripoli clock (UTC+2)
+    expect(first).toHaveTextContent('2026-11-09 10:12:44'); // 08:12:44Z on the City A clock (UTC+2)
     expect(within(first).getByTestId('syslog-level-81')).toHaveTextContent('Warning');
     expect(first).toHaveTextContent('template-check');
     expect(first).toHaveTextContent('template upload rejected: not_xlsx');

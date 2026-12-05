@@ -290,7 +290,7 @@ describe('visibility: regions and modules (B3, VI-04)', () => {
     expect(d.filters.regions.map((r: J) => r.id)).toEqual([1]);
     expect(d.meta.scope_regions).toEqual([1]);
     expect(stream(d, 'CW').by_region.map((r: J) => r.region_id)).toEqual([1]);
-    expect(d.gates.blocked_total).toBe(1); // B1's gate is in Benghazi
+    expect(d.gates.blocked_total).toBe(1); // B1's gate is in City B
     expect(d.gates.items.map((i: J) => i.site_code)).toEqual(['DASH-T1']);
     expect(d.issues).toMatchObject({ open_total: 3, sites_with_open_issue: 2 });
     expect(d.issues.by_owner.find((o: J) => o.owner_name === 'Owner Y')).toBeUndefined();
@@ -522,7 +522,7 @@ describe('the database', () => {
 
 /**
  * The site map (OV-12, SC-10; contract 0.14.5): one row per visible site with the current stream and milestone of its own workflow version, On-Air reached,
- * late tasks and the baseline signal. Coordinates are set here (synthetic points): T1 in Tripoli, B1 in Benghazi, T2 outside Libya, the others empty.
+ * late tasks and the baseline signal. Coordinates are set here (synthetic points): T1 in City A, B1 in City B, T2 outside the country, the others empty.
  */
 describe('site map (OV-12, 0.14.5)', () => {
   const MAP = '/dashboard/site-map';
@@ -536,7 +536,7 @@ describe('site map (OV-12, 0.14.5)', () => {
     await db.query(`UPDATE sites SET latitude = 40.1, longitude = 13.2 WHERE id = $1`, [fx.site.T2!.id]);
     await db.query('SET session_replication_role = origin');
     tripoliSites = await actor(app, db, { regions: [1], grants: [['dashboard', 'view'], ['sites', 'view']] });
-    // dashboard in every region, sites in Benghazi only: the map is the intersection (B3)
+    // dashboard in every region, sites in City B only: the map is the intersection (B3)
     const u = await makeUser(db, { status: 'active' });
     await addAssignment(db, u.id, { regions: null, grants: [['dashboard', 'view']] });
     await addAssignment(db, u.id, { regions: [5], grants: [['sites', 'view']] });
@@ -616,7 +616,7 @@ describe('Dashboard phase filter and group_by=phase', () => {
     await db.query(`UPDATE sites SET project_phase = 'Phase 2' WHERE site_code IN ('DASH-B1', 'DASH-B2', 'DASH-B3')`);
     const d = await get(admin, '?project_phase=Phase 1');
     expect(d.headline.sites_total).toBe(5);
-    // Phase 1 is exactly the active Tripoli sites, so its figure equals the region-1 one: (12 + 17.5 + 0 + 3.0545 + 5.2 + 2) / 87
+    // Phase 1 is exactly the active City A sites, so its figure equals the region-1 one: (12 + 17.5 + 0 + 3.0545 + 5.2 + 2) / 87
     expect(d.headline.project_status.progress_pct).toBeCloseTo(45.695, 2);
     expect(d.filters.phases).toEqual(['Phase 1', 'Phase 2']);
     const byPhase = (await admin.api.call('get', '/project-status?group_by=phase')).body as J;
