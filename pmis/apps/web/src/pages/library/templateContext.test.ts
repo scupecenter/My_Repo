@@ -5,7 +5,7 @@ describe('template placeholders', () => {
   it('knows the paths the server fills, region flags, raw values and bound fields', () => {
     expect(isKnownPath('site.name', [])).toBe(true);
     expect(isKnownPath('doc.ref_no', [])).toBe(true);
-    expect(isKnownPath('site.region_is.Tripoli', [])).toBe(true);
+    expect(isKnownPath('site.region_is.Region 1', [])).toBe(true);
     expect(isKnownPath('doc.qr_svg_uri', [])).toBe(true);
     expect(isKnownPath('fields.owner', ['owner'])).toBe(true);
     expect(isKnownPath('contractor.name', [])).toBe(true);

@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
 import type { DocumentFile, DocumentSlot } from '@/api/types';
 import type { DocumentType, DocumentTypeVersion } from '@/api/documents';
-import { tripoliToday } from '@/lib/today';
+import { region1Today } from '@/lib/today';
 import { db, save, slotsOf, stepUpValid, viewer, type MockTask } from './db';
 import { find, guard, problem, stepUp } from './handlers';
 import { uid } from './ids';
@@ -158,7 +158,7 @@ export const documentHandlers = [
     if (b.pack !== undefined && (b.pack !== 'acceptance' || !b.site_id || Object.keys(b).some((k) => !['pack', 'site_id', 'include_superseded'].includes(k)))) return fields({ path: '/pack', code: 'pack_scope' });
     if (!b.site_id && !b.stage_code && !b.doc_code && !b.file_ids) return fields({ path: '/', code: 'scope_required' });
     const id = crypto.randomUUID();
-    jobs.set(id, { polls: 0, scope: b, name: `GSDN_Documents_${tripoliToday().replace(/-/g, '')}.zip` });
+    jobs.set(id, { polls: 0, scope: b, name: `GSDN_Documents_${region1Today().replace(/-/g, '')}.zip` });
     return HttpResponse.json({ id, kind: 'zip_export', status: 'queued', progress: 0, created_at: new Date().toISOString(), finished_at: null }, { status: 202 });
   }),
   http.get(`${B}/jobs/:id`, ({ params }) => {
@@ -222,7 +222,7 @@ export const documentHandlers = [
     if (!d.has_unpublished_changes) return fields({ path: '/', code: 'nothing_to_publish' });
     d.published_version = (d.published_version ?? 0) + 1; d.has_unpublished_changes = false; d.needs_review = false; d.version += 1;
     const affected = b.apply_to === 'open_too' ? OPEN_TASKS : 0;
-    d._versions.unshift({ version_no: d.published_version ?? 1, published_at: new Date().toISOString(), effective_from: b.effective_from ?? tripoliToday(), apply_to: b.apply_to === 'open_too' ? 'open_too' : 'new_only', reason: b.reason!, affected_open_tasks: affected, spec: {} as never, published_by: { id: uid(viewer()!.employee_id ?? '1001'), display_name: viewer()!.name } });
+    d._versions.unshift({ version_no: d.published_version ?? 1, published_at: new Date().toISOString(), effective_from: b.effective_from ?? region1Today(), apply_to: b.apply_to === 'open_too' ? 'open_too' : 'new_only', reason: b.reason!, affected_open_tasks: affected, spec: {} as never, published_by: { id: uid(viewer()!.employee_id ?? '1001'), display_name: viewer()!.name } });
     return HttpResponse.json({ published_version: d.published_version ?? 1, affected_open_tasks: affected });
   }),
   http.get(`${B}/document-library/:id/versions`, ({ params }) => {

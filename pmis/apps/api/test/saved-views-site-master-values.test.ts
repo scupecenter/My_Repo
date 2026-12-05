@@ -92,7 +92,7 @@ describe('saved views of a Site Master menu and of the dashboard', () => {
     const tree = mine(cond('sub_region', 'is', `SVA-${TAG}`));
     const body = {
       screen_key: 'site-master-cw',
-      name: nm('CW Tripoli'),
+      name: nm('CW Region 1'),
       filters: {
         q: '',
         region_id: '1',
@@ -235,7 +235,7 @@ describe('saved views of a Site Master menu and of the dashboard', () => {
     };
     const res = await create(a, {
       screen_key: 'dashboard',
-      name: nm('Tripoli dashboard'),
+      name: nm('Region 1 dashboard'),
       filters,
     });
     expect(res.status, JSON.stringify(res.body)).toBe(201);
@@ -444,7 +444,7 @@ describe('the same rights model as the other saved views', () => {
       ).toBe(403);
       const out = await create(lead, {
         screen_key: screen,
-        name: nm(`Zawia ${screen}`),
+        name: nm(`Region 4 ${screen}`),
         filters: { region_id: '4' },
         audience: { user_ids: [other.user.id] },
       });
@@ -457,7 +457,7 @@ describe('the same rights model as the other saved views', () => {
         (
           await create(lead, {
             screen_key: screen,
-            name: nm(`Tripoli ${screen}`),
+            name: nm(`Region 1 ${screen}`),
             filters: { region_id: '1' },
             audience: { user_ids: [other.user.id] },
           })
@@ -577,10 +577,10 @@ describe('GET /saved-views/filter-fields/{field}/values', () => {
     expect(some.body.items.length).toBeLessThanOrEqual(3);
   });
 
-  it('keeps the scope of the caller: a Tripoli reader never gets a Benghazi value', async () => {
-    const tripoli = await actor(app, db, { regions: [1], grants: SITES_VIEW });
+  it('keeps the scope of the caller: a Region 1 reader never gets a Region 5 value', async () => {
+    const region1 = await actor(app, db, { regions: [1], grants: SITES_VIEW });
     const res = await values(
-      tripoli,
+      region1,
       'site-master-master',
       'sub_region',
       `q=${TAG}`,
@@ -588,7 +588,7 @@ describe('GET /saved-views/filter-fields/{field}/values', () => {
     expect(res.status).toBe(200);
     expect(valueList(res.body)).toEqual([`SVA-${TAG}`]);
     // the regions are a fixed list: searched by label, in English
-    const regions = await values(tripoli, 'sites', 'region_id', 'q=region%201');
+    const regions = await values(region1, 'sites', 'region_id', 'q=region%201');
     expect(regions.status).toBe(200);
     expect(valueList(regions.body)).toContain('1');
     expect(regions.body.truncated).toBe(false);

@@ -54,10 +54,10 @@ function st(): State {
       resolution_note: null, resolved_by: null, resolved_at: null, ...o });
     s = {
       intake: [
-        { id: uid('intake-1'), batch: 'seed', kind: 'site', value: 'Tripoli Central', source: null, decision: 'match', top_score: 95, preselected: true, status: 'pending', target_id: null, decided_at: null, decision_note: null,
-          candidates: [{ target_id: uid('site-1'), code: 'TR-0001', label: 'Tripoli Central', score: 95, reason: 'name' }], created_at: '2026-11-04T08:00:00Z' },
-        { id: uid('intake-2'), batch: 'seed', kind: 'site', value: 'Tripoli Cntrl 2', source: 'plan.xlsx', decision: 'review', top_score: 72, preselected: false, status: 'pending', target_id: null, decided_at: null, decision_note: null,
-          candidates: [{ target_id: uid('site-2'), code: 'TR-0002', label: 'Tripoli Central 2', score: 72, reason: 'similar' }], created_at: '2026-11-04T08:01:00Z' },
+        { id: uid('intake-1'), batch: 'seed', kind: 'site', value: 'Region 1 Central', source: null, decision: 'match', top_score: 95, preselected: true, status: 'pending', target_id: null, decided_at: null, decision_note: null,
+          candidates: [{ target_id: uid('site-1'), code: 'TR-0001', label: 'Region 1 Central', score: 95, reason: 'name' }], created_at: '2026-11-04T08:00:00Z' },
+        { id: uid('intake-2'), batch: 'seed', kind: 'site', value: 'Region 1 Cntrl 2', source: 'plan.xlsx', decision: 'review', top_score: 72, preselected: false, status: 'pending', target_id: null, decided_at: null, decision_note: null,
+          candidates: [{ target_id: uid('site-2'), code: 'TR-0002', label: 'Region 1 Central 2', score: 72, reason: 'similar' }], created_at: '2026-11-04T08:01:00Z' },
       ],
       runs: [run],
       diffs: { [run.id]: [
@@ -68,9 +68,9 @@ function st(): State {
       ] },
       fields: seedFields(),
       aliases: {
-        region: [alias('region', 'Tripoli Area', '1', 'Tripoli', 'mapped'), alias('region', 'Benghazi Area', '5', 'Benghazi', 'mapped')],
+        region: [alias('region', 'Region 1 Area', '1', 'Region 1', 'mapped'), alias('region', 'Region 5 Area', '5', 'Region 5', 'mapped')],
         role: [alias('role', 'Team Lead (CW)', null, null, 'unmapped', 'proposal: CW Team Lead (awaiting owner approval, Q8)'), alias('role', 'Site Engineer', null, null, 'ambiguous', 'CW or TE is not known (Q8)')],
-        site: [alias('site', 'tripoli central', 'TRP-001', 'Tripoli Central', 'mapped')],
+        site: [alias('site', 'region1 central', 'TRP-001', 'Region 1 Central', 'mapped')],
         contractor: [],
         user: [],
       },

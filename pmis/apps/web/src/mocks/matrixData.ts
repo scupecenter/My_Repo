@@ -12,7 +12,7 @@ export const ROLES = [
   ['TE Team Lead', 'قائد فريق TE'], ['Inventory Supervisor', 'مشرف المخزون'], ['Project Support', 'دعم المشروع'],
 ].map(([en, ar], i) => ({ id: rid(i + 1), code: en.toLowerCase().replace(/\W+/g, '_'), name_en: en, name_ar: ar, is_active: true, can_hold_matrix_levels: true, description_en: `Duties of the ${en}.`, active_assignment_count: 1 + i })) as Role[];
 export const GROUPS = [
-  ['System Admins', 3, true], ['CW Reviewers Tripoli', 4, false], ['TE Reviewers', 3, false],
+  ['System Admins', 3, true], ['CW Reviewers Region 1', 4, false], ['TE Reviewers', 3, false],
 ].map(([name, n, sys], i) => ({ id: gid(i + 1), name, member_count: n, is_system_admins: sys, is_active: true, matrix_cell_count: 1 })) as Group[];
 
 export const asUser = (e: string): MatrixAssignee => ({ kind: 'user', ref_id: uid(e), user_id: uid(e), label: byId(e).name_en, employee_id: e });
@@ -112,7 +112,7 @@ export function initialMatrix(): Matrix {
       cells: (q.cells ?? []).map((c) => cell('quality_te', c.level, c.assignees)),
     } as typeof q);
   }
-  // Zawia (region 4) has its own L1 for CW: a region override that the screen lists and an admin may delete (Q86)
+  // Region 4 (region 4) has its own L1 for CW: a region override that the screen lists and an admin may delete (Q86)
   const cw = stages.find((r) => r.code === 'cw')!;
   cw.cells.push({ ...cell('cw', 1, ['1205']), region_id: 4 });
   return recomputeSkip({ workflow_version: 1, version: 1, stages });

@@ -118,7 +118,7 @@ describe('Template mapping and aliases (Q207, Q8, Q10)', () => {
   it('renders in Arabic', async () => {
     await signIn('pm');
     renderApp(<Routed />, { route: '/templates/mapping?tab=region', locale: 'ar' });
-    expect(await screen.findByTestId('tmap-alias-tripoli area')).toHaveTextContent('مربوط');
+    expect(await screen.findByTestId('tmap-alias-region 1 area')).toHaveTextContent('مربوط');
     expect(screen.getByText('ربط القوالب')).toBeInTheDocument();
   });
 });

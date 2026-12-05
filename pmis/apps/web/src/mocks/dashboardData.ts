@@ -1,5 +1,5 @@
 import type { Dashboard } from '@/api/dashboard';
-import { tripoliToday } from '@/lib/today';
+import { region1Today } from '@/lib/today';
 
 /**
  * Synthetic dashboard for the mock layer (fictional numbers). The shape is the contract's `Dashboard` (0.7.2); the real figures come from
@@ -50,7 +50,7 @@ const sc = (n: number, f: number): number => Math.round(n * f);
 
 export function buildDashboard(q: URLSearchParams, scope: number[] | null = null, manual: (code: string, on: string) => { value_pct: number; effective_date?: string; version?: number } | undefined = () => undefined,
   opts: { variant?: 'A' | 'B'; plan?: (code: string, on: string) => number | undefined } = {}): Dashboard {
-  const today = tripoliToday();
+  const today = region1Today();
   const ref = q.get('ref_date') || today;
   const region = q.get('region_id');
   const stream = q.get('stream');

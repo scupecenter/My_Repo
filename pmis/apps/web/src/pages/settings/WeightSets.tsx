@@ -14,7 +14,7 @@ import type { WeightSet, WeightSetCode, WeightSetInput } from "@/api/types";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
-import { tripoliToday } from "@/lib/today";
+import { region1Today } from "@/lib/today";
 import { sumOf, weightIssues } from "@/lib/weights";
 import { FieldErr } from "./Calendar";
 import { QueryError, QueryFallback } from "@/components/States";
@@ -163,7 +163,7 @@ function Publish({
   const { t } = useTranslation();
   const toast = useToast();
   const pub = usePublishWeights(id);
-  const [date, setDate] = useState(tripoliToday());
+  const [date, setDate] = useState(region1Today());
   const list = problems(pub.error),
     errs = fieldErrors(pub.error);
   return (
@@ -189,7 +189,7 @@ function Publish({
       <label className="block text-sm font-semibold">
         {t("slaSet.effective_date")}
         <DateInput
-          min={tripoliToday()}
+          min={region1Today()}
           className="input mt-1 font-normal"
           data-testid="weights-publish-date"
           value={date}

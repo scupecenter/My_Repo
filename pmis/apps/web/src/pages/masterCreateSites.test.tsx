@@ -106,7 +106,7 @@ describe('the Master import apply dialog: create the missing sites (0.15.73)', (
     await u.click(await screen.findByTestId('mi-run-run-0001'));
     await u.click(await screen.findByTestId('mi-apply'));
     await u.click(await screen.findByTestId('mi-create-sites'));
-    expect(screen.getByTestId('mi-create-sites-who')).toHaveTextContent('You hold both L1 and L2 of Site creation in: Tripoli');
+    expect(screen.getByTestId('mi-create-sites-who')).toHaveTextContent('You hold both L1 and L2 of Site creation in: Region 1');
   });
 
   it('shows the creation phase of a background apply with its progress, and the "Not in GSDN Workspace" rows name the option', async () => {

@@ -8,7 +8,7 @@ import { Actor, actor, makeSite, makeTask, plainAdmin, type Site } from './wf-he
 /**
  * F5 (contract 0.15.32, migration 0118): the sites board by milestone (read only: columns, swimlanes, ageing in working days, WIP warnings,
  * region scope, the F3 filter) and the tasks board by approval state (columns; a drop only opens an existing action, so the board has no
- * write endpoint and reading it changes nothing). Synthetic sites in regions 6 (GM) and 7 (Sebha), each with this run's tag in its code, and
+ * write endpoint and reading it changes nothing). Synthetic sites in regions 6 (GM) and 7 (Region 7), each with this run's tag in its code, and
  * every board call filters on the tag (q), so the suites that run beside it never change the counts.
  */
 const TAG = `F5${randomBytes(3).toString('hex').toUpperCase()}`;
@@ -235,7 +235,7 @@ describe('tasks board', () => {
     const sv = await admin.api.call('post', '/saved-views', { screen_key: 'tasks-board', name: `F5 ${TAG}`, filters: { advanced: tree } });
     expect(sv.status).toBe(201);
 
-    // regions: a GM-only user sees none of these Sebha tasks; site_id narrows; card_limit keeps the count
+    // regions: a GM-only user sees none of these Region 7 tasks; site_id narrows; card_limit keeps the count
     const gm = await actor(app, db, { grants: [['sites', 'view']], regions: [6] });
     expect((await gm.api.call('get', `/boards/tasks?q=${s.code}`)).body.total).toBe(0);
     expect((await admin.api.call('get', `/boards/tasks?site_id=${s.id}`)).body.total).toBe(6);

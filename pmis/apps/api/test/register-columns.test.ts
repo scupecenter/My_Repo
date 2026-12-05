@@ -396,15 +396,15 @@ describe('default value of a column (0254)', () => {
   it('sets, serves to the form, validates, clears and is admin only', async () => {
     expect((await add({ code: 'c_dflt_text', label_en: 'Default text', field_type: 'text' })).status).toBe(201);
     expect((await add({ code: 'c_dflt_num', label_en: 'Default number', field_type: 'number' })).status).toBe(201);
-    expect((await dflt('c_dflt_text', 'Tripoli', plain)).status).toBe(403);
-    const ok = await dflt('c_dflt_text', 'Tripoli');
+    expect((await dflt('c_dflt_text', 'Region 1', plain)).status).toBe(403);
+    const ok = await dflt('c_dflt_text', 'Region 1');
     expect(ok.status).toBe(200);
-    expect(ok.body.default_value).toBe('Tripoli');
-    expect((await field('c_dflt_text'))?.default_value).toBe('Tripoli');
+    expect(ok.body.default_value).toBe('Region 1');
+    expect((await field('c_dflt_text'))?.default_value).toBe('Region 1');
     const defs = await admin.api.call('get', '/registers');
     expect(defs.status).toBe(200);
     const gecol = (defs.body.items as { register_key: string; fields: { code: string; default_value?: unknown }[] }[]).find((d) => d.register_key === 'gecol');
-    expect(gecol?.fields.find((f) => f.code === 'c_dflt_text')?.default_value).toBe('Tripoli');
+    expect(gecol?.fields.find((f) => f.code === 'c_dflt_text')?.default_value).toBe('Region 1');
     expect((await dflt('c_dflt_num', 'not a number')).status).toBe(422);
     expect((await dflt('c_dflt_num', 12)).status).toBe(200);
     expect((await dflt('c_dflt_text', 'x', admin, { 'If-Match': '"999"' })).status).toBe(412);

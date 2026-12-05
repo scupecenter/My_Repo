@@ -12,7 +12,7 @@ import { useRegisterDefs } from '@/api/registers';
 import { useSnagTypes } from '@/api/qc';
 import { useStartEvents } from '@/api/settings';
 import { fieldErrors } from '@/lib/fields';
-import { tripoliToday } from '@/lib/today';
+import { region1Today } from '@/lib/today';
 import { DateInput } from '@/components/DateInput';
 
 const KINDS = ['scanned_document', 'photo', 'email', 'report', 'excel_template', 'generated_form'] as const;
@@ -174,7 +174,7 @@ function Publish({ id, onClose }: { id: string; onClose: () => void }) {
   const toast = useToast();
   const item = useLibraryItem(id), pub = usePublishDoc();
   const [apply, setApply] = useState<'new_only' | 'open_too'>('new_only');
-  const [from, setFrom] = useState(tripoliToday());
+  const [from, setFrom] = useState(region1Today());
   if (!item.data) return null;
   const d = item.data.doc;
   return (

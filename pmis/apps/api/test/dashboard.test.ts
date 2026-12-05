@@ -17,7 +17,7 @@ let app: NestExpressApplication;
 let db: PgClient;
 let fx: Fix;
 let admin: Actor;
-let tripoli: Actor;
+let region1: Actor;
 let nobody: Actor;
 let exporter: Actor;
 let withoutIssues: Actor;
@@ -37,7 +37,7 @@ beforeAll(async () => {
   await db.query(`UPDATE users SET display_name = 'Owner Y' WHERE id = $1`, [y.id]);
   fx = await buildFixture(db, x.id, y.id);
   admin = await plainAdmin(app, db, true);
-  tripoli = await actor(app, db, { regions: [1], grants: [['dashboard', 'view'], ['issues', 'view']] });
+  region1 = await actor(app, db, { regions: [1], grants: [['dashboard', 'view'], ['issues', 'view']] });
   withoutIssues = await actor(app, db, { regions: [1], grants: [['dashboard', 'view']] });
   exporter = await actor(app, db, { regions: null, grants: [['dashboard', 'view'], ['dashboard', 'export'], ['issues', 'view']] });
   nobody = await actor(app, db, { grants: [['sites', 'view']] });
@@ -281,8 +281,8 @@ describe('delay attribution (draft)', () => {
 });
 
 describe('visibility: regions and modules (B3, VI-04)', () => {
-  it('a Tripoli user sees the Tripoli counts only, never the Benghazi ones', async () => {
-    const d = await get(tripoli);
+  it('a Region 1 user sees the Region 1 counts only, never the Region 5 ones', async () => {
+    const d = await get(region1);
     expect(d.headline.sites_total).toBe(5);
     expect(d.headline.by_overall_status).toEqual({ not_started: 1, in_progress: 3, on_hold: 0, completed: 1, cancelled: 1 });
     expect(d.headline.milestones.find((m: J) => m.code === 'MS1').done).toBe(4);
@@ -290,7 +290,7 @@ describe('visibility: regions and modules (B3, VI-04)', () => {
     expect(d.filters.regions.map((r: J) => r.id)).toEqual([1]);
     expect(d.meta.scope_regions).toEqual([1]);
     expect(stream(d, 'CW').by_region.map((r: J) => r.region_id)).toEqual([1]);
-    expect(d.gates.blocked_total).toBe(1); // B1's gate is in Benghazi
+    expect(d.gates.blocked_total).toBe(1); // B1's gate is in Region 5
     expect(d.gates.items.map((i: J) => i.site_code)).toEqual(['DASH-T1']);
     expect(d.issues).toMatchObject({ open_total: 3, sites_with_open_issue: 2 });
     expect(d.issues.by_owner.find((o: J) => o.owner_name === 'Owner Y')).toBeUndefined();
@@ -300,23 +300,23 @@ describe('visibility: regions and modules (B3, VI-04)', () => {
   });
 
   it('asking for another region gives an empty view, not the other region', async () => {
-    const d = await get(tripoli, '?region_id=5');
+    const d = await get(region1, '?region_id=5');
     expect(d.headline.sites_total).toBe(0);
     expect(d.regions.items).toEqual([]);
     expect(JSON.stringify(d)).not.toContain('DASH-B');
   });
 
-  it('computes the Project Status of the Tripoli sites only, and says that the central items are hidden', async () => {
-    const d = await get(tripoli);
+  it('computes the Project Status of the Region 1 sites only, and says that the central items are hidden', async () => {
+    const d = await get(region1);
     expect(d.headline.project_status.progress_pct).toBeCloseTo(45.695, 2);
     expect(d.meta.project_wide).toBe(false);
     expect(d.meta.central_items_hidden).toBe(14); // 1.3 1.5 3.2-3.9 6.1 6.6 7.7 8.1 (3.10 has weight 0)
     const all = await get(admin);
     expect(all.meta.project_wide).toBe(true);
     expect(all.meta.central_items_hidden).toBe(0);
-    const ps = await tripoli.api.call('get', '/project-status');
+    const ps = await region1.api.call('get', '/project-status');
     expect(ps.body.progress_pct).toBeCloseTo(45.695, 2);
-    expect((await tripoli.api.call('get', `/project-status?site_id=${fx.site.B1!.id}`)).status).toBe(404); // not visible
+    expect((await region1.api.call('get', `/project-status?site_id=${fx.site.B1!.id}`)).status).toBe(404); // not visible
   });
 
   it('refuses a caller without the dashboard module, and an anonymous one', async () => {
@@ -442,7 +442,7 @@ describe('weekly snapshots', () => {
     expect(all.body.items.some((i: J) => i.scope === 'project')).toBe(true);
     expect(all.body.items.some((i: J) => i.scope === 'region' && i.region_id === 5)).toBe(true);
     expect(all.body.items[0].weight_set).toMatchObject({ code: 'project_status' });
-    const mine = await tripoli.api.call('get', '/project-status/snapshots?limit=200');
+    const mine = await region1.api.call('get', '/project-status/snapshots?limit=200');
     expect(mine.status).toBe(200);
     expect(mine.body.items.length).toBeGreaterThan(0);
     expect(mine.body.items.every((i: J) => i.scope === 'region' && i.region_id === 1)).toBe(true);
@@ -489,7 +489,7 @@ describe('export of the current view', () => {
   });
 
   it('refuses the export to a caller who may only view', async () => {
-    const res = await tripoli.api.call('get', `${DASH}/export`);
+    const res = await region1.api.call('get', `${DASH}/export`);
     expect(res.status).toBe(403);
     expect(res.body.code).toBe('action_forbidden');
   });
@@ -506,11 +506,11 @@ describe('the database', () => {
       await appDb.query("SELECT set_config('app.region_ids', '*', false)");
       await expect(appDb.query('SELECT dash_overview(NULL, NULL, NULL, NULL, NULL, true)')).rejects.toThrow(/sign in first/);
       // a forged user setting is not a session either (migration 0069): only a signed context is
-      await appDb.query('SELECT set_config($1, $2, false)', ['app.user_id', tripoli.user.id]);
+      await appDb.query('SELECT set_config($1, $2, false)', ['app.user_id', region1.user.id]);
       await expect(appDb.query('SELECT dash_overview(NULL, NULL, NULL, NULL, NULL, true)')).rejects.toThrow(/sign in first/);
       // a forged region setting does not widen a user's regions: the scope is derived from the user's own grants
       await appDb.query('BEGIN');
-      await beginAs(appDb, tripoli.user.id);
+      await beginAs(appDb, region1.user.id);
       const r = await appDb.query(`SELECT dash_overview(NULL, NULL, NULL, NULL, NULL, true) -> 'headline' ->> 'sites_total' AS n`);
       await appDb.query('ROLLBACK');
       expect(r.rows[0].n).toBe('5');
@@ -522,11 +522,11 @@ describe('the database', () => {
 
 /**
  * The site map (OV-12, SC-10; contract 0.14.5): one row per visible site with the current stream and milestone of its own workflow version, On-Air reached,
- * late tasks and the baseline signal. Coordinates are set here (synthetic points): T1 in Tripoli, B1 in Benghazi, T2 outside Libya, the others empty.
+ * late tasks and the baseline signal. Coordinates are set here (synthetic points): T1 in Region 1, B1 in Region 5, T2 outside Libya, the others empty.
  */
 describe('site map (OV-12, 0.14.5)', () => {
   const MAP = '/dashboard/site-map';
-  let tripoliSites: Actor;
+  let region1Sites: Actor;
   let crossed: Actor;
   beforeAll(async () => {
     await db.query('SET session_replication_role = replica');
@@ -535,8 +535,8 @@ describe('site map (OV-12, 0.14.5)', () => {
     await db.query(`UPDATE sites SET latitude = 32.116, longitude = 20.067 WHERE id = $1`, [fx.site.B1!.id]);
     await db.query(`UPDATE sites SET latitude = 40.1, longitude = 13.2 WHERE id = $1`, [fx.site.T2!.id]);
     await db.query('SET session_replication_role = origin');
-    tripoliSites = await actor(app, db, { regions: [1], grants: [['dashboard', 'view'], ['sites', 'view']] });
-    // dashboard in every region, sites in Benghazi only: the map is the intersection (B3)
+    region1Sites = await actor(app, db, { regions: [1], grants: [['dashboard', 'view'], ['sites', 'view']] });
+    // dashboard in every region, sites in Region 5 only: the map is the intersection (B3)
     const u = await makeUser(db, { status: 'active' });
     await addAssignment(db, u.id, { regions: null, grants: [['dashboard', 'view']] });
     await addAssignment(db, u.id, { regions: [5], grants: [['sites', 'view']] });
@@ -578,8 +578,8 @@ describe('site map (OV-12, 0.14.5)', () => {
       'longitude', 'milestone_code', 'name', 'name_ar', 'on_air_reached', 'overall_status', 'region_id', 'site_code', 'stream_code', 'sub_region', 'task_progress_pct', 'tower_owner']);
   });
 
-  it('a user limited to Tripoli sees only the Tripoli sites and counts', async () => {
-    const m = await map(tripoliSites);
+  it('a user limited to Region 1 sees only the Region 1 sites and counts', async () => {
+    const m = await map(region1Sites);
     expect(m.scope_regions).toEqual([1]);
     expect(m.items.every((x: J) => x.region_id === 1)).toBe(true);
     expect(m.items).toHaveLength(6);
@@ -590,7 +590,7 @@ describe('site map (OV-12, 0.14.5)', () => {
     const m = await map(crossed);
     expect(m.scope_regions).toEqual([5]);
     expect(m.items.map((x: J) => x.site_code).sort()).toEqual(['DASH-B1', 'DASH-B2', 'DASH-B3']);
-    const noSites = await tripoli.api.call('get', MAP);
+    const noSites = await region1.api.call('get', MAP);
     expect(noSites.status).toBe(403);
     expect(noSites.body.code).toBe('module_forbidden');
     const noDash = await nobody.api.call('get', MAP);
@@ -598,13 +598,13 @@ describe('site map (OV-12, 0.14.5)', () => {
   });
 
   it('GET /sites?coordinates=missing lists the sites the map cannot draw, and the site card has the tower fields', async () => {
-    const res = await tripoliSites.api.call('get', '/sites?coordinates=missing');
+    const res = await region1Sites.api.call('get', '/sites?coordinates=missing');
     expect(res.status).toBe(200);
     expect(res.body.items.map((x: J) => x.site_code).sort()).toEqual(['DASH-T2', 'DASH-T3', 'DASH-T4', 'DASH-T6']);
-    const valid = await tripoliSites.api.call('get', '/sites?coordinates=valid');
+    const valid = await region1Sites.api.call('get', '/sites?coordinates=valid');
     expect(valid.body.items.map((x: J) => x.site_code)).toEqual(['DASH-T1']);
-    expect((await tripoliSites.api.call('get', '/sites?coordinates=nowhere')).status).toBe(422);
-    const d = await tripoliSites.api.call('get', `/sites/${fx.site.T1!.id}`);
+    expect((await region1Sites.api.call('get', '/sites?coordinates=nowhere')).status).toBe(422);
+    const d = await region1Sites.api.call('get', `/sites/${fx.site.T1!.id}`);
     expect(d.body).toMatchObject({ tower_owner: 'Synthetic TowerCo', tower_type: 'Monopole', tower_height_m: 30, latitude: 32.887 });
   });
 });
@@ -616,7 +616,7 @@ describe('Dashboard phase filter and group_by=phase', () => {
     await db.query(`UPDATE sites SET project_phase = 'Phase 2' WHERE site_code IN ('DASH-B1', 'DASH-B2', 'DASH-B3')`);
     const d = await get(admin, '?project_phase=Phase 1');
     expect(d.headline.sites_total).toBe(5);
-    // Phase 1 is exactly the active Tripoli sites, so its figure equals the region-1 one: (12 + 17.5 + 0 + 3.0545 + 5.2 + 2) / 87
+    // Phase 1 is exactly the active Region 1 sites, so its figure equals the region-1 one: (12 + 17.5 + 0 + 3.0545 + 5.2 + 2) / 87
     expect(d.headline.project_status.progress_pct).toBeCloseTo(45.695, 2);
     expect(d.filters.phases).toEqual(['Phase 1', 'Phase 2']);
     const byPhase = (await admin.api.call('get', '/project-status?group_by=phase')).body as J;

@@ -513,11 +513,11 @@ describe('X7 weekly status updates', () => {
     const dlg = await screen.findByTestId('status-dialog');
     expect(within(dlg).getByTestId('status-dialog-submit')).toBeDisabled();
     await u.selectOptions(within(dlg).getByTestId('status-region'), '3');
-    await u.type(within(dlg).getByTestId('status-summary'), 'Zawia is fine.');
+    await u.type(within(dlg).getByTestId('status-summary'), 'Region 4 is fine.');
     await u.click(within(dlg).getByTestId('status-health-at_risk'));
     await u.click(within(dlg).getByTestId('status-dialog-submit'));
     await waitFor(() => expect(screen.queryByTestId('status-dialog')).toBeNull());
-    const mine = (await screen.findAllByText('Zawia is fine.'))[0]!.closest('li')!;
+    const mine = (await screen.findAllByText('Region 4 is fine.'))[0]!.closest('li')!;
     expect(mine).toHaveAttribute('data-health', 'at_risk');
     const id = mine.getAttribute('data-testid')!.replace('status-update-', '');
     await u.click(screen.getByTestId(`status-edit-${id}`));

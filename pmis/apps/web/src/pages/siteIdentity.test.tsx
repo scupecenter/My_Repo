@@ -87,7 +87,7 @@ describe('Q473: Propose a change on the site page', () => {
     expect(region.value).toBe('3');
     await u.selectOptions(region, '5');
     expect(await within(form).findByTestId('site-identity-move')).toHaveTextContent('moves from');
-    await u.type(within(form).getByTestId('site-identity-reason'), 'the Master lists it in Benghazi');
+    await u.type(within(form).getByTestId('site-identity-reason'), 'the Master lists it in Region 5');
     await u.click(within(form).getByTestId('site-identity-send'));
     expect(await screen.findByTestId('site-identity-error-cluster_code')).toHaveTextContent('belongs to another region');
     expect(siteProposals).toHaveLength(0);

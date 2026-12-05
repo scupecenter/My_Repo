@@ -70,7 +70,7 @@ describe("goals (contract 0.15.160)", () => {
     expect((await admin.api.call("put", "/settings/goals", body([{ ...goal(), extra: 1 }]), { "If-Match": etag })).status).toBe(422);
 
     // a valid save: version up, audit row with the reason
-    const ok = await admin.api.call("put", "/settings/goals", body([goal(), goal({ id: "tripoli-quarter", name_en: "Tripoli quarter", region_id: 1, period: "quarter", target: 4, active: false })]), { "If-Match": etag });
+    const ok = await admin.api.call("put", "/settings/goals", body([goal(), goal({ id: "region1-quarter", name_en: "Region 1 quarter", region_id: 1, period: "quarter", target: 4, active: false })]), { "If-Match": etag });
     expect(ok.status).toBe(200);
     expect(ok.body.version).toBe(1);
     expect(ok.body.goals).toHaveLength(2);
