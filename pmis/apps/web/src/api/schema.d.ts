@@ -11086,6 +11086,146 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/time/week": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My timesheet week (0.15.1452, ENG-12)
+         * @description 0.15.1452. The signed-in person's entries for the week that starts on `start` (YYYY-MM-DD), the tasks they can log on, and the week state (`open`, `submitted`, `approved`, `returned`). 404 while Settings > Screens > Time tracking is off.
+         */
+        get: operations["getTimeWeek"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/time/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the minutes of one task and day (0.15.1452, ENG-12)
+         * @description 0.15.1452. `minutes` 0 removes the entry. 422 over the daily maximum or without a required note; 409 `week_locked` once the week is submitted or approved.
+         */
+        put: operations["putTimeEntry"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/time/week/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit the week (0.15.1452, ENG-12)
+         * @description 0.15.1452. Locks the week for the person; 422 `empty_week` with no entries. Writes an audit row.
+         */
+        post: operations["submitTimeWeek"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/time/week/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve or return a submitted week (0.15.1452, ENG-12)
+         * @description 0.15.1452. Needs approvals.approve in every region the entries touch. A return needs a note. Not for your own week. Writes an audit row.
+         */
+        post: operations["decideTimeWeek"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/time/timer/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start the timer on a task (0.15.1452, ENG-12)
+         * @description 0.15.1452. Needs the setting `allow_timer`. One running timer per person; 409 `timer_running`. A manual row for the same task and day keeps its minutes; the elapsed time is added at stop. Writes an audit row.
+         */
+        post: operations["startTimeTimer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/time/timer/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop the running timer (0.15.1452, ENG-12)
+         * @description 0.15.1452. The elapsed whole minutes (at least 1, capped at what is left of the daily maximum) are added to the entry. 404 `timer_not_running` with no running timer.
+         */
+        post: operations["stopTimeTimer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/time/team": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Submitted weeks of other people you may see (0.15.1452, ENG-12)
+         * @description 0.15.1452. Rows follow row level security (the grant `time.view` in the region of the entries empty without it).
+         */
+        get: operations["getTimeTeam"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/start-checklist": {
         parameters: {
             query?: never;
@@ -23036,7 +23176,7 @@ export interface components {
             /** @enum {string} */
             size: "sm" | "md" | "lg";
             /** @enum {string} */
-            align: "start" | "center";
+            align: "start" | "center" | "end";
             /** @enum {string} */
             density: "compact" | "normal" | "comfortable";
             wrap: boolean;
@@ -23384,6 +23524,7 @@ export interface components {
             inline: boolean;
             composers: boolean;
             navigation: boolean;
+            pages: boolean;
         };
         /** @description 0.15.185. The sections of the interface features setting; every section is complete. */
         UiFeatures: {
@@ -28510,6 +28651,8 @@ export interface components {
             new_version_inherit: boolean;
             /** @description Q232: tolerance of the EXIF date of a fix photo (default 24). */
             exif_tolerance_hours: number;
+            /** @description MB-03: a snag photo taken farther than this from the registered site point is flagged outside the geofence (default 300 m). Accepted either way. */
+            geofence_radius_m?: number;
             /** @description The time zone the EXIF wall clock is read in. */
             readonly exif_time_zone?: string;
             /** @description Q195: what the virus scan covers (set on the server: MALWARE_SCAN, SCAN_FAILURE). */
@@ -28550,7 +28693,10 @@ export interface components {
             unknown_capture_date?: boolean;
             in_app_camera?: boolean;
             distance_m?: number | null;
+            /** @description MB-03: inside the geofence, outside (flag for the reviewer), or null when the photo or the site has no point. */
             geofence_ok?: boolean | null;
+            /** @description The radius in force when the photo was uploaded. */
+            geofence_radius_m?: number;
             uploaded_by?: components["schemas"]["UserRef"];
             /** Format: date-time */
             uploaded_at?: string;
@@ -29715,7 +29861,7 @@ export interface components {
                 /** @enum {string} */
                 size?: "sm" | "md" | "lg";
                 /** @enum {string} */
-                align?: "start" | "center";
+                align?: "start" | "center" | "end";
                 wrap?: boolean;
                 zebra?: boolean;
                 groupbar?: boolean;
@@ -51304,6 +51450,229 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getTimeWeek: {
+        parameters: {
+            query: {
+                start: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The week. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    putTimeEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    task_id: string;
+                    /** Format: date */
+                    day: string;
+                    minutes: number;
+                    note?: string;
+                    billable?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The entry. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /** @description The request is not valid (problem+json with `errors`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    submitTimeWeek: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    week_start: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The week. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+            /** @description The request is not valid (problem+json with `errors`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    decideTimeWeek: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    person_id: string;
+                    /** Format: date */
+                    week_start: string;
+                    approve: boolean;
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Decided. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    startTimeTimer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    task_id: string;
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The entry id. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    stopTimeTimer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stopped. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getTimeTeam: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The weeks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     getStartChecklist: {
