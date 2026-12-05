@@ -17,12 +17,16 @@ describe('Dashboard ops: power and fiber readiness card (0.15.201, item 4)', () 
     dashPage();
     // the first render of the whole Dashboard is slow under CI load (1000 ms default is not enough)
     const card = await screen.findByTestId('dash-ops-readiness', {}, { timeout: 8000 });
-    expect(card).toHaveTextContent('Power and fiber readiness');
+    expect(card).toHaveTextContent('Power readiness');
+    expect(card).not.toHaveTextContent('HLC Fiber');
     expect(screen.getByTestId('dash-gecol-in-scope')).toHaveTextContent('18');
     expect(screen.getByTestId('dash-gecol-done')).toHaveTextContent('9');
     expect(screen.getByTestId('dash-gecol-no-record')).toHaveTextContent('2');
     expect(screen.getByTestId('dash-gecol-headline')).toHaveTextContent('3');
     expect(screen.getByTestId('dash-gecol-aging-bucket-over_30')).toHaveTextContent('2');
+    const fiber = await screen.findByTestId('dash-ops-fiber');
+    expect(fiber).toHaveTextContent('HLC Fiber');
+    expect(screen.getByTestId('dash-fiber-pct')).toHaveTextContent('57%'); // 12 of 21
     expect(screen.getByTestId('dash-hlc-in-scope')).toHaveTextContent('21');
     expect(screen.getByTestId('dash-hlc-done')).toHaveTextContent('12');
     expect(screen.getByTestId('dash-hlc-headline')).toHaveTextContent('2');
@@ -36,5 +40,6 @@ describe('Dashboard ops: power and fiber readiness card (0.15.201, item 4)', () 
     expect(screen.getByTestId('dsettings-row-cw-ops_gecol_hlc')).toBeInTheDocument();
     expect(screen.getByTestId('dsettings-row-te-ops_gecol_hlc')).toBeInTheDocument();
     expect(screen.getByTestId('dsettings-shown-pmo-ops_gecol_hlc')).toBeChecked();
+    expect(screen.getByTestId('dsettings-row-pmo-ops_hlc_fiber')).toBeInTheDocument();
   }, 30_000);
 });
