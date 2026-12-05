@@ -57,7 +57,7 @@ export function LogFilters({ kind, f, set }: { kind: 'audit' | 'field'; f: LogFi
           <L k="logs.f_who"><PeoplePicker id="f-who" single value={f.actor ? [f.actor] : []} onChange={(v) => up({ actor: v[0] ?? null })} /></L>
           <L k="logs.f_site"><SitePicker value={f.site} onChange={(s) => up({ site: s ? { id: s.id, code: s.code } : null })} /></L>
           <L k="logs.f_region"><Combobox testid="f-region" label={t('common.all')} placeholder={t('common.all')} emptyText={t('picker.none')} value={f.region}
-  options={[{ id: '', label: t('common.all') }, ...regions.map((r) => ({ id: r.id, label: regionName(r) }))]} onChange={(id) => up({ region: id })} /></L>
+  options={[{ id: '', label: t('common.all') }, ...regions.map((r) => ({ id: String(r.id), label: regionName(r) }))]} onChange={(id) => up({ region: id })} /></L>
           <L k="logs.f_entity"><Combobox testid="f-entity" label={t('common.all')} placeholder={t('common.all')} emptyText={t('picker.none')} value={f.entity_type}
   options={[{ id: '', label: t('common.all') }, ...ENTITY_TYPES.map((x) => ({ id: x, label: x }))]} onChange={(id) => up({ entity_type: id })} /></L>
           <L k="logs.f_entity_id"><input className="input mono" dir="ltr" data-testid="f-entity-id" value={f.entity_id} onChange={(e) => up({ entity_id: e.target.value })} /></L>

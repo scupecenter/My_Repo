@@ -86,7 +86,7 @@ function UpdateDialog({ edit, onClose }: { edit: StatusUpdate | null; onClose: (
           </fieldset>
           <label className="block text-sm font-semibold">{t(scope === 'region' ? 'weekly.region' : 'weekly.region_optional')}
             <Combobox testid="status-region" label={scope === 'region' ? t('weekly.choose') : t('sites.all_regions')} placeholder={scope === 'region' ? t('weekly.choose') : t('sites.all_regions')} emptyText={t('picker.none')} value={region}
-                options={[{ id: '', label: scope === 'region' ? t('weekly.choose') : t('sites.all_regions') }, ...(regions.data ?? []).map((r) => ({ id: r.id, label: (i18n.language === 'ar' && r.name_ar) || r.name_en }))]} onChange={(id) => setRegion(id)} />
+                options={[{ id: '', label: scope === 'region' ? t('weekly.choose') : t('sites.all_regions') }, ...(regions.data ?? []).map((r) => ({ id: String(r.id), label: (i18n.language === 'ar' && r.name_ar) || r.name_en }))]} onChange={(id) => setRegion(id)} />
           </label>
           {scope === 'team' && (
             <label className="block text-sm font-semibold">{t('weekly.team')}
@@ -133,7 +133,7 @@ export function StatusUpdates() {
             <option value="">{t('weekly.all_scopes')}</option><option value="region">{t('weekly.scope_region')}</option><option value="team">{t('weekly.scope_team')}</option>
           </select>
           <Combobox testid="status-filter-region" label={t('sites.all_regions')} placeholder={t('sites.all_regions')} emptyText={t('picker.none')} value={f.region_id}
-              options={[{ id: '', label: t('sites.all_regions') }, ...(regions.data ?? []).map((r) => ({ id: r.id, label: (i18n.language === 'ar' && r.name_ar) || r.name_en }))]} onChange={(id) => setF({ ...f, region_id: id })} />
+              options={[{ id: '', label: t('sites.all_regions') }, ...(regions.data ?? []).map((r) => ({ id: String(r.id), label: (i18n.language === 'ar' && r.name_ar) || r.name_en }))]} onChange={(id) => setF({ ...f, region_id: id })} />
         </>}
         primary={lead ? <button className="btn btn-primary" data-testid="status-new" onClick={() => setDialog({ edit: null })}><Plus size={16} aria-hidden />{t('weekly.new')}</button> : undefined}
       />
