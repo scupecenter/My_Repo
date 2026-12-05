@@ -24,11 +24,11 @@ import { TPL_SHEET } from '../templates/templates.service';
 import type { UploadedFile } from '../templates/upload.interceptor';
 import { guardXlsx, normalizeSpreadsheetPrefixes } from '../templates/xlsx-guard';
 import { OoxmlError, OoxmlWorkbook, SheetCell, masterHeaders } from './ooxml-reader';
-import { RegisterSheets, RegisterTemplate, loadRegisterMaps, readRegisterSheets, registerSheetNames } from './register-sheets';
+import { RegisterSheets, RegisterTemplate, loadRegisterMaps, withHeaderAliases, readRegisterSheets, registerSheetNames } from './register-sheets';
 import { limit } from '../ops/ops-limits';
 
 /**
- * Q1 and Q211: the admin-only legacy import of the real Site Master (no `_tpl`) and the comparison report of the parallel run.
+ * Q1 and Q211: the admin-only legacy import of the real Site Master (no `_tpl`) and the comparison report.
  * The file passes the same package guard as a template (macros, embedded objects, external links, size, zip bomb). The database identifies it,
  * checks its structure and writes the differences (mi_stage_run); nothing else changes until an admin applies the run (mi_apply_run, reason and
  * step-up), which enters the typed task columns through the TPL-MASTER staging and the normal batch flow. Every use goes to the System Log and the audit.
@@ -459,7 +459,9 @@ export class MasterImportService {
     if (!guard.ok) throw new ProblemException(422, 'template_rejected', { detail: guard.detail ?? 'The file is not accepted.', extra: { reason: guard.reason ?? 'not_xlsx' } });
     const repacked = normalizeSpreadsheetPrefixes(buf);
     const source = repacked && guardXlsx(fileName, repacked).ok ? repacked : buf;
-    const maps = loadRegisterMaps();
+    const aliasRows = await this.db.tx.$queryRaw<{ register: string; template_header: string; label: string }[]>(Prisma.sql`
+      SELECT register, template_header, label FROM register_header_aliases WHERE is_active ORDER BY register, label`);
+    const maps = withHeaderAliases(loadRegisterMaps(), aliasRows);
     const tpl = await this.db.tx.$queryRaw<RegisterTemplate[]>(Prisma.sql`
       SELECT d.template_id, d.register_key, v.version, v.columns FROM template_definitions d JOIN template_versions v ON v.template_def_id = d.id AND v.is_current
       WHERE d.kind = 'register' AND d.is_active AND d.template_id = ANY(${maps.map((m) => m.template_id)}::text[])`);

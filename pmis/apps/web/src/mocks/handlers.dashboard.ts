@@ -3,10 +3,11 @@ import { API_BASE } from '@/api/client';
 import type { DelayParty, DelayPeriod, ManualItem, ManualPlanPoint, PipelineVariant } from '@/api/dashboard';
 import { tripoliToday } from '@/lib/today';
 import { guard, problem } from './handlers';
-import { customWidgetItems } from './handlers.settings';
+import { flowConfig, customWidgetItems } from './handlers.settings';
 import { buildDashboard, CENTRAL_ITEMS } from './dashboardData';
 import { db, viewer, type Db } from './db';
 import { MAP_MILESTONES, mapItem, SITE_COUNT, STREAMS as SITE_STREAMS } from './sites';
+import { valuationOn } from './handlers.warehouse';
 
 const B = API_BASE;
 
@@ -173,7 +174,7 @@ export const dashboardHandlers = [
     const q = new URL(request.url).searchParams;
     return bad(q) ?? HttpResponse.json(buildDashboard(q, null, (code, on) => manualInForce(code, on), { variant: S().variant, plan: (code, on) => { const pl = planOf(code); return pl ? planPct(pl.points, on) : undefined; } }));
   }),
-  // 0.14.5 (OV-12): the site map, built from the synthetic mock sites with synthetic coordinates spread over Libya. The mock accounts see every region.
+  // 0.14.5 (OV-12): the site map, built from the synthetic mock sites with synthetic coordinates spread over the mapped country. The mock accounts see every region.
   // 0.15.16 (F13): the risk matrix, data quality, swap and relocation and decisions (synthetic figures)
   http.get(`${B}/dashboard/extras`, () => {
     const g = guard(); if (g) return g;
@@ -263,7 +264,10 @@ export const dashboardHandlers = [
     });
     const groups = [mk('Antennas', 6, false, 120, 80, 6, 340, 20), mk('Cables', 12, true, 4000, 2500, 120, 9200, 300), mk('Power', 9, false, 60, 45, 3, 150, 10)];
     const sum = (f: 'received' | 'issued' | 'returned' | 'on_hand' | 'reserved' | 'available') => groups.reduce((n, x) => n + x[f], 0);
-    return HttpResponse.json({ from, to, totals: { received: sum('received'), issued: sum('issued'), returned: sum('returned'), on_hand: sum('on_hand'), reserved: sum('reserved'), available: sum('available') }, groups });
+    // 1497 + 0.15.2783: with the warehouse valuation on, the stock value per currency (never mixed); the demo is in the base currency.
+    const val = valuationOn();
+    const gval = val ? groups.map((x) => ({ ...x, stock_value_by_currency: [{ currency: 'LYD', total_value: x.on_hand * 2 }] })) : groups;
+    return HttpResponse.json({ from, to, totals: { received: sum('received'), issued: sum('issued'), returned: sum('returned'), on_hand: sum('on_hand'), reserved: sum('reserved'), available: sum('available'), ...(val ? { stock_value_by_currency: [{ currency: 'LYD', total_value: sum('on_hand') * 2 }] } : {}) }, groups: gval });
   }),
   // 0.15.96: the follow-up sections (procurement and materials), synthetic figures
   // 0.15.594: a custom metric widget, a fixed demo value; the real value is read from the register by the API
@@ -453,6 +457,14 @@ export const dashboardHandlers = [
       counts: { total: items.length, cancelled: items.length - live.length, with_coordinates: live.filter((x) => x.has_coordinates).length, without_coordinates: live.filter((x) => !x.has_coordinates).length },
       streams: SITE_STREAMS, milestones: MAP_MILESTONES, items,
     });
+  }),
+  // DB-M: no invented dated history in the demo. Integration tests supply explicit date fixtures.
+  http.get(`${B}/dashboard/flow`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    const q = new URL(request.url).searchParams;
+    const invalid = bad(q); if (invalid) return invalid;
+    return HttpResponse.json({ enabled: flowConfig().enabled, config: flowConfig(), ref_date: q.get('ref_date') || tripoliToday(), source: 'dated_facts', week_start: 'monday', throughput: [], cycle: [], lead: { n: 0, excluded: 0, mean_wd: null, median_wd: null } });
   }),
   // Q116: the pipeline style; in the mock the System Admin is the `pm` account
   http.put(`${B}/dashboard/pipeline-variant`, async ({ request }) => {

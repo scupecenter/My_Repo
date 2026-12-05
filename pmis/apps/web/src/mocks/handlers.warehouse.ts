@@ -11,11 +11,18 @@ const B = API_BASE;
 const W = () => db().wh;
 const tag = (v: number) => ({ headers: { ETag: `"${v}"` } });
 const SEQ_EDITS = new Map<string, Record<string, unknown>>();
+const ITEM_SUP = new Map<string, Map<string, boolean>>();
 const LIMITS = new Map<string, { level: number; qty: number | null; n: number }>();
 // 0.15.851 (N-101): the gate log and the demand of the plan (in memory, reset with the module).
 const GATE_LOG: { id: string; movement_id: string; direction: 'in' | 'out'; site_id: string; region_id: number; vehicle: string | null; driver: string | null; note: string | null; passed_at: string; record_type: string; doc_no: string | null; site_code: string | null }[] = [];
 const RMA_SUPPLIERS = [{ id: '00000000-0000-4000-8000-0000000000a1', name: 'Acme Telecom Supply' }, { id: '00000000-0000-4000-8000-0000000000a2', name: 'Delta Cables' }];
 const RMAS: { id: string; rma_no: string; item_id: string; item_code: string; item_name: string; qty: number; supplier: string; supplier_party_id: string | null; status: string; reason: string; movement_id: string | null; sent_on: string; resolved_on: null; resolution_note: null; version: number; created_at: string }[] = [];
+
+/** 1497: the valuation setting of the mock (off by default). */
+const VAL = { enabled: false, v: 1 };
+/** Whether the mock warehouse valuation is on (the dashboard stock card reads it too). */
+export const valuationOn = () => VAL.enabled;
+const PAC = { src: 'as_built' as 'as_built' | 'net', n: 0 };
 const VENDORS = new Map<number, { v: string | null; n: number }>();
 const admin = () => viewer()?.key === 'pm';
 const has = (q: string, ...s: (string | null | undefined)[]) => !q || s.join(' ').toLowerCase().includes(q.toLowerCase());
@@ -160,10 +167,63 @@ export const warehouseHandlers = [
     it.is_active = false; it.version += 1;
     return HttpResponse.json({ id: it.id, deleted: true, hidden: true });
   }),
+  // 1497: the valuation switch (off by default), the serial lookup and a receipt with unit costs.
+  http.get(`${B}/warehouse/valuation`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ enabled: VAL.enabled, updated_at: null, updated_by: null, version: VAL.v, can_edit: admin() }, tag(VAL.v));
+  }),
+  http.put(`${B}/warehouse/valuation`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!admin()) return problem(403, 'action_forbidden', 'Only a System Admin changes the warehouse valuation.');
+    const b = (await request.json()) as Body & { enabled?: boolean };
+    const e = bad(b); if (e) return e;
+    const st = stale(request, VAL.v); if (st) return st;
+    if (typeof b.enabled !== 'boolean') return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/enabled', code: 'required' }] });
+    VAL.enabled = b.enabled; VAL.v += 1;
+    return HttpResponse.json({ enabled: VAL.enabled, updated_at: null, updated_by: null, version: VAL.v, can_edit: true }, tag(VAL.v));
+  }),
+  http.get(`${B}/warehouse/serials/:serial`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const sn = String(params.serial);
+    if (sn.toUpperCase() !== 'SN-DEMO-1') return problem(404, 'not_found', 'No such serial number, or it is not visible to you.');
+    return HttpResponse.json({ serial_no: 'SN-DEMO-1', state: 'issued', status: 'Dispatched', item: { id: W().stock[0]?.item_id ?? uid('item'), code: W().stock[0]?.item_code ?? 'ANT-900', name: W().stock[0]?.item_name ?? 'Item' }, site_code: siteMeta(1).code ?? null, pl_invoice_no: null, dn_no: 'DN-1', rn_no: null, return_condition: null, dispatch_date: null,
+      history: [{ movement_id: uid('mv-a'), record_type: 'pl', kind: 'receipt', status: 'posted', doc_no: 'PL-1', site_code: null, condition: null, at: '2026-11-01T08:00:00Z' }, { movement_id: uid('mv-b'), record_type: 'te_dn', kind: 'issue', status: 'posted', doc_no: 'DN-1', site_code: null, condition: null, at: '2026-11-05T08:00:00Z' }],
+      equipment: { record_id: uid('te-1'), equipment_no: 'TE-0001', site_id: null, site_code: null, next_due_date: '2027-01-15', custodian: { id: uid('user-pm'), display_name: 'Demo User 01', employee_id: null } } });
+  }),
+  http.post(`${B}/warehouse/movements`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!admin()) return problem(403, 'forbidden', 'Not allowed');
+    const b = (await request.json()) as { record_type?: string; doc_no?: string; lines?: { item_id: string; qty: number; unit_cost?: number | null; serials?: string[] }[] };
+    if (!['pl', 'open'].includes(b.record_type ?? '')) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/record_type', code: 'not_in_list' }] });
+    const lines = b.lines ?? [];
+    if (!lines.length) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/lines', code: 'required' }] });
+    for (const [i, l] of lines.entries()) {
+      if (l.unit_cost !== undefined && l.unit_cost !== null && !VAL.enabled) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: `/lines/${i}/unit_cost`, code: 'valuation_off' }] });
+      if (l.unit_cost !== undefined && l.unit_cost !== null && l.unit_cost < 0) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: `/lines/${i}/unit_cost`, code: 'out_of_range' }] });
+    }
+    const n = W().movements.length + 1;
+    const mvt = { id: uid(`wh-rc-${n}`), doc_no: b.doc_no ?? `${(b.record_type ?? 'pl').toUpperCase()}-WH-2026-${String(n).padStart(4, '0')}`, record_type: b.record_type, kind: 'receipt', status: 'pending', site_id: null, site_code: null, register_record_id: uid(`wh-rc-rec-${n}`), reserved: false, version: 1,
+      lines: lines.map((l) => ({ item_id: l.item_id, item_code: W().stock.find((x) => x.item_id === l.item_id)?.item_code ?? '', qty: l.qty, unit_cost: l.unit_cost ?? null })), created_by: { id: uid('user-pm'), display_name: 'Demo User 01' }, created_at: new Date().toISOString(), posted_at: null,
+    } as never as (typeof W extends () => infer R ? R : never)['movements'][number];
+    W().movements.push(mvt);
+    return HttpResponse.json(mvt, { status: 201, ...tag(1) });
+  }),
   http.get(`${B}/warehouse/stock`, ({ request }) => {
     const g = guard(); if (g) return g;
     const q = new URL(request.url).searchParams.get('q') ?? '';
-    return page(W().stock.filter((s) => has(q, s.item_code, s.item_name)));
+    const site = new URL(request.url).searchParams.get('site_id');
+    const rows = W().stock.filter((s) => has(q, s.item_code, s.item_name));
+    if (!VAL.enabled || site) return page(rows);
+    // 1497 + 0.15.2783: the demo valuation — ANT-900 costed in USD, CBL-FEED in the base currency; RRU-3 has no costed receipt. Currencies are never mixed.
+    const COSTS: Record<string, { avg: number; cur: string }> = { 'ANT-900': { avg: 250, cur: 'USD' }, 'CBL-FEED': { avg: 1.5, cur: 'LYD' } };
+    const items = rows.map((s) => {
+      const c = COSTS[s.item_code ?? ''];
+      return { ...s, avg_unit_cost: c?.avg ?? null, stock_value: c ? s.on_hand * c.avg : null, value_currency: c?.cur ?? 'LYD' };
+    });
+    const byCur = new Map<string, number>();
+    for (const s of items) if (s.stock_value != null) byCur.set(s.value_currency, (byCur.get(s.value_currency) ?? 0) + s.stock_value);
+    const by_currency = [...byCur.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([currency, total_value]) => ({ currency, total_value }));
+    return HttpResponse.json({ items, valuation: { enabled: true, by_currency: by_currency.length ? by_currency : null }, page: { limit: 50, next_cursor: null, total: items.length } });
   }),
   // Contract 0.12.1 (P7): the TE dispatch (D6) and the owner data still missing (Q107).
   http.get(`${B}/warehouse/materials-flow`, () => HttpResponse.json({
@@ -190,6 +250,20 @@ export const warehouseHandlers = [
     const g = guard(); if (g) return g;
     return HttpResponse.json(W().gaps);
   }),
+  // RG-ASB (migration 2912): where the CW PAC form takes its quantities.
+  http.get(`${B}/warehouse/pac-settings`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ qty_source: PAC.src, version: PAC.n });
+  }),
+  http.put(`${B}/warehouse/pac-settings`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!admin()) return problem(403, 'forbidden', 'Not allowed');
+    const b = (await request.json()) as { qty_source?: string; reason?: string };
+    if (!b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required' }] });
+    if (b.qty_source !== 'as_built' && b.qty_source !== 'net') return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/qty_source', code: 'invalid' }] });
+    PAC.src = b.qty_source; PAC.n += 1;
+    return HttpResponse.json({ qty_source: PAC.src, version: PAC.n });
+  }),
   http.get(`${B}/warehouse/region-vendors`, () => {
     const g = guard(); if (g) return g;
     return HttpResponse.json({ items: [1, 2, 3, 4, 5, 6, 7].map((r) => ({ region_id: r, region_name: `Region ${r}`, wl_vendor: VENDORS.get(r)?.v ?? null, version: VENDORS.get(r)?.n ?? 0 })) });
@@ -205,6 +279,23 @@ export const warehouseHandlers = [
     const gaps = W().gaps.regions_without_wl_vendor.filter((r: number) => r !== id);
     W().gaps.regions_without_wl_vendor = b.wl_vendor ? gaps : [...gaps, id].sort();
     return HttpResponse.json({ region_id: id, wl_vendor: b.wl_vendor ?? null, version: (cur?.n ?? 0) + 1 });
+  }),
+  // Contract 0.15.1541: suppliers of an item.
+  http.get(`${B}/warehouse/items/:id/suppliers`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const rows = [...(ITEM_SUP.get(String(params.id)) ?? new Map()).entries()].map(([pid, preferred]) => ({ supplier_party_id: pid, supplier: RMA_SUPPLIERS.find((x) => x.id === pid)?.name ?? pid, is_preferred: preferred, is_active: true }));
+    return HttpResponse.json({ items: rows.sort((a, b) => Number(b.is_preferred) - Number(a.is_preferred)) });
+  }),
+  http.put(`${B}/warehouse/items/:id/suppliers/:pid`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!admin()) return problem(403, 'forbidden', 'Not allowed');
+    const b = (await request.json()) as { state?: string; reason?: string };
+    if (!b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required' }] });
+    const id = String(params.id), pid = String(params.pid), m = ITEM_SUP.get(id) ?? new Map<string, boolean>();
+    if (b.state === 'removed') m.delete(pid);
+    else { if (b.state === 'preferred') for (const k of m.keys()) m.set(k, false); m.set(pid, b.state === 'preferred'); }
+    ITEM_SUP.set(id, m);
+    return HttpResponse.json({ item_id: id, supplier_party_id: pid, state: b.state });
   }),
   // Contract 0.15.342: reorder limits and supplier returns.
   http.get(`${B}/warehouse/reorder-limits`, ({ request }) => {
