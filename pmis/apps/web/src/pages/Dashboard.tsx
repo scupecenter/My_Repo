@@ -1,4 +1,8 @@
+import { DashboardFlowPanel } from './dashboardFlow';
+import { useFlowSettings } from '@/api/dashboardFlow';
 import { CardToolsHost } from "@/components/CardTools";
+import { NoAccess } from "@/components/NoAccess";
+import { OnAirBoardCard } from "@/components/OnAirBoardCard";
 import { ChangeChip, PeriodCompareSelect } from "./dashboardPeriod";
 import { changeOf, compareRefDate, parseCompare } from "@/lib/periodCompare";
 import { Sparkline } from "./dashboardSpark";
@@ -10,6 +14,8 @@ import { loadPref, savePref } from "@/lib/localPref";
 import { useDashPrefs } from "@/lib/dashPrefs";
 import { DashViewMenu } from "@/components/DashViewMenu";
 import { useDownloadGate } from '@/lib/downloadGate';
+import { useDashPrintSettings } from "@/api/dashPrint";
+import { filterSummary } from "@/lib/dashPrint";
 import { useDashKeyboardSettings } from "@/api/dashKeyboard";
 import { useDashCardKeys, useDashStill } from "@/lib/dashKeys";
 import { useDashCompareAllSettings } from "@/api/dashCompareAll";
@@ -18,7 +24,7 @@ import { useDashDefaultFilterSettings } from "@/api/dashDefaultFilter";
 import { useDashEmptyStateSettings } from "@/api/dashEmptyState";
 import { useDashNumberFormatSettings } from "@/api/dashNumberFormat";
 import { setDashFormat, na } from "@/lib/dashFormat";
-import { useEffect, useMemo, useState, type ComponentProps, type ReactNode, Fragment } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode, Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { fmtDate } from "@/lib/time";
@@ -72,6 +78,7 @@ import { WarehouseStockCard } from "./dashboardStock";
 import { OpsPhaseCard } from "./dashboardPhase";
 import { pareto, paretoOption, PARETO_MARKER, trendOption } from "./dashboardPareto";
 import { PinnedViewsCard } from "./dashboardPins";
+import { CardPinToggle, PinnedCardsCard } from "./dashboardCardPins";
 import { OpsScurveCard } from "./dashboardScurve";
 import { OpsPermitsCard } from "./dashboardPermits";
 import { OpsReadinessCard } from "./dashboardReadiness";
@@ -104,7 +111,6 @@ import {
 } from "./dashboardTabs";
 import { DateInput } from '@/components/DateInput';
 import { ShareDashboardButton } from "@/components/DashboardShare";
-import { NoAccess } from "./dashboardNoAccess";
 
 type DashMilestone = Dash["pipeline"]["nodes"][number];
 const STATUSES = [
@@ -165,7 +171,7 @@ function CountersPanel({ ex }: { ex: DashboardExtras | undefined }) {
         testid="dash-counters"
         className="print:break-inside-avoid"
       >
-        <p className="text-mute">{t("dash.counters.unavailable")}</p>
+        <NoAccess />
       </Card>
     );
   }
@@ -610,6 +616,19 @@ export function Dashboard() {
     ),
     tabsAllowed,
   );
+  const shownTabs = DASH_TABS.filter((k) => tabsAllowed.includes(k));
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  /* DB-T: the tablist keyboard pattern (WAI tabs): the arrows move between the tabs (in RTL the other way), Home and End jump to the ends;
+     the focused tab is chosen with Enter or Space (the buttons keep their click), so an arrow pass does not refetch the dashboard. */
+  const onTabsKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+    const i = shownTabs.findIndex((_, n) => tabRefs.current[n] === e.target);
+    if (i < 0) return;
+    e.preventDefault();
+    const forward = i18n.dir() === "rtl" ? e.key === "ArrowLeft" : e.key === "ArrowRight";
+    const j = e.key === "Home" ? 0 : e.key === "End" ? shownTabs.length - 1 : forward ? (i + 1) % shownTabs.length : (i - 1 + shownTabs.length) % shownTabs.length;
+    tabRefs.current[j]?.focus();
+  };
   const dashSettings = useDashboardSettings();
   const myLayouts = useMyDashboardLayouts();
   // DB-N: the cards the caller (or the global layout) has listed in the tab's saved order; only those show a no-access line when withheld
@@ -633,10 +652,14 @@ export function Dashboard() {
   const advTree = decodeFilter(sp.get("adv"));
   const refDate = q.ref_date || today;
   const dash = useDashboard(q);
+  const flowSettings = useFlowSettings();
+  const [pipelineTab, setPipelineTab] = useState<"pipeline" | "flow">("pipeline");
   const d = dash.data;
   // N-066: the same view for an earlier reference date, only read while a comparison is chosen
   const prevDash = useDashboard({ ...q, ref_date: cmp ? compareRefDate(refDate, cmp) : "" }, !!cmp && !!d);
   const pd = cmp ? prevDash.data : undefined;
+  // DB-P15: the filter written on printed pages and cards, and the one-card CSV
+  const dashPrint = useDashPrintSettings();
   // DB-P14: J / K between the cards, and a still page (the existing reduced-motion rule, only while this page is open)
   const dashKb = useDashKeyboardSettings();
   useDashCardKeys(dashKb.card_keys);
@@ -650,6 +673,9 @@ export function Dashboard() {
         <ChangeChip testid={testid} mode={cmp} unit={unit} goodUp={goodUp} delta={changeOf(cur, prev)} />
       </>
     ) : null;
+  // DB-P10b: the earlier figure of a row of a table is the row with the same key in the earlier response (no chip when the row or the figure is missing)
+  const prevRegion = (id: string | number) => pd?.regions.items.find((x) => String(x.region_id) === String(id));
+  const prevStream = (code: string) => pd?.streams.items.find((x) => x.code === code);
   const extras = useDashboardExtras(q, !!d);
   const ops = useDashboardOps(q, !!d);
   const issuesTrend = useIssuesTrend(12, !!d && issuesBy === "trend");
@@ -660,6 +686,20 @@ export function Dashboard() {
   const [linkCopied, setLinkCopied] = useState(false);
   const [format, setFormat] = useState<ExportFormat>(() => (loadPref<string>("dash.exportFormat", "xlsx") === "csv" ? "csv" : "xlsx"));
   const [shareOpen, setShareOpen] = useState(false);
+  // the collapsed blocks of this user ("*" = all blocks, "!code" = one block opened again after "collapse all")
+  const ckey = collapsedKey(userId);
+  const [ownCollapsed, setOwnCollapsed] = useState<{ key: string; list: string[] } | null>(null);
+  const collapsed: string[] = ownCollapsed && ownCollapsed.key === ckey ? ownCollapsed.list : loadPref<string[]>(ckey, []);
+  const setCollapsedSaved = (next: string[]) => { setOwnCollapsed({ key: ckey, list: next }); savePref(ckey, next); };
+  const isCollapsed = (code: string) => collapsed.includes(code) || (collapsed.includes("*") && !collapsed.includes(`!${code}`));
+  const toggleBlock = (code: string) => {
+    if (collapsed.includes("*")) setCollapsedSaved(collapsed.includes(`!${code}`) ? collapsed.filter((c) => c !== `!${code}`) : [...collapsed, `!${code}`]);
+    else setCollapsedSaved(collapsed.includes(code) ? collapsed.filter((c) => c !== code) : [...collapsed, code]);
+  };
+  const blockLabel = (code: string) => {
+    const c = dashSettings.data?.catalogue.cards.find((x) => x.code === code);
+    return c ? (ar && c.label_ar) || c.label_en : code;
+  };
   // the Share / Export menu closes on Escape and on a click outside it
   useEffect(() => {
     if (!shareOpen) return;
@@ -1119,9 +1159,27 @@ export function Dashboard() {
     );
   };
 
+  const regionRow = d?.regions.items.find((r) => String(r.region_id) === q.region_id);
+  const regionLabel = regionRow ? (ar && regionRow.region_name_ar ? regionRow.region_name_ar : regionRow.region_name) : "";
+  const printFilter = filterSummary([
+    { label: t("dash.title"), value: t(`dash.tabs.${tab}`) },
+    { label: t("dash.print_as_of"), value: refDate },
+    { label: t("dash.print_region"), value: regionLabel },
+    { label: t("dash.print_cluster"), value: q.cluster_code ?? "" },
+    { label: t("dash.print_scenario"), value: q.scenario ?? "" },
+    { label: t("dash.print_phase"), value: q.project_phase ?? "" },
+    { label: t("dash.print_stream"), value: q.stream ?? "" },
+    { label: t("dash.print_view"), value: q.view ?? "" },
+    { label: t("dash.print_advanced"), value: advTree ? t("dash.print_yes") : "" },
+    { label: t("dash.print_compare"), value: cmp ? t(`dash.compare.${cmp}`) : "" },
+  ]);
+
   return (
     <div className="space-y-4" data-testid="page-dashboard" data-dash-density={dashPrefs.density}>
-      {userId && <CardToolsHost userId={userId} />}
+      {dashPrint.filter_header && (
+        <p className="hidden print:block" data-print-filter="1" data-testid="dash-print-filter">{printFilter}</p>
+      )}
+      {userId && <CardToolsHost userId={userId} filterText={dashPrint.filter_header ? printFilter : undefined} csv={dashPrint.card_csv} />}
       <header>
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-2xl font-bold">{t("dash.title")}</h1>
@@ -1151,8 +1209,10 @@ export function Dashboard() {
         aria-label={t("dash.tabs.label")}
         className="flex flex-wrap gap-2 print:hidden"
         data-testid="dash-tabs"
+        onKeyDown={onTabsKeyDown}
       >
-        {DASH_TABS.filter((k) => tabsAllowed.includes(k)).map((k) => {
+        {/* DB-T: an unavailable tab is aria-disabled, not disabled: a disabled button swallows its own title, so the reason was never shown; now it reads on hover and focus, and the click is guarded instead */}
+        {shownTabs.map((k, i) => {
           const on = tab === k;
           const available =
             k === "pmo" ||
@@ -1161,13 +1221,16 @@ export function Dashboard() {
           return (
             <button
               key={k}
+              type="button"
               role="tab"
+              ref={(el) => { tabRefs.current[i] = el; }}
               aria-selected={on}
-              disabled={!available}
+              aria-disabled={!available || undefined}
+              tabIndex={on ? 0 : -1}
               title={available ? undefined : t("dash.tabs.unavailable")}
-              className={`btn ${on ? "btn-primary" : ""}`}
+              className={`btn ${on ? "btn-primary" : ""} ${available ? "" : "cursor-not-allowed opacity-50"}`}
               data-testid={`dash-tab-${k}`}
-              onClick={() => selectTab(k)}
+              onClick={() => { if (available) selectTab(k); }}
             >
               {t(`dash.tabs.${k}`)}
             </button>
@@ -1506,6 +1569,24 @@ export function Dashboard() {
       ) : (
         <>
           {/* F20 (owner default 2026-11-15): the counters card is on the PMO tab only, until the tab's layout is saved in the settings. */}
+          <div className="flex justify-end gap-2 print:hidden" data-testid="dash-collapse-bar">
+            <button
+              type="button"
+              className="btn px-2 py-1 text-xs"
+              data-testid="dash-collapse-all"
+              onClick={() => setCollapsedSaved(["*"])}
+            >
+              {t("dash.collapse_all")}
+            </button>
+            <button
+              type="button"
+              className="btn px-2 py-1 text-xs"
+              data-testid="dash-expand-all"
+              onClick={() => setCollapsedSaved([])}
+            >
+              {t("dash.expand_all")}
+            </button>
+          </div>
           {orderBlocks(
             effectiveLayout(tab, myLayouts.data, dashSettings.data?.tabs),
             {
@@ -1521,6 +1602,14 @@ export function Dashboard() {
                   <SiteMap
                     testid="dash-site-map"
                     height={520}
+                    // DB-P10b: the change of the number of sites with this status since the earlier date (the headline of the earlier response), beside the legend count
+                    legendChange={(c) => {
+                      const key = ({ on_air: "on_air", hold: "on_hold", idle: "not_started", cancelled: "cancelled" } as Record<string, string>)[c];
+                      if (!key || !d) return null;
+                      const val = (x: typeof d | undefined): number | undefined =>
+                        !x ? undefined : key === "on_air" ? x.headline.on_air?.done : key === "cancelled" ? x.headline.sites_cancelled : (x.headline.by_overall_status as Record<string, number>)[key];
+                      return cmpChip(`dash-map-${c}-change`, val(d), val(pd), "", key === "on_air" ? true : key === "on_hold" ? false : undefined);
+                    }}
                     outer={{
                       region_id: q.region_id,
                       cluster_code: q.cluster_code,
@@ -1550,6 +1639,12 @@ export function Dashboard() {
                 <>
                   {/* 0.15.245 (owner request 2026-11-27, research item 16): the caller's pinned views with counters */}
                   <PinnedViewsCard />
+                </>
+              ),
+              pinned_cards: (
+                <>
+                  {/* pin proposal item 6: the caller's pinned dashboard cards, ordered and unpinned here */}
+                  <PinnedCardsCard />
                 </>
               ),
               ops_scurve: (
@@ -1818,6 +1913,7 @@ export function Dashboard() {
                         </div>
                       </div>
                     </section>
+                    <OnAirBoardCard />
                     {mileKpi("MS4", "rfi")}
                     {d.headline.on_air ? (
                       <Kpi
@@ -1950,6 +2046,12 @@ export function Dashboard() {
                       </span>
                     }
                   >
+                    <div className="mb-3 flex gap-1" role="tablist" aria-label={t("dash.pipeline.title")} onKeyDown={(e) => { if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) { e.preventDefault(); const tabs = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')); const next = e.key === "Home" ? tabs[0] : e.key === "End" ? tabs[tabs.length - 1] : tabs.find((x) => x !== document.activeElement); next?.focus(); next?.click(); } }}>
+                      <button type="button" className="btn" role="tab" id="pipeline-view-tab" aria-controls="pipeline-card-body" tabIndex={pipelineTab === "pipeline" || !flowSettings.data?.enabled ? 0 : -1} aria-selected={pipelineTab === "pipeline" || !flowSettings.data?.enabled} onClick={() => setPipelineTab("pipeline")}>{t("dash.pipeline.title")}</button>
+                      {flowSettings.data?.enabled && <button type="button" className="btn" data-testid="dash-flow-tab" role="tab" id="pipeline-flow-tab" aria-controls="pipeline-card-body" tabIndex={pipelineTab === "flow" ? 0 : -1} aria-selected={pipelineTab === "flow"} onClick={() => setPipelineTab("flow")}>{t("dash.flow.tab")}</button>}
+                    </div>
+                    <div id="pipeline-card-body" role="tabpanel" aria-labelledby={pipelineTab === "flow" && flowSettings.data?.enabled ? "pipeline-flow-tab" : "pipeline-view-tab"}>
+                    {pipelineTab === "flow" && flowSettings.data?.enabled ? <DashboardFlowPanel query={q} stages={d.pipeline.nodes} /> : <>
                     {preview &&
                       preview !== pipeSetting && (
                         <p
@@ -2033,6 +2135,8 @@ export function Dashboard() {
                         }}
                       />
                     )}
+                    </>}
+                    </div>
                   </Card>
                 </>
               ),
@@ -2265,6 +2369,7 @@ export function Dashboard() {
                                   data-testid={`dash-stream-${s.code}-${k}`}
                                 >
                                   {s.counts[k] ?? 0}
+                                  {cmpChip(`dash-stream-${s.code}-${k}-change`, s.counts[k] ?? 0, prevStream(s.code) ? (prevStream(s.code)?.counts[k] ?? 0) : null, "", k === "done" ? true : k === "not_started" || k === "on_hold" ? false : undefined)}
                                 </td>
                               ))}
                             </tr>
@@ -2360,16 +2465,19 @@ export function Dashboard() {
                           <b className="ms-1 tnum">
                             {d.sla.totals.open_on_time}
                           </b>
+                          {cmpChip("dash-sla-on-time-change", d.sla.totals.open_on_time, pd?.sla.totals.open_on_time, "", true)}
                         </span>
                         <span className="chip bg-waitBg text-waitInk">
                           {t("dash.sla.at_risk")}{" "}
                           <b className="ms-1 tnum">
                             {d.sla.totals.open_at_risk}
                           </b>
+                          {cmpChip("dash-sla-at-risk-change", d.sla.totals.open_at_risk, pd?.sla.totals.open_at_risk, "", false)}
                         </span>
                         <span className="chip bg-lateBg text-lateInk">
                           {t("dash.sla.late")}{" "}
                           <b className="ms-1 tnum">{d.sla.totals.open_late}</b>
+                          {cmpChip("dash-sla-late-change", d.sla.totals.open_late, pd?.sla.totals.open_late, "", false)}
                         </span>
                         <span className="chip border border-line">
                           {t("dash.sla.completed")}{" "}
@@ -2543,6 +2651,7 @@ export function Dashboard() {
                             >
                               {t("dash.issues.open")}{" "}
                               <b className="ms-1 tnum">{num(d.issues.open_total)}</b>
+                              {cmpChip("dash-issues-open-change", d.issues.open_total, pd?.issues?.open_total, "", false)}
                             </span>
                             <span
                               className="chip border border-line"
@@ -2552,6 +2661,7 @@ export function Dashboard() {
                               <b className="ms-1 tnum">
                                 {num(d.issues.sites_with_open_issue)}
                               </b>
+                              {cmpChip("dash-issues-sites-change", d.issues.sites_with_open_issue, pd?.issues?.sites_with_open_issue, "", false)}
                             </span>
                             {d.issues.oldest_age_wd != null && (
                               <span className="chip border border-line">
@@ -2759,6 +2869,7 @@ export function Dashboard() {
                                 u: d.delay.unattributed_pct,
                               })}
                             </span>{" "}
+                            {cmpChip("dash-delay-total-change", d.delay.total_late_working_days, pd?.delay.total_late_working_days, "", false)}{" "}
                             {(d.delay.suspended_working_days ?? 0) > 0 && (
                               <span data-testid="dash-delay-suspended">
                                 {t("dash.delay.suspended", {
@@ -2841,15 +2952,18 @@ export function Dashboard() {
                               </td>
                               <td className="px-2 text-end tnum">
                                 {num(r.sites_total)}
+                                {cmpChip(`dash-region-${r.region_id}-sites-change`, r.sites_total, prevRegion(r.region_id)?.sites_total)}
                               </td>
                               {STATUSES.slice(0, 4).map((s) => (
                                 <td key={s} className="px-2 text-end tnum">
                                   {num(r.by_overall_status?.[s] ?? 0)}
+                                  {cmpChip(`dash-region-${r.region_id}-${s}-change`, r.by_overall_status?.[s] ?? 0, prevRegion(r.region_id) ? (prevRegion(r.region_id)?.by_overall_status?.[s] ?? 0) : null)}
                                   <MiniShare part={r.by_overall_status?.[s] ?? 0} total={r.sites_total} />
                                 </td>
                               ))}
                               <td className="px-2 text-end tnum">
                                 {num(r.late ?? 0)}
+                                {cmpChip(`dash-region-${r.region_id}-late-change`, r.late ?? 0, prevRegion(r.region_id) ? (prevRegion(r.region_id)?.late ?? 0) : null, "", false)}
                                 <MiniShare part={r.late ?? 0} total={r.sites_total} tone="bg-late" />
                               </td>
                               <td className="min-w-32 px-2">
@@ -2860,6 +2974,7 @@ export function Dashboard() {
                                   <span className="tnum">
                                     {pct(r.progress_pct)}
                                   </span>
+                                  {cmpChip(`dash-region-${r.region_id}-progress-change`, r.progress_pct, prevRegion(r.region_id)?.progress_pct, " pt", true)}
                                   <Sparkline points={sparks.data?.regions.find((x) => x.region_id === Number(r.region_id))?.points} testid={`dash-spark-region-${r.region_id}`} width={56} />
                                 </div>
                               </td>
@@ -2870,6 +2985,7 @@ export function Dashboard() {
                                 {r.health_score == null
                                   ? na()
                                   : num(Number(r.health_score.toFixed(0)))}
+                                {cmpChip(`dash-region-${r.region_id}-health-change`, r.health_score == null ? null : Number(r.health_score.toFixed(0)), prevRegion(r.region_id)?.health_score == null ? null : Number((prevRegion(r.region_id)?.health_score ?? 0).toFixed(0)), "", true)}
                               </td>
                             </tr>
                           ))}
@@ -2882,6 +2998,38 @@ export function Dashboard() {
 
               region_health: <RegionHealthCard d={d} />,
             },
+            (code, node) => {
+              const closed = isCollapsed(code);
+              return (
+                <section
+                  data-testid={`dash-block-${code}`}
+                  className="[&:has(>[data-blk]:empty)]:hidden"
+                >
+                  <h2 className="mb-1 print:hidden">
+                    <button
+                      type="button"
+                      className="flex w-full items-center gap-2 rounded-lg border border-line bg-surface px-3 py-1.5 text-start text-sm font-semibold"
+                      data-testid={`dash-block-toggle-${code}`}
+                      aria-expanded={!closed}
+                      onClick={() => toggleBlock(code)}
+                    >
+                      <ChevronDown size={16} aria-hidden className={closed ? "-rotate-90 rtl:rotate-90" : ""} />
+                      {blockLabel(code)}
+                    </button>
+                  </h2>
+                  <div data-blk className={`${closed ? "hidden print:block" : ""}`}>
+                    {node}
+                  </div>
+                </section>
+              );
+            },
+            (code) =>
+              code === "pinned_cards" ? null : (
+                <CardPinToggle
+                  code={code}
+                  label={((i18n.language === "ar" && dashSettings.data?.catalogue.cards.find((c) => c.code === code)?.label_ar) || dashSettings.data?.catalogue.cards.find((c) => c.code === code)?.label_en) ?? code}
+                />
+              )
           )}
         </>
       )}
@@ -2968,13 +3116,25 @@ function RegionHealthCard({ d }: { d: Dash }) {
 function orderBlocks(
   layout: TabLayout | undefined,
   blocks: Record<string, ReactNode>,
+  wrap?: (code: string, node: ReactNode) => ReactNode,
+  pinFor?: (code: string) => ReactNode,
 ): ReactNode[] {
   const codes = orderedVisible(layout, Object.keys(blocks));
   const half = new Set(layout?.half ?? []);
   const sections = layout?.sections ?? {};
+  const renderBlock = (code: string) => (wrap ? wrap(code, blocks[code]) : blocks[code]);
   // DB-R: without half-width cards or section headings the blocks render exactly as before; with them, two columns, a full-width card or a heading spans both
   if (!codes.some((c) => half.has(c) || sections[c]))
-    return codes.map((code) => <Fragment key={code}>{blocks[code]}</Fragment>);
+    return codes.map((code) =>
+      pinFor ? (
+        <div key={code} className="relative">
+          {pinFor(code)}
+          {renderBlock(code)}
+        </div>
+      ) : (
+        <Fragment key={code}>{renderBlock(code)}</Fragment>
+      ),
+    );
   return [
     <div key="half-grid" className="grid gap-4 md:grid-cols-2" data-testid="dash-half-grid">
       {codes.map((code) => (
@@ -2984,14 +3144,18 @@ function orderBlocks(
               {sections[code]}
             </h2>
           )}
-          <div className={cellClass(half.has(code))} data-testid={`dash-cell-${code}`} data-width={half.has(code) ? "half" : "full"}>
-            {blocks[code]}
+          <div className={`${cellClass(half.has(code))} relative`} data-testid={`dash-cell-${code}`} data-width={half.has(code) ? "half" : "full"}>
+            {pinFor?.(code)}
+            {renderBlock(code)}
           </div>
         </Fragment>
       ))}
     </div>,
   ];
 }
+
+/** Decision 36 item 5: the collapsed blocks of one user, remembered in this browser per user (view preference only). */
+const collapsedKey = (userId: string | undefined) => `dash.collapsed.${userId ?? "anon"}`;
 
 type DashStream = NonNullable<Dash["streams"]["items"][number]["counts"]>;
 type DelayItem = Dash["delay"]["items"][number];
@@ -3034,6 +3198,6 @@ function PipelineByStyle({
 }) {
   if (style === "funnel") return <PipelineFunnelBody d={d} />;
   if (style === "list") return <PipelineList nodes={nodes} label={label} onSelect={onSelect} stats={stats} />;
-  if (style === "flow") return <PipelineFlow nodes={nodes} label={label} onSelect={onSelect} stats={stats} />;
+  if (style === "flow") return <PipelineFlow nodes={nodes} label={label} onSelect={onSelect} stats={stats} lateShare={(m) => { const n = d.pipeline.nodes.find((x) => x.code === m.code); return n && n.sites_total > 0 && n.overdue_open != null ? n.overdue_open / n.sites_total : null; }} />;
   return <Pipeline nodes={nodes} variant={style} label={label} onSelect={onSelect} stats={stats} />;
 }

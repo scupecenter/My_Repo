@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
@@ -82,10 +82,12 @@ export class StaffRegistryService {
     return new ProblemException(404, 'not_found', { detail: 'This employee ID is not in the staff registry.' });
   }
 
-  /** GET /staff-registry/{employee_id} */
-  card(employeeId: string): Promise<Json> {
+  /** GET /staff-registry/{employee_id}. N-092 (0899): a served card is a 'staff' who-viewed row when that type is on. */
+  async card(employeeId: string): Promise<Json> {
     if (!EMPLOYEE_ID.test(employeeId)) throw StaffRegistryService.notFound();
-    return this.one(Prisma.sql`SELECT people_staff_card(${employeeId}::text) AS r`);
+    const r = await this.one(Prisma.sql`SELECT people_staff_card(${employeeId}::text) AS r`);
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT log_record_view('staff'::text, ${employeeId}::text, NULL::uuid, NULL::int)`);
+    return r;
   }
 
   /** GET /staff-registry/visibility */

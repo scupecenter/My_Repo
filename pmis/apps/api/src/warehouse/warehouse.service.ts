@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../generated/prisma/client";
 import { z } from "zod";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
@@ -80,6 +80,10 @@ const itemFields = {
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .nullable(),
+  expiry_date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullable(),
   progress_item_code: z.string().trim().min(1).max(60).nullable(),
   need_rules: z.array(needRule).max(50),
   code_source: z.enum(["master", "internal_provisional"]),
@@ -98,6 +102,7 @@ const itemCreate = z
     manufacturer: true,
     contract_qty: true,
     planned_delivery_date: true,
+    expiry_date: true,
     progress_item_code: true,
     need_rules: true,
     code_source: true,
@@ -134,6 +139,7 @@ const itemPatch = z
     manufacturer: true,
     contract_qty: true,
     planned_delivery_date: true,
+    expiry_date: true,
     progress_item_code: true,
     need_rules: true,
     code_source: true,
@@ -221,6 +227,7 @@ interface ItemRow {
   manufacturer: string | null;
   contract_qty: number | null;
   planned_delivery_date: string | null;
+  expiry_date: string | null;
   progress_item_code: string | null;
   is_active: boolean;
   version: number;
@@ -233,7 +240,7 @@ interface ItemRow {
 
 const ITEM_SELECT = Prisma.sql`
   SELECT i.id::text AS id, i.item_code AS code, i.name AS name_en, i.name_ar, i.unit AS uom, i.item_group AS category, i.serialised AS serial_tracked, i.manufacturer,
-    i.contract_qty::float8 AS contract_qty, i.planned_delivery_date::text AS planned_delivery_date, i.progress_item_code, i.code_source, i.is_active, i.version,
+    i.contract_qty::float8 AS contract_qty, i.planned_delivery_date::text AS planned_delivery_date, i.expiry_date::text AS expiry_date, i.progress_item_code, i.code_source, i.is_active, i.version,
     (SELECT ab.code FROM as_built_items ab WHERE ab.warehouse_item_id = i.id) AS as_built_item_code,
     coalesce((SELECT jsonb_agg(jsonb_build_object('id', n.id, 'need_unit', n.need_unit, 'quantity', n.quantity::float8, 'status', n.status, 'quantity_rule', n.quantity_rule, 'applies_when', n.applies_when)
                               ORDER BY n.sort_order, n.id) FROM warehouse_item_need_rules n WHERE n.item_id = i.id), '[]'::jsonb) AS need_rules,
@@ -282,7 +289,7 @@ const MOVEMENT_SELECT = Prisma.sql`
   FROM wh_movements m LEFT JOIN sites s ON s.id = m.site_id`;
 
 /**
- * Warehouse (spec 3.8, CLAUDE.md "Warehouse link"): the item master (data, edited by the System Admin or a delegate), derived stock, and the movements
+ * Warehouse (spec 3.8, owner-answers-2026-11-04.md "Warehouse link"): the item master (data, edited by the System Admin or a delegate), derived stock, and the movements
  * (DN / RN / PL / OPEN / ADJ documents with lines). A movement is a record of the Warehouse register: it is submitted, reviewed and approved through
  * /registers/warehouse/records/{id}/...; the stock posts on the final approval and a void releases the reservation.
  */
