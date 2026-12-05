@@ -18,6 +18,7 @@ import { SavedViews } from '@/components/logs/SavedViews';
 import { PageHeader, Toolbar } from '@/components/PageHeader';
 import { LayoutPanel } from '@/components/LayoutPanel';
 import { ColumnMenu, useTablePrefs } from '@/components/TableKit';
+import { useFormatRules } from '@/components/useFormatRules';
 import { useToast } from '@/components/Toast';
 import { hasGrant, isAdmin } from '@/lib/perm';
 import type { ColDef } from '@/lib/tablePrefs';
@@ -108,6 +109,10 @@ export function AuditLog() {
   const [adv, setAdv] = useState('');
   const q = useAuditLog(f, adv);
   const tbl = useTablePrefs('audit-log', DEFS);
+  const fmt = useFormatRules<AuditRow>(tbl, DEFS.map((d) => ({ id: d.id, label: t(`logs.c_${d.id}`), kind: d.id === 'at' ? 'date' : 'text' })), (r, c) => {
+    const v = c === 'at' ? r.at : c === 'actor' ? r.actor?.display_name : c === 'action' ? r.action : c === 'entity' ? r.entity_type : c === 'site' ? r.site_code : c === 'region' ? r.region_id : c === 'via' ? r.via : c === 'ip' ? r.ip : c === 'reason' ? r.reason : c === 'device' ? r.device?.type : undefined;
+    return { v: v ?? undefined, shown: v == null ? '' : String(v) };
+  });
   const [sel, setSel] = useState<AuditRow | null>(null);
   const verify = useVerifyIntegrity();
   const [res, setRes] = useState<LogIntegrity | null>(null);
@@ -140,7 +145,7 @@ export function AuditLog() {
         filters={<SavedViews screen="audit-log" value={f} onApply={setF} empty={EMPTY_FILTER} table={tbl} />}
         count={<span className="text-sm text-mute" data-testid="audit-count">{t('logs.shown', { count: q.items.length })}</span>}
         tools={<>
-          <LayoutPanel testid="audit-log-layout" table={tbl} /><ColumnMenu density={false} api={tbl} label={(id) => t(`logs.c_${id}`)} />
+          <LayoutPanel testid="audit-log-layout" table={tbl} formatCols={fmt.formatCols} /><ColumnMenu density={false} api={tbl} label={(id) => t(`logs.c_${id}`)} />
           {admin && <button className="btn" data-testid="audit-integrity" disabled={verify.isPending} onClick={check}><ShieldCheck size={14} />{t('logs.integrity')}</button>}
           {canExport && <button className="btn" data-testid="audit-export" disabled={exporting} onClick={doExport}><Download size={14} />{t('logs.export')}</button>}
         </>} />
@@ -149,7 +154,7 @@ export function AuditLog() {
       <LogFilters kind="audit" f={f} set={setF} />
       <div className="mb-3"><UnifiedFilter screen="audit-log" value={decodeFilter(adv)} onChange={(tree) => setAdv(encodeFilter(tree))} onClearAll={() => setAdv('')} />
         {adv && q.windowFull && <p className="mt-1 text-xs text-mute" data-testid="audit-filter-window">{t('logs.filter_window')}</p>}</div>
-      <LogTable tbl={tbl} label={(id) => t(`logs.c_${id}`)} rows={q.items} rowId={(r) => String(r.id)} cell={cell} onOpen={setSel} activeId={sel ? String(sel.id) : null} testid="audit-table"
+      <LogTable tbl={tbl} label={(id) => t(`logs.c_${id}`)} rows={q.items} rowId={(r) => String(r.id)} cell={cell} fmt={fmt} onOpen={setSel} activeId={sel ? String(sel.id) : null} testid="audit-table"
         loading={q.isLoading} error={q.isError} onRetry={() => void q.refetch()} hasMore={q.hasNextPage} onMore={() => void q.fetchNextPage()} loadingMore={q.isFetchingNextPage} />
       <DrawerFrame name="audit" testid="audit-drawer" open={!!sel} onClose={() => setSel(null)}>
         {sel && <Detail r={sel} onClose={() => setSel(null)} region={region(sel.region_id as number | null)} />}

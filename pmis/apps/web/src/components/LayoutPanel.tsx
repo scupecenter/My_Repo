@@ -8,6 +8,7 @@ import { DENSITIES, CARD_SIZES, type CardSize } from '@/lib/tablePrefs';
 import type { TableApi } from './TableKit';
 import { canEditDisplayDefaults } from './TableStandard';
 import { FormatRulesEditor, type FormatCol } from './FormatRulesEditor';
+import { TableDefaultControls } from './TableFormatDefaults';
 import { Tip } from './Tip';
 
 export type ViewOption = { id: string; label: string; hint?: string; icon: ReactNode; testid: string };
@@ -84,7 +85,7 @@ export function LayoutPanel({ testid, views, options, table, grouped, cards, ran
         </Popover.Trigger>
       </Tip>
       <Popover.Portal>
-        <Popover.Content align="end" sideOffset={6} role="dialog" aria-label={t('layout.title')} className="card z-50 w-72 space-y-3 p-3 text-sm shadow-lg" data-testid={`${testid}-panel`}>
+        <Popover.Content align="end" sideOffset={6} role="dialog" aria-label={t('layout.title')} className="card z-50 max-h-[85vh] w-72 space-y-3 overflow-y-auto p-3 text-sm shadow-lg" data-testid={`${testid}-panel`}>
           {views && current && (
             <div className="space-y-1" role="radiogroup" aria-label={t('view.title')} data-testid={`${testid}-views`}>
               <div className="text-xs font-semibold text-mute">{t('view.title')}</div>
@@ -134,7 +135,13 @@ export function LayoutPanel({ testid, views, options, table, grouped, cards, ran
               </div>
             </div>
           )}
-          {table && formatCols && formatCols.length > 0 && <FormatRulesEditor testid={`${testid}-format`} rules={table.rules ?? []} cols={formatCols} onChange={table.setRules} />}
+          {table && formatCols && formatCols.length > 0 && (
+            <>
+              {table.rulesAreDefault && <p className="text-xs text-mute" data-testid={`${testid}-format-default`}>{t('fmt.default_hint')}</p>}
+              <FormatRulesEditor testid={`${testid}-format`} rules={table.rules ?? []} cols={formatCols} onChange={table.setRules} />
+              <TableDefaultControls screen={table.screen} rules={table.rules ?? []} />
+            </>
+          )}
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
