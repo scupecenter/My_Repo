@@ -20,6 +20,8 @@ import {
   invoicesSummary,
   StaleRow,
   staleSummary,
+  registersOpenSummary,
+  type RegistersOpenRow,
   WarehousePendingRow,
   warehousePending,
   ChangeWaitRow,
@@ -182,6 +184,7 @@ export class DashboardOpsService {
     const stale = risksOk || issuesOk
       ? await this.staleSection(risksOk ? intersect(dash, riskRegions) : [], issuesOk ? intersect(dash, issueRegions) : [], p.region_id ?? null, risksOk, issuesOk)
       : null;
+    const registersOpen = await this.registersOpenSection(dash, p.region_id ?? null);
     const changes = changesOk
       ? await this.changesSection(changeScope, p.region_id ?? null, phaseFilter)
       : null;
@@ -283,6 +286,15 @@ export class DashboardOpsService {
         risks: risksOk && stale ? stale.risks : null,
         issues: issuesOk && stale ? stale.issues : null,
         idle_aging: stale?.idle_aging ?? null,
+      },
+      // 0.15.891 (L4): the records waiting in entry, review or approval, in every register the caller may see
+      registers_open: {
+        available: registersOpen.available,
+        total: registersOpen.available ? registersOpen.total : null,
+        idle_days: registersOpen.idle_days,
+        overdue: registersOpen.available ? registersOpen.overdue : null,
+        idle: registersOpen.available ? registersOpen.idle : null,
+        registers: registersOpen.available ? registersOpen.registers : null,
       },
       // 0.15.207 (item 10): the contractors side by side (the regions are compared by the page from the dashboard regions)
       compare: {
@@ -655,6 +667,36 @@ export class DashboardOpsService {
       ${scope === null ? Prisma.empty : Prisma.sql`AND r.region_id = ANY(${scope}::int[])`}
       ${region ? Prisma.sql`AND r.region_id = ${region}` : Prisma.empty}`);
     return warehousePending(rows);
+  }
+
+  /**
+   * L4 (0.15.891): the records still in entry, review or approval of every register of the catalogue (register_definitions, active and enabled) the caller may see.
+   * Each register answers with the view right of its own module and the dashboard region scope; a register the caller may not see is not named.
+   */
+  private async registersOpenSection(dash: number[] | null, region: number | null) {
+    const cfg = (await this.db.tx.$queryRaw<{ j: { idle_days: number; registers: { register_key: string; due_field: string | null }[] } }[]>`SELECT registers_open_cfg_json() AS j`)[0]!.j;
+    const dueOf = new Map(cfg.registers.map((x) => [x.register_key, x.due_field]));
+    const defs = await this.db.tx.$queryRaw<{ register_key: string; module_key: string; name_en: string; name_ar: string | null }[]>(Prisma.sql`
+      SELECT register_key, module_key, name_en, name_ar FROM register_definitions WHERE is_active AND enabled ORDER BY sort_order, register_key`);
+    const rows: RegistersOpenRow[] = [];
+    let any = false;
+    for (const d of defs) {
+      const regs = await this.access.regions(d.module_key, "view");
+      if (regs !== null && regs.length === 0) continue;
+      any = true;
+      const scope = intersect(dash, regs);
+      const due = dueOf.get(d.register_key) ?? null;
+      const got = await this.db.tx.$queryRaw<{ state: string; days: number | null; overdue: boolean; idle: boolean }[]>(Prisma.sql`
+        SELECT r.state::text AS state, (CURRENT_DATE - coalesce(r.level_opened_at, r.updated_at)::date)::int AS days,
+               (${due}::text IS NOT NULL AND r.data ->> ${due}::text ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND (r.data ->> ${due}::text)::date < CURRENT_DATE) AS overdue,
+               (r.updated_at < now() - make_interval(days => ${cfg.idle_days}::int)) AS idle
+        FROM register_records r
+        WHERE r.register_key = ${d.register_key} AND r.state IN ('entry', 'in_review', 'in_approval')
+        ${scope === null ? Prisma.empty : Prisma.sql`AND r.region_id = ANY(${scope}::int[])`}
+        ${region ? Prisma.sql`AND r.region_id = ${region}` : Prisma.empty}`);
+      for (const g of got) rows.push({ register_key: d.register_key, name_en: d.name_en, name_ar: d.name_ar, state: g.state, days: g.days, due_field: due, overdue: g.overdue === true, idle: g.idle === true });
+    }
+    return { available: any, idle_days: cfg.idle_days, ...registersOpenSummary(rows) };
   }
 
   /** L4: the open risks (Open, Monitoring) and issues (Open, In Progress) that have not changed for STALE_DAYS days. Each register answers only with its own view right. */
