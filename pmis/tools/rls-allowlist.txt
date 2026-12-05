@@ -78,3 +78,7 @@ register_table_links # table-link picker config; REVOKE ALL from PUBLIC, granted
 alert_rule_runs # automation run log; owned by definer, REVOKE ALL from PUBLIC, no pmis_app grant, read and written only by definer functions (0614_automation_centre)
 company_score_custom # one row of custom factors; REVOKE ALL from pmis_app, read and written only by definer functions (1180_company_score_custom)
 api_tokens # personal API token hashes; REVOKE ALL from PUBLIC, definer and reset owner only, writes blocked outside the admin path by the api_tokens_guarded trigger (0890_api_tokens)
+link_types # link-type catalogue; no grant to pmis_app, read and written only through definer functions (0922_record_links)
+file_sources # file-source catalogue; global reference rows, read-only to pmis_app, written through admin_save_file_source (0923_file_sources)
+record_locks # record locks; no grant to pmis_app, definer functions only (1116_record_locks)
+record_column_locks # column locks; no grant to pmis_app, definer functions only (1117_record_column_locks)
