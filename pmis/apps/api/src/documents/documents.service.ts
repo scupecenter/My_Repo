@@ -15,6 +15,7 @@ import { readExifDate } from './exif';
 import { attachmentHeader, cleanOriginalName, displayName, NameParts } from './naming';
 import { evalRule } from './rules';
 import { formatAllowed } from './sniff';
+import { CompanyRecordsService } from '../contractors/company-records.service';
 import { StorageService } from './storage.service';
 import { storeOwnedFile } from './store-owned-file';
 import { thumbKeysOf } from '../media/thumbs';
@@ -209,6 +210,7 @@ export class DocumentsService {
     private readonly view: TaskViewService,
     private readonly storage: StorageService,
     private readonly geo: GeoService,
+    private readonly companyDocs: CompanyRecordsService,
   ) {}
 
   // ----------------------------------------------------------------------------------------------------------------- task context
@@ -812,7 +814,8 @@ export class DocumentsService {
     if (f && f.site_code === null) f.site_code = 'GLOBAL';
     if (!f || (regions !== null && f.region_id !== null && !regions.includes(f.region_id))) {
       const photo = await this.downloadSnagPhoto(fileId, regions);
-      return photo ?? this.downloadBlank(fileId, regions);
+      // snag photo, then a company document (1702: the same route serves it), then a blank form
+      return photo ?? (await this.companyDocs.downloadById(auth, fileId)) ?? this.downloadBlank(fileId, regions);
     }
     const name = displayName({ site_code: f.site_code, task_code: f.task_code, doc_code: f.doc_code, candidate_label: f.candidate_label, approved_date: f.approved_date, uploaded_at: f.uploaded_at, ext: f.ext ?? 'bin', version: f.version, is_current: f.is_current, ordinal: f.ord });
     // The audit row first, in the request transaction that commits before the response body is sent.
