@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp, Download, GripVertical, Pencil, Plus, Trash2, Type } from "lucide-react";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   useAddListValue,
@@ -273,7 +274,8 @@ export function Lists() {
               className="rounded-md bg-card2 p-3 text-sm"
               data-testid="lists-mirrored"
             >
-              {t("lists.mirrored")}
+              {t("lists.mirrored")}{" "}
+              <Link className="font-semibold text-link underline" data-testid="lists-mirrored-link" to="/admin/settings/registers/snag-severities">{t("settings.section_registers_snag-severities")}</Link>
             </p>
           )}
           {cur.code === "Regions" && (
