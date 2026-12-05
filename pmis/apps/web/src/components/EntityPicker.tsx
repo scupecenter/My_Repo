@@ -10,20 +10,20 @@ import type { Page, SiteListItem } from '@/api/types';
  * the list. It only searches and reports the pick; what happens to the pick (a chip, one value, many) belongs to the screen.
  */
 export type EntityHit<D = unknown> = { id: string; label: string; hint?: string | null; key?: string; node?: ReactNode; data?: D };
-export type EntitySearchHook = (q: string) => { hits: EntityHit[]; done: boolean };
+export type EntitySearchHook = (q: string) => { hits: EntityHit[]; done: boolean; error?: boolean };
 
 /** People by name or employee ID (GET /users/picker). */
 export const usePeopleSearch: EntitySearchHook = (q) => {
   const r = usePicker(q);
   const hits = useMemo(() => (r.data ?? []).map((u) => ({ id: u.id, label: u.display_name, hint: u.employee_id ?? null, key: u.employee_id ?? u.id })), [r.data]);
-  return { hits, done: r.isSuccess };
+  return { hits, done: r.isSuccess, error: r.isError };
 };
 
 /** Sites by code or name (GET /sites). The hit carries the whole list item in `data`. */
 export const useSiteSearch: EntitySearchHook = (q) => {
   const r = useQuery({ queryKey: ['site-search', q], enabled: q.trim().length >= 2, queryFn: () => api.get<Page<SiteListItem>>('/sites', { query: { q: q.trim(), limit: 8 } }) });
   const hits = useMemo<EntityHit[]>(() => (r.data?.items ?? []).map((s) => ({ id: s.id, label: `${s.site_code} ${s.name}`, key: s.site_code, data: s, node: <><b className="mono">{s.site_code}</b> {s.name}</> })), [r.data]);
-  return { hits, done: r.isSuccess };
+  return { hits, done: r.isSuccess, error: r.isError };
 };
 
 export function EntitySearch({ id, useSearch, onPick, exclude, ariaLabel, disabled, maxHeight = 'max-h-48', inputTestId, placeholder, optPrefix, resultsTestId, inputClass = 'input', inputProps }: {
@@ -44,6 +44,7 @@ export function EntitySearch({ id, useSearch, onPick, exclude, ariaLabel, disabl
           {shown.map((h) => (
             <li key={h.id}><button type="button" data-testid={`${optPrefix ?? id}-opt-${h.key ?? h.id}`} className="w-full p-2 text-start hover:bg-hover" onClick={() => { onPick(h); setQ(''); }}>{h.node ?? <>{h.label}{h.hint ? <> <span className="mono text-xs text-mute">{h.hint}</span></> : null}</>}</button></li>
           ))}
+          {res.error && <li role="alert" className="p-2 text-mute">{t('picker.error')}</li>}
           {res.done && shown.length === 0 && <li className="p-2 text-mute">{t('picker.none')}</li>}
         </ul>
       )}
