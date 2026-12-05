@@ -56,6 +56,7 @@ import type { ExtraField } from "@/components/UnifiedFilter";
 import type { RegisterDefinition, RegisterRecord } from "@/api/types";
 import { TemplateExportMenu } from "@/components/TemplateExportMenu";
 import { PmDuePanel } from "@/components/PmDuePanel";
+import { IssueStoppedPanel } from "@/components/IssueStoppedPanel";
 import { LayoutPanel, type ViewOption } from "@/components/LayoutPanel";
 import type { ChartKind } from "@/components/ChartView";
 import { useRememberedView } from "@/lib/viewPreference";
@@ -858,6 +859,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
         </div>
       )}
       <PmDuePanel registerKey={key} />
+      {key === 'issues' && <IssueStoppedPanel />}
       {/* W8: the shared table toolbar of the site-data screens (registers that list sites) */}
       <TableToolbar
         testid="register-toolbar"
