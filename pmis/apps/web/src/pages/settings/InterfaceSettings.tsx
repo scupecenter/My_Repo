@@ -130,7 +130,7 @@ export function InterfaceSettings() {
         </div>
         <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-guard-enabled" checked={v.unsaved_guard.enabled} onChange={(e) => set('unsaved_guard', { enabled: e.target.checked })} />{t('ui.guard_enabled')}</label>
         <div className="grid gap-1 sm:grid-cols-2">
-          {(['settings', 'dialogs', 'drawers', 'inline', 'composers', 'navigation'] as const).map((k) => (
+          {(['settings', 'dialogs', 'drawers', 'inline', 'composers', 'navigation', 'pages'] as const).map((k) => (
             <label key={k} className="flex items-center gap-2 text-sm" title={t(`ui.guard_${k}_hint`)}><input type="checkbox" disabled={!can || !v.unsaved_guard.enabled} data-testid={`ui-guard-${k}`} checked={v.unsaved_guard[k]} onChange={(e) => set('unsaved_guard', { [k]: e.target.checked })} />{t(`ui.guard_${k}`)}</label>
           ))}
         </div>
@@ -186,6 +186,14 @@ export function InterfaceSettings() {
           <input type="number" min={1} max={30} className="input mt-1 w-28 font-normal" disabled={!can || v.my_day?.enabled === false} data-testid="ui-my-day-change-days" value={v.my_day?.change_days ?? 3} onChange={(e) => set('my_day', { ...v.my_day, change_days: Number(e.target.value) })} />
           <FieldErr errs={errs} path="/sections/my_day/change_days" />
         </label>
+      </section>
+      <section className="card space-y-3 p-4" data-testid="ui-import-undo">
+        <div>
+          <h2 className="font-bold">{t('ui.import_undo_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.import_undo_note')}</p>
+        </div>
+        <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-import-undo-enabled" checked={v.import_undo?.enabled !== false} onChange={(e) => set('import_undo', { ...v.import_undo, enabled: e.target.checked })} />{t('ui.import_undo_enabled')}</label>
+        <FieldErr errs={errs} path="/sections/import_undo" />
       </section>
       <section className="card space-y-3 p-4" data-testid="ui-calendar-feed">
         <div>
