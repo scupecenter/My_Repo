@@ -46,7 +46,8 @@ export const prefsKey = (screen: string, user: string) => `pmis.table.${screen}.
 export function reconcile(p: Prefs, defs: ColDef[]): Prefs {
   const ok = new Set(defs.filter((d) => !d.forbidden).map((d) => d.id));
   const order = [...p.order.filter((id) => ok.has(id)), ...defs.filter((d) => ok.has(d.id) && !p.order.includes(d.id)).map((d) => d.id)];
-  return { order, hidden: p.hidden.filter((id) => ok.has(id)), width: Object.fromEntries(Object.entries(p.width).filter(([id]) => ok.has(id))), ...(isDensity(p.density) ? { density: p.density } : {}), ...(cleanDisplay(p.display) ? { display: cleanDisplay(p.display) } : {}), ...(p.unpinned === true ? { unpinned: true } : {}), ...(cleanRules(p.rules) ? { rules: cleanRules(p.rules) } : {}), ...(cleanGroup(p.group)?.filter((id) => ok.has(id)).length ? { group: cleanGroup(p.group)!.filter((id) => ok.has(id)) } : {}) };
+  const group = cleanGroup(Array.isArray(p.group) ? p.group.filter((id) => ok.has(id)) : p.group);
+  return { order, hidden: p.hidden.filter((id) => ok.has(id)), width: Object.fromEntries(Object.entries(p.width).filter(([id]) => ok.has(id))), ...(isDensity(p.density) ? { density: p.density } : {}), ...(cleanDisplay(p.display) ? { display: cleanDisplay(p.display) } : {}), ...(p.unpinned === true ? { unpinned: true } : {}), ...(cleanRules(p.rules) ? { rules: cleanRules(p.rules) } : {}), ...(group ? { group } : {}) };
 }
 
 /** Visible columns in order; pinned (identity) columns always come first and cannot be hidden. */
