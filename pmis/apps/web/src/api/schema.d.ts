@@ -6024,6 +6024,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/alert-rules/link-fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch the linked date fields of alert rules
+         * @description 0.15.4153 (migration 4153): settings edit, a reason, step-up. Sets `alert_rules.link_fields` {"enabled"}: while on, a date_approaching rule may name a linked record date field `lk_<link field>__<target field>` (the one-hop read of 0.15.4082), offered in the catalogue to a System Admin only. OFF by default. Audited (`alert_link_fields_update`). `invalid_transition` when nothing changes.
+         */
+        put: operations["setAlertLinkFields"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/alert-rules": {
         parameters: {
             query?: never;
@@ -23476,6 +23496,10 @@ export interface components {
         AlertRulesResponse: {
             rules: components["schemas"]["AlertRule"][];
             catalogue: {
+                /** @description 0.15.4153: the alert_rules.link_fields switch (OFF by default; PUT /settings/alert-rules/link-fields). */
+                link_fields: {
+                    enabled: boolean;
+                };
                 kinds: {
                     kind: string;
                     params: string[];
@@ -23512,7 +23536,7 @@ export interface components {
                     name_ar: string | null;
                     module_key: string;
                 }[];
-                /** @description 0.15.560: the date fields of the active registers that date_approaching rules pick from. */
+                /** @description 0.15.560: the date fields of the active registers that date_approaching rules pick from. 0.15.4153: while alert_rules.link_fields is on, a System Admin is also offered the linked-record date fields as `lk_<link field>__<target field>`. */
                 date_fields?: {
                     register_key: string;
                     code: string;
@@ -42319,6 +42343,39 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setAlertLinkFields: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The new state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
         };
     };

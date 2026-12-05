@@ -87,6 +87,8 @@ export const MAIL_KIND_CATALOGUE = [
 export function initCfg() {
   return {
     holidays: HOLIDAYS.map((h) => ({ ...h })), weekend: { days: [5, 6], version: 1 },
+    // 0.15.4153: alert_rules.link_fields (off by default)
+    alertLinkFields: { enabled: false },
     // 0.14.2 (Q440): the official calendar confirmation (calendar.official_confirmed); not confirmed at the start
     calConfirm: { confirmed: false, at: null as string | null, by: null as string | null, version: 1 },
     // 0.14.2 (Q441): mail.notification_kinds (empty during development) and a value the code does not write, to show the warning
