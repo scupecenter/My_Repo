@@ -110,9 +110,9 @@ const fresh = () => ({
   identity: initIdentity(),
   /** 0.15.97 (migration 0242): Settings, Screens, Login page (setting ui.login_page). */
   loginPage: initLoginPage(),
+  capacityPlan: initCapacityPlan(),
   fieldForms: initFieldForms(),
   fieldFormRows: [] as FieldFormRow[],
-  capacityPlan: initCapacityPlan(),
   /** ENG-12 (migration 1452): the weekly timesheet mock - weeks by start day, entries by task|day, the one running timer. Here so a page reload keeps them. */
   time12: {
     weeks: {} as Record<string, { state: 'open' | 'submitted' | 'approved' | 'returned'; note: string | null }>,
