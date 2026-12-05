@@ -310,47 +310,89 @@ describe('hybrid mode list', () => {
       'PUT /warehouse/pac-settings',
       'GET /warehouse/region-vendors', 'PUT /warehouse/region-vendors/:id',
       'GET /warehouse/items/:id/suppliers',
-      'PUT /warehouse/items/:id/suppliers/:pid', 'GET /warehouse/reorder-limits', 'PUT /warehouse/reorder-limits/:id', 'GET /warehouse/rma',
-      'GET /warehouse/rma/suppliers', 'GET /warehouse/rma/prefill', 'POST /warehouse/rma', 'POST /warehouse/rma/:id/status', 'GET /warehouse/config-gaps',
-      'POST /warehouse/quarantine-exits', 'GET /settings/job-registry', 'PUT /settings/job-registry', 'GET /settings/registry', 'GET /number-sequences',
-      'POST /number-sequences', 'PATCH /number-sequences/:id', 'POST /snags/:id/photos/:photoId/evidence', 'GET /snag-severities', 'PUT /snag-severities',
-      'GET /settings/documents-qc', 'PUT /settings/documents-qc', 'GET /list-catalogues', 'POST /list-catalogues', 'GET /list-catalogues/:code',
-      'PATCH /list-catalogues/:code', 'POST /list-catalogues/:code/values', 'PATCH /list-catalogues/:code/values/:valueId', 'DELETE /list-catalogues/:code/values/:valueId', 'GET /registers/:key/records/:id/legacy-conversion',
-      'POST /registers/:key/records/:id/legacy-conversion', 'POST /me/email-change/verify', 'POST /me/email-change/resend', 'POST /me/phone-change', 'DELETE /me/phone-change',
-      'GET /phone-change-requests', 'POST /phone-change-requests/:id/decide', 'POST /sites/:id/change-proposals', 'GET /saved-views', 'POST /saved-views',
-      'POST /saved-views/import', 'GET /saved-views/filter-fields', 'GET /saved-views/filter-fields/:field/values', 'GET /saved-views/:id', 'PATCH /saved-views/:id',
-      'POST /saved-views/:id/deactivate', 'POST /saved-views/:id/restore', 'POST /saved-views/:id/transfer', 'GET /saved-views/:id/versions', 'POST /presence/editing',
-      'POST /presence/editing/stop', 'GET /presence/editing', 'GET /me/dashboard-layout', 'PUT /me/dashboard-layout/:tab', 'DELETE /me/dashboard-layout/:tab',
-      'GET /me/dashboard-templates', 'POST /me/dashboard-templates', 'POST /me/dashboard-templates/:id/apply', 'DELETE /me/dashboard-templates/:id', 'GET /me/home-pins',
-      'POST /saved-views/:id/pin', 'POST /saved-views/:id/unpin', 'GET /me/default-views', 'POST /saved-views/:id/set-default', 'POST /saved-views/:id/clear-default',
-      'GET /labels', 'POST /labels', 'GET /labels/links', 'PATCH /labels/:id', 'POST /labels/:id/archive',
-      'POST /labels/:id/assign', 'POST /labels/:id/unassign', 'GET /record-templates', 'POST /record-templates', 'POST /record-templates/:id/archive',
-      'GET /me/drafts', 'GET /me/drafts/:key', 'PUT /me/drafts/:key', 'DELETE /me/drafts/:key', 'POST /registers/quality/records/:id/cancel-snag',
-      'POST /sites', 'GET /site-drafts', 'GET /site-drafts/:id', 'PATCH /site-drafts/:id', 'DELETE /site-drafts/:id',
-      'POST /site-drafts/:id/submit', 'POST /site-drafts/:id/decide', 'GET /settings/calendar-confirmation', 'PUT /settings/calendar-confirmation', 'GET /settings/calendar/reminder-days',
-      'PUT /settings/calendar/reminder-days', 'GET /settings/mail-policy', 'PUT /settings/mail-policy', 'GET /settings/start-checklist', 'GET /settings/mail-notification-kinds',
-      'PUT /settings/mail-notification-kinds', 'GET /settings/historical-waiver', 'PUT /settings/historical-waiver', 'GET /dashboard/site-map', 'GET /dashboard/activity-calendar',
-      'GET /dashboard/sparklines', 'GET /dashboard/alerts-strip', 'GET /settings/imports', 'PUT /settings/imports', 'GET /settings/duplicate-rows',
-      'PUT /settings/duplicate-rows', 'GET /settings/imports/upload-policy', 'PUT /settings/imports/upload-policy', 'GET /settings/imports/match', 'PUT /settings/imports/match',
-      'POST /settings/imports/match/test', 'GET /settings/template-change-notice', 'PUT /settings/template-change-notice', 'GET /settings/nav-layout', 'PUT /settings/nav-layout',
-      'GET /settings/identity', 'PUT /settings/identity', 'GET /settings/login-page', 'PUT /settings/login-page', 'GET /settings/ops-limits',
-      'PUT /settings/ops-limits', 'GET /settings/file-limits', 'PUT /settings/file-limits', 'GET /settings/system-values/:group', 'PUT /settings/system-values/:group', 'GET /settings/schedules', 'PUT /settings/schedules',
-      'POST /settings/schedules/run-now', 'GET /settings/training-mode', 'PUT /settings/training-mode', 'GET /settings/login-page/public', 'GET /settings/login-page/background/:slot',
-      'PUT /settings/login-page/background/:slot', 'PATCH /settings/login-page/background/:slot', 'GET /settings/capacity-plan', 'PUT /settings/capacity-plan', 'GET /capacity/plan',
-      'GET /photo-slots/daily-plan', 'POST /photo-slots/daily-plan/files', 'DELETE /photo-slots/daily-plan/:id/files/:fid', 'GET /photo-slots/status-update', 'POST /photo-slots/status-update/files',
-      'DELETE /photo-slots/status-update/:id/files/:fid', 'GET /settings/data-quality', 'PUT /settings/data-quality', 'GET /reports/data-quality', 'GET /media/settings',
-      'PUT /media/settings', 'GET /media/items', 'GET /media/facets', 'GET /media/items/:kind/:id/thumbnail', 'GET /media/geo/settings',
-      'PUT /media/geo/settings', 'GET /media/geo/status', 'POST /media/geo/scan', 'POST /media/exports', 'GET /media/exports/:id',
-      'GET /media/exports/:id/download', 'GET /settings/dashboard-target-policy', 'PUT /settings/dashboard-target-policy', 'GET /settings/security-locks', 'PUT /settings/security-locks',
-      'GET /settings/access-explanation', 'GET /settings/access-review', 'GET /settings/view-log-settings', 'PUT /settings/view-log-settings', 'GET /settings/view-log',
-      'GET /settings/security-pages-access', 'GET /settings/security-role-access', 'PUT /settings/security-role-access', 'GET /settings/download-locks', 'PUT /settings/download-locks',
-      'GET /settings/api-tokens', 'PUT /settings/api-tokens', 'GET /me/api-tokens', 'POST /me/api-tokens', 'POST /me/api-tokens/:id/revoke',
-      'GET /settings/support-access', 'PUT /settings/support-access', 'GET /support-access', 'POST /support-access', 'POST /support-access/revoke-all',
-      'POST /support-access/:id/revoke', 'GET /settings/guest-access', 'PUT /settings/guest-access', 'GET /guests', 'POST /guests',
-      'POST /guests/:user_id/expiry', 'POST /guests/:user_id/end', 'GET /settings/new-device-code', 'PUT /settings/new-device-code', 'POST /settings/new-device-code/bypass',
-      'GET /settings/passkeys', 'PUT /settings/passkeys', 'GET /me/passkeys', 'POST /me/passkeys/register/options', 'POST /me/passkeys/register/verify',
-      'DELETE /me/passkeys/:id', 'POST /users/:id/passkeys/revoke', 'PUT /settings/identity/logo', 'PATCH /settings/identity/logo', 'PATCH /settings/identity/logo/display',
-      'GET /ui/public/identity', 'GET /ui/public/logo/:purpose', 'GET /ui/assets/:key', 'GET /settings/dashboard-finance-readers', 'PUT /settings/dashboard-finance-readers',
+      'PUT /warehouse/items/:id/suppliers/:pid',
+      'GET /warehouse/reorder-limits',
+      'PUT /warehouse/reorder-limits/:id',
+      'GET /warehouse/rma',
+      'GET /warehouse/rma/suppliers',
+      'GET /warehouse/rma/prefill',
+      'POST /warehouse/rma',
+      'POST /warehouse/rma/:id/status',
+      'GET /warehouse/config-gaps',
+      'POST /warehouse/quarantine-exits',
+      'GET /settings/job-registry',
+      'PUT /settings/job-registry',
+      'GET /settings/registry',
+      'GET /number-sequences',
+      'POST /number-sequences',
+      'PATCH /number-sequences/:id',
+      'POST /snags/:id/photos/:photoId/evidence',
+      'GET /snag-severities',
+      'PUT /snag-severities',
+      'GET /settings/documents-qc',
+      'PUT /settings/documents-qc',
+      // contract 0.12.5 (P5): the list catalogue and the conversion of the old text of a meeting
+      'GET /list-catalogues', 'POST /list-catalogues', 'GET /list-catalogues/:code', 'PATCH /list-catalogues/:code', 'POST /list-catalogues/:code/values',
+      'PATCH /list-catalogues/:code/values/:valueId', 'DELETE /list-catalogues/:code/values/:valueId', 'GET /registers/:key/records/:id/legacy-conversion', 'POST /registers/:key/records/:id/legacy-conversion',
+      // contract 0.12.6 (P8): email code, phone change and its decision
+      'POST /me/email-change/verify', 'POST /me/email-change/resend', 'POST /me/phone-change', 'DELETE /me/phone-change',
+      'GET /phone-change-requests', 'POST /phone-change-requests/:id/decide',
+      // contract 0.12.10: P4a (Q225 site change proposals)
+      'POST /sites/:id/change-proposals',
+      'GET /saved-views', 'POST /saved-views', 'POST /saved-views/import', 'GET /saved-views/filter-fields', 'GET /saved-views/filter-fields/:field/values', 'GET /saved-views/:id', 'PATCH /saved-views/:id', 'POST /saved-views/:id/deactivate',
+      'POST /saved-views/:id/restore', 'POST /saved-views/:id/transfer', 'GET /saved-views/:id/versions',
+      // contract 0.15.246 (item 17, migration 0345): the soft "... is editing this record" notice
+      'POST /presence/editing', 'POST /presence/editing/stop', 'GET /presence/editing', 'GET /me/dashboard-layout', 'PUT /me/dashboard-layout/:tab', 'DELETE /me/dashboard-layout/:tab', 'GET /me/dashboard-templates', 'POST /me/dashboard-templates', 'POST /me/dashboard-templates/:id/apply', 'DELETE /me/dashboard-templates/:id',
+      // contract 0.15.245 (0344): pin a saved view as a personal home card
+      'GET /me/home-pins', 'POST /saved-views/:id/pin', 'POST /saved-views/:id/unpin',
+      // contract 0.15.582 (0655): a default saved view per screen
+      'GET /me/default-views', 'POST /saved-views/:id/set-default', 'POST /saved-views/:id/clear-default',
+      // contract 0.15.620 (0740): personal coloured labels on records
+      'GET /labels', 'POST /labels', 'GET /labels/links', 'PATCH /labels/:id', 'POST /labels/:id/archive', 'POST /labels/:id/assign', 'POST /labels/:id/unassign',
+      // contract 0.15.621 (0741): personal record templates
+      'GET /record-templates', 'POST /record-templates', 'POST /record-templates/:id/archive',
+      'GET /me/drafts', 'GET /me/drafts/:key', 'PUT /me/drafts/:key',
+      'DELETE /me/drafts/:key',
+      // contract 0.13.2: follow-up group C (Q267 cancel of a mistaken Quality snag record)
+      'POST /registers/quality/records/:id/cancel-snag',
+      // contract 0.14.0: site creation (Q460): the draft and its life
+      'POST /sites', 'GET /site-drafts', 'GET /site-drafts/:id', 'PATCH /site-drafts/:id', 'DELETE /site-drafts/:id', 'POST /site-drafts/:id/submit', 'POST /site-drafts/:id/decide',
+      // contract 0.14.2: the official calendar confirmation (Q440) and the mail notification kinds (Q441)
+      'GET /settings/calendar-confirmation', 'PUT /settings/calendar-confirmation', 'GET /settings/calendar/reminder-days', 'PUT /settings/calendar/reminder-days', 'GET /settings/calendar/engine', 'PUT /settings/calendar/engine', 'GET /settings/mail-policy', 'PUT /settings/mail-policy', 'GET /settings/start-checklist', 'GET /settings/mail-notification-kinds', 'PUT /settings/mail-notification-kinds',
+      // contract 0.14.3: the one-time historical-load document waiver (Q462)
+      'GET /settings/historical-waiver', 'PUT /settings/historical-waiver',
+      // contract 0.14.5: the site map of the dashboard (OV-12)
+      'GET /dashboard/site-map',
+      // contract 0.15.803: the activity heat calendar of the dashboard (item 9)
+      'GET /dashboard/activity-calendar',
+      // contract 0.15.804: the sparklines of the dashboard (item 10)
+      'GET /dashboard/sparklines',
+      // contract 0.15.1070: the alerts strip of the dashboard (FINAL-D3)
+      'GET /dashboard/alerts-strip',
+      // contract 0.14.6: the background threshold of batches (Settings, Imports)
+      'GET /settings/imports', 'PUT /settings/imports', 'GET /settings/duplicate-rows', 'PUT /settings/duplicate-rows', 'GET /settings/imports/upload-policy', 'PUT /settings/imports/upload-policy', 'GET /settings/imports/match', 'PUT /settings/imports/match', 'POST /settings/imports/match/test', 'GET /settings/template-change-notice', 'PUT /settings/template-change-notice',
+      // contract 0.15.1: the shared layout of the side menu
+      'GET /settings/nav-layout', 'PUT /settings/nav-layout',
+      // contract 0.15.41: Settings, Identity & themes
+      'GET /settings/identity', 'PUT /settings/identity',
+      // contract 0.15.97: Settings, Screens, Login page and its public read
+      'GET /settings/login-page', 'PUT /settings/login-page', 'GET /settings/ops-limits', 'PUT /settings/ops-limits', 'GET /settings/file-limits', 'PUT /settings/file-limits', 'GET /settings/system-values/:group', 'PUT /settings/system-values/:group', 'GET /settings/schedules', 'PUT /settings/schedules', 'POST /settings/schedules/run-now', 'GET /settings/training-mode', 'PUT /settings/training-mode', 'GET /settings/login-page/public', 'GET /settings/login-page/background/:slot', 'PUT /settings/login-page/background/:slot', 'PATCH /settings/login-page/background/:slot',
+      // contract 0.15.595: resource capacity planning
+      'GET /settings/capacity-plan', 'PUT /settings/capacity-plan', 'GET /capacity/plan',
+      // contract 0.15.292: the media gallery
+      'GET /photo-slots/daily-plan', 'POST /photo-slots/daily-plan/files', 'DELETE /photo-slots/daily-plan/:id/files/:fid', 'GET /photo-slots/status-update', 'POST /photo-slots/status-update/files', 'DELETE /photo-slots/status-update/:id/files/:fid',
+      'GET /settings/data-quality', 'PUT /settings/data-quality', 'GET /reports/data-quality',
+      'GET /media/settings', 'PUT /media/settings', 'GET /media/items', 'GET /media/facets', 'GET /media/items/:kind/:id/thumbnail',
+      // contract 0.15.539: the media geotag
+      'GET /media/geo/settings', 'PUT /media/geo/settings', 'GET /media/geo/status', 'POST /media/geo/scan',
+      'POST /media/exports', 'GET /media/exports/:id', 'GET /media/exports/:id/download',
+      'GET /settings/dashboard-target-policy', 'PUT /settings/dashboard-target-policy', 'GET /settings/security-locks', 'PUT /settings/security-locks', 'GET /settings/access-explanation', 'GET /settings/access-review', 'GET /settings/view-log-settings', 'PUT /settings/view-log-settings', 'GET /settings/view-log', 'GET /settings/security-pages-access', 'GET /settings/security-role-access', 'PUT /settings/security-role-access', 'GET /settings/download-locks', 'PUT /settings/download-locks', 'GET /settings/api-tokens', 'PUT /settings/api-tokens', 'GET /me/api-tokens', 'POST /me/api-tokens', 'POST /me/api-tokens/:id/revoke',
+      'GET /settings/support-access', 'PUT /settings/support-access', 'GET /support-access', 'POST /support-access', 'POST /support-access/revoke-all', 'POST /support-access/:id/revoke', 'GET /settings/guest-access', 'PUT /settings/guest-access', 'GET /guests', 'POST /guests', 'POST /guests/:user_id/expiry', 'POST /guests/:user_id/end', 'GET /settings/new-device-code', 'PUT /settings/new-device-code', 'POST /settings/new-device-code/bypass', 'GET /settings/passkeys', 'PUT /settings/passkeys', 'GET /me/passkeys', 'POST /me/passkeys/register/options', 'POST /me/passkeys/register/verify', 'DELETE /me/passkeys/:id', 'POST /users/:id/passkeys/revoke',
+      // contract 0.15.232 (migration 0243): the workspace logo and where it shows outside the app
+      'PUT /settings/identity/logo', 'PATCH /settings/identity/logo', 'PATCH /settings/identity/logo/display', 'GET /ui/public/identity', 'GET /ui/public/logo/:purpose', 'GET /ui/assets/:key',
+      // contract 0.15.206: who sees the restricted financial summary of the dashboard
+      'GET /settings/dashboard-finance-readers', 'PUT /settings/dashboard-finance-readers',
+      // contract 0.15.4: the per-site workflow locks and the status of the sites of an import
 
       'POST /sites/workflow-locks', 'PUT /sites/:id/workflow-locks', 'GET /master-import/runs/:id/sites', 'GET /import-batches/:id/sites', 'GET /settings/calendars',
       'GET /settings/holidays', 'POST /settings/holidays', 'PATCH /settings/holidays/:id', 'DELETE /settings/holidays/:id', 'POST /settings/holidays/:id/confirm',
