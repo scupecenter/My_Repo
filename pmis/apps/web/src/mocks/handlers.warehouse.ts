@@ -38,6 +38,14 @@ const ENT_LOCKS: { id: string; kind: string; target_id: string; reason: string; 
 const ENT_COLS: { id: string; kind: string; field: string; reason: string; locked_at: string; locked_by: string | null }[] = [];
 
 export const warehouseHandlers = [
+  http.get(`${B}/entity-locks/kinds`, () => HttpResponse.json([
+    { kind: 'wh_item', label_en: 'Warehouse item', record: true, column: true, right: 'warehouse_items administer, all regions', open_records: 0, open_columns: 0 },
+    { kind: 'wh_movement', label_en: 'Warehouse movement', record: true, column: true, right: 'warehouse register administer, movement region', open_records: 0, open_columns: 0 },
+    { kind: 'daily_plan', label_en: 'Daily plan', record: true, column: false, right: 'Daily Plan administer, plan region', open_records: 0, open_columns: 0 },
+    { kind: 'daily_plan_row', label_en: 'Daily plan row', record: true, column: true, right: 'Daily Plan administer, row region', open_records: 0, open_columns: 0 },
+    { kind: 'register_record', label_en: 'Register record', record: true, column: false, right: 'register administer, record region', open_records: 2, open_columns: 0 },
+    { kind: 'site', label_en: 'Site', record: true, column: false, right: 'sites administer, site region', open_records: 1, open_columns: 0 },
+  ])),
   http.get(`${B}/entity-locks`, ({ request }) => {
     const g = guard(); if (g) return g;
     const kind = new URL(request.url).searchParams.get('kind');
