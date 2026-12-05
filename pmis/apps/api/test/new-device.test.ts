@@ -128,8 +128,8 @@ describe('turned on', () => {
       expect(second.body).toMatchObject({ next: 'device_code' });
       expect((await sendCode(cookieOf(second, 'pmis_2fa')!, await mailedCode(u.id))).status).toBe(200);
       const lim = app.get(RateLimiter);
-      for (let i = 0; i < 8; i++) { lim.reset(); expect((await signIn(u.email, u.password)).status).toBe(200); }
-      lim.reset();
+      for (let i = 0; i < 8; i++) { await lim.reset(); expect((await signIn(u.email, u.password)).status).toBe(200); }
+      await lim.reset();
       expect((await signIn(u.email, u.password)).status).toBe(429);
       expect(await mailCount(u.id)).toBe(10);
     } finally {
