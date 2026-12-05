@@ -1,0 +1,1 @@
+- Registers (G-C2, G-C7; migration 4200): `permits_hse_om` gets default L1/L3 Matrix cells (holders named in Settings; no more B10-only fallback), and As-Built, Dismantle, Warehouse and Warranty/DLP approvals now close their matching workflow tasks (D15/E2/E3/B14).
