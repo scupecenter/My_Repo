@@ -1,3 +1,4 @@
+import { MENU_W } from '@/lib/popoverWidth';
 import { useExtra } from '@/lib/uiExtras';
 import * as Popover from '@radix-ui/react-popover';
 import { AutoHints } from './AutoHints';
@@ -15,6 +16,7 @@ import { useUiFeatures } from '@/api/uiFeatures';
 import { setRecentRecordsMax } from '@/lib/recordMemory';
 import { useTrainingMode, useUiIdentity } from '@/api/settings';
 import { useOpenAlertCount } from '@/api/logs';
+import { useTimeTrackingSettings } from '@/api/timeTracking';
 import { useFieldPwaSettings } from '@/api/fieldPwa';
 import { useAskFeatures } from '@/api/ask';
 import { fieldPendingCount } from '@/lib/fieldOutbox';
@@ -33,6 +35,7 @@ import { ExportDialog } from './ExportDialog';
 import { CommandPalette } from './CommandPalette';
 import { CardSwipe } from './CardSwipe';
 import { RowActions } from './RowActions';
+import { RowQuick } from './RowHoverBar';
 import { NotificationBell } from './NotificationPanel';
 import { ShortcutsHelp } from './ShortcutsHelp';
 import { Avatar } from './Avatar';
@@ -166,7 +169,8 @@ function ShellFrame() {
   const fieldOn = useFieldPwaSettings().enabled;
   // N-140 (migration 3210): the Ask menu entry appears while ask.features is on (the read fails closed: an error is off).
   const askOn = useAskFeatures().data?.enabled === true;
-  const sideItems = visibleNavItems(me.data).filter((n) => (n.key !== 'field' || fieldOn) && (n.key !== 'ask' || askOn));
+  const timeOn = useTimeTrackingSettings().enabled;
+  const sideItems = visibleNavItems(me.data).filter((n) => (n.key !== 'field' || fieldOn) && (n.key !== 'timesheet' || timeOn) && (n.key !== 'ask' || askOn));
   const ff = useUiFeatures().field_first;
   // the Field page has its own bottom tabs (tasks, snags, queue), so the shell bar steps aside there instead of stacking on it
   const barOn = !!ff?.tab_bar && loc.pathname !== '/field' && !loc.pathname.startsWith('/field/');
@@ -174,7 +178,7 @@ function ShellFrame() {
   useEffect(() => { if (barOn) document.documentElement.setAttribute('data-tabbar', ''); else document.documentElement.removeAttribute('data-tabbar'); return () => document.documentElement.removeAttribute('data-tabbar'); }, [barOn]);
   // the search box follows the personal menu: screens the person hid are left out unless they turned on "also search hidden screens" (Profile, My sidebar)
   const paletteAll = loadPref<boolean>(PALETTE_HIDDEN_KEY, false) === true;
-  const paletteItems = (paletteAll ? permittedNavItems(me.data) : withoutHidden(permittedNavItems(me.data), side)).filter((n) => (n.key !== 'field' || fieldOn) && (n.key !== 'ask' || askOn));
+  const paletteItems = (paletteAll ? permittedNavItems(me.data) : withoutHidden(permittedNavItems(me.data), side)).filter((n) => (n.key !== 'field' || fieldOn) && (n.key !== 'timesheet' || timeOn) && (n.key !== 'ask' || askOn));
   const pending = notes.data?.unread_count ?? 0;
   const current = inPeople ? NAV.find((n) => n.key === 'admin.users') : [...NAV].sort((a, b) => b.to.length - a.to.length).find((n) => loc.pathname.startsWith(n.to));
   // saved on the server (PATCH /me/preferences, 0.15.42); the cached /me is updated so the effects above do not switch it back
@@ -308,7 +312,7 @@ function ShellFrame() {
               </button>
             </Popover.Trigger>
             <Popover.Portal>
-              <Popover.Content align="end" sideOffset={6} data-testid="user-menu" className="card z-50 w-56 p-2">
+              <Popover.Content align="end" sideOffset={6} data-testid="user-menu" className={`card z-50 ${MENU_W} p-2`}>
                 <Popover.Close asChild><button className="btn w-full justify-start" data-testid="user-menu-profile" onClick={() => nav('/profile')}><UserRound size={14} />{t('top.my_profile')}</button></Popover.Close>
                 <Popover.Close asChild><button className="btn w-full justify-start" data-testid="user-menu-whats-new" onClick={() => nav('/whats-new')}><Sparkles size={14} />{t('top.whats_new')}<WhatsNewDot /></button></Popover.Close>
                 <Popover.Close asChild><button className="btn w-full justify-start" data-testid="user-menu-guide" onClick={() => nav('/guide')}><BookOpen size={14} />{t('top.guide')}</button></Popover.Close>
@@ -333,6 +337,7 @@ function ShellFrame() {
       <ExportDialog open={exp} onClose={() => setExp(false)} />
       <ShortcutsHelp />
       <RowActions />
+      <RowQuick />
       <CardSwipe />
       {me.data?.user.id && <QuickTour userId={me.data.user.id} />}
       <CommandPalette open={palette} onOpenChange={setPalette} items={paletteItems.map((i) => ({ key: i.key, to: i.to }))} />
@@ -363,7 +368,7 @@ function QuickCreate({ me, allowed }: { me: ReturnType<typeof useMe>['data']; al
         <button className="btn" data-testid="topbar-quick-create" aria-label={t('top.quick_create')} title={t('top.quick_create')}><Plus size={16} /></button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align="end" sideOffset={6} data-testid="quick-create-menu" className="card z-50 w-56 p-2">
+        <Popover.Content align="end" sideOffset={6} data-testid="quick-create-menu" className={`card z-50 ${MENU_W} p-2`}>
           {items.map((i) => <Popover.Close asChild key={i.key}><button className="btn w-full justify-start" data-testid={`qc-${i.key}`} onClick={() => nav(i.to)}><Plus size={14} />{i.label}</button></Popover.Close>)}
         </Popover.Content>
       </Popover.Portal>

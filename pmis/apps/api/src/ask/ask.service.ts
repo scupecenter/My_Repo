@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { mapDbError } from '../common/db-errors';
@@ -73,16 +73,16 @@ export class AskService {
   }
 
   /** The public feature flags any signed-in user may read (the tab gate). */
-  async features(_auth: AuthContext): Promise<{ enabled: boolean; tier: string; confirm_query: boolean }> {
+  async features(): Promise<{ enabled: boolean; tier: string; confirm_query: boolean }> {
     const f = await this.run<Json>(Prisma.sql`SELECT ask_features() AS r`);
     return { enabled: f.enabled === true, tier: String(f.tier ?? 'deterministic'), confirm_query: f.confirm_query !== false };
   }
 
-  state(_auth: AuthContext): Promise<Json> {
+  state(): Promise<Json> {
     return this.run<Json>(Prisma.sql`SELECT ask_features_state() AS r`);
   }
 
-  save(_auth: AuthContext, version: number | null, raw: unknown): Promise<Json> {
+  save(version: number | null, raw: unknown): Promise<Json> {
     const b = parse(saveSchema, raw);
     const { reason, ...value } = b;
     return this.run<Json>(Prisma.sql`SELECT admin_set_ask_features(${JSON.stringify(value)}::jsonb, ${reason}::text, ${version}::integer) AS r`);
