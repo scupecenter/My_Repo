@@ -15,7 +15,7 @@ afterEach(() => { act(() => { UI_EXTRAS.forEach((k) => clearExtra(k)); setAdminD
 describe('comfort switches: admin default and own choice', () => {
   it('follow the admin default until the person chooses; the own choice wins; "use the default" gives it back', () => {
     for (const k of UI_EXTRAS) expect(getExtra(k)).toBe(true);
-    act(() => setAdminDefaults({ skip_link: false, peek_keys: false, table_options: false, filter_folders: false, copy_link: false, remember_scroll: false }));
+    act(() => setAdminDefaults({ skip_link: false, peek_keys: false, table_options: false, filter_folders: false, copy_link: false, remember_scroll: false, totals_row: false }));
     for (const k of UI_EXTRAS) { expect(getAdminDefault(k)).toBe(false); expect(getExtra(k)).toBe(false); expect(getOwnExtra(k)).toBeUndefined(); }
     act(() => setExtra('skip_link', true));
     expect(getExtra('skip_link')).toBe(true);
