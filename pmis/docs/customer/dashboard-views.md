@@ -1,0 +1,29 @@
+# Dashboard views and display (EN / AR)
+
+## English walkthrough
+
+1. **Progress per tab**: each dashboard tab (PMO, civil works, installations) shows the progress percentage of its part next to the site count, from the weighted project status number of that part. A manager and anyone with PMO see everything; a single-part user sees only their part, per the current permissions and regions.
+2. **Large numbers**: the dashboard view menu has a "Large number size" choice: normal, large or very large. It enlarges only the headline numbers of the cards; labels and texts stay as they are. The choice is a personal display preference.
+3. **TV mode**: in TV mode you can pick the text size (standard, large, very large) and turn on "Cycle tabs" with a display time per tab (15, 30, 60 or 120 seconds), off by default. Cycling skips a tab with no display and returns to the first. It works in TV mode only and the choice is kept in the browser.
+4. **Saved views keep the look**: a saved dashboard view now also saves the tab, the reader look (density and number size) and the card order and hidden cards of the tab. Applying a view moves to its tab and sets the look, for your own reading only; the organization order does not change. Older views without these keys work as before.
+5. **Cards load as you scroll**: cards below the first screen load their data only when you scroll to them, with a loading skeleton in their place, and a card whose data has not arrived shows a gray skeleton instead of wrong zeros. The page loads in two stages: the summary, pipeline and streams first, then the rest. Printing and TV mode show everything. The "Load cards when shown" option in the view menu can be turned off to load everything at once, and if a stage fails the full dashboard is read as before.
+6. **Alerts strip on the hubs**: the same alerts strip (expiries, failed jobs, link health) shows on top of the Data Hub, the Finance Hub and the Custom Registers hub, and stays on the dashboard. Failed jobs and link health show for a System Admin only; expiries follow the view regions of each record.
+7. **Alerts in the client view**: an option in Settings > Security > Guest access shows expiry chips in the read-only client view, off by default. When on, only expiry chips show, and only for the records and regions the client already sees. No failed jobs, no link health, no staff items.
+8. **Warranty card**: a card counts the warranty and defect-liability periods that expired or are near expiry (per the "expiry radar" thresholds in Settings) and opens the warranty register. It shows only for those allowed to see that register.
+9. **Widget library**: the bar and pie charts of a dashboard widget use the same chart drawing as the registers. New widget kinds: an "SLA" measure (the share of open matching records whose current stage stayed open longer than the widget's sla_days, 1 to 365, set in Settings > Dashboard), a "map" chart (the locations of the matching records, up to 200 points, on the map tiles, or as a list when tiles are off), and a "list" chart (the latest 10 matching records).
+
+Nothing in this family changes permissions or stored data.
+
+## الشرح بالعربية
+
+1. **نسبة الإنجاز لكل تبويب**: يعرض كل تبويب في لوحة المعلومات (PMO والأعمال المدنية والتركيبات) نسبة إنجاز الجزء بجانب عدد المواقع، من رقم حالة المشروع الموزون لنفس الجزء. المدير ومن لديه PMO يرون الكل، ومن له جزء واحد يرى جزأه فقط حسب الصلاحيات والمناطق الحالية.
+2. **الأرقام الكبيرة**: في قائمة عرض اللوحة خيار «حجم الأرقام الكبيرة»: عادي أو كبير أو كبير جدًا. يكبّر أرقام عناوين البطاقات فقط؛ التسميات والنصوص كما هي. الاختيار تفضيل عرض شخصي.
+3. **وضع التلفاز**: في وضع التلفاز يمكنك اختيار حجم النص (قياسي، كبير، كبير جدًا) وتفعيل «التنقل بين التبويبات» مع مدة العرض على كل تبويب (15 أو 30 أو 60 أو 120 ثانية)، مغلق مبدئيًا. يتخطى التنقل تبويبًا بلا عرض ويعود إلى الأول، ويعمل في وضع التلفاز فقط، ويُحفظ الاختيار في المتصفح.
+4. **العروض المحفوظة تحفظ المظهر**: العرض المحفوظ في لوحة المؤشرات يحفظ الآن التبويب ومظهر القارئ (الكثافة وحجم الأرقام) وترتيب البطاقات والبطاقات المخفية في التبويب. عند تطبيق عرض ينتقل إلى تبويبه ويضبط المظهر، لقارئه فقط، ولا يتغير ترتيب المؤسسة. العروض القديمة بلا هذه المفاتيح تعمل كما كانت.
+5. **البطاقات تُحمَّل عند التمرير**: بطاقات لوحة المعلومات تحت الشاشة الأولى لا تحمّل بياناتها إلا عند التمرير إليها، ويظهر مكانها هيكل تحميل، والبطاقة التي لم تصل بياناتها تعرض هيكلًا رماديًا بدل أصفار خاطئة. تُحمَّل الصفحة على مرحلتين: الملخص ومسار المراحل والمسارات أولاً ثم الباقي. الطباعة ووضع التلفاز يعرضان كل شيء. خيار «تحميل البطاقات عند ظهورها» في قائمة العرض يمكن إطفاؤه لتحميل كل شيء دفعة واحدة، وإذا فشلت مرحلة تُقرأ اللوحة كاملة كما كانت.
+6. **شريط التنبيهات في المراكز**: شريط التنبيهات نفسه (انتهاء الصلاحيات، المهام الفاشلة، سلامة الروابط) يظهر أعلى مركز البيانات ومركز المالية ومركز السجلات المخصصة، ويبقى في لوحة المعلومات. مهام العمل الفاشلة وسلامة الروابط لمدير النظام فقط، والانتهاءات حسب مناطق عرض كل سجل.
+7. **التنبيهات في عرض العميل**: خيار في الإعدادات > الأمان > وصول الضيوف يُظهر رقائق انتهاء الصلاحية في عرض العميل للقراءة فقط، معطَّل افتراضيًا. عند التفعيل تظهر رقائق الانتهاء فقط، وللسجلات والمناطق التي يراها العميل أصلًا. لا مهام فاشلة ولا سلامة روابط ولا عناصر موظفين.
+8. **بطاقة الضمان**: بطاقة تعرض عدد فترات الضمان وفترة العيوب المنتهية أو القريبة من الانتهاء (حسب مهل «رادار الانتهاء» في الإعدادات) وتفتح سجل الضمان. تظهر فقط لمن يحق له رؤية السجل.
+9. **مكتبة الأدوات**: رسما الأعمدة والدائري لأداة اللوحة يستعملان الرسم المشترك نفسه في السجلات. أنواع جديدة: مقياس «SLA» (نسبة السجلات المفتوحة المطابقة التي بقي مستواها الحالي مفتوحًا أكثر من sla_days الخاصة بالأداة، من 1 إلى 365، تُضبط في الإعدادات > لوحة المعلومات)، ورسم «خريطة» (مواقع السجلات المطابقة حتى 200 نقطة على خريطة البلاطات، أو كقائمة إن كانت البلاطات متوقفة)، ورسم «قائمة» (آخر 10 سجلات مطابقة).
+
+لا شيء في هذه العائلة يغيّر الصلاحيات أو البيانات المخزنة.

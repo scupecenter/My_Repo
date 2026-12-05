@@ -246,6 +246,7 @@ table th[data-col='rowno'],table td[data-col='rowno']{min-width:0}
 .sc.on{background:var(--accentSoft);border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 6px 18px color-mix(in srgb,var(--accent) 22%,transparent)}
 .sc.on::after{content:"";position:absolute;inset-inline:16px;bottom:-1px;height:3px;border-radius:3px 3px 0 0;background:var(--accent)}
 .sc.on .scb{background:var(--accent);color:var(--accentInk)}
+.scp{margin-inline-start:6px;font-weight:800;font-size:15px;color:var(--ink);display:flex;flex-direction:column;align-items:flex-end;line-height:1.1;font-variant-numeric:tabular-nums}.scp em{font-style:normal;font-size:10.5px;color:var(--faint);font-weight:600}
 .scn{margin-inline-start:6px;font-weight:800;font-size:15px;color:var(--ink);display:flex;flex-direction:column;align-items:flex-end;line-height:1.1;font-variant-numeric:tabular-nums}.scn em{font-style:normal;font-size:10.5px;color:var(--faint);font-weight:600}
 .sp{min-width:230px;padding:12px 16px}.sp .scb{width:42px;height:42px}
 .sck{position:relative;display:flex;flex-direction:column;margin-inline-start:34px;padding-inline-start:30px}
@@ -256,7 +257,7 @@ table th[data-col='rowno'],table td[data-col='rowno']{min-width:0}
 .sc2{padding:9px 12px}
 .scc{margin-inline-start:18px;display:flex;gap:6px;align-items:center;font-size:12.5px;color:var(--mute)}.scc i{font-style:normal;color:var(--faint)}.scc b{color:var(--ink)}
 .sclnk{background:transparent;border:0;color:var(--accentText);font-weight:700;cursor:pointer;padding:0 4px;font-size:12px}.sclnk:hover{text-decoration:underline}
-@media (max-width:900px){.sck{margin-inline-start:0;padding-inline-start:0;width:100%;margin-top:22px}.sck::before,.sck::after{display:none}.sck .scl{position:absolute;top:-16px}.sckr{width:100%}.sc2{flex:1}.sp{width:100%}.sc2 .scn{display:none}}
+@media (max-width:900px){.sck{margin-inline-start:0;padding-inline-start:0;width:100%;margin-top:22px}.sck::before,.sck::after{display:none}.sck .scl{position:absolute;top:-16px}.sckr{width:100%}.sc2{flex:1}.sp{width:100%}.sc2 .scn{display:none}.sc2 .scp{font-size:13px}}
 @media (max-width:640px){.sct small{display:none}.scb{width:32px;height:32px}.sc{padding:8px 10px}.scc{width:100%;margin:10px 0 0}}
 @media print{.scope{display:none}}
 @media (prefers-reduced-motion:reduce){.sc,.scb{transition:none}.sc:hover:not(:disabled){transform:none}}

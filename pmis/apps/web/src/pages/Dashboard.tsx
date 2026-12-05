@@ -655,6 +655,12 @@ export function Dashboard() {
     const n = r.data?.headline?.sites_total;
     if (typeof n === "number") tabCounts[k] = n;
   }
+  // DB-O: the weighted progress of each scope, from the Project Status figure of the same three requests (the API already limits them to the reader's regions)
+  const tabPcts: Partial<Record<DashTab, number | null>> = {};
+  for (const [k, r] of [["pmo", pmoCount], ["cw", cwCount], ["te", teCount]] as const) {
+    const v = r.data?.headline?.project_status?.progress_pct;
+    if (typeof v === "number") tabPcts[k] = v;
+  }
   const prevDash = useDashboard({ ...q, ref_date: cmp ? compareRefDate(refDate, cmp) : "" }, !!cmp && !!d);
   const pd = cmp ? prevDash.data : undefined;
   // DB-P15: the filter written on printed pages and cards, and the one-card CSV
@@ -1209,6 +1215,7 @@ export function Dashboard() {
         available={(k) => k === "pmo" || !d || (d.filters.views ?? []).some((v) => v.code === tabView(k))}
         onSelect={selectTab}
         counts={tabCounts}
+        pcts={tabPcts}
       />
 
       {/* filters, reference date, export */}

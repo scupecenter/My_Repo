@@ -19,6 +19,7 @@ export function DashTabStrip({
   available,
   onSelect,
   counts = {},
+  pcts = {},
 }: {
   tabs: readonly DashTab[];
   tab: DashTab;
@@ -26,6 +27,8 @@ export function DashTabStrip({
   onSelect: (k: DashTab) => void;
   /** sites in each scope, from the dashboard data (absent while loading) */
   counts?: Partial<Record<DashTab, number>>;
+  /** weighted progress (0 to 100) of each scope, from its own Project Status figure; a scope without a figure shows none */
+  pcts?: Partial<Record<DashTab, number | null>>;
 }) {
   const { t } = useTranslation();
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -67,6 +70,12 @@ export function DashTabStrip({
           <b>{t(`dash.tabs.${k}`)}</b>
           <small>{t(`dash.tabs.${k}_sub`)}</small>
         </span>
+        {typeof pcts[k] === "number" && (
+          <span className="scp" data-testid={`dash-tab-pct-${k}`} aria-label={`${t("dash.tabs.progress")} ${(pcts[k] as number).toFixed(1)}%`}>
+            {(pcts[k] as number).toFixed(1)}%
+            <em>{t("dash.tabs.progress")}</em>
+          </span>
+        )}
         {counts[k] !== undefined && (
           <span className="scn" data-testid={`dash-tab-count-${k}`}>
             {new Intl.NumberFormat().format(counts[k] as number)}
