@@ -115,6 +115,16 @@ describe('Template mapping and aliases (Q207, Q8, Q10)', () => {
     await waitFor(() => expect(screen.getByTestId('tmap-alias-team lead (cw)')).toHaveAttribute('data-status', 'mapped'));
   });
 
+  it('fills the target of a company alias from the parties picker (U-21)', async () => {
+    await signIn('pm');
+    renderApp(<Routed />, { route: '/templates/mapping?tab=contractor' });
+    const u = userEvent.setup();
+    await u.type(await screen.findByTestId('alias-party-contractor-search'), 'Al-Nahda');
+    const opts = await screen.findAllByTestId(/^alias-party-contractor-opt-company-/);
+    await u.click(opts[0]!);
+    expect(screen.getByTestId('alias-target')).toHaveValue('Al-Nahda Contracting');
+  });
+
   it('renders in Arabic', async () => {
     await signIn('pm');
     renderApp(<Routed />, { route: '/templates/mapping?tab=region', locale: 'ar' });
