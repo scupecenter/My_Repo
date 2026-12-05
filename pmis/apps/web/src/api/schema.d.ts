@@ -184,6 +184,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/calendar-timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's own dated lines for the My Work timeline
+         * @description Migration 1530 (item 13, WH-13). The same dated lines the personal calendar feed carries (planned dates, permit expiries and the kinds Settings turned on), read in the app with no secret link. Own rows only; reading it is not a feed read. No write.
+         */
+        get: operations["getMyCalendarTimeline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/calendar-feed/{file}": {
         parameters: {
             query?: never;
@@ -23301,6 +23321,7 @@ export interface components {
             field_trip?: boolean;
             vehicle_due?: boolean;
             pm_due?: boolean;
+            expiry_radar?: boolean;
         };
         /** @description 0.15.1076: DB-P15: the filter written on printed dashboards and cards and a one-card CSV export (Settings > Screens > Dashboard). */
         UiDashPrint: {
@@ -32311,6 +32332,37 @@ export interface operations {
                     "application/json": {
                         enabled: boolean;
                         removed: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getMyCalendarTimeline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The lines, oldest date first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            uid: string;
+                            kind: string;
+                            /** @description YYYY-MM-DD */
+                            date: string;
+                            site_code: string;
+                            title: string;
+                            code: string;
+                        }[];
                     };
                 };
             };

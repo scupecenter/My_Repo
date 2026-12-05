@@ -53,6 +53,12 @@ export class MeController {
     return this.me.feedRevoke(auth);
   }
 
+  /** WH-13: my dated lines for the My Work timeline (migration 1530). Own data only; the kinds are the ones Settings turned on. */
+  @Get('calendar-timeline')
+  feedTimeline(@Auth() auth: AuthContext) {
+    return this.me.feedTimeline(auth);
+  }
+
   /** The feed itself, read by a calendar app with the secret link and no session. A wrong, rotated or revoked link answers 404 and nothing else. */
   @Public()
   @Get('calendar-feed/:file')

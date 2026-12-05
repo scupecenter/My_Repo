@@ -603,6 +603,24 @@
     "failed": "The admins could not be notified. Try again later.",
     "id": "Employee ID"
   },
+  "myWorkTimeline": {
+    "title": "My dates, next 30 days ({{n}})",
+    "hint": "The dated lines of your own calendar feed, shown here. Settings decides which kinds appear.",
+    "empty": "No dated lines in the next 30 days.",
+    "kind": {
+      "planned": "Planned task",
+      "permit_expiry": "Permit expires",
+      "dlp_end": "Warranty / DLP ends",
+      "tool_calibration": "Calibration or inspection",
+      "meeting": "Meeting",
+      "field_trip": "Field trip",
+      "vehicle_due": "Vehicle due",
+      "pm_due": "Preventive maintenance",
+      "issue_due": "Issue due",
+      "invoice_due": "Invoice due",
+      "deliverable_due": "Deliverable due"
+    }
+  },
   "myWork": {
     "title": "My Work",
     "hello": "Hello {{name}}. Your tasks, newest first.",
@@ -613,7 +631,11 @@
     "empty_title": "You are all caught up",
     "empty_body": "No task is assigned to you in your regions.",
     "go_approvals": "Approvals",
-    "ics": "Calendar file (.ics)"
+    "ics": "Calendar file (.ics)",
+    "feed_door_hint": "Your private calendar feed. Open Profile to turn it on or off or to get the link.",
+    "feed_off": "Calendar feed: off",
+    "feed_on_unread": "Calendar feed: on, not read yet",
+    "feed_on_read": "Calendar feed: on, last read {{date}}"
   },
   "approvals": {
     "standin_text": "You have {{count}} approvals waiting. Going away? Name a stand-in.",
@@ -10592,6 +10614,14 @@
     "cf_vehicle_due_hint": "A line on the inspection and insurance expiry dates of the vehicles in your bookings.",
     "cf_pm_due": "Preventive maintenance due",
     "cf_pm_due_hint": "A line on the next due date of the preventive maintenance schedules whose last record you created.",
+    "cf_expiry_radar": "Expiry radar dates",
+    "cf_expiry_radar_hint": "A line for each date the Expiry radar watches (the registers listed in Settings), for current approved records you created. Registers with their own kind above are not repeated.",
+    "cf_issue_due": "Issue due dates",
+    "cf_issue_due_hint": "A line on the due date of each open issue you created (no resolution date yet).",
+    "cf_invoice_due": "Invoice due dates",
+    "cf_invoice_due_hint": "A line on the due date of each unpaid invoice you created.",
+    "cf_deliverable_due": "Deliverable due dates",
+    "cf_deliverable_due_hint": "A line on the due date of each deliverable you created that is not accepted yet.",
     "extras_title": "On this device",
     "extras_note": "These switches affect only this browser. Nothing is saved on the server.",
     "extra_copy_link": "Copy-link button in drawers",
