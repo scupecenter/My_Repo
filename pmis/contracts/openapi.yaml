@@ -27441,6 +27441,9 @@ components:
         count: { type: integer, description: '0.4.2. With `open_snags`: the number of open snags of the stream that block the task.' }
         scope: { type: string, enum: [CW, TE], description: '0.4.2. With `open_snags`: the stream of the blocking snags.' }
         existing_id: { type: string, format: uuid, description: '0.4.5. With `duplicate` on a register record: the record that exists already (GECOL and HLC have one per site; make a new version of it).' }
+        existing_code: { type: string, description: '0.15.1504. With `duplicate_active_site`: the Site ID of the active site that holds the code.' }
+        existing_name_en: { type: string, description: '0.15.1504. With `duplicate_active_site`: the English name of that site.' }
+        existing_name_ar: { type: [string, 'null'], description: '0.15.1504. With `duplicate_active_site`: the Arabic name of that site.' }
         upload_id: { type: [string, 'null'], format: uuid, description: '0.15.3. With `upload_processing`: the upload of the same file still being checked (open `GET /import-batches/{upload_id}`).' }
         run_id: { type: string, format: uuid, description: '0.15.3. With `upload_processing` on `POST /master-import/runs` or an apply: the run still being compared.' }
         already_applied: { type: boolean, description: '0.15.36. With `invalid_transition` on `POST /master-import/runs/{run_id}/apply`: another run already applied this file (`applied_run_id`); a System Admin may re-apply it with `historical_load.reapply`.' }
