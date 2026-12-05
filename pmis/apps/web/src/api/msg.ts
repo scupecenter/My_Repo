@@ -176,13 +176,12 @@ export function useSetIdentity(user: UserDetail) {
 
 /**
  * The numbers beside Approvals and My Work in the menu: the totals the two lists already answer (`counts.total` of GET /approvals and of the do-now bucket of
- * GET /me/tasks, one row asked). Read again every minute like the unread messages; no new endpoint.
+ * GET /me/tasks) read by one light call, GET /me/menu-counts. Read again every minute like the unread messages, not while the tab is hidden.
  */
 export function useMenuCounts(approvals: boolean, myWork: boolean): { approvals: number; my_work: number } {
   const poll = usePollMs().menu;
-  const a = useQuery({ queryKey: ['menu-count', 'approvals'], enabled: approvals, refetchInterval: poll, refetchIntervalInBackground: false,
-    queryFn: () => api.get<{ counts?: { total?: number } }>('/approvals', { query: { tab: 'all', limit: 1 }, headers: LIVE }).then((r) => r.counts?.total ?? 0) });
-  const w = useQuery({ queryKey: ['menu-count', 'my_work'], enabled: myWork, refetchInterval: poll, refetchIntervalInBackground: false,
-    queryFn: () => api.get<{ counts?: { total?: number } }>('/me/tasks', { query: { bucket: 'do_now', limit: 1 }, headers: LIVE }).then((r) => r.counts?.total ?? 0) });
-  return { approvals: a.data ?? 0, my_work: w.data ?? 0 };
+  // one light call for both numbers (N-002); the poll pauses while the tab is hidden (refetchIntervalInBackground false, N-024)
+  const q = useQuery({ queryKey: ['menu-count'], enabled: approvals || myWork, refetchInterval: poll, refetchIntervalInBackground: false,
+    queryFn: () => api.get<{ approvals: number | null; my_work: number | null }>('/me/menu-counts', { headers: LIVE }) });
+  return { approvals: approvals ? q.data?.approvals ?? 0 : 0, my_work: myWork ? q.data?.my_work ?? 0 : 0 };
 }
