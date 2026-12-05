@@ -19,6 +19,7 @@ import { moveRow, setSection, tabRows, toggleWidth, toLayout, type CardRow } fro
 import { QueryFallback } from '@/components/States';
 import { FinanceReadersPanel } from "./FinanceReadersPanel";
 import { ProgressRag } from "./ProgressRag";
+import { DelayRisk } from "./DelayRisk";
 import { SettingsChangeLog } from "./SettingsChangeLog";
 import { CurveSource } from "./CurveSource";
 import { ForecastMethod } from "./ForecastMethod";
@@ -166,6 +167,7 @@ export function DashboardSettings() {
       <SnapshotSchedule />
       <TabActivities />
       <ProgressRag />
+      <DelayRisk />
       <CurveSource />
       <ForecastMethod />
       <ForecastWindow />
