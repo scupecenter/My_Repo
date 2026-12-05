@@ -6,10 +6,11 @@
 # @img/sharp-libvips-* (LGPL-3.0-or-later, the image engine under `sharp`, recorded decision D63): the exact platform builds of one version, used unmodified as a dynamically linked library.
 # duck@0.1.12 declares the license "BSD" without a clause count; its LICENSE file is the 2-clause BSD text (pulled in by mammoth > lop, API only).
 # web-push@4.0.0 is MPL-2.0 (file-level copyleft); reviewed exception, used unmodified as a dependency, API only (web push, D65).
+# elkjs@0.11.1 is EPL-2.0 (weak copyleft); reviewed exception: graph-layout engine of Prisma Studio's dev UI (@prisma/studio-core), used unmodified, and present in the production scan only because npm installs devOptional packages under --omit=dev.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 allow='MIT;MIT*;ISC;Apache-2.0;BSD-2-Clause;BSD-3-Clause;0BSD;Unlicense;(MIT AND Zlib);(MIT OR GPL-3.0-or-later);OFL-1.1'
-skip='@gsdn/pmis-api@0.1.0;@gsdn/pmis-web@0.1.0;buffers@0.1.1;duck@0.1.12;@img/sharp-libvips-linux-x64@1.3.4;@img/sharp-libvips-linux-arm64@1.3.4;@img/sharp-libvips-linuxmusl-x64@1.3.4;@img/sharp-libvips-linuxmusl-arm64@1.3.4;web-push@4.0.0'
+skip='@gsdn/pmis-api@0.1.0;@gsdn/pmis-web@0.1.0;buffers@0.1.1;duck@0.1.12;@img/sharp-libvips-linux-x64@1.3.4;@img/sharp-libvips-linux-arm64@1.3.4;@img/sharp-libvips-linuxmusl-x64@1.3.4;@img/sharp-libvips-linuxmusl-arm64@1.3.4;web-push@4.0.0;elkjs@0.11.1'
 for app in api web; do
   echo "== apps/$app"
   (cd "apps/$app" && npx --yes license-checker-rseidelsohn@4.3.0 --production --onlyAllow "$allow" --excludePackages "$skip" --summary)
