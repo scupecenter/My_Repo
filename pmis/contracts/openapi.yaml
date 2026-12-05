@@ -4,6 +4,7 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
@@ -11,6 +12,7 @@ info:
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
+    - 0.15.4635 (2026-12-03): DAY1-3, the On-Air sites pulse softly on the site map (web only; no path, schema or migration change). Additive.
     - 0.15.2785 (2026-12-03): N-094, a Slack or Microsoft Teams incoming-webhook destination (migration 5066, mirror `db/sql/5066_chat_webhook.sql`). Additive. The outbound destination kind `chat` (`OutboundDestinationInput.kind`, `OutboundDestination.kind`) and the notification kinds `approval_due` and `sla_escalation` in `event_kinds`. A chat destination listens to those two kinds only (422 `validation_failed` on `/events` otherwise; no other kind may list them). Its URL is stored encrypted (the URL is the secret) and the list shows the host with a masked path. The message is `{text: <notice title>}`; no link, id or body. Same switch, `disable_export` lock, queue, retries, log and audit as 0.15.475. SMS and calendar sync are not built. No table, permission key, role or grant change; the worker door `outbound_claim` also returns the kind.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
@@ -41,6 +43,7 @@ info:
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
     - 0.15.4991 (2026-12-04): Uplink Site Not Ready as an issue cause, automatic for every in-delivery site (no migration; plan `docs/plans/2026-12-04-uplink-not-ready-issues.md`). Additive. `GET /issues/stopped-rows` also returns, for an active site that is not finished and not On-Air, a row when its uplink site (a site code of the file) is not On-Air: `why` `uplink_not_ready`, category `Telecom`, reason `Uplink Site Not Ready`. One row per site: a site that also has a late or blocked task keeps that row and gets `uplink_not_ready` true with `uplink_site_code` and `uplink_site_name`. `IssueStoppedRow.task_code`, `stage_code` and the task name fields can be null on an uplink-only row; `counts.uplink_not_ready` is new. Computed, never stored; no table, setting, route or permission change.
+    - 0.15.4990 (2026-12-04): the table text alignment option takes a third value, `end` (migration 4990, mirror `db/sql/4990_table_align_end.sql`; plan `docs/plans/2026-12-04-table-align-end.md`). Additive. `TableDisplay.align` (GET/PUT `/settings/table-display`) and the `display.align` of a saved view accept `start`, `center` or `end`; a stored value reads as before. The option moves the data rows and the column headers together. `admin_set_table_display` is changed in place; no table, no route, no permission change.
     - 0.15.1625 (2026-12-01): suggested links on save (L2; migration 1625, mirror `db/sql/1625_link_suggest.sql`). Additive, read only. New `GET /registers/{key}/link-suggest/{field}?site_id=&hint=` (`getRegisterLinkSuggest`): up to 3 records to propose for an empty declared link field, from the same candidates and under the same rights as the picker (`link-options`); ranked exact text of `hint` (a number typed in the record), contains, same site, most recent, each with its `reason`. Nothing is saved; the web form fills the field on one click. No table, grant, role or permission change.
     - 0.15.1626 (2026-12-01): early conflict warning before save (L7; migration 1626, mirror `db/sql/1626_save_warnings.sql`). Additive, read only. New `GET /registers/{key}/save-warnings?site_id=&data=` (`getRegisterSaveWarnings`): the conflicts a draft record would meet later, as warnings, never a block: `team_scope` (the team specialization is not allowed for the scope, Settings team / scope match), `no_contract` (no active contract of the company covers the scope on the order date), `permit_expired` (the site has permits of a type that ended and none valid today). Needs the register view; the permit warning follows the permit register region view. Nothing is saved. No table, grant, role or permission change.
     - 0.15.1065 (2026-11-29): GR-7, finance controls over the existing registers (migration 1065, mirror `db/sql/1065_finance_controls.sql`). Additive: `GET /finance-hub/controls` (3-way match per order beyond a tolerance, duplicate invoices by supplier and invoice number, custody per person) and in the finance_hub section of ui.features the widget `controls` and `match_tolerance_pct`. Derived and read only; no table, no permission change; approval limits by amount are not included. Payment block: `finance_hub.block_payment` (default false, Settings > Screens > Finance hub). When on, `POST`/`PATCH /registers/invoices/...` that leave `invoice_state` = Paid are refused (422, code `payment_blocked` on `/data/invoice_state`) while the 3-way match flags the order the invoice bills; the check runs in the API after the save and the request rolls back. No trigger, no stored flag, no permission change; bulk import is not covered.
@@ -86,6 +89,8 @@ info:
     - 0.15.832 (2026-11-29): N-054, range copy, paste and fill-down on the Site Master grid. Additive. `TableDisplay` (GET/PUT `/settings/table-display`, the `display` of a saved view) gains the optional boolean `rangeedit` (default true), on the same framework as `groupbar`: the organization default is Settings > Screens > Tables, the personal choice is per screen in the Layout panel. Every pasted or filled cell is saved through the existing one-cell edit, so its validation, version check and audit apply. Migration 0832 (mirror `db/sql/832_range_edit_display.sql`) changes `table_display_seed()` and `admin_set_table_display` in place; no table, no new route, no permission change.
     - 0.15.896 (2026-11-29): the On-Air board of the regions (N-115; no migration, no table, read only). `GET /dashboard/on-air-board` (needs `dashboard.view`; the regions are those of the caller's sites view scope): per region the sites, the sites On-Air (approved MS6 task), the percentage, the sites that reached On-Air this month and last month, and the streak in months (months in a row up to this month with at least one site On-Air; a running month with none does not break it until it ends) with the best streak. Ranked by this month, then the total, then the streak. Nothing is written.
     - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
+
+    - 0.15.1630 (2026-11-29): data intake DI-4, learned mappings (migration 5061, mirror `db/sql/5061_learned_mappings.sql`; builds on 1629). Additive. A name accepted in the review queue is kept as an entity alias with `source` `learned`, so the next file that writes it is known at once; `ImportAlias` gains the optional `source` (`manual` or `learned`). No permission change.
     - 0.15.1629 (2026-11-29): data intake DI-3, the staging table and the review queue (migration 1629, mirror `db/sql/1629_intake_staging.sql`; builds on 0930 and 0931). Additive. `GET /import-intake`, `POST /import-intake/stage` and `POST /import-intake/decide`, all for `templates` edit for all regions (403 `action_forbidden` otherwise; no permission added). Staging scores names with the match engine and links nothing. A match is pre-selected, there is no automatic acceptance; accepting writes only an entity alias (0930) and the decision on the row, and a name that already means another record becomes `conflict`.
     - 0.15.931 (2026-11-29): data intake DI-2, the match engine with a confidence score (migration 0931, mirror `db/sql/931_data_match.sql`; builds on 0930). Additive. `GET` and `PUT /settings/imports/match` (`getImportsMatch`, `setImportsMatch`): the setting `imports.match`, three whole numbers `auto` (default 90), `review` (60) and `gap` (10); every signed-in user reads, a System Admin or an all-regions delegate of `settings` edit changes (reason, If-Match, audited `imports_match_update`). `POST /settings/imports/match/test` (`testImportsMatch`, same right as the import aliases): up to 50 written names of one kind (site, contractor, user) against the engine; each answer lists candidates with a score 0 to 100 and a reason (`code` 100, `alias` 98, `name` 95, `similar` up to 90) and a decision `match`, `review` or `none`. The decision is a label only; nothing is linked or changed. The engine itself (`data_match`) is not callable by the application role.
     - 0.15.930 (2026-11-29): data intake DI-1, one alias table and one normaliser (migration 0930, mirror `db/sql/930_entity_aliases.sql`). Additive. `GET /import-aliases` and `PUT /import-aliases` accept three more kinds, `site`, `contractor` and `user`: a written name and the one record it means (target: the Site ID or Site Owner ID, the contractor name, the email or employee id). The name is compared after `alias_norm` (Arabic letter forms, tashkeel, Arabic-Indic digits, accents, case and punctuation removed). Same right as the region and role aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); an alias is never a grant and is switched off, never deleted. `ImportAlias.kind` and `ImportAliasInput.kind` gain the three values; `ImportAliasInput.alias` allows 120 characters. No new path.
@@ -126,6 +131,7 @@ info:
     - 0.15.156 (2026-11-27): Web Push for field engineers (migration 0256; CHANGELOG WebPush). Additive. (1) `GET /me/push` (`getMyPush`): whether push is on for the server (`enabled`, `public_key`) and how many of the caller's browsers are subscribed. (2) `POST /me/push/subscribe` and `POST /me/push/unsubscribe`: own browsers only; subscribe answers 409 while the server has no VAPID keys. (3) `GET /admin/web-push` (`getAdminWebPush`, System Admin): on or off and the counts. The keys come only from the environment (VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT); with any missing push is off. The push carries no title or body, only a fixed notice that opens the inbox. The bell and the e-mail are unchanged.
     - 0.15.861 (2026-11-28): executive weekly pack (migration 0861, mirror `db/sql/861_weekly_pack.sql`; dashboard item 7). Additive. `POST /exports/master` takes `pack: weekly` and `format: xlsx|pdf`; a schedule of `/exports/schedules` takes the same two keys in its `spec`, so the pack runs through the existing scheduled export (owner opens Exports, or unattended while the system switch is ON; mail notice as for any schedule). One file: the dashboard workbook plus S-curve (weekly snapshots, last 26), open risks and the warehouse stock summary (received, issued, remaining); the PDF form carries the same figures. Read with the caller's own rights. No new endpoint.
     - 0.15.863 (2026-11-29): the route planner of the site map (N-081; migration 0863, mirror `db/sql/863_map_route_link.sql`). Additive. `UiMap` gains the optional `route_link_url` (empty or an https address with `{points}`; 422 `invalid` at `/sections/map/route_link_url` otherwise). The route itself is browser only: nothing is stored, no new endpoint.
+    - 0.15.4987 (2026-12-03): R3-6 rollout completion (decRC-1) - the guard area `pages` (migration 1630, mirror `db/sql/1244_unsaved_guard_pages.sql`). Additive. `UiUnsavedGuard` gains `pages` (default true): the standalone data-entry pages outside dialogs, drawers, inline edits and Settings (a new site, an employee id, an intake review, a template mapping). The sign-in and security pages never carry a draft and are not part of the area. No new path.
     - 0.15.262 (2026-11-27): the unsaved-changes guard joins `ui.features` as the section `unsaved_guard` (migration 0401, mirror `db/sql/400_ui_unsaved_guard.sql`; CHANGELOG UnsavedGuard, Decision 11). Additive: `UiFeatures` and `UiFeaturesPatch` gain `unsaved_guard` (`UiUnsavedGuard`: `enabled` and one boolean per area); a stored value without the section takes the seed (guard on everywhere). No new path.
     - 0.15.155 (2026-11-27): search inside uploaded document contents (migration 0255; CHANGELOG DocContentSearch). Additive. (1) `SearchHit` gains the optional `snippet` (documents group only): where the words were found inside the file, else null. (2) `GET /admin/document-search-index` (`getDocumentSearchIndex`): counts of indexed, empty, unsupported, too large, failed and pending files (System Admin). Text is extracted off the request path from clean-scan PDF and DOCX files and is visible only with the documents view right in the file's region.
     - 0.15.892 (2026-11-29): OCR of scanned documents (review backlog N-090, second half; migration 0892, mirror `db/sql/892_ocr_scanned_documents.sql`). Additive. When the System Admin switch `documents.ocr_enabled` is on (default off), the background indexing pass also reads clean-scan image files whose text row is unsupported or empty, and clean-scan PDF files without a text layer, with OCR (English and Arabic) and the found text joins the document contents search of 0.15.155; a file is OCRed once (`ocr_at` on the text row). New path `PUT /admin/document-search-index/ocr-enabled` (`setDocumentSearchOcrEnabled`; System Admin, a reason and If-Match, audited `document_ocr_update`); `DocumentSearchIndex` gains `ocr_enabled`, `ocr_version`, `ocr_done` and `ocr_pending`. Scanned PDF files without a text layer (`empty`) are read through their rendered pages, the first 20 pages of each file. No permission or visibility change: the search rules of 0.15.155 apply to the OCR text unchanged.
@@ -244,10 +250,10 @@ info:
     - 0.15.434 (2026-11-28): the weights preview lists the item level differences against the set in force (Settings review gap 7; no migration). Web only, no path or schema change: Settings > Weights > Preview now also shows, from the saved draft and the set in force (`GET /settings/weight-sets/{id}` and the list), which activities and items are added, removed or changed (name, weight, unit, measure rule). Nothing is written.
     - 0.15.510 (2026-11-27): the orphans alert of the register links (D60 follow-up; migration 0650, mirror `db/sql/649_link_orphans_alert.sql`). Additive. New alert kind `link_orphans` for the generic alert rules (params `register_key`, `field_code`, `min_rows`; one in-app notification per declared link with at least `min_rows` dangling rows, once per working week) and `GET /settings/alert-rules/link-orphans` (`getLinkOrphans`, System Admin): the dangling counts per link with up to 20 example record ids.
     - 0.15.929 (2026-11-29): the empty-link reminder (decision 4; migration 1083, mirror `db/sql/1083_alert_link_empty.sql`). Additive. New alert kind `link_empty` for the generic alert rules (params `register_key?`, `field_code?`, `min_rows` 1..100000): fires once a week per active declared register link that has at least `min_rows` current records with the link field still empty. Placeholders {{register}}, {{field}}, {{target}}, {{count}}. Notifications only; `GET /settings/alert-rules` offers it in its catalogue.
-    - 0.15.930 (2026-11-29): two more alert kinds for decision 4 (migration 1086, mirror `db/sql/1086_alert_dlp_result_kinds.sql`). Additive. `dlp_ending` {days_before 0..365}: active sites whose final-acceptance task (B15, D18) is open and whose DLP end date is within the days. `result_failed` {register_key, field_code, fail_values, snag_field?}: once per current record whose result field holds a failing value and has no snag linked; it asks the audience to raise the snag and opens nothing itself. Notifications only.
+    - 0.15.1086 (2026-11-29): two more alert kinds for decision 4 (migration 1086, mirror `db/sql/1086_alert_dlp_result_kinds.sql`). Additive. `dlp_ending` {days_before 0..365}: active sites whose final-acceptance task (B15, D18) is open and whose DLP end date is within the days. `result_failed` {register_key, field_code, fail_values, snag_field?}: once per current record whose result field holds a failing value and has no snag linked; it asks the audience to raise the snag and opens nothing itself. Notifications only.
     - 0.15.829 (2026-11-29): training mode banner (N-095, migration 0829). New GET and PUT /settings/training-mode (System Admin writes, with a reason, a step-up and If-Match; audited training_mode_update). Additive; it changes no data, mail or permission.
     - 0.15.801 (2026-11-28): anomaly alerts (dashboard item 6 of the 20-item list; migration 0801, mirror `db/sql/800_anomaly_alerts.sql`). Additive. Three new alert kinds for the generic alert rules (notifications only, no endpoint added): `region_progress_drop` (params `points`, `days`), `stuck_site` (param `days`) and `contractor_rejection_spike` (params `days`, `min_rejections`, `factor`). The kind enum of `AlertRule` and `AlertRuleInput` grows; `GET /settings/alert-rules` lists the three kinds in its catalogue.
-    - 0.15.1074 (2026-11-30): dashboard hub tiles (FINAL-D1; migration 1235, mirror `db/sql/1234_dash_hub_cards.sql`). Additive. The card `hub_cards` joins the card catalogue of Settings, Screens, Dashboard. No endpoint or schema change: the card reads the numbers of `GET /dashboard/ops`.
+    - 0.15.1074 (2026-11-30): dashboard hub tiles (FINAL-D1; migration 1235, mirror `db/sql/1235_dash_hub_cards.sql`). Additive. The card `hub_cards` joins the card catalogue of Settings, Screens, Dashboard. No endpoint or schema change: the card reads the numbers of `GET /dashboard/ops`.
     - 0.15.1073 (2026-11-30): the dashboard shows a loading skeleton while the first answer arrives (FINAL-D5, part). Browser only; no path, schema or rule changes, the contract is unchanged.
     - 0.15.1291 (2026-11-30): the site map shows a message when no site can be drawn (SUP-15). Browser only; no path, schema or rule changes, the contract is unchanged.
     - 0.15.1239 (2026-11-30): the team safety certificates join the dashboard alerts strip (FINAL-D3 follow-up; migration 1239, mirror `db/sql/1239_dash_strip_team_certs.sql`). Additive, read only. `AlertsStrip.team_certs` (`{expired, soon, lead_days}` or null): active contractor teams whose safety certificate expired or ends within `contractor_rules.safety_cert_lead_days`, for a caller who may view the Contractors register (limited to the regions of that register for a regional caller), null otherwise. One definer function `dash_strip_team_certs()` wraps the read (external_teams is definer-only); no table, setting, grant or permission change besides EXECUTE on that function.
@@ -358,7 +364,7 @@ info:
     - 0.15.512 (2026-11-28): the orphan counts of the declared links for the Settings links editor (D60 follow-up; migration 0660, mirror `db/sql/659_link_orphans_report.sql`). Additive. New `GET /registers/links/orphans` (`listRegisterLinkOrphans`, System Admin only): per active link, `rows_with_value` and `orphan_rows`; read only, from `register_link_orphans()`. One new read function, no table, no change to an existing grant.
     - 0.15.572 (2026-11-28): the register rules screen lists the rules keys of every register (L9; migration 0643, mirror `db/sql/642_register_rules_screen.sql`). `GET /settings/register-rules`: the catalogue also offers `currency` of Financial Advances and `master_export` (yes or no) of Car Dispatcher, Financial Advances and Daily Plan (changing `master_export` changes the Master template, which has to be downloaded again); `items` now lists every active register that has rules, each with `other`: the keys that are not editable here (scope maps, scopes, field lists, Daily Plan levels), read only. `PUT` is unchanged (catalogue keys only). Additive.
     - 0.15.15 (2026-11-14): three-column workflow editor (owner request 2026-11-14; migration 0096; CHANGELOG 139). Additive. New path `PUT /workflow/versions/{version}/tasks/{task_code}/closing` (`setTaskClosing`). `GateCondition.offset_wd` and the `date_field` condition work end to end (a date of a task, of the site or a date custom field plus working days). The structural freeze endpoints `GET` and `PUT /settings/structural-freeze` and `POST /settings/structural-freeze/lift` are now implemented by the API (they were contract and mock only); setting a window after a lift locks again; the freeze now also stops replacing the structure, removing a milestone or gate, moving a task to another milestone and choosing the closing task. Version 0.15.13 is reserved for PR 132.
-    - 0.15.12 (2026-11-13): workflow editor phase 2 (owner request 2026-11-13; migration 0094; CHANGELOG 136). Additive. New paths: `POST /workflow/versions/{version}/tasks/insert-preview` (`previewTaskInsert`), `POST /workflow/versions/{version}/tasks/insert` (`insertTaskDefinition`: a new task between existing tasks with cascade rewiring, optionally added to the open sites), `PUT /workflow/versions/{version}/tasks/{task_code}/successors` (`replaceTaskSuccessors`). New schemas `TaskInsertPreview`, `TaskInsertResult`. The structural edit and the site migration are implemented (owner decisions 2026-11-13, maximum flexibility; the pilot is complete and the freeze B9 is off unless a window is set): `PUT /workflow/versions/{version}` (`replaceWorkflowDraft`, `WorkflowStructure` is now milestones, gates with conditions and SLA, task_moves, reason), `POST /workflow/versions/{version}/migrations` (`migrateSites`, synchronous 200, no job), `POST /workflow/site-migrations/{migration_id}/revert` (`revertSiteMigration`, `SiteMigration.revertible`). Version 0.15.11 is reserved for PR 123.
+    - 0.15.12 (2026-11-13): workflow editor phase 2 (owner request 2026-11-13; migration 0094; CHANGELOG 136). Additive. New paths: `POST /workflow/versions/{version}/tasks/insert-preview` (`previewTaskInsert`), `POST /workflow/versions/{version}/tasks/insert` (`insertTaskDefinition`: a new task between existing tasks with cascade rewiring, optionally added to the open sites), `PUT /workflow/versions/{version}/tasks/{task_code}/successors` (`replaceTaskSuccessors`). New schemas `TaskInsertPreview`, `TaskInsertResult`. The structural edit and the site migration are implemented (owner decisions 2026-11-13, maximum flexibility; the freeze B9 is off unless a window is set): `PUT /workflow/versions/{version}` (`replaceWorkflowDraft`, `WorkflowStructure` is now milestones, gates with conditions and SLA, task_moves, reason), `POST /workflow/versions/{version}/migrations` (`migrateSites`, synchronous 200, no job), `POST /workflow/site-migrations/{migration_id}/revert` (`revertSiteMigration`, `SiteMigration.revertible`). Version 0.15.11 is reserved for PR 123.
     - 0.15.11 (2026-11-13): the historical Master load approved directly, with the register sheets of the same file (two owner decisions of 2026-11-12; migrations 0092 and 0093; CHANGELOG 134 and 135; renumbered after the merge with main). Additive. Part A, the historical load of the Master approved directly (owner decision 2026-11-12 "Direct approval"; migration 0087; CHANGELOG 129). Additive. (1) `MasterImportApplyRequest.historical_load.approve_directly` (default false = exactly as before): only with the historical-load option (a System Admin, a step-up, the waiver open, a reason) and `mode` submit (422 `validation_failed` otherwise; outside `historical_load` the field is unknown, 422). Every task row of the run's batches that is submitted (a row with an actual date) is then approved at once as an admin override, with no L2 step: state `approved`, approved date, a workflow step `approve` with the note "historical load: approved directly (admin override)", the level actors, the SLA closed, the successors unlocked, milestones and gates recalculated; the documents are treated as the historical waiver treats them. Rows without an actual date stay saved; a refused row stays an error of its own. The batches and their rows read approved. It works the same for an apply in the background (0.15.5) and for a batch sent in chunks (0.14.6): the choice is stored with the run and the batch, never taken from a later call. Every normal task keeps L1 then L2. (2) `TaskSummary.historical_direct_approved`: the "Admin override" badge, an audit row `task_historical_direct_approval` per task (`is_admin_override`, the reason of the load); cleared when the task leaves the approved state. (3) KPIs: counted in `KpiMeta.override_flagged_count` and in the new `KpiMeta.historical_direct_flagged_count`; treated like the other overrides in the SLA and on-time figures (left out when `exclude_overrides` is on) and in the health factors D and F; counted in progress, Project Status, milestones and site status like any approved task. (4) `MasterImportOutcome.approve_directly` and `MasterImportOutcome.batches[].approved`. Part B, the register sheets of the historical Master load, from the same file (owner decision 2026-11-12 "Everything from the one file"; migration 0088; CHANGELOG 130). Additive. (1) `MasterImportApplyRequest.historical_load.registers` (default false = exactly as before): only with the historical-load option (a System Admin, a step-up, the waiver open, a reason, `mode` submit; 422 / 403 otherwise). The API reads the register sheets of the file stored with the run (RF & Design, Acquisition, Permission Log, PR-PO, GECOL, HLC, As-Built, Risk Register; its SHA-256 checked) and maps them onto the register templates (TPL-RF ... TPL-RISKS) with the maps of `tools/master-import` (one source of truth, shipped with the API): mechanical normalisation only (spaces, Site IDs, dates and numbers typed as text, list case, N/A / Pending / Cancelled in a date or number cell to blank, an ambiguous dd/mm read day first and noted). Personal columns (landlord, contact person, phone, e-mail; Q469) are never read. Each sheet becomes a register batch of the run's `group_id` (`source` `master_import`, the historical mark), sent after the Master batches, in chunks when big (0.14.6) and in the background with the apply (0.15.5); a row the register cannot read is an error row of its batch; a sheet that is missing or cannot be read is listed in `outcome.skipped` with its reason; nothing stops the apply. Site-scoped registers check the Site ID against GSDN Workspace sites; the Risk Register is keyed by its Risk ID. A record from a register sheet of the historical load is approved on its register row only (it never closes its source task: the task dates come from the Master sheet). (2) With `approve_directly` the register rows are approved at once like the tasks (admin override, no L2): the data effects of an L2 approval (the version in force, the typed table, the register's own approval effects), `RegisterRecord.historical_direct_approved`, an audit row `register_record_historical_direct_approval` per record with `is_admin_override`, no notice; a Procurement record approved this way opens no booking or advance request. Without it the register rows wait for L2 like any register batch. (3) `MasterImportOutcome`: `registers`, `register_notes`, and per batch `kind`, `sheet`, `rows` (all its rows) and `skipped` (rows that change nothing).
     - 0.15.10 (2026-11-13): the workflow editor (owner decision 4 of 2026-11-12; migration 0090; CHANGELOG 132). Additive. (1) New paths: `POST /workflow/versions/{version}/tasks` (`createTaskDefinition`), `PATCH /workflow/versions/{version}/tasks/{task_code}` (`updateTaskDefinition`: rename EN/AR, counts toward the milestone, deactivate, move in a draft), `PUT /workflow/versions/{version}/tasks/{task_code}/predecessors` (`replaceTaskPredecessors`, a cycle is 422 `validation_failed` on `/predecessors` with code `cycle`), `PUT /workflow/versions/{version}/milestones/{code}/task-order` (`reorderMilestoneTasks`). (2) The declared `/workflow/*` and `/settings/task-definitions` operations are implemented; every write needs System Admin or an all-regions delegate (403), a reason, `If-Match` with the `version_etag` (412/428) and a step-up (401); publish needs `confirm_text` equal to `v<version>` (422 `confirmation_mismatch`). (3) `WorkflowVersion` gains `can_edit` and `can_publish`, `TaskPlacement` gains `name_en`, `name_ar`, `is_active`, `is_milestone_task`, `has_documents`, `task_version`, `WorkflowMilestone.is_active`. (4) New `ErrorCode` values `workflow_invalid`, `master_impact_unconfirmed`, `stale_preview`. Not yet implemented: `PUT /workflow/versions/{version}` (replace structure), `POST .../migrations` and the revert of a site migration.
     - 0.15.9 (2026-11-12): System Admin approve all as is for upload batches (owner decision 1 of 2026-11-12; migration 0087; CHANGELOG 129). Additive. `ImportDecisionRequest.action` gains `admin_approve` (`scope` all, `note` the reason of at least 3 characters) on `POST /import-batches/{batch_id}/decisions`: a final approval of every open row of a task-stream batch (also a Save Draft / Planning one) by a System Admin only (403 `action_forbidden`), with a step-up (401) and without the check of the L2 holders; a row that lacks an actual date, a document or another required value is approved too and flagged `incomplete`; every task is flagged `admin_override` (KPIs treat it as an override) and audited per row. New: `ImportBatchOutcome.incomplete`, `ImportBatch.counts.admin_approved` / `counts.incomplete`, `ImportBatchProgress.incomplete`, `action` `admin_approve` in the progress of a run.
@@ -401,7 +407,7 @@ info:
     - 0.12.2 (2026-11-04): additive. Work package P11 of the owner answers of 2026-11-04 (Q215, Q216, Q217, Q220, Q221, Q222, decision D220b; migration 0054; CHANGELOG 87). (1) Q215: every task or register record converted to the two fixed levels (by 0050 or now) sends one in-app notice, `NotificationKind` `levels_converted`, to the old reviewer and to the entry person, saying what changed and who is asked now. (2) Q216: `WorkflowStep.previous_path` and `RegisterRecordStep.previous_path` are true for the review and approve acts of the old 3-level path recorded before the conversion; the screens label them "previous path before conversion". (3) Q217: open items frozen on a one-level snapshot are converted to L1 / L2 after an impact report; an item whose L2 has no holder is held: its submission answers 422 `empty_cell` until the Responsibility Matrix names an L2 holder (System Admins alerted with `no_eligible_holder`). (4) Q220 / D220b: a permit's stream follows the activity. New Matrix rows `permits_hse_acq` (Acquisition / RF & Design; default L1 Acquisition Team and RF Engineer, L2 RF & Design / Acquisition Team Lead) and `permits_hse_om` (O&M; no default holder) beside `permits_hse` (CW) and `permits_hse_te`. City Council and Civil Aviation are on Acquisition / RF & Design; the purpose-based types (Access / PTW - Dismantle, Access - Survey, Access - QC / Maintenance, Security Clearance, Other Permit) carry the new Permits & HSE field `permit_stream` (`CW`, `TE`, `ACQ`, `OM`), chosen by the person entering the permit and required for those types; it decides the Matrix row. Refusals (422 `validation_failed`, path `/data/permit_stream`): `stream_required`, `stream_not_allowed`, `stream_fixed`. (5) Q221: the entry check of a permit runs at every save and at submit (403 `not_eligible_holder`). New `POST /registers/{register_key}/records/{record_id}/transfer` (Permits & HSE drafts only; `If-Match`, optional `note`): the holder of a draft who no longer holds L1 of its row hands it over, or a qualified holder takes over a draft held by such a person; the draft is pinned to the only qualified holder (or left to all of them), and both sides get `NotificationKind` `permit_transferred`; `RegisterRecord.allowed_actions` gains `transfer` and `RegisterRecordStep.action` gains `transfer`. (6) Q222: `RegisterDefinition.entry_permit_types` (Permits & HSE only) lists the permit types the caller may enter and the streams they may choose (`PermitEntryType`); the form offers only those, the database decides again on every write.
     - 0.12.1 (2026-11-04): work package P7, the Warehouse follow-up of the owner answers Q105, Q106, Q107 and decision D6 (migration 0053; CHANGELOG 83). Additive except where noted. (1) Q105: a Faulty or Damaged return goes to quarantine, never back to the available stock: `StockLevel.quarantine` is new and `on_hand` / `available` count only Good returns; the effective condition of each return line is written on the line when the RN posts; an RN with the reason "Faulty or Damaged" is refused on submit (422 `validation_failed`, `errors[].code` `condition_required` on `/lines/<n>/condition`) until every line or the document names a condition. (2) Q106: the numbering service is built: `GET /number-sequences`, `POST /number-sequences` and `PATCH /number-sequences/{sequence_key}` (System Admin or a delegate of `settings.edit` for all regions, a reason, audited; unknown keys 422; `next_value` only up, `only_up`; a pattern needs `{SEQ:n}` once and, for a yearly reset, the year: `sequence_token`, `year_required`). `NumberSequence` gains `record_type`, `region_id`, `region_code`, `last_issued_at` and `updated_at`; `form_kind` is now optional (a sequence numbers a form kind, a warehouse document type, or both). Seed: the Q32 CW sequences of Tripoli (`DN-CW-TR`, `RN-CW-TR`, `PAC-CW-TR`, `FAC-CW-TR`, `SL-CW-TR`) and, as assumptions, `DN-TE-TR`, `RN-TE-TR`, `PL-WH`, `OPEN-WH`, `ADJ-WH`. `POST /warehouse/movements` without `doc_no` takes the next number of the active sequence of its type and region (none = it stays empty and is typed before the submit); a typed number is still accepted when it is unique and was never issued by a sequence (409 otherwise). `StockMovement` gains `doc_no_locked`, `sequence_key` and `doc_date`: once posted, the Doc No. is locked, and an edit or a new version of its record that changes it answers 422 `validation_failed` with `doc_no_locked` on `/data/doc_no`. (3) Q107: `WarehouseItem.code_source` (`master`, `internal_provisional`); `NeedRule.status` (`confirmed`, `pending_configuration`, the default; a confirmed need has a quantity); `NeedRule.quantity_rule` and `applies_when` are now `NeedQuantityRule` and `NeedAppliesWhen` (documented shapes, unknown keys 422; they replace the generic `ConditionRule`, which no server ever read). (4) D6: `GET /warehouse/dispatch-status` (TE sites of the caller's regions, filters `need_status`, `region_id`, `q`) and `GET /warehouse/dispatch-status/{site_id}` (`SiteDispatch` with its lines): `te_dispatch_complete_date` is the date of the latest posted TE DN (Q65, for the Master comparison); `need_status` is the separate PMIS status `complete`, `short`, `pending_configuration` (a pending need, or a count that cannot be made yet: never complete) or `not_applicable`. (5) `GET /warehouse/region-vendors` and `PUT /warehouse/region-vendors/{region_id}` (Setting tblRegionVendor, D58; System Admin or a delegate of `warehouse.items.edit`; a reason; audited), and `GET /warehouse/config-gaps` (the owner data still missing).
     - 0.12.0 (2026-11-04): additive. Work package P1 of the owner answers of 2026-11-04 (migration 0052; CHANGELOG 80). (1) Q15, Q3: scenario applicability. `GET /sites/{site_id}/applicability` (`SiteApplicability`): per task whether it applies (`applies`, `source` scenario / flag / exception / none), whether its SLA is measured, the Site RFI decision (`rfi.applies` by scenario then flags, `rfi.master_rfi` the Master flags-only value for the comparison only), the scope conflicts and the scope exceptions. `POST /sites/{site_id}/applicability/apply` (step-up, reason; System Admin or a delegate of `task_definitions` edit in the site region) sets tasks N/A or applicable again: never an approved task or one in review or approval (listed in `result.kept`); audited per task. A Hot / Cold Swap with any of AA:AD = Yes is a conflict: 422 `scope_scenario_conflict` (new error code, `conflicts[]`) until the flags are corrected or `POST /sites/{site_id}/scope-exceptions` approves an exception (step-up, reason, optional approved Change Control record of the site; 422 `not_na_by_scenario`, `change_not_approved`, `duplicate`); `POST /sites/{site_id}/scope-exceptions/{exception_id}/revoke` revokes it (409 when already revoked). `GET/PUT /settings/scenario-rules` lists and replaces the rule list (ETag / If-Match, step-up, reason, audited). (2) Q2: D-1 starts at `MS4|MS1` (new start event grammar `A|B`: the first event that is not N/A on the site) and is not measured for Hot / Cold Swap: `SlaInfo.measured` false, no clock. (3) Q135: `SlaRule.pending_confirmation`, `SlaTaskRule.pending_confirmation` and `SlaInfo.pending_confirmation` (C-3 is "Pending SLA Confirmation"). (4) Q13, Q136: `SlaTaskRule.end_event` (`SlaEndEvent`: `gecol.installation_finish`, `hlc.installation_date`, `hlc.in_service_date`, `task.layout_submitted_date`; omitted = kept; 422 `unknown_end_event`), also on `SlaRule` and `SlaInfo`. The B6 task value `layout_submitted_date` (Layout Submitted Date; 422 `invalid_date` or `future_date` at `/values/layout_submitted_date`). (5) Q14: `GET /settings/sla-master-columns` (`SlaMasterColumn`, the 45 SLA sheet columns D:AV). (6) Q9: `GET /sites/{site_id}/gate-events` (`GateEvent`: opened, closed, date_moved). (7) Q180: gate dates use the effective dates of suspension and resumption (fallback: the approval date), window [start, resume). (8) D4b: `SlaInfo.tentative_holidays` and `due_date_tentative` ("tentative date" badge); `HolidaySummary.official_calendar_pending` (setting `calendar.official_confirmed`, pending owner data) and `tentative_counted`.
-    - 0.11.5 (2026-11-02): additive. The Site Register stream templates and the full Master template (Q73, owner decisions 2026-10-29 and 2026-10-31; migration 0051; CHANGELOG 78). No new path: the catalogue, the download, the upload, the batch review, the send and the decisions of 0.7.0 now serve four more templates and TPL-MASTER. (1) `TPL-DESIGN-ACQ`, `TPL-CIVIL`, `TPL-INSTALL` and `TPL-CLOSURE` (one per stream) and `TPL-MASTER` are listed by `GET /templates` for a caller who may view the Site Register; `Template` gains `template_kind` (`register`, `stream`, `master`) and `stream` is now filled. A stream template has one row per site and, per task of the stream, its fields in Master column order with the Master names where a Master column exists (the Master Setting lists as drop-downs): planned and actual date, the typed values (for example B4 AAT SE Name, B5 analysis, the CW and TE item status lists, the EIR and PAT results, snag flags) and, grey and locked, what is never read (the dates the workflow sets, milestone dates, the fields another register owns such as the As-Built dates, the vendor). TPL-MASTER is the Master sheet (187 columns, in the Master order) and one sheet per register the caller may view; its `_tpl` sheet adds `parts` and one `part:<sheet>` checksum per sheet. `GET /templates/{template_id}/download` pre-fills a stream or Master copy with the current task values of the caller's regions (`prefill`, `site_ids`, `region_id`, or `task_id` for the task's site; a task of another stream answers 422 `wrong_template`). Every download is audited. (2) `POST /import-batches` reads a stream file as one row per site: each cell is assigned to its task, validated with the rules of manual task entry (the database runs the task's own save on the real task inside a rolled-back savepoint: holder of L1, edit right and region, state, date limits, no actual date in the future), then with the checks of the submit (the actual date and the mandatory documents). A task locked by a closed gate (Q81) is refused (`gate_locked`); a task that waits for a predecessor or is already in review or approval is held `pending_previous_approval` (`hold_reason` `predecessor_open` or `open_submission`); an approved or N/A task is refused; a value in a grey column is never read (`calculated_column` warning when it differs); SLA warnings never block (`sla_negative`, `sla_late`, `date_order`). Each touched task is one batch row (`ImportRow.task_code`, `task_id`, `warnings`, `source_ref`). A file of another stream, an older version or a changed header is rejected as for registers. (3) A `TPL-MASTER` file is split by the database: the Master sheet into one stream batch per stream, each register sheet into the register's own batch; every part is a batch of its own flow, all sharing `group_id` (`ImportBatch.stream`, `group_id`, `part_sheet`, `source` = `master_template`). The upload answers the first batch plus `parts` (every batch) and `warnings` (`UploadWarning`: a column or a sheet GSDN Workspace does not own is ignored, a value in a calculated column is ignored, a part the caller may not import is skipped with the reason). The header row of each sheet is matched by name, so a column added to the file does not break the upload; a sheet that lost an issued header is rejected. Every row keeps its source (`sheet`, `source_ref` `Sheet!row`) and its differences (`diff`), the input of the parallel-run comparison report. `GET /import-batches` gains `stream` and `group_id`. (4) The flow is the one of the task screen: `POST /import-batches/{batch_id}/submit` (the uploader) starts each pending task, saves the entry and submits it as L1; L2 Data Reviewer & Approver decides each row (`POST .../decisions`, row by row or all at once, a return with a note sends the task back to L1) with the same grants, holders, step-up, gates and successors as on the task; held rows are listed in `outcome.held` (`reason` gains `open_submission` and `predecessor_open`) and a second send releases them. The task history and the audit show "via batch" (`workflow_steps.batch_row_id`, audit `via` = `template`). Register-owned fields are never written through a template: enter them in their register.
+    - 0.11.5 (2026-11-02): additive. The Site Register stream templates and the full Master template (Q73, owner decisions 2026-10-29 and 2026-10-31; migration 0051; CHANGELOG 78). No new path: the catalogue, the download, the upload, the batch review, the send and the decisions of 0.7.0 now serve four more templates and TPL-MASTER. (1) `TPL-DESIGN-ACQ`, `TPL-CIVIL`, `TPL-INSTALL` and `TPL-CLOSURE` (one per stream) and `TPL-MASTER` are listed by `GET /templates` for a caller who may view the Site Register; `Template` gains `template_kind` (`register`, `stream`, `master`) and `stream` is now filled. A stream template has one row per site and, per task of the stream, its fields in Master column order with the Master names where a Master column exists (the Master Setting lists as drop-downs): planned and actual date, the typed values (for example B4 AAT SE Name, B5 analysis, the CW and TE item status lists, the EIR and PAT results, snag flags) and, grey and locked, what is never read (the dates the workflow sets, milestone dates, the fields another register owns such as the As-Built dates, the vendor). TPL-MASTER is the Master sheet (187 columns, in the Master order) and one sheet per register the caller may view; its `_tpl` sheet adds `parts` and one `part:<sheet>` checksum per sheet. `GET /templates/{template_id}/download` pre-fills a stream or Master copy with the current task values of the caller's regions (`prefill`, `site_ids`, `region_id`, or `task_id` for the task's site; a task of another stream answers 422 `wrong_template`). Every download is audited. (2) `POST /import-batches` reads a stream file as one row per site: each cell is assigned to its task, validated with the rules of manual task entry (the database runs the task's own save on the real task inside a rolled-back savepoint: holder of L1, edit right and region, state, date limits, no actual date in the future), then with the checks of the submit (the actual date and the mandatory documents). A task locked by a closed gate (Q81) is refused (`gate_locked`); a task that waits for a predecessor or is already in review or approval is held `pending_previous_approval` (`hold_reason` `predecessor_open` or `open_submission`); an approved or N/A task is refused; a value in a grey column is never read (`calculated_column` warning when it differs); SLA warnings never block (`sla_negative`, `sla_late`, `date_order`). Each touched task is one batch row (`ImportRow.task_code`, `task_id`, `warnings`, `source_ref`). A file of another stream, an older version or a changed header is rejected as for registers. (3) A `TPL-MASTER` file is split by the database: the Master sheet into one stream batch per stream, each register sheet into the register's own batch; every part is a batch of its own flow, all sharing `group_id` (`ImportBatch.stream`, `group_id`, `part_sheet`, `source` = `master_template`). The upload answers the first batch plus `parts` (every batch) and `warnings` (`UploadWarning`: a column or a sheet GSDN Workspace does not own is ignored, a value in a calculated column is ignored, a part the caller may not import is skipped with the reason). The header row of each sheet is matched by name, so a column added to the file does not break the upload; a sheet that lost an issued header is rejected. Every row keeps its source (`sheet`, `source_ref` `Sheet!row`) and its differences (`diff`), the input of the comparison report. `GET /import-batches` gains `stream` and `group_id`. (4) The flow is the one of the task screen: `POST /import-batches/{batch_id}/submit` (the uploader) starts each pending task, saves the entry and submits it as L1; L2 Data Reviewer & Approver decides each row (`POST .../decisions`, row by row or all at once, a return with a note sends the task back to L1) with the same grants, holders, step-up, gates and successors as on the task; held rows are listed in `outcome.held` (`reason` gains `open_submission` and `predecessor_open`) and a second send releases them. The task history and the audit show "via batch" (`workflow_steps.batch_row_id`, audit `via` = `template`). Register-owned fields are never written through a template: enter them in their register.
     - 0.11.4 (2026-11-02): additive. Two owner decisions, migration 0050 (CHANGELOG 79). (1) Old 3-level paths are converted to the two fixed levels in the database: the old final approver becomes L2 and the old review level is dropped (no endpoint; an open item changes `levels_required` to 2, its `version` rises, so a screen holding the old version gets 412). (2) Permits & HSE per stream (Q90): CW permits are entered by the CW team and TE permits by the TE team; `MatrixRowKey` gains `permits_hse_te` (the Matrix row of the TE stream: L1 Site Engineers (TE), L2 TE Team Lead; the `permits_hse` row covers CW). A permit of a TE type (Access - TE, PTW - TE) entered by someone who does not hold L1 of that row is refused with `not_eligible_holder`. `used_levels` of every matrix row is always [1, 3].
     - 0.11.2 (2026-11-02): additive. Storage protection (migration 0048; CHANGELOG 77; owner answer Q134). (1) Uploads (`uploadSlotFile`, blank forms, the register and log files that go through the same store) are virus-scanned before they are stored when `MALWARE_SCAN=clamd`. A refused file answers 422 `file_rejected` with `reason` = `malware` (new reason; nothing is stored, a System Log row and a security alert `malware_upload` are written). When clamd is unreachable and `SCAN_FAILURE=fail_closed` (the default) the upload answers **503** `malware_scan_unavailable` (new error code; retry later). With `SCAN_FAILURE=fail_open` the file is stored and flagged for a nightly rescan; the answer is unchanged. (2) A file that a rescan found infected answers 404 `not_found` on download (quarantined). (3) An expired zip export answers 410 `export_expired` as before; its stored object is deleted by the nightly job, so the answer is the same whether or not the object is still there. Files are stored encrypted at rest; nothing changes in the API for that. `ErrorCode` gains `malware_scan_unavailable`.
     - 0.11.1 (2026-11-02): additive, the documents follow-up of the owner answers Q130 to Q132 (migration 0047; CHANGELOG 76). (1) Q130: `PATCH /sites/{site_id}` edits the site's custom fields (`SitePatch`, ETag / `If-Match`; `sites` edit in the site's region and the field-level rule of each field; values checked like every custom field: 422 `validation_failed` with `/custom/<code>` and `unknown_field`, `invalid`, `field_read_only`, `required`; audited with before and after). The site field `near_airport` (yes/no, seed) is a custom field of the site; `SiteDetail.custom_fields` (`SiteCustomField`) lists the site fields the caller may see with `can_edit`. The A3 civil aviation permit rule (`site.custom.near_airport`) and B1's rule (`procurement.delivery`, the delivery of the site's Procurement records whose scope is a source scope of the task: Outsourced when any is outsourced) now judge themselves; "this document applies" stays. (2) Q131: document slots on register records, keyed on the logical record (`entity_id`), so the files follow every version: `GET /registers/{register_key}/records/{record_id}/slots` (`RegisterRecordSlots`), `POST .../slots` (another candidate, or a conditional document that applies), `POST .../slots/{slot_id}/files` and `DELETE .../slots/{slot_id}/files/{file_id}`, with the same checks, versions, names and audit as a task's slots (`SITE_REGISTER_DOC_DATE.ext`). The slots come from Document Library placements whose target is `register`; `DocumentPlacement.record_type` limits one to a record type of the register (422 `unknown_record_type` otherwise). Submit of a record is refused with 422 `mandatory_slots_missing` while a mandatory slot is missing or rejected; the slot statuses move with the record as a task's do (submit: in review; approval: approved; rejection: back to uploaded, and `RejectRequest.rejected_slots` now also works on `POST /registers/{register_key}/records/{record_id}/reject`); a new version reopens the approved slots with their files. A record that is the source of a task keeps that task's slots (`task_id`). `DocumentListItem` gains `register_key` and `register_entity_id`. (3) Q132: the snag endpoints are built: `/snag-types` (GET, POST, PATCH; System Admin or a delegate of the Document Library configuration, a reason), `/sites/{site_id}/snags` (GET, POST: Quality `create`; `SnagInput.scope` CW or TE, or taken from `task_id`), `/snags/{snag_id}` (GET, PATCH), `POST /snags/{snag_id}/photos`, the new `DELETE /snags/{snag_id}/photos/{photo_id}` (withdraw before submit), `submit`, `approve`, `reject`. A snag has two levels from the Quality register's row of the Responsibility Matrix: L1 (the site engineer) uploads and submits, L2 approves (step-up; closes the snag) or rejects with a note (back to L1, the photos L2 names are `rejected`); `review` answers 409. B5: a person who holds L1 and L2 closes the snag with the submission (step-up, `self_approval`). Photo rules of the snag type: `min_count`, `shot_types` (each one needed, and the shot type of a photo must be one of them), `formats`, `max_size_mb`; a photo whose EXIF date is more than one day before the snag was raised is refused with 422 `file_rejected`, `reason` `before_snag_raised` (EXIF has no time zone); no EXIF date is accepted with `unknown_capture_date`. `Snag` gains `scope`, `self_approval`, `photos_missing`, `allowed_actions` and the state `cancelled`; `SnagPhoto.file_id` downloads through `GET /files/{file_id}/download` (audited). Open, fix submitted and in-review snags of a stream keep blocking its PAC and FAC. `NotificationKind` gains `snag_raised`, `snag_review`, `snag_rejected`, `snag_closed`.
@@ -494,6 +500,8 @@ info:
     - 0.15.1367 (2026-12-01): the warehouse item has an optional expiry date, and the expiry radar reads it (FINAL-T4, decision 4 item 4; migration 1367, mirror `db/sql/1367_warehouse_item_expiry.sql`; spec `docs/plans/specs/final-t4-expiry-and-auto-snag.md`). Additive. `WarehouseItemFields` and the item answer gain `expiry_date` (date or null; `POST` and `PATCH /warehouse/items`). The setting `expiry.radar` gains the entry `warehouse` (field `expiry_date`, 30, 14 and 7 days). No path, permission or table change.
     - 0.15.1414 (2026-12-01): FINAL-H4, the materials flow per item. Additive, no migration. `GET /warehouse/materials-flow` (BOQ, ordered, received, issued, returned, installed and the differences; derived, read only, null without the Warehouse register). Shown as the Flow tab of the Warehouse screen.
     - 0.15.1450 (2026-12-01): the expiry radar entries carry three optional per-source options, `enabled`, `recipients` (matrix, responsible or both) and `repeat_days` (0 = off), on `GET` and `PUT /settings/expiry-radar` (REN-1 step 1; migration 1450, mirror `db/sql/1450_expiry_radar_sources.sql`). A reminder goes only to people who already have access to the record, else the Matrix holders, else the System Admins. Five new sources are added off. A register may have more than one date field (the same register key in several rows, each field once) and `overdue_days` adds an optional notice after the date. Additive.
+    - 0.15.1380 (2026-11-30): the rate limiter keeps its windows in PostgreSQL instead of the API process (S-4, migration 1380, mirror `db/sql/1380_rate_limit_store.sql`). No route, schema or response shape changes. The table `rate_limit_events` (key, kind, at_ms) holds the counted attempts and failed sign-ins; limit values stay in Settings > Security > Limits. If the database cannot be read, the limited routes answer a server error instead of running without a limit.
+
     - 0.15.4967 (2026-12-01): test-only diagnostic of the dashboard export time (no migration, no path, no schema change). Additive and informational; the label is a history entry only.
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
@@ -523,6 +531,8 @@ security:
   - cookieAuth: []
     csrfHeader: []
 tags:
+  - name: time
+    description: "Weekly timesheets (ENG-12, 0.15.1452). Off until Settings > Screens > Time tracking is switched on."
   - name: messages
     description: "Threads between an employee and their direct manager; a System Admin may write to anyone (ADR 0013)."
   - name: announcements
@@ -3422,6 +3432,35 @@ paths:
                   - type: object
                     properties:
                       items: { type: array, items: { $ref: '#/components/schemas/Assignment' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /assignments/unknown-modules:
+    get:
+      tags: [assignments]
+      operationId: listUnknownAssignmentModules
+      summary: Module keys of current assignments that name no module (read only)
+      description: |
+        Gap 33. Lists each module key held by a current assignment that is neither a built-in module nor a custom register (matched on the part before the first dot, like the database), with the number
+        of assignments and people holding it. Such a key grants nothing. Needs `admin.users` view. Nothing is changed. Writes refuse the same keys with 422 `unknown_module` (bulk-assign, bulk-update, copy).
+      responses:
+        '200':
+          description: The keys, possibly none.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [module_key, assignments, users]
+                      properties:
+                        module_key: {type: string}
+                        assignments: {type: integer}
+                        users: {type: integer}
+                  total: {type: integer}
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
   /assignments/bulk-assign:
@@ -6447,7 +6486,7 @@ paths:
       description: |
         Runs the ADR 0010 §2 validation. Returns 422 `workflow_invalid` with the list of problems.
         Answers 409 `freeze_active` during the structural freeze (`GET /settings/structural-freeze`, B9).
-        During the parallel run, a change that affects Master export columns needs `confirm_master_impact` equal to the
+        While the freeze window is active, a change that affects Master export columns needs `confirm_master_impact` equal to the
         phrase in `master_impact.confirmation_phrase` of the validation result.
         Required typed confirmation (0.2.5, per owner-answers-2026-11-04.md), `confirm_text` must equal `v<version>` (for example `v4`), else 422 `confirmation_mismatch`.
       x-step-up: true
@@ -6566,7 +6605,7 @@ paths:
       summary: Add a task inside a milestone of a draft (or of a published version, decision B8)
       description: |
         Decision 4 of 2026-11-12 (migration 0090). Needs a System Admin or a delegate of `task_definitions.create` for all regions (403 otherwise), a reason and a step-up (401).
-        The code is never reused in the version (409 `duplicate`). On a published version a task that counts toward its milestone needs `confirm_master_impact` during the parallel run
+        The code is never reused in the version (409 `duplicate`). On a published version a task that counts toward its milestone needs `confirm_master_impact` while the freeze window is active
         (422 `master_impact_unconfirmed`) and answers the warning `counting_task_may_move_milestone`. Field errors (422 `validation_failed`, `errors[].path` `/code`, `/name_en`, `/stage_code`,
         `/predecessors`, `/after_task_code`). The new task also gets its SLA rule, documents and matrix cells like any other (configured in their own screens).
       x-step-up: true
@@ -8020,7 +8059,7 @@ paths:
       description: |
         All sheets and the 187 columns of `GSDN_Site_Master.xlsx`, plus custom fields that carry a Master export column.
         Content is limited to the caller's regions and modules (B3); a System Admin gets everything. The same export feeds
-        the parallel-run comparison. Starting the export is audited.
+        the comparison. Starting the export is audited.
 
         **Full, partial or current view (0.2.3).** No `parts` (or an empty array) exports the whole project. `parts` picks parts
         from `GET /exports/parts`. `view` exports exactly what a list screen shows (its filters, columns and sort). `parts` and
@@ -12039,7 +12078,7 @@ paths:
     put:
       tags: [settings]
       operationId: setStructuralFreeze
-      summary: Set the freeze window (pilot start to end of the parallel-run month)
+      summary: Set the freeze window (start and end of the window)
       description: While active, publishing, replacing the structure of a draft, removing a milestone or gate, moving a task to another milestone and choosing the closing task answer 409 `freeze_active`. Light changes and new tasks inside an existing milestone stay allowed. Setting a window after a lift locks again (0.15.16).
       x-step-up: true
       x-db-path: admin_set_structural_freeze
@@ -16537,6 +16576,57 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/system-values/{group}:
+    parameters:
+    - {name: group, in: path, required: true, schema: {type: string, pattern: '^[a-z_]{2,30}$'}}
+    get:
+      tags: [settings]
+      operationId: getSystemValues
+      summary: The system values of one group (0.15.2785)
+      description: |
+        0.15.2785. Every key of the group with its current value, default, limits and whether an admin set it. Needs `admin.settings` view (403 `action_forbidden`). 404 `not_found` for an unknown group. `version` is 0 until the first save and moves on every save (the ETag).
+      responses:
+        '200':
+          description: The group.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SystemValues'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [settings]
+      operationId: setSystemValues
+      summary: Save system values (reason, If-Match, audited)
+      description: |
+        0.15.2785. System Admin, or a delegation of `admin.settings` edit for all regions. Only the keys sent change. Field errors (422 `validation_failed`): `/values/<key>` with `unknown_key` or `invalid` (outside the limits of the key). One audit row `system_values_update` with the changed keys before and after, and the reason.
+      x-db-path: admin_save_system_values
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/SystemValuesInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SystemValues'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/weather:
     get:
       tags: [settings]
@@ -17056,6 +17146,85 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /time/week:
+    get:
+      tags: [time]
+      operationId: getTimeWeek
+      summary: My timesheet week (0.15.1452, ENG-12)
+      description: 0.15.1452. The signed-in person's entries for the week that starts on `start` (YYYY-MM-DD), the tasks they can log on, and the week state (`open`, `submitted`, `approved`, `returned`). 404 while Settings > Screens > Time tracking is off.
+      parameters:
+        - {name: start, in: query, required: true, schema: {type: string, format: date}}
+      responses:
+        '200': {description: The week., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /time/entries:
+    put:
+      tags: [time]
+      operationId: putTimeEntry
+      summary: Set the minutes of one task and day (0.15.1452, ENG-12)
+      description: 0.15.1452. `minutes` 0 removes the entry. 422 over the daily maximum or without a required note; 409 `week_locked` once the week is submitted or approved.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: false, required: [task_id, day, minutes], properties: {task_id: {type: string, format: uuid}, day: {type: string, format: date}, minutes: {type: integer, minimum: 0, maximum: 1440}, note: {type: string, maxLength: 200}, billable: {type: boolean}}}}}}
+      responses:
+        '200': {description: The entry., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {description: The request is not valid (problem+json with `errors`).}
+  /time/week/submit:
+    post:
+      tags: [time]
+      operationId: submitTimeWeek
+      summary: Submit the week (0.15.1452, ENG-12)
+      description: 0.15.1452. Locks the week for the person; 422 `empty_week` with no entries. Writes an audit row.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: false, required: [week_start], properties: {week_start: {type: string, format: date}}}}}}
+      responses:
+        '200': {description: The week., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {description: The request is not valid (problem+json with `errors`).}
+  /time/week/decide:
+    post:
+      tags: [time]
+      operationId: decideTimeWeek
+      summary: Approve or return a submitted week (0.15.1452, ENG-12)
+      description: 0.15.1452. Needs approvals.approve in every region the entries touch. A return needs a note. Not for your own week. Writes an audit row.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: false, required: [person_id, week_start, approve], properties: {person_id: {type: string, format: uuid}, week_start: {type: string, format: date}, approve: {type: boolean}, note: {type: string, maxLength: 500}}}}}}
+      responses:
+        '200': {description: Decided., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /time/timer/start:
+    post:
+      tags: [time]
+      operationId: startTimeTimer
+      summary: Start the timer on a task (0.15.1452, ENG-12)
+      description: 0.15.1452. Needs the setting `allow_timer`. One running timer per person; 409 `timer_running`. A manual row for the same task and day keeps its minutes; the elapsed time is added at stop. Writes an audit row.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: false, required: [task_id], properties: {task_id: {type: string, format: uuid}, note: {type: string, maxLength: 200}}}}}}
+      responses:
+        '200': {description: The entry id., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /time/timer/stop:
+    post:
+      tags: [time]
+      operationId: stopTimeTimer
+      summary: Stop the running timer (0.15.1452, ENG-12)
+      description: 0.15.1452. The elapsed whole minutes (at least 1, capped at what is left of the daily maximum) are added to the entry. 404 `timer_not_running` with no running timer.
+      responses:
+        '200': {description: Stopped., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /time/team:
+    get:
+      tags: [time]
+      operationId: getTimeTeam
+      summary: Submitted weeks of other people you may see (0.15.1452, ENG-12)
+      description: 0.15.1452. Rows follow row level security (the grant `time.view` in the region of the entries empty without it).
+      responses:
+        '200': {description: The weeks., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /settings/start-checklist:
     get:
       tags: [settings]
@@ -29735,7 +29904,7 @@ components:
     SlaEndEvent:
       type: string
       enum: [gecol.installation_finish, hlc.installation_date, hlc.in_service_date, task.layout_submitted_date]
-      description: '0.12.0. Where the clock ends when it is not the actual date of the task: the GECOL installation finish (C-2) and the HLC installation date (C-4) keep the Master end events during the parallel run (Q54); `hlc.in_service_date` is the C-4 end after the parallel run (Q136); `task.layout_submitted_date` is the Layout Submitted Date of B6 (Q13), never filled from another date.'
+      description: '0.12.0. Where the clock ends when it is not the actual date of the task: the GECOL installation finish (C-2) and the HLC installation date (C-4) keep the Master end events (Q54); `hlc.in_service_date` is the C-4 end after the switch (Q136); `task.layout_submitted_date` is the Layout Submitted Date of B6 (Q13), never filled from another date.'
     SlaMasterColumn:
       type: object
       required: [seq, master_column, sla_code, name_en, from_to, applies_when, task_code, flag_condition, inherited]
@@ -30672,7 +30841,7 @@ components:
         id: { type: string, format: uuid }
         template_id: { type: string }
         template_version: { type: integer }
-        source: { type: string, enum: [template, master_import, legacy_master, master_template], description: '`master_template`: a part of a TPL-MASTER file (the parallel-run import path).' }
+        source: { type: string, enum: [template, master_import, legacy_master, master_template], description: '`master_template`: a part of a TPL-MASTER file (the Master import path).' }
         file_name: { type: string }
         status:
           type: string
@@ -30748,7 +30917,7 @@ components:
         task_code: { type: [string, 'null'], description: 'A stream batch row: the task code (B4, D5 ...). One file row gives one batch row per touched task, so several rows share a `row_no`.' }
         task_id: { type: [string, 'null'], format: uuid, description: 'The task of the site the row enters (read it with GET /tasks/{task_id}).' }
         site_id: { type: [string, 'null'], format: uuid, description: 'The site the Site ID of the row resolved to (null for an error row whose site is unknown). With `task_id` it opens the task: /sites/{site_id}?task={task_id}.' }
-        source_ref: { type: [string, 'null'], description: 'Where the row came from in the file, `Sheet!row` (the comparison report of the parallel run).' }
+        source_ref: { type: [string, 'null'], description: 'Where the row came from in the file, `Sheet!row` (the comparison report).' }
         warnings:
           type: array
           description: 'Never blocking: `sla_negative`, `sla_late`, `date_order`, `calculated_column`, `held_predecessor`, `held_open_submission`, `held_gate_locked` (0.12.8).'
@@ -31133,6 +31302,7 @@ components:
         status: { type: string, enum: [mapped, ambiguous, unmapped] }
         is_active: { type: boolean }
         note: { type: [string, 'null'] }
+        source: { type: string, enum: [manual, learned], description: '0.15.1630. learned: made by accepting the name in the review queue (DI-4).' }
         updated_at: { type: string, format: date-time }
     ImportAliasInput:
       type: object
@@ -31906,7 +32076,7 @@ components:
       description: '0.15.68 (W8 item 4). The Display options of a site-data table: text size, alignment of the text cells, row density, wrap long text, zebra rows.'
       properties:
         size: { type: string, enum: [sm, md, lg] }
-        align: { type: string, enum: [start, center] }
+        align: { type: string, enum: [start, center, end] }
         density: { type: string, enum: [compact, normal, comfortable] }
         wrap: { type: boolean }
         zebra: { type: boolean }
@@ -32314,7 +32484,7 @@ components:
       type: object
       description: '0.15.262. The unsaved-changes guard: the master switch and one switch per area.'
       additionalProperties: false
-      required: [enabled, settings, dialogs, drawers, inline, composers, navigation]
+      required: [enabled, settings, dialogs, drawers, inline, composers, navigation, pages]
       properties:
         enabled: { type: boolean }
         settings: { type: boolean }
@@ -32323,6 +32493,7 @@ components:
         inline: { type: boolean }
         composers: { type: boolean }
         navigation: { type: boolean }
+        pages: { type: boolean }
     UiFeatures:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
@@ -33064,8 +33235,8 @@ components:
       required: [active, version]
       properties:
         active: { type: boolean, description: 'true while today is inside the window and the freeze is not lifted. Structural workflow changes then answer 409 `freeze_active`.' }
-        starts_on: { type: [string, 'null'], format: date, description: 'Pilot start.' }
-        ends_on: { type: [string, 'null'], format: date, description: 'End of the parallel-run month.' }
+        starts_on: { type: [string, 'null'], format: date, description: 'Start of the window.' }
+        ends_on: { type: [string, 'null'], format: date, description: 'End of the window.' }
         lifted: { type: boolean }
         lifted_at: { type: [string, 'null'], format: date-time }
         lifted_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
@@ -36433,6 +36604,43 @@ components:
               provider: { type: string, enum: [open_meteo, met_no] }
               fetched_at: { type: string, format: date-time }
               days: { type: array, items: { $ref: '#/components/schemas/WeatherDay' } }
+    SystemValuesInput:
+      type: object
+      required: [values]
+      additionalProperties: false
+      properties:
+        values:
+          type: object
+          minProperties: 1
+          maxProperties: 50
+          additionalProperties:
+            oneOf:
+            - {type: number}
+            - {type: boolean}
+            - {type: array, maxItems: 200, items: {oneOf: [{type: number}, {type: string, maxLength: 200}]}}
+    SystemValueItem:
+      type: object
+      required: [key, kind, value, default, is_set]
+      properties:
+        key: {type: string}
+        kind: {type: string, enum: [int, int_list, bool, text_list]}
+        min: {type: integer}
+        max: {type: integer}
+        min_items: {type: integer}
+        max_items: {type: integer}
+        default: {}
+        value: {}
+        is_set: {type: boolean}
+    SystemValues:
+      description: '0.15.2785. The keys of one group of the System values screen.'
+      type: object
+      required: [group, version, items]
+      properties:
+        group: {type: string}
+        version: {type: integer, minimum: 0}
+        items: {type: array, items: {$ref: '#/components/schemas/SystemValueItem'}}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
     WarrantyDefaultMonthsInput:
       type: object
       required: [rows]
@@ -38511,7 +38719,7 @@ components:
           description: '0.15.68 (W8 item 4): the Display options of the view (any subset; the missing ones follow the user and the defaults).'
           properties:
             size: { type: string, enum: [sm, md, lg] }
-            align: { type: string, enum: [start, center] }
+            align: { type: string, enum: [start, center, end] }
             wrap: { type: boolean }
             zebra: { type: boolean }
             groupbar: { type: boolean }
