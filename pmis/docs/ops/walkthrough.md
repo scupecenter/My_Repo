@@ -22,6 +22,7 @@ Processes started with `setsid nohup ... &` survive the end of a tool call. Logs
 After you change a migration or the API: run `start.sh` again (it rebuilds the database and the API).
 
 ## Limits
+- Demo data: `DEMO_SEED_SUPER_URL=postgresql://postgres@127.0.0.1:5433/pmis_walk node tools/demo-seed/seed.mjs --scale small` after `start.sh` loads 20 users, sites, tasks, risks, issues and status updates (see `tools/demo-seed/README.md`).
 - Only the System Admin exists. Create other users and data through the API or SQL in your spec when the feature needs them (the API tests have helpers in `apps/api/test/helpers.ts` and `dash-seed.sql`).
 - Pages that exist only in the mock (no real route yet) answer 404 here; say so in the PR instead of skipping silently.
 - Jobs (`JOBS_ENABLED=false`), mail and malware scan are off.
