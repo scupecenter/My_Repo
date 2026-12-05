@@ -386,8 +386,9 @@ export function SiteMasterGrid({
     return (
       <div
         role="menu"
+        data-state="open"
         data-testid={`${testid}-menu-panel-${letter}`}
-        className="absolute end-0 top-full z-[5] mt-0.5 w-56 rounded border border-line bg-card p-2 text-start text-xs font-normal shadow-lg"
+        className="mo-menu absolute end-0 top-full z-[5] mt-0.5 w-56 rounded border border-line bg-card p-2 text-start text-xs font-normal shadow-lg"
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="flex flex-col gap-1 border-b border-line pb-2">
@@ -552,7 +553,7 @@ export function SiteMasterGrid({
                     aria-pressed={frozen.includes(ord)}
                     onClick={() => toggleFreeze(ord)}
                     title={t("siteMaster.freeze")}
-                    className="text-[10px] text-mute"
+                    className="text-xs text-mute"
                     data-testid={`${testid}-freeze-${c.letter}`}
                   >
                     {frozen.includes(ord) ? "■" : "□"}
@@ -567,7 +568,7 @@ export function SiteMasterGrid({
                     setFilterSearch("");
                     setMenuOrd((m) => (m === ord ? null : ord));
                   }}
-                  className={`text-[11px] ${filters[ord] !== undefined ? "text-accentText" : "text-mute"}`}
+                  className={`text-xs ${filters[ord] !== undefined ? "text-accentText" : "text-mute"}`}
                   data-testid={`${testid}-menu-${c.letter}`}
                 >
                   ⋮
@@ -619,7 +620,7 @@ export function SiteMasterGrid({
       return (
         <span
           data-testid={`${testid}-status`}
-          className={`rounded px-1.5 py-px text-[11px] font-medium ${STATUS_TONE[text] ?? "bg-hover text-mute"}`}
+          className={`rounded px-1.5 py-px text-xs font-medium ${STATUS_TONE[text] ?? "bg-hover text-mute"}`}
         >
           {text.replace(/_/g, " ")}
         </span>
