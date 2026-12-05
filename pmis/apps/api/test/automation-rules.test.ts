@@ -122,7 +122,7 @@ describe('automation rules (8024)', () => {
     expect(await fn('automation_rules_json()')).toBe(true);
     expect(await fn('record_automations_json(uuid)')).toBe(true);
     expect((await db.query(`SELECT p.prosecdef FROM pg_proc p WHERE p.proname = 'record_automations_json'`)).rows[0].prosecdef).toBe(true);
-    expect(await fn('automation_render(text, automation_rules, record, text)')).toBe(false);
+    expect(await fn('automation_render(text, automation_rules, jsonb, text)')).toBe(false);
     expect(await fn('automation_targets(uuid, date, integer)')).toBe(false);
     expect(await fn('automation_rule_errs(jsonb)')).toBe(false);
   });
