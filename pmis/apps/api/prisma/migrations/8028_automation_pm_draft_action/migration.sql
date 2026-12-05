@@ -6,7 +6,9 @@
 -- (action_params {schedule_id, create_as}), through reg_save_record, the register's own create path: the rights, the region rules, the entry-holder rule and the
 -- field rules apply unchanged, the draft starts in entry and goes through the normal review and approval. The rule never approves anything and never writes into an
 -- existing record. The schedule's own timer (4234) and its next due date are not touched. Dedupe is the fire log (once per rule, period and record). A failure
--- (lost right, a one-per-site record already there, invalid data) is one audit row (automation_pm_draft_failed) and the run goes on.
+-- (lost right, a one-per-site record already there, invalid data) is one audit row (automation_pm_draft_failed), its fire row is removed so the next daily run retries it, and the run goes on.
+-- Every created draft has its own audit row (automation_pm_draft_created: rule, creator, new record, source record). At most 50 drafts per rule and run. At run time a rule whose register equals the schedule's register, or whose creator is no longer an active user, is skipped and audited as a failure.
+-- No chains: a pm_draft rule cannot watch a register an enabled pm_draft rule creates in.
 -- Guards: the rule must watch ONE register other than the one the schedule creates in (no rule fires on its own drafts); weekly_status_missing has no record, so no draft.
 -- A pm_draft rule carries no audience or texts (stored as {"type":"none"} and empty). The action of a rule does not change after it is created. Seeded rules stay as they are (OFF).
 -- Existing functions are redefined with CREATE OR REPLACE (owner and grants kept); automation_rules_run is untouched (it runs notify rules only). No table grant is added.
@@ -97,6 +99,11 @@ BEGIN
       IF coalesce(c ->> 'register_key', '') = '' THEN errs := errs || jsonb_build_object('path', '/conditions/register_key', 'code', 'required', 'message', 'A PM draft rule watches one register.');
       ELSIF sch IS NOT NULL AND c ->> 'register_key' = sch ->> 'register_key' THEN
         errs := errs || jsonb_build_object('path', '/conditions/register_key', 'code', 'invalid', 'message', 'The rule must watch another register than the one the schedule creates in.');
+      END IF;
+      -- no chains: a rule may not watch the register an enabled draft rule creates in, so rules cannot trigger one another, in a ring or in a line
+      IF EXISTS (SELECT 1 FROM public.automation_rules x JOIN LATERAL jsonb_array_elements(public.pm_schedules_json() -> 'schedules') s2 ON s2 ->> 'id' = x.action_params ->> 'schedule_id'
+                  WHERE x.enabled AND x.action_kind = 'pm_draft' AND x.code <> coalesce(p_rule ->> 'code', '') AND s2 ->> 'register_key' = c ->> 'register_key') THEN
+        errs := errs || jsonb_build_object('path', '/conditions/register_key', 'code', 'invalid', 'message', 'An enabled draft rule already creates in this register: a rule cannot watch it.');
       END IF;
     END IF;
   END IF;
@@ -198,18 +205,23 @@ END $$;
 CREATE OR REPLACE FUNCTION automation_pm_drafts_run(p_day date DEFAULT NULL) RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE
-  r public.automation_rules; t record; sch jsonb; n integer := 0; rf integer; rc integer; rfail integer; rid uuid; emsg text; site uuid;
+  r public.automation_rules; t record; sch jsonb; n integer := 0; rf integer; rc integer; rfail integer; rid uuid; emsg text; site uuid; cap constant integer := 50;
   prev_user text := current_setting('app.user_id', true); prev_regions text := current_setting('app.region_ids', true);
 BEGIN
   FOR r IN SELECT * FROM public.automation_rules x WHERE x.enabled AND x.action_kind = 'pm_draft' ORDER BY x.code LOOP
     rf := 0; rc := 0; rfail := 0;
     FOR t IN SELECT * FROM public.automation_targets(r.id, p_day, 200) LOOP
+      EXIT WHEN rc >= cap;   -- at most 50 drafts per rule and run; the rest stay unfired and are met the next day
       INSERT INTO public.automation_fires (rule_id, period_key, target) VALUES (r.id, t.period_key, t.target) ON CONFLICT DO NOTHING;
       IF NOT FOUND THEN CONTINUE; END IF;
       rf := rf + 1;
       BEGIN
         SELECT s INTO sch FROM jsonb_array_elements(public.pm_schedules_json() -> 'schedules') s WHERE s ->> 'id' = r.action_params ->> 'schedule_id' LIMIT 1;
         IF sch IS NULL THEN RAISE EXCEPTION 'the PM schedule % no longer exists', r.action_params ->> 'schedule_id'; END IF;
+        IF sch ->> 'register_key' = r.conditions ->> 'register_key' THEN RAISE EXCEPTION 'the rule watches the register the schedule creates in'; END IF;
+        IF NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id::text = r.action_params ->> 'create_as' AND u.status = 'active' AND u.deleted_at IS NULL AND NOT u.is_break_glass) THEN
+          RAISE EXCEPTION 'the person the draft is created as is not an active user';
+        END IF;
         SELECT rec.site_id INTO site FROM public.register_records rec WHERE rec.id = t.record_id;
         PERFORM set_config('app.user_id', r.action_params ->> 'create_as', true);
         PERFORM set_config('app.region_ids', public.app_resolve_region_ids((r.action_params ->> 'create_as')::uuid), true);
@@ -217,10 +229,14 @@ BEGIN
           CASE WHEN coalesce(sch ->> 'record_type', '') <> '' THEN sch ->> 'record_type' ELSE NULL::text END,
           coalesce(sch -> 'data', '{}'::jsonb), NULL::jsonb, NULL::uuid, false);
         UPDATE public.automation_fires f SET notified = 1 WHERE f.rule_id = r.id AND f.period_key = t.period_key AND f.target = t.target;
+        PERFORM public.log_audit_write('automation_pm_draft_created', 'register_record', rid::text, '{}'::jsonb,
+          jsonb_build_object('code', r.code, 'rule', r.id, 'record', rid, 'created_by', r.action_params ->> 'create_as', 'source_record', t.target, 'schedule', r.action_params ->> 'schedule_id'), 'automatic PM draft created');
         rc := rc + 1; n := n + 1;
       EXCEPTION WHEN others THEN
         rfail := rfail + 1;
         GET STACKED DIAGNOSTICS emsg = MESSAGE_TEXT;
+        -- the fire row goes with the failed attempt, so the next daily run tries this record again (a failure is audited every day it repeats; at most 200 records are tried per rule and run)
+        DELETE FROM public.automation_fires f WHERE f.rule_id = r.id AND f.period_key = t.period_key AND f.target = t.target;
         PERFORM public.log_audit_write('automation_pm_draft_failed', 'automation_rule', r.id::text, '{}'::jsonb,
           jsonb_build_object('code', r.code, 'record', t.target, 'error', left(emsg, 500)), 'automatic PM draft failed');
       END;
