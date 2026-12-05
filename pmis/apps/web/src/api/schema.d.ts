@@ -294,7 +294,7 @@ export interface paths {
         get?: never;
         /**
          * Save the OCR settings of scanned documents (System Admin)
-         * @description 0.15.1471 (migration 1471, `admin_save_document_ocr`): System Admin only, a reason and If-Match (the settings version). Audited. OCR is off by default.
+         * @description 0.15.1471 (migration 8036, `admin_save_document_ocr`): System Admin only, a reason and If-Match (the settings version). Audited. OCR is off by default.
          */
         put: operations["putDocumentOcrSettings"];
         post?: never;
