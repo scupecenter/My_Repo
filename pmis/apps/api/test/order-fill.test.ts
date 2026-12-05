@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
-import { G, PROC, Team, approveAll, createRec, otherSite, patch, post, recPath, regCell, team } from './reg-helpers';
+import { G, PROC, Team, approveAll, createRec, patch, post, recPath, regCell, team } from './reg-helpers';
 import { partyWithContract } from './p4b-helpers';
 import { actor } from './wf-helpers';
 
@@ -10,6 +10,10 @@ import { actor } from './wf-helpers';
  * Migration 5071 (F7 + F4/F10, deep review area 4): the warehouse/issues write-time pattern (validate the order + copy
  * PR No. / contractor as derived, never typed) reaches invoices (contractor; PR/PO were already read in 0430), meetings,
  * contract_boq and change_control; and the stored copies are refreshed when the source order is approved (F4/F10).
+ *
+ * Meetings and contract_boq are NOT site-scoped (site_scoped=false: 024, 1130), so their creates send no site_id — reg_apply
+ * refuses one with 422 not_site_scoped — and the fill never depends on the record's site. Invoices and change_control are
+ * site-scoped, so theirs keep site_id.
  */
 let app: NestExpressApplication;
 let db: PgClient;
@@ -65,7 +69,7 @@ describe('invoice contractor from the order', () => {
 describe('meetings, contract_boq and change_control read PR / PO from the order', () => {
   it('meetings: fills the numbers, and they cannot be typed', async () => {
     const mtg = await entryWithProcView('meetings');
-    const create = (data: Record<string, unknown>) => mtg.entry.api.call('post', recPath('meetings'), { site_id: mtg.site.id, data });
+    const create = (data: Record<string, unknown>) => mtg.entry.api.call('post', recPath('meetings'), { data });
     const typed = await create({ ...OK_MTG, title: 'M-F7T', procurement_record_id: order, order_pr_no: 'TYPED' });
     expect(typed.status).toBe(422);
     expect(JSON.stringify(typed.body)).toContain('field_read_only');
@@ -80,7 +84,7 @@ describe('meetings, contract_boq and change_control read PR / PO from the order'
 
   it('contract_boq: fills the numbers', async () => {
     const boq = await entryWithProcView('contract_boq');
-    const res = await boq.entry.api.call('post', recPath('contract_boq'), { site_id: boq.site.id, data: { ...OK_BOQ, procurement_record_id: order } });
+    const res = await boq.entry.api.call('post', recPath('contract_boq'), { data: { ...OK_BOQ, procurement_record_id: order } });
     expect(res.status).toBe(201);
     expect(res.body.data.order_pr_no).toBe('PR-F7');
     expect(res.body.data.order_po_wo_no).toBe('PO-F7');
@@ -97,11 +101,10 @@ describe('meetings, contract_boq and change_control read PR / PO from the order'
   });
 });
 
-describe('an order on another site still fills (the order links are same_site=false)', () => {
+describe('an order on a site still fills a site-less record (the order links are same_site=false)', () => {
   it('meetings: fills the numbers from an order on another site', async () => {
     const mtg = await entryWithProcView('meetings');
-    const other = await otherSite(db, mtg);
-    const res = await other.entry.api.call('post', recPath('meetings'), { site_id: other.site.id, data: { ...OK_MTG, title: 'M-F7X', procurement_record_id: order } });
+    const res = await mtg.entry.api.call('post', recPath('meetings'), { data: { ...OK_MTG, title: 'M-F7X', procurement_record_id: order } });
     expect(res.status).toBe(201);
     expect(res.body.data.order_pr_no).toBe('PR-F7');
     expect(res.body.data.order_po_wo_no).toBe('PO-F7');
@@ -109,8 +112,7 @@ describe('an order on another site still fills (the order links are same_site=fa
 
   it('contract_boq: fills the numbers from an order on another site', async () => {
     const boq = await entryWithProcView('contract_boq');
-    const other = await otherSite(db, boq);
-    const res = await other.entry.api.call('post', recPath('contract_boq'), { site_id: other.site.id, data: { ...OK_BOQ, boq_no: 'BOQ-F7X', procurement_record_id: order } });
+    const res = await boq.entry.api.call('post', recPath('contract_boq'), { data: { ...OK_BOQ, boq_no: 'BOQ-F7X', procurement_record_id: order } });
     expect(res.status).toBe(201);
     expect(res.body.data.order_pr_no).toBe('PR-F7');
     expect(res.body.data.order_po_wo_no).toBe('PO-F7');
@@ -120,7 +122,9 @@ describe('an order on another site still fills (the order links are same_site=fa
 describe('re-fire on source approval (F4/F10)', () => {
   it('refreshes an entry record when a new version of its order is approved, without touching the record', async () => {
     const mtg = await entryWithProcView('meetings');
-    const rec = await createRec({ ...mtg, site: proc.site }, { ...OK_MTG, title: 'M-F7R', procurement_record_id: order });
+    const created = await mtg.entry.api.call('post', recPath('meetings'), { data: { ...OK_MTG, title: 'M-F7R', procurement_record_id: order } });
+    expect(created.status).toBe(201);
+    const rec = created.body as Record<string, any>;
     expect(rec.data.order_pr_no).toBe('PR-F7');
     // a new approved version of the same order, with another PR number
     const v1 = (await db.query(`SELECT id, version_no FROM register_records WHERE entity_id = $1 AND is_current`, [order])).rows[0] as { id: string; version_no: number };
