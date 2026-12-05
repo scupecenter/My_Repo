@@ -32,6 +32,18 @@ describe('Mail delivery screen', () => {
     expect(screen.getByTestId('mail-verified-at')).not.toHaveTextContent('—');
   });
 
+  it('has the column chooser: hiding a column removes its header (R3-33)', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    renderApp(<MailDelivery />);
+    await u.click(await screen.findByTestId('cols-menu'));
+    expect(await screen.findByTestId('mail-th-attempts')).toBeInTheDocument();
+    await u.click(await screen.findByTestId('col-row-attempts'));
+    await u.click(within(screen.getByTestId('col-row-attempts')).getByRole('checkbox'));
+    await waitFor(() => expect(screen.queryByTestId('mail-th-attempts')).toBeNull());
+    localStorage.clear();
+  });
+
   it('lists the outbox, hides a sensitive subject and sends a given-up mail again with a reason', async () => {
     await signIn('pm');
     const u = userEvent.setup();
