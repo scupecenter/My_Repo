@@ -364,6 +364,7 @@ Planned for the end of the build, after the open work above is merged: multi-pro
 
 - 2026-12-04 (PR #1080, feat(web): one shared No access state for hidden dashboard data (displ; no migration; no contract change; en and ar strings): tests NoAccess.test.tsx ; row added in the verification pass because the PR carried no HANDOVER line of its own.
 - 2026-12-03 (DB-D1 re-land, migration 1236, mirror db/sql/1236): warranty and DLP end dates join the default `expiry.radar` setting (field `end_date`, lead times 90, 30, 7) only when the register exists and no entry is set; idempotent, no table, no permission, no data change. Restored from the closed hub-tile branch; the hub card from that branch is not part of this row. Test `apps/api/test/warranty-dlp-radar-seed.test.ts`, fragment `docs/changelog-fragments/2026-11-30-warranty-dlp-radar.md`.
+- 2026-12-04 (PR #1174, feat: repeatable task types inside one site (E9, migration 1148); migration 1148_repeatable_tasks 1148_repeatable_tasks ; contract changed (openapi.yaml, schema.d.ts); en and ar strings): tests repeatable-tasks.test.ts localSignIn.test.tsx studioUndo.test.ts ; row added in the verification pass because the PR carried no HANDOVER line of its own.
 - 2026-12-03 (ci: API and Web job timeout 60 minutes (s13n)): CI config only: timeout-minutes raised from 45 to 60 on the API and Web jobs in .github/workflows/ci.yml (the s13n row).
 
 - 2026-12-03 (DAY1-3, contract 0.15.4635): On-Air sites pulse on the map. 1 test file.

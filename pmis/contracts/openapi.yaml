@@ -7043,6 +7043,80 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /workflow/versions/{version}/tasks/{task_code}/repeatable:
+    put:
+      tags: [workflow]
+      operationId: setTaskRepeatable
+      summary: Allow or stop several tasks of this task type inside one site
+      description: |
+        Migration 1148. Draft versions only (a published version answers 409 `invalid_transition`). Default OFF: with the flag OFF a site has one task of the type and nothing changes.
+        Needs `task_definitions.edit` (all regions), a reason, a step-up and `If-Match`. Answers 409 `freeze_active` during the structural freeze, 409 `invalid_transition` when nothing changes.
+      x-step-up: true
+      x-db-path: admin_wf_task_repeatable (app_actor_is_admin('task_definitions', 'edit'))
+      parameters:
+        - $ref: '#/components/parameters/WorkflowVersionNo'
+        - { name: task_code, in: path, required: true, schema: { type: string } }
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [repeatable, reason]
+              properties:
+                repeatable: { type: boolean }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkflowVersion' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /workflow/task-instances:
+    post:
+      tags: [workflow]
+      operationId: addTaskInstance
+      summary: Add the next task of a repeatable task type on a site
+      description: |
+        Migration 1148. Adds instance n+1 (the existing tasks keep their number). Refused with 422 when the task type is not repeatable. The new task starts locked and is released at once when its
+        predecessors are done and no gate holds it. Needs `task_definitions.edit` within the site's region (the existing check), a reason and a step-up. No permission is widened.
+      x-step-up: true
+      x-db-path: task_add_instance (app_actor_is_admin('task_definitions', 'edit'))
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [site_id, task_def_id, reason]
+              properties:
+                site_id: { type: string, format: uuid }
+                task_def_id: { type: string, format: uuid }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '201':
+          description: Added.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [task_id]
+                properties:
+                  task_id: { type: string, format: uuid }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /workflow/versions/{version}/tasks/{task_code}/successors:
     put:
       tags: [workflow]
@@ -28911,6 +28985,7 @@ components:
         site_id: { type: string, format: uuid }
         site_code: { type: string }
         region_id: { $ref: '#/components/schemas/RegionId' }
+        instance_no: { type: integer, minimum: 1, description: 'Migration 1148: 1 for the task of a task type at a site; 2, 3, ... for the extra tasks of a repeatable task type.' }
         task_code: { type: string }
         name_en: { type: string }
         name_ar: { type: [string, 'null'] }
@@ -29081,6 +29156,9 @@ components:
           properties:
             overrides: { type: array, items: { $ref: '#/components/schemas/Override' }, description: '0.15.7: the admin date overrides of the task, newest first.' }
             can_override: { type: boolean, description: '0.15.6: the caller is a System Admin and the task is not N/A or skipped.' }
+            task_def_id: { type: string, format: uuid, description: 'Migration 1148: the task type (definition) of this task.' }
+            repeatable: { type: boolean, description: 'Migration 1148: the task type is repeatable (several tasks of the type inside one site).' }
+            can_add_instance: { type: boolean, description: 'Migration 1148: the task type is repeatable and the caller is a System Admin. `POST /workflow/task-instances` adds the next task.' }
             baseline_date: { type: [string, 'null'], format: date }
             planned_start: { type: [string, 'null'], format: date }
             actual_start: { type: [string, 'null'], format: date }
@@ -29659,6 +29737,7 @@ components:
         name_ar: { type: [string, 'null'] }
         is_active: { type: boolean }
         is_milestone_task: { type: boolean }
+        repeatable: { type: boolean, description: 'Migration 1148: the task type may have several tasks inside one site. Default false.' }
         has_documents: { type: boolean }
         task_version: { type: integer }
     WorkflowStructure:
@@ -30263,6 +30342,7 @@ components:
         predecessors: { type: array, items: { type: string } }
         has_documents: { type: boolean }
         is_milestone_task: { type: boolean }
+        repeatable: { type: boolean }
         counts_toward_milestone: { type: boolean }
         approval_levels: { type: [integer, 'null'] }
         condition_rule: { $ref: '#/components/schemas/ConditionRule' }

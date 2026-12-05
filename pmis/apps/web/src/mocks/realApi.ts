@@ -805,6 +805,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/workflow/versions/:version/tasks/:task/estimate'],
   ['put', '/workflow/versions/:version/tasks/:task/weight'],
   ['put', '/workflow/versions/:version/tasks/:task/closing'],
+  ['put', '/workflow/versions/:version/tasks/:task/repeatable'],
+  ['post', '/workflow/task-instances'],
   ['put', '/workflow/versions/:version/tasks/:task/successors'],
   ['patch', '/workflow/versions/:version/tasks/:task'],
   ['put', '/workflow/versions/:version/tasks/:task/predecessors'],
