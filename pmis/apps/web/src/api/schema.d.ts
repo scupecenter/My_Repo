@@ -11284,7 +11284,7 @@ export interface paths {
         get: operations["getStatusSiteLink"];
         /**
          * Switch the site on a status update (System Admin or all-regions delegate, step-up, reason, If-Match, audited)
-         * @description 0.15.5146. Audited as `status_site_link_update`. While off, a `site_id` on `POST /status-updates` or `PATCH /status-updates/{update_id}` is refused 403 `action_forbidden`.
+         * @description 0.15.5146. Audited as `status_site_link_update`. While off, a `site_id`, `task_id` or `issue_id` (from 0.15.5147 the task and issue are covered too) on `POST /status-updates` or `PATCH /status-updates/{update_id}` is refused 403 `action_forbidden`; clearing a link is always allowed.
          */
         put: operations["setStatusSiteLink"];
         post?: never;
