@@ -1,5 +1,5 @@
--- 2250_attendance_shifts_holidays (M8 Attendance shifts and the holiday calendar, contract 0.15.2250). Spec: docs/plans/specs/m8-attendance-shifts-holidays.md.
--- Mirror: db/sql/2250_attendance_shifts_holidays.sql (kept byte-identical). Stacked on M4 (2150). No new table, no new permission key, no table grant.
+-- 4906_attendance_shifts_holidays (M8 Attendance shifts and the holiday calendar, contract 0.15.2250). Spec: docs/plans/specs/m8-attendance-shifts-holidays.md.
+-- Mirror: db/sql/4906_attendance_shifts_holidays.sql (kept byte-identical). Stacked on M4 (4905). No new table, no new permission key, no table grant.
 --
 -- WHAT. (1) Shifts get a name (EN and AR) and can be ASSIGNED to a person (setting attendance.config `shift_assign` {user: shift code}); a punch takes the assigned shift, else the
 --   nearest start as before. (2) The holiday calendar is the default work calendar that already exists (holidays: national and religious days, EN and AR, managed in Settings > Calendar);
@@ -238,4 +238,4 @@ END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('attendance_shifts_holidays_applied', 'workflow', NULL, jsonb_build_object('attendance', 'shift names and assignment, holiday-aware daily report and exceptions'),
-        'Attendance shifts can be assigned and named, and the reports use the holiday calendar (migration 2250, M8, contract 0.15.2250).');
+        'Attendance shifts can be assigned and named, and the reports use the holiday calendar (migration 4906, M8, contract 0.15.2250).');
