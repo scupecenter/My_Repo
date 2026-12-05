@@ -7,6 +7,7 @@
 -- across 6 registers: procurement (B1, B2, C3, MOB-1, MOB-2, MOB-5), permits_hse (B3, D1), gecol (C1, C2),
 -- hlc (C4), acquisition (A3), readiness_handover (D17, Z1). Settings (0770, automation item 4) edits the same table.
 --
+-- Each row is added only when its register exists (the table has a foreign key to register_definitions), the date field is a date field of it and the task is defined.
 -- The rows are seeded INACTIVE (is_active = false): nothing fires until the owner switches one on in Settings > Registers > Task source rules.
 -- This migration adds the 6 rows whose task code the task catalogue (pmis/docs/spec/task-catalogue.csv, master_columns)
 -- pins to a date field of the register, following the existing pattern exactly (one row per register and task, the date
@@ -47,13 +48,19 @@
 --   readiness_handover, gecol, hlc, procurement, permits_hse: already mapped; their remaining dates feed gates and
 --     milestone conditions (G6 commissioning power safe, D10 / MS6 uplink ready), not tasks.
 -- The table stays in data_reset_plan() (config, KEEP); no new table, no function, no permission key, no role.
-INSERT INTO register_task_sources (register_key, task_code, date_field, data_eq, data_in, sort_order, is_active) VALUES
-  ('acquisition', 'A1',  'candidate_submitted_date', '{}'::jsonb, '{}'::jsonb, 5, false),
-  ('rf_design',   'A2',  'tssr_approved',            '{}'::jsonb, '{}'::jsonb, 10, false),
-  ('rf_design',   'A4',  'lld_approved_date',        '{}'::jsonb, '{}'::jsonb, 20, false),
-  ('rf_design',   'A5',  'mw_los_survey_date',       '{}'::jsonb, '{}'::jsonb, 30, false),
-  ('dismantle',   'E1',  'rfd_date',                 '{}'::jsonb, '{}'::jsonb, 10, false),
-  ('as_built',    'D15', 'as_built_date',            '{}'::jsonb, '{}'::jsonb, 10, false)
+INSERT INTO register_task_sources (register_key, task_code, date_field, data_eq, data_in, sort_order, is_active)
+SELECT v.register_key, v.task_code, v.date_field, '{}'::jsonb, '{}'::jsonb, v.sort_order, false
+FROM (VALUES
+  ('acquisition', 'A1', 'candidate_submitted_date', 5),
+  ('rf_design', 'A2', 'tssr_approved', 10),
+  ('rf_design', 'A4', 'lld_approved_date', 20),
+  ('rf_design', 'A5', 'mw_los_survey_date', 30),
+  ('dismantle', 'E1', 'rfd_date', 10),
+  ('as_built', 'D15', 'as_built_date', 10)
+) AS v(register_key, task_code, date_field, sort_order)
+WHERE EXISTS (SELECT 1 FROM public.register_definitions d WHERE d.register_key = v.register_key)
+  AND EXISTS (SELECT 1 FROM public.register_fields f WHERE f.register_key = v.register_key AND f.code = v.date_field AND f.field_type = 'date')
+  AND EXISTS (SELECT 1 FROM public.task_definitions td WHERE td.code = v.task_code)
 ON CONFLICT (register_key, task_code) DO NOTHING;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)

@@ -39,3 +39,17 @@ Before this, 14 rows across 6 registers (procurement B1, B2, C3, MOB-1, MOB-2, M
 No `data_eq` / `data_in` on the new rows: the date field itself is the guard (`reg_source_matches` refuses a record whose source date is empty), the pattern of gecol C2 and hlc C4. rf_design is one record per site, so A2, A4 and A5 link from successive versions of the same record, the way procurement links B1 then B2. A5 is HUB / Terminal only; for other site types the task is N/A and the engine skips it. E1 takes the first part's RFD (cw or te), the engine's first-match rule.
 
 Deliberately not mapped (no safe fixed row exists): warranty_dlp → B15 / D18 (WarrantyKind is SiteDlp / Equipment, not CW / TE, so no row can tell the CW FAC date from the TE FAC date); dismantle → E2 (spans both parts; first-part-wins would close it while the other part is still open); dismantle → E3 (the RN lives in Warehouse); change_control (no task-date field; suspension / resumption shift gates); contract_boq (no date field); deliverables (the task varies per row); permits_hse_acq / om / te, procurement_hlc, quality / quality_te (scope rows sharing another register's fields; B3 / D1 / C3 already cover the task-relevant types; CAA feeds MS1, PTW dates feed gates G3 / G5); B14 (computed, not a task for approval); incidents, issues, risks, lessons_learned, invoices, contractors, tools_equipment, car_dispatcher, financial_advances, daily_plan, site_creation, scope_from, meetings, warehouse (no workflow task closes on their dates).
+
+### What can be a source (F15 grounds, merged here)
+Only a site-scoped register. `reg_link_task` returns nothing for a record without a site and the Settings save refuses a register without one. Warehouse, risks, meetings, contractors, car dispatcher and contract BOQ cannot be sources. Warehouse tasks are driven by the DN / RN, not by this mechanism.
+
+Grounds: rf_design A2 and A4 are fed from the same fields by 0155 (registers-and-streams 3.18); acquisition A1 is the SAR date (3.18); as_built D15 already shows in task_field_sources (0029); dismantle E1 follows template_task_rules (0051), where Dismantle owns E1 to E3.
+
+### Seeded off
+All six rows are `is_active = false`. The owner turns each on in Settings > Registers > Task source rules (existing screen, reason, If-Match and audit unchanged). A row that exists is left alone (`ON CONFLICT DO NOTHING`), so an owner's edit survives, and a row is inserted only when its register, its date field and its task exist.
+
+### Held (the mapping is not agreed)
+E2 (two parts, CW and TE), E3 (warehouse), B14 / B15 / D18 (warranty kinds do not map to CW / TE), procurement D2 / B5, Quality and Change Control tasks.
+
+### Tests
+`apps/api/test/g12-task-source-seeds.test.ts`: for each row, it exists, is off, points at a date field of its register and an active task; turned on in a rolled-back transaction it matches a record with the date and stops matching without it.
