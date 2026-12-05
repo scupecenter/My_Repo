@@ -4,6 +4,7 @@ info:
   version: 0.15.3150
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.8074 (2026-12-06): the template gallery (FT-40, migration 8074, mirror `db/sql/8074_template_gallery.sql`). Additive. Shared starter record templates next to the personal ones (0.15.621): `GET`/`PUT /record-templates/gallery` (`getRecordTemplateGallery`, `setRecordTemplateGallery`) read and set the new setting `templates.gallery` (at most 60 entries: code, titles EN/AR, descriptions, register key, optional record type, the plain field values, enabled). Read by every signed-in user (disabled entries only for who may edit); set by a System Admin or an all-regions `settings` delegate (reason, step-up, If-Match, audited `templates_gallery_update`). An entry only fills a new-record form; the normal create checks every right, field rule and value. No table, no permission change.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
@@ -25070,6 +25071,47 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /record-templates/gallery:
+    get:
+      tags: [record-templates]
+      operationId: getRecordTemplateGallery
+      summary: The template gallery, shared starter record templates (FT-40, 0.15.8074, migration 8074)
+      description: 'The setting `templates.gallery`. Every signed-in user reads the enabled entries; who may edit also reads the disabled ones and `can_edit` is true. An entry only fills a new-record form: the normal create still checks every right, field rule and value.'
+      responses:
+        '200':
+          description: The gallery entries with the ETag version.
+          headers:
+            ETag: {schema: {type: string}, description: The settings version, quoted.}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordTemplateGallery'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [record-templates]
+      operationId: setRecordTemplateGallery
+      summary: Set the template gallery (reason, step-up, If-Match, audited) (FT-40, 0.15.8074)
+      description: A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Unknown keys and invalid values are 422; saving the values in force is 409 `invalid_transition`. Audited `templates_gallery_update` with before and after. Nothing is deleted by the person who uses an entry; entries are switched off, never removed from history.
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RecordTemplateGalleryInput'}
+      responses:
+        '200':
+          description: The gallery as saved.
+          headers:
+            ETag: {schema: {type: string}, description: The new settings version, quoted.}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordTemplateGallery'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /record-templates/{id}/archive:
     post:
       tags: [record-templates]
@@ -26392,6 +26434,36 @@ components:
         name: {type: string, minLength: 1, maxLength: 60}
         record_type: {type: [string, 'null']}
         data: {type: object, maxProperties: 200, additionalProperties: {$ref: '#/components/schemas/RecordTemplateValue'}}
+    RecordTemplateGalleryEntry:
+      type: object
+      required: [code, title_en, title_ar, desc_en, desc_ar, register_key, record_type, data, enabled]
+      additionalProperties: false
+      properties:
+        code: {type: string, pattern: '^[a-z][a-z0-9_]{0,39}$'}
+        title_en: {type: string, minLength: 1, maxLength: 60}
+        title_ar: {type: string, minLength: 1, maxLength: 60}
+        desc_en: {type: string, maxLength: 300}
+        desc_ar: {type: string, maxLength: 300}
+        register_key: {type: string, pattern: '^[a-z][a-z0-9_-]{0,80}$'}
+        record_type: {type: [string, 'null']}
+        data: {type: object, maxProperties: 200, additionalProperties: {$ref: '#/components/schemas/RecordTemplateValue'}}
+        enabled: {type: boolean}
+    RecordTemplateGallery:
+      type: object
+      required: [entries, version, updated_at, can_edit]
+      additionalProperties: false
+      properties:
+        entries: {type: array, maxItems: 60, items: {$ref: '#/components/schemas/RecordTemplateGalleryEntry'}}
+        version: {type: integer, description: The ETag value.}
+        updated_at: {type: [string, 'null'], format: date-time}
+        can_edit: {type: boolean}
+    RecordTemplateGalleryInput:
+      type: object
+      required: [entries, reason]
+      additionalProperties: false
+      properties:
+        entries: {type: array, maxItems: 60, items: {$ref: '#/components/schemas/RecordTemplateGalleryEntry'}}
+        reason: {type: string, minLength: 3, maxLength: 1000}
     StructurePolicy:
       type: object
       description: 'The setting `registers.structure_change` (0.15.403).'

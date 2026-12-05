@@ -16429,6 +16429,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/record-templates/gallery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The template gallery, shared starter record templates (FT-40, 0.15.8074, migration 8074)
+         * @description The setting `templates.gallery`. Every signed-in user reads the enabled entries; who may edit also reads the disabled ones and `can_edit` is true. An entry only fills a new-record form: the normal create still checks every right, field rule and value.
+         */
+        get: operations["getRecordTemplateGallery"];
+        /**
+         * Set the template gallery (reason, step-up, If-Match, audited) (FT-40, 0.15.8074)
+         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Unknown keys and invalid values are 422; saving the values in force is 409 `invalid_transition`. Audited `templates_gallery_update` with before and after. Nothing is deleted by the person who uses an entry; entries are switched off, never removed from history.
+         */
+        put: operations["setRecordTemplateGallery"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/record-templates/{id}/archive": {
         parameters: {
             query?: never;
@@ -17166,6 +17190,31 @@ export interface components {
             data: {
                 [key: string]: components["schemas"]["RecordTemplateValue"];
             };
+        };
+        RecordTemplateGalleryEntry: {
+            code: string;
+            title_en: string;
+            title_ar: string;
+            desc_en: string;
+            desc_ar: string;
+            register_key: string;
+            record_type: string | null;
+            data: {
+                [key: string]: components["schemas"]["RecordTemplateValue"];
+            };
+            enabled: boolean;
+        };
+        RecordTemplateGallery: {
+            entries: components["schemas"]["RecordTemplateGalleryEntry"][];
+            /** @description The ETag value. */
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            can_edit: boolean;
+        };
+        RecordTemplateGalleryInput: {
+            entries: components["schemas"]["RecordTemplateGalleryEntry"][];
+            reason: string;
         };
         /** @description The setting `registers.structure_change` (0.15.403). */
         StructurePolicy: {
@@ -61143,6 +61192,64 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getRecordTemplateGallery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The gallery entries with the ETag version. */
+            200: {
+                headers: {
+                    /** @description The settings version */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordTemplateGallery"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setRecordTemplateGallery: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordTemplateGalleryInput"];
+            };
+        };
+        responses: {
+            /** @description The gallery as saved. */
+            200: {
+                headers: {
+                    /** @description The new settings version */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordTemplateGallery"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     archiveRecordTemplate: {
