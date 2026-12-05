@@ -325,7 +325,7 @@ export function withoutSignature(el: XmlElement): XmlElement {
   };
 }
 
-function verifySignature(sig: XmlElement, docs: Map<string, XmlElement>, certPem: string, certB64: string): void {
+function verifySignature(sig: XmlElement, docs: Map<string, XmlElement>, certPem: string, certB64: string, allowedTargets: XmlElement[]): void {
   const signedInfo = child(sig, DS_NS, 'SignedInfo');
   if (!signedInfo) fail('bad_signature', 'The Signature has no SignedInfo.');
   const canonMethod = child(signedInfo, DS_NS, 'CanonicalizationMethod');
@@ -341,6 +341,8 @@ function verifySignature(sig: XmlElement, docs: Map<string, XmlElement>, certPem
   if (!uri.startsWith('#') || uri.length < 2) fail('bad_signature', 'The Reference URI must point at an element id.');
   const target = docs.get(uri.slice(1));
   if (!target) fail('bad_signature', 'The Reference URI points at nothing in the document.');
+  // Signature wrapping defence: a signature only counts when it covers the Response itself or the one Assertion that is read below (same node, not just the same id).
+  if (!allowedTargets.includes(target)) fail('bad_signature', 'The signature does not cover the Response or the Assertion that is used.');
   const digestMethod = child(ref, DS_NS, 'DigestMethod');
   if (!digestMethod || attr(digestMethod, 'Algorithm') !== SHA256) fail('bad_signature', 'Only SHA-256 digests are supported.');
   const digestValueEl = child(ref, DS_NS, 'DigestValue');
@@ -428,7 +430,10 @@ export function verifySamlResponse(input: SamlVerifyInput): SamlAssertion {
   const docs = new Map<string, XmlElement>();
   const index = (el: XmlElement): void => {
     const id = attr(el, 'ID');
-    if (id) docs.set(id, el);
+    if (id) {
+      if (docs.has(id)) fail('invalid_xml', 'An ID is used by more than one element.');
+      docs.set(id, el);
+    }
     for (const c of children(el)) index(c);
   };
   index(root);
@@ -441,7 +446,10 @@ export function verifySamlResponse(input: SamlVerifyInput): SamlAssertion {
   const assertions = childAll(root, SAML_NS, 'Assertion');
   if (assertions.length !== 1) fail('invalid_xml', 'Exactly one Assertion is supported.');
   const assertion = assertions[0]!;
-  for (const s of [...sigs, ...childAll(assertion, DS_NS, 'Signature')]) verifySignature(s, docs, input.certificatePem, certB64);
+  const allowedTargets = [root, assertion];
+  const destination = attr(root, 'Destination');
+  if (destination !== undefined && destination !== input.acsUrl) fail('bad_conditions', 'The Response Destination is not this ACS.');
+  for (const s of [...sigs, ...childAll(assertion, DS_NS, 'Signature')]) verifySignature(s, docs, input.certificatePem, certB64, allowedTargets);
   if (sigs.length + childAll(assertion, DS_NS, 'Signature').length === 0) fail('bad_signature', 'The Response carries no signature.');
   const assertionId = attr(assertion, 'ID') ?? '';
   if (!assertionId) fail('invalid_xml', 'The Assertion has no ID.');

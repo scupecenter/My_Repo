@@ -4,7 +4,7 @@ import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { adminApi, loggedIn, makeUser, startApp, superDb, Api } from './helpers';
-import { canonicalizeExclusive, parseXml, withoutSignature, type XmlElement } from '../src/auth/saml-xml';
+import { canonicalizeExclusive, parseXml, verifySamlResponse, withoutSignature, type XmlElement } from '../src/auth/saml-xml';
 
 /**
  * FT-03 (migration 4264): SAML 2.0 single sign-on.
@@ -172,6 +172,29 @@ describe('SAML XML (4264)', () => {
     expect(canonicalizeExclusive(doc)).toBe('<b xmlns="urn:x" xmlns:a="urn:a" b="2" a:x="1"><a:y>t &amp; u</a:y></b>');
     const plain = parseXml('<r><c a="1"/></r>');
     expect(canonicalizeExclusive(plain)).toBe('<r><c a="1"></c></r>');
+  });
+
+  it('a signature that covers a wrapped copy of the assertion, not the one that is read, is refused (signature wrapping)', () => {
+    const good = signedResponse({ email: 'victim@example.invalid' });
+    const verifyOf = (xml: string) => verifySamlResponse({ xml, expectedIssuer: IDP_ENTITY, expectedAudience: SP_ENTITY, acsUrl: SP_ACS, certificatePem: TEST_CERT });
+    expect(verifyOf(good).nameId).toBe('victim@example.invalid');
+    const sigMatch = /<ds:Signature[\s\S]*?<\/ds:Signature>/.exec(good);
+    const asrMatch = /<saml:Assertion[\s\S]*<\/saml:Assertion>/.exec(good);
+    expect(sigMatch).not.toBeNull();
+    expect(asrMatch).not.toBeNull();
+    const signedAssertion = asrMatch![0];
+    const bare = signedAssertion.replace(sigMatch![0], '');
+    const forged = bare.replace('_assert-test-1', '_assert-forged').replace('victim@example.invalid', 'admin@example.invalid');
+    const evil = good.replace(signedAssertion, `<samlp:Extensions>${bare}</samlp:Extensions>${forged}${sigMatch![0]}`);
+    expect(evil).not.toBe(good);
+    expect(() => verifyOf(evil)).toThrow();
+  });
+
+  it('a duplicated ID and a Response Destination that is not this ACS are refused', () => {
+    const good = signedResponse({ email: 'victim@example.invalid' });
+    const verifyOf = (xml: string) => verifySamlResponse({ xml, expectedIssuer: IDP_ENTITY, expectedAudience: SP_ENTITY, acsUrl: SP_ACS, certificatePem: TEST_CERT });
+    expect(() => verifyOf(good.replace('<saml:Issuer', '<saml:Issuer ID="_assert-test-1"'))).toThrow();
+    expect(() => verifyOf(good.replace('<samlp:Response ', '<samlp:Response Destination="https://evil.example.invalid/acs" '))).toThrow();
   });
 
   it('the parser refuses a DOCTYPE and a mismatched close tag', () => {
