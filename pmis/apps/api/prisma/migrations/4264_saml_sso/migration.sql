@@ -9,12 +9,14 @@
 --      admin_set_saml_sp. The SP has no signing key in this slice, so AuthnRequests are unsigned and metadata carries no KeyDescriptor;
 --      the IdP side is the trust anchor: the ACS accepts only a Response whose Issuer is a configured enabled IdP, whose Audience is this
 --      SP, whose Conditions hold, whose signature verifies against the stored IdP certificate, and whose assertion id was never seen before.
---   4. saml_used_assertions: one row per accepted assertion id (response id + assertion id), so a captured Response cannot be replayed
+--   4. saml_used_assertions: one row per accepted assertion id, per IdP (the assertion id alone is the key: a captured assertion cannot be replayed under a new Response wrapper), so a captured Response cannot be replayed
 --      inside its validity window. Rows expire; the table is never read as data, only probed by saml_assertion_seen.
 --      The login redirect reads one IdP's SSO URL through saml_idp_login_json (the app role has no direct table read).
 --   5. users.saml_idp_id + users.saml_subject: the link of an account to its IdP subject (unique per IdP). saml_link_user resolves a
---      verified assertion to an account: by subject, then by email (linking it), then by just-in-time provisioning when the IdP allows it,
---      otherwise it refuses (an account must exist first). saml_local_blocked tells local sign-in that a linked account must use SSO.
+--      verified assertion to an account: by the linked subject; otherwise an EXISTING account is linked by email ONLY when the IdP's
+--      allowed_domains (saml_idps, empty = no linking) holds the email's domain AND an admin allowed that account to link
+--      (users.saml_link_allowed, set only by admin_allow_saml_link with a reason and audit; cleared when the link is made); otherwise it
+--      refuses. Just-in-time provisioning only ever creates a NEW account, and only when the IdP allows it (and the domain matches, when the list is set). saml_local_blocked tells local sign-in that a linked account must use SSO.
 --   6. The two tables are KEEP rows in data_reset_plan() (patched in place, 0890 pattern): identity configuration belongs to the
 --      organisation, like the API tokens.
 -- What it does NOT add: no SCIM provisioning (FT-27, LATER), no SLO endpoint, no SP request signing, no web login-page wiring (the web
@@ -58,6 +60,7 @@ CREATE TABLE IF NOT EXISTS public.saml_idps (
   last_name_attribute   text NOT NULL DEFAULT 'lastName' CHECK (last_name_attribute ~ '^[A-Za-z0-9._:/-]{1,128}$'),
   jit_provision         boolean NOT NULL DEFAULT false,
   enforce_sso           boolean NOT NULL DEFAULT false,
+  allowed_domains       text[] NOT NULL DEFAULT ARRAY[]::text[] CHECK (cardinality(allowed_domains) <= 50),
   enabled               boolean NOT NULL DEFAULT true,
   version               integer NOT NULL DEFAULT 1 CHECK (version >= 1),
   created_by            uuid NOT NULL REFERENCES users (id),
@@ -72,11 +75,11 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.saml_idps TO pmis_definer;
 
 CREATE TABLE IF NOT EXISTS public.saml_used_assertions (
   id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  response_id  text NOT NULL CHECK (char_length(response_id) BETWEEN 1 AND 256),
+  idp_id       uuid NOT NULL REFERENCES public.saml_idps (id) ON DELETE CASCADE,
   assertion_id text NOT NULL CHECK (char_length(assertion_id) BETWEEN 1 AND 256),
   expires_at   timestamptz NOT NULL,
   seen_at      timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (response_id, assertion_id)
+  UNIQUE (idp_id, assertion_id)
 );
 CREATE INDEX IF NOT EXISTS saml_used_assertions_expiry ON public.saml_used_assertions (expires_at);
 COMMENT ON TABLE public.saml_used_assertions IS '4264: assertion ids already accepted, so a captured Response cannot be replayed inside its validity window. Rows are probes, never data.';
@@ -86,6 +89,8 @@ GRANT SELECT, INSERT, DELETE ON public.saml_used_assertions TO pmis_definer;
 ALTER TABLE public.users ADD COLUMN IF NOT EXISTS saml_idp_id uuid REFERENCES public.saml_idps (id) ON DELETE RESTRICT;
 ALTER TABLE public.users ADD COLUMN IF NOT EXISTS saml_subject text CHECK (saml_subject IS NULL OR char_length(saml_subject) BETWEEN 1 AND 512);
 CREATE UNIQUE INDEX IF NOT EXISTS users_saml_subject ON public.users (saml_idp_id, saml_subject) WHERE saml_idp_id IS NOT NULL AND saml_subject IS NOT NULL;
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS saml_link_allowed boolean NOT NULL DEFAULT false;
+COMMENT ON COLUMN public.users.saml_link_allowed IS '4264: an admin allowed this existing account to be linked to an IdP at its next SAML sign-in (admin_allow_saml_link). Cleared when the link is made.';
 COMMENT ON COLUMN public.users.saml_idp_id IS '4264: the IdP a SAML sign-in linked this account to (null = never signed in with SAML).';
 COMMENT ON COLUMN public.users.saml_subject IS '4264: the NameID the IdP asserted for this account.';
 
@@ -164,7 +169,7 @@ BEGIN
     'items', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'entity_id', i.entity_id, 'label', i.label,
       'sso_url', i.sso_url, 'slo_url', i.slo_url, 'nameid_format', i.nameid_format, 'email_attribute', i.email_attribute,
       'first_name_attribute', i.first_name_attribute, 'last_name_attribute', i.last_name_attribute,
-      'jit_provision', i.jit_provision, 'enforce_sso', i.enforce_sso, 'enabled', i.enabled, 'version', i.version,
+      'jit_provision', i.jit_provision, 'enforce_sso', i.enforce_sso, 'allowed_domains', to_jsonb(i.allowed_domains), 'enabled', i.enabled, 'version', i.version,
       'cert_sha256', public.saml_cert_sha256(i.certificate), 'created_at', i.created_at, 'updated_at', i.updated_at,
       'linked_users', (SELECT count(*) FROM public.users u WHERE u.saml_idp_id = i.id)) ORDER BY i.label), '[]'::jsonb)
       FROM public.saml_idps i),
@@ -180,9 +185,9 @@ $$;
 
 CREATE OR REPLACE FUNCTION public.saml_idp_save(p_id uuid, p_entity_id text, p_label text, p_sso_url text, p_slo_url text,
   p_certificate text, p_nameid_format text, p_email_attribute text, p_first_name_attribute text, p_last_name_attribute text,
-  p_jit_provision boolean, p_enforce_sso boolean, p_enabled boolean, p_reason text, p_version integer) RETURNS jsonb
+  p_jit_provision boolean, p_enforce_sso boolean, p_enabled boolean, p_reason text, p_version integer, p_allowed_domains text[] DEFAULT ARRAY[]::text[]) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE cur public.saml_idps%ROWTYPE; before jsonb; after jsonb; cert text; rid uuid;
+DECLARE cur public.saml_idps%ROWTYPE; before jsonb; after jsonb; cert text; rid uuid; doms text[]; d text;
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
@@ -197,30 +202,37 @@ BEGIN
       'urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified') THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'A known NameID format.')); END IF;
   IF coalesce(p_email_attribute, '') !~ '^[A-Za-z0-9._:/-]{1,128}$' OR coalesce(p_first_name_attribute, '') !~ '^[A-Za-z0-9._:/-]{1,128}$'
      OR coalesce(p_last_name_attribute, '') !~ '^[A-Za-z0-9._:/-]{1,128}$' THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'Attribute names of 1 to 128 letters, digits, dot, underscore, colon, slash or dash.')); END IF;
+  SELECT coalesce(array_agg(DISTINCT lower(btrim(x)) ORDER BY lower(btrim(x))), ARRAY[]::text[]) INTO doms FROM unnest(coalesce(p_allowed_domains, ARRAY[]::text[])) x WHERE btrim(x) <> '';
+  FOREACH d IN ARRAY doms LOOP
+    IF d !~ '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$' OR char_length(d) > 253 THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'Allowed domains are plain domain names such as example.com (no @, no spaces).'));
+    END IF;
+  END LOOP;
+  IF cardinality(doms) > 50 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'At most 50 allowed domains.')); END IF;
   IF p_jit_provision IS NULL OR p_enforce_sso IS NULL OR p_enabled IS NULL THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'jit_provision, enforce_sso and enabled are required.')); END IF;
   IF p_id IS NOT NULL THEN
     SELECT * INTO cur FROM public.saml_idps WHERE id = p_id FOR UPDATE;
     IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
     IF p_version IS NOT NULL AND p_version <> cur.version THEN PERFORM public.wf_err('conflict', jsonb_build_object('detail', 'This provider changed. Reload and try again.')); END IF;
-    before := jsonb_build_object('entity_id', cur.entity_id, 'label', cur.label, 'sso_url', cur.sso_url, 'enabled', cur.enabled, 'version', cur.version);
+    before := jsonb_build_object('entity_id', cur.entity_id, 'label', cur.label, 'sso_url', cur.sso_url, 'enabled', cur.enabled, 'allowed_domains', to_jsonb(cur.allowed_domains), 'version', cur.version);
     UPDATE public.saml_idps SET entity_id = btrim(p_entity_id), label = btrim(p_label), sso_url = btrim(p_sso_url),
       slo_url = NULLIF(btrim(coalesce(p_slo_url, '')), ''), certificate = cert, nameid_format = p_nameid_format,
       email_attribute = p_email_attribute, first_name_attribute = p_first_name_attribute, last_name_attribute = p_last_name_attribute,
-      jit_provision = p_jit_provision, enforce_sso = p_enforce_sso, enabled = p_enabled, version = version + 1,
+      jit_provision = p_jit_provision, enforce_sso = p_enforce_sso, allowed_domains = doms, enabled = p_enabled, version = version + 1,
       updated_at = clock_timestamp(), updated_by = public.app_actor() WHERE id = p_id;
     rid := p_id;
   ELSE
     IF p_version IS NOT NULL AND p_version <> 0 THEN PERFORM public.wf_err('conflict', jsonb_build_object('detail', 'This provider changed. Reload and try again.')); END IF;
     before := NULL;
     INSERT INTO public.saml_idps (entity_id, label, sso_url, slo_url, certificate, nameid_format, email_attribute,
-      first_name_attribute, last_name_attribute, jit_provision, enforce_sso, enabled, created_by, updated_by)
+      first_name_attribute, last_name_attribute, jit_provision, enforce_sso, allowed_domains, enabled, created_by, updated_by)
     VALUES (btrim(p_entity_id), btrim(p_label), btrim(p_sso_url), NULLIF(btrim(coalesce(p_slo_url, '')), ''), cert, p_nameid_format,
-      p_email_attribute, p_first_name_attribute, p_last_name_attribute, p_jit_provision, p_enforce_sso, p_enabled,
+      p_email_attribute, p_first_name_attribute, p_last_name_attribute, p_jit_provision, p_enforce_sso, doms, p_enabled,
       public.app_actor(), public.app_actor()) RETURNING id INTO rid;
   END IF;
   SELECT * INTO cur FROM public.saml_idps WHERE id = rid;
   after := jsonb_build_object('entity_id', cur.entity_id, 'label', cur.label, 'sso_url', cur.sso_url, 'enabled', cur.enabled,
-    'enforce_sso', cur.enforce_sso, 'jit_provision', cur.jit_provision, 'version', cur.version, 'cert_sha256', public.saml_cert_sha256(cur.certificate));
+    'enforce_sso', cur.enforce_sso, 'jit_provision', cur.jit_provision, 'allowed_domains', to_jsonb(cur.allowed_domains), 'version', cur.version, 'cert_sha256', public.saml_cert_sha256(cur.certificate));
   PERFORM public.log_audit_write('saml_idp_save', 'saml_idp', rid::text, before, after, btrim(p_reason));
   RETURN after;
 END $$;
@@ -263,20 +275,20 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   FROM public.saml_idps i WHERE i.id = p_id
 $$;
 
-CREATE OR REPLACE FUNCTION public.saml_assertion_seen(p_response_id text, p_assertion_id text, p_expires_at timestamptz) RETURNS boolean
+CREATE OR REPLACE FUNCTION public.saml_assertion_seen(p_idp uuid, p_assertion_id text, p_expires_at timestamptz) RETURNS boolean
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE n int;
 BEGIN
   DELETE FROM public.saml_used_assertions WHERE expires_at < now() - interval '1 day';
-  INSERT INTO public.saml_used_assertions (response_id, assertion_id, expires_at)
-  VALUES (p_response_id, p_assertion_id, p_expires_at) ON CONFLICT (response_id, assertion_id) DO NOTHING;
+  INSERT INTO public.saml_used_assertions (idp_id, assertion_id, expires_at)
+  VALUES (p_idp, p_assertion_id, p_expires_at) ON CONFLICT (idp_id, assertion_id) DO NOTHING;
   GET DIAGNOSTICS n = ROW_COUNT;
   RETURN n = 0;
 END $$;
 
 CREATE OR REPLACE FUNCTION public.saml_link_user(p_idp uuid, p_subject text, p_email text, p_display_name text, p_jit boolean) RETURNS uuid
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE u public.users%ROWTYPE; mail text := lower(btrim(coalesce(p_email, ''))); name text; uid uuid;
+DECLARE u public.users%ROWTYPE; mail text := lower(btrim(coalesce(p_email, ''))); name text; uid uuid; doms text[]; dom text;
 BEGIN
   IF mail !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'The assertion carries no usable email address.')); END IF;
   SELECT * INTO u FROM public.users WHERE saml_idp_id = p_idp AND saml_subject = p_subject;
@@ -284,16 +296,24 @@ BEGIN
     IF u.status NOT IN ('active', 'pending_assignment') THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'This account cannot sign in.')); END IF;
     RETURN u.id;
   END IF;
+  SELECT allowed_domains INTO doms FROM public.saml_idps WHERE id = p_idp;
+  dom := lower(split_part(mail, '@', 2));
   SELECT * INTO u FROM public.users WHERE email = mail;
   IF FOUND THEN
+    -- No silent link by email: the IdP must be trusted for this domain AND an admin must have allowed this very account to link.
     IF u.saml_idp_id IS NOT NULL AND u.saml_idp_id <> p_idp THEN PERFORM public.wf_err('conflict', jsonb_build_object('detail', 'This email is linked to another identity provider.')); END IF;
+    IF u.saml_idp_id IS NOT NULL THEN PERFORM public.wf_err('conflict', jsonb_build_object('detail', 'This account is linked to another identity.')); END IF;
+    IF coalesce(cardinality(doms), 0) = 0 OR NOT (dom = ANY (doms)) OR NOT u.saml_link_allowed THEN
+      PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'This account is not allowed to link to this identity provider.'));
+    END IF;
     IF u.status NOT IN ('active', 'pending_assignment') THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'This account cannot sign in.')); END IF;
-    UPDATE public.users SET saml_idp_id = p_idp, saml_subject = p_subject, updated_at = clock_timestamp() WHERE id = u.id;
+    UPDATE public.users SET saml_idp_id = p_idp, saml_subject = p_subject, saml_link_allowed = false, updated_at = clock_timestamp() WHERE id = u.id;
     PERFORM public.log_audit_write('saml_link', 'user', u.id::text, jsonb_build_object('saml_idp_id', u.saml_idp_id),
-      jsonb_build_object('saml_idp_id', p_idp, 'saml_subject', p_subject), 'First SAML sign-in linked this account.');
+      jsonb_build_object('saml_idp_id', p_idp, 'saml_subject', p_subject), 'SAML sign-in linked this account (admin allowed the link, domain ' || dom || ').');
     RETURN u.id;
   END IF;
   IF NOT p_jit THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'No account for this identity.')); END IF;
+  IF coalesce(cardinality(doms), 0) > 0 AND NOT (dom = ANY (doms)) THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'This email domain is not allowed for this identity provider.')); END IF;
   name := btrim(coalesce(p_display_name, ''));
   IF name = '' THEN name := split_part(mail, '@', 1); END IF;
   INSERT INTO public.users (email, display_name, status, saml_idp_id, saml_subject)
@@ -301,6 +321,24 @@ BEGIN
   PERFORM public.log_audit_write('saml_provision', 'user', uid::text, NULL,
     jsonb_build_object('email', mail, 'saml_idp_id', p_idp), 'Just-in-time provisioning at first SAML sign-in.');
   RETURN uid;
+END $$;
+
+-- The admin's explicit "allow this account to link to an identity provider" (or take it back). One account, one reason, audited.
+CREATE OR REPLACE FUNCTION public.admin_allow_saml_link(p_user uuid, p_allow boolean, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE u public.users%ROWTYPE;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF p_allow IS NULL THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'allow is required.')); END IF;
+  SELECT * INTO u FROM public.users WHERE id = p_user FOR UPDATE;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  IF u.saml_idp_id IS NOT NULL THEN PERFORM public.wf_err('conflict', jsonb_build_object('detail', 'This account is already linked.')); END IF;
+  IF u.saml_link_allowed = p_allow THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'This value is already set.')); END IF;
+  UPDATE public.users SET saml_link_allowed = p_allow, updated_at = clock_timestamp() WHERE id = p_user;
+  PERFORM public.log_audit_write('saml_link_allow', 'user', p_user::text, jsonb_build_object('saml_link_allowed', u.saml_link_allowed),
+    jsonb_build_object('saml_link_allowed', p_allow), btrim(p_reason));
+  RETURN jsonb_build_object('user_id', p_user, 'saml_link_allowed', p_allow);
 END $$;
 
 CREATE OR REPLACE FUNCTION public.saml_local_blocked(p_user uuid) RETURNS boolean
@@ -331,8 +369,8 @@ DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['saml_guarded()', 'saml_sp_json()', 'admin_set_saml_sp(text,text,boolean,text,integer)',
       'saml_cert_sha256(text)', 'saml_idps_json()', 'saml_idps_public_json()',
-      'saml_idp_save(uuid,text,text,text,text,text,text,text,text,text,boolean,boolean,boolean,text,integer)',
-      'saml_idp_delete(uuid,text)', 'saml_idp_for_issuer(text)', 'saml_idp_login_json(uuid)', 'saml_assertion_seen(text,text,timestamptz)',
+      'saml_idp_save(uuid,text,text,text,text,text,text,text,text,text,boolean,boolean,boolean,text,integer,text[])',
+      'saml_idp_delete(uuid,text)', 'saml_idp_for_issuer(text)', 'saml_idp_login_json(uuid)', 'saml_assertion_seen(uuid,text,timestamptz)', 'admin_allow_saml_link(uuid,boolean,text)',
       'saml_link_user(uuid,text,text,text,boolean)', 'saml_local_blocked(uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
@@ -341,9 +379,9 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION saml_sp_json(), saml_idps_json(), saml_idps_public_json(), saml_idp_for_issuer(text),
       saml_idp_login_json(uuid),
-      saml_assertion_seen(text, text, timestamptz), saml_link_user(uuid, text, text, text, boolean),
+      saml_assertion_seen(uuid, text, timestamptz), saml_link_user(uuid, text, text, text, boolean),
       saml_local_blocked(uuid), admin_set_saml_sp(text, text, boolean, text, integer),
-      saml_idp_save(uuid, text, text, text, text, text, text, text, text, text, boolean, boolean, boolean, text, integer),
+      saml_idp_save(uuid, text, text, text, text, text, text, text, text, text, boolean, boolean, boolean, text, integer, text[]), admin_allow_saml_link(uuid, boolean, text),
       saml_idp_delete(uuid, text) TO pmis_app;
   END IF;
 END $$;

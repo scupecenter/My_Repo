@@ -42,9 +42,11 @@ const idpPutSchema = z.object({
   last_name_attribute: attrName,
   jit_provision: z.boolean(),
   enforce_sso: z.boolean(),
+  allowed_domains: z.array(z.string().trim().toLowerCase().regex(/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/).max(253)).max(50).default([]),
   enabled: z.boolean(),
   reason,
 }).strict();
+const allowLinkSchema = z.object({ allowed: z.boolean(), reason }).strict();
 const deleteSchema = z.object({ reason }).strict();
 
 interface SpJson { entity_id: string; acs_url: string; enabled: boolean; version: number; [k: string]: unknown; }
@@ -119,7 +121,17 @@ export class SamlService {
       SELECT saml_idp_save(${id ?? null}::uuid, ${b.entity_id}::text, ${b.label}::text, ${b.sso_url}::text,
         ${b.slo_url ?? null}::text, ${b.certificate}::text, ${b.nameid_format}::text, ${b.email_attribute}::text,
         ${b.first_name_attribute}::text, ${b.last_name_attribute}::text, ${b.jit_provision}::boolean,
-        ${b.enforce_sso}::boolean, ${b.enabled}::boolean, ${b.reason}::text, ${version}::int) AS j`);
+        ${b.enforce_sso}::boolean, ${b.enabled}::boolean, ${b.reason}::text, ${version}::int, ${b.allowed_domains}::text[]) AS j`);
+    return r[0]!.j;
+  }
+
+  /** PUT /settings/integrations/saml/users/:user_id/link: the admin's explicit "this existing account may link to an identity provider at its next SAML sign-in" (or take it back). An account is never linked by email alone. */
+  async allowLink(userId: string, raw: unknown) {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    const b = parse(allowLinkSchema, raw);
+    if (!/^[0-9a-f-]{36}$/i.test(userId)) throw problems.notFound();
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+      SELECT admin_allow_saml_link(${userId}::uuid, ${b.allowed}::boolean, ${b.reason}::text) AS j`);
     return r[0]!.j;
   }
 
@@ -253,9 +265,9 @@ export class SamlService {
       }
       // The Response must answer a request this service issued for this IdP.
       if (!this.requestIdValid(assertion!.inResponseTo, idp.id)) await fail('bad_in_response_to', issuer);
-      // A captured Response cannot be replayed inside its validity window.
+      // A captured assertion cannot be replayed inside its validity window: the key is the assertion id, per IdP (a new Response wrapper does not make it new).
       const seen = await this.db.tx.$queryRaw<{ seen: boolean }[]>(Prisma.sql`
-        SELECT saml_assertion_seen(${assertion!.responseId}::text, ${assertion!.assertionId}::text, ${assertion!.notOnOrAfter.toISOString()}::timestamptz) AS seen`);
+        SELECT saml_assertion_seen(${idp.id}::uuid, ${assertion!.assertionId}::text, ${assertion!.notOnOrAfter.toISOString()}::timestamptz) AS seen`);
       if (seen[0]?.seen) await fail('replay', issuer);
       // The email: the configured attribute first, then the standard claim URI, then the NameID when it is an email.
       const attrs = assertion!.attributes;
@@ -269,7 +281,8 @@ export class SamlService {
           SELECT saml_link_user(${idp.id}::uuid, ${assertion!.nameId}::text, ${email}::text, ${display ?? null}::text, ${idp.jit_provision}::boolean) AS id`);
         userId = linked[0]!.id;
       } catch {
-        await fail('no_account', email || issuer);
+        // Covers: no account, an existing account not allowed to link (domain not allowed or no admin allow), a domain the IdP does not allow. Same 401, audited in the security log.
+        await fail('no_account_or_link_refused', email || issuer);
       }
       const created = await this.sessions.create(userId!, 'saml', ip, userAgent);
       await this.syslog.write('info', 'saml_sign_in_ok', { identifier_hmac: this.hmac.mask(email), ip }, userId!, requestId);

@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Header, HttpCode, Param, Post, Put, Query, Req, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, HttpCode, Param, Post, Put, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { Public } from './decorators';
 import { SamlService } from './saml.service';
@@ -30,6 +30,12 @@ export class SamlController {
   @Put('settings/integrations/saml/idps/:id')
   saveIdp(@Param('id') id: string, @Req() req: Request, @Body() body: unknown) {
     return this.saml.saveIdp(id === 'new' ? undefined : id, req.header('if-match'), body);
+  }
+
+  /** An admin allows (or takes back) the first SAML link of one existing account. */
+  @Put('settings/integrations/saml/users/:id/link')
+  allowLink(@Param('id') id: string, @Body() body: unknown) {
+    return this.saml.allowLink(id, body);
   }
 
   /** Deletes an IdP (refused while accounts link to it). */
@@ -69,9 +75,9 @@ export class SamlController {
   @Public()
   @Post('auth/saml/acs')
   @HttpCode(302)
-  async acs(@Req() req: Request, @Res() res: Response, @Body() body: Record<string, unknown>, @Query() query: Record<string, unknown>): Promise<void> {
-    const form = { ...query, ...body };
-    const r = await this.saml.acs(form, req.ip ?? null, req.header('user-agent'), req.id ?? '');
+  async acs(@Req() req: Request, @Res() res: Response, @Body() body: Record<string, unknown>): Promise<void> {
+    // The form body only: a SAMLResponse in the query string is never read.
+    const r = await this.saml.acs(body ?? {}, req.ip ?? null, req.header('user-agent'), req.id ?? '');
     this.saml.setSessionCookie(res, r.token);
     res.redirect(302, '/');
   }

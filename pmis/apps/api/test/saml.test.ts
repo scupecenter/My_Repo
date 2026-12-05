@@ -61,6 +61,8 @@ interface FixtureOpts {
   assertionId?: string;
   sign?: boolean;
   inResponseTo?: string;
+  dropRecipient?: boolean;
+  dropConfNotOnOrAfter?: boolean;
 }
 
 /** A signed Response for the test IdP (two passes: digest, then signature over the SignedInfo). */
@@ -78,7 +80,7 @@ function signedResponse(o: FixtureOpts): string {
   const nameId = o.nameId ?? o.email;
   const certB64 = TEST_CERT.replace('-----BEGIN CERTIFICATE-----', '').replace('-----END CERTIFICATE-----', '').replace(/\s+/g, '');
   const build = (digest: string, sig: string): string =>
-    `<samlp:Response xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" xmlns:ds="http://www.w3.org/2000/09/xmldsig#" ID="${respId}" Version="2.0" IssueInstant="${instant}" InResponseTo="${irt}"><saml:Issuer>${issuer}</saml:Issuer><samlp:Status><samlp:StatusCode Value="urn:oasis:names:tc:SAML:2.0:status:Success"/></samlp:Status><saml:Assertion xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" xmlns:ds="http://www.w3.org/2000/09/xmldsig#" ID="${assertId}" Version="2.0" IssueInstant="${instant}"><saml:Issuer>${issuer}</saml:Issuer><ds:Signature><ds:SignedInfo><ds:CanonicalizationMethod Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"/><ds:SignatureMethod Algorithm="http://www.w3.org/2001/04/xmldsig-more#rsa-sha256"/><ds:Reference URI="#${assertId}"><ds:Transforms><ds:Transform Algorithm="http://www.w3.org/2000/09/xmldsig#enveloped-signature"/><ds:Transform Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"/></ds:Transforms><ds:DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha256"/><ds:DigestValue>${digest}</ds:DigestValue></ds:Reference></ds:SignedInfo><ds:SignatureValue>${sig}</ds:SignatureValue><ds:KeyInfo><ds:X509Data><ds:X509Certificate>${certB64}</ds:X509Certificate></ds:X509Data></ds:KeyInfo></ds:Signature><saml:Subject><saml:NameID Format="urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress">${nameId}</saml:NameID><saml:SubjectConfirmation Method="urn:oasis:names:tc:SAML:2.0:cm:bearer"><saml:SubjectConfirmationData NotOnOrAfter="${noa}" Recipient="${acsUrl}" InResponseTo="${irt}"/></saml:SubjectConfirmation></saml:Subject><saml:Conditions NotBefore="${nb}" NotOnOrAfter="${noa}"><saml:AudienceRestriction><saml:Audience>${audience}</saml:Audience></saml:AudienceRestriction></saml:Conditions><saml:AuthnStatement AuthnInstant="${instant}"><saml:AuthnContext><saml:AuthnContextClassRef>urn:oasis:names:tc:SAML:2.0:ac:classes:PasswordProtectedTransport</saml:AuthnContextClassRef></saml:AuthnContext></saml:AuthnStatement><saml:AttributeStatement><saml:Attribute Name="email"><saml:AttributeValue>${o.email}</saml:AttributeValue></saml:Attribute><saml:Attribute Name="firstName"><saml:AttributeValue>${o.first ?? 'Test'}</saml:AttributeValue></saml:Attribute><saml:Attribute Name="lastName"><saml:AttributeValue>${o.last ?? 'User'}</saml:AttributeValue></saml:Attribute></saml:AttributeStatement></saml:Assertion></samlp:Response>`;
+    `<samlp:Response xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" xmlns:ds="http://www.w3.org/2000/09/xmldsig#" ID="${respId}" Version="2.0" IssueInstant="${instant}" InResponseTo="${irt}"><saml:Issuer>${issuer}</saml:Issuer><samlp:Status><samlp:StatusCode Value="urn:oasis:names:tc:SAML:2.0:status:Success"/></samlp:Status><saml:Assertion xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" xmlns:ds="http://www.w3.org/2000/09/xmldsig#" ID="${assertId}" Version="2.0" IssueInstant="${instant}"><saml:Issuer>${issuer}</saml:Issuer><ds:Signature><ds:SignedInfo><ds:CanonicalizationMethod Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"/><ds:SignatureMethod Algorithm="http://www.w3.org/2001/04/xmldsig-more#rsa-sha256"/><ds:Reference URI="#${assertId}"><ds:Transforms><ds:Transform Algorithm="http://www.w3.org/2000/09/xmldsig#enveloped-signature"/><ds:Transform Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"/></ds:Transforms><ds:DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha256"/><ds:DigestValue>${digest}</ds:DigestValue></ds:Reference></ds:SignedInfo><ds:SignatureValue>${sig}</ds:SignatureValue><ds:KeyInfo><ds:X509Data><ds:X509Certificate>${certB64}</ds:X509Certificate></ds:X509Data></ds:KeyInfo></ds:Signature><saml:Subject><saml:NameID Format="urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress">${nameId}</saml:NameID><saml:SubjectConfirmation Method="urn:oasis:names:tc:SAML:2.0:cm:bearer"><saml:SubjectConfirmationData${o.dropConfNotOnOrAfter ? '' : ` NotOnOrAfter="${noa}"`}${o.dropRecipient ? '' : ` Recipient="${acsUrl}"`} InResponseTo="${irt}"/></saml:SubjectConfirmation></saml:Subject><saml:Conditions NotBefore="${nb}" NotOnOrAfter="${noa}"><saml:AudienceRestriction><saml:Audience>${audience}</saml:Audience></saml:AudienceRestriction></saml:Conditions><saml:AuthnStatement AuthnInstant="${instant}"><saml:AuthnContext><saml:AuthnContextClassRef>urn:oasis:names:tc:SAML:2.0:ac:classes:PasswordProtectedTransport</saml:AuthnContextClassRef></saml:AuthnContext></saml:AuthnStatement><saml:AttributeStatement><saml:Attribute Name="email"><saml:AttributeValue>${o.email}</saml:AttributeValue></saml:Attribute><saml:Attribute Name="firstName"><saml:AttributeValue>${o.first ?? 'Test'}</saml:AttributeValue></saml:Attribute><saml:Attribute Name="lastName"><saml:AttributeValue>${o.last ?? 'User'}</saml:AttributeValue></saml:Attribute></saml:AttributeStatement></saml:Assertion></samlp:Response>`;
   const placeholder = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
   const doc = parseXml(build(placeholder, placeholder));
   const assertion = elByLocal(doc, 'Assertion');
@@ -95,7 +97,7 @@ const idpBody = (tag: string, over: Record<string, unknown> = {}) => ({
   entity_id: `https://idp.example.invalid/${tag}/metadata`, label: 'Test IdP', sso_url: `https://idp.example.invalid/${tag}/sso`, slo_url: '', certificate: TEST_CERT,
   nameid_format: 'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress', email_attribute: 'email',
   first_name_attribute: 'firstName', last_name_attribute: 'lastName', jit_provision: false,
-  enforce_sso: false, enabled: true, reason: 'saml test', ...over,
+  enforce_sso: false, allowed_domains: [] as string[], enabled: true, reason: 'saml test', ...over,
 });
 
 /** The admin API with an SP row and one IdP; returns the IdP id and the admin client. */
@@ -107,6 +109,18 @@ async function setupSaml(tag: string): Promise<{ idpId: string; admin: Api; enti
   const idp = await api.call('put', '/settings/integrations/saml/idps/new', body, { 'If-Match': '*' });
   expect(idp.status).toBe(200);
   return { idpId: (idp.body as Record<string, unknown>).id as string, admin: api, entity: body.entity_id, sso: body.sso_url };
+}
+
+/** The two things an existing account needs before an assertion may link it: the IdP trusts its email domain, and an admin allowed that account. */
+async function allowLink(admin: Api, idpId: string, tag: string, user: { id: string; email: string }): Promise<void> {
+  const list = await admin.call('get', '/settings/integrations/saml');
+  const item = idpOf(list.body, idpId);
+  const dom = user.email.split('@')[1]!;
+  const saved = await admin.call('put', `/settings/integrations/saml/idps/${idpId}`, idpBody(tag, { allowed_domains: [dom] }), { 'If-Match': `"${item.version}"` });
+  expect(saved.status).toBe(200);
+  expect((saved.body as Record<string, unknown>).allowed_domains).toEqual([dom.toLowerCase()]);
+  const ok = await admin.call('put', `/settings/integrations/saml/users/${user.id}/link`, { allowed: true, reason: 'saml test' });
+  expect(ok.status).toBe(200);
 }
 
 function idpOf(listBody: unknown, idpId: string): Record<string, unknown> {
@@ -171,6 +185,15 @@ describe('SAML XML (4264)', () => {
     expect(() => verifyOf(good.replace('<samlp:Response ', '<samlp:Response Destination="https://evil.example.invalid/acs" '))).toThrow();
   });
 
+  it('the bearer SubjectConfirmationData must carry the ACS as Recipient and a NotOnOrAfter', () => {
+    const good = signedResponse({ email: 'victim@example.invalid' });
+    const verifyOf = (xml: string) => verifySamlResponse({ xml, expectedIssuer: IDP_ENTITY, expectedAudience: SP_ENTITY, acsUrl: SP_ACS, certificatePem: TEST_CERT });
+    expect(verifyOf(good).nameId).toBe('victim@example.invalid');
+    // each variant is signed afresh by the fixture, so only the missing field can make it fail
+    expect(() => verifyOf(signedResponse({ email: 'victim@example.invalid', dropRecipient: true }))).toThrow();
+    expect(() => verifyOf(signedResponse({ email: 'victim@example.invalid', dropConfNotOnOrAfter: true }))).toThrow();
+  });
+
   it('the parser refuses a DOCTYPE and a mismatched close tag', () => {
     expect(() => parseXml('<!DOCTYPE foo><a/>')).toThrow();
     expect(() => parseXml('<a><b></a></b>')).toThrow();
@@ -207,9 +230,10 @@ describe('SAML SSO (4264)', () => {
   });
 
   it('a verified assertion signs the user in with a saml session; a replay is refused', async () => {
-    const { idpId, entity } = await setupSaml('happy');
+    const { idpId, entity, admin } = await setupSaml('happy');
     const user = await makeUser(db, { assigned: false });
     await db.query("UPDATE users SET status = 'active' WHERE id = $1", [user.id]);
+    await allowLink(admin, idpId, 'happy', user);
     const xml = signedResponse({ email: user.email, issuer: entity , inResponseTo: await reqId(idpId) });
     const res = await postAcs(xml, `idp:${idpId}`);
     expect(res.status).toBe(302);
@@ -238,14 +262,53 @@ describe('SAML SSO (4264)', () => {
   });
 
   it('a Response that answers no request of ours (unsolicited, forged id, or a request of another IdP) is the same 401', async () => {
-    const { idpId, entity } = await setupSaml('irt');
+    const { idpId, entity, admin } = await setupSaml('irt');
     const other = await setupSaml('irt-other');
     const user = await makeUser(db, { assigned: false });
     await db.query("UPDATE users SET status = 'active' WHERE id = $1", [user.id]);
+    await allowLink(admin, idpId, 'irt', user);
     expect((await postAcs(signedResponse({ email: user.email, issuer: entity }), `idp:${idpId}`)).status).toBe(401); // a made-up request id
     expect((await postAcs(signedResponse({ email: user.email, issuer: entity, inResponseTo: await reqId(other.idpId) }), `idp:${idpId}`)).status).toBe(401); // issued for another IdP
     const ok = await postAcs(signedResponse({ email: user.email, issuer: entity, responseId: '_resp-irt-ok', assertionId: '_assert-irt-ok', inResponseTo: await reqId(idpId) }), `idp:${idpId}`);
     expect(ok.status).toBe(302);
+  });
+
+  it('an existing account is never linked by email alone: it needs the IdP domain list and the admin allow for that account', async () => {
+    const { idpId, admin, entity } = await setupSaml('nolink');
+    const user = await makeUser(db, { assigned: false });
+    await db.query("UPDATE users SET status = 'active' WHERE id = $1", [user.id]);
+    const post = async (n: number) => postAcs(signedResponse({ email: user.email, issuer: entity, responseId: `_resp-nl-${n}`, assertionId: `_assert-nl-${n}`, inResponseTo: await reqId(idpId) }), `idp:${idpId}`);
+    expect((await post(1)).status).toBe(401); // no domain list, no admin allow
+    const dom = user.email.split('@')[1]!;
+    const item = idpOf((await admin.call('get', '/settings/integrations/saml')).body, idpId);
+    const saved = await admin.call('put', `/settings/integrations/saml/idps/${idpId}`, idpBody('nolink', { allowed_domains: [dom] }), { 'If-Match': `"${item.version}"` });
+    expect(saved.status).toBe(200);
+    expect((await post(2)).status).toBe(401); // the domain matches but the admin did not allow this account
+    expect((await db.query('SELECT saml_idp_id FROM users WHERE id = $1', [user.id])).rows[0].saml_idp_id).toBeNull();
+    expect((await admin.call('put', `/settings/integrations/saml/users/${user.id}/link`, { allowed: true, reason: 'saml test' })).status).toBe(200);
+    const other = await admin.call('put', `/settings/integrations/saml/idps/${idpId}`, idpBody('nolink', { allowed_domains: ['other.example.invalid'] }), { 'If-Match': `"${(saved.body as Record<string, unknown>).version}"` });
+    expect(other.status).toBe(200);
+    expect((await post(3)).status).toBe(401); // the admin allowed it but the domain is not on the IdP list
+    const back = await admin.call('put', `/settings/integrations/saml/idps/${idpId}`, idpBody('nolink', { allowed_domains: [dom] }), { 'If-Match': `"${(other.body as Record<string, unknown>).version}"` });
+    expect(back.status).toBe(200);
+    expect((await post(4)).status).toBe(302); // both hold: linked, and the allow is spent
+    const row = (await db.query('SELECT saml_idp_id, saml_link_allowed FROM users WHERE id = $1', [user.id])).rows[0];
+    expect(row).toMatchObject({ saml_idp_id: idpId, saml_link_allowed: false });
+  });
+
+  it('a domain list refuses a bad entry; the replay key is the assertion id alone; the ACS reads the body, not the query', async () => {
+    const { idpId, admin, entity } = await setupSaml('replay');
+    const bad = await admin.call('put', `/settings/integrations/saml/idps/${idpId}`, idpBody('replay', { allowed_domains: ['a@b.com'] }), { 'If-Match': '*' });
+    expect(bad.status).toBe(422);
+    const user = await makeUser(db, { assigned: false });
+    await db.query("UPDATE users SET status = 'active' WHERE id = $1", [user.id]);
+    await allowLink(admin, idpId, 'replay', user);
+    expect((await postAcs(signedResponse({ email: user.email, issuer: entity, responseId: '_resp-rp-1', assertionId: '_assert-rp', inResponseTo: await reqId(idpId) }), `idp:${idpId}`)).status).toBe(302);
+    // the same assertion id inside a new Response wrapper is a replay
+    expect((await postAcs(signedResponse({ email: user.email, issuer: entity, responseId: '_resp-rp-2', assertionId: '_assert-rp', inResponseTo: await reqId(idpId) }), `idp:${idpId}`)).status).toBe(401);
+    // a SAMLResponse in the query string is not read
+    const q = Buffer.from(signedResponse({ email: user.email, issuer: entity, responseId: '_resp-rp-3', assertionId: '_assert-rp-3', inResponseTo: await reqId(idpId) }), 'utf8').toString('base64');
+    expect((await request(app.getHttpServer()).post(`/api/v1/auth/saml/acs?SAMLResponse=${encodeURIComponent(q)}`).redirects(0).type('form').send({ RelayState: `idp:${idpId}` })).status).toBe(401);
   });
 
   it('an unknown email is refused without JIT; with JIT it provisions a pending account', async () => {
@@ -267,6 +330,7 @@ describe('SAML SSO (4264)', () => {
     const { idpId, admin, entity } = await setupSaml('enforce');
     const user = await makeUser(db, { assigned: false });
     await db.query("UPDATE users SET status = 'active' WHERE id = $1", [user.id]);
+    await allowLink(admin, idpId, 'enforce', user);
     const xml = signedResponse({ email: user.email, issuer: entity , inResponseTo: await reqId(idpId) });
     expect((await postAcs(xml, `idp:${idpId}`)).status).toBe(302);
     const list = await admin.call('get', '/settings/integrations/saml');

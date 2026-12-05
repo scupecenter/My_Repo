@@ -480,16 +480,16 @@ export function verifySamlResponse(input: SamlVerifyInput): SamlAssertion {
   const bearer = confirmations.find((c) => attr(c, 'Method') === 'urn:oasis:names:tc:SAML:2.0:cm:bearer');
   if (!bearer) fail('bad_subject', 'The Assertion has no bearer SubjectConfirmation.');
   const confData = child(bearer, SAML_NS, 'SubjectConfirmationData');
-  if (confData) {
+  if (!confData) fail('bad_subject', 'The bearer SubjectConfirmation has no SubjectConfirmationData.');
+  {
     const confNotOnOrAfterRaw = attr(confData, 'NotOnOrAfter');
-    if (confNotOnOrAfterRaw !== undefined) {
-      const confNotOnOrAfter = parseInstant(confNotOnOrAfterRaw, 'SubjectConfirmationData NotOnOrAfter');
-      if (now.getTime() >= confNotOnOrAfter.getTime() + SKEW_MS) fail('bad_conditions', 'The SubjectConfirmation has expired.');
-    }
+    if (confNotOnOrAfterRaw === undefined) fail('bad_subject', 'The SubjectConfirmationData has no NotOnOrAfter.');
+    const confNotOnOrAfter = parseInstant(confNotOnOrAfterRaw, 'SubjectConfirmationData NotOnOrAfter');
+    if (now.getTime() >= confNotOnOrAfter.getTime() + SKEW_MS) fail('bad_conditions', 'The SubjectConfirmation has expired.');
     const confIrt = attr(confData, 'InResponseTo');
     if (confIrt !== undefined && confIrt !== inResponseTo) fail('bad_conditions', 'The SubjectConfirmation answers another request.');
     const recipient = attr(confData, 'Recipient');
-    if (recipient && recipient !== input.acsUrl) fail('bad_conditions', 'The SubjectConfirmation Recipient is not this ACS.');
+    if (!recipient || recipient !== input.acsUrl) fail('bad_conditions', 'The SubjectConfirmation Recipient is not this ACS.');
   }
   const authn = child(assertion, SAML_NS, 'AuthnStatement');
   if (!authn || !attr(authn, 'AuthnInstant')) fail('bad_subject', 'The Assertion has no AuthnStatement.');
