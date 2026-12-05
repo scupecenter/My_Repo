@@ -5,6 +5,7 @@ import {
   Columns3,
   Ellipsis,
   Minus,
+  Pin,
   Plus,
   RotateCcw,
   X,
@@ -39,7 +40,10 @@ import {
   type DisplayOpts,
   type Prefs,
   cleanDisplay,
+  cleanFrozen,
+  FROZEN_MAX,
   isDensity,
+  withFrozen,
 } from "@/lib/tablePrefs";
 import { cleanRules, type FormatRule } from "@/lib/condFormat";
 import { Tip } from "./Tip";
@@ -56,7 +60,8 @@ export function useTablePrefs(screen: string, defs: ColDef[]) {
   const [own, setOwn] = useState<{ sig: string; p: Prefs } | null>(null);
   const prefs = own?.sig === sig ? own.p : base;
   // Display > "Freeze the first columns" off: the identity columns lose their pin for this person, on this screen
-  const eff = useMemo(() => (prefs.unpinned ? defs.map((d) => (d.pinned ? { ...d, pinned: false } : d)) : defs), [prefs.unpinned, defs]);
+  // AGR-FROZEN-COLS-SITEHUB: the extra columns the person froze are pinned too, after the identity columns (none by default: defs stay as given)
+  const eff = useMemo(() => (prefs.unpinned ? defs.map((d) => (d.pinned ? { ...d, pinned: false } : d)) : withFrozen(defs, prefs)), [prefs.unpinned, prefs.frozen, defs]); // eslint-disable-line react-hooks/exhaustive-deps
   // W8 item 4: the user's own density and Display options win; unset ones follow Settings > Display
   const defaults = useTableDisplayDefaults();
   const density: Density = prefs.density ?? defaults.density;
@@ -92,16 +97,25 @@ export function useTablePrefs(screen: string, defs: ColDef[]) {
     menuCols: prefs.order
       .map((id) => eff.find((d) => d.id === id))
       .filter((d): d is ColDef => !!d && !d.forbidden),
-    move: (id: string, d: -1 | 1) => set((p) => moveCol(p, p.unpinned ? eff : defs, id, d)),
-    drop: (id: string, onto: string) => set((p) => dropCol(p, p.unpinned ? eff : defs, id, onto)),
-    toggle: (id: string) => set((p) => toggleCol(p, p.unpinned ? eff : defs, id)),
+    move: (id: string, d: -1 | 1) => set((p) => moveCol(p, eff, id, d)),
+    drop: (id: string, onto: string) => set((p) => dropCol(p, eff, id, onto)),
+    toggle: (id: string) => set((p) => toggleCol(p, eff, id)),
+    /** AGR-FROZEN-COLS-SITEHUB: the extra frozen column ids, and the switch of one column (ignored for an identity column, and at FROZEN_MAX) */
+    frozenExtra: cleanFrozen(prefs.frozen, defs) ?? [],
+    toggleFrozen: (id: string) => set((p) => {
+      const cur = cleanFrozen(p.frozen, defs) ?? [];
+      const rest: Prefs = { ...p }; delete rest.frozen;
+      if (cur.includes(id)) { const n = cur.filter((x) => x !== id); return n.length ? { ...rest, frozen: n } : rest; }
+      if (cur.length >= FROZEN_MAX || !cleanFrozen([id], defs)) return p;
+      return { ...rest, frozen: [...cur, id] };
+    }),
     /** Display > Freeze the first columns */
     setPinned: (on: boolean) => set((p) => { const rest: Prefs = { ...p }; delete rest.unpinned; return on ? rest : { ...rest, unpinned: true }; }),
     resize: (id: string, px: number) => set((p) => resizeCol(p, defs, id, px)),
     setDensity: (d: Density) => set((p) => ({ ...p, density: d })),
     setDisplay: (d: Partial<DisplayOpts>) => set((p) => ({ ...p, display: { ...p.display, ...d } })),
     /** Back to the defaults of Settings > Display (the columns keep their order and widths) */
-    resetDisplay: () => set((p) => ({ order: p.order, hidden: p.hidden, width: p.width, ...(p.unpinned ? { unpinned: true } : {}), ...(p.rules ? { rules: p.rules } : {}) })),
+    resetDisplay: () => set((p) => ({ order: p.order, hidden: p.hidden, width: p.width, ...(p.unpinned ? { unpinned: true } : {}), ...(p.frozen ? { frozen: p.frozen } : {}), ...(p.rules ? { rules: p.rules } : {}) })),
     /** the person's conditional formatting rules (Layout panel); an empty list removes them */
     rules: prefs.rules,
     setRules: (rules: FormatRule[]) => set((p) => { const rest: Prefs = { ...p }; delete rest.rules; return rules.length ? { ...rest, rules } : rest; }),
@@ -116,6 +130,7 @@ export function useTablePrefs(screen: string, defs: ColDef[]) {
         ...(isDensity(c.density) ? { density: c.density } : {}),
         ...(cleanDisplay(c.display) ? { display: cleanDisplay(c.display) } : {}),
         ...(cleanRules(c.rules) ? { rules: cleanRules(c.rules) } : {}),
+        ...(prefs.frozen ? { frozen: prefs.frozen } : {}),
       })),
   };
 }
@@ -454,9 +469,12 @@ export function ColumnMenu({
   api,
   label,
   density = true,
+  freeze = true,
 }: {
   api: TableApi;
   label: (id: string) => string;
+  /** false on a table that draws no sticky columns (its own markup), so no freeze switch is offered */
+  freeze?: boolean;
   /** P4: false on a screen with the Layout panel, where Display > Density is the one place for it */
   density?: boolean;
 }) {
@@ -499,6 +517,19 @@ export function ColumnMenu({
                     />
                     {label(d.id)}
                   </label>
+                  {freeze && (!d.pinned || api.frozenExtra.includes(d.id)) && !api.prefs.unpinned && (
+                    <button
+                      type="button"
+                      className={`${ico}${api.frozenExtra.includes(d.id) ? " bg-accentSoft" : ""}`}
+                      aria-label={t(api.frozenExtra.includes(d.id) ? "table.unfreeze" : "table.freeze", { col: label(d.id) })}
+                      aria-pressed={api.frozenExtra.includes(d.id)}
+                      data-testid={`col-freeze-${d.id}`}
+                      disabled={!api.frozenExtra.includes(d.id) && api.frozenExtra.length >= FROZEN_MAX}
+                      onClick={() => api.toggleFrozen(d.id)}
+                    >
+                      <Pin size={12} />
+                    </button>
+                  )}
                   {!d.pinned && (
                     <>
                       <button

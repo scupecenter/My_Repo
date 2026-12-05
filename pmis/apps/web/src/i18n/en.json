@@ -3527,6 +3527,8 @@
     "more_none": "No tool matches",
     "resize": "Resize column {{col}}",
     "fit_hint": "Double-click the edge to fit the column to its content",
+    "freeze": "Freeze {{col}} after the first columns",
+    "unfreeze": "Unfreeze {{col}}",
     "move_earlier": "Move {{col}} earlier",
     "move_later": "Move {{col}} later",
     "narrower": "Narrower: {{col}}",
@@ -8941,6 +8943,17 @@
     "title": "Home screen",
     "note": "The page opened after you sign in. A personal choice; it applies on every device you sign in from. Only screens you can open are listed.",
     "default": "Default for my role"
+  },
+  "frozencols": {
+    "title": "Frozen columns in Site Hub",
+    "note": "# and Site ID always stay in view. Add up to {{max}} more columns after them; the choice is the same in every scope and is only yours.",
+    "picked": "Extra frozen columns",
+    "none": "No extra column is frozen.",
+    "earlier": "Move earlier",
+    "later": "Move later",
+    "remove": "Unfreeze",
+    "full": "{{max}} columns are frozen. Unfreeze one to pick another.",
+    "reset": "Unfreeze all"
   },
   "openrec": {
     "title": "Opening a record",

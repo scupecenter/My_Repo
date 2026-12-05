@@ -29,7 +29,22 @@ export function cleanDisplay(d: unknown): Partial<DisplayOpts> | undefined {
   return Object.keys(out).length ? out : undefined;
 }
 /** `density` and `display` are the user's own choices; unset = the defaults of Settings > Display. */
-export type Prefs = { order: string[]; hidden: string[]; width: Record<string, number>; density?: Density; display?: Partial<DisplayOpts>; /** the person turned the frozen first columns off (Display menu): they scroll, move and hide like the others */ unpinned?: boolean; /** the person's own conditional formatting rules (decision 2026-11-28) */ rules?: FormatRule[] };
+export type Prefs = { order: string[]; hidden: string[]; width: Record<string, number>; density?: Density; display?: Partial<DisplayOpts>; /** the person turned the frozen first columns off (Display menu): they scroll, move and hide like the others */ unpinned?: boolean; /** the person's own conditional formatting rules (decision 2026-11-28) */ rules?: FormatRule[]; /** AGR-FROZEN-COLS-SITEHUB: ids of extra columns the person froze after the identity columns (at most FROZEN_MAX) */ frozen?: string[] };
+
+/** How many extra columns a person can freeze on one table. */
+export const FROZEN_MAX = 3;
+/** The extra frozen ids that still exist, are not identity columns already, and fit FROZEN_MAX, in the order given. */
+export function cleanFrozen(raw: unknown, defs: ColDef[]): string[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const ok = new Set(defs.filter((d) => !d.forbidden && !d.pinned).map((d) => d.id));
+  const out = raw.filter((x, i): x is string => typeof x === 'string' && ok.has(x) && raw.indexOf(x) === i).slice(0, FROZEN_MAX);
+  return out.length ? out : undefined;
+}
+/** The column list with the person's extra frozen columns pinned (when the identity columns are not turned off). */
+export function withFrozen(defs: ColDef[], p: Pick<Prefs, 'frozen' | 'unpinned'>): ColDef[] {
+  const fz = p.unpinned ? undefined : cleanFrozen(p.frozen, defs);
+  return fz ? defs.map((d) => (fz.includes(d.id) ? { ...d, pinned: true } : d)) : defs;
+}
 
 export const EMPTY_PREFS: Prefs = { order: [], hidden: [], width: {} };
 export const prefsKey = (screen: string, user: string) => `pmis.table.${screen}.${user}`;
@@ -38,7 +53,7 @@ export const prefsKey = (screen: string, user: string) => `pmis.table.${screen}.
 export function reconcile(p: Prefs, defs: ColDef[]): Prefs {
   const ok = new Set(defs.filter((d) => !d.forbidden).map((d) => d.id));
   const order = [...p.order.filter((id) => ok.has(id)), ...defs.filter((d) => ok.has(d.id) && !p.order.includes(d.id)).map((d) => d.id)];
-  return { order, hidden: p.hidden.filter((id) => ok.has(id)), width: Object.fromEntries(Object.entries(p.width).filter(([id]) => ok.has(id))), ...(isDensity(p.density) ? { density: p.density } : {}), ...(cleanDisplay(p.display) ? { display: cleanDisplay(p.display) } : {}), ...(p.unpinned === true ? { unpinned: true } : {}), ...(cleanRules(p.rules) ? { rules: cleanRules(p.rules) } : {}) };
+  return { order, hidden: p.hidden.filter((id) => ok.has(id)), width: Object.fromEntries(Object.entries(p.width).filter(([id]) => ok.has(id))), ...(isDensity(p.density) ? { density: p.density } : {}), ...(cleanDisplay(p.display) ? { display: cleanDisplay(p.display) } : {}), ...(p.unpinned === true ? { unpinned: true } : {}), ...(cleanFrozen(p.frozen, defs) ? { frozen: cleanFrozen(p.frozen, defs) } : {}), ...(cleanRules(p.rules) ? { rules: cleanRules(p.rules) } : {}) };
 }
 
 /** Visible columns in order; pinned (identity) columns always come first and cannot be hidden. */

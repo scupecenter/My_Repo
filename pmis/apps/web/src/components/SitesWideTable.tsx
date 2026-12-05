@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import type { SiteMasterMenuItem } from '@/api/siteMaster';
 import type { SiteMasterCellTarget } from '@/components/SiteMasterGrid';
 import { bareHeader } from '@/components/TableStandard';
+import { useFrozenExtra } from '@/lib/frozenColsPref';
 import { WideTable, type WideCell, type WideColumn, type WideInput } from '@/components/WideTable';
 import type { Display } from '@/lib/tablePrefs';
 import { optionsOf } from '@/lib/siteBulkEdit';
@@ -48,8 +49,13 @@ export function SitesWideTable({ pending, display, menu, rows, hasMore, loadingM
   const STATUSES = useFixedListCodes('SiteStatus', STATUSES_FALLBACK);
   const { t, i18n } = useTranslation();
   // # (ord 1) and Site ID (ord 2) are the two frozen columns; every other column of the menu follows in Master order
-  const cols: WideColumn[] = [...menu.columns].filter((c) => c.ord !== 1 && c.ord !== 2).sort((a, b) => a.ord - b.ord)
-    .map((c) => ({ key: String(c.ord), header: bareHeader(c), top: c.group_top, mid: c.group_mid, title: [c.group_top, c.group_mid].filter(Boolean).join(' / ') || undefined, minWidth: c.ord === 4 ? 220 : 150 }));
+  // AGR-FROZEN-COLS-SITEHUB: the person's extra frozen columns (Settings > Screens > Tables) come first, in the order picked, and have no group header
+  // (a frozen column cannot sit under a group that scrolls away). A picked column the menu does not show is skipped, so the choice holds across scopes.
+  const [extra] = useFrozenExtra();
+  const base = [...menu.columns].filter((c) => c.ord !== 1 && c.ord !== 2).sort((a, b) => a.ord - b.ord);
+  const frozen = extra.map((o) => base.find((c) => c.ord === o)).filter((c): c is NonNullable<typeof c> => !!c);
+  const cols: WideColumn[] = [...frozen, ...base.filter((c) => !frozen.includes(c))]
+    .map((c) => ({ key: String(c.ord), header: bareHeader(c), top: frozen.includes(c) ? null : c.group_top, mid: frozen.includes(c) ? null : c.group_mid, title: [c.group_top, c.group_mid].filter(Boolean).join(' / ') || undefined, minWidth: c.ord === 4 ? 220 : 150 }));
   const derived = new Set(menu.columns.filter((c) => c.source_kind === 'derived').map((c) => String(c.ord)));
   const text = (ord: number, r: WideRow): string => {
     const raw = r.values[String(ord)] ?? '';
@@ -88,7 +94,7 @@ export function SitesWideTable({ pending, display, menu, rows, hasMore, loadingM
     <WideTable<Row> testid="sites-wide" tableTestid="sites-wide-table" scrollTestid="sites-wide-scroll" label={t('sites.wide_label')} dataMenu={menu.key} depth={3}
       idHeader={idCol ? bareHeader(idCol) : t('sites.code')}
       idCell={(r) => <Link to={`/sites/${r.site_id}`} className="rounded p-0.5 text-link hover:bg-hover" aria-label={t('sites.wide_open', { code: r.site_code })} title={t('sites.wide_open', { code: r.site_code })} data-testid={`site-row-${r.site_code}`}><ExternalLink size={14} /></Link>}
-      columns={cols} rows={wide} cell={cell} display={display} busy={busy} height={height} sel={sel}
+      columns={cols} frozenKeys={frozen.map((c) => String(c.ord))} rows={wide} cell={cell} display={display} busy={busy} height={height} sel={sel}
       onSave={(r, c, value) => onEdit({ row: r, ord: Number(c.key), target: r.cells![c.key]!, value })}
       picked={picked} onPick={onPick} onPickAll={onPickAll} hasMore={hasMore} loadingMore={loadingMore} onMore={onMore} moreTestid="site-master-more"
       loaded={loaded} filtered={filtered} onClear={onClear} emptyTestid="sites-empty" emptyTitle={t('sites.empty')} />
