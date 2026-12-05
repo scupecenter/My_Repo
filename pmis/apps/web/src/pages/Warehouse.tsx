@@ -1,6 +1,8 @@
 import { Lock, Pencil, Plus } from 'lucide-react';
 import { QueryFallback } from '@/components/States';
 import { EntityRelatedButton } from '@/components/EntityRelated';
+import { MoreMenu } from '@/components/PageHeader';
+import { usePrintAction } from '@/components/PrintAction';
 import { ScanButton } from '@/components/ScanButton';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
 import { useEffect, useState } from 'react';
@@ -593,11 +595,12 @@ export function Warehouse() {
   // A-08: a related-records link may name one movement (?movement=) without a tab; open the movements tab.
   const movementId = sp.get('movement');
   const [tab, setTab] = useState<Tab>((['items', 'movements', 'stock', 'flow', 'reorder', 'rma', 'dispatch', 'gate', 'demand', 'gaps'] as const).find((x) => x === wanted) ?? (movementId ? 'movements' : 'items'));
+  const printer = usePrintAction();
   return (
     <div data-testid="page-warehouse">
       <div className="mb-3 flex items-center gap-3">
         <h1 className="text-2xl font-bold">{t('wh.title')}</h1>
-        <span className="ms-auto flex items-center gap-2"><ScreenSettingsLink screen="warehouse" /><Link className="btn" data-testid="wh-register-link" to="/registers/warehouse">{t('wh.open_register')}</Link></span>
+        <span className="ms-auto flex items-center gap-2"><ScreenSettingsLink screen="warehouse" /><MoreMenu items={[printer.view(`${t('wh.title')} - ${t(`wh.tab_${tab}`)}`)]} /><Link className="btn" data-testid="wh-register-link" to="/registers/warehouse">{t('wh.open_register')}</Link></span>
       </div>
       <div role="tablist" className="mb-3 flex gap-1 border-b border-line overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap">
         {(['items', 'movements', 'stock', 'flow', 'reorder', 'rma', 'dispatch', 'gate', 'demand', 'gaps'] as const).map((k) => (

@@ -15,6 +15,7 @@ import { useDashPrefs } from "@/lib/dashPrefs";
 import { DashViewMenu } from "@/components/DashViewMenu";
 import { useDownloadGate } from '@/lib/downloadGate';
 import { useDashPrintSettings } from "@/api/dashPrint";
+import { usePrintAction } from "@/components/PrintAction";
 import { filterSummary } from "@/lib/dashPrint";
 import { useDashKeyboardSettings } from "@/api/dashKeyboard";
 import { useDashCardKeys, useDashStill } from "@/lib/dashKeys";
@@ -590,6 +591,7 @@ function F13Panel({
 const DASH_VIEW_EMPTY = { region_id: "", cluster_code: "", scenario: "", project_phase: "", stream: "", view: "" };
 
 export function Dashboard() {
+  const printer = usePrintAction();
   const gate = useDownloadGate();
   // DB-P12: one number format for every figure of the page (Settings > Screens > Dashboard)
   const numFmt = useDashNumberFormatSettings();
@@ -1465,7 +1467,7 @@ export function Dashboard() {
                     data-testid="dash-print"
                     disabled={gate.exportLocked}
                     title={gate.note(gate.exportLocked)}
-                    onClick={() => window.print()}
+                    onClick={() => printer.run(t('dash.title'), printFilter ? [printFilter] : undefined)}
                   >
                     <Printer size={16} />
                     {t("dash.print")}

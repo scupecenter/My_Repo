@@ -1,6 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { useDownloadGate } from '@/lib/downloadGate';
-import { ArrowLeft, Download, Eye, FileArchive, FilePlus2, FolderOpen, History, X } from 'lucide-react';
+import { ArrowLeft, Download, Eye, FileArchive, FilePlus2, FolderOpen, History, Printer, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
@@ -10,6 +10,7 @@ import { allArchiveRows, archiveZip, useArchive, useArchiveRows, useArchiveSetti
 import { decodeFilter, encodeFilter, type FilterTree } from '@/api/views';
 import { LibraryTabs } from './LibraryTabs';
 import { PageHeader } from '@/components/PageHeader';
+import { usePrintAction } from '@/components/PrintAction';
 import { LayoutPanel } from '@/components/LayoutPanel';
 import { SavedViews } from '@/components/SavedViews';
 import { EmptyState, QueryFallback } from '@/components/States';
@@ -36,10 +37,14 @@ export function LibraryArchive() {
   const { t, i18n } = useTranslation();
   const q = useArchive();
   const ar = i18n.language === 'ar';
+  const printer = usePrintAction();
   return (
     <div data-testid="page-library-archive">
-      <PageHeader title={t('lib.archive_title')} subtitle={t('lib.archive_sub')} settings="library_archive" context={q.data?.can_configure ? (
-        <span className="ms-auto"><Link className="btn px-2 py-1 text-xs" to="/admin/settings/documents/archive" data-testid="lib-archive-settings">{t('lib.link_archive')}</Link></span>) : undefined} />
+      <PageHeader title={t('lib.archive_title')} subtitle={t('lib.archive_sub')} settings="library_archive" context={
+        <span className="ms-auto flex items-center gap-1">
+          <button type="button" className="btn" data-testid="lib-archive-print" disabled={printer.locked} title={printer.locked ? printer.note : t('print.hint')} onClick={() => printer.run(t('lib.archive_title'), undefined)}><Printer size={16} aria-hidden />{t('print.button')}</button>
+          {q.data?.can_configure && <Link className="btn px-2 py-1 text-xs" to="/admin/settings/documents/archive" data-testid="lib-archive-settings">{t('lib.link_archive')}</Link>}
+        </span>} />
       <LibraryTabs />
       {!q.data ? <QueryFallback queries={[q]} /> : !q.data.groups.length ? <EmptyState testid="lib-archive-empty" title={t('lib.no_cards')} /> : (
         <div className="space-y-5">
