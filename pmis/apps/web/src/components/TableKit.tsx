@@ -12,6 +12,7 @@ import {
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
   type CSSProperties,
   type PointerEvent as RPointerEvent,
@@ -19,13 +20,16 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { useSession } from "@/api/hooks";
+import { useMyTablePrefs, useTablePrefOps } from "@/api/tablePrefs";
 import { useTableDisplayDefaults } from "@/api/display";
 import {
   defaultHidden,
   dropCol,
   fitWidth,
   type FitSample,
+  legacyTablePrefs,
   loadPrefs,
+  prefsFromServer,
   moveCol,
   pinOffsets,
   reconcile,
@@ -48,11 +52,29 @@ import { KIND_TONE, type StateKind } from "@/lib/stateKind";
 export const SEL_W = 36;
 export const HEADER_H = 37;
 
-/** Per-user, per-screen column prefs (order, hidden, width, density) in localStorage. Hiding or moving a column never touches a field, a permission or the Master export (plan G11). */
+/** Per-user, per-screen column prefs (order, hidden, width, density) on the server (UX-13; the browser copy is the fallback until the migration window ends). Hiding or moving a column never touches a field, a permission or the Master export (plan G11). */
 export function useTablePrefs(screen: string, defs: ColDef[]) {
   const user = useSession().data?.user?.id ?? "anon";
   const sig = `${screen}|${user}|${defs.map((d) => d.id + (d.forbidden ? "!" : "")).join(",")}`;
-  const base = useMemo(() => loadPrefs(screen, user, defs), [sig]); // eslint-disable-line react-hooks/exhaustive-deps
+  const srv = useMyTablePrefs(user !== "anon");
+  const ops = useTablePrefOps();
+  const server = srv.data?.[screen];
+  const base = useMemo(() => (server ? prefsFromServer(server as Partial<Prefs>, defs) : loadPrefs(screen, user, defs)), [sig, server]); // eslint-disable-line react-hooks/exhaustive-deps
+  const moved = useRef<string | null>(null);
+  // Once per page load and user: send this browser's old preferences to the idempotent import.
+  useEffect(() => {
+    if (!srv.isSuccess || moved.current === user) return;
+    moved.current = user;
+    const old = legacyTablePrefs(user);
+    const fresh = Object.fromEntries(Object.entries(old).filter(([k]) => !srv.data?.[k]));
+    if (Object.keys(fresh).length) ops.importPrefs.mutate(fresh as Record<string, Record<string, unknown>>);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [srv.isSuccess, user]);
+  const timer = useRef<number | undefined>(undefined);
+  const pending = useRef<{ screen: string; prefs: Prefs } | null>(null);
+  const flush = () => { window.clearTimeout(timer.current); const p = pending.current; pending.current = null; if (p) void ops.save(p.screen, p.prefs as unknown as Record<string, unknown>); };
+  const flushRef = useRef(flush); flushRef.current = flush;
+  useEffect(() => () => flushRef.current(), []);
   const [own, setOwn] = useState<{ sig: string; p: Prefs } | null>(null);
   const prefs = own?.sig === sig ? own.p : base;
   // Display > "Freeze the first columns" off: the identity columns lose their pin for this person, on this screen
@@ -68,6 +90,11 @@ export function useTablePrefs(screen: string, defs: ColDef[]) {
     const n = reconcile(fn(prefs), defs);
     setOwn({ sig, p: n });
     storePrefs(screen, user, n);
+    if (user !== "anon") {
+      window.clearTimeout(timer.current);
+      pending.current = { screen, prefs: n };
+      timer.current = window.setTimeout(() => flushRef.current(), 400);
+    }
   };
   return {
     /** the storage key of this table's column prefs: a saved view stamps it so its columns only apply to this table */
@@ -625,6 +652,8 @@ export function BulkBar({
   loaded,
   total,
   onClear,
+  onSelectAll,
+  selectAllBusy,
   children,
   testid,
 }: {
@@ -632,6 +661,9 @@ export function BulkBar({
   loaded: number;
   total: number;
   onClear: () => void;
+  /** N-059: take every row of the filters (not only the loaded ones); offered when every loaded row is picked and more match */
+  onSelectAll?: () => void;
+  selectAllBusy?: boolean;
   children?: ReactNode;
   testid: string;
 }) {
@@ -649,6 +681,17 @@ export function BulkBar({
       <span className="text-mute" data-testid={`${testid}-scope`}>
         {t("table.scope", { loaded, total })}
       </span>
+      {onSelectAll && count >= loaded && total > count && (
+        <button
+          type="button"
+          className="btn"
+          data-testid={`${testid}-select-all`}
+          disabled={selectAllBusy}
+          onClick={onSelectAll}
+        >
+          {t("table.select_all_matching", { total })}
+        </button>
+      )}
       <span className="ms-auto flex flex-wrap items-center gap-2">
         {children}
         <button
