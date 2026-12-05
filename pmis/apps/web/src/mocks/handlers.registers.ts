@@ -243,6 +243,30 @@ export const registerHandlers = [
     const hits = R().records.filter((r) => r.register_key === params.key && isLatest(r) && r.state !== 'voided' && r.entity_id !== self && String((r.data as Record<string, unknown>)[field] ?? '').trim().toLowerCase() === value);
     return HttpResponse.json({ field, count: hits.length, sites: [...new Set(hits.map((r) => (r.site_index === null ? undefined : siteMeta(r.site_index).code)).filter((c): c is string => !!c))].slice(0, 5) });
   }),
+  // FT-26: the cross-register "my records" queue (GET /me/records, contract 0.15.4270): the same three disjoint buckets as the real
+  // service — assigned (claimed by the caller, or a user column of the record holds them), awaiting (the caller submitted it last and it
+  // now sits at a later level), created (the caller's own open records) — over the latest open records.
+  http.get(`${B}/me/records`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const v = viewer()!;
+    const u = new URL(request.url).searchParams, bucket = u.get('bucket');
+    if (bucket && !['assigned', 'awaiting', 'created'].includes(bucket)) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/bucket', code: 'invalid', message: 'bucket is assigned, awaiting or created.' }] });
+    const q = (u.get('q') ?? '').trim().toLowerCase();
+    const me = uid(v.employee_id ?? '9999');
+    const holds = (r: MockRecord) => r.claimed_by?.id === me || Object.values(r.data).some((x) => x === me || x === v.employee_id || (Array.isArray(x) && (x.includes(me) || x.includes(v.employee_id))));
+    const open = (r: MockRecord) => ['entry', 'in_review', 'in_approval'].includes(r.state) && isLatest(r);
+    const of = (r: MockRecord): 'assigned' | 'awaiting' | 'created' | null => {
+      if (!open(r)) return null;
+      if (holds(r)) return 'assigned';
+      if ((r.state === 'in_review' || r.state === 'in_approval') && r.created_by === v.employee_id) return 'awaiting';
+      if (r.created_by === v.employee_id) return 'created';
+      return null;
+    };
+    const mine = R().records.map((r) => ({ r, b: of(r) })).filter((x) => x.b);
+    const items = mine.filter((x) => (!bucket || x.b === bucket) && (!q || `${x.r.site_index === null ? '' : siteMeta(x.r.site_index).code} ${Object.values(x.r.data).filter((y) => typeof y === 'string').join(' ')}`.toLowerCase().includes(q)))
+      .map((x) => ({ ...toRecord(x.r), queue_bucket: x.b }));
+    return HttpResponse.json({ items, page: { limit: 200, next_cursor: null, total: items.length }, counts: { total: mine.length, filtered: items.length } });
+  }),
   http.get(`${B}/registers/:key/records`, ({ params, request }) => {
     const g = guard(); if (g) return g;
     const def = defOf(params.key as string);

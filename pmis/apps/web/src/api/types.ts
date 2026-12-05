@@ -243,6 +243,8 @@ export type RegisterDefinition = S['RegisterDefinition'];
 export type DuplicateRowsSettings = S['DuplicateRowsSettings'];
 export type PermitEntryType = S['PermitEntryType'];
 export type RegisterRecord = S['RegisterRecord'];
+/** FT-26: a record of the caller's personal queue (GET /me/records). */
+export type MyRecord = S['MyRecord'];
 export type RegisterRecordState = S['RegisterRecordState'];
 export type RegisterRecordInput = S['RegisterRecordInput'];
 export type RegisterRecordPatch = S['RegisterRecordPatch'];
