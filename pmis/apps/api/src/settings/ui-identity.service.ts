@@ -141,10 +141,8 @@ export class UiIdentityService {
     return this.asset(Prisma.sql`SELECT admin_set_ui_asset_display('logo', ${b.show_on_login}::boolean, ${b.use_as_favicon}::boolean, ${b.reason}::text, ${etag}::int) AS r`);
   }
 
-  private hitPublic(ip: string | null): void {
-    const wait = this.limiter.hit(`ui-public:ip:${ip ?? 'unknown'}`, limit('public.per_ip_per_minute'), PUBLIC_WINDOW_MS);
   private async hitPublic(ip: string | null): Promise<void> {
-    const wait = await this.limiter.hit(`ui-public:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT_PER_IP, PUBLIC_WINDOW_MS);
+    const wait = await this.limiter.hit(`ui-public:ip:${ip ?? 'unknown'}`, limit('public.per_ip_per_minute'), PUBLIC_WINDOW_MS);
     if (wait) throw problems.rateLimited(wait);
   }
 

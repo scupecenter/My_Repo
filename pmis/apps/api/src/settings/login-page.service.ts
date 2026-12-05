@@ -174,8 +174,7 @@ export class LoginPageService {
 
   /** GET /settings/login-page/public (no session): only what the sign-in page renders. */
   async publicConfig(ip: string | null): Promise<LoginPagePublicDto> {
-    const wait = this.limiter.hit(`login-page:ip:${ip ?? 'unknown'}`, limit('public.per_ip_per_minute'), PUBLIC_WINDOW_MS);
-    const wait = await this.limiter.hit(`login-page:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT_PER_IP, PUBLIC_WINDOW_MS);
+    const wait = await this.limiter.hit(`login-page:ip:${ip ?? 'unknown'}`, limit('public.per_ip_per_minute'), PUBLIC_WINDOW_MS);
     if (wait) throw problems.rateLimited(wait);
     const rows = await this.db.tx.$queryRaw<{ r: LoginPagePublicDto }[]>(Prisma.sql`SELECT login_page_public() AS r`);
     return rows[0]!.r;
@@ -215,8 +214,7 @@ export class LoginPageService {
 
   /** GET /settings/login-page/background/:slot (no session): the bytes of an enabled background image, only while the images are the chosen background. */
   async publicBackground(slot: number, ip: string | null): Promise<{ mime: string; bytes: Buffer; version: number }> {
-    const wait = this.limiter.hit(`login-page:ip:${ip ?? 'unknown'}`, limit('public.per_ip_per_minute'), PUBLIC_WINDOW_MS);
-    const wait = await this.limiter.hit(`login-page:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT_PER_IP, PUBLIC_WINDOW_MS);
+    const wait = await this.limiter.hit(`login-page:ip:${ip ?? 'unknown'}`, limit('public.per_ip_per_minute'), PUBLIC_WINDOW_MS);
     if (wait) throw problems.rateLimited(wait);
     this.checkSlot(slot);
     const rows = await this.db.tx.$queryRaw<{ mime: string; bytes: Buffer; version: number }[]>(Prisma.sql`SELECT mime, bytes, version FROM login_page_bg(${slot}::int)`);
