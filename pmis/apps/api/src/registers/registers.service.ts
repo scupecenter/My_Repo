@@ -516,6 +516,73 @@ export class RegistersService {
     return { items: await this.dtos(auth, page), page: { limit, next_cursor: rows.length > limit && last ? encodeCursor([last.ts, last.id]) : null }, counts, ...(pasted ? { search: pasted } : {}) };
   }
 
+  /**
+   * FT-26 (contract 0.15.4270; no migration): GET /me/records — the caller's personal queue across ALL registers, the records counterpart of
+   * My Work (GET /me/tasks). Three buckets, disjoint by priority: assigned (a user/multi_user field of the record holds the caller, or the record
+   * is pinned to the caller), awaiting (the caller submitted it last and it now sits at a later level the caller does not hold), created (the
+   * caller's own open records). Open states only, latest version only, the caller's regions per register module (the catalogue's own rule: a
+   * register counts only when the caller holds `view` on its module). Without a bucket: assigned and awaiting together. Newest first, keyset
+   * paged; the items are the register record DTOs with `queue_bucket` naming the bucket each came from.
+   */
+  async myRecords(auth: AuthContext, q: Record<string, unknown>): Promise<{ items: unknown[]; page: { limit: number; next_cursor: string | null }; counts: { total: number; filtered: number }; search?: PastedSearchDto }> {
+    const BUCKETS = ['assigned', 'awaiting', 'created'] as const;
+    const me = auth.user.id;
+    const bucket = oneParam(q, 'bucket');
+    if (bucket !== undefined && !(BUCKETS as readonly string[]).includes(bucket)) throw problems.validation([{ path: '/bucket', code: 'invalid', message: 'bucket is assigned, awaiting or created.' }]);
+    const limit = parseLimit(oneParam(q, 'limit'));
+    const cursor = decodeCursor(oneParam(q, 'cursor'), 2);
+    // the registers the caller may use, with their regions per module (the catalogue's rule, without its counts)
+    const defs = await this.db.tx.$queryRaw<DefRow[]>(Prisma.sql`
+      SELECT register_key, name_en, name_ar, module_key, site_scoped, multiple_per_site, record_types, approval_levels, triage_enabled
+      FROM register_definitions WHERE is_active AND enabled ORDER BY sort_order`);
+    const granted = new Map<string, boolean>();
+    const regionsOf = new Map<string, number[] | null>();
+    const scopeParts: Prisma.Sql[] = [];
+    for (const d of defs) {
+      if (!granted.has(d.module_key)) granted.set(d.module_key, await this.access.hasGrant(auth, d.module_key, 'view'));
+      if (!granted.get(d.module_key)) continue;
+      if (!regionsOf.has(d.module_key)) regionsOf.set(d.module_key, await this.access.regions(d.module_key, 'view'));
+      const regs = regionsOf.get(d.module_key)!;
+      scopeParts.push(regs === null ? Prisma.sql`r.register_key = ${d.register_key}` : Prisma.sql`(r.register_key = ${d.register_key} AND (r.is_global OR r.region_id = ANY(${regs}::int[])))`);
+    }
+    if (scopeParts.length === 0) return { items: [], page: { limit, next_cursor: null }, counts: { total: 0, filtered: 0 } };
+    const scope = Prisma.sql`(${Prisma.join(scopeParts, ' OR ')})`;
+    const latest = Prisma.sql`NOT EXISTS (SELECT 1 FROM register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)`;
+    const open = Prisma.sql`r.state IN ('entry', 'in_review', 'in_approval')`;
+    // a user field stores the user id (multi_user: an array of them) as the data value
+    const assigned = Prisma.sql`(r.ball_in_court_user_id = ${me}::uuid OR EXISTS (SELECT 1 FROM jsonb_each(r.data) kv WHERE kv.value = to_jsonb(${me}::text) OR (jsonb_typeof(kv.value) = 'array' AND kv.value ? ${me}::text)))`;
+    const awaiting = Prisma.sql`(r.state IN ('in_review', 'in_approval') AND (SELECT w.acted_by FROM register_steps w WHERE w.record_id = r.id AND w.action::text = 'submit' ORDER BY w.created_at DESC LIMIT 1) = ${me}::uuid)`;
+    const created = Prisma.sql`r.created_by = ${me}::uuid`;
+    const bucketOf = (b: string): Prisma.Sql => b === 'assigned' ? assigned : b === 'awaiting' ? Prisma.sql`${awaiting} AND NOT ${assigned}` : Prisma.sql`${created} AND NOT ${assigned} AND NOT ${awaiting}`;
+    const base = [scope, latest, open];
+    const wanted = bucket === undefined ? Prisma.sql`(${assigned} OR ${awaiting})` : bucketOf(bucket);
+    const conds = [...base, wanted];
+    // the search: one token, contains on the Site ID and the record's values (the register list's own rule)
+    const search = parseSiteSearch(oneParam(q, 'q'));
+    if (search.kind === 'contains') conds.push(Prisma.sql`(s.site_code ILIKE ${likePattern(search.text)} OR reg_data_for(r.id, r.register_key, r.record_type, r.entity_id, r.data)::text ILIKE ${likePattern(search.text)})`);
+    else if (search.kind === 'list') conds.push(Prisma.sql`(upper(s.site_code) = ANY(${search.codes}::text[]) OR upper(s.owner_site_id) = ANY(${search.codes}::text[]))`);
+    const JOINS = Prisma.sql`FROM register_records r LEFT JOIN sites s ON s.id = r.site_id`;
+    const cn = (await this.db.tx.$queryRaw<{ total: bigint; filtered: bigint }[]>(Prisma.sql`
+      SELECT count(*) FILTER (WHERE ${Prisma.join([...base, wanted], ' AND ')}) AS total, count(*) FILTER (WHERE ${Prisma.join(conds, ' AND ')}) AS filtered
+      ${JOINS} WHERE ${Prisma.join(base, ' AND ')}`))[0];
+    const counts = { total: Number(cn?.total ?? 0), filtered: Number(cn?.filtered ?? 0) };
+    const pasted = search.kind === 'list' ? await pastedSearchResult(this.db.tx, search, siteScope(await this.access.regions('sites', 'view'))) : undefined;
+    if (cursor) conds.push(Prisma.sql`(r.created_at, r.id) < (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)`);
+    // D62 (the register list's pattern): choose the page first (ids + bucket), then the per-row workflow functions for those rows alone
+    const ids = await this.db.tx.$queryRaw<{ id: string; bucket: string }[]>(Prisma.sql`
+      SELECT r.id::text AS id, CASE WHEN ${assigned} THEN 'assigned' WHEN ${awaiting} THEN 'awaiting' ELSE 'created' END AS bucket
+      ${JOINS} WHERE ${Prisma.join(conds, ' AND ')} ORDER BY r.created_at DESC, r.id DESC LIMIT ${limit + 1}`);
+    const rows = ids.length
+      ? await this.db.tx.$queryRaw<RecordRow[]>(
+        this.baseSelect(auth, Prisma.sql`r.id = ANY(${ids.map((x) => x.id)}::uuid[])`, Prisma.sql`ORDER BY r.created_at DESC, r.id DESC`))
+      : [];
+    const page = rows.slice(0, limit);
+    const byId = new Map(ids.map((x) => [x.id, x.bucket]));
+    const items = (await this.dtos(auth, page)).map((d) => ({ ...d, queue_bucket: byId.get((d as Record<string, unknown>).id as string) ?? 'created' }));
+    const last = page[page.length - 1];
+    return { items, page: { limit, next_cursor: rows.length > limit && last ? encodeCursor([last.ts, last.id]) : null }, counts, ...(pasted ? { search: pasted } : {}) };
+  }
+
   async get(auth: AuthContext, key: string, id: string, info?: TransitionInfo): Promise<Record<string, unknown>> {
     const { row } = await this.rowFor(auth, key, id);
     const [dto] = await this.dtos(auth, [row]);
