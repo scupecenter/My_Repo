@@ -1620,6 +1620,10 @@
     "6": "Saturday"
   },
   "settings": {
+    "shell_crumbs": "Breadcrumbs",
+    "shell_anchors": "On this page:",
+    "shell_unsaved": "Unsaved changes",
+    "shell_discard": "Discard",
     "mode_show_advanced": "Show advanced tabs",
     "mode_hide_advanced": "Hide advanced tabs",
     "mode_locked": "Your administrator locked personal choices, so the mode was not changed.",

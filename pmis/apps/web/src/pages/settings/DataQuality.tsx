@@ -7,6 +7,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { useSettingsPageBar } from './SettingsShell';
 
 type Draft = Omit<DataQualityInput, 'reason'>;
 const cell = (v: unknown): string => (Array.isArray(v) ? v.join(', ') : v === null || v === undefined ? '' : String(v));
@@ -25,6 +26,8 @@ export function DataQualityScreen() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [open, setOpen] = useState(false);
   const rep = useDataQualityReport(check, region, !!q.data?.enabled);
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own Save button
+  const inShell = useSettingsPageBar({ enabled: q.data?.can_edit ?? false, dirty: (!!draft && !!q.data && JSON.stringify(draft) !== JSON.stringify({ enabled: q.data.enabled, checks: q.data.checks, required_site_fields: q.data.required_site_fields, max_rows: q.data.max_rows })), saving: set.isPending, saveTestId: 'dq-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
   if (!q.data) return <QueryFallback queries={[q]} testid="dq-loading" />;
   const cur = q.data;
   const base: Draft = { enabled: cur.enabled, checks: cur.checks, required_site_fields: cur.required_site_fields, max_rows: cur.max_rows };
@@ -52,7 +55,7 @@ export function DataQualityScreen() {
         <label className="block w-40 text-xs font-semibold text-mute">{t('dq.max_rows')}<input type="number" min={10} max={500} className="input mt-1 w-full" data-testid="dq-max" value={v.max_rows} disabled={ro} onChange={(e) => patch({ max_rows: Number(e.target.value) })} /></label>
         {!ro && <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save(reason, res))} />}
         {ro ? <p className="text-sm text-mute" data-testid="dq-readonly">{t('dq.readonly')}</p>
-          : <button className="btn btn-accent" data-testid="dq-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+          : inShell ? null : <button className="btn btn-accent" data-testid="dq-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
         {open && (
           <FormDialog open onClose={() => setOpen(false)} testid="dq-dialog" title={t('dq.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
             onSubmit={(reason) => set.mutate({ version: cur.version, ...v, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>

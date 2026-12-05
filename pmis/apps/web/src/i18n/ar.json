@@ -1620,6 +1620,10 @@
     "6": "السبت"
   },
   "settings": {
+    "shell_crumbs": "مسار التنقل",
+    "shell_anchors": "في هذه الصفحة:",
+    "shell_unsaved": "تغييرات غير محفوظة",
+    "shell_discard": "تجاهل",
     "mode_show_advanced": "عرض التبويبات المتقدمة",
     "mode_hide_advanced": "إخفاء التبويبات المتقدمة",
     "mode_locked": "قفل المسؤول الاختيارات الشخصية، لذلك لم يتغير الوضع.",

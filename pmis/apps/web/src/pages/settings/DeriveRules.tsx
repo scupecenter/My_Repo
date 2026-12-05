@@ -6,6 +6,7 @@ import { useDeriveRules, useSetDeriveRules, type DeriveRule } from '@/api/p4c';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { QueryFallback } from '@/components/States';
+import { useSettingsPageBar } from './SettingsShell';
 
 /**
  * Settings, Registers, derived values between registers (contract 0.15.260). Each rule shows a value of a source register in a target register (only that value,
@@ -17,6 +18,8 @@ export function DeriveRulesScreen() {
   const q = useDeriveRules(), set = useSetDeriveRules();
   const [draft, setDraft] = useState<DeriveRule[] | null>(null);
   const [open, setOpen] = useState(false);
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own Save button
+  const inShell = useSettingsPageBar({ dirty: !!draft, saving: set.isPending, saveDisabled: (draft?.some((r) => !r.target_register || !r.source_register || r.target_register === r.source_register) ?? false), saveTestId: 'derive-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
   if (!q.data) return <section className="card p-4" data-testid="page-derive"><QueryFallback queries={[q]} testid="derive-loading" /></section>;
   const cur = draft ?? (q.data.rules as DeriveRule[]);
   const regs = q.data.registers;
@@ -72,7 +75,7 @@ export function DeriveRulesScreen() {
       ))}
       <div className="flex gap-2">
         <button type="button" className="btn" data-testid="derive-add" disabled={cur.length >= 60} onClick={() => setDraft([...cur, blank()])}><Plus size={14} />{t('deriveRules.add')}</button>
-        <button className="btn btn-accent" data-testid="derive-save" disabled={!draft || invalid} onClick={() => setOpen(true)}>{t('scopeMatch.save')}</button>
+        {inShell ? null : <button className="btn btn-accent" data-testid="derive-save" disabled={!draft || invalid} onClick={() => setOpen(true)}>{t('scopeMatch.save')}</button>}
       </div>
       <UnsavedGuard scope="settings" dirty={!!draft} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: q.data!.version, body: { rules: cur, reason } }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (
