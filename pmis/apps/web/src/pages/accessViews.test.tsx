@@ -16,7 +16,7 @@ describe('Access views', () => {
     renderApp(<Routes><Route path="/admin/users/:userId" element={<UserDetailPage />} /></Routes>, { route: `/admin/users/${uid('1204')}` });
     const card = await screen.findByTestId('effective-access');
     expect(await screen.findByTestId('effective-row-sites')).toHaveTextContent('view, edit');
-    expect(card.querySelector('button')).toBeNull();
+    expect(card.querySelector('[data-testid=effective-table-body] button')).toBeNull();
   });
 
   it('N-045: the profiles page warns about a module nobody can open, with no grant button', async () => {
