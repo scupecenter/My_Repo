@@ -29,7 +29,6 @@ export const flowConfig = (): FlowSettings => { const c = C() as ReturnType<type
 /** W8 (0.15.64): the defaults of the Display menu, the seed look until an admin saves them. */
 interface ProductNameSetting { product_name: string; version: number; updated_at?: string; updated_by?: unknown }
 const PN = (): ProductNameSetting => { const c = C() as ReturnType<typeof C> & { productName?: ProductNameSetting }; return (c.productName ??= { product_name: 'PMIS', version: 0 }); };
-const TD = () => (C().tableDisplay ??= { defaults: { size: 'md', align: 'start', density: 'comfortable', wrap: false, zebra: true, groupbar: true, rangeedit: true }, version: 0 } as TableDisplaySetting);
 const TD = () => (C().tableDisplay ??= { defaults: { size: 'md', align: 'start', density: 'comfortable', wrap: false, zebra: true, groupbar: true, select_all_max: 2000, rangeedit: true }, version: 0 } as TableDisplaySetting);
 /** 0.15.102: the interface features, the seed until an admin saves them. */
 /** One saved ui.features section (for the handlers of other screens that read a setting). */
