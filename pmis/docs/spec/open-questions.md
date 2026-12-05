@@ -4,10 +4,8 @@ Status (checked against main 2026-12-04): a requirements or decisions record (ru
 
 These are only the real gaps found while writing the spec. Each one has a proposed default, which is used as a configurable setting until the owner decides.
 
-The first three are carried over from owner-answers-2026-11-04.md "Still open":
+The first is carried over from owner-answers-2026-11-04.md "Still open":
 - **S1. Documents for stages 4–10.** They are seeded as drafts (marked TBD in `task-catalogue.csv`), to be reviewed in the Document Library. *Default:* drafts are not mandatory until they are published.
-- **S2. Real names per role.** They are entered after go-live. *Default:* synthetic users only.
-- **S3. Final Company brand.** *Default:* frappe-ui tokens in one file.
 
 | # | Gap (source) | Proposed default |
 |---|---|---|

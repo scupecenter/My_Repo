@@ -2344,7 +2344,7 @@ Generated from the master list on 2026-12-05 (23:54 EET export). One row per ite
 | PR-2686 | In progress | #2686 open |
 | PR-2687 | In progress | #2687 open |
 | PR-2688 | In progress | #2688 open |
-| PR-2689 | In progress | #2689 (closed, Muse reopening) |
+| PR-2689 | In progress | #2689 (closed, reopening) |
 | PR-2690 | In progress | #2690 open |
 | PR-2691 | In progress | #2691, #3210 |
 | PR-2692 | In progress | #2692 open |

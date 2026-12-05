@@ -8,6 +8,7 @@
 ## 2026-12-05 (pending list: plan-only items)
 **تعديل**
 - HANDOVER pending list now names the app marketplace as a later-phase, plan-only item alongside the mobile app and multi-project support, and states that `docs/STATUS.md` is a generated snapshot to regenerate from the master list, not hand-edit. Documentation only; no code, migration, contract, or permission change.
+- Removed cancelled pending items from the live documents, removed duplicate HANDOVER lines, and refreshed the generated status snapshot from the master list.
 
 ## 2026-12-04 (field trips test dates)
 إصلاح اختبار فقط: اختبار نقاط صف الرحلات الميدانية كان يعتمد على نافذة تاريخ ثابتة (1-3 ديسمبر 2026) وانتهت صلاحيتها بمرور الوقت، ففشل كل CI بعد منتصف الليل؛ النافذة الآن في ديسمبر 2027. لا تغيير في أي سلوك.
