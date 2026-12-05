@@ -105,6 +105,8 @@ export const useRunDataReset = () =>
   useAct((b: { id: string; version: number; confirm_text: string }) => api.post(`/settings/data-reset/requests/${b.id}/run`, { body: { confirm_text: b.confirm_text }, version: b.version }));
 export const useRetryDataResetFiles = () =>
   useAct((b: { id: string; reason: string }) => api.post(`/settings/data-reset/requests/${b.id}/retry-files`, { body: { reason: b.reason } }));
+export const useRestoreDataResetFiles = () =>
+  useAct((b: { id: string; reason: string }) => api.post<{ restored: number; missing: number; refused: number }>(`/settings/data-reset/requests/${b.id}/restore-files`, { body: { reason: b.reason } }));
 export const useSetDataResetSettings = () =>
   useAct((b: { version: number; reason: string; request_expiry_minutes: number; backup_max_age_hours: number; cooloff_minutes?: number }) =>
     api.put('/settings/data-reset/settings', { body: { reason: b.reason, request_expiry_minutes: b.request_expiry_minutes, backup_max_age_hours: b.backup_max_age_hours, ...(b.cooloff_minutes === undefined ? {} : { cooloff_minutes: b.cooloff_minutes }) }, version: b.version }));

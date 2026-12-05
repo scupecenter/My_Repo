@@ -6,7 +6,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@/api/client';
 import {
   archiveMode, archiveOf, archiveReady, downloadDataResetArchive, useMakeDataResetArchive, type ArchiveMode,
-  closureOf, narrowBody, narrowEmpty, requiresBackup, RUNNING, useDataResetNarrowOptions, useApproveDataReset, useCancelDataReset, useDataReset, useDataResetPlan, useDataResetRequest, useRequestDataReset, useRetryDataResetFiles,
+  closureOf, narrowBody, narrowEmpty, requiresBackup, RUNNING, useDataResetNarrowOptions, useApproveDataReset, useCancelDataReset, useDataReset, useDataResetPlan, useDataResetRequest, useRequestDataReset, useRetryDataResetFiles, useRestoreDataResetFiles,
   useRunDataReset, useSetDataResetSettings, type DataResetNarrow, type DataResetPart, type DataResetPlanTable, type DataResetRequest,
 } from '@/api/dataReset';
 import { ResetResultDialog } from '@/components/ResetResultDialog';
@@ -334,6 +334,9 @@ function Result({ r, when }: { r: DataResetRequest; when: (s: string | null | un
   const { t } = useTranslation();
   const res = (r.result ?? {}) as { audit_id?: number; sessions_ended?: number };
   const qd = r.quarantine_dir ?? '<STORAGE_DIR>/.pre-reset-<timestamp>';
+  const restore = useRestoreDataResetFiles();
+  const [askRestore, setAskRestore] = useState(false);
+  const got = restore.data as { restored: number; missing: number; refused: number } | undefined;
   return (
     <section className="card space-y-2 p-4" data-testid="dr-result" data-status={r.status}>
       <h3 className="font-bold">{t('dr.result')}</h3>
@@ -353,6 +356,17 @@ function Result({ r, when }: { r: DataResetRequest; when: (s: string | null | un
         `# 3. ${t('dr.restore_files')}`,
         `sudo -u gsdn-pmis cp -a -n ${qd}/. <STORAGE_DIR>/`,
       ].join('\n')}</pre>
+      {r.status === 'completed' && !!r.quarantine_dir && r.files.moved > 0 && (
+        <div className="space-y-2 border-t border-line pt-2">
+          <p className="text-sm text-mute">{t('dr.restore_files_note')}</p>
+          <button className="btn" data-testid="dr-restore-files" onClick={() => { restore.reset(); setAskRestore(true); }}>{t('dr.restore_files_btn')}</button>
+          {got && <p role="status" className="text-sm font-semibold" data-testid="dr-restore-files-done">{t('dr.restore_files_done', { restored: got.restored, missing: got.missing, refused: got.refused })}</p>}
+        </div>
+      )}
+      {askRestore && (
+        <FormDialog open onClose={() => setAskRestore(false)} testid="dr-restore-files-dialog" title={t('dr.restore_files_btn')} busy={restore.isPending} error={restore.isError ? errText(restore.error, t) : null}
+          onSubmit={(reason) => restore.mutate({ id: r.id, reason }, { onSuccess: () => setAskRestore(false) })} />
+      )}
     </section>
   );
 }
