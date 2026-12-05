@@ -32,11 +32,16 @@ const isActive = (id: string) => A().users.some((x) => uref(x).id === id && x.st
 const activeIds = () => A().users.filter((x) => x.status === 'active').map((x) => uref(x).id);
 
 // ------------------------------------------------------------------ messages
-const msgBody = (x: MockMsg) => ({ id: x.id, author: refOf(x.author), body: x.body, created_at: x.created_at });
+// 0.15.3995 (U-16): a message carries its 👍 reactions (count, and whether the caller reacted), like comment reactions.
+const reactionsOf = (t: MockThreadRow, id: string, me: string) => {
+  const users = t.reactions[id] ?? [];
+  return users.length ? [{ emoji: '👍', count: users.length, mine: users.includes(me) }] : [];
+};
+const msgBody = (t: MockThreadRow, x: MockMsg, me: string) => ({ id: x.id, author: refOf(x.author), body: x.body, created_at: x.created_at, reactions: reactionsOf(t, x.id, me) });
 const lastOf = (t: MockThreadRow) => [t.original, ...t.replies].reduce((a, b) => (b.created_at >= a.created_at ? b : a));
 function threadBody(t: MockThreadRow, me: string): MessageThread {
   // Original first, replies newest first.
-  return { id: t.id, subject: t.subject, participants: [refOf(t.a), refOf(t.b)], original: msgBody(t.original), replies: [...t.replies].reverse().map(msgBody), last_read_at: t.read[me] ?? null };
+  return { id: t.id, subject: t.subject, participants: [refOf(t.a), refOf(t.b)], original: msgBody(t, t.original, me), replies: [...t.replies].reverse().map((x) => msgBody(t, x, me)), last_read_at: t.read[me] ?? null };
 }
 const unreadIn = (t: MockThreadRow, me: string) => [t.original, ...t.replies].some((x) => x.author !== me && (!t.read[me] || x.created_at > t.read[me]!));
 function summary(t: MockThreadRow, me: string) {
@@ -167,7 +172,7 @@ export const orgHandlers = [
     if (!canStart(me, b.to_user_id)) return problem(403, 'action_forbidden', 'You may write to your manager and your reports only');
     const at = now(), t: MockThreadRow = {
       id: crypto.randomUUID(), subject: b.subject.trim(), a: me, b: b.to_user_id, started_by: me,
-      original: { id: crypto.randomUUID(), author: me, body: b.body, created_at: at }, replies: [], read: { [me]: at, [b.to_user_id]: null },
+      original: { id: crypto.randomUUID(), author: me, body: b.body, created_at: at }, replies: [], read: { [me]: at, [b.to_user_id]: null }, reactions: {},
     };
     O().threads.push(t); save();
     return HttpResponse.json(threadBody(t, me), { status: 201 });
@@ -192,6 +197,28 @@ export const orgHandlers = [
     const me = meId(), t = thread(params.id as string, me);
     if (!t) return problem(404, 'not_found', 'Thread not found');
     t.read[me] = now(); save();
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  // ---- message reactions (0.15.3995, U-16): thumbs-up only, like comment reactions; 404 for a thread the caller is not in
+  http.put(`${B}/messages/:id/reactions`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), found = mine(me).find((t) => t.original.id === params.id || t.replies.some((x) => x.id === params.id));
+    if (!found) return problem(404, 'not_found', 'Message not found');
+    const b = (await request.json()) as { emoji?: string };
+    if (b.emoji !== '👍') return bad('/emoji', 'invalid', 'Unsupported emoji');
+    const users = (found.reactions[params.id as string] ??= []);
+    if (!users.includes(me)) { users.push(me); save(); }
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.delete(`${B}/messages/:id/reactions`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), found = mine(me).find((t) => t.original.id === params.id || t.replies.some((x) => x.id === params.id));
+    if (!found) return problem(404, 'not_found', 'Message not found');
+    const b = (await request.json()) as { emoji?: string };
+    if (b.emoji !== '👍') return bad('/emoji', 'invalid', 'Unsupported emoji');
+    const users = found.reactions[params.id as string];
+    if (users?.includes(me)) { found.reactions[params.id as string] = users.filter((x) => x !== me); save(); }
     return new HttpResponse(null, { status: 204 });
   }),
 
@@ -245,6 +272,14 @@ export const orgHandlers = [
     // A recipient gets the text only.
     if (r.recipients.includes(meId())) return HttpResponse.json({ id: r.id, title: r.title, body: r.body, created_at: r.created_at, created_by: refOf(r.created_by), recipient_count: 0, agree_count: 0, disagree_count: 0, pending_count: 0, audience: {} });
     return problem(404, 'not_found', 'Announcement not found');
+  }),
+  // U-16: one unread answer; the mock has no mention notifications of its own, so `mentions` is 0 here (a test overrides it).
+  http.get(`${B}/me/conversations/unread`, () => {
+    if (!viewer()) return problem(401, 'unauthenticated', 'Sign in required');
+    const me = meId();
+    const messages = mine(me).filter((t) => summary(t, me).unread).length;
+    const announcements = O().announcements.filter((r) => r.recipients.includes(me) && !r.answers[me]).length;
+    return HttpResponse.json({ messages, announcements, mentions: 0, total: messages + announcements });
   }),
   http.get(`${B}/me/announcements/pending`, () => {
     // Pending and must-change accounts get it too: no guard(), only a session.

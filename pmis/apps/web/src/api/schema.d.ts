@@ -946,6 +946,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/messages/{message_id}/reactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * React to a message (0.15.3995, U-16)
+         * @description Adds the caller's reaction to a message of a thread they are in. The emoji travels in the body (the same list as comment reactions, thumbs-up only). 404 for a message of a thread the caller is not in. Idempotent. Not audited.
+         */
+        put: operations["reactToMessage"];
+        post?: never;
+        /**
+         * Remove the caller's reaction from a message (0.15.3995)
+         * @description Removes the caller's own reaction, named in the body like the PUT. 404 for a message of a thread the caller is not in. Idempotent.
+         */
+        delete: operations["unreactToMessage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/announcements": {
         parameters: {
             query?: never;
@@ -1060,6 +1086,26 @@ export interface paths {
          * @description Pending and must-change-password accounts may call it too. A timer-driven call sends `X-PMIS-Live: 1`.
          */
         get: operations["listMyPendingAnnouncements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/conversations/unread": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What I have not read across messages, announcements and mentions (0.15.3990, U-16)
+         * @description One count over three stores that stay separate: threads with a message from the other person I have not read (`messages`), announcements I have not answered (`announcements`) and unread in-app notifications of kind `mention` that I may see (`mentions`). `total` is their sum. Each number uses the rule of its own list. A timer-driven call sends `X-PMIS-Live: 1`.
+         */
+        get: operations["getMyConversationsUnread"];
         put?: never;
         post?: never;
         delete?: never;
@@ -16950,6 +16996,12 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ConversationsUnread: {
+            messages: number;
+            announcements: number;
+            mentions: number;
+            total: number;
+        };
         /** @description 0.15.731. The API token setting (`security.api_tokens`, migration 0890). */
         ApiTokenSetting: {
             enabled: boolean;
@@ -21136,6 +21188,8 @@ export interface components {
             body: string;
             /** Format: date-time */
             created_at: string;
+            /** @description 0.15.3995. One entry per emoji used on the message (count, and whether the caller reacted). Empty when nobody reacted. */
+            reactions: components["schemas"]["CommentReaction"][];
         };
         MessageThread: {
             /** Format: uuid */
@@ -33365,6 +33419,59 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    reactToMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentReactionInput"];
+            };
+        };
+        responses: {
+            /** @description Reaction recorded (also when it was already there). */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    unreactToMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentReactionInput"];
+            };
+        };
+        responses: {
+            /** @description Reaction removed (also when it was not there). */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     listAnnouncements: {
         parameters: {
             query?: {
@@ -33551,6 +33658,30 @@ export interface operations {
                     "application/json": {
                         items: components["schemas"]["PendingAnnouncement"][];
                     };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getMyConversationsUnread: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Sent as `1` by timer-driven polling (notification bell, online-now list). The server does not count the request as user activity: it neither extends the idle timeout nor updates `last_activity_at`. Only real user activity does. */
+                "X-PMIS-Live"?: components["parameters"]["LivePoll"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationsUnread"];
                 };
             };
             401: components["responses"]["Unauthorized"];

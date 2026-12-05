@@ -9,6 +9,8 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.3995 (2026-12-03): U-16, reactions on messages (migration 3995, mirror `db/sql/3995_message_reactions.sql`). New table `message_reactions`, doors `message_react` and `message_unreact`, routes `PUT` and `DELETE /messages/{message_id}/reactions`; `MessageItem.reactions` is new and always present. Thumbs-up only, like comment reactions. No permission key or role change.
+    - 0.15.3990 (2026-12-03): U-16, one unread answer over conversations (no migration, no table, no key). New read `GET /me/conversations/unread` ({messages, announcements, mentions, total}), each number from its own store's rule. Additive.
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
@@ -1876,6 +1878,41 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /messages/{message_id}/reactions:
+    parameters:
+      - { name: message_id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [messages]
+      operationId: reactToMessage
+      summary: React to a message (0.15.3995, U-16)
+      description: Adds the caller's reaction to a message of a thread they are in. The emoji travels in the body (the same list as comment reactions, thumbs-up only). 404 for a message of a thread the caller is not in. Idempotent. Not audited.
+      x-db-path: message_react
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CommentReactionInput' }
+      responses:
+        '204': { description: 'Reaction recorded (also when it was already there).' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [messages]
+      operationId: unreactToMessage
+      summary: Remove the caller's reaction from a message (0.15.3995)
+      description: Removes the caller's own reaction, named in the body like the PUT. 404 for a message of a thread the caller is not in. Idempotent.
+      x-db-path: message_unreact
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CommentReactionInput' }
+      responses:
+        '204': { description: 'Reaction removed (also when it was not there).' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   # ------------------------------------------------------------------ announcements (0.4.0)
   /announcements:
     get:
@@ -2018,6 +2055,22 @@ paths:
                 required: [items]
                 properties:
                   items: { type: array, items: { $ref: '#/components/schemas/PendingAnnouncement' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /me/conversations/unread:
+    get:
+      tags: [messages, announcements, me]
+      operationId: getMyConversationsUnread
+      summary: What I have not read across messages, announcements and mentions (0.15.3990, U-16)
+      description: 'One count over three stores that stay separate: threads with a message from the other person I have not read (`messages`), announcements I have not answered (`announcements`) and unread in-app notifications of kind `mention` that I may see (`mentions`). `total` is their sum. Each number uses the rule of its own list. A timer-driven call sends `X-PMIS-Live: 1`.'
+      parameters:
+        - $ref: '#/components/parameters/LivePoll'
+      responses:
+        '200':
+          description: The counts.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConversationsUnread' }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
   # ------------------------------------------------------------------ me
@@ -26117,6 +26170,14 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    ConversationsUnread:
+      type: object
+      required: [messages, announcements, mentions, total]
+      properties:
+        messages: { type: integer, minimum: 0 }
+        announcements: { type: integer, minimum: 0 }
+        mentions: { type: integer, minimum: 0 }
+        total: { type: integer, minimum: 0 }
     ApiTokenSetting:
       type: object
       description: '0.15.731. The API token setting (`security.api_tokens`, migration 0890).'
@@ -30338,12 +30399,13 @@ components:
         unread: { type: boolean }
     MessageItem:
       type: object
-      required: [id, author, body, created_at]
+      required: [id, author, body, created_at, reactions]
       properties:
         id: { type: string, format: uuid }
         author: { $ref: '#/components/schemas/UserRef' }
         body: { type: string }
         created_at: { type: string, format: date-time }
+        reactions: { type: array, items: { $ref: '#/components/schemas/CommentReaction' }, description: '0.15.3995. One entry per emoji used on the message (count, and whether the caller reacted). Empty when nobody reacted.' }
     MessageThread:
       type: object
       required: [id, subject, participants, original, replies]
