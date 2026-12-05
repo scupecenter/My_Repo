@@ -1,6 +1,8 @@
 import { motionReduced } from '@/lib/motion';
 import { useEffect, useRef, useState } from 'react';
 import type { ChartHandle } from '@/lib/echarts';
+import { useLoadingPolish } from '@/lib/loadingPolish';
+import { LoadingSkeleton } from './States';
 
 /** Colours of the active theme, read from the design tokens so a theme or brand change needs no chart code. */
 export interface Palette { ink: string; mute: string; line: string; card: string; done: string; open: string; wait: string; late: string; lock: string; accent: string; pipe: string }
@@ -36,9 +38,20 @@ function canPaintCanvas(): boolean {
   return canvasOk;
 }
 
+/** The structural signature of a built option: the series kinds and the coordinate pieces. A change means a merge cannot morph the old drawing. */
+function shapeOf(o: unknown): string {
+  const r = (o ?? {}) as { series?: { type?: string }[]; xAxis?: unknown; yAxis?: unknown; geo?: unknown; calendar?: unknown; visualMap?: unknown };
+  const list = Array.isArray(r.series) ? r.series : [r.series];
+  return JSON.stringify({ s: list.map((s) => s?.type ?? ''), x: !!r.xAxis, y: !!r.yAxis, g: !!r.geo, c: !!r.calendar, v: !!r.visualMap });
+}
+
 /**
  * An ECharts chart (loaded on demand). `build` makes the option from the palette; it should be memoised on the data. The chart is decorative for
  * assistive technology: `label` is its text alternative, and every number it shows is also on the page as text.
+ * 0.15.1940 (LP): while the chart engine is on its way a chart-shaped skeleton holds the space; on the first load the bars and lines draw up to
+ * their values once, and a data refresh slides the values to their new ones (merge, never a redraw). Only a theme, direction or language change,
+ * or a different chart shape (bars to ring, say), rebuilds. The motion follows the loading polish of Settings > Screens > Interface (off or the
+ * reduced-motion choice: no animation; subtle: quick), like the count-up and the skeletons.
  */
 export function EChart({ build, height = 220, label, testid, renderer = 'svg', onClick }: {
   build: (p: Palette, rtl: boolean) => unknown; height?: number | string; label: string; testid?: string;
@@ -54,6 +67,16 @@ export function EChart({ build, height = 220, label, testid, renderer = 'svg', o
   useEffect(() => { click.current = onClick; });
   const env = useEnvKey();
   useEffect(() => { latest.current = build; });
+  const polish = useLoadingPolish();
+  const [ready, setReady] = useState(false);
+  const appliedEnv = useRef(env);
+  const appliedShape = useRef('');
+
+  /** The motion the loading polish level allows: off (or the reduced-motion choice) freezes the chart, subtle shortens it, full lets it draw. */
+  const motion = () => {
+    if (!polish.enabled || motionReduced()) return { animation: false as const };
+    return polish.countUpMs < 600 ? { animationDuration: 300, animationDurationUpdate: 300 } : {};
+  };
 
   useEffect(() => {
     let dead = false;
@@ -62,23 +85,45 @@ export function EChart({ build, height = 220, label, testid, renderer = 'svg', o
     const fonts = typeof document !== 'undefined' && document.fonts?.ready ? document.fonts.ready.catch(() => undefined) : Promise.resolve();
     void Promise.all([import('@/lib/echarts'), fonts]).then(([{ init }]) => {
       if (dead || !el.current) return;
-      if (renderer === 'canvas' && !canPaintCanvas()) return;
+      if (renderer === 'canvas' && !canPaintCanvas()) { setReady(true); return; }
       const c = init(el.current, renderer);
       c.on('click', (p) => click.current?.(p as { data?: unknown; seriesId?: string }));
       chart.current = c;
-      c.setOption(Object.assign({}, latest.current(readPalette(), document.documentElement.dir === 'rtl'), motionReduced() ? { animation: false } : {}), true);
+      const first = Object.assign({}, latest.current(readPalette(), document.documentElement.dir === 'rtl'), motion());
+      appliedShape.current = shapeOf(first);
+      c.setOption(first, true);
+      setReady(true);
       if (typeof ResizeObserver !== 'undefined') {
         ro = new ResizeObserver(() => c.resize());
         ro.observe(el.current);
       }
-    }).catch(() => undefined);
+    }).catch(() => { if (!dead) setReady(true); });
     return () => { dead = true; ro?.disconnect(); try { chart.current?.dispose(); } catch { /* canvas already gone (jsdom or a torn-down page) */ } chart.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the renderer is fixed for the life of the chart
   }, []);
 
   useEffect(() => {
-    chart.current?.setOption(Object.assign({}, build(readPalette(), document.documentElement.dir === 'rtl'), motionReduced() ? { animation: false } : {}), true);
-  }, [build, env]);
+    const c = chart.current;
+    if (!c) { appliedEnv.current = env; return; }
+    const next = Object.assign({}, build(readPalette(), document.documentElement.dir === 'rtl'), motion());
+    // A data refresh merges, so the values slide to their new ones without an entrance replay; a new theme/direction/language or a new chart
+    // shape (bars to ring, say) cannot morph, so only those rebuild.
+    const shape = shapeOf(next);
+    const rebuild = appliedEnv.current !== env || appliedShape.current !== shape;
+    appliedEnv.current = env;
+    appliedShape.current = shape;
+    c.setOption(next, rebuild);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- motion() reads only what is already in the dependency list
+  }, [build, env, polish.enabled, polish.countUpMs]);
 
-  return <div ref={el} role="img" aria-label={label} data-testid={testid} style={{ height, width: '100%', direction: 'ltr' }} />;
+  return (
+    <div className="relative" style={{ height, width: '100%' }}>
+      {!ready && (
+        <div className="absolute inset-0">
+          <LoadingSkeleton variant="chart" testid={testid ? `${testid}-loading` : 'state-loading'} />
+        </div>
+      )}
+      <div ref={el} role="img" aria-label={label} data-testid={testid} style={{ height: '100%', width: '100%', direction: 'ltr' }} />
+    </div>
+  );
 }
