@@ -12,7 +12,7 @@ import { MasterImportService } from './master-import.service';
 import { downloadHeaders } from '../documents/naming';
 
 
-/** Q1 / Q211: the admin-only legacy Master import and the parallel-run comparison report (tag templates). */
+/** Q1 / Q211: the admin-only legacy Master import and the comparison report (tag templates). */
 @Controller('master-import')
 export class MasterImportController {
   constructor(private readonly mi: MasterImportService, private readonly locks: SiteLocksService) {}
@@ -108,6 +108,16 @@ export class TemplateMappingController {
   @Put('import-aliases')
   saveAlias(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.mapping.saveAlias(auth, body);
+  }
+
+  @Get('import-header-aliases')
+  headerAliases(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.mapping.headerAliases(auth, q);
+  }
+
+  @Put('import-header-aliases')
+  saveHeaderAlias(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.mapping.saveHeaderAlias(auth, body);
   }
 
   @Get('import-intake')
