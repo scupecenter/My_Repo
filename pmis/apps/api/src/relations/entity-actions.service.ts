@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import type { AuthContext } from "../auth/auth.types";
 import { decodeCursor, encodeCursor, parseLimit } from "../common/cursor";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../generated/prisma/client";
 import { problems } from "../common/problem";
 import { oneParam } from "../common/query";
 import { uuidSchema } from "../common/zod";

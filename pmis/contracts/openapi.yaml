@@ -25569,7 +25569,6 @@ paths:
       operationId: listLabelLinks
       summary: The caller's labels on records of one kind (0.15.620)
       parameters:
-        - {name: kind, in: query, required: true, schema: {type: string, enum: [site, register_record, task, document]}}
         - {name: kind, in: query, required: true, schema: {type: string, pattern: "^[a-z][a-z0-9_]{1,40}$"}}
         - {name: ref_id, in: query, required: false, schema: {type: string, format: uuid}}
       responses:
