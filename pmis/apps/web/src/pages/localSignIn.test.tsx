@@ -266,6 +266,26 @@ describe('hybrid mode list', () => {
       'GET /tasks/:id/comments', 'POST /tasks/:id/comments', 'GET /approvals',
       'POST /approvals/bulk', 'GET /matrix', 'PATCH /matrix',
       'GET /matrix/coverage', 'GET /matrix/simulate', 'GET /matrix/levels',
+      'GET /users', 'GET /users/picker', 'GET /users/deleted', 'POST /users', 'GET /users/:id', 'PATCH /users/:id', 'POST /users/:id/password-reset', 'PUT /users/:id/two-factor', 'POST /users/:id/two-factor/reset', 'POST /users/:id/two-factor/enrol-code', 'POST /users/:id/delete', 'POST /users/:id/restore', 'GET /groups', 'GET /groups/:id',
+      'POST /groups/:id/members', 'DELETE /groups/:id/members/:userId',
+      // contract 0.4.0
+      'GET /departments', 'POST /departments', 'PATCH /departments/:id', 'PUT /users/:id/org',
+      'GET /messages/contacts', 'GET /messages/threads', 'POST /messages/threads', 'GET /messages/threads/:id', 'POST /messages/threads/:id/replies', 'POST /messages/threads/:id/read',
+      'GET /announcements', 'POST /announcements', 'GET /announcements/:id', 'GET /announcements/:id/responses', 'GET /announcements/:id/responses/export', 'POST /announcements/:id/respond',
+      'GET /me/announcements/pending',
+      // contract 0.4.0: regions, roles, permission profiles, assignments, delegations
+      'GET /regions', 'GET /roles', 'POST /roles', 'GET /roles/:id', 'PATCH /roles/:id', 'GET /permissions/catalogue', 'POST /access-requests', 'GET /access-requests/texts', 'PUT /access-requests/texts', 'GET /access-requests', 'POST /access-requests/:id/decision', 'GET /permissions/unopenable-modules',
+      'GET /permission-profiles', 'POST /permission-profiles', 'GET /permission-profiles/:id', 'PUT /permission-profiles/:id',
+      'GET /users/:id/assignments', 'GET /assignments', 'GET /assignments/unknown-modules', 'POST /assignments/bulk-assign', 'POST /assignments/bulk-update', 'POST /assignments/bulk-end', 'POST /assignments/copy',
+      'GET /delegations', 'POST /delegations', 'POST /delegations/:id/revoke',
+      // contract 0.4.1: Site Register, tasks, approvals
+      'GET /sites', 'GET /sites/:id', 'GET /sites/:id/tasks', 'GET /sites/:id/weekly-status-draft',
+      'GET /tasks/:id', 'PATCH /tasks/:id', 'POST /tasks/:id/start', 'POST /tasks/:id/submit', 'POST /tasks/:id/review', 'POST /tasks/:id/approve', 'POST /tasks/:id/reject',
+      'POST /tasks/:id/claim', 'POST /tasks/:id/release', 'GET /tasks/:id/history', 'GET /tasks/:id/comments', 'POST /tasks/:id/comments',
+      'GET /approvals', 'POST /approvals/bulk',
+      // contract 0.4.6: the Responsibility Matrix
+      'GET /matrix', 'PATCH /matrix', 'GET /matrix/coverage', 'GET /matrix/simulate', 'GET /matrix/levels',
+      // contract 0.4.5: registers
       'GET /recycle-bin', 'PUT /recycle-bin/retention', 'POST /recycle-bin/:id/restore',
       'GET /registers', 'GET /registers/:key/duplicate-check', 'GET /registers/:key/records',
       'POST /registers/:key/records', 'GET /registers/:key/records/:id', 'PATCH /registers/:key/records/:id',

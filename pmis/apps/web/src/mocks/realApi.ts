@@ -74,6 +74,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/permission-profiles/:id'],
   ['get', '/users/:id/assignments'],
   ['get', '/assignments'],
+  ['get', '/assignments/unknown-modules'],
   ['post', '/assignments/bulk-assign'],
   ['post', '/assignments/bulk-update'],
   ['post', '/assignments/bulk-end'],
