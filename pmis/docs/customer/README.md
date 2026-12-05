@@ -53,6 +53,7 @@
 | [config-changes.md](config-changes.md) | See what changed in the settings, by whom and why |
 | [login-screen.md](login-screen.md) | Set the layout, panel, background images and frozen notice of the sign-in screen |
 | [row-quick.md](row-quick.md) | Quick actions on a hovered row, key C for a new row |
+| [list-and-detail-view.md](list-and-detail-view.md) | Show Sites as a list with the chosen site open beside it |
 | [dash_number_format.md](dash_number_format.md) | Dashboard number format |
 | [dash_empty_state.md](dash_empty_state.md) | Dashboard empty state |
 | [table-kit-grids.md](table-kit-grids.md) | Wide table and Documents grid on the shared table kit |
@@ -61,7 +62,6 @@
 | [dash_keyboard.md](dash_keyboard.md) | Keyboard and still dashboard |
 | [dash_print.md](dash_print.md) | Print and export of the dashboard |
 | [dash_screen.md](dash_screen.md) | Dashboard screen settings, preview and reset |
-| [list-and-detail-view.md](list-and-detail-view.md) | Show Sites as a list with the chosen site open beside it |
 | [phone-layout.md](phone-layout.md) | Bottom tab bar, pull to refresh and one-hand shortcuts on a phone |
 | [pinned-rows.md](pinned-rows.md) | Pinned tasks and sites on My Work and the Daily Plan |
 | [company-ranking-by-trade.md](company-ranking-by-trade.md) | Company ranking by trade |

@@ -2437,16 +2437,16 @@ export const settingsHandlers = [
         if (!['off', 'manual', 'forecast'].includes(o.weather_mode as string)) errs.push({ path: `${path}/weather_mode`, code: 'invalid' });
         if (typeof o.weather_note_en !== 'string' || o.weather_note_en.length > 500) errs.push({ path: `${path}/weather_note_en`, code: 'invalid' });
         if (typeof o.weather_note_ar !== 'string' || o.weather_note_ar.length > 500) errs.push({ path: `${path}/weather_note_ar`, code: 'invalid' });
+      } else if (name === 'list_detail') {
+        for (const key of Object.keys(o)) if (!['width', 'open_first'].includes(key)) errs.push({ path: `${path}/${key}`, code: 'unknown_key' });
+        if (o.width !== undefined && !['narrow', 'medium', 'wide'].includes(o.width as string)) errs.push({ path: `${path}/width`, code: 'invalid' });
+        if (o.open_first !== undefined && typeof o.open_first !== 'boolean') errs.push({ path: `${path}/open_first`, code: 'invalid' });
       } else if (name === 'derived_dates') {
         for (const k of Object.keys(o)) {
           if (!['warranty_end', 'equipment_next_due', 'equipment_interval_months', 'template_tokens'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
           else if (k === 'equipment_interval_months') { if (!Number.isInteger(o[k]) || (o[k] as number) < 1 || (o[k] as number) > 120) errs.push({ path: `${path}/${k}`, code: 'out_of_range' }); }
           else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
         }
-      } else if (name === 'list_detail') {
-        for (const key of Object.keys(o)) if (!['width', 'open_first'].includes(key)) errs.push({ path: `${path}/${key}`, code: 'unknown_key' });
-        if (o.width !== undefined && !['narrow', 'medium', 'wide'].includes(o.width as string)) errs.push({ path: `${path}/width`, code: 'invalid' });
-        if (o.open_first !== undefined && typeof o.open_first !== 'boolean') errs.push({ path: `${path}/open_first`, code: 'invalid' });
       } else if (name === 'field_first') {
         for (const key of Object.keys(o)) if (!['tab_bar', 'pull_refresh', 'one_hand'].includes(key)) errs.push({ path: `${path}/${key}`, code: 'unknown_key' });
         for (const key of ['tab_bar', 'pull_refresh', 'one_hand']) if (o[key] !== undefined && typeof o[key] !== 'boolean') errs.push({ path: `${path}/${key}`, code: 'invalid' });

@@ -9919,14 +9919,6 @@
     "right_click": "Right-click",
     "row_menu": "Row menu (Shift + right-click keeps the browser menu)"
   },
-  "listDetail": {
-    "title": "List and detail",
-    "view_hint": "Sites in a list with the chosen site open beside it",
-    "list": "Sites",
-    "pane": "Site detail",
-    "close": "Close the detail",
-    "open_site": "Open the site"
-  },
   "tabbar": {
     "label": "Main screens",
     "more": "More",
@@ -9934,6 +9926,7 @@
     "release": "Release to refresh",
     "refreshing": "Refreshing"
   },
+  "listDetail": {"title": "List and detail", "view_hint": "Sites in a list with the chosen site open beside it", "list": "Sites", "pane": "Site detail", "close": "Close the detail", "open_site": "Open the site"},
   "siteSummary": {
     "title": "Site summary",
     "progress": "{{done}} of {{total}} stages done",
@@ -11822,6 +11815,7 @@
     "awaiting": "Awaiting my approval",
     "followed": "Followed sites changed ({{count}}d)"
 },
+  "listDetailTasks": {"list": "Tasks", "pane": "Task detail", "open_task": "Open the task", "view_hint": "Your tasks in a list with the chosen task open beside it"},
   "tt": {
     "title": "Timesheet",
     "subtitle": "Your hours per task and day, for the week.",

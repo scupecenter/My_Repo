@@ -293,6 +293,8 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 
 **Route planner (0863, N-081).** No table. `ui.features` section `map` gains the optional text `route_link_url`. The route itself is browser only and is never stored.
 **Record-event webhooks (0860).** `register_records` (trigger `z_outbound_record`) to `outbound_deliveries` through `outbound_destinations` (`events`, new `registers` text[] of `register_definitions.register_key`, empty means all). Payload holds ids, the register key, the time and a link path only. Signing, retry and log are the existing D8 ones.
+
+**List and detail view (0943, V-3).** No new table and no new link: the section `list_detail` {width, open_first} of the setting `ui.features` sets the pane; the rows are `GET /sites` and the detail is `GET /sites/{id}`, both unchanged.
 **Warehouse materials flow (FINAL-H4).** Contract 0.15.1414, no migration. `GET /warehouse/materials-flow` joins posted `wh_movements` (receipt, issue, return) per item with the Contract Quantities lines (`warehouse_item_id`) and, when installed, the Site Material Reconciliation register (`installed_qty`). Flow tab of the Warehouse screen. Read only.
 
 
@@ -347,7 +349,6 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 
 
 **Save warnings (1626, L7).** While an order (Procurement or Dismantle) is typed, the form shows the conflicts it would meet later (`GET /registers/{key}/save-warnings`, `register_save_warnings()`): team not allowed for the scope, no active contract for the scope on the order date, an expired permit on the site. They reuse the rules of the save and the gates, are read only and never block. Spec: `docs/specs/l7-save-warnings.md`.
-**List and detail view (0943, V-3).** No new table and no new link: the section `list_detail` {width, open_first} of the setting `ui.features` sets the pane; the rows are `GET /sites` and the detail is `GET /sites/{id}`, both unchanged.
 
 
 **On-Air pulse on the site map (DAY1-3).** `marks()` sets `airPulse` for On-Air lights; `buildMapOption` draws them as the `air-pulse` series (slow soft ring); in-progress keeps the fast ripple; reduced motion and more than 300 On-Air sites keep them steady. Web only.
