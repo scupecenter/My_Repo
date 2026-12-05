@@ -3,6 +3,8 @@ import { useState, type ReactNode } from 'react';
 import { DndRoot, DragItem, DropZone } from './dnd/Dnd';
 import { useTranslation } from 'react-i18next';
 import { monthGrid, type DayItem } from '@/lib/monthGrid';
+import { CALENDAR_VIEWS, rememberedView, useViewSwitchSettings } from '@/api/viewSwitch';
+import { ViewSwitch } from './ViewSwitch';
 
 export type CalView = 'month' | 'week' | 'day' | 'agenda';
 const VIEWS: CalView[] = ['month', 'week', 'day', 'agenda'];
@@ -34,7 +36,8 @@ export function CalendarGrid({ testid, items, onOpen, head, onMove, onResize }: 
 }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === 'ar' ? 'ar' : 'en';
-  const [view, setView] = useState<CalView>('month');
+  const vs = useViewSwitchSettings();
+  const [view, setView] = useState<CalView>(() => (vs.remember ? rememberedView(`calendar-${testid}`, CALENDAR_VIEWS) : null) ?? vs.calendar_default);
   const [anchor, setAnchor] = useState(() => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); });
   const ym = { y: anchor.getFullYear(), m: anchor.getMonth() + 1 };
   const g = monthGrid(ym.y, ym.m, items, 6);
@@ -102,9 +105,8 @@ export function CalendarGrid({ testid, items, onOpen, head, onMove, onResize }: 
         <button type="button" className="btn px-2 py-1" aria-label={t('calview.prev')} data-testid={`${testid}-prev`} onClick={() => step(-1)}><ChevronLeft size={14} /></button>
         <b data-testid={`${testid}-title`}>{title}</b>
         <button type="button" className="btn px-2 py-1" aria-label={t('calview.next')} data-testid={`${testid}-next`} onClick={() => step(1)}><ChevronRight size={14} /></button>
-        <div className="flex gap-1" role="group" aria-label={t('calview.views')}>
-          {VIEWS.map((v) => <button key={v} type="button" className={`btn px-2 py-1 ${view === v ? 'btn-accent' : ''}`} aria-pressed={view === v} data-testid={`${testid}-view-${v}`} onClick={() => setView(v)}>{t(`calview.view_${v}`)}</button>)}
-        </div>
+        <ViewSwitch id={`calendar-${testid}`} label={t('calview.views')} value={view} onChange={setView}
+          options={VIEWS.map((v) => ({ value: v, label: t(`calview.view_${v}`), testid: `${testid}-view-${v}` }))} />
         {undated > 0 && <span className="ms-auto text-xs text-mute" data-testid={`${testid}-undated`}>{t('calview.undated', { n: undated })}</span>}
         {head}
       </div>

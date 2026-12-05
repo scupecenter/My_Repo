@@ -1728,6 +1728,7 @@
     "section_screens_login": "Login page",
     "section_screens_capacity": "Capacity planning",
     "section_screens_interface": "Interface",
+    "section_screens_view-switch": "View switch",
     "section_screens_field-mode": "Field mode",
     "section_screens_map": "Map",
     "section_screens_data-hub": "Data hub",
@@ -1841,6 +1842,7 @@
     "unknown_field": "Not a field that can be used here.",
     "in_the_future": "The cutoff date cannot be in the future."
   },
+  "vss": {"title": "View switch", "default_title": "Calendar view a screen opens with", "default_note": "Every calendar (My Work, Site list, registers) opens on this view.", "remember": "Keep the last view a person chose on each screen", "remember_note": "Kept on that person's device only; a person who never switched sees the default above. Display only."},
   "accessReq": {
     "grant": "Grant View",
     "grant_title": "Grant View to {{name}}",

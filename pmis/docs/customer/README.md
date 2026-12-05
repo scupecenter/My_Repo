@@ -49,6 +49,7 @@
 | [register-calendar-drag.md](register-calendar-drag.md) | Move a record's date by dragging it in the register calendar |
 | [login-screen.md](login-screen.md) | Set the layout, panel, background images and frozen notice of the sign-in screen |
 | [calendar-resize.md](calendar-resize.md) | End date field and resizable bars on the register calendar |
+| [view-switch.md](view-switch.md) | Set the calendar view a screen opens with and keep the last view |
 | [dash_number_format.md](dash_number_format.md) | Dashboard number format |
 | [dash_empty_state.md](dash_empty_state.md) | Dashboard empty state |
 | [dash_default_filter.md](dash_default_filter.md) | Default filter of the dashboard |

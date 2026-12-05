@@ -1728,6 +1728,7 @@
     "section_screens_login": "صفحة الدخول",
     "section_screens_capacity": "تخطيط القدرات",
     "section_screens_interface": "الواجهة",
+    "section_screens_view-switch": "مبدّل العرض",
     "section_screens_field-mode": "وضع الميدان",
     "section_screens_map": "الخريطة",
     "section_screens_data-hub": "مركز البيانات",
@@ -1841,6 +1842,7 @@
     "unknown_field": "ليس حقلًا يمكن استخدامه هنا.",
     "in_the_future": "تاريخ القطع لا يكون في المستقبل."
   },
+  "vss": {"title": "مبدّل العرض", "default_title": "عرض التقويم الذي تفتح به الشاشة", "default_note": "كل تقويم (عملي، قائمة المواقع، السجلات) يفتح على هذا العرض.", "remember": "الاحتفاظ بآخر عرض اختاره الشخص في كل شاشة", "remember_note": "يُحفظ على جهاز الشخص فقط؛ ومن لم يغيّر العرض يرى الافتراضي أعلاه. للعرض فقط."},
   "accessReq": {
     "grant": "منح العرض",
     "grant_title": "منح العرض لـ {{name}}",

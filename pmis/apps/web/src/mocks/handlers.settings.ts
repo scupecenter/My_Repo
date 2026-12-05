@@ -2276,6 +2276,10 @@ export const settingsHandlers = [
           if (!['templates', 'uploads', 'exports', 'master_import'].includes(k)) errs.push({ path: `${path}/default_view/${k}`, code: 'unknown_key' });
           else if (!['cards', 'rows', 'table', 'compact'].includes(String(v[k]))) errs.push({ path: `${path}/default_view/${k}`, code: 'invalid' });
         }
+      } else if (name === 'view_switch') {
+        for (const k of Object.keys(o)) if (!['calendar_default', 'remember'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        if (o.calendar_default !== undefined && !['month', 'week', 'day', 'agenda'].includes(String(o.calendar_default))) errs.push({ path: `${path}/calendar_default`, code: 'invalid' });
+        if (o.remember !== undefined && typeof o.remember !== 'boolean') errs.push({ path: `${path}/remember`, code: 'invalid' });
       } else if (name === 'dash_number_format') {
         for (const k of Object.keys(o)) {
           if (!['grouping', 'arabic_digits'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });

@@ -22888,6 +22888,12 @@ export interface components {
             width: "narrow" | "medium" | "wide";
             show_tabs: boolean;
         };
+        /** @description 0.15.1047: the view switch (Settings > Screens > View switch). The calendar view a screen opens with, and whether the last view a person chose is kept on that device. */
+        UiViewSwitch: {
+            /** @enum {string} */
+            calendar_default?: "month" | "week" | "day" | "agenda";
+            remember?: boolean;
+        };
         /** @description 0.15.1071: DB-P12: one number format on the dashboard (Settings > Screens > Dashboard). */
         UiDashNumberFormat: {
             grouping?: boolean;
@@ -22980,6 +22986,7 @@ export interface components {
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
             field_pwa: components["schemas"]["UiFieldPwa"];
+            view_switch: components["schemas"]["UiViewSwitch"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
@@ -23004,6 +23011,7 @@ export interface components {
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
+            view_switch?: components["schemas"]["UiViewSwitch"];
             map?: components["schemas"]["UiMap"];
             finance_hub?: components["schemas"]["UiFinanceHub"];
             panel?: components["schemas"]["UiPanel"];

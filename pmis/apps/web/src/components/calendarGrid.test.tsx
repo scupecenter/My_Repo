@@ -4,6 +4,9 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import i18n from '@/i18n';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+const R = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={qc}><MemoryRouter>{children}</MemoryRouter></QueryClientProvider>;
 import { CalendarGrid } from './CalendarGrid';
 
 /** The shared month calendar (decision V2), EN and AR, on synthetic items only. */
@@ -26,7 +29,7 @@ describe('CalendarGrid', () => {
   it('draws the month with its items, counts the undated apart and opens an item', async () => {
     const u = userEvent.setup();
     const opened: string[] = [];
-    render(<MemoryRouter><CalendarGrid testid="calx" items={items} onOpen={(id) => opened.push(id)} /></MemoryRouter>);
+    render(<R><CalendarGrid testid="calx" items={items} onOpen={(id) => opened.push(id)} /></R>);
     await toMonth(u, /March 2026/, 'calx');
     const grid = screen.getByRole('grid');
     const cell = within(grid).getAllByRole('gridcell').find((c) => c.getAttribute('data-date') === '2026-03-05')!;
@@ -40,7 +43,7 @@ describe('CalendarGrid', () => {
     await i18n.changeLanguage('ar');
     try {
       const u = userEvent.setup();
-      render(<MemoryRouter><CalendarGrid testid="cala" items={items} onOpen={() => {}} /></MemoryRouter>);
+      render(<R><CalendarGrid testid="cala" items={items} onOpen={() => {}} /></R>);
       await toMonth(u, /مارس|March/, 'cala');
       expect(screen.getByTestId('cala-title').textContent).toMatch(/2026/);
       expect(screen.getByRole('grid')).toHaveAttribute('dir', 'ltr');
@@ -59,7 +62,7 @@ describe('CalendarGrid views', () => {
 
   it('the day and agenda views show the item, the week view has seven days', async () => {
     const u = userEvent.setup();
-    render(<MemoryRouter><CalendarGrid testid="calv" items={its} onOpen={() => {}} /></MemoryRouter>);
+    render(<R><CalendarGrid testid="calv" items={its} onOpen={() => {}} /></R>);
     await u.click(screen.getByTestId('calv-view-week'));
     expect(within(screen.getByRole('grid')).getAllByRole('gridcell')).toHaveLength(7);
     await u.click(screen.getByTestId('calv-view-day'));
@@ -71,7 +74,7 @@ describe('CalendarGrid views', () => {
 
   it('dropping an item on another day calls onMove; without onMove nothing is draggable', async () => {
     const moved: [string, string][] = [];
-    const { unmount } = render(<MemoryRouter><CalendarGrid testid="calm" items={its} onOpen={() => {}} onMove={(id, d) => moved.push([id, d])} /></MemoryRouter>);
+    const { unmount } = render(<R><CalendarGrid testid="calm" items={its} onOpen={() => {}} onMove={(id, d) => moved.push([id, d])} /></R>);
     const chipEl = screen.getByTestId('calm-item');
     expect(chipEl).toHaveAttribute('aria-roledescription', 'draggable');
     const target = within(screen.getByRole('grid')).getAllByRole('gridcell').find((c) => c.getAttribute('data-date') === ymd(tomorrow));
@@ -80,12 +83,12 @@ describe('CalendarGrid views', () => {
       expect(moved).toEqual([['w1', ymd(tomorrow)]]);
     }
     unmount();
-    render(<MemoryRouter><CalendarGrid testid="calp" items={its} onOpen={() => {}} /></MemoryRouter>);
+    render(<R><CalendarGrid testid="calp" items={its} onOpen={() => {}} /></R>);
     expect(screen.getByTestId('calp-item')).not.toHaveAttribute('aria-roledescription');
   });
   it('an item marked movable: false is not draggable and a drop of it does nothing', () => {
     const moved: string[] = [];
-    render(<MemoryRouter><CalendarGrid testid="calx" items={its.map((x) => ({ ...x, movable: false }))} onOpen={() => {}} onMove={(id) => moved.push(id)} /></MemoryRouter>);
+    render(<R><CalendarGrid testid="calx" items={its.map((x) => ({ ...x, movable: false }))} onOpen={() => {}} onMove={(id) => moved.push(id)} /></R>);
     expect(screen.getByTestId('calx-item')).not.toHaveAttribute('aria-roledescription');
     expect(moved).toEqual([]);
   });
@@ -97,7 +100,7 @@ describe('CalendarGrid bars', () => {
 
   it('draws the item on each of its days, with the end handle on the last day only', async () => {
     const u = userEvent.setup();
-    render(<MemoryRouter><CalendarGrid testid="calb" items={bar} onOpen={() => {}} onResize={() => {}} /></MemoryRouter>);
+    render(<R><CalendarGrid testid="calb" items={bar} onOpen={() => {}} onResize={() => {}} /></R>);
     await toMonth(u, /March 2026/, 'calb');
     const cells = within(screen.getByRole('grid')).getAllByRole('gridcell');
     const on = (d: string) => cells.find((c) => c.getAttribute('data-date') === d)!;
@@ -110,14 +113,14 @@ describe('CalendarGrid bars', () => {
   it('the arrow keys move the end by a day and stop at the start', async () => {
     const u = userEvent.setup();
     const got: string[] = [];
-    render(<MemoryRouter><CalendarGrid testid="calk" items={[{ ...bar[0]!, end: '2026-03-06' }]} onOpen={() => {}} onResize={(_id, d) => got.push(d)} /></MemoryRouter>);
+    render(<R><CalendarGrid testid="calk" items={[{ ...bar[0]!, end: '2026-03-06' }]} onOpen={() => {}} onResize={(_id, d) => got.push(d)} /></R>);
     await toMonth(u, /March 2026/, 'calk');
     const h = screen.getByTestId('calk-resize');
     h.focus();
     await u.keyboard('{ArrowRight}{ArrowLeft}');
     expect(got).toEqual(['2026-03-07', '2026-03-05']);
     got.length = 0;
-    const { unmount } = render(<MemoryRouter><CalendarGrid testid="calz" items={[{ ...bar[0]!, end: undefined }]} onOpen={() => {}} onResize={(_id, d) => got.push(d)} /></MemoryRouter>);
+    const { unmount } = render(<R><CalendarGrid testid="calz" items={[{ ...bar[0]!, end: undefined }]} onOpen={() => {}} onResize={(_id, d) => got.push(d)} /></R>);
     await toMonth(u, /March 2026/, 'calz');
     screen.getByTestId('calz-resize').focus();
     await u.keyboard('{ArrowLeft}');
@@ -128,13 +131,13 @@ describe('CalendarGrid bars', () => {
   it('dragging the handle to another day resizes; without onResize there is no handle', async () => {
     const u = userEvent.setup();
     const got: string[] = [];
-    const { unmount } = render(<MemoryRouter><CalendarGrid testid="cald" items={bar} onOpen={() => {}} onResize={(id, d) => got.push(`${id}:${d}`)} /></MemoryRouter>);
+    const { unmount } = render(<R><CalendarGrid testid="cald" items={bar} onOpen={() => {}} onResize={(id, d) => got.push(`${id}:${d}`)} /></R>);
     await toMonth(u, /March 2026/, 'cald');
     const cells = within(screen.getByRole('grid')).getAllByRole('gridcell');
     await dragTo(screen.getByTestId('cald-resize'), cells.find((c) => c.getAttribute('data-date') === '2026-03-12')!);
     expect(got).toEqual(['p1:2026-03-12']);
     unmount();
-    render(<MemoryRouter><CalendarGrid testid="calq" items={bar} onOpen={() => {}} /></MemoryRouter>);
+    render(<R><CalendarGrid testid="calq" items={bar} onOpen={() => {}} /></R>);
     await toMonth(u, /March 2026/, 'calq');
     expect(screen.queryByTestId('calq-resize')).toBeNull();
   });
