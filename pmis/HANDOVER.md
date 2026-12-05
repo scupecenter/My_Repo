@@ -14,6 +14,8 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 
 > **N-136 (2026-12-02):** the weather overlay is built behind an off switch (Settings > Screens > Weather, migration 2770, contract 0.15.2770, spec `docs/specs/n136-weather-overlay.md`). It adds one cache table, `site_weather`, and a job that calls a free weather source (Open-Meteo for non-commercial use, or MET Norway). The owner decides which source fits the organisation's licence before turning it on.
 
+> **Report Center drill-down (2026-12-05, contract 0.15.605):** `ReportRun.register` names the register behind a run's rows and the table's first cell opens that record (`/registers/<register>/records/<id>`). No migration, no path or grant change; the record page keeps its own grants. Plan: `docs/plans/2026-11-28-report-center.md` (drill-down section).
+
 ## 1. Read in this order
 1. `owner-answers-2026-11-04.md`: the binding rules and every owner decision. If code and this file disagree, this file wins until an ADR changes it.
 2. `CHANGELOG.md`: why and when each rule changed, newest first. Add an entry with every PR.
