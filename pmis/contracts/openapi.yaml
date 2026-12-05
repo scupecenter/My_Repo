@@ -503,6 +503,9 @@ info:
     - 0.15.1367 (2026-12-01): the warehouse item has an optional expiry date, and the expiry radar reads it (FINAL-T4, decision 4 item 4; migration 1367, mirror `db/sql/1367_warehouse_item_expiry.sql`; spec `docs/plans/specs/final-t4-expiry-and-auto-snag.md`). Additive. `WarehouseItemFields` and the item answer gain `expiry_date` (date or null; `POST` and `PATCH /warehouse/items`). The setting `expiry.radar` gains the entry `warehouse` (field `expiry_date`, 30, 14 and 7 days). No path, permission or table change.
     - 0.15.1414 (2026-12-01): FINAL-H4, the materials flow per item. Additive, no migration. `GET /warehouse/materials-flow` (BOQ, ordered, received, issued, returned, installed and the differences; derived, read only, null without the Warehouse register). Shown as the Flow tab of the Warehouse screen.
     - 0.15.1450 (2026-12-01): the expiry radar entries carry three optional per-source options, `enabled`, `recipients` (matrix, responsible or both) and `repeat_days` (0 = off), on `GET` and `PUT /settings/expiry-radar` (REN-1 step 1; migration 1450, mirror `db/sql/1450_expiry_radar_sources.sql`). A reminder goes only to people who already have access to the record, else the Matrix holders, else the System Admins. Five new sources are added off. A register may have more than one date field (the same register key in several rows, each field once) and `overdue_days` adds an optional notice after the date. Additive.
+    - 0.15.1703 (2026-12-02): m208 step 4, the BI feed as OData v4. Additive and read-only; the same gate, token scope (`reports:bi_read`) and per-read audit as the JSON feed. New `GET /bi/odata` (service document), `GET /bi/odata/$metadata` (CSDL, namespace Gsdn.Bi, synthetic Int32 key row_id), `GET /bi/odata/{set}` (one page; `$top`, `$skip`, `$filter`, `$select`, `$orderby`, `$count=true`, `$format=json` only, any other option 400, page size at most the row cap, `@odata.nextLink` for the next page) and `GET /bi/odata/{set}/$count` (plain text). Unknown set 404; one audit row per call; nothing here writes.
+    - 0.15.1704 (2026-12-02): m208 changed-since watermark on the BI feed. Additive and read-only. The JSON feed and the OData entity sets and counts take an optional `since` (ISO 8601 datetime with a zone): the read returns rows changed since it, the entity set answers the annotation `@gsdn.watermark` and keeps `since` across `@odata.nextLink`. Same gate, scope and audit; docs `docs/spec/bi-feed-sync.md`.
+    - 0.15.1705 (2026-12-02): m208 daily call budget on the BI feed, off by default (migration 1821, mirror `db/sql/1821_bi_feed_daily_budget.sql`; stacked on 1701). Additive. The setting `integrations.bi_feed` gains `daily_calls` (0 to 100000, 0 = no budget, the default): with a budget set, the feed and OData reads count the caller's `bi_feed_read` audit rows of the current UTC day and refuse `rate_limited` once it is spent, and `GET /bi/datasets` answers `daily_budget` and `daily_used`. The count rides the audit rows the feed already writes; no new table, role or permission.
     - 0.15.5067 (2026-12-02): m208 step 4, the BI feed as OData v4. Additive and read-only; the same gate, token scope (`reports:bi_read`) and per-read audit as the JSON feed. New `GET /bi/odata` (service document), `GET /bi/odata/$metadata` (CSDL, namespace Gsdn.Bi, synthetic Int32 key row_id), `GET /bi/odata/{set}` (one page; `$top`, `$skip`, `$filter`, `$select`, `$orderby`, `$count=true`, `$format=json` only, any other option 400, page size at most the row cap, `@odata.nextLink` for the next page) and `GET /bi/odata/{set}/$count` (plain text). Unknown set 404; one audit row per call; nothing here writes.
     - 0.15.1704 (2026-12-02): m208 changed-since watermark on the BI feed. Additive and read-only. The JSON feed and the OData entity sets and counts take an optional `since` (ISO 8601 datetime with a zone): the read returns rows changed since it, the entity set answers the annotation `@gsdn.watermark` and keeps `since` across `@odata.nextLink`. Same gate, scope and audit; docs `docs/spec/bi-feed-sync.md`.
     - 0.15.1703 (2026-12-02): m208 step 4, the BI feed as OData v4. Additive and read-only; the same gate, token scope (`reports:bi_read`) and per-read audit as the JSON feed. New `GET /bi/odata` (service document), `GET /bi/odata/$metadata` (CSDL, namespace Gsdn.Bi, synthetic Int32 key row_id), `GET /bi/odata/{set}` (one page; `$top`, `$skip`, `$filter`, `$select`, `$orderby`, `$count=true`, `$format=json` only, any other option 400, page size at most the row cap, `@odata.nextLink` for the next page) and `GET /bi/odata/{set}/$count` (plain text). Unknown set 404; one audit row per call; nothing here writes.
@@ -10586,9 +10589,11 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [datasets, row_cap]
+                required: [datasets, row_cap, daily_budget, daily_used]
                 properties:
                   row_cap: {type: integer}
+                  daily_budget: {type: integer, description: 'The daily call budget per owner over the UTC day; 0 = no budget.'}
+                  daily_used: {type: integer, description: 'The reads already counted against the budget today (UTC).' }
                   datasets:
                     type: array
                     items:
@@ -10780,10 +10785,11 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [enabled, row_cap, owner_ids, reason]
+              required: [enabled, row_cap, daily_calls, owner_ids, reason]
               properties:
                 enabled: {type: boolean}
                 row_cap: {type: integer, minimum: 100, maximum: 5000}
+                daily_calls: {type: integer, minimum: 0, maximum: 100000, description: '0.15.1705. Daily call budget per owner over the UTC day; 0 = no budget.'}
                 owner_ids: {type: array, maxItems: 20, items: {type: string, format: uuid}}
                 reason: {type: string, minLength: 3, maxLength: 900}
       responses:
@@ -32083,10 +32089,11 @@ components:
       enum: [ok, amber, red, insufficient]
     BiFeedSetting:
       type: object
-      required: [enabled, row_cap, owner_ids, owners, updated_at, updated_by, version, can_edit]
+      required: [enabled, row_cap, daily_calls, owner_ids, owners, updated_at, updated_by, version, can_edit]
       properties:
         enabled: {type: boolean}
         row_cap: {type: integer}
+        daily_calls: {type: integer, description: 'Daily call budget per owner over the UTC day; 0 = no budget (migration 1821).'}
         owner_ids: {type: array, items: {type: string, format: uuid}}
         owners:
           type: array
