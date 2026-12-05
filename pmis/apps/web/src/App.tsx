@@ -20,8 +20,6 @@ import { ResetPassword } from '@/pages/ResetPassword';
 import { MockM365, MockStepUp, StepUpDone } from '@/pages/MockM365';
 
 import { Timesheet } from '@/pages/Timesheet';
-import { RegisterPage, RegisterRecordPage } from '@/pages/Register';
-import { ArchiveList, LibraryArchive } from '@/pages/library/Archive';
 import { Pending } from '@/pages/Pending';
 import { FaviconSync } from '@/components/PublicLogo';
 
