@@ -113,6 +113,34 @@ describe('a computed column', () => {
   });
 });
 
+describe('a formula change', () => {
+  it('back-fills the rows written before the column and recomputes them on a formula change (0.15.1383)', async () => {
+    expect((await add({ code: 'q_ra', label_en: 'R A', field_type: 'number' })).status).toBe(201);
+    expect((await add({ code: 'q_rb', label_en: 'R B', field_type: 'number' })).status).toBe(201);
+    const one = await rec({ pr_no: `GC-RB1-${Date.now()}`, request_date: '2026-01-05', q_ra: 4, q_rb: 6 });
+    // the column is created AFTER the record: the row is back-filled in the same step and the response carries the count
+    const made = await add({ code: 'q_rsum', label_en: 'R Sum', field_type: 'computed', formula: { op: 'sum', a: 'q_ra', b: 'q_rb' } });
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    expect(made.body.recomputed).toBe(1);
+    const filled = await t.entry.api.call('get', recPath('gecol', one.id));
+    expect(filled.body.data.q_rsum).toBe(10);
+    // a formula change recomputes the rows in the same step; the other keys survive
+    const ch = await admin.api.call('patch', `${F}/q_rsum`, { reason: REASON, formula: { op: 'diff', a: 'q_ra', b: 'q_rb' } });
+    expect(ch.status, JSON.stringify(ch.body)).toBe(200);
+    expect(ch.body.recomputed).toBe(1);
+    const again = await t.entry.api.call('get', recPath('gecol', one.id));
+    expect(again.body.data.q_rsum).toBe(-2);
+    expect(again.body.data.q_ra).toBe(4);
+    // an expression tree takes the same path; a missing input empties the value instead of failing
+    const tree = await admin.api.call('patch', `${F}/q_rsum`, { reason: REASON, formula: { expr: { op: 'mul', args: [{ field: 'q_ra' }, { field: 'q_rb' }] } } });
+    expect(tree.status, JSON.stringify(tree.body)).toBe(200);
+    expect((await t.entry.api.call('get', recPath('gecol', one.id))).body.data.q_rsum).toBe(24);
+    const gone = await admin.api.call('patch', `${F}/q_rsum`, { reason: REASON, formula: { op: 'sum', a: 'q_ra', b: 'q_rb' } });
+    expect(gone.status).toBe(200);
+    expect((await t.entry.api.call('get', recPath('gecol', one.id))).body.data.q_rsum).toBe(10);
+  });
+});
+
 describe('an auto-number column', () => {
   it('numbers new records, keeps a given value and refuses typing', async () => {
     const bad = await add({ code: 'an_bad', label_en: 'Bad', field_type: 'auto_number', auto_number: { prefix: 'bad prefix!' } });

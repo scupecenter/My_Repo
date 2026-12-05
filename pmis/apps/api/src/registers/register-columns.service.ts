@@ -126,6 +126,12 @@ export class RegisterColumnsService {
     const patch: Json = { ...rest };
     delete patch.new_list;
     if (catalogue !== undefined) patch.list_catalogue = catalogue;
+    // 0.15.1383 (XL-6 e1): a new computed column back-fills the rows the register screen shows, in the same step.
+    if (patch.field_type === 'computed') {
+      return this.door(Prisma.sql`WITH saved AS (SELECT admin_reg_field_save(${key}::text, ${c}::text, true, ${JSON.stringify(patch)}::jsonb, ${why}::text, NULL::int, false) AS r),
+      rec AS (SELECT public.reg_computed_recalc(${key}::text, ${c}::text) AS n FROM saved)
+      SELECT jsonb_set((SELECT r FROM saved), '{recomputed}', to_jsonb((SELECT n FROM rec)), true) AS r`);
+    }
     return this.door(Prisma.sql`SELECT admin_reg_field_save(${key}::text, ${c}::text, true, ${JSON.stringify(patch)}::jsonb, ${why}::text, NULL::int, false) AS r`);
   }
 
@@ -139,6 +145,12 @@ export class RegisterColumnsService {
     const catalogue = await this.resolveList(b, why);
     const patch: Json = { ...rest };
     if (catalogue !== undefined) patch.list_catalogue = catalogue;
+    // 0.15.1383 (XL-6 e1): a formula change recomputes the rows the register screen shows, in the same step.
+    if (patch.formula !== undefined) {
+      return this.door(Prisma.sql`WITH saved AS (SELECT admin_reg_field_save(${key}::text, ${field}::text, false, ${JSON.stringify(patch)}::jsonb, ${why}::text, ${version}::int, ${confirm ?? false}::boolean) AS r),
+      rec AS (SELECT public.reg_computed_recalc(${key}::text, ${field}::text) AS n FROM saved)
+      SELECT jsonb_set((SELECT r FROM saved), '{recomputed}', to_jsonb((SELECT n FROM rec)), true) AS r`);
+    }
     return this.door(Prisma.sql`SELECT admin_reg_field_save(${key}::text, ${field}::text, false, ${JSON.stringify(patch)}::jsonb, ${why}::text, ${version}::int, ${confirm ?? false}::boolean) AS r`);
   }
 

@@ -24354,6 +24354,8 @@ export interface components {
             version: number;
             /** @description Values rewritten by a type change. */
             converted?: number;
+            /** @description A computed column on create, or a formula change on patch: the latest, non-voided rows back-filled with the value in the same step (0.15.1383). */
+            recomputed?: number;
             /** @description When required was turned on: records that lack a value (asked for at their next submit). */
             records_missing_value?: number | null;
         };
