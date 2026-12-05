@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MAX_RULES, needsValue, OPS_OF, RULE_TONES, TONE_CLASS, type FormatRule, type RuleKind, type RuleOp, type RuleTone } from '@/lib/condFormat';
 import { Tip } from './Tip';
+import { Select } from '@/components/Select';
 
 export type FormatCol = { id: string; label: string; kind: RuleKind; options?: { value: string; label: string }[] };
 
@@ -55,14 +56,14 @@ export function FormatRulesEditor({ testid, rules, cols, onChange }: { testid: s
       {rules.length < MAX_RULES ? (
         <div className="space-y-1.5 rounded-md border border-line p-2">
           <div className="flex flex-wrap items-center gap-1.5">
-            <select className="input w-auto py-1 text-sm" aria-label={t('fmt.column')} data-testid={`${testid}-col`} value={c?.id} onChange={(e) => { setCol(e.target.value); setValue(''); }}>
+            <Select className="input w-auto py-1 text-sm" aria-label={t('fmt.column')} data-testid={`${testid}-col`} value={c?.id} onChange={(e) => { setCol(e.target.value); setValue(''); }}>
               {cols.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
-            </select>
-            <select className="input w-auto py-1 text-sm" aria-label={t('fmt.condition')} data-testid={`${testid}-op`} value={opNow} onChange={(e) => setOp(e.target.value as RuleOp)}>
+            </Select>
+            <Select className="input w-auto py-1 text-sm" aria-label={t('fmt.condition')} data-testid={`${testid}-op`} value={opNow} onChange={(e) => setOp(e.target.value as RuleOp)}>
               {ops.map((o) => <option key={o} value={o}>{t(`fmt.op_${o}`, { value: '…' })}</option>)}
-            </select>
+            </Select>
             {needsValue(opNow) && (c?.options && (opNow === 'eq' || opNow === 'ne')
-              ? <select className="input w-auto py-1 text-sm" aria-label={t('fmt.value')} data-testid={`${testid}-value`} value={value} onChange={(e) => setValue(e.target.value)}><option value="" />{c.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
+              ? <Select className="input w-auto py-1 text-sm" aria-label={t('fmt.value')} data-testid={`${testid}-value`} value={value} onChange={(e) => setValue(e.target.value)}><option value="" />{c.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</Select>
               : <input className="input w-24 py-1 text-sm" aria-label={t('fmt.value')} data-testid={`${testid}-value`} inputMode={numeric ? 'decimal' : 'text'} value={value} onChange={(e) => setValue(e.target.value)} />)}
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -71,9 +72,9 @@ export function FormatRulesEditor({ testid, rules, cols, onChange }: { testid: s
                 <input type="radio" className="sr-only" name={`${testid}-tone`} checked={tone === x} onChange={() => setTone(x)} data-testid={`${testid}-tone-${x}`} />{t(`fmt.tone_${x}`)}
               </label>
             ))}
-            <select className="input ms-auto w-auto py-1 text-xs" aria-label={t('fmt.scope')} data-testid={`${testid}-scope`} value={scope} onChange={(e) => setScope(e.target.value as 'cell' | 'row')}>
+            <Select className="input ms-auto w-auto py-1 text-xs" aria-label={t('fmt.scope')} data-testid={`${testid}-scope`} value={scope} onChange={(e) => setScope(e.target.value as 'cell' | 'row')}>
               <option value="cell">{t('fmt.scope_cell')}</option><option value="row">{t('fmt.scope_row')}</option>
-            </select>
+            </Select>
             <button type="button" className="btn btn-primary px-2 py-1 text-xs" disabled={!ok} onClick={add} data-testid={`${testid}-add`}><Plus size={12} />{t('fmt.add')}</button>
           </div>
         </div>

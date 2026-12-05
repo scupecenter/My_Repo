@@ -10,6 +10,7 @@ import { useErr } from '../wf/useErr';
 import { impactCounts, pendingChanges, type Change, type Struct } from './studioModel';
 import { StudioCard } from './StudioForms';
 import type { Ctx } from './studioCtx';
+import { Select } from '@/components/Select';
 
 export type OpenSites = 'new_only' | 'migrate_all' | 'later';
 const structOf = (v: WorkflowVersion | undefined): Struct | null => (v ? { milestones: v.milestones as Struct['milestones'], gates: v.gates as Struct['gates'], placements: v.placements as Struct['placements'] } : null);
@@ -83,10 +84,10 @@ export function StudioReview({ c, parent, parentSw, draftSw, frozen, onBack, onP
       <StudioCard title={t('studio.lock_mode')} testid="studio-review-lock-mode">
         <p className="text-sm text-mute">{t('studio.lock_mode_hint')}</p>
         <div className="flex flex-wrap items-center gap-3">
-          <select className="input min-h-11" data-testid="studio-lock-mode" disabled={!c.v.can_publish || frozen} value={(c.v as { lock_mode?: string }).lock_mode ?? 'strict'}
+          <Select className="input min-h-11" data-testid="studio-lock-mode" disabled={!c.v.can_publish || frozen} value={(c.v as { lock_mode?: string }).lock_mode ?? 'strict'}
             onChange={(e) => { const lock_mode = e.target.value as 'strict' | 'open'; c.askReason({ title: t('studio.lock_mode'), run: (reason, cb) => c.W.lockMode.mutate({ lock_mode, reason }, cb) }); }}>
             <option value="strict">{t('studio.lock_strict')}</option><option value="open">{t('studio.lock_open')}</option>
-          </select>
+          </Select>
         </div>
       </StudioCard>
       <StudioCard title={t('studio.changes_title', { count: changes.length })} testid="studio-review-changes">

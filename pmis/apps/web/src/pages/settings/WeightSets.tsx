@@ -23,6 +23,7 @@ import { DateInput } from '@/components/DateInput';
 import { MeasureRuleEditor } from "./MeasureRuleEditor";
 import { ruleErrors } from "@/lib/measureRule";
 import { diffWeightSets } from "@/lib/weightDiff";
+import { Select } from '@/components/Select';
 
 const CODES: WeightSetCode[] = [
   "project_status",
@@ -621,7 +622,7 @@ export function WeightSets() {
     <div className="space-y-4" data-testid="page-weights">
       <section className="card space-y-2 p-4">
         <div className="flex flex-wrap items-center gap-2">
-          <select
+          <Select
             className="input w-auto"
             aria-label={t("wtSet.set")}
             data-testid="weights-code"
@@ -636,7 +637,7 @@ export function WeightSets() {
                 {t(`rules.set_${c}`)}
               </option>
             ))}
-          </select>
+          </Select>
           <span className="me-auto" />
           {draft ? (
             <button
@@ -761,7 +762,7 @@ export function WeightSets() {
         >
           <label className="block text-sm font-semibold">
             {t("wtSet.base")}
-            <select
+            <Select
               className="input mt-1 font-normal"
               data-testid="weights-base"
               value={base}
@@ -775,7 +776,7 @@ export function WeightSets() {
                     v{w.version} · {w.effective_from}
                   </option>
                 ))}
-            </select>
+            </Select>
           </label>
         </FormDialog>
       )}

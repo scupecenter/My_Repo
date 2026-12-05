@@ -6,6 +6,7 @@ import { useDeriveRules, useSetDeriveRules, type DeriveRule } from '@/api/p4c';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { QueryFallback } from '@/components/States';
+import { Select } from '@/components/Select';
 
 /**
  * Settings, Registers, derived values between registers (contract 0.15.260). Each rule shows a value of a source register in a target register (only that value,
@@ -38,29 +39,29 @@ export function DeriveRulesScreen() {
             <span className="mono text-xs font-normal text-mute">{r.key}</span>
           </label>
           <label className="text-sm">{t('deriveRules.target')}
-            <select className="input mt-1" data-testid={`derive-target-${i}`} value={r.target_register} onChange={(e) => edit(i, { target_register: e.target.value, link_field: null })}>
+            <Select className="input mt-1" data-testid={`derive-target-${i}`} value={r.target_register} onChange={(e) => edit(i, { target_register: e.target.value, link_field: null })}>
               {regs.map((x) => <option key={x.register_key} value={x.register_key}>{x.register_key}</option>)}
-            </select>
+            </Select>
           </label>
           <label className="text-sm">{t('deriveRules.output')}
             <input className="input mt-1" data-testid={`derive-output-${i}`} value={r.output} onChange={(e) => edit(i, { output: e.target.value })} />
           </label>
           <label className="text-sm">{t('deriveRules.source_register')}
-            <select className="input mt-1" data-testid={`derive-source-register-${i}`} value={r.source_register} onChange={(e) => edit(i, { source_register: e.target.value, source: 'external_party' })}>
+            <Select className="input mt-1" data-testid={`derive-source-register-${i}`} value={r.source_register} onChange={(e) => edit(i, { source_register: e.target.value, source: 'external_party' })}>
               {regs.map((x) => <option key={x.register_key} value={x.register_key}>{x.register_key}</option>)}
-            </select>
+            </Select>
           </label>
           <label className="text-sm">{t('deriveRules.source')}
-            <select className="input mt-1" data-testid={`derive-source-${i}`} value={r.source} onChange={(e) => edit(i, { source: e.target.value })}>
+            <Select className="input mt-1" data-testid={`derive-source-${i}`} value={r.source} onChange={(e) => edit(i, { source: e.target.value })}>
               <option value="external_party">{t('deriveRules.source_party')}</option>
               {fieldsOf(r.source_register).map((f) => <option key={f.code} value={f.code}>{lbl(f)}</option>)}
-            </select>
+            </Select>
           </label>
           <label className="text-sm">{t('deriveRules.link')}
-            <select className="input mt-1" data-testid={`derive-link-${i}`} value={r.link_field ?? ''} onChange={(e) => edit(i, { link_field: e.target.value || null })}>
+            <Select className="input mt-1" data-testid={`derive-link-${i}`} value={r.link_field ?? ''} onChange={(e) => edit(i, { link_field: e.target.value || null })}>
               <option value="">{t('deriveRules.link_none')}</option>
               {fieldsOf(r.target_register).map((f) => <option key={f.code} value={f.code}>{lbl(f)}</option>)}
-            </select>
+            </Select>
           </label>
           {r.link_field && (
             <label className="flex items-center gap-2 text-sm">

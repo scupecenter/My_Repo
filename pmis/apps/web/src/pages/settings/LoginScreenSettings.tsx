@@ -8,6 +8,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { LoginCfgOverride, LoginPreviewFlag, OVERLAY_COLORS } from '@/lib/loginCfg';
 import i18n from '@/i18n';
+import { Select } from '@/components/Select';
 
 /** The screen fields of the sign-in page (migration 0828): layout, info panel, background images, overlay and the system-frozen notice. Render only. */
 export type ScreenDraft = Pick<LoginPage, 'layout' | 'panel_side' | 'panel_title_en' | 'panel_title_ar' | 'panel_text_en' | 'panel_text_ar' | 'panel_bullets_en' | 'panel_bullets_ar' | 'bg_mode' | 'bg_transition' | 'bg_interval_s' | 'overlay_color' | 'overlay_opacity' | 'frozen' | 'frozen_until' | 'frozen_contact_url'>;
@@ -88,9 +89,9 @@ export function LoginScreenFields({ v, patch, ro, cur }: { v: ScreenDraft; patch
             <BackgroundSlots cur={cur} ro={ro} />
             <div className="grid gap-3 sm:grid-cols-3">
               <label className="block text-sm font-semibold">{t('loginPage.bg_transition')}
-                <select className="input mt-1 w-full" data-testid="lp-bg-transition" disabled={ro} value={v.bg_transition} onChange={(e) => patch({ bg_transition: e.target.value as ScreenDraft['bg_transition'] })}>
+                <Select className="input mt-1 w-full" data-testid="lp-bg-transition" disabled={ro} value={v.bg_transition} onChange={(e) => patch({ bg_transition: e.target.value as ScreenDraft['bg_transition'] })}>
                   {(['fade', 'slide', 'zoom'] as const).map((x) => <option key={x} value={x}>{t(`loginPage.transition_${x}`)}</option>)}
-                </select></label>
+                </Select></label>
               <label className="block text-sm font-semibold">{t('loginPage.bg_interval')}
                 <input type="number" min={3} max={60} className="input mt-1 w-full" data-testid="lp-bg-interval" disabled={ro} value={v.bg_interval_s} onChange={(e) => patch({ bg_interval_s: Number(e.target.value) })} /></label>
               <label className="block text-sm font-semibold">{t('loginPage.overlay_opacity')}

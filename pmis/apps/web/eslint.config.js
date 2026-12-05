@@ -19,6 +19,9 @@ export default tseslint.config(
       'no-restricted-syntax': ['error', {
         selector: `Literal[value=/${PHYSICAL}/]`,
         message: 'Use logical utilities (ms-, me-, ps-, pe-, start-, end-, text-start, border-s) so RTL needs no special cases.',
+      }, {
+        selector: "JSXOpeningElement[name.name='select']",
+        message: 'Use the shared Select component (components/Select) so every list choice is drawn in one place.',
       }],
     },
   },

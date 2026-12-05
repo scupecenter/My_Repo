@@ -21,6 +21,7 @@ import { isAdmin } from '@/lib/perm';
 import { fmtDateTime } from '@/lib/time';
 import { MfaBadge, STATUS_TONE } from './Users';
 import { DateInput } from '@/components/DateInput';
+import { Select } from '@/components/Select';
 
 function EditDialog({ userId, rows, onClose }: { userId: string; rows: Assignment[]; onClose: () => void }) {
   const { t, i18n } = useTranslation();
@@ -37,10 +38,10 @@ function EditDialog({ userId, rows, onClose }: { userId: string; rows: Assignmen
     <FormDialog open onClose={onClose} testid="edit-assignment" title={t('assign.edit_title', { count: rows.length })} busy={edit.isPending} disabled={bad} error={edit.isError ? errText(edit.error, t) : null}
       onSubmit={(reason) => edit.mutate({ rows, reason, patch: { ...(level ? { permission_level: level as Assignment['permission_level'] } : {}), region_ids: reg, module_keys: mods, ...(to ? { valid_to: `${to}T23:59:59Z` } : {}) } }, { onSuccess: onClose })}>
       <label className="block text-sm font-semibold">{t('assign.level')}
-        <select className="input mt-1 font-normal" data-testid="edit-level" value={level} onChange={(e) => setLevel(e.target.value)}>
+        <Select className="input mt-1 font-normal" data-testid="edit-level" value={level} onChange={(e) => setLevel(e.target.value)}>
           {rows.length > 1 && <option value="">—</option>}{LEVELS.map((l) => <option key={l} value={l}>{t(`level_name.${l}`)}</option>)}
-        </select></label>
-      <ScopePicker id="edit-regions" label={t('assign.regions')} options={(regions.data ?? []).map((r) => regionChoice(r, ar, t))} value={reg} onChange={setReg} />
+        </Select></label>
+      <ScopePicker id="edit-regions" label={t('assign.regions')} options={(regions.data ?? []).map((r): [number, string] => [r.id, (ar && r.name_ar) || r.name_en])} value={reg} onChange={setReg} />
       <ScopePicker id="edit-modules" label={t('assign.modules')} options={MODULES.map((m): [string, string] => [m, t(`module.${m}`)])} value={mods} onChange={setMods} />
       <label className="block text-sm font-semibold">{t('assign.valid_to')}<DateInput className="input mt-1 font-normal" data-testid="edit-valid-to" value={to} onChange={(e) => setTo(e.target.value)} /></label>
     </FormDialog>
@@ -58,7 +59,7 @@ function CopyDialog({ fromId, onClose }: { fromId: string; onClose: () => void }
       onSubmit={(reason) => copy.mutate({ from_user_id: fromId, to_user_ids: people.map((p) => p.id), mode, reason, dry_run: false }, { onSuccess: (r) => { toast(t('assign.result', { done: r.done.length, skipped: r.skipped.length })); onClose(); } })}>
       <PeoplePicker id="copy-people" value={people} onChange={setPeople} />
       <label className="block text-sm font-semibold">{t('assign.copy_mode')}
-        <select className="input mt-1 font-normal" data-testid="copy-mode" value={mode} onChange={(e) => setMode(e.target.value as 'add' | 'replace')}><option value="add">{t('assign.mode_add')}</option><option value="replace">{t('assign.mode_replace')}</option></select></label>
+        <Select className="input mt-1 font-normal" data-testid="copy-mode" value={mode} onChange={(e) => setMode(e.target.value as 'add' | 'replace')}><option value="add">{t('assign.mode_add')}</option><option value="replace">{t('assign.mode_replace')}</option></Select></label>
     </FormDialog>
   );
 }
