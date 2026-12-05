@@ -1,7 +1,8 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSiteMasterRows, useSiteMasterSections } from '@/api/siteMaster';
+import { useTeamCalendar } from '@/api/x';
 import { CalendarGrid } from './CalendarGrid';
 import { ErrorState, LoadingSkeleton } from './States';
 
@@ -20,18 +21,32 @@ export function SitesCalendar({ query }: { query: Record<string, string | undefi
     const want = Number(sp.get('calf') ?? '');
     return dateCols.some((c) => c.ord === want) ? want : (dateCols[0]?.ord ?? null);
   }, [sp, dateCols]);
+  // N-087: optional team overlay, the open planned tasks of the caller's own regions, coloured by the person they are pinned to
+  const [team, setTeam] = useState(false);
+  const tq = useTeamCalendar(team);
   const q = useSiteMasterRows(master ? 'master' : undefined, { ...Object.fromEntries(Object.entries(query).filter(([, v]) => v)), limit: 100 });
   const items = useMemo(() => (q.data?.rows ?? []).map((r) => {
     const v = field === null ? null : r.values[String(field)];
     return { id: r.site_id, label: r.site_code, date: (v ?? '').slice(0, 10), late: false };
   }), [q.data, field]);
 
+  const teamItems = useMemo(() => {
+    const people = [...new Set((tq.data ?? []).map((x) => x.holder?.id ?? ''))];
+    return (tq.data ?? []).map((x) => ({
+      id: x.site_id, date: x.date, late: x.late, tone: people.indexOf(x.holder?.id ?? ''),
+      label: `${x.site_code} ${x.name_en} (${x.holder?.display_name ?? t('teamCal.unclaimed')})`,
+    }));
+  }, [tq.data, t]);
+
   if (sections.isError || q.isError) return <ErrorState onRetry={() => { void sections.refetch(); void q.refetch(); }} testid="calendar-error" />;
   if (sections.isLoading || q.isLoading) return <LoadingSkeleton testid="calendar-loading" />;
   if (!dateCols.length) return <div className="card p-3 text-sm text-mute" data-testid="sites-calendar-empty">{t('calview.no_columns')}</div>;
   return (
     <div className="card p-3">
-      <CalendarGrid testid="sites-calendar" items={items} onOpen={(id) => navigate(`/sites/${id}`)} screen="sites" />
+      <label className="mb-2 flex items-center gap-2 text-sm"><input type="checkbox" data-testid="sites-calendar-team" checked={team} onChange={(e) => setTeam(e.target.checked)} />{t('teamCal.toggle')}</label>
+      {team && tq.isError && <p role="alert" className="mb-2 text-sm" data-testid="sites-calendar-team-error">{t('errors.generic')}</p>}
+      {team && <p className="mb-2 text-xs text-mute">{t('teamCal.hint')}</p>}
+      <CalendarGrid testid="sites-calendar" items={team ? teamItems : items} onOpen={(id) => navigate(`/sites/${id}`)} screen="sites" />
     </div>
   );
 }
