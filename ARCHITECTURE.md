@@ -115,6 +115,7 @@ Every pull request runs: API typecheck, lint, build and tests on PostgreSQL 16; 
 
 ## 8. Numbers and how to recount them
 
+| Fact | Value on 2026-12-03 | Recount |
 | Fact | Value on 2026-12-04 | Recount |
 |---|---|---|
 | Prisma migrations | 462 folders, highest `2772` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
