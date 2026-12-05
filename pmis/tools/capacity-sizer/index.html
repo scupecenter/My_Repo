@@ -131,7 +131,7 @@ var DEFAULTS={
  rpo:15,rto:4,standby:1,staging:1,stgCpu:25,stgDisk:10,offsite:1,retD:14,retW:8,retM:12,auditYears:10,sysDays:365,secDays:730,headroom:40,util:70,
  taskKB:2,auditKB:1.5,aPA:1.5,regKB:2,sysEvt:200,sysKB:0.5,secEvt:20,secKB:0.5,idx:1.6,rpsVcpu:40,qpr:8,qpsVcpu:400,hot:30,walAmp:3,comp:0.3,restoreMBs:150,workDays:250,upPct:10,upSec:10,fbk:1.1,workHours:8,peakF:5
 };
-var PRESETS={pilot:{S:150,U:40,C:20},full:{},growth:{S:2000,U:400,C:200}};
+var PRESETS={small:{S:150,U:40,C:20},full:{},growth:{S:2000,U:400,C:200}};
 var SANE={S:[10,10000],g:[0,100],H:[1,10],D:[0.5,10],U:[5,5000],C:[1,1000],r:[1,60],burst:[1,5],headroom:[20,100],util:[40,85]};
 
 function computeSizing(inputs){
@@ -337,7 +337,7 @@ var TX={
  assump:['<b>افتراضات:</b> هذه تقديرات تخطيطية مبنية على معاملات قابلة للتعديل، وليست ضماناً. يجب تأكيدها باختبار حمل (100 مستخدم متزامن و1000 موقع، الصفحات أقل من ثانيتين) قبل الشراء.','<b>Assumptions:</b> these are planning estimates built on editable coefficients, not a guarantee. Confirm them with a load test (100 concurrent users, 1000 sites, pages under 2 s) before purchasing hardware.'],
  presets:['إعدادات جاهزة','Presets'],inputs:['المدخلات','Inputs'],adv:['المعاملات المتقدمة (اضغط للفتح)','Advanced coefficients (click to expand)'],advNote:['قيم افتراضية معقولة؛ عدّلها فقط عند توفر قياسات فعلية.','Sensible defaults; change only when you have measurements.'],
  results:['النتائج','Results'],copy:['نسخ الملخص','Copy summary'],csv:['تنزيل CSV','Download CSV'],print:['طباعة / PDF','Print / PDF'],copied:['تم النسخ','Copied'],
- pilot:['تجريبي طرابلس','Pilot Tripoli'],full:['الإطلاق الكامل','Full rollout'],growth:['النمو','Growth'],
+ small:['صغير','Small'],full:['الكامل','Full'],growth:['النمو','Growth'],
  kRps:['ذروة الطلبات','Peak RPS'],kRpsS:['طلب/ثانية (مع الذروة اللحظية)','req/s (incl. burst)'],kProd:['الإنتاج (المجموع)','Production total'],kStore:['التخزين عند الأفق','Storage at horizon'],kBackup:['التخزين الاحتياطي','Backup storage'],kRestore:['زمن الاستعادة مقابل RTO','Restore time vs RTO'],
  hComp:['الموارد لكل مكوّن','Resources per component'],hGrow:['نمو التخزين سنوياً','Storage growth per year'],hWarn:['تحذيرات وملاحظات','Warnings & notes'],
  cName:['المكوّن','Component'],cNote:['ملاحظات','Notes'],ram:['RAM (GB)','RAM (GB)'],disk:['القرص (GB)','Disk (GB)'],
@@ -437,7 +437,7 @@ function buildStatic(){
  $('h-comp').textContent=tx('hComp');$('h-grow').textContent=tx('hGrow');$('h-warn').textContent=tx('hWarn');$('foot').textContent=tx('foot');
  $('langBtn').textContent=lang==='ar'?'English':'العربية';
  $('themeBtn').textContent=lang==='ar'?'☾ / ☀ المظهر':'☾ / ☀ Theme';
- $('presets').innerHTML=[['pilot','Pilot Tripoli: 150 / 40 / 20'],['full','Full rollout: 1000 / 250 / 100'],['growth','Growth: 2000 / 400 / 200']].map(function(p){
+ $('presets').innerHTML=[['small','Small: 150 / 40 / 20'],['full','Full: 1000 / 250 / 100'],['growth','Growth: 2000 / 400 / 200']].map(function(p){
   return '<button class="btn" type="button" data-preset="'+p[0]+'">'+esc(tx(p[0]))+'<small dir="ltr">'+esc(p[1].split(': ')[1])+' ('+(lang==='ar'?'مواقع / مستخدمون / متزامنون':'sites / users / concurrent')+')</small></button>';
  }).join('');
  buildInputs();
