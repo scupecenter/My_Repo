@@ -18309,6 +18309,14 @@ export interface components {
              * @enum {string}
              */
             level?: "full" | "subtle";
+            /** @description 0.15.2040: the count-up of totals on the first load (default true). */
+            count_up?: boolean;
+            /** @description 0.15.2040: skeleton blocks while data arrives (default true; off: the plain loading line). */
+            skeleton?: boolean;
+            /** @description 0.15.2040: the chart entrance and slide animation (default true). */
+            charts?: boolean;
+            /** @description 0.15.2040: the length of the count-up in ms at level full, 100 to 2000 (default 600; subtle uses half). */
+            count_up_ms?: number;
         };
         /** @description 0.15.851 (N-101): one pass of a posted warehouse document through the gate of its site. */
         GateLogEntry: {
@@ -23389,9 +23397,8 @@ export interface components {
             records: components["schemas"]["UiRecords"];
             charts: components["schemas"]["UiCharts"];
             my_day: components["schemas"]["UiMyDay"];
-            field_first: components["schemas"]["UiFieldFirst"];
             loading: components["schemas"]["UiLoading"];
-
+            field_first: components["schemas"]["UiFieldFirst"];
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];
@@ -23416,9 +23423,8 @@ export interface components {
             records?: components["schemas"]["UiRecords"];
             charts?: components["schemas"]["UiCharts"];
             my_day?: components["schemas"]["UiMyDay"];
-            field_first?: components["schemas"]["UiFieldFirst"];
             loading?: components["schemas"]["UiLoading"];
-
+            field_first?: components["schemas"]["UiFieldFirst"];
         };
         UiFeaturesSetting: {
             sections: components["schemas"]["UiFeatures"];
