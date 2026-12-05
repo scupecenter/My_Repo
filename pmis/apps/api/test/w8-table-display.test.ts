@@ -105,6 +105,20 @@ describe('W8: Settings > Display (table display defaults)', () => {
     expect(back.status).toBe(200);
   });
 
+  it('align takes start, center and end (contract 0.15.4990) and refuses anything else', async () => {
+    const cur = await admin.api.call('get', '/settings/table-display');
+    const base = { size: 'md', density: 'comfortable', wrap: false, zebra: true, groupbar: true };
+    const bad = await put(admin, { defaults: { ...base, align: 'right' }, reason: 'Bad value' }, etag(cur));
+    expect(bad.status).toBe(422);
+    expect(codes(bad)).toEqual(['/defaults/align:invalid']);
+    const end = await put(admin, { defaults: { ...base, align: 'end' }, reason: 'Align text to the end' }, etag(cur));
+    expect(end.status).toBe(200);
+    expect(end.body.defaults.align).toBe('end');
+    const back = await put(admin, { defaults: { ...base, align: 'start' }, reason: 'Back to the default' }, etag(end));
+    expect(back.status).toBe(200);
+    expect(back.body.defaults.align).toBe('start');
+  });
+
   it('N-059: select_all_max is optional in a PUT, reads 2000 by default, and must be a whole number from 100 to 5000', async () => {
     const cur = await admin.api.call('get', '/settings/table-display');
     expect(cur.body.defaults.select_all_max).toBe(2000);
