@@ -79,9 +79,11 @@ describe('Templates page', () => {
     const { unmount } = renderApp(<Routed />, { route: '/templates' });
     const row = await screen.findByTestId(`batch-list-row-${list.items[0]!.id}`);
     expect(row).toHaveAttribute('data-status', 'validated');
-    await userEvent.selectOptions(screen.getByTestId('batches-filter-status'), 'approved');
+    await userEvent.click(screen.getByTestId('batches-filter-status'));
+    await userEvent.click(await screen.findByTestId(`batches-filter-status-opt-approved`));
     expect(await screen.findByTestId('batches-empty')).toBeInTheDocument();
-    await userEvent.selectOptions(screen.getByTestId('batches-filter-status'), 'validated');
+    await userEvent.click(screen.getByTestId('batches-filter-status'));
+    await userEvent.click(await screen.findByTestId(`batches-filter-status-opt-validated`));
     await waitFor(() => expect(screen.getByTestId(`batch-list-row-${list.items[0]!.id}`)).toBeInTheDocument());
     await userEvent.click(screen.getByTestId(`batch-link-${list.items[0]!.id}`));
     await screen.findByTestId('page-register-batch');

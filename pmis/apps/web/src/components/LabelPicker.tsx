@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { LABEL_COLOURS, useLabelLinks, useLabelOps, useLabels, type Label, type LabelColour, type LabelKind } from '@/api/labels';
 import { useToast } from './Toast';
+import { Combobox } from '@/components/Combobox';
 
 export const LABEL_TONE: Record<LabelColour, string> = {
   red: 'bg-lateBg text-lateInk', orange: 'bg-waitBg text-waitInk', amber: 'bg-waitBg text-waitInk', green: 'bg-doneBg text-doneInk', teal: 'bg-openBg text-openInk',
@@ -60,9 +61,9 @@ export function LabelPicker({ kind, refId, context }: { kind: LabelKind; refId: 
           <div className="flex items-center gap-1 border-t border-line pt-2">
             <input className="input min-w-0 flex-1 py-1 text-xs" maxLength={40} value={name} placeholder={t('labels.new_name')} aria-label={t('labels.new_name')} data-testid="label-new-name"
               onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />
-            <select className="input w-auto py-1 text-xs" value={colour} aria-label={t('labels.colour')} data-testid="label-new-colour" onChange={(e) => setColour(e.target.value as LabelColour)}>
-              {LABEL_COLOURS.map((c) => <option key={c} value={c}>{t(`labels.c_${c}`)}</option>)}
-            </select>
+            <Combobox testid="label-new-colour" label={t('labels.colour')} placeholder={t('labels.colour')} emptyText={t('picker.none')} value={colour}
+
+                options={LABEL_COLOURS.map((c) => ({ id: c, label: `${t(`labels.c_${c}`)}` }))} onChange={(id) => setColour(id as LabelColour)} />
             <button type="button" className="btn btn-accent px-2 py-1 text-xs" data-testid="label-new-add" disabled={!name.trim() || ops.create.isPending} onClick={add}>{t('labels.add')}</button>
           </div>
         </div>

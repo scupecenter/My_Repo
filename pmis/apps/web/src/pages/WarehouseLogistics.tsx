@@ -105,10 +105,9 @@ export function SupplierReturns() {
     <div data-testid="wh-rma">
       <p className="mb-2 text-sm text-mute">{t('wh.rma_note')}</p>
       <div className="mb-3 flex flex-wrap items-center gap-3">
-        <select className="input w-auto" aria-label={t('wh.status')} data-testid="wh-rma-filter" value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="">{t('wh.rma_all')}</option>
-          {['sent', 'replaced', 'credited', 'rejected', 'closed'].map((s) => <option key={s} value={s}>{t(`wh.rma_${s}`)}</option>)}
-        </select>
+        <Combobox testid="wh-rma-filter" label={t('wh.status')} placeholder={t('wh.rma_all')} emptyText={t('picker.none')} value={status}
+
+            options={[{ id: '', label: t('wh.rma_all') }, ...['sent', 'replaced', 'credited', 'rejected', 'closed'].map((s) => ({ id: s, label: `${t(`wh.rma_${s}`)}` }))]} onChange={(id) => setStatus(id)} />
         {can && <button className="btn btn-primary ms-auto" data-testid="wh-rma-new" onClick={() => { setF({ item_id: '', qty: '', supplier: '', party: '', movement: '' }); setErr(null); setAdd(true); }}>{t('wh.rma_new')}</button>}
       </div>
       <div className="card overflow-x-auto">

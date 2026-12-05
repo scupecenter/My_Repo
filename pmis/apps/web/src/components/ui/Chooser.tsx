@@ -67,6 +67,7 @@ export function Chooser(p: ChooserProps) {
   const needle = q.trim().toLowerCase();
   const typedEnough = !remote || needle.length >= minQuery;
   const rows = useMemo(() => {
+    void rv; // recents invalidation counter: bumping rv recomputes readRecents()
     if (!typedEnough) return [] as (ChooserOption & { section?: string })[];
     let list = remote || !needle ? options : options.filter((o) => `${o.label} ${o.search ?? ''} ${o.hint ?? ''}`.toLowerCase().includes(needle));
     const rec = !needle ? readRecents(p.recentsKey).map((id) => list.find((o) => o.id === id)).filter((o): o is ChooserOption => !!o) : [];

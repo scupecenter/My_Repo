@@ -54,10 +54,12 @@ for (const locale of ['en', 'ar'] as const) {
       await expect(page.getByTestId('ann-detail-title')).toHaveText(title);
       await expect(page.getByTestId('ann-stat-disagree')).toContainText('1');
       await expect(page.getByTestId('ann-resp-note-1204')).toHaveText('Clashes with the night shift');
-      await page.getByTestId('ann-filter').selectOption('disagree');
+      await page.getByTestId('ann-filter').click();
+      await page.getByTestId('ann-filter-opt-disagree').click();
       await expect(page.locator('[data-testid^="ann-resp-1"]').filter({ has: page.getByTestId('ann-resp-decision-1204') })).toHaveCount(1);
       await expect(page.getByTestId('ann-resp-1102')).toHaveCount(0);
-      await page.getByTestId('ann-filter').selectOption('pending');
+      await page.getByTestId('ann-filter').click();
+      await page.getByTestId('ann-filter-opt-pending').click();
       await expect(page.getByTestId('ann-resp-1102')).toBeVisible(); // has not answered the new one
       const download = page.waitForEvent('download');
       await page.getByTestId('ann-export').click();
