@@ -2,6 +2,7 @@ import { useState, type DragEvent, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { RegisterDefinition, RegisterField, RegisterRecord } from '@/api/types';
 import { BAND_TONE, riskBandOf } from '@/lib/riskBands';
+import { DataTable } from '@/components/DataTable';
 
 /**
  * N-077: the editable risk matrix of a register that has a probability and an impact (the Risks register). One view of the same records as the list:
@@ -90,32 +91,26 @@ export function RegisterRiskMatrix({ def, records, onOpen, onMove, onRefused, pa
         <span className="ms-auto text-xs text-mute" data-testid="risk-matrix-note">{onMove ? t('riskmx.drag_note') : t('riskmx.read_only')}</span>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[40rem] table-fixed border-separate border-spacing-1 text-sm" data-testid="risk-matrix-grid">
-          <thead>
-            <tr>
-              <th className="w-24 p-1 text-start text-xs text-mute">{t('dash.f13.probability')} / {t('dash.f13.impact')}</th>
-              {STEPS.map((i) => <th key={i} className="p-1 text-center text-xs text-mute">{i}</th>)}
-            </tr>
-          </thead>
-          <tbody>
-            {[...STEPS].reverse().map((p) => (
-              <tr key={p}>
-                <th className="p-1 text-start text-xs text-mute">{p}</th>
-                {STEPS.map((i) => {
-                  const band = riskBandOf(p, i) ?? 'low';
-                  const list = inCell(p, i);
-                  return (
-                    <td key={i} data-testid={`risk-cell-${p}-${i}`} data-band={band} data-count={list.length} title={`${p} x ${i} = ${p * i}`}
-                      className={`h-20 rounded-sm align-top p-1 ${BAND_TONE[band]} ${hint(p, i)}`}
-                      {...(onMove ? { onDragOver: (e: DragEvent) => e.preventDefault(), onDrop: onDrop(p, i) } : {})}>
-                      <div className="space-y-0.5">{list.map(chip)}</div>
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <DataTable
+          className="w-full min-w-[40rem] table-fixed border-separate border-spacing-1 text-sm"
+          testid="risk-matrix-grid"
+          thClass="p-1 text-center text-xs text-mute"
+          tdClass=""
+          rows={[...STEPS].reverse()}
+          rowKey={(p) => String(p)}
+          cols={[
+            { id: 'p', head: <>{t('dash.f13.probability')} / {t('dash.f13.impact')}</>, th: 'w-24 text-start', td: 'p-1 text-start text-xs text-mute', rowHeader: true, cell: (p) => p },
+            ...STEPS.map((i) => ({
+              id: `i${i}`, head: i,
+              td: (p: number) => `h-20 rounded-sm align-top p-1 ${BAND_TONE[riskBandOf(p, i) ?? 'low']} ${hint(p, i)}`,
+              tdAttrs: (p: number) => ({
+                'data-testid': `risk-cell-${p}-${i}`, 'data-band': riskBandOf(p, i) ?? 'low', 'data-count': String(inCell(p, i).length), title: `${p} x ${i} = ${p * i}`,
+                ...(onMove ? { onDragOver: (e: DragEvent) => e.preventDefault(), onDrop: onDrop(p, i) } : {}),
+              }) as never,
+              cell: (p: number) => <div className="space-y-0.5">{inCell(p, i).map(chip)}</div>,
+            })),
+          ]}
+        />
       </div>
       {unrated.length > 0 && (
         <div className="card p-2" data-testid="risk-matrix-unrated">

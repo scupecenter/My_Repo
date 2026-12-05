@@ -8,6 +8,7 @@ import { useToast } from './Toast';
 import { pin, rowPad } from './TableKit';
 import { useTableDisplayDefaults } from '@/api/display';
 import { DateInput } from '@/components/DateInput';
+import { DataTable } from '@/components/DataTable';
 
 /** Status colour, icon and label of a grid cell: the icon carries the meaning too, so the colour is never the only cue. */
 const LOOK: Record<GridStatus, { tone: string; Icon: typeof Circle }> = {
@@ -97,36 +98,37 @@ export function DocumentsGrid() {
       {g.isError && <p role="alert" className="text-lateInk" data-testid="docs-grid-error">{g.error instanceof ApiError && g.error.status === 403 ? t('docsGrid.forbidden') : t('docsGrid.error')}</p>}
       {g.isLoading ? <p className="text-mute">{t('docsGrid.loading')}</p> : (
         <div className="card overflow-auto" style={{ maxHeight: '70vh' }}>
-          <table className="w-full border-collapse text-sm" data-testid="docs-grid-table">
-            <thead className="sticky top-0 bg-card">
-              <tr className="text-start text-mute">
-                <th scope="col" className={`sticky start-0 bg-card px-2 ${pad} text-start`} style={frozen.style}>{t('docsGrid.site')}</th>
-                {visible.map((c) => <th key={c.doc_code} scope="col" className={`whitespace-nowrap px-2 ${pad} text-start`} title={c.group_label}>{name(c)}</th>)}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.site_id} data-ctx className="border-t border-line" data-testid={`docs-grid-row-${r.site_code}`}>
-                  <th scope="row" className={`sticky start-0 bg-card px-2 ${pad} text-start font-mono`} style={frozen.style}>{r.site_code}{r.site_name ? <span className="ms-2 font-sans text-mute">{r.site_name}</span> : null}</th>
-                  {visible.map((c) => {
-                    const cell = r.cells[c.doc_code];
-                    if (!cell) return <td key={c.doc_code} className={`px-1 ${pad}`} />;
-                    const { tone, Icon } = LOOK[cell.status];
-                    return (
-                      <td key={c.doc_code} className={`px-1 ${pad}`}>
-                        <button type="button" data-testid={`docs-grid-cell-${r.site_code}-${c.doc_code}`} data-status={cell.status}
-                          onClick={() => { setOpen({ row: r, col: c }); setReason(''); }}
-                          className={`chip ${tone} inline-flex items-center gap-1`} title={cell.reason ?? label(cell.status)}>
-                          <Icon size={12} aria-hidden="true" />{label(cell.status)}{cell.files > 0 ? ` (${cell.files})` : ''}
-                        </button>
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-              {g.isSuccess && rows.length === 0 && <tr><td className="p-4 text-mute" colSpan={visible.length + 1} data-testid="docs-grid-empty">{t('docsGrid.empty')}</td></tr>}
-            </tbody>
-          </table>
+          <DataTable
+            className="w-full border-collapse text-sm"
+            testid="docs-grid-table"
+            headClass="sticky top-0 bg-card"
+            headRowClass="text-start text-mute"
+            thClass={`px-2 ${pad} text-start`}
+            tdClass=""
+            rows={rows}
+            rowKey={(r) => String(r.site_id)}
+            rowClass="border-t border-line"
+            rowTestId={(r) => `docs-grid-row-${r.site_code}`}
+            rowAttrs={() => ({ 'data-ctx': 'true' })}
+            emptyRow={g.isSuccess && rows.length === 0 ? <tr><td className="p-4 text-mute" colSpan={visible.length + 1} data-testid="docs-grid-empty">{t('docsGrid.empty')}</td></tr> : null}
+            cols={[
+              { id: 'site', head: t('docsGrid.site'), th: 'sticky start-0 bg-card', thStyle: frozen.style, rowHeader: true, td: `sticky start-0 bg-card px-2 ${pad} text-start font-mono`, tdStyle: () => frozen.style,
+                cell: (r) => <>{r.site_code}{r.site_name ? <span className="ms-2 font-sans text-mute">{r.site_name}</span> : null}</> },
+              ...visible.map((c) => ({ id: c.doc_code, head: name(c), th: 'whitespace-nowrap', thAttrs: { title: c.group_label }, td: `px-1 ${pad}`,
+                cell: (r: (typeof rows)[number]) => {
+                  const cell = r.cells[c.doc_code];
+                  if (!cell) return null;
+                  const { tone, Icon } = LOOK[cell.status];
+                  return (
+                    <button type="button" data-testid={`docs-grid-cell-${r.site_code}-${c.doc_code}`} data-status={cell.status}
+                      onClick={() => { setOpen({ row: r, col: c }); setReason(''); }}
+                      className={`chip ${tone} inline-flex items-center gap-1`} title={cell.reason ?? label(cell.status)}>
+                      <Icon size={12} aria-hidden="true" />{label(cell.status)}{cell.files > 0 ? ` (${cell.files})` : ''}
+                    </button>
+                  );
+                } })),
+            ]}
+          />
         </div>
       )}
       {g.hasNextPage && (
