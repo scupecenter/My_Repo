@@ -4100,6 +4100,12 @@
     "size_large": "Large",
     "size_xlarge": "Extra large",
     "number_size_hint": "Makes the headline figures of the cards bigger. Labels and text stay the same.",
+    "tv": "TV mode",
+    "tv_zoom": "Text size on the wall screen",
+    "tv_rotate": "Rotate through the tabs",
+    "tv_seconds": "Time on each tab",
+    "tv_n_seconds": "{{n}} seconds",
+    "tv_hint": "Applies when you open the Dashboard in TV mode. Rotation is off until you turn it on. Esc leaves TV mode.",
     "saved_here": "These settings are saved in this browser and change only your own view.",
     "reset": "Reset view"
   },
