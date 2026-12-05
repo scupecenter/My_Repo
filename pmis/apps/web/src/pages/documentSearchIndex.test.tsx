@@ -9,7 +9,7 @@ import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './settings/Settings';
 
 /** Item 12 (contract 0.15.104) and the OCR settings union (0.15.5068): Settings > Documents > Search index for a System Admin. */
-const settings = { enabled: false, langs: 'eng+ara', max_pages: 20, max_mb: 25, batch: 20, dpi: 200, version: 0, updated_at: null, updated_by: null };
+const settings = { enabled: false, langs: 'eng+ara', max_pages: 20, max_mb: 25, batch: 20, dpi: 200, version: 0, updated_at: null as string | null, updated_by: null as string | null };
 const counts = { indexed: 12, empty: 1, unsupported: 3, too_large: 0, failed: 2, pending: 4, last_extracted_at: '2026-11-27T01:00:00Z', ocr: 1, ocr_none: 0, ocr_pending: 2, ocr_settings: settings };
 const open = (locale: 'en' | 'ar' = 'en') =>
   renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/documents/search', locale });
