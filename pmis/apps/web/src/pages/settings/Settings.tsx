@@ -156,6 +156,8 @@ export const LEGACY_SETTINGS_PATHS: Readonly<Record<string, string>> = {
   ddl: 'registers/lists',
   calendar: 'sla/calendar',
   weights: 'sla/weights',
+  // A-03: the old dashboard link /settings/weight-sets names the weight sets, not the `weights` key; keep it working.
+  'weight-sets': 'sla/weights',
   'scope-flags': 'sla/scope-flags',
   dashboard: 'screens/dashboard',
   display: 'screens/tables',
