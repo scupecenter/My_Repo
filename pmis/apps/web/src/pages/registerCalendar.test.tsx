@@ -1,5 +1,5 @@
-import { pickChooser } from '@/test/chooser';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { pickChooser } from '@/test/chooser';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';

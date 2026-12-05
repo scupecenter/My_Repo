@@ -149,10 +149,10 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
           <div className="sm:col-span-2" data-testid="col-link-box">
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="col-link-on" checked={linkOn} disabled={type !== 'text'} onChange={(e) => { setLinkOn(e.target.checked); if (!e.target.checked) setLinkTo(''); }} />{t('regcols.link_on')}</label>
             {linkOn && (
-              <select className="input mt-1" data-testid="col-link-to" aria-label={t('regcols.link_target')} value={linkTo} onChange={(e) => setLinkTo(e.target.value)}>
+              <Select className="input mt-1" data-testid="col-link-to" aria-label={t('regcols.link_target')} value={linkTo} onChange={(e) => setLinkTo(e.target.value)}>
                 <option value="">{t('regcols.link_target')}</option>
                 {(regDefs.data ?? []).filter((d) => d.register_key !== registerKey).map((d) => <option key={d.register_key} value={d.register_key}>{(i18n.language === 'ar' && d.name_ar) || d.name_en}</option>)}
-              </select>
+              </Select>
             )}
             <p className="mt-1 text-xs text-mute">{t('regcols.link_note')}</p>
           </div>

@@ -50,14 +50,6 @@ export function MotionSettings() {
       <Switch label={t("motion.swipe_label")} description={t("motion.swipe_note")} checked={swipe} data-testid="motion-swipe" onChange={(e) => { setSwipe(e.target.checked); setSw(e.target.checked); }} />
       <Switch label={t("motion.celebrate_label")} description={t("motion.celebrate_note")} checked={celebrate} data-testid="motion-celebrate" onChange={(e) => { setCelebrate(e.target.checked); setCel(e.target.checked); }} />
       <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-1" checked={swipe} data-testid="motion-swipe" onChange={(e) => { setSwipe(e.target.checked); setSw(e.target.checked); }} />
-        <span><b>{t("motion.swipe_label")}</b><span className="block text-mute">{t("motion.swipe_note")}</span></span>
-      </label>
-      <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-1" checked={celebrate} data-testid="motion-celebrate" onChange={(e) => { setCelebrate(e.target.checked); setCel(e.target.checked); }} />
-        <span><b>{t("motion.celebrate_label")}</b><span className="block text-mute">{t("motion.celebrate_note")}</span></span>
-      </label>
-      <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" className="mt-1" checked={board} data-testid="motion-onair-board" onChange={(e) => { setOnAirBoard(e.target.checked); setBoard(e.target.checked); }} />
         <span><b>{t("motion.onair_board_label")}</b><span className="block text-mute">{t("motion.onair_board_note")}</span></span>
       </label>

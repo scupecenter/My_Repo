@@ -522,10 +522,10 @@ function GateLog() {
         <FormDialog open onClose={() => setOpen(false)} testid="wh-gate-dialog" title={t('wh.gate_add')} busy={add.isPending} disabled={!mv} error={add.isError ? errText(add.error, t) : null}
           onSubmit={() => add.mutate({ movement_id: mv, direction: dir, ...(vehicle.trim() ? { vehicle: vehicle.trim() } : {}), ...(driver.trim() ? { driver: driver.trim() } : {}) }, { onSuccess: () => { setOpen(false); setMv(''); setVehicle(''); setDriver(''); } })}>
           <label className="block text-sm font-semibold">{t('wh.gate_movement')}
-            <select className="input mt-1 w-full font-normal" data-testid="wh-gate-movement" value={mv} onChange={(e) => setMv(e.target.value)}>
+            <Select className="input mt-1 w-full font-normal" data-testid="wh-gate-movement" value={mv} onChange={(e) => setMv(e.target.value)}>
               <option value="">{t('wh.gate_pick')}</option>
               {siteDocs.map((m) => <option key={m.id} value={m.id}>{m.doc_no ?? m.id.slice(0, 8)} · {m.site_code ?? ''} · {(m.record_type ?? m.kind).toUpperCase()}</option>)}
-            </select>
+            </Select>
           </label>
           <div className="flex gap-1" role="radiogroup" aria-label={t('wh.gate_direction')}>
             {(['in', 'out'] as const).map((x) => <button key={x} type="button" role="radio" aria-checked={dir === x} data-testid={`wh-gate-dir-${x}`} onClick={() => setDir(x)} className={`btn px-2 py-1 text-xs ${dir === x ? 'btn-accent' : ''}`}>{t(`wh.gate_${x}`)}</button>)}
@@ -548,9 +548,9 @@ function Demand() {
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-sm text-mute">{t('wh.demand_note')}</p>
         <label className="ms-auto flex items-center gap-2 text-sm">{t('wh.demand_days')}
-          <select className="input w-auto py-1" data-testid="wh-demand-days" value={days} onChange={(e) => setDays(Number(e.target.value))}>
+          <Select className="input w-auto py-1" data-testid="wh-demand-days" value={days} onChange={(e) => setDays(Number(e.target.value))}>
             {[30, 60, 90, 180, 365].map((d) => <option key={d} value={d}>{d}</option>)}
-          </select>
+          </Select>
         </label>
       </div>
       {q.isLoading ? <LoadingSkeleton rows={3} /> : q.isError ? <p role="alert" className="card p-4 text-lateInk">{errText(q.error, t)}</p> : (

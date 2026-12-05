@@ -38,10 +38,6 @@ export function DataHubSettings() {
           <Switch label={<>{t(`dhs.widget_${k}`)}</>} disabled={!can} data-testid={`dh-widget-${k}`} checked={v.widgets[k]} onChange={(e) => setF({ ...v, widgets: { ...v.widgets, [k]: e.target.checked } })} />
         ))}
         <Switch label={t('dhs.badge')} disabled={!can} data-testid="dh-badge" checked={v.badge} onChange={(e) => setF({ ...v, badge: e.target.checked })} />
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" disabled={!can} data-testid="dh-badge" checked={v.badge} onChange={(e) => setF({ ...v, badge: e.target.checked })} />
-          {t('dhs.badge')}
-        </label>
         <label className="block text-sm font-semibold">{t('dhs.change_days')}
           <input type="number" min={7} max={365} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="dh-change-days" value={v.change_days ?? 45} onChange={(e) => setF({ ...v, change_days: Number(e.target.value) })} />
           <span className="mt-1 block text-xs font-normal text-mute">{t('dhs.change_days_note')}</span>
