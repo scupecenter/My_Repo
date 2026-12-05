@@ -5,6 +5,8 @@ import { useDeleteExportSchedule, useExportSchedules, useExportUnattended, useSa
 import { errText } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { Select } from '@/components/Select';
+import { Switch } from '@/components/ui';
 
 const EMPTY: ExportScheduleInput = { name: '', cadence: 'weekly', weekday: 1, day_of_month: 1, spec: {}, enabled: true, mail: false, unattended: false };
 
@@ -80,10 +82,10 @@ export function ExportSchedulesScreen() {
         <div className="space-y-2 rounded border border-line p-3 text-sm" data-testid="es-form">
           <label className="flex items-center gap-2">{t('exportSchedules.name')}<input className="input" maxLength={80} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} data-testid="es-name" /></label>
           <label className="flex items-center gap-2">{t('exportSchedules.when')}
-            <select className="input" value={f.cadence} onChange={(e) => setF({ ...f, cadence: e.target.value as ExportScheduleInput['cadence'] })} data-testid="es-cadence">
+            <Select className="input" value={f.cadence} onChange={(e) => setF({ ...f, cadence: e.target.value as ExportScheduleInput['cadence'] })} data-testid="es-cadence">
               <option value="daily">{t('exportSchedules.cad_daily')}</option><option value="weekly">{t('exportSchedules.cad_weekly')}</option><option value="monthly">{t('exportSchedules.cad_monthly')}</option>
-            </select>
-            {f.cadence === 'weekly' && <select className="input" value={f.weekday} onChange={(e) => setF({ ...f, weekday: Number(e.target.value) })} data-testid="es-weekday">{[0, 1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{wd(n)}</option>)}</select>}
+            </Select>
+            {f.cadence === 'weekly' && <Select className="input" value={f.weekday} onChange={(e) => setF({ ...f, weekday: Number(e.target.value) })} data-testid="es-weekday">{[0, 1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{wd(n)}</option>)}</Select>}
             {f.cadence === 'monthly' && <input className="input w-20" type="number" min={1} max={28} value={f.day_of_month} onChange={(e) => setF({ ...f, day_of_month: Number(e.target.value) })} data-testid="es-dom" />}
           </label>
           <label className="flex items-center gap-2" title={t('exportSchedules.pack_hint')}>
@@ -106,9 +108,9 @@ export function ExportSchedulesScreen() {
               ))}
             </div>
           </fieldset>}
-          <label className="flex items-center gap-2"><input type="checkbox" checked={f.enabled !== false} onChange={(e) => setF({ ...f, enabled: e.target.checked })} data-testid="es-enabled" />{t('exportSchedules.enabled')}</label>
-          <label className="flex items-center gap-2"><input type="checkbox" checked={f.mail === true} onChange={(e) => setF({ ...f, mail: e.target.checked })} data-testid="es-mail" />{t('exportSchedules.mail')}</label>
-          <label className="flex items-center gap-2"><input type="checkbox" checked={f.unattended === true} onChange={(e) => setF({ ...f, unattended: e.target.checked })} data-testid="es-unattended" />{t('exportSchedules.unattended')}</label>
+          <Switch label={t('exportSchedules.enabled')} checked={f.enabled !== false} onChange={(e) => setF({ ...f, enabled: e.target.checked })} data-testid="es-enabled" />
+          <Switch label={t('exportSchedules.mail')} checked={f.mail === true} onChange={(e) => setF({ ...f, mail: e.target.checked })} data-testid="es-mail" />
+          <Switch label={t('exportSchedules.unattended')} checked={f.unattended === true} onChange={(e) => setF({ ...f, unattended: e.target.checked })} data-testid="es-unattended" />
           {f.unattended && !sw.data?.enabled && <p className="text-warn" data-testid="es-unattended-off">{t('exportSchedules.unattended_off')}</p>}
           {save.error && <p className="text-bad" data-testid="es-save-error">{errText(save.error, t)}</p>}
           <div className="flex gap-2">

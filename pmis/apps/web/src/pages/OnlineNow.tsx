@@ -8,6 +8,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { PersonTag } from '@/components/PersonTag';
 import { useToast } from '@/components/Toast';
 import { isAdmin } from '@/lib/perm';
+import { Select } from '@/components/Select';
 
 type Target = { session: ActiveSession } | { user: ActiveSession['user'] };
 
@@ -27,7 +28,7 @@ export function OnlineNow({ embedded = false }: { embedded?: boolean }) {
       <div>{!embedded && <h2 className="text-lg font-bold">{t('nav.admin.online')}</h2>}<p className="text-mute">{t('online.subtitle', { seconds: LIVE_POLL_MS / 1000 })}</p></div>
       <div className="flex flex-wrap gap-2">
         <input className="input max-w-64" data-testid="online-search" aria-label={t('users.search')} placeholder={t('users.search')} value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
-        <select className="input w-auto" data-testid="online-status" aria-label={t('users.status')} value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}><option value="">{t('users.all_statuses')}</option><option value="online">{t('online.online')}</option><option value="idle">{t('online.idle')}</option></select>
+        <Select className="input w-auto" data-testid="online-status" aria-label={t('users.status')} value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}><option value="">{t('users.all_statuses')}</option><option value="online">{t('online.online')}</option><option value="idle">{t('online.idle')}</option></Select>
       </div>
       <div className="card overflow-x-auto"><table className="w-full text-sm">
         <thead className="border-b border-line bg-card2 text-mute"><tr>{['user', 'status', 'last', 'screen', 'since', 'client'].map((k) => <th key={k} className="p-2 text-start">{t(`online.col_${k}`)}</th>)}{admin && <th className="p-2 text-start">IP</th>}<th className="p-2" /></tr></thead>

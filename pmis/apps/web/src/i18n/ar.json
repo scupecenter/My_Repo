@@ -3959,7 +3959,6 @@
     "t_your_assignment_letter_is_issued_open_it_and_see_the_copy": "صدر خطاب تكليفك: افتحه واطّلع على النسخة",
     "t_the_assignment_letter_of_the_field_trip_is_issued": "صدر خطاب تكليف الزيارة الميدانية",
     "p_field_trip_needs_attention": "طلب زيارة ميدانية يحتاج إلى انتباه: {{x}}",
-
     "p_site_moved_region": "انتقل موقع إلى منطقتك: {{x}}",
     "p_absence_recorded": "سُجّل غياب: {{x}}",
     "p_module_no_grants": "وحدة بلا صلاحيات: {{x}}",
@@ -6586,7 +6585,6 @@
     "review_decision_match": "مطابقة",
     "review_decision_review": "يحتاج مراجعة",
     "review_decision_none": "لا مطابقة",
-
     "source_learned": "مُتعلَّم",
     "status_mapped": "مربوط",
     "status_ambiguous": "ملتبس",
@@ -10062,7 +10060,6 @@
     "critical_late": "بعد تاريخ الانتهاء المخطط الأصلي بـ {{days}} يوم.",
     "critical_ontime": "قبل تاريخ الانتهاء المخطط الأصلي أو في موعده، بفارق {{days}} يوم.",
     "critical_driver": "أكبر تأخير أضافته {{name}} ({{days}} يوم).",
-
     "whatif": "ماذا لو",
     "whatif_tip": "حرّك مرحلة بعدد من الأيام لترى أثر ذلك على تاريخ الانتهاء. صورة فقط: لا يُحفظ شيء ولا يتغير أي تاريخ.",
     "whatif_stage": "المرحلة",
@@ -10072,7 +10069,6 @@
     "whatif_conflicts": "ستصبح {{count}} مرحلة قبل المرحلة التي تنتظرها.",
     "whatif_note": "غير محفوظ.",
     "whatif_ghost": "موضع هذه المرحلة المتوقع",
-
     "view": "العرض",
     "view_timeline": "الجدول الزمني",
     "view_network": "الشبكة",
@@ -10776,7 +10772,11 @@
     "panel_width_narrow": "ضيق",
     "panel_width_medium": "متوسط",
     "panel_width_wide": "عريض",
-    "panel_tabs": "إظهار التبويبات (الكل، غير المقروء، الأولوية) في اللوحة"
+    "panel_tabs": "إظهار التبويبات (الكل، غير المقروء، الأولوية) في اللوحة",
+    "recent": "الأحدث",
+    "create_new": "إنشاء \"{{name}}\"",
+    "fewer": "عرض أقل",
+    "saved": "تم الحفظ"
   },
   "scan": {
     "button": "مسح",

@@ -4,6 +4,7 @@ import { ApiError } from '@/api/client';
 import { InlineCell } from '@/components/InlineCell';
 import { type ItemColumn, useItemColumns, useSaveItemColumn } from '@/api/warehouseColumns';
 import { useAsk } from './studio/studioCtx';
+import { Select } from '@/components/Select';
 
 const TYPES = ['text', 'number', 'date', 'bool'] as const;
 const EMPTY = { code: '', label_en: '', label_ar: '', data_type: 'text' as (typeof TYPES)[number] };
@@ -71,9 +72,9 @@ export function ItemColumns() {
           <input className="input w-36" dir="ltr" placeholder={t('itemcols.code')} aria-label={t('itemcols.code')} data-testid="item-col-f-code" value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} />
           <input className="input w-44" placeholder={t('itemcols.name_en')} aria-label={t('itemcols.name_en')} data-testid="item-col-f-en" value={f.label_en} onChange={(e) => setF({ ...f, label_en: e.target.value })} />
           <input className="input w-44" dir="rtl" placeholder={t('itemcols.name_ar')} aria-label={t('itemcols.name_ar')} data-testid="item-col-f-ar" value={f.label_ar} onChange={(e) => setF({ ...f, label_ar: e.target.value })} />
-          <select className="input w-auto" aria-label={t('itemcols.type')} data-testid="item-col-f-type" value={f.data_type} onChange={(e) => setF({ ...f, data_type: e.target.value as typeof f.data_type })}>
+          <Select className="input w-auto" aria-label={t('itemcols.type')} data-testid="item-col-f-type" value={f.data_type} onChange={(e) => setF({ ...f, data_type: e.target.value as typeof f.data_type })}>
             {TYPES.map((x) => <option key={x} value={x}>{t(`itemcols.type_${x}`)}</option>)}
-          </select>
+          </Select>
           <button className="btn btn-primary" disabled={!ok} data-testid="item-col-add-go"
             onClick={() => run(undefined, { code: f.code, label_en: f.label_en.trim(), label_ar: f.label_ar.trim() || null, data_type: f.data_type }, t('itemcols.add'))}>{t('itemcols.add')}</button>
         </fieldset>
