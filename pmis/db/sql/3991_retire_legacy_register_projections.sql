@@ -12,7 +12,8 @@
 --      p4a_feed_rf and p4a_feed_acquisition lose their typed-table INSERT (their site side effects stay, the acquisition sign-off read moves to
 --      register_records); p4a_feed_readiness and p4a_feed_as_built are pure projections and are dropped with their dispatch arms; trigger zz_p4a_feed
 --      is recreated without readiness_handover and as_built.
---   3. Reader repoint inside SQL: the readiness branch of view site_master_values reads register_records.
+--   3. Reader repoint inside SQL: every typed-table branch of the readers (view site_master_values and its readiness branch, v_purchase_requests, and the
+--      procurement, gecol, hlc and permit readers of 3d) now reads register_records.
 --   4. Lists in step: site_merge_tables() loses the ten retired tables (issues stays until part 2); data_reset_plan() and data_reset_core() lose the
 --      eleven names (patched in place, anchor-checked, the 1629 pattern).
 --   3f. The F5 same-site snag rule moves to the register layer: reg_validate_catalog_base refuses a Quality record whose data names
