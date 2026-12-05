@@ -18,7 +18,7 @@ let adminId: string;
 let hasChainTables = false;
 beforeAll(async () => {
   app = await startApp(); db = await superDb(); admin = await plainAdmin(app, db);
-  adminId = admin.id;
+  adminId = admin.user.id;
   const r = await db.query(`SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema = 'public' AND table_name IN ('register_chain_rules', 'register_chain_log')`);
   hasChainTables = r.rows[0].n === 2;
 });
