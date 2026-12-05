@@ -23082,6 +23082,10 @@ export interface components {
             presence_seconds?: number;
             data_hub_seconds?: number;
         };
+        /** @description 0.15.994 (migration 0994). The screens an admin hid from the menu for everyone: `hidden` is a list of menu keys (at most 200; `dashboard` is refused). Visibility only: it never grants or removes access. */
+        UiMenu: {
+            hidden?: string[];
+        };
         /** @description 0.15.849 (B-025). Records behaviour (Settings > Screens > Interface): `recent_max` how many recent records the browser keeps. */
         UiRecords: {
             recent_max?: number;
@@ -23378,6 +23382,7 @@ export interface components {
             polling: components["schemas"]["UiPolling"];
             records: components["schemas"]["UiRecords"];
             charts: components["schemas"]["UiCharts"];
+            menu?: components["schemas"]["UiMenu"];
             my_day: components["schemas"]["UiMyDay"];
             field_first: components["schemas"]["UiFieldFirst"];
         };
@@ -23403,6 +23408,7 @@ export interface components {
             polling?: components["schemas"]["UiPolling"];
             records?: components["schemas"]["UiRecords"];
             charts?: components["schemas"]["UiCharts"];
+            menu?: components["schemas"]["UiMenu"];
             my_day?: components["schemas"]["UiMyDay"];
             field_first?: components["schemas"]["UiFieldFirst"];
         };
