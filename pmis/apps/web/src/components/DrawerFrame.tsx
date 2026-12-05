@@ -138,7 +138,7 @@ export function DrawerFrame({
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[60] bg-scrim/50" />
+        <Dialog.Overlay className="mo-overlay fixed inset-0 z-[60] bg-scrim/50" />
         <Dialog.Content
           data-testid={testid}
           data-full={size.full}
@@ -153,7 +153,7 @@ export function DrawerFrame({
             e.preventDefault();
             if (opener.current?.isConnected) opener.current.focus();
           }}
-          className="fixed inset-y-0 end-0 z-[60] max-w-full border-s border-line bg-card shadow-lg"
+          className="mo-drawer fixed inset-y-0 end-0 z-[60] max-w-full border-s border-line bg-card shadow-lg"
           style={{ width: size.full ? "100vw" : size.w }}
         >
           {!size.full && (

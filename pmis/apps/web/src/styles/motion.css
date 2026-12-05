@@ -5,11 +5,33 @@
  * Reduced motion: the OS setting or the user's choice (Settings, Screens, Motion: html[data-motion="reduced"]) turns every transition and animation off.
  */
 :root {
-  --motion-fast: 120ms;
-  --motion-base: 200ms;
-  --motion-slow: 360ms;
+  /* MO-1: role-based durations. A role names what moves, not how long it takes: micro (hover, press, tooltip, tab), panel (dialog, popover, menu, toast, drawer), page (route and list-to-record).
+     --motion-speed scales all three: the speed factor (normal 1, fast 0.7) times the level factor (reduced 0.6, standard 1, expressive 1.25), both set from the person's appearance (MO-6). */
+  --motion-speed: calc(var(--speed-factor, 1) * var(--level-factor, 1));
+  --motion-micro: calc(100ms * var(--motion-speed));
+  --motion-panel: calc(220ms * var(--motion-speed));
+  --motion-page: calc(320ms * var(--motion-speed));
+  --motion-fast: var(--motion-micro);
+  --motion-base: var(--motion-panel);
+  --motion-slow: calc(360ms * var(--motion-speed));
+  /* MO-6: ambient loops and staggers. Decorative loops follow the speed choice only (not the level factor, which would make a calmer level run them faster); the reduced-motion rule still stops them. */
+  --motion-loop-drift-a: calc(26s * var(--speed-factor, 1));
+  --motion-loop-drift-b: calc(32s * var(--speed-factor, 1));
+  --motion-loop-flow: calc(9s * var(--speed-factor, 1));
+  --motion-loop-pulse: calc(5.5s * var(--speed-factor, 1));
+  --motion-loop-pulse-alt: calc(6s * var(--speed-factor, 1));
+  --motion-loop-late: calc(2s * var(--speed-factor, 1));
+  --motion-loop-travel: calc(1.8s * var(--speed-factor, 1));
+  --motion-loop-shimmer: calc(1.4s * var(--speed-factor, 1));
+  --motion-celebrate: calc(2600ms * var(--motion-speed));
+  --motion-stagger-1: calc(80ms * var(--motion-speed));
+  --motion-stagger-2: calc(160ms * var(--motion-speed));
+  /* Curves: standard (settle), exit (leaves quickly), spring (a light overshoot, entering only), in-out (both ends). */
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
   --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --ease-spring: cubic-bezier(0.34, 1.32, 0.64, 1);
 }
 @keyframes motion-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes motion-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
@@ -22,7 +44,7 @@
 .motion-rise { animation: motion-rise var(--motion-base) var(--ease-out) both; }
 .motion-pop { animation: motion-pop var(--motion-base) var(--ease-out) both; }
 .motion-slide-in { animation: motion-slide-in var(--motion-base) var(--ease-out) both; }
-.motion-shimmer { animation: motion-shimmer 1.4s var(--ease-in-out) infinite; }
+.motion-shimmer { animation: motion-shimmer var(--motion-loop-shimmer) var(--ease-in-out) infinite; }
 .motion-lift { transition: transform var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out); }
 .motion-lift:hover { transform: translateY(-2px); }
 .motion-fill { transition: width var(--motion-slow) var(--ease-out); }
@@ -32,9 +54,50 @@
 [data-state='open'].motion-overlay { animation: motion-fade var(--motion-base) var(--ease-out) both; }
 [data-state='open'].motion-panel { animation: motion-pop var(--motion-base) var(--ease-out) both; }
 
+/* MO-1 named enter and exit patterns. Each is one pair of keyframes used by the shared component of that kind (Radix data-state open / closed, so the exit plays before the node leaves).
+   Offsets are logical (--dir-sign) so RTL mirrors; the exit is shorter than the enter and never springs. */
+@keyframes mo-dialog-in { from { opacity: 0; transform: translateY(8px) scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes mo-dialog-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(4px) scale(0.98); } }
+@keyframes mo-popover-in { from { opacity: 0; transform: translateY(-4px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes mo-popover-out { from { opacity: 1; } to { opacity: 0; transform: scale(0.98); } }
+@keyframes mo-toast-in { from { opacity: 0; transform: translateX(calc(var(--dir-sign, 1) * 24px)); } to { opacity: 1; transform: none; } }
+@keyframes mo-tooltip-in { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
+/* MO-3: a drawer slides from the end edge (logical: from the right in LTR, from the left in RTL) with no fade of its content, so a long form never flickers. */
+@keyframes mo-drawer-in { from { transform: translateX(calc(var(--dir-sign, 1) * 100%)); } to { transform: none; } }
+@keyframes mo-drawer-out { from { transform: none; } to { transform: translateX(calc(var(--dir-sign, 1) * 100%)); } }
+@keyframes mo-tab-in { from { opacity: 0; } to { opacity: 1; } }
+.mo-dialog[data-state='open'] { animation: mo-dialog-in var(--motion-panel) var(--ease-spring) both; }
+.mo-dialog[data-state='closed'] { animation: mo-dialog-out calc(var(--motion-panel) * 0.7) var(--ease-exit) both; }
+.mo-overlay[data-state='open'] { animation: motion-fade var(--motion-panel) var(--ease-standard) both; }
+.mo-overlay[data-state='closed'] { animation: motion-fade calc(var(--motion-panel) * 0.7) var(--ease-exit) reverse both; }
+.mo-popover[data-state='open'], .mo-menu[data-state='open'] { animation: mo-popover-in var(--motion-panel) var(--ease-standard) both; transform-origin: var(--radix-popover-content-transform-origin, top); }
+.mo-popover[data-state='closed'], .mo-menu[data-state='closed'] { animation: mo-popover-out var(--motion-micro) var(--ease-exit) both; }
+.mo-toast { animation: mo-toast-in var(--motion-panel) var(--ease-spring) both; }
+.mo-tooltip[data-state='delayed-open'], .mo-tooltip[data-state='instant-open'] { animation: mo-tooltip-in var(--motion-micro) var(--ease-standard) both; }
+.mo-drawer[data-state='open'] { animation: mo-drawer-in var(--motion-panel) var(--ease-standard) both; }
+.mo-drawer[data-state='closed'] { animation: mo-drawer-out calc(var(--motion-panel) * 0.8) var(--ease-exit) both; }
+.mo-tab-panel { animation: mo-tab-in var(--motion-micro) var(--ease-standard) both; }
+
+/* MO-6 motion levels and speed (appearance dimensions motion_level and motion_speed; standard and normal carry no attribute, so nothing changes without a choice).
+   off sets data-motion=reduced from lib/appearance.ts, so the one kill-switch above applies. reduced keeps short fades and drops every move and scale.
+   expressive is a little slower with a stronger spring. fast scales every role duration. */
+html[data-ui-motion-speed=fast] { --speed-factor: 0.7; }
+html[data-ui-motion-level=reduced] { --level-factor: 0.6; }
+html[data-ui-motion-level=expressive] { --level-factor: 1.25; --ease-spring: cubic-bezier(0.3, 1.7, 0.5, 1); }
+html[data-ui-motion-level=reduced] .mo-dialog[data-state='open'],
+html[data-ui-motion-level=reduced] .mo-popover[data-state='open'],
+html[data-ui-motion-level=reduced] .mo-menu[data-state='open'],
+html[data-ui-motion-level=reduced] .mo-toast,
+html[data-ui-motion-level=reduced] .mo-drawer[data-state='open'] { animation-name: motion-fade; }
+html[data-ui-motion-level=reduced] .mo-dialog[data-state='closed'],
+html[data-ui-motion-level=reduced] .mo-popover[data-state='closed'],
+html[data-ui-motion-level=reduced] .mo-menu[data-state='closed'],
+html[data-ui-motion-level=reduced] .mo-drawer[data-state='closed'] { animation-name: motion-fade; animation-direction: reverse; }
+html[data-ui-motion-level=reduced] .motion-lift:hover { transform: none; }
+
 /* On-Air celebration (item 20): falling pieces. Reduced motion below sets every animation to nothing, so the pieces stay out of sight and only the message shows. */
 @keyframes celebrate-fall { from { transform: translateY(-10vh) rotate(0); opacity: 1; } to { transform: translateY(105vh) rotate(540deg); opacity: 0.9; } }
-.celebrate-piece { position: absolute; top: 0; width: 8px; height: 14px; border-radius: 2px; animation: celebrate-fall 2.6s var(--ease-in-out) both; }
+.celebrate-piece { position: absolute; top: 0; width: 8px; height: 14px; border-radius: 2px; animation: celebrate-fall var(--motion-celebrate) var(--ease-in-out) both; }
 @media (prefers-reduced-motion: reduce) { .celebrate-piece { display: none; } }
 html[data-motion='reduced'] .celebrate-piece { display: none; }
 
