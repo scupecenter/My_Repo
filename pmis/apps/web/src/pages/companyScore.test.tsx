@@ -38,6 +38,14 @@ describe('company score', () => {
     fireEvent.click(screen.getByTestId('cscore-dialog-submit'));
     await waitFor(() => expect(screen.queryByTestId('cscore-dialog')).toBeNull());
   });
+
+  it('the cap of the manual adjustment offers 5, 10, 20 and no limit', async () => {
+    await signIn('pm');
+    renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/registers/contractors' });
+    const sel = await screen.findByTestId('cscore-adjust_bound');
+    expect(Array.from(sel.querySelectorAll('option')).map((o) => o.getAttribute('value'))).toEqual(['5', '10', '20', '100']);
+    expect(sel.querySelectorAll('option')[3]).toHaveTextContent(/no limit/i);
+  });
 });
 
 /** K8 (migration 1180) and K7 (migration 1181): custom factors from a closed list of measures; frozen months with a trend. */
