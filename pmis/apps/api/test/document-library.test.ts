@@ -43,7 +43,7 @@ async function made(api: Api, body: Record<string, unknown>, apply: 'new_only' |
 const get = async (id: string) => (await admin.call('get', `/document-library/${id}`));
 
 describe('the seed library', () => {
-  it('publishes stages 1 to 3 as listed in CLAUDE.md, with the defaults', async () => {
+  it('publishes stages 1 to 3 as listed in owner-answers-2026-11-04.md, with the defaults', async () => {
     const r = await admin.call('get', '/document-library?limit=200');
     expect(r.status).toBe(200);
     const by = new Map<string, Record<string, unknown>>((r.body.items as { code: string }[]).map((i) => [i.code, i]));
@@ -205,6 +205,7 @@ describe('who may write the library', () => {
     expect((await plain.api.call('post', `/document-library/${target.id}/publish`, { reason: 'test', effective_from: '2026-11-02', apply_to: 'new_only' }, ifm(g))).status).toBe(403);
     expect((await plain.api.call('post', `/document-library/${target.id}/blank-form`, undefined, ifm(g)).attach('file', PDF, 'f.pdf')).status).toBe(403);
     expect((await plain.api.call('get', '/document-library')).status).toBe(403);
+    expect((await plain.api.call('get', `/document-library/${target.id}/blank-form`)).status).toBe(403);
     expect((await plain.api.call('get', `/document-library/${target.id}/versions`)).status).toBe(403);
     expect((await q('SELECT name_en FROM document_types WHERE id = $1', [target.id]))[0]!.name_en).not.toBe('Hacked');
 
