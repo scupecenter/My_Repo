@@ -2420,7 +2420,9 @@ export const settingsHandlers = [
             const ok = Array.isArray(o[k]) && (o[k] as unknown[]).length <= 20 && (o[k] as Record<string, unknown>[]).every((c) => c && typeof c === 'object' && ['register_key', 'from_field', 'to_field'].every((f) => typeof c[f] === 'string' && /^[a-z0-9_]{1,60}$/.test(c[f] as string)) && Number.isInteger(c.days) && (c.days as number) >= 1 && (c.days as number) <= 365);
             if (!ok) errs.push({ path: `${path}/${k}`, code: 'invalid' });
           } else errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        }
       } else if (name === 'row_quick') {
+        for (const k of Object.keys(o)) {
           if (!['hover_actions', 'add_key'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
           else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
         }
