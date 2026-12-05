@@ -60,13 +60,27 @@ CREATE TABLE plan_markups (
 CREATE INDEX plan_markups_sheet_idx ON plan_markups (sheet_id) WHERE archived_at IS NULL;
 COMMENT ON TABLE plan_markups IS 'PM-1: a simple drawing on a plan sheet (no record link). Written only by pm_markup_add and pm_markup_remove.';
 
-SELECT _rls_apply('plan_sheets', 'app_region_check(region_id)', 'app_region_check(region_id)');
-SELECT _rls_apply('plan_pins',
-  'EXISTS (SELECT 1 FROM plan_sheets p WHERE p.id = sheet_id)',
-  'EXISTS (SELECT 1 FROM plan_sheets p WHERE p.id = sheet_id AND app_region_check(p.region_id))');
-SELECT _rls_apply('plan_markups',
-  'EXISTS (SELECT 1 FROM plan_sheets p WHERE p.id = sheet_id)',
-  'EXISTS (SELECT 1 FROM plan_sheets p WHERE p.id = sheet_id AND app_region_check(p.region_id))');
+-- Region rules per table: RLS enabled and forced, one policy per command (the 0003 pattern; its helper _rls_apply is dropped at the end of 0003, so the policies are written out here).
+DO $$
+DECLARE
+  t text; rd text; wr text;
+  child_read CONSTANT text := 'EXISTS (SELECT 1 FROM plan_sheets p WHERE p.id = sheet_id)';
+  child_write CONSTANT text := 'EXISTS (SELECT 1 FROM plan_sheets p WHERE p.id = sheet_id AND app_region_check(p.region_id))';
+BEGIN
+  FOREACH t IN ARRAY ARRAY['plan_sheets', 'plan_pins', 'plan_markups'] LOOP
+    IF t = 'plan_sheets' THEN rd := 'app_region_check(region_id)'; wr := rd; ELSE rd := child_read; wr := child_write; END IF;
+    EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
+    EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
+    EXECUTE format('DROP POLICY IF EXISTS rls_select ON %I', t);
+    EXECUTE format('DROP POLICY IF EXISTS rls_insert ON %I', t);
+    EXECUTE format('DROP POLICY IF EXISTS rls_update ON %I', t);
+    EXECUTE format('DROP POLICY IF EXISTS rls_delete ON %I', t);
+    EXECUTE format('CREATE POLICY rls_select ON %I FOR SELECT USING (%s)', t, rd);
+    EXECUTE format('CREATE POLICY rls_insert ON %I FOR INSERT WITH CHECK (%s)', t, wr);
+    EXECUTE format('CREATE POLICY rls_update ON %I FOR UPDATE USING (%s) WITH CHECK (%s)', t, wr, wr);
+    EXECUTE format('CREATE POLICY rls_delete ON %I FOR DELETE USING (%s)', t, wr);
+  END LOOP;
+END $$;
 
 -- The switch: reads and writes refuse while the plan_markup section of ui.features is disabled (seeded off).
 CREATE OR REPLACE FUNCTION pm_enabled() RETURNS boolean
