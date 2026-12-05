@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useRegisterDefs } from '@/api/registers';
-import { useAutomationRules, useAutomationLog, useLinkTriggers, useSaveAutomationRule, useDeleteAutomationRule, usePreviewAutomationRule, type AutomationRule, type AutomationRuleInput } from '@/api/settings';
+import { useAutomationRules, useAutomationBuilder, useSaveAutomationBuilder, useAutomationLog, useLinkTriggers, useSaveAutomationRule, useDeleteAutomationRule, usePreviewAutomationRule, type AutomationRule, type AutomationRuleInput, type AutomationBuilderInput } from '@/api/settings';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { errText } from '@/components/FormDialog';
@@ -17,6 +17,10 @@ export function AutomationRules() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const q = useAutomationRules();
+  const builder = useAutomationBuilder();
+  const saveBuilder = useSaveAutomationBuilder();
+  const [cfg, setCfg] = useState<AutomationBuilderInput | null>(null);
+  const [cfgReason, setCfgReason] = useState('');
   const defs = useRegisterDefs();
   const triggers = useLinkTriggers();
   const save = useSaveAutomationRule();
@@ -39,9 +43,22 @@ export function AutomationRules() {
   const fieldOptions = <><option value="">{tr('choose')}</option><option value="state">{tr('state')}</option>{fields.map((f) => <option key={f.code} value={f.code}>{f.code}</option>)}</>;
   const valid = !!draft.register_key && /^[a-z][a-z0-9_]{1,40}$/.test(draft.code) && draft.name.trim().length > 0 && draft.when.every((c) => !!c.field) && draft.actions.length > 0;
   const busy = save.isPending || remove.isPending;
-  if (!q.data) return <QueryFallback queries={[q]} testid="automation-loading" />;
+  if (!q.data || !builder.data) return <QueryFallback queries={[q, builder]} testid="automation-loading" />;
+  const bcfg = cfg ?? { ...builder.data, reason: '' };
+  const num = (k: 'max_rules_per_register' | 'max_clauses' | 'log_keep_days', max: number) => <label>{tr(k === 'max_rules_per_register' ? 'maxRules' : k === 'max_clauses' ? 'maxClauses' : 'keepDays')}<input data-testid={`ab-${k}`} type="number" min={1} max={max} className="input w-full" value={bcfg[k]} onChange={(e) => setCfg({ ...bcfg, [k]: Number(e.target.value) })} /></label>;
+  const cfgOk = cfgReason.trim().length >= 3 && bcfg.max_rules_per_register >= 1 && bcfg.max_rules_per_register <= 200 && bcfg.max_clauses >= 1 && bcfg.max_clauses <= 10 && bcfg.log_keep_days >= 1 && bcfg.log_keep_days <= 3650;
+  const switchPanel = <form className="space-y-2 rounded border border-line p-4" data-testid="ab-panel" onSubmit={(e) => { e.preventDefault(); if (cfgOk) saveBuilder.mutate({ ...bcfg, reason: cfgReason }, { onError: fail, onSuccess: () => { setCfg(null); setCfgReason(''); toast(tr('builderSaved'), 'ok'); } }); }}>
+    <h3 className="font-semibold">{tr('builderTitle')}</h3>
+    <p className="text-sm text-mute">{builder.data.enabled ? tr('builderOn') : tr('builderOff')}</p>
+    <label className="flex items-center gap-2"><input data-testid="ab-enabled" type="checkbox" checked={bcfg.enabled} onChange={(e) => setCfg({ ...bcfg, enabled: e.target.checked })} />{tr('builderSwitch')}</label>
+    <div className="grid gap-3 sm:grid-cols-3">{num('max_rules_per_register', 200)}{num('max_clauses', 10)}{num('log_keep_days', 3650)}</div>
+    <label className="block">{tr('reason')}<input data-testid="ab-reason" className="input w-full" minLength={3} maxLength={1000} value={cfgReason} onChange={(e) => setCfgReason(e.target.value)} /></label>
+    <button data-testid="ab-save" className="btn btn-accent" type="submit" disabled={!cfgOk || saveBuilder.isPending}>{tr('builderSave')}</button>
+  </form>;
+  if (!builder.data.enabled) return <section className="space-y-4" data-testid="automation-rules"><header><h2 className="text-lg font-semibold">{tr('title')}</h2><p className="text-sm text-mute">{tr('intro')}</p></header>{switchPanel}</section>;
   return <section className="space-y-4" data-testid="automation-rules">
-    <header><h2 className="text-lg font-semibold">{tr('title')}</h2><p className="text-sm text-mute">{tr('intro')}</p></header>
+    <header><h2 className="text-lg font-semibold">{tr('title')}</h2><p className="text-sm text-mute">{tr('intro')}</p><p className="text-xs text-mute">{tr('hourly')}</p></header>
+    {switchPanel}
     <div className="grid gap-4 xl:grid-cols-[minmax(15rem,1fr)_minmax(0,2fr)]">
       <aside className="space-y-2">
         <button className="btn" type="button" onClick={reset}>{tr('new')}</button>
@@ -74,7 +91,7 @@ export function AutomationRules() {
               {!['filled', 'empty', 'changed'].includes(c.op) && <input className="input min-w-0 flex-1" aria-label={tr('value')} value={text(c.value)} onChange={(e) => clause(i, { value: scalar(e.target.value) })} />}
               <button className="btn" type="button" onClick={() => patch({ when: draft.when.filter((_, n) => n !== i) })}>{tr('remove')}</button>
             </div>)}
-            <button className="btn" type="button" disabled={draft.when.length >= 10 || !draft.register_key} onClick={() => patch({ when: [...draft.when, { field: '', op: 'eq', value: '' }] })}>{tr('addClause')}</button><p className="text-xs text-mute">{tr('valuesHelp')}</p>
+            <button className="btn" type="button" disabled={draft.when.length >= builder.data.max_clauses || !draft.register_key} onClick={() => patch({ when: [...draft.when, { field: '', op: 'eq', value: '' }] })}>{tr('addClause')}</button><p className="text-xs text-mute">{tr('valuesHelp')}</p>
           </fieldset>
           <fieldset className="space-y-3"><legend className="font-semibold">{tr('then')}</legend>
             {draft.actions.map((a, i) => { const params = a.params as Record<string, unknown>; const param = (k: string, v: unknown) => action(i, { ...a, params: { ...params, [k]: v } }); return <div key={i} className="space-y-2 rounded border border-line p-3">

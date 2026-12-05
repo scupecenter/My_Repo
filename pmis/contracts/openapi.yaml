@@ -9,6 +9,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.1778 (2026-12-02): T3, the automation rule builder is off by default, with caps and a log keep time (migration 1778, mirror `db/sql/1778_automation_builder_gate.sql`). Additive. New `GET`, `PUT /settings/automation-builder` (System Admin; PUT with a reason and an audit row): `enabled` (default false), `max_rules_per_register` (50), `max_clauses` (10), `log_keep_days` (90), stored in the settings row `automation.builder`. While `enabled` is false, `POST`, `PUT /settings/automation-rules` and `POST /settings/automation-rules/preview` answer 409 `conflict`, and no rule runs; the rule list, log and delete stay readable. The run log older than `log_keep_days` is deleted when a System Admin opens the builder. No new table, role or permission key.
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
@@ -109,6 +110,7 @@ info:
     - 0.15.1180 (2026-11-28): custom company score factors (K8, migration 1180, mirror `db/sql/1180_company_score_custom.sql`). Additive, on top of K5 (0820). `GET/PUT /settings/company-score/custom-factors` (`getCompanyScoreCustomFactors`, `setCompanyScoreCustomFactors`): a factor reads one measure of a closed list the score engine already computes from existing records, with good and bad limits, a weight and optional company types; weights come out of the built-in factors in proportion. `GET /companies/{id}/score` and the ranking list the factors with `source` custom. Nothing typed, no formula, no permission change.
     - 0.15.1181 (2026-11-28): monthly frozen company score history and trend (K7, migration 1181, mirror `db/sql/1181_company_score_history.sql`). Additive, on top of K5. `POST /reports/company-score/freeze` (`freezeCompanyScore`, reason, audited), `GET /reports/company-score/history?period=YYYY-MM`, `GET /companies/{id}/score/history` (change and direction against the month before). Append only table; a month frozen for a company is never changed. No permission change.
     - 0.15.472 (2026-11-28): the consolidated site acceptance pack (field mode phase 4; no migration, no new path). Additive. `ZipExportRequest` gains the optional `pack` (`acceptance`): with `site_id` and no other filter, `POST /exports/zip` packs the approved current files of the PAC, FAC and HOTO document types of the site into one archive, one folder per document type, with `INDEX.txt` in English and Arabic and the usual `manifest.csv`. Same background job, region scope, virus-scan rule, audit and export lock (`disable_export`) as every zip; no public link. Errors: 422 `/pack` `pack_scope` (no site, or another filter), 422 `no_files` (nothing approved to pack).
+    - 0.15.204 (2026-11-27): the dashboard follow-up sections, pending approvals bottleneck (owner approval 2026-11-26, dashboard proposals item 7; migration 0305). Additive and read only. `GET /dashboard/ops` gains the section `approvals` (`DashboardOpsApprovals`): the tasks waiting for review or approval (states in_review and in_approval, the same population as the Approvals inbox), their ages in calendar days since the level opened, split review against approve, and the same ages grouped by the ball-in-court role so the bottleneck role shows. The section needs the approvals view (and the sites view, like the inbox) and answers available false without them. The dashboard settings catalogue gains the card `ops_approvals`. No grant, role or permission change.
     - 0.15.204 (2026-11-27): the dashboard follow-up sections, pending approvals bottleneck (dashboard proposals item 7; migration 0305). Additive and read only. `GET /dashboard/ops` gains the section `approvals` (`DashboardOpsApprovals`): the tasks waiting for review or approval (states in_review and in_approval, the same population as the Approvals inbox), their ages in calendar days since the level opened, split review against approve, and the same ages grouped by the ball-in-court role so the bottleneck role shows. The section needs the approvals view (and the sites view, like the inbox) and answers available false without them. The dashboard settings catalogue gains the card `ops_approvals`. No grant, role or permission change.
     - 0.15.838 (2026-11-29): personal alert rules (the most rules per person is a setting of the personal notification policy, `max_alert_rules`, default 25), a rule builder per person (N-091; migration 0838, mirror `db/sql/838_my_alert_rules.sql`). Additive, notifications only. New `GET` and `POST /me/alert-rules` and `PUT /me/alert-rules/{rule_id}` (If-Match is the rule version). A rule names an optional register, one to three states (entry, in_review, in_approval) and an idle time of 1 to 365 days; the daily job writes one in-app notification (kind `alert_rule`) per record per day for the records the person created or that are pinned to the person, so a rule never names a record the person has no part in. A rule is switched off, never deleted; by default at most 25 per person (422 `too_many`). It follows the personal notification switch of Settings > Alerts > Policy (403 when off). No permission change.
     - 0.15.783 (2026-11-28): the duplicate PR / PO number warning (B2; no migration): a record of Procurement (PR No., PO / WO No.) or GECOL (PR No.) whose number is also held by another current record of the same register that the caller may see carries a warning `duplicate_number` (with `count`) in its `warnings`; `GET /registers/{key}/duplicate-check?field=&value=&entity_id=` answers `{field, count, sites}` while the number is typed. Warn only: nothing is refused.
@@ -25490,6 +25492,39 @@ paths:
                   status: {type: string, enum: [dismissed]}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /settings/automation-builder:
+    get:
+      tags: [settings]
+      operationId: getAutomationBuilder
+      summary: The automation builder switch and caps (0.15.1778)
+      description: 0.15.1778 (T3, migration 1778). System Admin. Opening it also deletes run-log rows older than `log_keep_days`.
+      responses:
+        '200':
+          description: The switch and caps.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AutomationBuilder'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: putAutomationBuilder
+      summary: Switch the automation builder on or off and set the caps (0.15.1778)
+      description: 0.15.1778 (T3, migration 1778). System Admin, with a reason and an audit row.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AutomationBuilderInput'}
+      responses:
+        '200':
+          description: The stored switch and caps.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AutomationBuilder'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/automation-rules:
     get:
       tags: [settings]
@@ -39181,6 +39216,24 @@ components:
       required: [reason]
       additionalProperties: false
       properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    AutomationBuilder:
+      type: object
+      required: [enabled, max_rules_per_register, max_clauses, log_keep_days]
+      properties:
+        enabled: {type: boolean, description: Off by default.}
+        max_rules_per_register: {type: integer, minimum: 1, maximum: 200}
+        max_clauses: {type: integer, minimum: 1, maximum: 10}
+        log_keep_days: {type: integer, minimum: 1, maximum: 3650}
+    AutomationBuilderInput:
+      type: object
+      required: [enabled, max_rules_per_register, max_clauses, log_keep_days, reason]
+      additionalProperties: false
+      properties:
+        enabled: {type: boolean}
+        max_rules_per_register: {type: integer, minimum: 1, maximum: 200}
+        max_clauses: {type: integer, minimum: 1, maximum: 10}
+        log_keep_days: {type: integer, minimum: 1, maximum: 3650}
         reason: {type: string, minLength: 3, maxLength: 1000}
     AutomationRulesResponse:
       type: object
