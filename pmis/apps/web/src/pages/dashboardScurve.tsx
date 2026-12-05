@@ -129,6 +129,7 @@ export function OpsScurveCard({ snaps }: { snaps: { items?: ProjectStatusSnapsho
             {t("dash.scurve.open_project_status")}
           </Link>
         </span>
+        <Link to="/admin/settings/sla/weights" className="text-sm text-accent hover:underline">
       }
       className="print:break-inside-avoid"
     >
