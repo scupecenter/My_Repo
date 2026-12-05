@@ -107,6 +107,7 @@ import { FindReplaceDialog } from "@/components/FindReplaceDialog";
 import { BatchEditBar } from "@/components/BatchEditBar";
 import { useBatchEdit } from "@/lib/useBatchEdit";
 import { MoreMenu, PageHeader } from "@/components/PageHeader";
+import { PrintRecord, usePrintAction } from "@/components/PrintAction";
 import { displayAttrs, PastedChip, ROWNO_COL, RowNo, SearchBox, ShownFooter, TableCount, TableToolbar } from "@/components/TableStandard";
 import type { CountedPage } from "@/api/types";
 import {
@@ -200,6 +201,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const nav = useNavigate();
+  const printer = usePrintAction();
   const [sp, setSp] = useSearchParams();
   const key = def.register_key;
   const recordId = sp.get("record");
@@ -1028,6 +1030,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             <MoreMenu
               settings={key === 'gecol' ? 'register_gecol' : key === 'issues' ? 'register_issues' : key === 'contractors' ? 'register_contractors' : 'register'}
               items={[
+                printer.view(name, [f.q, f.state, f.record_type].filter(Boolean)),
                 ...(key === "as_built"
                   ? [
                       {
@@ -1660,7 +1663,9 @@ function RegisterRecordView({ def, id }: { def: RegisterDefinition; id: string }
       {q.data ? (
         <Dialog.Root open modal={false} onOpenChange={(o) => { if (!o) nav(`/registers/${def.register_key}`); }}>
           <div className="card p-4">
-            <RegisterRecordBody def={def} record={q.data} onCreated={(rid) => nav(`/registers/${def.register_key}/records/${encodeURIComponent(rid)}`)} />
+            <PrintRecord title={`${name} ${q.data.id}`}>
+              <RegisterRecordBody def={def} record={q.data} onCreated={(rid) => nav(`/registers/${def.register_key}/records/${encodeURIComponent(rid)}`)} />
+            </PrintRecord>
           </div>
         </Dialog.Root>
       ) : (

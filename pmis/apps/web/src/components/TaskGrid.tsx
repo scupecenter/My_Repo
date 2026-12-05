@@ -1,3 +1,4 @@
+import { usePrintAction } from './PrintAction';
 import * as Popover from '@radix-ui/react-popover';
 import { ChevronDown, ChevronRight, Download, FileText, Lock, Upload, UserX } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react';
@@ -106,6 +107,7 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
   views?: ComponentProps<typeof LayoutPanel>['views']; layoutTestid?: string; exporter?: ReactNode;
 }) {
   const { t, i18n } = useTranslation();
+  const printer = usePrintAction();
   const toast = useToast();
   const patch = useDatePatch(siteId);
   const [sp, setSp] = useSearchParams();
@@ -265,7 +267,7 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
         layout={<LayoutPanel testid={layoutTestid ?? 'task-grid-layout'} views={views} table={api2} />}
         columns={<ColumnMenu density={false} api={api2} label={label} />}
         exporter={exporter}
-        more={<MoreMenu items={[{ id: 'reset', label: t('table.reset'), testid: 'more-reset-cols', onSelect: api2.reset }]} />} />
+        more={<MoreMenu items={[printer.view(t('print.title_tasks')), { id: 'reset', label: t('table.reset'), testid: 'more-reset-cols', onSelect: api2.reset }]} />} />
       <div role="toolbar" aria-label={t('table.quick')} className="mb-2 flex flex-wrap items-center gap-2" data-testid="task-grid-tools">
         <QuickFilter testid="tf-late" on={quick.includes('late')} onClick={() => toggleQuick('late')}>{t('table.late')} {t('table.loaded_only')}</QuickFilter>
         <QuickFilter testid="tf-docs" on={quick.includes('docs')} onClick={() => toggleQuick('docs')}>{t('table.missing_docs')} {t('table.loaded_only')}</QuickFilter>
