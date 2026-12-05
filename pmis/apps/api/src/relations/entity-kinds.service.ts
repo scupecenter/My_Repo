@@ -32,6 +32,7 @@ export class EntityKindsService {
     private readonly access: AccessService,
   ) {}
 
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   async list(_auth: AuthContext): Promise<{ items: KindJson[] }> {
     const r = await this.db.tx.$queryRaw<{ j: KindJson[] }[]>`SELECT entity_kinds_json() AS j`;
     return { items: r[0]?.j ?? [] };
