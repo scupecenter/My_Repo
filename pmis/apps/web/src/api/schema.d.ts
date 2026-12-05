@@ -17295,10 +17295,10 @@ export interface components {
                 /** @description 0.15.584. One register or Master view, the body `view` of POST /exports/master (checked when the export starts). */
                 view?: Record<string, never>;
                 /**
-                 * @description 0.15.861. The executive weekly pack. Alone: not with parts, view or regions (422).
+                 * @description 0.15.861. The executive weekly pack; 0.15.1536: `expiry` is the Expiry list (xlsx only). Alone: not with parts, view or regions (422).
                  * @enum {string}
                  */
-                pack?: "weekly";
+                pack?: "weekly" | "expiry";
                 /**
                  * @description 0.15.861. File form of the weekly pack (default xlsx); needs pack.
                  * @enum {string}
@@ -17324,7 +17324,7 @@ export interface components {
                 regions?: number[];
                 view?: Record<string, never>;
                 /** @enum {string} */
-                pack?: "weekly";
+                pack?: "weekly" | "expiry";
                 /** @enum {string} */
                 format?: "xlsx" | "pdf";
             };
@@ -18464,10 +18464,10 @@ export interface components {
          */
         MasterExportRequest: {
             /**
-             * @description 0.15.861. The executive weekly pack as one file: dashboard KPIs, S-curve, open risks, delay attribution and the warehouse stock summary (received, issued, remaining). Sent alone (422 with parts, view or regions). Needs the dashboard export right.
+             * @description 0.15.1536: `expiry` is the Expiry list, one xlsx sheet of the overdue and due-soon records of the enabled sources of Settings > Alerts > Expiry, read with the caller own rights and regions (no dashboard right needed; xlsx only, 422 `xlsx_only` otherwise). 0.15.861. The executive weekly pack as one file: dashboard KPIs, S-curve, open risks, delay attribution and the warehouse stock summary (received, issued, remaining). Sent alone (422 with parts, view or regions). Needs the dashboard export right.
              * @enum {string}
              */
-            pack?: "weekly";
+            pack?: "weekly" | "expiry";
             /**
              * @description 0.15.861. With pack: the file form (default xlsx). pdf needs the PDF engine on the server.
              * @enum {string}

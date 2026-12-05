@@ -10177,6 +10177,9 @@
     "edit_link_hint": "Open the structure changes of this register (Settings, Registers, Columns)"
   },
   "exportSchedules": {
+    "expiry_pack": "Expiry list",
+    "expiry_hint": "One Excel file of the overdue and due-soon records of the sources switched on in Settings > Alerts > Expiry. It is read with the owner's own rights and regions.",
+    "expiry_xlsx": "Expiry list (Excel)",
     "pack": "Executive weekly pack",
     "pack_hint": "One file for the owner: dashboard KPIs, S-curve, open risks, delay attribution and the warehouse stock summary (received, issued, remaining). Figures follow your own rights. Needs the dashboard export right.",
     "pack_format": "File form",

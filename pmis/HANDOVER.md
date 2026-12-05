@@ -347,6 +347,9 @@ Planned for the end of the build, after the open work above is merged: multi-pro
 | 2026-11-30 | UX-3 design-quality system | QueryFallback on 10 screens, optimisticPatch + Undo on home pins, design/RTL guard tests | docs/plans/2026-11-30-ux3-design-quality.md |
 
 - 2026-12-01 (REN-1 items 3 and 4, migration 4730, no contract change): Settings > Alerts > Expiry gains a "Coming up and overdue" list. It reads each enabled source through `GET /registers/{key}/records` (existing view grants and region rules), has personal saved views (screen `expiry-list`, no module) and the standard table CSV of the view. Warehouse and other sources without a register list are named, not listed. Stacked on #624; migration 4730 re-applies the warehouse expiry source over the merged 1450 (an applied migration never changes).
+
+- 2026-12-01 (REN-1 item 3, migration 1536, contract 0.15.1536): scheduled export gains `pack: expiry` (the Expiry list, xlsx), read with the owner's own rights and regions. Settings > Data > Scheduled export has an "Expiry list" choice. No table, grant or setting. Stacked on #1585.
+- 2026-12-01 (REN-1, no migration): the dashboard alerts strip reads the radar entries `<register>#<field>` (1450) and skips an entry switched off; the date fields of one register add up in one chip.
 | 2026-12-01 | S-2 CSP enforce default (re-landed from #860) | Fresh server enforces the Content-Security-Policy; installer default CSP_MODE is enforce, an upgrade keeps the saved mode, report-only and off stay available. No migration | docs/ops/https-headers.md |
 - 2026-12-03 (PR #750, draft): N-014: minimum text size (no text below 12px; no migration, no contract change).
 | Field trips dots test uses dates from today | `apps/api/test/field-trips.test.ts` | The fixed trip dates made the test fail once they passed; no product change. |
