@@ -248,6 +248,24 @@ export const xHandlers = [
     }
     return new HttpResponse(null, { status: 204 });
   }),
+  http.put(`${B}/comments/:id`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const c = everyComment().find((x) => x.id === params.id);
+    if (!c) return problem(404, 'not_found', 'Not found');
+    if (c.author.id !== me().id) return problem(403, 'action_forbidden', 'Only the author edits a comment.');
+    if (Date.now() - new Date(c.created_at).getTime() > 15 * 60 * 1000) return problem(409, 'invalid_transition', 'A comment can be edited for 15 minutes after it was written.');
+    const { body } = (await request.json()) as { body?: string };
+    const next = (body ?? '').trim();
+    if (!next || next.length > 4000) return invalid('/body', 'invalid');
+    if (next !== c.body) {
+      const at = new Date().toISOString();
+      c.edit_history = [...(c.edit_history ?? []), { body: c.body, replaced_at: at }];
+      c.body = next;
+      c.edited_at = at;
+      save();
+    }
+    return HttpResponse.json(c);
+  }),
   http.put(`${B}/comments/:id/resolved`, ({ params }) => {
     const g = guard(); if (g) return g;
     const c = everyComment().find((x) => x.id === params.id);
