@@ -79,7 +79,7 @@ export class MeetingsService {
              m.status, m.version, m.minutes, m.minutes_at, mu.id::text AS mby, mu.display_name AS mbyn, trim(mu.employee_id) AS mbye,
              o.id::text AS oid, o.display_name AS oname, trim(o.employee_id) AS oemp,
              mp.role AS mrole, mp.rsvp AS mrsvp, m.cancelled_at
-      FROM meetings m
+      FROM connect_meetings m
       JOIN users o ON o.id = m.created_by
       LEFT JOIN sites s ON s.id = m.site_id
       LEFT JOIN users mu ON mu.id = m.minutes_by
@@ -143,7 +143,7 @@ export class MeetingsService {
              o.id::text AS oid, o.display_name AS oname, trim(o.employee_id) AS oemp, mp.role AS mrole, mp.rsvp AS mrsvp,
              count(*) FILTER (WHERE p2.rsvp = 'yes') AS yes, count(*) FILTER (WHERE p2.rsvp = 'no') AS no,
              count(*) FILTER (WHERE p2.rsvp = 'maybe') AS maybe, count(*) FILTER (WHERE p2.rsvp = 'pending') AS pending
-      FROM meetings m
+      FROM connect_meetings m
       JOIN users o ON o.id = m.created_by
       LEFT JOIN sites s ON s.id = m.site_id
       LEFT JOIN meeting_participants mp ON mp.meeting_id = m.id AND mp.user_id = ${me}::uuid
@@ -244,7 +244,7 @@ export class MeetingsService {
   /** RLS visibility probe for the 404-before-door pattern. */
   private async peek(auth: AuthContext, id: string): Promise<boolean> {
     if (!uuidSchema.safeParse(id).success) return false;
-    const r = await this.db.tx.$queryRaw<{ id: string }[]>`SELECT m.id::text AS id FROM meetings m WHERE m.id = ${id}::uuid`;
+    const r = await this.db.tx.$queryRaw<{ id: string }[]>`SELECT m.id::text AS id FROM connect_meetings m WHERE m.id = ${id}::uuid`;
     return r.length > 0;
   }
 
