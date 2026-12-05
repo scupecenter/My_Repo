@@ -1065,6 +1065,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/companies/:id/documents'],
   ['patch', '/companies/:id/documents/:doc_id'],
   ['get', '/companies/:id/documents/:doc_id/file'],
+  ['get', '/companies/:id/documents/:doc_id/field-changes'],
+  ['post', '/companies/:id/documents/:doc_id/fields/:code/undo'],
   // Contract 0.15.626 (migration 0746, Companies K4): the onboarding checklist, the bulk change and the import of the company templates.
   ['get', '/settings/company-onboarding-items'],
   ['put', '/settings/company-onboarding-items'],
