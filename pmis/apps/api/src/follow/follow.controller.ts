@@ -31,6 +31,42 @@ export class FollowController {
     return this.svc.unfollowRecord(auth, key, id);
   }
 
+  @Put('snags/:id/follow')
+  @HttpCode(200)
+  followSnag(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.svc.followItem(auth, 'snag', id);
+  }
+
+  @Delete('snags/:id/follow')
+  @HttpCode(204)
+  unfollowSnag(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.svc.unfollowItem(auth, 'snag', id);
+  }
+
+  @Put('issues/:id/follow')
+  @HttpCode(200)
+  followIssue(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.svc.followItem(auth, 'issue', id);
+  }
+
+  @Delete('issues/:id/follow')
+  @HttpCode(204)
+  unfollowIssue(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.svc.unfollowItem(auth, 'issue', id);
+  }
+
+  @Put('risks/:id/follow')
+  @HttpCode(200)
+  followRisk(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.svc.followItem(auth, 'risk', id);
+  }
+
+  @Delete('risks/:id/follow')
+  @HttpCode(204)
+  unfollowRisk(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.svc.unfollowItem(auth, 'risk', id);
+  }
+
   @Get('me/follows')
   mine(@Auth() auth: AuthContext) {
     return this.svc.mine(auth);
