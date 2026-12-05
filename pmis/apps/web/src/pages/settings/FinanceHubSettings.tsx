@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { QueryFallback } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
+import { useListCatalogues } from '@/api/lists';
 import { FINANCE_HUB_SEED, FINANCE_WIDGETS, type FinanceWidget, type UiFinanceHub } from '@/api/financeHub';
 import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting, type UiFeatures } from '@/api/uiFeatures';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -22,6 +23,7 @@ export function FinanceHubSettings() {
   const q = useUiFeaturesSetting(), save = useSaveUiFeatures();
   const [f, setF] = useState<UiFinanceHub | null>(null);
   const [open, setOpen] = useState(false);
+  const pkgs = (useListCatalogues(false).data ?? []).find((c) => c.code === 'BoqPackage')?.values ?? [];
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="fh-settings-error">{errText(q.error, t)}</p>;
@@ -74,6 +76,19 @@ export function FinanceHubSettings() {
         <p className="text-xs text-mute">{t('fhs.block_payment_hint')}</p>
         <FieldErr errs={errs} path="/sections/finance_hub/block_payment" />
       </section>
+      {pkgs.length > 0 && (
+        <section className="card space-y-3 p-4" data-testid="fh-budget">
+          <div><h2 className="font-bold">{t('fhs.cost_budget_title')}</h2><p className="text-sm text-mute">{t('fhs.cost_budget_note')}</p></div>
+          {pkgs.map((p) => (
+            <label key={p.code} className="flex items-center gap-2 text-sm">
+              <span className="min-w-52">{p.label_en}</span>
+              <input type="number" min={0} disabled={!can} data-testid={`fh-budget-${p.code}`} className="input w-40" value={v.cost_budget?.[p.code] ?? ''}
+                onChange={(e) => { const b = { ...(v.cost_budget ?? {}) }; if (e.target.value === '') delete b[p.code]; else b[p.code] = Number(e.target.value); setF({ ...v, cost_budget: b }); }} />
+            </label>
+          ))}
+          <FieldErr errs={errs} path="/sections/finance_hub/cost_budget" />
+        </section>
+      )}
       {q.data.updated_by && <p className="text-xs text-mute">{t('tstd.settings_updated', { name: q.data.updated_by.display_name, at: q.data.updated_at ?? '' })}</p>}
       {can ? (
         <div className="flex gap-2">

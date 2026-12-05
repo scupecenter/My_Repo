@@ -227,7 +227,6 @@ export const contractBoq: RegisterDefinition = {
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
   ],
 };
-
 // GR-4 (migration 1137): Warranty / DLP Tracker.
 export const warrantyDlp: RegisterDefinition = {
   register_key: 'warranty_dlp', name_en: 'Warranty / DLP Tracker', name_ar: 'متابعة الضمان وفترة العيوب', module_key: 'warranty_dlp', site_scoped: true, multiple_per_site: true, approval_levels: 2,
