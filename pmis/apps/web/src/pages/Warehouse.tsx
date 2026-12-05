@@ -22,6 +22,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { InlinePanel } from '@/components/InlinePanel';
 import { SavedViews } from '@/components/SavedViews';
 import { StandardTable, type StdCol } from '@/components/StandardTable';
+import { WarehouseItemsBulkEdit } from '@/components/WarehouseItemsBulkEdit';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
 import { decodeFilter, encodeFilter, type FilterTree } from '@/api/views';
 import { useToast } from '@/components/Toast';
@@ -53,6 +54,7 @@ function Items() {
   const save = useSaveItem<WarehouseItem>('/warehouse/items', 'wh-items');
   const del = useDeleteItem();
   const [hist, setHist] = useState<WarehouseItem | null>(null);
+  const [bulk, setBulk] = useState<WarehouseItem[] | null>(null);
   const [sup, setSup] = useState<{ id: string; code: string } | null>(null);
   const histQ = useItemHistory(hist?.id ?? null);
   const [dlg, setDlg] = useState<Dlg>(null);
@@ -152,7 +154,9 @@ function Items() {
         query={q} onQuery={setQ} searchTestId="wh-search"
         views={<SavedViews<Record<string, unknown>> screen="warehouse-items" value={{ q, inactive }} empty={{ q: '', inactive: false }} onApply={(v) => { setQ(String(v.q ?? '')); setInactive(v.inactive === true); }} />}
         extra={<><ScanButton testId="wh-scan" onScan={setQ} /><label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="wh-show-inactive" checked={inactive} onChange={(e) => setInactive(e.target.checked)} />{t('wh.show_inactive')}</label></>}
+        bulk={admin ? (rows) => <button type="button" className="btn" data-testid="wh-bulk-edit-open" onClick={() => setBulk(rows)}><Pencil size={14} />{t('wh.bulk_edit')}</button> : undefined}
         primary={admin ? <button className="btn btn-primary" data-testid="wh-new" onClick={() => open({ mode: 'new' })}><Plus size={16} />{t('wh.new_item')}</button> : undefined} />
+      {bulk && <WarehouseItemsBulkEdit items={bulk} save={(item, body) => save.mutateAsync({ item: item as WarehouseItem, body })} onClose={() => setBulk(null)} />}
       {sup && <ItemSuppliersDialog item={sup} onClose={() => setSup(null)} />}
       {hist && <HistoryPanel testid="wh-history-dialog" title={t('history.title_item', { code: hist.code })} entries={histQ.data} loading={histQ.isLoading} onClose={() => setHist(null)}
         onRestore={(e) => {

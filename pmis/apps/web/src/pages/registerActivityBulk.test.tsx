@@ -32,15 +32,18 @@ describe('Register Activity tab and bulk actions', () => {
     await screen.findByTestId(`reg-row-${recId(1)}`);
     await u.click(screen.getByTestId('register-select-all'));
     await u.click(screen.getByTestId('register-bulk-set'));
-    const dlg = await screen.findByTestId('bulk-set-dialog');
-    expect(screen.getByTestId('bulk-set-apply')).toBeDisabled();
-    const sel = within(dlg).getByTestId('bulk-set-field');
+    const dlg = await screen.findByTestId('bulk-edit');
+    expect(screen.getByTestId('bulk-edit-confirm')).toBeDisabled();
+    const sel = within(dlg).getByTestId('bulk-edit-field');
     const opt = within(sel).getAllByRole('option').find((o) => (o as HTMLOptionElement).value !== '') as HTMLOptionElement;
     await u.selectOptions(sel, opt.value);
-    expect(screen.getByTestId('bulk-set-value')).toBeInTheDocument();
-    await u.click(screen.getByTestId('bulk-set-apply'));
-    expect(await screen.findByText(/Done:/)).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByTestId('bulk-set-dialog')).toBeNull());
+    await u.click(within(dlg).getByTestId('bulk-edit-clear'));
+    expect(await within(dlg).findByTestId('bulk-edit-preview')).toBeInTheDocument();
+    await u.click(within(dlg).getByTestId('bulk-edit-confirm'));
+    expect(await within(dlg).findByTestId('bulk-edit-result', {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(within(dlg).getByTestId('bulk-edit-saved')).toBeInTheDocument();
+    await u.click(within(dlg).getByTestId('bulk-edit-close'));
+    await waitFor(() => expect(screen.queryByTestId('bulk-edit')).toBeNull());
   });
 
   it('export selected makes a CSV of the picked rows', async () => {
