@@ -47,6 +47,18 @@ describe('Warehouse field note (10c)', () => {
     await u.selectOptions(itemSel, await within(itemSel).findByRole('option', { name: /CBL-FEED/ }));
     expect(within(dlg).getByTestId('wh-fn-unit')).toHaveTextContent('m');
     expect((within(dlg).getByTestId('wh-fn-qty') as HTMLInputElement).value).toBe('100');
+    // The site of the item's last movement is picked for the user, so the three needs are met.
+    const siteSel = within(dlg).getByTestId('wh-fn-site') as HTMLSelectElement;
+    expect(siteSel.value).not.toBe('');
+    expect(within(dlg).getByTestId('wh-fn-submit')).not.toBeDisabled();
+    await u.selectOptions(siteSel, '');
     expect(within(dlg).getByTestId('wh-fn-submit')).toBeDisabled();
+    await u.selectOptions(siteSel, siteSel.querySelectorAll('option')[1]!);
+    expect(within(dlg).getByTestId('wh-fn-submit')).not.toBeDisabled();
+    const qty = within(dlg).getByTestId('wh-fn-qty');
+    await u.clear(qty);
+    expect(within(dlg).getByTestId('wh-fn-submit')).toBeDisabled();
+    await u.type(qty, '5');
+    expect(within(dlg).getByTestId('wh-fn-submit')).not.toBeDisabled();
   });
 });
