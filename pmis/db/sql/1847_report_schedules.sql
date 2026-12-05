@@ -1,9 +1,9 @@
--- 1632: Report Center, schedule a report to system users (step 4b, contract 0.15.602). Additive.
--- Mirror: apps/api/prisma/migrations/1632_report_schedules/migration.sql (kept byte-identical).
+-- 1847: Report Center, schedule a report to system users (step 4b, contract 0.15.602). Additive.
+-- Mirror: db/sql/1847_report_schedules.sql (kept byte-identical).
 --
 -- A schedule is a report key, its options, 1 to 20 system-user recipients and a cadence (daily, weekly on a weekday, monthly on a day 1 to 28, the same cadence
 -- rule as the scheduled exports: export_schedule_next, Libya time). It runs from the hourly API job as its owner (via = job, no session) through the normal send
--- path, so the owner's grants and region rules are derived live, the lock `disable_export` stops it, and every run lands in the delivery log (0813) with its snapshot.
+-- path, so the owner's grants and region rules are derived live, the lock `disable_export` stops it, and every run lands in the delivery log (1839) with its snapshot.
 -- It runs only while the system switch `export.unattended` (0659, Settings > Data > Exports, default OFF) is ON: no new switch, one decision for all unattended work.
 -- Removing a schedule hides it (removed_at), the row stays. Door table: RLS on, written and read only by the functions below. Data reset: KEEP.
 
@@ -124,7 +124,7 @@ DECLARE def text;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''report_schedules''' IN def) = 0 THEN
-    IF position('''report_deliveries''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the report_deliveries anchor was not found (0813 first)'; END IF;
+    IF position('''report_deliveries''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the report_deliveries anchor was not found (1839 first)'; END IF;
     EXECUTE replace(def, '''report_deliveries''', '''report_deliveries'', ''report_schedules''');
   END IF;
 END $$;

@@ -39,14 +39,14 @@ Additive migrations only; no permission widened; a report never shows more than 
 - The scoring engine (factors, weights, manual inputs, monthly snapshot) belongs to the Companies work (K-series, K2b and K5 to K8). This chain adds the ranking only as a ready report on top of it, and coordinates the interface with that work.
 - This chain stacks on #574 (report builder) and #618 (print layout) and merges after them.
 
-## Step 4b: schedule to system users (contract 0.15.602, migration 1632)
+## Step 4b: schedule to system users (contract 0.15.602, migration 1847)
 
 - Table `report_schedules` (hidden through `removed_at`, never deleted; RLS; KEEP in `data_reset_plan()`; `pmis_reset_owner` grant). One schedule: report key, options, 1 to 20 active system users, cadence daily, weekly (weekday) or monthly (day 1 to 28), at most 20 per person.
 - Routes `GET/PUT /reports/schedules`, `DELETE /reports/schedules/:id`. A person sees and changes only their own schedules.
 - The hourly job runs a due schedule as its owner through the send path of step 4a (link only, no data in the mail, recipients open the report under their own grants). It runs only while the switch `export.unattended` is ON and `disable_export` is off. The cadence reuses `export_schedule_next`. Every run is a delivery with its snapshot; an error is kept on the schedule.
 - Web: schedule panel on the Report Center page, shared recipient picker, EN and AR. Nothing external: recipients are system users only.
 
-## Step 5: Settings > Data > Reports (contract 0.15.603, migration 1633)
+## Step 5: Settings > Data > Reports (contract 0.15.603, migration 1848)
 
 - One setting `reports.config` (no new table). Defaults equal today's behaviour, so nothing changes until a System Admin edits it.
 - Logo on or off (the workspace logo of Settings > Identity, no new upload) and one header line in English and Arabic, shown in the report header and the PDF. Formats csv, pdf and email per role: a role not listed keeps all; the setting only narrows (PDF and email answer 403, the CSV button is hidden). Row limit 100 to 5000 (default 5000). Hidden reports leave the library and their run answers 404 (hide, never delete). Delivery log retention 30 to 3650 days (default 365): the log shows only that window and old rows stay in the table.
@@ -67,13 +67,13 @@ Additive migrations only; no permission widened; a report never shows more than 
 ## Formats (R7, contract 0.15.606, no migration)
 `POST /reports/{key}/xlsx` gives an Excel workbook (sheets Rows and Groups, text cells that start with a formula sign written as text), `/docx` a Word document (HTML that Word opens, same content as the PDF), `/png` a PNG picture from the PDF engine (503 without it). Each runs the report like `/run`, follows the format setting (xlsx the csv one, docx and png the pdf one) and the admin export lock. The settings list of formats is unchanged. The web page shows Excel, Word and Picture buttons beside PDF, hidden by the same settings and disabled by the same lock.
 
-## Alert me (R9, migration 1634, contract 0.15.607)
+## Alert me (R9, migration 1849, contract 0.15.607)
 A schedule may carry `alert` = `{metric, op, value}`: `metric` is `count` (rows) or the code of a number column of the report, `op` is gt, gte, lt or lte. The hourly job runs the schedule on its cadence as its owner under the same switch (`export.unattended`) and lock (`disable_export`), runs the report, and sends it through the normal send path only when the total of the metric meets the condition; otherwise it records `last_alert_hit` false and `last_alert_value` and sends nothing. A metric the report does not have never fires. The alert is set through the existing `PUT /reports/schedules` (absent or null clears it); no new route, table, switch or job. The page adds a checkbox and three fields to the schedule form and shows the alert and the last check on each schedule. Hover hint on the checkbox, EN and AR.
 
 ## Calculated columns and colours (R4, contract 0.15.608, no migration)
 Two run options. `calc` (up to 5): `{label_en, label_ar?, op, a, b}`, `op` add, sub, mul, div or pct (a as percent of b), `a` and `b` codes of number columns of the report. The run adds the columns `calc_1`..`calc_5` (kind number) to the rows, and to each group and the total (computed from the group and total figures of a and b, not by adding per row ratios). A divide by zero or a missing number gives an empty cell; an unknown operand skips that column. `colours` (up to 10): `{column, op, value, colour}`, `op` gt, gte, lt, lte or eq, `colour` red, amber or green; the first matching rule of a column paints a cell and the run lists the painted cells in `cell_colours` (row index, column, colour). Both are applied after the register read, so they only combine figures the reader already has and change no grant, region or row rule. The PDF, Word and Excel files paint the same cells. They are options of the existing routes, so send and schedule params carry them. The page has a Calculated columns and colours panel; the layout is kept per report in this browser (localStorage) and is not shared. Not included: a layout saved on the server and shared between people, colour by text value, a colour legend.
 
-## Saved designs (R3, migration 1670, contract 0.15.609)
+## Saved designs (R3, migration 1870, contract 0.15.609)
 A design is a named set of options for one report: the display (table, cards, groups, chart), the period, the grouping, the calculated columns and the colour rules of R4. Table `report_designs` (door table, RLS on, read and written only through `report_design_list`, `report_design_save`, `report_design_remove`; removing hides, data reset keeps). Private to its owner; `shared` lists it to every signed-in user, read only. Only the owner changes or hides it. At most 30 per owner, options up to 8000 bytes, validated by the same schema as a run. A design holds no rows and no figures, so opening a shared design never widens what its reader sees: the run still reads under the reader's own access. The page has a Saved designs panel (save, update, open, remove, a share box), with a hover hint, EN and AR. The personal layout kept in the browser (R4) stays as the working copy; a design is the saved and shareable version. Not included: designs for the builder (`/reports`), which has its own saved views.
 
 ## Data source catalogue (R2, contract 0.15.610, no migration)
