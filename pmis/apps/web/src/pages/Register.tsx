@@ -33,7 +33,7 @@ import {
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMe } from "@/api/hooks";
 import { useSelectAllMax } from "@/api/display";
-import { useMarkRegisterSeen } from "@/api/navCounts";
+import { useRegisterNewInfo } from "@/api/navCounts";
 import {
   downloadTemplate,
   useColumnLock,
@@ -230,6 +230,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       { replace: true },
     );
   const set = (k: keyof RecordFilters) => (v: string) => setParams({ [k]: v });
+  // Item 27: the changed rows are highlighted until the caller marks the register seen.
+  const newInfo = useRegisterNewInfo(key);
   const clearAll = () =>
     setParams({ ...Object.fromEntries(RF_KEYS.map((k) => [k, ""])), adv: "" });
   // The list ("vertical") is the only visible view (owner request 2026-11-22): the Excel-like Grid has no button any more and opens only when
@@ -914,6 +916,14 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
         count={
           <span className="flex items-center gap-2">
             {activeFilters > 0 && <span className="chip bg-accentSoft text-accentText" data-testid="toolbar-active-filters">{t("states.filters")} {activeFilters}</span>}
+            {newInfo.count > 0 && (
+              <>
+                <span className="chip bg-accentSoft text-accentText" data-testid="reg-new-count">{t("registers.new_count", { count: newInfo.count })}</span>
+                <button type="button" className="chip bg-accentSoft text-accentText hover:bg-hover" data-testid="reg-mark-all-seen" disabled={newInfo.pending} onClick={newInfo.markAllSeen}>
+                  {t("registers.mark_all_seen")}
+                </button>
+              </>
+            )}
             <TableCount testid="register-count" noun={noun} total={screenTotal} filtered={total} active={activeFilters > 0} selected={picked.size} onClear={clearAll} />
             <button type="button" className="btn px-2 py-1 text-xs" data-testid="register-history-toggle" aria-expanded={showHistory} onClick={() => setShowHistory((v) => !v)}>
               <RotateCcw size={14} />{t("registers.history_title")}{history.length > 0 && <span className="chip bg-card text-ink">{history.length}</span>}
@@ -1420,7 +1430,14 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                             title={c.id.startsWith("f:") && cellFmt(c.id, r) ? t("fmt.rule_hint", { rule: ruleText(cellFmt(c.id, r)!, formatCols, t) }) : undefined}
                             style={{ ...p.style, ...(c.id.startsWith("f:") && cellFmt(c.id, r) ? { ...TONE_STYLE[cellFmt(c.id, r)!.tone], borderInlineStart: "3px solid currentColor" } : {}) }}
                           >
-                            {c.id === "rowno" ? <span data-testid="reg-row-no"><RowNo n={i + 1} /></span> : cell(c.id, r)}
+                            {c.id === "rowno" ? (
+                              <span data-testid="reg-row-no">
+                                {newInfo.seenAt !== null && r.updated_at > newInfo.seenAt && (
+                                  <span className="chip me-1 bg-accentSoft text-accentText" data-testid={`reg-row-new-${r.id}`}>{t("registers.new_badge")}</span>
+                                )}
+                                <RowNo n={i + 1} />
+                              </span>
+                            ) : cell(c.id, r)}
                           </div>
                         );
                       })}
@@ -1620,13 +1637,7 @@ export function RegisterPage({ registerKey }: { registerKey?: string } = {}) {
     ) : (
       <Navigate to="/my-work" replace />
     );
-  return <><RegisterSeen k={key} /><RegisterList key={key} def={def} /></>;
-}
-
-/** ENG-17: opening a register clears its menu counter (nothing while the setting is off). */
-function RegisterSeen({ k }: { k: string }) {
-  useMarkRegisterSeen(k);
-  return null;
+  return <RegisterList key={key} def={def} />;
 }
 
 /**

@@ -172,6 +172,8 @@ function ShellFrame() {
   const sideItems = visibleNavItems(me.data).filter((n) => (n.key !== 'field' || fieldOn) && (n.key !== 'timesheet' || timeOn));
   // ENG-17: a register item shows how many of its records changed since the user last opened it (the register key is the last part of its path)
   for (const n of sideItems) { if (n.to.startsWith('/registers/')) { const c = regNew[n.to.slice('/registers/'.length)]; if (c) counts[n.key] = c; } }
+  // Item 27: the warehouse register's menu entry is /warehouse, not /registers/warehouse; its counter comes from the same list.
+  if (regNew.warehouse && sideItems.some((n) => n.to === '/warehouse')) counts.warehouse = regNew.warehouse;
   const ff = useUiFeatures().field_first;
   // the Field page has its own bottom tabs (tasks, snags, queue), so the shell bar steps aside there instead of stacking on it
   const barOn = !!ff?.tab_bar && loc.pathname !== '/field' && !loc.pathname.startsWith('/field/');

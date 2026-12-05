@@ -22,7 +22,7 @@ describe('Register menu counters (ENG-17, 0.15.1459)', () => {
     expect(screen.queryByTestId('gecol-badge')).toBeNull();
   });
 
-  it('counts per register, rolls up on a folded group, and clears when the register is opened', async () => {
+  it('counts per register, rolls up on a folded group', async () => {
     turn(true);
     SEEN_REGISTERS.clear();
     await signIn('pm');
@@ -33,14 +33,39 @@ describe('Register menu counters (ENG-17, 0.15.1459)', () => {
     await waitFor(() => expect(Number(screen.getByTestId('nav-group-count-registers').textContent)).toBeGreaterThanOrEqual(2));
   });
 
-  it('opening a register clears its own counter and leaves the others', async () => {
+  it('opening a register keeps its counter until "mark all as seen", which clears it and leaves the others (item 27)', async () => {
     turn(true);
     SEEN_REGISTERS.clear();
     await signIn('pm');
     renderApp(<App />, { route: '/registers/procurement' });
-    await screen.findByTestId('nav-gecol');
+    const chip = await screen.findByTestId('reg-new-count');
+    expect(chip.textContent).toContain('2');
+    expect(SEEN_REGISTERS.has('procurement')).toBe(false);
+    await userEvent.setup().click(screen.getByTestId('reg-mark-all-seen'));
     await waitFor(() => expect(SEEN_REGISTERS.has('procurement')).toBe(true));
     await waitFor(() => expect(screen.queryByTestId('procurement-badge')).toBeNull());
+    await waitFor(() => expect(screen.queryByTestId('reg-new-count')).toBeNull());
     expect(screen.getByTestId('gecol-badge').textContent).toBe('2');
+  });
+
+  it('shows the warehouse counter on its /warehouse menu entry (item 27)', async () => {
+    turn(true);
+    SEEN_REGISTERS.clear();
+    await signIn('pm');
+    renderApp(<App />, { route: '/my-work' });
+    await screen.findByTestId('gecol-badge');
+    await waitFor(() => expect(screen.getByTestId('warehouse-badge').textContent).toBe('2'));
+  });
+
+  it('highlights the changed rows as new until the register is marked seen (item 27)', async () => {
+    turn(true);
+    SEEN_REGISTERS.clear();
+    await signIn('pm');
+    renderApp(<App />, { route: '/registers/procurement' });
+    await screen.findByTestId('reg-new-count');
+    const badges = await screen.findAllByTestId(/^reg-row-new-/);
+    expect(badges.length).toBeGreaterThan(0);
+    await userEvent.setup().click(screen.getByTestId('reg-mark-all-seen'));
+    await waitFor(() => expect(screen.queryAllByTestId(/^reg-row-new-/)).toHaveLength(0));
   });
 });

@@ -2709,7 +2709,7 @@
     "risk_level_medium": "متوسط",
     "risk_level_high": "مرتفع",
     "risk_level_critical": "حرج",
-    "new_more": "طرق إضافة أخرى",
+    "new_count": "{{count}} جديد", "mark_all_seen": "تعليم الكل كمقروء", "new_badge": "جديد", "new_more": "طرق إضافة أخرى",
     "new_blank": "سجل جديد فارغ",
     "new_import": "استيراد صفوف من القالب",
     "new_import_off": "لا يوجد قالب لهذا السجل بعد، فلا شيء للاستيراد.",

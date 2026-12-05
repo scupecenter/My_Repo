@@ -300,20 +300,28 @@ export class RegistersService {
    * Read under the caller's own rights: only registers the caller may view, only the rows the caller may read (the same region rule as `list`),
    * voided records left out. A register the caller never opened has no marker and counts 0, so nothing floods on the first day.
    */
-  async newCounts(auth: AuthContext): Promise<{ items: { register_key: string; count: number }[] }> {
+  async newCounts(auth: AuthContext): Promise<{ items: { register_key: string; count: number; seen_at: string | null }[] }> {
     const defs = await this.db.tx.$queryRaw<{ register_key: string; module_key: string }[]>(Prisma.sql`
       SELECT register_key, module_key FROM register_definitions WHERE is_active AND enabled ORDER BY sort_order`);
-    const items: { register_key: string; count: number }[] = [];
+    const items: { register_key: string; count: number; seen_at: string | null }[] = [];
     for (const d of defs) {
       if (!(await this.access.hasGrant(auth, d.module_key, 'view'))) continue;
       const regs = await this.access.regions(d.module_key, 'view');
-      const cnt = await this.db.tx.$queryRaw<{ n: bigint }[]>(Prisma.sql`
-        SELECT count(*) AS n FROM register_records r
+      // Item 27 (2026-12-01): the caller's own edits do not count. A change with no step row still counts (bulk jobs); when steps
+      // exist, only a step by somebody else (or the system, acted_by NULL) keeps the record in the count. seen_at goes out so the
+      // register list can highlight the changed rows and offer "mark all as seen".
+      const cnt = await this.db.tx.$queryRaw<{ n: bigint; seen_at: Date }[]>(Prisma.sql`
+        SELECT count(*) AS n, v.seen_at AS seen_at FROM register_records r
         JOIN register_seen v ON v.register_key = r.register_key AND v.user_id = ${auth.user.id}::uuid
         WHERE r.register_key = ${d.register_key} AND r.state <> 'voided' AND r.updated_at > v.seen_at
           AND NOT EXISTS (SELECT 1 FROM register_records x WHERE x.entity_id = r.entity_id AND x.version_no > r.version_no)
-          ${regs === null ? Prisma.empty : Prisma.sql`AND (r.is_global OR r.region_id = ANY(${regs}::int[]))`}`);
-      items.push({ register_key: d.register_key, count: Number(cnt[0]?.n ?? 0) });
+          AND (
+            NOT EXISTS (SELECT 1 FROM register_steps s WHERE s.record_id = r.id AND s.created_at > v.seen_at)
+            OR EXISTS (SELECT 1 FROM register_steps s WHERE s.record_id = r.id AND s.created_at > v.seen_at AND (s.acted_by IS NULL OR s.acted_by <> ${auth.user.id}::uuid))
+          )
+          ${regs === null ? Prisma.empty : Prisma.sql`AND (r.is_global OR r.region_id = ANY(${regs}::int[]))`}
+        GROUP BY v.seen_at`);
+      items.push({ register_key: d.register_key, count: Number(cnt[0]?.n ?? 0), seen_at: cnt[0]?.seen_at ? cnt[0].seen_at.toISOString() : null });
     }
     return { items };
   }

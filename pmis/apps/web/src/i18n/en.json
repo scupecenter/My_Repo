@@ -2705,7 +2705,7 @@
     "risk_level_medium": "Medium",
     "risk_level_high": "High",
     "risk_level_critical": "Critical",
-    "new_more": "More ways to add",
+    "new_count": "{{count}} new", "mark_all_seen": "Mark all as seen", "new_badge": "New", "new_more": "More ways to add",
     "new_blank": "New blank record",
     "new_import": "Import rows from the template",
     "new_import_off": "This register has no template yet, so there is nothing to import.",
