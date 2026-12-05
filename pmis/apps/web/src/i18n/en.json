@@ -11767,8 +11767,6 @@
     "page_note": "What needs you on {{date}}. Each block opens its full screen.",
     "page_off": "The My day page is switched off (Settings > Screens > Interface).",
     "page_link": "Open the My day page"
-}
-    "followed": "Followed sites changed ({{count}}d)"
   },
   "noAccess": {
     "line": "No access"
