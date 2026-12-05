@@ -450,6 +450,17 @@ function CreatePlanDialog({ plans, name, onClose, onAdd }: {
           </span>
         )}
       </div>
+      {(q.data?.weather?.length ?? 0) > 0 && (
+        <div className="rounded border border-late bg-lateBg p-2 text-sm" data-testid="daily-plan-create-weather">
+          <p className="font-semibold text-lateInk">{t('dailyPlan.weather_title')}</p>
+          {(q.data!.weather!).map((w) => (
+            <p key={`${w.site_id}-${w.day}`} data-testid={`daily-plan-create-weather-${w.site_code}-${w.day}`}>
+              <span className="font-semibold">{w.site_code}</span> <span className="mono text-xs" dir="ltr">{w.day}</span>{' '}
+              {w.risks.map((r) => <span key={r} className="chip bg-lateBg text-lateInk text-xs" data-testid={`daily-plan-create-weather-risk-${w.site_code}-${r}`}>{t(`weather.risk.${r}`)}</span>)}
+            </p>
+          ))}
+        </div>
+      )}
       <div className="max-h-72 space-y-1 overflow-y-auto" data-testid="daily-plan-create-sites">
         {sites.length === 0 && !q.isPending && <p className="text-sm text-mute">{t('dailyPlan.no_candidates')}</p>}
         {sites.map((x: NeedsActionSite) => (
