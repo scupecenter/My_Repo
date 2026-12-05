@@ -272,11 +272,12 @@ export const dashboardHandlers = [
     if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
     const w = customWidgetItems().find((x) => x.code === params.code);
     if (!w) return problem(404, 'not_found', 'There is no such widget');
-    const by_state = w.chart && w.chart !== 'none' ? [{ state: 'active', count: 12 }, { state: 'draft', count: 5 }] : [];
+    const base = `/registers/${w.register_key}${w.filter ? `?adv=${encodeURIComponent(JSON.stringify(w.filter))}` : ''}`;
+    const by_state = w.chart && w.chart !== 'none' ? [{ state: 'active', count: 12 }, { state: 'draft', count: 5 }].map((x) => ({ ...x, href: `${base}${w.filter ? '&' : '?'}state=${x.state}` })) : [];
     const value = w.measure === 'count' ? 17 : w.measure === 'share' ? 42.5 : 6.3;
     return HttpResponse.json({
       code: w.code, name_en: w.name_en, name_ar: w.name_ar ?? '', register_key: w.register_key, measure: w.measure, chart: w.chart ?? 'none',
-      available: true, reason: null, value, unit: w.measure === 'count' ? 'count' : w.measure === 'share' ? 'pct' : 'days', matching: 17, total: 40, by_state,
+      available: true, reason: null, value, unit: w.measure === 'count' ? 'count' : w.measure === 'share' ? 'pct' : 'days', matching: 17, total: 40, by_state, href: base,
     });
   }),
   http.get(`${B}/dashboard/ops`, () => {
