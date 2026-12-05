@@ -6720,6 +6720,8 @@
     "review_decision_match": "Match",
     "review_decision_review": "Needs review",
     "review_decision_none": "No match",
+
+    "source_learned": "Learned",
     "status_mapped": "Mapped",
     "status_ambiguous": "Ambiguous",
     "status_unmapped": "Not mapped",
