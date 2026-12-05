@@ -42,7 +42,7 @@ describe('outbound notifications', () => {
     await u.click(await screen.findByTestId('outbound-register-issues'));
     expect(screen.getByTestId('outbound-register-issues')).toBeChecked();
     const ov = await api.get<{ event_kinds: string[]; register_keys: string[] }>('/settings/integrations/outbound');
-    expect(ov.event_kinds).toEqual(expect.arrayContaining(['record_created', 'record_status_changed', 'record_approved', 'record_deleted']));
+    expect(ov.event_kinds).toEqual(expect.arrayContaining(['record_created', 'record_status_changed', 'record_approved', 'record_deleted', 'bi_dataset_changed']));
     expect(ov.register_keys.length).toBeGreaterThan(0);
   }, 30_000);
   it('N-063: lists WhatsApp, SMS and Telegram as webhook routes; no provider setup in the app', async () => {
