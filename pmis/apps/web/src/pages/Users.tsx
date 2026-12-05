@@ -1,4 +1,5 @@
 import { Check, Eraser, Mail, RotateCcw, ShieldOff, Trash2, UserPlus, UserRoundPlus, UserX, X } from 'lucide-react';
+import { LoadMore } from '@/components/LoadMore';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
@@ -214,7 +215,7 @@ export function Users() {
   const [inviting, setInviting] = useState(false);
   const canCreate = isAdmin(me.data) || !!me.data?.effective.grants.some((g) => (g.action as string) === 'create' && ['users', 'admin.users'].includes(g.module_key as string));
   const users = useUsers({ ...f, status: deleted ? '' : f.status, filter: adv || undefined }), roles = useRoles();
-  const items = users.data?.items ?? [];
+  const items = users.data ?? [];
   const chosen = Object.values(sel);
   const toggle = (u: User) => setSel((s) => { const n = { ...s }; if (n[u.id]) delete n[u.id]; else n[u.id] = u; return n; });
   return (
@@ -263,6 +264,7 @@ export function Users() {
             {users.isSuccess && !items.length && <tr><td colSpan={7} className="p-6 text-center text-mute" data-testid="users-empty">{t('users.empty')}</td></tr>}
           </tbody>
         </table>
+        <LoadMore list={users} testid="users-more" />
       </div>}
       </>}
       {act && <ActDialog act={act} onClose={() => setAct(null)} />}

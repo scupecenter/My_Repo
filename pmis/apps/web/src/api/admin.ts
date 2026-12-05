@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError, downloadFile } from './client';
+import { useCursorList } from './cursorList';
 import type {
   Absence, AbsenceInput, Assignment, AssignmentPatch, BulkAssignRequest, BulkResult, Delegation, DelegationInput, ExportPart, ExportPartKey, GroupDetail, Group, MasterExport, MasterExportRequest, MfaExemption,
   Page, PermissionCatalogue, PermissionProfile, PermissionProfileInput, ReassignRequest, ReassignmentAlert, Role, User, UserDetail, UserPickerItem,
@@ -8,8 +9,9 @@ import type {
 const key = (k: string, ...r: unknown[]) => [k, ...r];
 const refresh = (qc: QueryClient, ...ks: string[]) => ks.forEach((k) => void qc.invalidateQueries({ queryKey: [k] }));
 
+/** Read in pages of 200 (keyset cursor): `data` is the flat list of the pages loaded so far, <LoadMore /> loads the next one (SUP-53). */
 export const useUsers = (f: { q: string; status: string; role_id: string; filter?: string }) =>
-  useQuery({ queryKey: key('users', f), queryFn: () => api.get<Page<User>>('/users', { query: { ...f, limit: 200 } }) });
+  useCursorList<User>(key('users', f), '/users', { ...f });
 export const useUser = (id: string) => useQuery({ queryKey: key('user', id), queryFn: () => api.get<UserDetail>(`/users/${id}`) });
 export interface EffectiveAccess { user_id: string; effective: { grants: { module_key: string; action: string; region_ids: 'all' | number[] }[]; nav: string[] }; assignments: Assignment[] }
 /** N-040: the final result of role + profile + regions + modules for one person (read-only). */

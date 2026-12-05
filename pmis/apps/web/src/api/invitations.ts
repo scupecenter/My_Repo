@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
+import { useCursorList } from './cursorList';
 import type { components } from './schema';
-import type { Page } from './types';
 
 type S = components['schemas'];
 export type UserInvitation = S['UserInvitation'];
@@ -12,10 +12,7 @@ export type InvitationAccepted = S['InvitationAccepted'];
 
 /** Admin list (`GET /users/invitations`), newest first. */
 export const useInvitations = (f: { q: string; status: string }, enabled = true) =>
-  useQuery({
-    queryKey: ['invitations', f], enabled,
-    queryFn: () => api.get<Page<UserInvitation>>('/users/invitations', { query: { q: f.q || undefined, status: f.status || undefined, limit: 200 } }),
-  });
+  useCursorList<UserInvitation>(['invitations', f], '/users/invitations', { q: f.q || undefined, status: f.status || undefined }, { enabled });
 
 export function useCreateInvitation() {
   const qc = useQueryClient();
