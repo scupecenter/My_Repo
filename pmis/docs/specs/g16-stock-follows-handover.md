@@ -1,6 +1,6 @@
 # G-16: warehouse stock follows the handover
 
-Contract 0.15.3640, migration 3640. Builds on the handover package work (G-14, spec in PR #1970, migrations 3620-3639): both read the handover task; this change needs nothing from G-14 to run. Nothing was run against a database. Type-check not verified locally; CI is the gate.
+Contract 0.15.8064, migration 8064. Builds on the handover package work (G-14, spec in PR #1970, migrations 3620-3639): both read the handover task; this change needs nothing from G-14 to run. Nothing was run against a database. Type-check not verified locally; CI is the gate.
 
 ## What it does
 - Setting `warehouse.handover_close` {enabled (false), task ("D17"), tolerance (0)}. Written only by `admin_save_warehouse_handover_close` (admin.settings edit, reason, If-Match, audited). Off: nothing is derived or shown.

@@ -5,7 +5,7 @@ import { useHandoverClosing } from "@/api/handoverClose";
 
 const TONE: Record<string, string> = { closed: "bg-doneBg text-doneInk", surplus: "bg-waitBg text-waitInk", shortfall: "bg-lateBg text-lateInk", no_usage: "bg-openBg text-openInk" };
 
-/** Warehouse tab (contract 0.15.3640, G-16): stock at handover for every visible site, biggest variance first, filter by state. Empty while the switch is off. */
+/** Warehouse tab (contract 0.15.8064, G-16): stock at handover for every visible site, biggest variance first, filter by state. Empty while the switch is off. */
 export function HandoverStockTable() {
   const { t } = useTranslation();
   const [state, setState] = useState("");

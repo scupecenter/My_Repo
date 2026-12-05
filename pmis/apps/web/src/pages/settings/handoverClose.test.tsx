@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { api, ApiError } from '@/api/client';
 import { signIn } from '@/test/utils';
 
-/** G-16 (contract 0.15.3640): off by default, nothing derived while off, a change needs the version and a reason. */
+/** G-16 (contract 0.15.8064): off by default, nothing derived while off, a change needs the version and a reason. */
 const errCode = async (p: Promise<unknown>) => p.then(() => null, (e: ApiError) => `${e.status}:${e.code}`);
 
 describe('stock follows handover', () => {

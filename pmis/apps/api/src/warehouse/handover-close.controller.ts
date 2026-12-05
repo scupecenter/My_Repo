@@ -6,7 +6,7 @@ import { etagHeader } from "../common/etag";
 import { oneParam, type Query as Q } from "../common/query";
 import { HandoverCloseService } from "./handover-close.service";
 
-/** G-16 (contract tags `settings` and `warehouse`, 0.15.3640): warehouse stock follows the site handover. */
+/** G-16 (contract tags `settings` and `warehouse`, 0.15.8064): warehouse stock follows the site handover. */
 @Controller()
 export class HandoverCloseController {
   constructor(private readonly svc: HandoverCloseService) {}

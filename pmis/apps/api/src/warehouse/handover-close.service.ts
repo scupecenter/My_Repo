@@ -9,7 +9,7 @@ import { parse } from "../common/zod";
 import { DbService } from "../db/db.service";
 
 /**
- * G-16 (contract 0.15.3640, migration 3640): warehouse stock follows the site handover. Setting warehouse.handover_close (off by default), written through
+ * G-16 (contract 0.15.8064, migration 8064): warehouse stock follows the site handover. Setting warehouse.handover_close (off by default), written through
  * admin_save_warehouse_handover_close (admin.settings edit, reason, If-Match, audited). The closing (issued, returned, adjusted, used, variance) is derived and read only; nothing is
  * written to a movement or a register. Reads need the Warehouse module view; the rows follow the regions of the caller.
  */

@@ -2,7 +2,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { superDb } from './helpers';
 
-/** G-16 (migration 3640): off by default, the writer validates, the closing is empty while off and a list while on. */
+/** G-16 (migration 8064): off by default, the writer validates, the closing is empty while off and a list while on. */
 let db: PgClient;
 beforeAll(async () => { db = await superDb(); });
 afterAll(async () => { await db.end(); });

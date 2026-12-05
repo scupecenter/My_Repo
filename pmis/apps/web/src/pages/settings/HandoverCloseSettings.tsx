@@ -9,7 +9,7 @@ import { UnsavedGuard } from "@/lib/unsavedGuard";
 type Draft = Omit<HandoverCloseInput, "reason">;
 
 /**
- * Settings, Registers, Contractors: warehouse stock follows the site handover (contract 0.15.3640, G-16). Off by default. The handover task whose approval closes the stock of the site and
+ * Settings, Registers, Contractors: warehouse stock follows the site handover (contract 0.15.8064, G-16). Off by default. The handover task whose approval closes the stock of the site and
  * the variance tolerance. Own save, reason and audit row.
  */
 export function HandoverCloseSettings() {

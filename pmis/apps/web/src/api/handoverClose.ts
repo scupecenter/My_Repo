@@ -4,7 +4,7 @@ import type { components } from "./schema";
 
 type S = components["schemas"];
 
-/** 0.15.3640 (G-16): warehouse stock follows the site handover. Derived and read only; the setting is off by default. */
+/** 0.15.8064 (G-16): warehouse stock follows the site handover. Derived and read only; the setting is off by default. */
 export type HandoverCloseState = S["HandoverCloseState"];
 export type HandoverCloseInput = S["HandoverCloseInput"];
 export type HandoverClosing = S["HandoverClosing"];

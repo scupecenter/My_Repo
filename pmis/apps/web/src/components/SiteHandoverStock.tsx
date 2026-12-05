@@ -3,7 +3,7 @@ import { useHandoverClosing } from "@/api/handoverClose";
 
 const TONE: Record<string, string> = { closed: "bg-doneBg text-doneInk", surplus: "bg-waitBg text-waitInk", shortfall: "bg-lateBg text-lateInk", no_usage: "bg-openBg text-openInk" };
 
-/** Stock of a site at handover (contract 0.15.3640, G-16): issued, returned, used and the variance per item. Nothing while the switch is off or nothing was issued to the site. */
+/** Stock of a site at handover (contract 0.15.8064, G-16): issued, returned, used and the variance per item. Nothing while the switch is off or nothing was issued to the site. */
 export function SiteHandoverStock({ siteId }: { siteId: string }) {
   const { t } = useTranslation();
   const q = useHandoverClosing(siteId);
