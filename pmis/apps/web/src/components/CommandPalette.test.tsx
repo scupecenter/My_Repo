@@ -46,3 +46,18 @@ describe('CommandPalette (global search)', () => {
     expect(input.getAttribute('aria-activedescendant')).not.toBe(first);
   });
 });
+
+describe('CommandPalette (Settings sections, SL-1)', () => {
+  it('lists the matching Settings sections, with the same words as the Settings search', async () => {
+    renderPalette();
+    await userEvent.type(screen.getByTestId('palette-input'), 'holidays');
+    await waitFor(() => expect(screen.getByTestId('palette-section-settings')).toBeInTheDocument(), { timeout: 3000 });
+    expect(document.querySelectorAll('[data-testid^="palette-settings-"]').length).toBeGreaterThan(0);
+  });
+  it('shows no Settings section for one letter', async () => {
+    renderPalette();
+    await userEvent.type(screen.getByTestId('palette-input'), 'a');
+    expect(screen.queryByTestId('palette-section-settings')).toBeNull();
+  });
+});
+
