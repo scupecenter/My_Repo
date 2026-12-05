@@ -1,3 +1,0 @@
-{ "extends": "./tsconfig.json", "include": [], "files": [
-"vite.config.ts", "src/test/setup.ts",
-"src/App.tsx","src/api/schema.d.ts","src/api/timeTracking.ts","src/components/Shell.tsx","src/components/navItems.ts","src/components/navLayout.test.tsx","src/lib/screenSettings.ts","src/mocks/browser.ts","src/mocks/db.ts","src/mocks/handlers.settings.ts","src/mocks/handlers.timeTracking.ts","src/mocks/realApi.ts","src/mocks/server.ts","src/pages/MyWork.tsx","src/pages/Timesheet.test.tsx","src/pages/Timesheet.tsx","src/pages/localSignIn.test.tsx","src/pages/settings/Settings.tsx","src/pages/settings/TimeTrackingSettings.tsx","src/pages/settings/settingsWhereUsed.ts"] }
