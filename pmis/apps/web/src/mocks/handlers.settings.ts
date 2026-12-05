@@ -435,7 +435,7 @@ export function cleanNavLayout(raw: unknown): { layout: unknown; errors: { path:
     else if (ids.has(o.id)) errs.push({ path: `${p}/id`, code: 'duplicate_id' }); else ids.add(o.id);
     for (const f of ['name_en', 'name_ar']) {
       const v = typeof o[f] === 'string' ? (o[f] as string).trim() : '';
-      if (!v) errs.push({ path: `${p}/${f}`, code: 'required' }); else if (v.length > 60) errs.push({ path: `${p}/${f}`, code: 'too_long' });
+      if (!v) errs.push({ path: `${p}/${f}`, code: 'required' }); else if (v.length > 60) errs.push({ path: `${p}/${f}`, code: 'invalid' });
     }
     if (o.icon != null && (typeof o.icon !== 'string' || !/^[a-zA-Z][a-zA-Z0-9]{0,39}$/.test(o.icon))) errs.push({ path: `${p}/icon`, code: 'invalid' });
     if (!Array.isArray(o.children)) { errs.push({ path: `${p}/children`, code: 'required' }); return null; }
@@ -1913,7 +1913,7 @@ export const settingsHandlers = [
     const b = await body<{ on?: unknown; text_en?: unknown; text_ar?: unknown; reason?: string } & Record<string, unknown>>(request);
     const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['on', 'text_en', 'text_ar', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
     if (typeof b.on !== 'boolean') errs.push({ path: '/on', code: 'required' });
-    for (const k of ['text_en', 'text_ar'] as const) if (b[k] !== undefined && (typeof b[k] !== 'string' || (b[k] as string).length > 200)) errs.push({ path: `/${k}`, code: 'too_long' });
+    for (const k of ['text_en', 'text_ar'] as const) if (b[k] !== undefined && (typeof b[k] !== 'string' || (b[k] as string).length > 200)) errs.push({ path: `/${k}`, code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
@@ -2344,6 +2344,14 @@ export const settingsHandlers = [
         for (const k of Object.keys(o)) if (!['mode', 'width', 'show_tabs'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         oneOf(o, path, 'mode', ['popover', 'side_panel']); oneOf(o, path, 'width', ['narrow', 'medium', 'wide']);
         if (typeof o.show_tabs !== 'boolean') errs.push({ path: `${path}/show_tabs`, code: 'invalid' });
+      } else if (name === 'print') {
+        for (const k of Object.keys(o)) if (!['orientation_views', 'orientation_records', 'show_printed_by', 'footer_note_en', 'footer_note_ar'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        oneOf(o, path, 'orientation_views', ['landscape', 'portrait']); oneOf(o, path, 'orientation_records', ['landscape', 'portrait']);
+        if (typeof o.show_printed_by !== 'boolean') errs.push({ path: `${path}/show_printed_by`, code: 'invalid' });
+        for (const k of ['footer_note_en', 'footer_note_ar']) {
+          if (typeof o[k] !== 'string') errs.push({ path: `${path}/${k}`, code: 'invalid' });
+          else if ((o[k] as string).length > 200) errs.push({ path: `${path}/${k}`, code: 'invalid' });
+        }
       } else if (name === 'unsaved_guard') {
         const keys = ['enabled', 'settings', 'dialogs', 'drawers', 'inline', 'composers', 'navigation', 'pages'];
         for (const k of Object.keys(o)) if (!keys.includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
