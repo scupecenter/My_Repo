@@ -81,6 +81,7 @@ import { PinnedViewsCard } from "./dashboardPins";
 import { CardPinToggle, PinnedCardsCard } from "./dashboardCardPins";
 import { OpsScurveCard } from "./dashboardScurve";
 import { OpsProgressGroupsCard } from "./dashboardProgressGroups";
+import { OpsBaselineVarianceCard } from "./dashboardBaselineVariance";
 import { OpsPermitsCard } from "./dashboardPermits";
 import { OpsReadinessCard } from "./dashboardReadiness";
 import { KpiDisciplinesCard } from "./dashboardKpis";
@@ -1656,6 +1657,7 @@ export function Dashboard() {
               ),
 
               ops_progress_groups: <OpsProgressGroupsCard q={q} />,
+              ops_baseline_variance: <OpsBaselineVarianceCard q={q} />,
 
               ops_permits_hse: (
                 <>

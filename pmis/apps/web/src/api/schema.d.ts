@@ -15407,6 +15407,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboard/baseline-variance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Baseline against actual per region or contractor and milestone (0.15.1440, R2-2)
+         * @description Read only; not audited. Same rights, scope and filters as `GET /dashboard/progress-groups` (`dashboard.view`, the caller's regions, `region_id`, `project_phase`, `ref_date`).
+         *     **Baseline snapshot.** `baseline` names the selected approved or superseded baseline version the dates come from, with its label and the time it was approved (the plan as frozen at approval); null when none is approved.
+         *     A unit is one milestone of one site with an approved baseline date. For an achieved unit `variance` is the working days (project calendar) from the baseline date to the actual date
+         *     (negative = early); an open unit whose baseline date is before `ref_date` is overdue by the working days from the baseline to `ref_date`.
+         *     Per group and milestone: `units`, `achieved`, `on_time` (achieved with variance 0 or less), `overdue_open`, `avg_variance_wd` (achieved units) and `max_overdue_wd`.
+         *     Groups are listed with the most overdue open units first.
+         *     Dates are copied once at approval and never refreshed. Existing approvals are marked `legacy_capture` with the actual capture time.
+         *     A selected version never falls back to dates from other versions. Drafts are never returned. Future actual dates count as open at ref_date.
+         *     Optional group_key plus milestone_code returns the scoped overdue site rows, 50 per page. Site IDs link to existing site detail pages.
+         */
+        get: operations["getDashboardBaselineVariance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dashboard/milestone-pipeline": {
         parameters: {
             query?: never;
@@ -26609,6 +26637,63 @@ export interface components {
                     earned_pct: number;
                 }[];
             }[];
+        };
+        /** @description 0.15.1440 (R2-2): baseline against actual per group and milestone. */
+        DashboardBaselineVariance: {
+            /** Format: date-time */
+            as_of: string;
+            /** Format: date */
+            ref_date: string;
+            /** @enum {string} */
+            group: "region" | "contractor";
+            scope_regions: number[] | null;
+            versions: components["schemas"]["DashboardBaselineVersion"][];
+            baseline: components["schemas"]["DashboardBaselineVersion"] | null;
+            drilldown: {
+                group_key: string | null;
+                milestone_code: string | null;
+                page: number;
+                page_size: number;
+                total: number;
+                items: {
+                    /** Format: uuid */
+                    site_id: string;
+                    site_code: string;
+                    milestone_code: string;
+                    /** Format: date */
+                    baseline_date: string;
+                    overdue_wd: number | null;
+                }[];
+            };
+            groups: {
+                group_key: string;
+                name: string;
+                name_ar: string | null;
+                units: number;
+                achieved: number;
+                on_time: number;
+                overdue_open: number;
+                milestones: {
+                    milestone_code: string;
+                    units: number;
+                    achieved: number;
+                    on_time: number;
+                    overdue_open: number;
+                    avg_variance_wd: number | null;
+                    max_overdue_wd: number | null;
+                }[];
+            }[];
+        };
+        DashboardBaselineVersion: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+            label: string | null;
+            approved_at: string | null;
+            /** Format: date-time */
+            captured_at: string | null;
+            /** @enum {string} */
+            source: "approval" | "legacy_capture";
         };
         /** @description 0.15.106: the follow-up sections of the dashboard (owner approval 2026-11-26). */
         DashboardOps: {
@@ -59376,6 +59461,40 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDashboardBaselineVariance: {
+        parameters: {
+            query?: {
+                baseline_version?: number;
+                group_key?: string;
+                milestone_code?: string;
+                page?: number;
+                group?: "region" | "contractor";
+                region_id?: components["schemas"]["RegionId"];
+                ref_date?: string;
+                /** @description 0.15.368: keep only the sites of these project phases (values of `sites.project_phase`, from `filters.phases` of `GET /dashboard`), comma-separated, 1 to 24 distinct values of 1 to 60 characters (422 `validation_failed` otherwise). It only narrows, like the filter tree: the caller's regions, row security and every other filter still apply, and a section row that belongs to no site counts only when no phase filter is given. */
+                project_phase?: components["parameters"]["DashboardProjectPhase"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The groups. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardBaselineVariance"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };

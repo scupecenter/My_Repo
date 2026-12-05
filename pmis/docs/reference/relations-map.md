@@ -295,6 +295,8 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 **Record-event webhooks (0860).** `register_records` (trigger `z_outbound_record`) to `outbound_deliveries` through `outbound_destinations` (`events`, new `registers` text[] of `register_definitions.register_key`, empty means all). Payload holds ids, the register key, the time and a link path only. Signing, retry and log are the existing D8 ones.
 **Warehouse materials flow (FINAL-H4).** Contract 0.15.1414, no migration. `GET /warehouse/materials-flow` joins posted `wh_movements` (receipt, issue, return) per item with the Contract Quantities lines (`warehouse_item_id`) and, when installed, the Site Material Reconciliation register (`installed_qty`). Flow tab of the Warehouse screen. Read only.
 
+### R2-2 (0.15.1440)
+`baseline_versions` approval captures `baseline_entries` into region-scoped `baseline_variance_snapshots`. `GET /dashboard/baseline-variance` compares exactly one snapshot version with approved milestone actuals, uses the project working-day calendar, and returns the same scoped rows for overdue-site drill-down. Dashboard card defaults off; Settings > Dashboard explicitly shows it. Existing plan freezes and site pipeline are unchanged.
 
 **Search over scanned files (N-090).** The exact and the typo-tolerant document-content match both read `document_texts` rows with status `done` or `ocr`. The OCR itself is the `documents.ocr` job (setting off by default); search only reads its text, region and module rules unchanged.
 

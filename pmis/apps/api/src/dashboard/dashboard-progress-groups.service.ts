@@ -12,6 +12,7 @@ const GROUPS = ['region', 'contractor'] as const;
 type Group = (typeof GROUPS)[number];
 
 interface UnitRow {
+  wd: number | null;
   group_key: string | null;
   group_name: string | null;
   site_id: string;
@@ -36,6 +37,18 @@ export class DashboardProgressGroupsService {
   ) {}
 
   async get(_auth: AuthContext, q: Query): Promise<Record<string, unknown>> {
+    const { rows, group, refDate, scope } = await this.load(q);
+    const names = new Map<string, string>();
+    const units: ProgressUnit[] = rows.map((r) => {
+      const key = r.group_key ?? '';
+      names.set(key, r.group_name ?? '');
+      return { group_key: key, site_id: r.site_id, milestone_code: r.milestone_code, baseline_date: r.baseline_date, actual_date: r.actual_date };
+    });
+    const groups = progressByGroup(units, {}, refDate).map((g) => ({ ...g, name: names.get(g.group_key) ?? '' }));
+    return { as_of: new Date().toISOString(), ref_date: refDate, group, scope_regions: scope, groups };
+  }
+
+  private async load(q: Query, withWd = false) {
     const scope = await this.access.requireRegions('dashboard', 'view');
     const p = dashboardParams(q);
     await this.access.requireDashboardTab(p.view);
@@ -60,7 +73,7 @@ export class DashboardProgressGroupsService {
                        WHERE p.site_id = s.id AND p.party_id IS NOT NULL
                        ORDER BY p.po_wo_date DESC NULLS LAST, p.pr_date DESC NULLS LAST LIMIT 1) pp ON true
                      LEFT JOIN external_parties ep ON ep.id = pp.party_id`;
-    const rows = await this.db.tx.$queryRaw<UnitRow[]>(Prisma.sql`
+    const inner = Prisma.sql`
       SELECT ${groupSql}, s.id::text AS site_id, b.milestone_code,
              b.baseline_date::text AS baseline_date,
              (SELECT coalesce(ti.actual_date, ti.approved_date)::text
@@ -73,14 +86,14 @@ export class DashboardProgressGroupsService {
                       FROM baseline_entries be JOIN baseline_versions bv ON bv.id = be.version_id AND bv.status = 'approved'
                      WHERE be.site_id = s.id AND be.baseline_date IS NOT NULL
                      ORDER BY be.milestone_code, bv.version DESC) b ON true
-      WHERE s.is_active AND s.overall_status <> 'cancelled' ${siteWhere}`);
-    const names = new Map<string, string>();
-    const units: ProgressUnit[] = rows.map((r) => {
-      const key = r.group_key ?? '';
-      names.set(key, r.group_name ?? '');
-      return { group_key: key, site_id: r.site_id, milestone_code: r.milestone_code, baseline_date: r.baseline_date, actual_date: r.actual_date };
-    });
-    const groups = progressByGroup(units, {}, refDate).map((g) => ({ ...g, name: names.get(g.group_key) ?? '' }));
-    return { as_of: new Date().toISOString(), ref_date: refDate, group, scope_regions: scope, groups };
+      WHERE s.is_active AND s.overall_status <> 'cancelled' ${siteWhere}`;
+    // working days baseline -> actual (achieved) or baseline -> reference date (open and past its baseline); null otherwise
+    const rows = withWd
+      ? await this.db.tx.$queryRaw<UnitRow[]>(Prisma.sql`
+          SELECT x.*, CASE WHEN x.actual_date IS NOT NULL OR x.baseline_date < ${refDate}
+                           THEN cal_workdays_between(x.baseline_date::date, coalesce(x.actual_date, ${refDate})::date) END AS wd
+          FROM (${inner}) x`)
+      : (await this.db.tx.$queryRaw<UnitRow[]>(inner)).map((r) => ({ ...r, wd: null }));
+    return { rows, group, refDate, scope };
   }
 }

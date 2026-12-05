@@ -1978,6 +1978,8 @@ model SlaMasterColumn {
 }
 
 model BaselineVersion {
+  variance_captured_at DateTime? @db.Timestamptz(6)
+  variance_capture_source String?
   id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   version     Int       @unique
   label       String?
@@ -3265,6 +3267,20 @@ model AssignmentReadiness {
 
   @@index([readiness], map: "assignment_readiness_state_idx")
   @@map("assignment_readiness")
+}
+
+// R2-2 approval-time dates. Region-scoped, immutable outside the data reset.
+model BaselineVarianceSnapshot {
+  version_id String @db.Uuid
+  site_id String @db.Uuid
+  region_id Int
+  milestone_code String
+  baseline_date DateTime @db.Date
+  captured_at DateTime @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  source String
+  @@id([version_id, site_id, milestone_code])
+  @@index([region_id, version_id], map: "baseline_variance_snapshots_region_idx")
+  @@map("baseline_variance_snapshots")
 }
 
 // DI-15 (1621): a column name written in a file and the register template column it means. Never a grant. Written only by imp_header_alias_save.

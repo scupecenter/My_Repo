@@ -561,6 +561,7 @@ const DASH_CATALOGUE = {
     { code: 'ops_changes', label_en: 'Change requests and overdue meeting actions', label_ar: 'طلبات التغيير وبنود الاجتماعات المتأخرة' },
     { code: 'ops_finance', label_en: 'Restricted financial summary: advances and disbursed against completion', label_ar: 'ملخص مالي مقيّد: السلف والمنصرف مقابل الإنجاز' },
     { code: 'ops_progress_groups', label_en: 'Progress by region and contractor: planned vs earned', label_ar: 'التقدم حسب المنطقة والمقاول: المخطط مقابل المحقق' },
+    { code: 'ops_baseline_variance', label_en: 'Baseline variance: plan vs actual by milestone', label_ar: 'تباين خط الأساس: المخطط مقابل الفعلي حسب المعلم' },
     { code: 'ops_compare', label_en: 'Comparison: regions and contractors side by side', label_ar: 'مقارنة المناطق والمقاولين جنباً إلى جنب' },
   ],
 };

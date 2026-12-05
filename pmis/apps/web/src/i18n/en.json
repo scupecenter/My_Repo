@@ -4825,7 +4825,29 @@
       "chart_label": "Progress curve: {{list}}",
       "basis": "{{n}} saved weekly snapshots, values frozen at their dates."
     },
-    "progress_groups": {
+        "baseline_variance": {
+      "title": "Baseline variance by region and contractor",
+      "hint": "Baseline dates (the plan frozen at approval) against actual milestone dates, in working days. Negative is early. Read only.",
+      "baseline": "Baseline version {{version}}, approved {{date}}",
+      "no_baseline": "No approved baseline version yet.",
+      "group": "Group",
+      "milestone": "Milestone",
+      "units": "Units",
+      "achieved": "Achieved",
+      "on_time": "On time",
+      "overdue": "Overdue open",
+      "avg": "Average variance (days)",
+      "worst": "Worst overdue (days)",
+      "no_contractor": "No contractor",
+      "empty": "No site has an approved baseline yet.",
+      "version": "Baseline version",
+      "legacy": "Legacy baseline: dates captured on {{date}}, not reconstructed from approval history.",
+      "drill": "Show overdue sites for {{group}}, {{milestone}}",
+      "detail": "{{milestone}}: {{count}} overdue sites",
+      "previous": "Previous",
+      "next": "Next"
+    },
+"progress_groups": {
       "title": "Progress by region and contractor",
       "hint": "Planned (approved baseline dates) against earned (approved milestone dates), per group. Read only.",
       "by_region": "Region",
