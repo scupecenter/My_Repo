@@ -18292,6 +18292,10 @@ export interface components {
             equipment_interval_months?: number;
             template_tokens?: boolean;
         };
+        /** @description 0.15.3121 (ENG-27): the shared comment engine (Settings > Screens > Interface). Off by default; off, the two legacy comment doors run unchanged. */
+        UiCommentEngine: {
+            enabled?: boolean;
+        };
         /** @description 0.15.946 (UX-5): the phone layout (Settings > Screens > Interface). */
         UiFieldFirst: {
             /** @description A bottom tab bar on phones. */
@@ -23377,6 +23381,7 @@ export interface components {
             dash_print?: components["schemas"]["UiDashPrint"];
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
+            comment_engine?: components["schemas"]["UiCommentEngine"];
             field_pwa: components["schemas"]["UiFieldPwa"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
@@ -23402,6 +23407,7 @@ export interface components {
             dash_print?: components["schemas"]["UiDashPrint"];
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
+            comment_engine?: components["schemas"]["UiCommentEngine"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
             map?: components["schemas"]["UiMap"];
             finance_hub?: components["schemas"]["UiFinanceHub"];
