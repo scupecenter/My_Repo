@@ -68,14 +68,15 @@ export function FinanceHubPage() {
   const { t, i18n } = useTranslation();
   const cfg = useFinanceHubSettings();
   const w = cfg.widgets;
-  const summary = useFinanceHubSummary(w.advances || w.invoices);
+  const summary = useFinanceHubSummary(w.advances || w.invoices || w.cost);
   const outstanding = useFinanceHubOutstanding(w.outstanding);
   const s: FinanceHubSummary | undefined = summary.data;
   const adv = s?.advances ?? null;
   const inv = s?.invoices ?? null;
+  const cst = s?.cost ?? null;
   const ctl = useFinanceControls(!!w.controls).data;
-  const anyCard = w.advances || w.invoices || w.controls || w.quick_links || w.templates || w.outstanding;
-  const noAccess = s && s.advances == null && s.invoices == null && outstanding.data?.rows == null;
+  const anyCard = w.advances || w.invoices || w.cost || w.controls || w.quick_links || w.templates || w.outstanding;
+  const noAccess = s && s.advances == null && s.invoices == null && s.cost == null && outstanding.data?.rows == null;
   const hubDefs: HubWidgetDef[] = [
     { id: 'advances', enabled: Boolean(w.advances && adv), render: () => (
             <HubWidget ids={FINANCE_HUB_IDS} id="advances" icon="financeHub" title={t('fhub.adv_title')} link={{ to: '/registers/financial_advances?record_type=advance', label: t('fhub.open_register') }}>
@@ -102,6 +103,47 @@ export function FinanceHubPage() {
                   return <Stat key={i} label={label} value={bk.count} testid={`fh-inv-age-${i}`} />;
                 })}
               </div>
+            </HubWidget>
+    ) },
+    { id: 'cost', enabled: Boolean(w.cost && cst), render: () => (
+            <HubWidget ids={FINANCE_HUB_IDS} id="cost" icon="financeHub" title={t('fhub.cost_title')} link={{ to: '/registers/contract_boq', label: t('fhub.open_register') }}>
+            <p className="text-xs text-mute">{t('fhub.cost_note')}</p>
+            {cst!.packages.length === 0 && <p className="text-sm text-mute" data-testid="fh-cost-none">{t('fhub.cost_none')}</p>}
+            {cst!.packages.length > 0 && (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm" data-testid="fh-cost-table">
+                  <thead><tr className="text-start text-xs text-mute">
+                    <th className="py-1 text-start">{t('fhub.cost_package')}</th><th className="text-end">{t('fhub.cost_budget')}</th><th className="text-end">{t('fhub.cost_baseline')}</th>
+                    <th className="text-end">{t('fhub.cost_committed')}</th><th className="text-end">{t('fhub.cost_invoiced')}</th><th className="text-end">{t('fhub.cost_forecast')}</th>
+                  </tr></thead>
+                  <tbody>
+                    {cst!.packages.map((x) => {
+                      const over = x.budget != null && x.forecast > x.budget;
+                      return (
+                        <tr key={x.package} data-testid={`fh-cost-${x.package || 'none'}`} className="border-t border-line">
+                          <td className="py-1">{x.package || '—'}</td>
+                          <td className="text-end">{x.budget != null ? fmtAmount(x.budget, i18n.language) : '—'}</td>
+                          <td className="text-end">{fmtAmount(x.baseline, i18n.language)}</td>
+                          <td className="text-end">{fmtAmount(x.committed, i18n.language)}</td>
+                          <td className="text-end">{fmtAmount(x.invoiced, i18n.language)}</td>
+                          <td className={`text-end font-semibold ${over ? 'text-lateInk' : ''}`} title={over ? t('fhub.cost_over') : undefined}>{fmtAmount(x.forecast, i18n.language)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {cst!.unassigned_invoiced > 0 && <Stat label={t('fhub.cost_unassigned')} value={fmtAmount(cst!.unassigned_invoiced, i18n.language)} testid="fh-cost-unassigned" />}
+            {cst!.lines_without_price > 0 && <p className="text-xs text-mute" data-testid="fh-cost-no-price">{t('fhub.cost_no_price', { count: cst!.lines_without_price })}</p>}
+            {cst!.invoiced_by_region.length > 0 && (
+              <div className="mt-1 border-t border-line pt-2">
+                <p className="mb-1 text-xs font-semibold text-mute">{t('fhub.cost_regions')}</p>
+                {cst!.invoiced_by_region.map((g) => (
+                  <Stat key={g.region_id ?? 'global'} label={(i18n.language === 'ar' && g.name_ar) || g.name_en || '—'} value={fmtAmount(g.invoiced, i18n.language)} testid={`fh-cost-region-${g.region_id ?? 'global'}`} />
+                ))}
+              </div>
+            )}
             </HubWidget>
     ) },
     { id: 'controls', enabled: Boolean(w.controls && ctl && (ctl.match != null || ctl.duplicates != null || ctl.custody != null)), render: () => (
@@ -193,7 +235,7 @@ export function FinanceHubPage() {
       <PageHeader title={t('fhub.title')} subtitle={t('fhub.subtitle')} settings="finance_hub" />
       {!anyCard && <EmptyState title={t('fhub.all_hidden')} />}
       {anyCard && summary.isError && <p role="alert" className="card p-4 text-lateInk" data-testid="fh-error">{errText(summary.error, t)}</p>}
-      {anyCard && !summary.isError && !s && (w.advances || w.invoices) && <LoadingSkeleton rows={3} />}
+      {anyCard && !summary.isError && !s && (w.advances || w.invoices || w.cost) && <LoadingSkeleton rows={3} />}
       <HubGrid defs={hubDefs} className="grid gap-3 md:grid-cols-2" />
 
       {noAccess && <EmptyState title={t('fhub.no_access')} />}
