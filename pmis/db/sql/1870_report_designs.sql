@@ -1,5 +1,5 @@
--- 1670: Report Center, saved report designs (R3, contract 0.15.609). Additive: one door table and three functions.
--- Mirror: db/sql/1670_report_designs.sql (kept byte-identical).
+-- 1870: Report Center, saved report designs (R3, contract 0.15.609). Additive: one door table and three functions.
+-- Mirror: db/sql/1870_report_designs.sql (kept byte-identical).
 --
 -- A design is a named set of options for one ready report: the display (table, cards, groups, chart), the period, the grouping, the calculated columns and the colour
 -- rules (0.15.608), all inside `options` (validated by the API against the same schema as a report run). A design holds no figures and no rows. Opening one only
@@ -87,7 +87,7 @@ DECLARE def text;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''report_designs''' IN def) = 0 THEN
-    IF position('''report_schedules''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the report_schedules anchor was not found (0896 first)'; END IF;
+    IF position('''report_schedules''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the report_schedules anchor was not found (1847 first)'; END IF;
     EXECUTE replace(def, '''report_schedules''', '''report_schedules'', ''report_designs''');
   END IF;
 END $$;
