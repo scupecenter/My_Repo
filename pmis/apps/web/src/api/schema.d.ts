@@ -2099,7 +2099,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Module keys of current assignments that name no module (read only) */
+        /**
+         * Module keys of current assignments that name no module (read only)
+         * @description Gap 33. Lists each module key held by a current assignment that is neither a built-in module nor a custom register (matched on the part before the first dot, like the database), with the number
+         *     of assignments and people holding it. Such a key grants nothing. Needs `admin.users` view. Nothing is changed. Writes refuse the same keys with 422 `unknown_module` (bulk-assign, bulk-update, copy).
+         */
         get: operations["listUnknownAssignmentModules"];
         put?: never;
         post?: never;
@@ -4973,7 +4977,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Budget, committed, invoiced and advances per order (0.15.1066)
+         * Budget, committed, invoiced and advances per order (0.15.4959)
          * @description FINAL-H1. For each approved, not Cancelled order of the Procurement register, the budget (its Contract Quantities lines), the committed value (po_value), the invoiced amount and the net advances, with the remaining amount and flags. Derived and read only. Null when the caller cannot view the Procurement register; a column is null when its register is not viewable.
          */
         get: operations["getFinanceOrders"];
@@ -5392,7 +5396,7 @@ export interface paths {
         /**
          * Derived "stopped at" issue rows (computed, never stored)
          * @description 0.15.87. One row per stopped site: the site is not finished (not completed or cancelled, On-Air milestone MS6 not approved) and has an open task that is late
-         *     (SLA colour red) or blocked (rejected or suspended). The row shows the LATEST such task in workflow order. `category` and `blocker_reason` come from the map
+         *     (SLA colour red) or blocked (rejected or suspended). The row shows the LATEST such task in workflow order. 0.15.4153: a site whose uplink site (a site code of the file) is not On-Air is stopped by that cause too, category `Telecom`, reason `Uplink Site Not Ready`, `why` `uplink_not_ready`; still one row per site (a site that also has a late or blocked task keeps that row and gets `uplink_not_ready` true). `category` and `blocker_reason` come from the map
          *     `/settings/issue-task-map`; a task without a map row shows `Other` and `not_classified` true. Read only; the caller's regions of `issues` apply.
          */
         get: operations["listIssueStoppedRows"];
@@ -6693,13 +6697,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Hourly rate per role (0.15.1062)
-         * @description 0.15.1062 (migration 1840). System Admin or a delegate of `settings` view. `can_edit` is true for a System Admin or an all-regions settings delegate.
+         * Hourly rate per role (0.15.4957)
+         * @description 0.15.4957 (migration 1840). System Admin or a delegate of `settings` view. `can_edit` is true for a System Admin or an all-regions settings delegate.
          */
         get: operations["getFinanceRates"];
         /**
          * Save the hourly rates (reason, If-Match, audited)
-         * @description 0.15.1062 (migration 1840). System Admin, or a delegate of `settings` edit for all regions. Field errors: `unknown_key`, `invalid`, `duplicate` (one row per role), `out_of_range`.
+         * @description 0.15.4957 (migration 1840). System Admin, or a delegate of `settings` edit for all regions. Field errors: `unknown_key`, `invalid`, `duplicate` (one row per role), `out_of_range`.
          */
         put: operations["setFinanceRates"];
         post?: never;
@@ -14173,7 +14177,10 @@ export interface paths {
         };
         /** Where the CW PAC form takes its quantities (RG-ASB, migration 2912) */
         get: operations["getWarehousePacSettings"];
-        /** Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions) */
+        /**
+         * Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions)
+         * @description `If-Match` is optional; when it is sent, a stale version answers 412. A reason is required; the change is audited (`pac_qty_source_update`) with before and after.
+         */
         put: operations["putWarehousePacSettings"];
         post?: never;
         delete?: never;
@@ -22818,7 +22825,7 @@ export interface components {
             ref: string;
             planned: number;
             note?: string;
-            /** @description 0.15.1061. A code of the list BudgetCategory (Settings, Lists); optional. */
+            /** @description 0.15.4955. A code of the list BudgetCategory (Settings, Lists); optional. */
             category?: string;
         };
         FinanceBudgets: {
@@ -22869,13 +22876,13 @@ export interface components {
         FinanceBudgetReportLine: {
             /** @description 0.15.1058. Party lines only: the sum of the typed values (contract_value of the Contractors register) of the active contracts of the party that are in the budget currency; null when no active contract has a value. */
             contract_value: number | null;
-            /** @description 0.15.1062. Site lines: hours of the finished time entries on the tasks of the site (totals only, no person). null when time tracking has no table or the line is a party line. */
+            /** @description 0.15.4957. Site lines: hours of the finished time entries on the tasks of the site (totals only, no person). null when time tracking has no table or the line is a party line. */
             labor_hours: number | null;
-            /** @description 0.15.1062. Site lines: hours x the hourly rate of the role of each person (finance.rates), in the budget currency. Shown beside the actual cost, not added to it. */
+            /** @description 0.15.4957. Site lines: hours x the hourly rate of the role of each person (finance.rates), in the budget currency. Shown beside the actual cost, not added to it. */
             labor_cost: number | null;
-            /** @description 0.15.1062. Hours of people whose role has no active rate; not priced. */
+            /** @description 0.15.4957. Hours of people whose role has no active rate; not priced. */
             labor_unpriced_hours: number | null;
-            /** @description 0.15.1061. The budget category code of the line (list BudgetCategory); null when none. */
+            /** @description 0.15.4955. The budget category code of the line (list BudgetCategory); null when none. */
             category: string | null;
             /** @description 0.15.1059. Committed cost: the order value (po_value) of the approved, current, not Cancelled procurement orders of the site or the contractor or supplier, in the budget currency; null when there is none or the caller does not read the Procurement register. */
             committed: number | null;
@@ -22888,7 +22895,6 @@ export interface components {
             /** @description 0.15.1056. Site lines only: disbursed minus returned of the approved advances of the site, part of the actual cost; 0 for party lines and when the caller does not read the Advances register. */
             advances: number;
             /** @description 0.15.594, source changed in 0.15.1840. Site lines only: the weighted progress of the site in the Project Status weight tree (same engine and weights as the dashboard card, grouped by site); null for a contractor line, a site with no measured items, or a caller without dashboard rights. */
-            /** @description 0.15.594. Site lines only: the approved share of the milestone-counting tasks of the site (the site map rule); null for a contractor line or a site without such tasks. */
             progress_pct: number | null;
             /** @description 0.15.594. Earned value = planned x progress. null when progress is null. */
             ev: number | null;
@@ -22919,16 +22925,16 @@ export interface components {
             paid: number;
         };
         FinanceBudgetReport: {
-            /** @description 0.15.1060. Equipment cost: tools and equipment items with a purchase cost or a linked invoice (invoices.equipment_id), for callers who read the Tools and equipment register; empty otherwise. */
+            /** @description 0.15.4954. Equipment cost: tools and equipment items with a purchase cost or a linked invoice (invoices.equipment_id), for callers who read the Tools and equipment register; empty otherwise. */
             equipment: components["schemas"]["FinanceBudgetEquipment"][];
-            /** @description 0.15.1061. Planned, actual and paid per budget category (lines without a category are grouped under an empty code). */
+            /** @description 0.15.4955. Planned, actual and paid per budget category (lines without a category are grouped under an empty code). */
             by_category: {
                 category: string;
                 planned: number;
                 actual: number;
                 paid: number;
             }[];
-            /** @description 0.15.1062. True when the labor cost columns are filled (time tracking exists and the caller reads the Invoices register). */
+            /** @description 0.15.4957. True when the labor cost columns are filled (time tracking exists and the caller reads the Invoices register). */
             labor_included: boolean;
             /** @description 0.15.1059. True when the caller reads the Procurement register, so the committed cost is shown. */
             committed_included: boolean;
@@ -23144,7 +23150,7 @@ export interface components {
             /** @enum {string} */
             size: "sm" | "md" | "lg";
             /** @enum {string} */
-            align: "start" | "center";
+            align: "start" | "center" | "end";
             /** @enum {string} */
             density: "compact" | "normal" | "comfortable";
             wrap: boolean;
@@ -23282,11 +23288,11 @@ export interface components {
                 templates: boolean;
                 /** @description 0.15.1065 (GR-7): the finance controls card. */
                 controls?: boolean;
-                /** @description 0.15.1062: the cost card (baseline, committed, invoiced, forecast per package). */
+                /** @description 0.15.4957: the cost card (baseline, committed, invoiced, forecast per package). */
                 cost?: boolean;
                 outstanding: boolean;
             };
-            /** @description 0.15.1062: the budget per package code of the BOQ packages list. */
+            /** @description 0.15.4957: the budget per package code of the BOQ packages list. */
             cost_budget?: {
                 [key: string]: number;
             };
@@ -23297,7 +23303,7 @@ export interface components {
             /** @description 0.15.1065 (GR-7): default false, the match only warns. When true, saving an invoice as Paid is refused (422 `payment_blocked`) while the 3-way match flags its order. */
             block_payment?: boolean;
         };
-        /** @description 0.15.1066 (FINAL-H1). The finance of each order, derived. Amounts are in the currency; an order with another currency has committed null. */
+        /** @description 0.15.4959 (FINAL-H1). The finance of each order, derived. Amounts are in the currency; an order with another currency has committed null. */
         FinanceOrders: {
             currency: string;
             orders: number;
@@ -23383,7 +23389,7 @@ export interface components {
             currency: string;
         };
         FinanceHubSummary: {
-            /** @description 0.15.1062 (G-4). Null when the caller cannot view the contract_boq module. Derived only. baseline = contract quantity x unit price; committed = the lines whose order is linked; invoiced = invoices not Cancelled or Disputed, put on a package through their order (an order on no package or on several goes to unassigned_invoiced); forecast = the largest of baseline, committed and invoiced. */
+            /** @description 0.15.4957 (G-4). Null when the caller cannot view the contract_boq module. Derived only. baseline = contract quantity x unit price; committed = the lines whose order is linked; invoiced = invoices not Cancelled or Disputed, put on a package through their order (an order on no package or on several goes to unassigned_invoiced); forecast = the largest of baseline, committed and invoiced. */
             cost?: {
                 /** @example LYD */
                 currency: string;
@@ -23539,6 +23545,7 @@ export interface components {
             inline: boolean;
             composers: boolean;
             navigation: boolean;
+            pages: boolean;
         };
         /** @description 0.15.185. The sections of the interface features setting; every section is complete. */
         UiFeatures: {
@@ -29888,7 +29895,7 @@ export interface components {
                 /** @enum {string} */
                 size?: "sm" | "md" | "lg";
                 /** @enum {string} */
-                align?: "start" | "center";
+                align?: "start" | "center" | "end";
                 wrap?: boolean;
                 zebra?: boolean;
                 groupbar?: boolean;
@@ -35238,35 +35245,6 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
-    listUnknownAssignmentModules: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The keys, possibly none. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: {
-                            module_key: string;
-                            assignments: number;
-                            users: number;
-                        }[];
-                        total: number;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     listAssignments: {
         parameters: {
             query?: {
@@ -35294,6 +35272,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PageEnvelope"] & {
                         items?: components["schemas"]["Assignment"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listUnknownAssignmentModules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The keys, possibly none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            module_key: string;
+                            assignments: number;
+                            users: number;
+                        }[];
+                        total: number;
                     };
                 };
             };
@@ -57357,6 +57364,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
                         qty_source: "as_built" | "net";
                         version: number;
                         /** Format: date-time */
@@ -57382,6 +57390,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["WithReason"] & {
+                    /** @enum {string} */
                     qty_source: "as_built" | "net";
                 };
             };
@@ -57395,6 +57404,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
                         qty_source: "as_built" | "net";
                         version: number;
                         /** Format: date-time */
