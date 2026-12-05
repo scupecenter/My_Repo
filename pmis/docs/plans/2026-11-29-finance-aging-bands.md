@@ -1,5 +1,7 @@
 # Finance hub aging bands (S5, part 1)
 
+Status (checked against main 2026-12-04): appears built, 3 of 3 identifiers and paths it names exist in the code.
+
 The aging buckets of the open invoices on the Finance hub were two fixed bounds. They are now a list of 2 to 6 ascending day bounds in the same guarded setting (`ui.features`, section `finance_hub`, key `aging_days`), edited on Settings > Screens > Finance hub (add and remove a bound, EN/AR hints).
 
 - Migration 1020 patches `ui_features_validate()` in place (idempotent). The seed `[30, 60]` stays, so nothing changes until a list is saved.
