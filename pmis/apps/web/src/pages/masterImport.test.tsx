@@ -113,6 +113,12 @@ describe('Template mapping and aliases (Q207, Q8, Q10)', () => {
     await u.type(screen.getByTestId('alias-reason'), 'owner mapping');
     await u.click(screen.getByTestId('alias-save'));
     await waitFor(() => expect(screen.getByTestId('tmap-alias-team lead (cw)')).toHaveAttribute('data-status', 'mapped'));
+    // DI-9: unlink switches the name off (reason, audited, nothing deleted)
+    await u.click(screen.getByTestId('tmap-alias-toggle-team lead (cw)'));
+    expect(await screen.findByTestId('alias-unlink-note')).toBeInTheDocument();
+    await u.type(screen.getByTestId('alias-reason'), 'wrong link');
+    await u.click(screen.getByTestId('alias-save'));
+    await waitFor(() => expect(screen.getByTestId('tmap-alias-team lead (cw)').className).toContain('line-through'));
   });
 
   it('renders in Arabic', async () => {
