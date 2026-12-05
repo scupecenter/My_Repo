@@ -43,8 +43,8 @@
 .st:hover .node{transform:translateY(-2px);border-color:var(--mute)}
 .st .node svg.rg{position:absolute;inset:-2px;width:70px;height:70px;transform:rotate(-90deg)}
 [dir=rtl] .st .node svg.rg{transform:rotate(-90deg) scaleY(-1)}
-.st .node b{font-size:20px;line-height:1;position:relative}
-.st .node small{display:block;font-size:11px;color:var(--mute);position:relative}
+.st .node b{font-size:calc(20px * var(--fs, 1));line-height:1;position:relative}
+.st .node small{display:block;font-size:calc(11px * var(--fs, 1));color:var(--mute);position:relative}
 .st.ghost .node{border-style:dashed;background:transparent}
 .st.cur .node{border-color:var(--open);box-shadow:0 0 0 5px var(--openBg)}
 .st.late .node{border-color:var(--late);box-shadow:0 0 0 5px var(--lateBg)}

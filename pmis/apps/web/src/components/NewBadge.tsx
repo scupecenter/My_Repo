@@ -8,5 +8,5 @@ export function NewBadge({ feature, className = '' }: { feature: NewFeatureKey; 
   const { t } = useTranslation();
   const cfg = useUiFeatures().new_badge;
   if (!isNew(NEW_FEATURES[feature], tripoliToday(), cfg)) return null;
-  return <span data-testid={`new-badge-${feature}`} title={t('ui.new_hint')} className={`chip ms-1 bg-accentSoft px-1.5 py-0 text-[10px] uppercase tracking-wide text-accentText ${className}`}>{t('ui.new')}</span>;
+  return <span data-testid={`new-badge-${feature}`} title={t('ui.new_hint')} className={`chip ms-1 bg-accentSoft px-1.5 py-0 text-3xs uppercase tracking-wide text-accentText ${className}`}>{t('ui.new')}</span>;
 }

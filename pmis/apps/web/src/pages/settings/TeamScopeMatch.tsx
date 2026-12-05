@@ -79,7 +79,7 @@ export function TeamScopeMatch({ readOnly = false }: { readOnly?: boolean }) {
               {cols.map((code) => (
                 <th key={code} className="p-2 text-center" data-testid={`tsm-col-${code}`}>
                   <span className="inline-flex items-center gap-1">{label(code)}
-                    {groupsOf(code).length > 0 && <span className="chip px-1 text-[10px]">{groupsOf(code).join(' + ')}</span>}
+                    {groupsOf(code).length > 0 && <span className="chip px-1 text-3xs">{groupsOf(code).join(' + ')}</span>}
                     {editable && <button type="button" className="btn btn-ghost p-0.5" aria-label={t('scopeMatch.remove', { name: label(code) })} data-testid={`tsm-remove-col-${code}`}
                       onClick={() => setDraft({ ...cur, specializations: cur.specializations.filter((x) => x !== code), scopes: cur.scopes.map((s) => ({ ...s, allowed: s.allowed.filter((x) => x !== code) })) })}><X size={12} /></button>}
                   </span>
