@@ -1084,7 +1084,11 @@
     "react_ack": "استلمت",
     "resolve": "تعليم كمحلول",
     "resolved": "تم الحل",
-    "reopen": "إعادة الفتح"
+    "reopen": "إعادة الفتح",
+    "assigned_to": "مُسند إلى {{name}}",
+    "assignment_due": "الاستحقاق {{date}}",
+    "assignment_done": "تم الإجراء",
+    "assignment_open": "إجراء مفتوح"
   },
   "drawer": {
     "actual_default": "القيمة الافتراضية: اليوم. غيّرها إذا انتهى العمل في يوم آخر. تُحفظ عند الإرسال.",
