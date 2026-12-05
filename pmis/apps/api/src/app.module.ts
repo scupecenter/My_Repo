@@ -171,6 +171,8 @@ import { TeamScopeMatchService } from './settings/team-scope-match.service';
 import { GecolOrderWarningsController } from './settings/gecol-order-warnings.controller';
 import { GecolOrderWarningsService } from './settings/gecol-order-warnings.service';
 import { ImportsSettingsController } from './settings/imports-settings.controller';
+import { AssetLabelsSettingsController } from './settings/asset-labels-settings.controller';
+import { AssetLabelsSettingsService } from './settings/asset-labels-settings.service';
 import { TemplateNoticeSettingsController } from './settings/template-notice-settings.controller';
 import { TemplateNoticeSettingsService } from './settings/template-notice-settings.service';
 import { KanbanController } from './kanban/kanban.controller';
@@ -393,6 +395,7 @@ GuestAccessController,
       SchedulesController, // 0.15.2772 (own line)
       PasskeySettingController, PasskeyController, // S4
       SecurityPagesController, // 0.15.893 (own line: N-050 security settings role access)
+      AssetLabelsSettingsController,
       TemplateNoticeSettingsController,
       CspReportController, // SEC-3
       DuplicateRowsSettingsController,
@@ -462,6 +465,7 @@ GuestAccessService,
       FileLimitsService, // 0.15.2771 (own line)
       PasskeyService, // S4
       DuplicateRowsSettingsService,
+      AssetLabelsSettingsService,
       TemplateNoticeSettingsService,
       ScenarioService, // P1 (0052)
       ListCataloguesService,
