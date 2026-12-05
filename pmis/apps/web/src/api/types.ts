@@ -142,6 +142,7 @@ export type LoginBgSlot = S['LoginBgSlot'];
 export type SupportLink = S['SupportLink'];
 export type NavLayoutT = S['NavLayout'];
 export type Calendar = S['Calendar'];
+export type CalendarEngine = S['CalendarEngine'];
 export type WeekendDaysResult = S['WeekendDaysResult'];
 export type SlaRule = S['SlaRule'];
 export type WeightSet = S['WeightSet'];
