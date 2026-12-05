@@ -168,7 +168,7 @@ describe("enum value lists on GET /saved-views/filter-fields", () => {
     expect([...cat.values()].every((f) => f.group?.key)).toBe(true);
   });
 
-  it("limits the values to the regions of the caller: a Tripoli reader never sees a Benghazi value", async () => {
+  it("limits the values to the regions of the caller: a City A reader never sees a City B value", async () => {
     const tripoli = await actor(app, db, { regions: [1], grants: SITES_VIEW });
     for (const screen of ["sites", "site-master-master", "site-master-cw"]) {
       const cat = await catalogue(tripoli, screen);

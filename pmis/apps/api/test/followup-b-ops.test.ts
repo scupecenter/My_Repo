@@ -75,7 +75,7 @@ describe('Q245: calendar.official_confirmed resets when the year changes', () =>
     expect(runs[runs.length - 1]).toMatchObject({ outcome: 'ok', rows: '0' });
   });
 
-  it('a confirmation made in the current year stays, also one made just after midnight of 1 January in Tripoli (22:30 UTC of the day before)', async () => {
+  it('a confirmation made in the current year stays, also one made just after midnight of 1 January in City A (22:30 UTC of the day before)', async () => {
     const y = await year();
     await confirmedAt(null);
     await app.get(JobsService).runOnce();
@@ -85,7 +85,7 @@ describe('Q245: calendar.official_confirmed resets when the year changes', () =>
     expect(await confirmed()).toBe(true);
   });
 
-  it('a confirmation made at 23:30 on 31 December in Tripoli belongs to the old year and is reset (a missed night is caught up)', async () => {
+  it('a confirmation made at 23:30 on 31 December in City A belongs to the old year and is reset (a missed night is caught up)', async () => {
     const y = await year();
     await db.query(`UPDATE settings SET value = 'true'::jsonb, updated_at = make_timestamptz($1, 12, 31, 23, 30, 0, 'Africa/Tripoli') WHERE key = 'calendar.official_confirmed'`, [y - 1]);
     expect((await app.get(JobsService).runOnce())!.calendarReset).toBe(1);

@@ -281,7 +281,7 @@ describe('delay attribution (draft)', () => {
 });
 
 describe('visibility: regions and modules (B3, VI-04)', () => {
-  it('a Tripoli user sees the Tripoli counts only, never the Benghazi ones', async () => {
+  it('a City A user sees the City A counts only, never the City B ones', async () => {
     const d = await get(tripoli);
     expect(d.headline.sites_total).toBe(5);
     expect(d.headline.by_overall_status).toEqual({ not_started: 1, in_progress: 3, on_hold: 0, completed: 1, cancelled: 1 });
@@ -306,7 +306,7 @@ describe('visibility: regions and modules (B3, VI-04)', () => {
     expect(JSON.stringify(d)).not.toContain('DASH-B');
   });
 
-  it('computes the Project Status of the Tripoli sites only, and says that the central items are hidden', async () => {
+  it('computes the Project Status of the City A sites only, and says that the central items are hidden', async () => {
     const d = await get(tripoli);
     expect(d.headline.project_status.progress_pct).toBeCloseTo(45.695, 2);
     expect(d.meta.project_wide).toBe(false);
@@ -578,7 +578,7 @@ describe('site map (OV-12, 0.14.5)', () => {
       'longitude', 'milestone_code', 'name', 'name_ar', 'on_air_reached', 'overall_status', 'region_id', 'site_code', 'stream_code', 'sub_region', 'task_progress_pct', 'tower_owner']);
   });
 
-  it('a user limited to Tripoli sees only the Tripoli sites and counts', async () => {
+  it('a user limited to City A sees only the City A sites and counts', async () => {
     const m = await map(tripoliSites);
     expect(m.scope_regions).toEqual([1]);
     expect(m.items.every((x: J) => x.region_id === 1)).toBe(true);

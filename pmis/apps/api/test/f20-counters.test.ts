@@ -271,7 +271,7 @@ describe("F20 counters: the seven former gaps and the Site Master counts (contra
     for (const m of menus) expect(Number.isInteger(m.sites)).toBe(true);
   });
 
-  it("applies the B3 region scope: a Tripoli reader sees only the Tripoli figures", async () => {
+  it("applies the B3 region scope: a City A reader sees only the City A figures", async () => {
     const res = await tripoli.api.call("get", "/dashboard/extras");
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     const body = res.body as J;

@@ -304,7 +304,7 @@ describe('SLA rule sets: versions, publishing and applying to open tasks', () =>
     expect((await plain.api.call('patch', `/settings/sla-rule-sets/${draftId}`, { reason: 'try', rules: [rule()] }, { 'If-Match': draftTag })).status).toBe(403);
   });
 
-  it('changes D-1 to 4 to 6 working days (2 to 3 in Tripoli) in the draft and previews the effect on open tasks', async () => {
+  it('changes D-1 to 4 to 6 working days (2 to 3 in City A) in the draft and previews the effect on open tasks', async () => {
     const patch = await admin.api.call('patch', `/settings/sla-rule-sets/${draftId}`, { reason: 'D-1 is tighter in Tripoli, looser elsewhere', rules: [
       rule({ overrides: [{ region_id: 1, min_working_days: 2, max_working_days: 3 }] }),
     ] }, { 'If-Match': draftTag });

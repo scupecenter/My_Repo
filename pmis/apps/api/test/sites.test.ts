@@ -45,7 +45,7 @@ describe('visibility: region RLS and the module scope (B3)', () => {
     expect(codes((await admin.api.call('get', `/sites?q=${PREFIX}&limit=200`)).body)).toEqual(expect.arrayContaining([tripoli.code, benghazi.code]));
   });
 
-  it('scopes never cross: Tripoli for all modules plus Benghazi for the Warehouse only shows Tripoli sites', async () => {
+  it('scopes never cross: City A for all modules plus City B for the Warehouse only shows City A sites', async () => {
     const tripoli = await site(1);
     const benghazi = await site(5);
     const user = await makeUser(db, { status: 'active' });
