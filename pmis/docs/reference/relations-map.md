@@ -343,6 +343,7 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 **On-Air board of the regions (N-115, no migration).** Read only. `GET /dashboard/on-air-board` reads the MS6 task approvals of the sites in the caller's scope (the same rows the monthly counter reads); nothing is written and nothing runs on a timer.
 
 
+**Animated numbers (Settings > Screens > Motion, ENG-18).** No table, column, endpoint or migration. A per-browser preference `pmis.countup` (default on) decides whether a figure counts up when it first shows and steps to a new value when the user caused the change (the global mutation cache opens a short window). Display only: every figure still reads the same data and goes through the one number format (`fmtNum` / `fmtPct`), so the dashboard digits setting now reaches every headline figure. Money counts on open only.
 **Dashboard screen settings (Settings > Screens > Dashboard).** No table, column or endpoint. It reads `GET /settings/ui-features` and resets six sections with `PUT /settings/ui-features` (the existing audited save). The browser reset touches only `dash.*` local keys.
 
 

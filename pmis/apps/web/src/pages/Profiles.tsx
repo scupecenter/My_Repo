@@ -1,5 +1,6 @@
 import { AccessRequestsPanel } from '@/components/AccessRequestsPanel';
 import { AccessRequestTexts } from '@/components/AccessRequestTexts';
+import { AnimatedMsg } from "@/components/AnimatedNumber";
 import { UnopenableModulesNote } from '@/components/UnopenableModulesNote';
 import { Copy, Plus } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -77,7 +78,7 @@ function ProfileForm({ profile, from, onClose }: { profile?: PermissionProfile; 
       <p className="text-xs text-mute" data-testid="profile-diff" role="status">{diff.added.length || diff.removed.length ? t('profiles.diff', { added: diff.added.length, removed: diff.removed.length }) : t('profiles.diff_none')}</p>
       {needSeen && changed && (
         <div className="rounded-md border border-warn/40 bg-warn/10 p-3 text-sm" data-testid="profile-preview">
-          <p className="font-semibold">{t('profiles.preview_applies', { count: affected })}</p>
+          <p className="font-semibold"><AnimatedMsg i18nKey="profiles.preview_applies" values={{ count: affected }} k="profiles-applies" /></p>
           {diffNow.added.length > 0 && <p className="mt-1"><b>{t('profiles.preview_added')}</b> {describeGrants(diffNow.added, gridRows, (a) => t(`profiles.action.${a}`)).join('; ')}</p>}
           {diffNow.removed.length > 0 && <p className="mt-1"><b>{t('profiles.preview_removed')}</b> {describeGrants(diffNow.removed, gridRows, (a) => t(`profiles.action.${a}`)).join('; ')}</p>}
           <label className="mt-2 flex items-center gap-2"><input type="checkbox" data-testid="profile-preview-seen" checked={seen} onChange={(e) => setSeen(e.target.checked)} />{t('profiles.preview_seen')}</label>
@@ -128,7 +129,7 @@ export function Profiles() {
             <tr key={p.id} className="border-b border-line" data-testid={`profile-row-${p.code}`}>
               <td className="p-2 font-semibold">{(i18n.language === 'ar' && p.name_ar) || p.name_en}{p.description && <div className="text-xs font-normal text-mute">{p.description}</div>}</td>
               <td className="mono p-2 text-xs" dir="ltr">{p.code}</td>
-              <td className="p-2">{t('profiles.n_grants', { count: p.grants.length })}</td>
+              <td className="p-2"><AnimatedMsg i18nKey="profiles.n_grants" values={{ count: p.grants.length }} k={`profiles-grants-${p.id}`} /></td>
               <td className="p-2">{p.assignment_count ?? 0}</td>
               <td className="p-2"><span className={`chip ${p.is_active ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{p.is_active ? t('profiles.active') : t('profiles.inactive')}</span></td>
               <td className="p-2 text-end"><button className="btn" data-testid={`profile-edit-${p.code}`} onClick={() => setDlg(p)}>{t('common.edit')}</button> <Tip text={t('roles.duplicate_tip')}><button type="button" className="btn px-2" data-testid={`profile-copy-${p.code}`} aria-label={`${t('roles.duplicate')} ${(i18n.language === 'ar' && p.name_ar) || p.name_en}`} onClick={() => setCopy(p)}><Copy size={14} aria-hidden /></button></Tip></td>

@@ -1,5 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { Download, ShieldCheck, X } from 'lucide-react';
+import { AnimatedMsg } from "@/components/AnimatedNumber";
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
@@ -138,7 +139,7 @@ export function AuditLog() {
       <PageHeader title={t('nav.audit')} subtitle={t('logs.audit_subtitle')} settings="audit_log" />
       <Toolbar
         filters={<SavedViews screen="audit-log" value={f} onApply={setF} empty={EMPTY_FILTER} table={tbl} />}
-        count={<span className="text-sm text-mute" data-testid="audit-count">{t('logs.shown', { count: q.items.length })}</span>}
+        count={<span className="text-sm text-mute" data-testid="audit-count"><AnimatedMsg i18nKey="logs.shown" values={{ count: q.items.length }} k="audit-shown" /></span>}
         tools={<>
           <LayoutPanel testid="audit-log-layout" table={tbl} /><ColumnMenu density={false} api={tbl} label={(id) => t(`logs.c_${id}`)} />
           {admin && <button className="btn" data-testid="audit-integrity" disabled={verify.isPending} onClick={check}><ShieldCheck size={14} />{t('logs.integrity')}</button>}

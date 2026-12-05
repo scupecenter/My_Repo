@@ -1,4 +1,6 @@
 import { useTranslation } from "react-i18next";
+import { AnimatedText } from "@/components/AnimatedNumber";
+import { fmtNum, fmtPct } from "@/lib/dashFormat";
 import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
@@ -103,7 +105,7 @@ export function KpiDisciplinesCard({
               ) : x.extra ? (
                 <>
                   <b className="text-2xl tnum" data-testid={`dash-kpi-${x.key}-value`}>
-                    {x.extra.open_orders ?? "–"}
+                    {x.extra.open_orders == null ? "–" : <AnimatedText text={fmtNum(x.extra.open_orders)} k={`dash-kpi-${x.key}`} />}
                   </b>
                   <span className="text-xs text-mute">
                     {t("dash.kpis.open_orders")}
@@ -113,7 +115,7 @@ export function KpiDisciplinesCard({
               ) : (
                 <>
                   <b className="text-2xl tnum" data-testid={`dash-kpi-${x.key}-value`}>
-                    {pct === null ? "–" : `${pct}%`}
+                    {pct === null ? "–" : <AnimatedText text={fmtPct(pct)} k={`dash-kpi-${x.key}`} />}
                   </b>
                   <span className="text-xs text-mute">{t("dash.kpis.sites_of", { done: x.done ?? 0, total: x.total ?? 0 })}</span>
                 </>

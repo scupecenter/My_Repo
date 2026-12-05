@@ -10251,6 +10251,8 @@
     "onair_board_label": "Show the On-Air board of the regions on the dashboard",
     "onair_board_note": "Which region took the most sites On-Air this month, and the months in a row each region has taken at least one. Read only; saved in this browser.",
     "celebrate_note": "A short celebration on the screen when the site you have open reaches On-Air. It never plays on first load. With reduced motion only the message shows. Saved in this browser.",
+    "countup_label": "Count numbers up and down",
+    "countup_note": "Figures count up from zero when a screen opens, and step up or down when you add, delete or approve something. A change that arrives by itself (a refresh in the background) just shows the new value. Money amounts count up on open only. Off when reduced motion is on. Saved in this browser.",
     "swipe_label": "Swipe on cards (phones and tablets)",
     "swipe_note": "Swipe a board card toward the end of the line to run its main action, toward the start to open its menu. Touch screens only; saved in this browser."
   },
