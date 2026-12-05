@@ -6651,6 +6651,7 @@ export interface paths {
         /**
          * Company score ranking (computed on read)
          * @description K5 (migration 0878). Needs `contractors` view. One row per active company: `total` 0-100 (null when no factor has data), `base`, the bounded manual `adjustment`, `manual` (true when an
+         * @description K5 (migration 0820). Needs `contractors` view. One row per active company: `total` 0-100 (null when no factor has data), `base`, the bounded manual `adjustment`, `manual` (true when an
          *     adjustment is applied), the eight computed `factors` (`value`, `source` computed or none, `weight`, `used_weight` after re-weighting) and the `flow` they come from (SLA tasks and late days, sites
          *     and starts within the grace after the access permit, average days assigned to access and access to start, PO value, daily rate and delay cost). Nothing is typed. Best first, no data last.
          */
@@ -6673,6 +6674,7 @@ export interface paths {
         /**
          * Score of one company with its factors
          * @description K5 (migration 0878). Needs `contractors` view. 404 when the company is not active or not visible.
+         * @description K5 (migration 0820). Needs `contractors` view. 404 when the company is not active or not visible.
          */
         get: operations["getCompanyScore"];
         put?: never;
@@ -6695,6 +6697,7 @@ export interface paths {
         /**
          * Set the bounded manual adjustment of the total (reason required, audited)
          * @description K5 (migration 0878). Points within plus or minus `adjust_bound` of the settings; 0 clears it. System Admin, or a delegate of `settings` edit for all regions.
+         * @description K5 (migration 0820). Points within plus or minus `adjust_bound` of the settings; 0 clears it. System Admin, or a delegate of `settings` edit for all regions.
          */
         post: operations["setCompanyScoreAdjustment"];
         delete?: never;
@@ -6773,11 +6776,13 @@ export interface paths {
         /**
          * Weights, adjustment bound and delay ceiling of the company score
          * @description K5 (migration 0878). Needs `contractors` view. `can_edit` is true for a System Admin or an all-regions settings delegate.
+         * @description K5 (migration 0820). Needs `contractors` view. `can_edit` is true for a System Admin or an all-regions settings delegate.
          */
         get: operations["getCompanyScoreSettings"];
         /**
          * Save the settings (reason, If-Match, audited)
          * @description K5 (migration 0878). The eight weights are whole numbers adding up to 100 (`sum_not_100`); `adjust_bound` 5, 10, 20 or 100 (no limit); `delay_ceiling` 1-3650 days; `grace_days` 0-365 (days allowed between access and the first work start); `cost_ceiling_pct` 1-100 (delay cost as a percent of the PO value that scores 0). Audited as `company_score_config`.
+         * @description K5 (migration 0820). The eight weights are whole numbers adding up to 100 (`sum_not_100`); `adjust_bound` 0-50; `delay_ceiling` 1-3650 days; `grace_days` 0-365 (days allowed between access and the first work start); `cost_ceiling_pct` 1-100 (delay cost as a percent of the PO value that scores 0). Audited as `company_score_config`.
          */
         put: operations["setCompanyScoreSettings"];
         post?: never;
@@ -16997,6 +17002,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/{key}/send-contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a text notice of a report to saved company contacts (0.15.827)
+         * @description 0.15.827. Needs the switch in Settings > Data > Reports (OFF by default; 403 `action_forbidden` while OFF, before the report is run) and view on Companies. Contacts are active, have an email address and belong to an active company (422 otherwise). The mail is a notice only, with no figures, no file and no link. The figures are saved as a snapshot and each contact is logged. The export lock applies.
+         */
+        post: operations["sendReportToContacts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports/deliveries": {
         parameters: {
             query?: never;
@@ -17098,6 +17123,30 @@ export interface paths {
          * @description 0.15.603. System Admin or an all-regions delegate of settings edit. A reason of 3 or more characters, If-Match required. Audited as reports_config_update.
          */
         put: operations["setReportsSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/reports/company-contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The switch "send to company contacts" (0.15.827)
+         * @description 0.15.827. Any signed-in user reads it. OFF by default. The response carries an ETag.
+         */
+        get: operations["getReportsCompanyContacts"];
+        /**
+         * Switch sending to company contacts ON or OFF (0.15.827)
+         * @description 0.15.827. System Admin or an all-regions delegate of settings edit. A reason of 3 or more characters, If-Match required. Audited as reports_company_contacts_update.
+         */
+        put: operations["setReportsCompanyContacts"];
         post?: never;
         delete?: never;
         options?: never;
@@ -17317,6 +17366,36 @@ export interface components {
             /** @enum {string} */
             group_by?: "state" | "region" | "record_type" | "site_code";
         };
+        ReportSendContactsInput: {
+            contact_ids: string[];
+            note?: string;
+            region_id?: number;
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
+            /** Format: uuid */
+            company_id?: string;
+            /** @enum {string} */
+            group_by?: "state" | "region" | "record_type" | "site_code";
+        };
+        ReportSendContactsResult: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            as_of: string;
+            contacts: number;
+        };
+        ReportsCompanyContacts: {
+            /** @description OFF by default. Nothing is sent to a company contact while OFF. */
+            enabled: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            /** Format: uuid */
+            updated_by?: string | null;
+            version: number;
+            can_edit: boolean;
+        };
         ReportSendResult: {
             /** Format: uuid */
             id: string;
@@ -17349,6 +17428,16 @@ export interface components {
                     status: "queued" | "skipped" | "failed";
                     error?: string | null;
                 }[];
+                /** @description 0.15.827. The company contacts that got a notice. */
+                contacts?: {
+                    /** Format: uuid */
+                    contact_id: string;
+                    name: string;
+                    company: string;
+                    /** @enum {string} */
+                    status: "queued" | "skipped" | "failed";
+                    error?: string | null;
+                }[];
             }[];
         };
         ReportScheduleInput: {
@@ -17358,6 +17447,8 @@ export interface components {
             report_key: string;
             params?: components["schemas"]["ReportRunInput"];
             recipients: string[];
+            /** @description 0.15.827. Saved company contacts that also get a text notice while the switch in Settings > Data > Reports is ON. */
+            contact_ids?: string[];
             note?: string;
             /** @enum {string} */
             cadence: "daily" | "weekly" | "monthly";
@@ -17374,6 +17465,7 @@ export interface components {
                 [key: string]: unknown;
             };
             recipients: string[];
+            contact_ids?: string[];
             note?: string | null;
             /** @enum {string} */
             cadence: "daily" | "weekly" | "monthly";
@@ -17502,6 +17594,27 @@ export interface components {
                     label: string;
                     value: number;
                 }[];
+            };
+        };
+        RecordTemplateValue: string | number | boolean | string[] | null;
+        RecordTemplate: {
+            /** Format: uuid */
+            id: string;
+            register_key: string;
+            name: string;
+            record_type: string | null;
+            data: {
+                [key: string]: components["schemas"]["RecordTemplateValue"];
+            };
+            /** Format: date-time */
+            created_at: string;
+        };
+        RecordTemplateInput: {
+            register_key: string;
+            name: string;
+            record_type?: string | null;
+            data: {
+                [key: string]: components["schemas"]["RecordTemplateValue"];
             };
         };
         /** @description The setting `registers.structure_change` (0.15.403). */
@@ -44137,6 +44250,7 @@ export interface operations {
                      * @enum {integer}
                      */
                     adjust_bound: 5 | 10 | 20 | 100;
+                    adjust_bound: number;
                     delay_ceiling: number;
                     grace_days: number;
                     cost_ceiling_pct: number;
@@ -62452,6 +62566,36 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    sendReportToContacts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportSendContactsInput"];
+            };
+        };
+        responses: {
+            /** @description Queued. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSendContactsResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listReportDeliveries: {
         parameters: {
             query?: {
@@ -62612,6 +62756,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReportsSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getReportsCompanyContacts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switch. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportsCompanyContacts"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setReportsCompanyContacts: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The switch after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportsCompanyContacts"];
                 };
             };
             401: components["responses"]["Unauthorized"];
