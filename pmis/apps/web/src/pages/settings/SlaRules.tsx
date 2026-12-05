@@ -451,6 +451,17 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                   </td>
                   <td className="p-2">
                     <Switch label={<>{r.pending_confirmation && <span className="chip bg-waitBg text-waitInk" data-testid={`sla-pending-badge-${r.task_code}`}>{t("sla.pending_confirmation")}</span>}</>} data-testid={`sla-pending-${r.task_code}`} disabled={!draft} checked={!!r.pending_confirmation} onChange={(e) => upd(r, { pending_confirmation: e.target.checked })} />
+                    <label className="flex items-center gap-1 text-xs">
+                      <input
+                        type="checkbox"
+                        data-testid={`sla-pending-${r.task_code}`}
+                        aria-label={`${r.task_code} ${t("sla.pending_confirmation")}`}
+                        disabled={!draft}
+                        checked={!!r.pending_confirmation}
+                        onChange={(e) => upd(r, { pending_confirmation: e.target.checked })}
+                      />
+                      {r.pending_confirmation && <span className="chip bg-waitBg text-waitInk" data-testid={`sla-pending-badge-${r.task_code}`}>{t("sla.pending_confirmation")}</span>}
+                    </label>
                   </td>
                 </tr>,
                 (draft || (r.overrides ?? []).length > 0) && (
