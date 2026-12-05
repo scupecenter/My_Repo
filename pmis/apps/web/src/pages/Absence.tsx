@@ -53,7 +53,7 @@ export function CoverDialog({ alert, decision, onClose, personOnly = false }: { 
   const warned = m.isError && m.error instanceof ApiError && m.error.code === 'training_warning';
   const from = alert.holder?.id;
   const hide = (a: ReassignmentAlert) => scope === 'task' ? a.task.id === alert.task?.id : scope === 'site' ? a.task.site_id === alert.task?.site_id && a.holder?.id === from : a.holder?.id === from;
-  const req = (reason: string) => ({ scope, decision, reason, ...(scope === 'task' ? { task_id: alert.task?.id } : { from_user_id: from, ...(scope === 'site' ? { site_id: alert.task?.site_id } : {}) }), ...(decision === 'reassign' ? { to_user_id: to[0]?.id } : {}) }) as never;
+  const req = (reason: string) => ({ scope, decision, reason, ...(scope === 'task' ? { task_id: alert.task?.id } : { from_user_id: from, ...(scope === 'site' ? { site_id: alert.task?.site_id } : {}) }), ...(decision === 'reassign' ? { to_user_id: to[0]?.id } : {}) }) as Record<string, unknown>;
   return (
     <FormDialog open onClose={onClose} testid="cover-dialog" title={t(`cover.decision_${decision}`)} disabled={decision === 'reassign' && !to.length} busy={m.isPending} error={m.isError ? errText(m.error, t) : null}
       submitLabel={warned ? t('cover.assign_anyway') : t(`cover.do_${decision}`)} onSubmit={(reason) => m.mutate({ req: { ...(req(reason) as object), ...(warned ? { training_ack: true } : {}) } as never, hide }, { onSuccess: (r) => { toast(t('cover.done', { count: r.done.length })); onClose(); } })}>
