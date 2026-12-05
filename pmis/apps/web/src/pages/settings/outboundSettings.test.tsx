@@ -75,3 +75,25 @@ describe('outbound notifications', () => {
     expect(after.channel_optout).toEqual(['sms']);
   }, 30_000);
 });
+
+describe('N-094: Slack or Teams destination', () => {
+  it('shows only the approval and SLA kinds, takes a Slack URL and lists the host only', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    open();
+    await u.click(await screen.findByTestId('outbound-add'));
+    await u.selectOptions(await screen.findByTestId('outbound-kind'), 'chat');
+    expect(screen.queryByTestId('outbound-event-task_assigned')).toBeNull();
+    expect(screen.getByTestId('outbound-event-approval_due')).toBeInTheDocument();
+    expect(screen.getByTestId('outbound-event-sla_escalation')).toBeInTheDocument();
+    expect(screen.queryByTestId('outbound-secret')).toBeNull();
+    const body = { kind: 'chat', label: 'Ops chat', events: ['approval_due'], active: true, reason: 'Owner released chat alerts' };
+    expect(await errCode(api.post('/settings/integrations/outbound/destinations', { body: { ...body, target: 'https://example.test/hook' } }))).toBe('422:validation_failed');
+    expect(await errCode(api.post('/settings/integrations/outbound/destinations', { body: { ...body, target: 'https://hooks.slack.com/services/T0/B0/SECRETPART', events: ['task_assigned'] } }))).toBe('422:validation_failed');
+    await api.post('/settings/integrations/outbound/destinations', { body: { ...body, target: 'https://hooks.slack.com/services/T0/B0/SECRETPART' } });
+    const ov = await api.get<{ destinations: { kind: string; target: string }[] }>('/settings/integrations/outbound');
+    const d = ov.destinations.find((x) => x.kind === 'chat');
+    expect(d?.target).toBe('https://hooks.slack.com/\u2026');
+    expect(JSON.stringify(ov)).not.toContain('SECRETPART');
+  }, 30_000);
+});
