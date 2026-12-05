@@ -243,7 +243,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     const res = await fetch(url, {
       method: "POST",
       redirect: "manual",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(limit('outbound.timeout_seconds') * 1000),
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ text: title }),
     });
