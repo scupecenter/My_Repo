@@ -61,6 +61,7 @@ import type { ChartKind } from "@/components/ChartView";
 import { useRememberedView } from "@/lib/viewPreference";
 import { useOpenRecordMode } from "@/lib/openRecordPref";
 import { GridCellEditor, INLINE_TYPES } from "@/components/GridCellEditor";
+import { fmtMomentTime } from '@/lib/format';
 import { FieldValue } from "@/components/FieldValue";
 import { RegisterGrid } from "@/components/RegisterGrid";
 import { RejectDialog } from "@/components/RejectDialog";
@@ -1140,7 +1141,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
               {history.map((h) => (
                 <li key={h.id} className="flex items-center gap-2 py-1.5 text-sm" data-testid={`register-history-${h.id}`}>
                   <span className="min-w-0 flex-1 truncate">{h.text}</span>
-                  <span className="shrink-0 text-xs text-mute">{new Date(h.at).toLocaleTimeString(i18n.language === "ar" ? "ar" : "en-GB", { hour: "2-digit", minute: "2-digit" })}</span>
+                  <span className="shrink-0 text-xs text-mute">{fmtMomentTime(h.at, i18n.language === "ar" ? "ar" : "en-GB", { hour: "2-digit", minute: "2-digit" })}</span>
                   {h.used ? (
                     <span className="chip bg-doneBg text-doneInk" data-testid={`register-history-used-${h.id}`}>{t("registers.history_undone")}</span>
                   ) : (

@@ -5,6 +5,7 @@ import { useRecycleBin, useRestoreRecord, useSetRecycleRetention, type RecycleBi
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { fmtMomentDate } from '@/lib/format';
 
 /**
  * Settings > Registers > Recycle bin (contract 0.15.98, System Admin only). The register records that were voided and can still be restored inside the
@@ -45,9 +46,9 @@ export function RecycleBinScreen() {
             {items.map((i) => (
               <tr key={i.id} data-testid={`rb-row-${i.id}`}>
                 <td>{i.label}</td>
-                <td>{new Date(i.voided_at).toLocaleDateString()}{i.voided_by_name ? ` · ${i.voided_by_name}` : ''}</td>
+                <td>{fmtMomentDate(i.voided_at)}{i.voided_by_name ? ` · ${i.voided_by_name}` : ''}</td>
                 <td>{i.void_reason}</td>
-                <td>{new Date(i.restorable_until).toLocaleDateString()}</td>
+                <td>{fmtMomentDate(i.restorable_until)}</td>
                 <td className="text-end">
                   {i.blocked ? <span className="text-warn" data-testid={`rb-blocked-${i.id}`}>{t(`recycleBin.blocked_${i.blocked}`)}</span>
                     : <button type="button" className="btn" onClick={() => setTarget(i)} data-testid={`rb-restore-${i.id}`}>{t('recycleBin.restore')}</button>}
