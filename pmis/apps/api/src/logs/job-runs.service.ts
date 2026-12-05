@@ -33,6 +33,11 @@ export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
     bk.unref();
     this.timers.push(bk);
     setTimeout(() => void this.backupMissingCheck(), 120_000).unref();
+    // 6207 (ML-04): the cached forecast raises one in-app weather alert per region and plan date for the entry holders (once a day; later runs are no-ops)
+    const wr = setInterval(() => void this.weatherRiskAlert(), BACKUP_CHECK_EVERY_MS);
+    wr.unref();
+    this.timers.push(wr);
+    setTimeout(() => void this.weatherRiskAlert(), 240_000).unref();
     dp.unref();
     this.timers.push(dp);
     a.unref();
@@ -116,6 +121,11 @@ export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
   /** 0240: raises the security alert `backup_missing` when no backup succeeded in the last 24 hours (once a calendar day). */
   backupMissingCheck(): Promise<number | null> {
     return this.run('backup_check', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT backup_missing_check() AS n`)[0]?.n ?? 0));
+  }
+
+  /** 6207 (ML-04): the sites of today's and the next working day's Daily Plan whose cached forecast crosses a Weather threshold alert the region's entry holders. Off while the overlay is off. */
+  weatherRiskAlert(): Promise<number | null> {
+    return this.run('weather_risk_alert', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT weather_risk_job_run() AS n`)[0]?.n ?? 0));
   }
 
   purge(): Promise<number | null> {
