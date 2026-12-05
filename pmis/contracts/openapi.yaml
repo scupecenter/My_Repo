@@ -26880,9 +26880,9 @@ components:
               created_by_name: {type: string}
               created_at: {type: string, format: date-time}
               expires_at: {type: string, format: date-time}
-              revoked_at: {type: string, format: date-time, nullable: true}
+              revoked_at: {type: [string, 'null'], format: date-time}
               open_count: {type: integer}
-              last_opened_at: {type: string, format: date-time, nullable: true}
+              last_opened_at: {type: [string, 'null'], format: date-time}
               state: {type: string, enum: [live, expired, revoked]}
     ReportsPublicShare:
       type: object
@@ -26891,8 +26891,8 @@ components:
       properties:
         enabled: {type: boolean, description: 'OFF by default. No link can be made, and every link answers 404, while OFF.'}
         days: {type: integer, minimum: 1, maximum: 14}
-        updated_at: {type: string, format: date-time, nullable: true}
-        updated_by: {type: string, format: uuid, nullable: true}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {type: [string, 'null'], format: uuid}
         version: {type: integer}
         can_edit: {type: boolean}
     ReportSendContactsResult:
@@ -26909,8 +26909,8 @@ components:
       additionalProperties: false
       properties:
         enabled: {type: boolean, description: 'OFF by default. Nothing is sent to a company contact while OFF.'}
-        updated_at: {type: string, format: date-time, nullable: true}
-        updated_by: {type: string, format: uuid, nullable: true}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {type: [string, 'null'], format: uuid}
         version: {type: integer}
         can_edit: {type: boolean}
     ReportSendResult:
@@ -26938,7 +26938,7 @@ components:
               params: {type: object, additionalProperties: true}
               as_of: {type: string, format: date-time}
               row_count: {type: integer}
-              note: {type: string, nullable: true}
+              note: {type: [string, 'null']}
               created_by: {type: string, format: uuid}
               created_by_name: {type: string}
               created_at: {type: string, format: date-time}
@@ -26952,7 +26952,7 @@ components:
                     user_id: {type: string, format: uuid}
                     name: {type: string}
                     status: {type: string, enum: [queued, skipped, failed]}
-                    error: {type: string, nullable: true}
+                    error: {type: [string, 'null']}
               contacts:
                 type: array
                 description: '0.15.613. The company contacts that got a notice.'
@@ -26965,7 +26965,7 @@ components:
                     name: {type: string}
                     company: {type: string}
                     status: {type: string, enum: [queued, skipped, failed]}
-                    error: {type: string, nullable: true}
+                    error: {type: [string, 'null']}
     ReportScheduleInput:
       type: object
       required: [name, report_key, recipients, cadence]
@@ -27003,18 +27003,18 @@ components:
         params: {type: object, additionalProperties: true}
         recipients: {type: array, items: {type: string, format: uuid}}
         contact_ids: {type: array, items: {type: string, format: uuid}}
-        note: {type: string, nullable: true}
+        note: {type: [string, 'null']}
         cadence: {type: string, enum: [daily, weekly, monthly]}
-        weekday: {type: integer, nullable: true}
-        day_of_month: {type: integer, nullable: true}
+        weekday: {type: [integer, 'null']}
+        day_of_month: {type: [integer, 'null']}
         enabled: {type: boolean}
         owner_id: {type: string, format: uuid}
-        last_run_at: {type: string, format: date-time, nullable: true}
-        last_error: {type: string, nullable: true}
-        last_delivery_id: {type: string, format: uuid, nullable: true}
+        last_run_at: {type: [string, 'null'], format: date-time}
+        last_error: {type: [string, 'null']}
+        last_delivery_id: {type: [string, 'null'], format: uuid}
         alert: {$ref: '#/components/schemas/ReportAlert'}
-        last_alert_hit: {type: boolean, nullable: true}
-        last_alert_value: {type: number, nullable: true}
+        last_alert_hit: {type: [boolean, 'null']}
+        last_alert_value: {type: [number, 'null']}
         next_due_at: {type: string, format: date-time}
     ReportDesignOptions:
       type: object
@@ -27050,7 +27050,7 @@ components:
         options: {$ref: '#/components/schemas/ReportDesignOptions'}
         shared: {type: boolean}
         mine: {type: boolean}
-        owner_name: {type: string, nullable: true}
+        owner_name: {type: [string, 'null']}
         updated_at: {type: string, format: date-time}
     ReportDesigns:
       type: object
@@ -27102,7 +27102,7 @@ components:
             properties:
               code: {type: string}
               name_en: {type: string}
-              name_ar: {type: string, nullable: true}
+              name_ar: {type: [string, 'null']}
         reports:
           type: array
           items:
@@ -27113,14 +27113,13 @@ components:
               title_en: {type: string}
               title_ar: {type: string}
         allowed_formats: {type: array, items: {type: string, enum: [csv, pdf, email]}}
-        updated_at: {type: string, format: date-time, nullable: true}
+        updated_at: {type: [string, 'null'], format: date-time}
         updated_by:
-          type: object
-          nullable: true
+          type: [object, 'null']
           properties:
             id: {type: string, format: uuid}
             display_name: {type: string}
-            employee_id: {type: string, nullable: true}
+            employee_id: {type: [string, 'null']}
         version: {type: integer}
         can_edit: {type: boolean}
     ReportLibrary:
