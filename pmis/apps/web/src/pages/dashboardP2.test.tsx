@@ -105,7 +105,8 @@ describe('Dashboard P2 (owner answers of 2026-11-04)', () => {
     await signIn('pm');
     page();
     expect(await screen.findByTestId('dash-spi')).toHaveTextContent('SPI: not available');
-    expect(screen.getByTestId('dash-spi')).toHaveAttribute('title', expect.stringMatching(/Progress divided by planned progress/));
+    // the hover hint sits on the status chip inside the reading (IndexReading), not on its wrapper
+    expect(within(screen.getByTestId('dash-spi')).getByTitle(/Progress divided by planned progress/)).toBeInTheDocument();
     expect(screen.getByTestId('dash-partial-index')).toHaveTextContent('Partial index 0.912 over 42% of the weight');
   });
 });
