@@ -36,12 +36,12 @@ const msgBody = (x: MockMsg) => ({ id: x.id, author: refOf(x.author), body: x.bo
 const lastOf = (t: MockThreadRow) => [t.original, ...t.replies].reduce((a, b) => (b.created_at >= a.created_at ? b : a));
 function threadBody(t: MockThreadRow, me: string): MessageThread {
   // Original first, replies newest first.
-  return { id: t.id, subject: t.subject, participants: [refOf(t.a), refOf(t.b)], original: msgBody(t.original), replies: [...t.replies].reverse().map(msgBody), last_read_at: t.read[me] ?? null };
+  return { id: t.id, subject: t.subject, participants: [refOf(t.a), refOf(t.b)], original: msgBody(t.original), replies: [...t.replies].reverse().map(msgBody), last_read_at: t.read[me] ?? null, related: t.related ?? null };
 }
 const unreadIn = (t: MockThreadRow, me: string) => [t.original, ...t.replies].some((x) => x.author !== me && (!t.read[me] || x.created_at > t.read[me]!));
 function summary(t: MockThreadRow, me: string) {
   const last = lastOf(t), other = t.a === me ? t.b : t.a;
-  return { id: t.id, subject: t.subject, other: refOf(other), started_by_me: t.started_by === me, last_message_at: last.created_at, last_message_preview: last.body.replace(/\s+/g, ' ').slice(0, 140), last_author: refOf(last.author), reply_count: t.replies.length, unread: unreadIn(t, me) };
+  return { id: t.id, subject: t.subject, other: refOf(other), started_by_me: t.started_by === me, last_message_at: last.created_at, last_message_preview: last.body.replace(/\s+/g, ' ').slice(0, 140), last_author: refOf(last.author), reply_count: t.replies.length, unread: unreadIn(t, me), related: t.related ?? null };
 }
 const mine = (me: string) => O().threads.filter((t) => t.a === me || t.b === me);
 const thread = (id: string, me: string) => mine(me).find((t) => t.id === id);
@@ -160,14 +160,22 @@ export const orgHandlers = [
   http.post(`${B}/messages/threads`, async ({ request }) => {
     const g = guard(); if (g) return g;
     const me = meId();
-    const b = (await request.json()) as { to_user_id?: string; subject?: string; body?: string };
+    const b = (await request.json()) as { to_user_id?: string; subject?: string; body?: string; related?: { kind?: string; id?: string } };
     if (!lenOk(b.subject, 200)) return bad('/subject', 'required');
     if (!lenOk(b.body, 5000)) return bad('/body', 'required');
     if (!b.to_user_id || b.to_user_id === me || !isActive(b.to_user_id)) return bad('/to_user_id', 'invalid');
     if (!canStart(me, b.to_user_id)) return problem(403, 'action_forbidden', 'You may write to your manager and your reports only');
+    // 0.15.4333: the optional record the thread is about. The mock echoes it with a readable label and a link of the real shape.
+    let related: MockThreadRow['related'] = null;
+    if (b.related !== undefined) {
+      const k = b.related?.kind, rid = b.related?.id;
+      if (!k || !['site', 'task', 'record'].includes(k) || !rid || !/^[0-9a-f-]{36}$/.test(rid)) return bad('/related/id', 'invalid');
+      const href = k === 'site' ? `/sites/${rid}` : k === 'task' ? `/sites?task=${rid}` : `/registers?record=${rid}`;
+      related = { kind: k as 'site' | 'task' | 'record', id: rid, label: `${k} ${rid.slice(0, 8)}`, href };
+    }
     const at = now(), t: MockThreadRow = {
       id: crypto.randomUUID(), subject: b.subject.trim(), a: me, b: b.to_user_id, started_by: me,
-      original: { id: crypto.randomUUID(), author: me, body: b.body, created_at: at }, replies: [], read: { [me]: at, [b.to_user_id]: null },
+      original: { id: crypto.randomUUID(), author: me, body: b.body, created_at: at }, replies: [], read: { [me]: at, [b.to_user_id]: null }, related,
     };
     O().threads.push(t); save();
     return HttpResponse.json(threadBody(t, me), { status: 201 });

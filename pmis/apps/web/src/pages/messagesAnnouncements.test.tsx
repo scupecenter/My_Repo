@@ -126,6 +126,31 @@ describe('messages', () => {
     expect(within(d2).queryByTestId('new-message-to')).toBeNull();
   });
 
+  it('starts a thread about a site, and the thread shows the record chip', async () => {
+    await signIn('reviewer');
+    const u = userEvent.setup();
+    messagesAt();
+    await u.click(await screen.findByTestId('messages-new'));
+    const dlg = await screen.findByTestId('new-message');
+    await waitFor(() => expect(within(dlg).getByTestId('new-message-opt-1001')).toBeInTheDocument());
+    await u.selectOptions(within(dlg).getByTestId('new-message-to'), uid('1001'));
+    await u.type(within(dlg).getByTestId('new-message-subject'), 'Site question');
+    await u.type(within(dlg).getByTestId('new-message-body'), 'Is the cabin delivered?');
+    await u.selectOptions(within(dlg).getByTestId('new-message-related-kind'), 'site');
+    const siteSel = within(dlg).getByTestId('new-message-related-site');
+    await waitFor(() => expect(siteSel.querySelectorAll('option').length).toBeGreaterThan(1));
+    const opt = siteSel.querySelectorAll('option')[1] as HTMLOptionElement;
+    await u.selectOptions(siteSel, opt.value);
+    await u.click(screen.getByTestId('new-message-submit'));
+    // the opened thread shows the record chip, a link of the real shape
+    const chip = await screen.findByTestId('thread-related');
+    expect(chip).toHaveTextContent(`Site: site ${opt.value.slice(0, 8)}`);
+    expect(chip.closest('a')).toHaveAttribute('href', `/sites/${opt.value}`);
+    // the server stored the record on the thread
+    const list = await api.get<{ items: { subject: string; related: { kind: string; id: string } | null }[] }>('/messages/threads');
+    expect(list.items[0].related).toMatchObject({ kind: 'site', id: opt.value });
+  });
+
   it('only the two participants can read a thread', async () => {
     await signIn('engineer');
     await expect(api.get(`/messages/threads/${T1}`)).rejects.toMatchObject({ status: 404 });
