@@ -251,6 +251,8 @@ import { EntityRelatedController } from './relations/entity-related.controller';
 import { EntityRelatedService } from './relations/entity-related.service';
 import { EntityKindsController } from './relations/entity-kinds.controller';
 import { EntityKindsService } from './relations/entity-kinds.service';
+import { EntityPageController } from './relations/entity-page.controller';
+import { EntityPageService } from './relations/entity-page.service';
 import { LinkTypesController } from './relations/link-types.controller';
 import { LinkTypesService } from './relations/link-types.service';
 import { P4cController } from './registers/p4c.controller';
@@ -419,6 +421,7 @@ TrainingModeController, CapacityController, DashboardController, DashboardShares
       FinanceHubController, // 0.15.361 (0406): Finance hub landing page
       FinanceBudgetController, // 0.15.673 (0673): budget and cost tracking
       EntityKindsController,
+      EntityPageController,
       LinkTypesController,
     ],
     providers: [
@@ -452,6 +455,8 @@ TrainingModeService, CapacityService, DashboardService, DashboardSharesService, 
       ProgressCurveService, // 0.15.1190 (own line)
       ForecastWindowService, // 0.15.431 (own line)
       WarrantyDefaultMonthsService, // 0.15.1366 (own line)
+      SystemValuesService, // 0.15.2785 (own line)
+      WeatherService, // 0.15.2770 (own line)
       SchedulesService, // 0.15.2772 (own line)
       FileLimitsService, // 0.15.2771 (own line)
       PasskeyService, // S4
@@ -487,6 +492,7 @@ TrainingModeService, CapacityService, DashboardService, DashboardSharesService, 
       { provide: APP_INTERCEPTOR, useClass: ExportLockInterceptor }, // 0.15.190 (0290): after TxInterceptor, so the lock is read inside the request transaction
       { provide: APP_FILTER, useClass: ProblemFilter },
       EntityKindsService,
+      EntityPageService,
       LinkTypesService,
     ],
   })
