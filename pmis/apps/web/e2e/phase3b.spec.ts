@@ -45,7 +45,7 @@ for (const locale of ['en', 'ar'] as const) {
       await page.getByTestId('settings-tab-workflow').click(); await page.getByTestId('settings-section-workflow-freeze').click();
       await page.getByTestId('freeze-lift').click();
       await page.getByTestId('freeze-confirm').fill('structural-freeze');
-      await page.getByTestId('freeze-dialog-reason').fill('Pilot ended early');
+      await page.getByTestId('freeze-dialog-reason').fill('Freeze ended early');
       await page.getByTestId('freeze-dialog-submit').click(); // step-up from the retention save is still valid
       await expect(page.getByTestId('freeze-status')).toHaveText(locale === 'ar' ? 'تم رفع التجميد.' : 'The freeze was lifted.');
     });
@@ -134,7 +134,7 @@ for (const locale of ['en', 'ar'] as const) {
       await expect(page.getByTestId('integrity-status-audit')).toBeVisible();
       await expect(page.getByTestId('integrity-count-audit')).toHaveText('1842');
       await page.getByTestId('seclog-outcome').selectOption('failure');
-      await expect(page.getByTestId('seclog-tbl-body').locator('[role="row"]').first()).toBeVisible();
+      await expect(page.getByTestId('seclog-list').locator('tr').first()).toBeVisible();
       await page.getByTestId('nav-admin.users').click(); await page.getByTestId('users-tab-online').click();
       await expect(page.getByTestId('session-own')).toBeVisible();
       const other = page.locator('[data-testid^="session-revoke-"]').first();
