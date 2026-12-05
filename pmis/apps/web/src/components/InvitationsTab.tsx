@@ -5,6 +5,7 @@ import { type UserInvitation, useInvitationAction, useInvitations } from '@/api/
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
+import { DataTable } from '@/components/DataTable';
 
 const TONE: Record<string, string> = { pending: 'bg-waitBg text-waitInk', accepted: 'bg-doneBg text-doneInk', revoked: 'bg-lockBg text-lockInk', expired: 'bg-lateBg text-lateInk' };
 
@@ -38,29 +39,29 @@ export function InvitationsTab() {
         </select>
       </div>
       <div className="card overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="border-b border-line bg-card2 text-mute"><tr>
-            <th className="p-2 text-start">{t('users.name')}</th><th className="p-2 text-start">{t('users.email')}</th><th className="p-2 text-start">{t('invite.roles')}</th>
-            <th className="p-2 text-start">{t('users.status')}</th><th className="p-2 text-start">{t('invite.expires')}</th><th className="p-2 text-start">{t('invite.invited_by')}</th><th className="p-2" />
-          </tr></thead>
-          <tbody>
-            {items.map((i) => (
-              <tr key={i.id} className="border-b border-line" data-testid={`invitation-row-${i.email}`}>
-                <td className="p-2">{i.display_name}{i.elevated && <span className="chip ms-1 bg-lateBg text-lateInk">{t('invite.elevated')}</span>}</td>
-                <td className="p-2 text-mute" dir="ltr">{i.email}</td>
-                <td className="p-2 text-mute">{i.assignments.map((a) => (ar && a.role?.name_ar) || a.role?.name_en).filter(Boolean).join(', ') || '-'}</td>
-                <td className="p-2"><span className={`chip ${TONE[i.status]}`} data-testid={`invitation-status-${i.email}`}>{t(`invite.status.${i.status}`)}</span></td>
-                <td className="mono p-2 text-xs">{fmtDateTime(i.expires_at, i18n.language)}</td>
-                <td className="p-2">{i.invited_by.name}</td>
-                <td className="p-2 text-end"><span className="inline-flex gap-1">
+        <DataTable
+  headClass="border-b border-line bg-card2 text-mute"
+  rows={items}
+  rowKey={(i) => i.id}
+  rowClass="border-b border-line"
+  rowTestId={(i) => `invitation-row-${i.email}`}
+  thClass="p-2"
+  emptyRow={q.isSuccess && !items.length && <tr><td colSpan={7} className="p-6 text-center text-mute" data-testid="invitations-empty">{t('invite.empty')}</td></tr>}
+  cols={[
+    { id: 'c0', head: t('users.name'), th: 'text-start', cell: (i) => <>{i.display_name}{i.elevated && <span className="chip ms-1 bg-lateBg text-lateInk">{t('invite.elevated')}</span>}</> },
+    { id: 'c1', head: t('users.email'), th: 'text-start', td: 'text-mute', tdAttrs: () => ({ 'dir': "ltr" }), cell: (i) => i.email },
+    { id: 'c2', head: t('invite.roles'), th: 'text-start', td: 'text-mute', cell: (i) => i.assignments.map((a) => (ar && a.role?.name_ar) || a.role?.name_en).filter(Boolean).join(', ') || '-' },
+    { id: 'c3', head: t('users.status'), th: 'text-start', cell: (i) => <span className={`chip ${TONE[i.status]}`} data-testid={`invitation-status-${i.email}`}>{t(`invite.status.${i.status}`)}</span> },
+    { id: 'c4', head: t('invite.expires'), th: 'text-start', td: 'mono text-xs', cell: (i) => fmtDateTime(i.expires_at, i18n.language) },
+    { id: 'c5', head: t('invite.invited_by'), th: 'text-start', cell: (i) => i.invited_by.name },
+    { id: 'c6', head: null, td: 'text-end', cell: (i) => (
+<span className="inline-flex gap-1">
                   {(i.status === 'pending' || i.status === 'expired') && <button className="btn" data-testid={`invitation-resend-${i.email}`} onClick={() => setAct({ kind: 'resend', inv: i })}><Send size={14} />{t('invite.resend')}</button>}
                   {i.status === 'pending' && <button className="btn" data-testid={`invitation-revoke-${i.email}`} onClick={() => setAct({ kind: 'revoke', inv: i })}><X size={14} />{t('invite.revoke')}</button>}
-                </span></td>
-              </tr>
-            ))}
-            {q.isSuccess && !items.length && <tr><td colSpan={7} className="p-6 text-center text-mute" data-testid="invitations-empty">{t('invite.empty')}</td></tr>}
-          </tbody>
-        </table>
+                </span>
+) },
+  ]}
+/>
       </div>
       {act && <ActDialog act={act} onClose={() => setAct(null)} />}
     </div>
