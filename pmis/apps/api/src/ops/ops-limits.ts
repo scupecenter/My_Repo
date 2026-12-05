@@ -27,6 +27,9 @@ export const OPS_LIMIT_DEFAULTS = {
   'rate.import_per_minute': 10,
   'rate.search_per_minute': 60,
   'registers.custom_max': 20,
+  // 4014: the ops dashboard materials top-10 sizes (top shortages and shortages by contractor)
+  'dashboard.top_shortages_max': 10,
+  'dashboard.by_contractor_max': 10,
 } as const;
 
 export type OpsLimitKey = keyof typeof OPS_LIMIT_DEFAULTS;

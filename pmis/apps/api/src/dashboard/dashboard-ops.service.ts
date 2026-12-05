@@ -4,6 +4,7 @@ import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
 import { Query } from "../common/query";
 import { DbService } from "../db/db.service";
+import { limit as opsLimit } from "../ops/ops-limits";
 import { ContractorPerformanceService } from "../contractors/contractor-performance.service";
 import { FilterCatalogService } from "../views/filter-catalog.service";
 import { dashboardParams } from "./dashboard.service";
@@ -901,7 +902,8 @@ export class DashboardOpsService {
         missing_qty: Math.round(v.missing_qty * 100) / 100,
       }))
       .sort((a, b) => b.missing_qty - a.missing_qty || a.name.localeCompare(b.name))
-      .slice(0, 10);
+      // the top-N sizes are the operational limits dashboard.top_shortages_max / dashboard.by_contractor_max (migration 4014, default 10)
+      .slice(0, opsLimit('dashboard.by_contractor_max'));
     return {
       receive_pct: receivePct(
         totals[0]?.required ?? 0,
@@ -910,7 +912,7 @@ export class DashboardOpsService {
       required_total: Math.round((totals[0]?.required ?? 0) * 100) / 100,
       dispatched_total: Math.round((totals[0]?.dispatched ?? 0) * 100) / 100,
       sites_short: new Set(short.map((r) => r.site_id)).size,
-      top_shortages: short.slice(0, 10).map((r) => ({
+      top_shortages: short.slice(0, opsLimit('dashboard.top_shortages_max')).map((r) => ({
         site_id: r.site_id,
         site_code: r.site_code,
         item_code: r.item_code,
