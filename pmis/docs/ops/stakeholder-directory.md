@@ -1,4 +1,4 @@
-# Stakeholder Directory register (G-9, migration 1134)
+# Stakeholder Directory register (G-9, migration 1142)
 
 One directory of the outside parties of the project (electricity, municipality, security, aviation, regulator and others) with the contact person, phone and email. Permits & HSE and the Issue Log link to it. The categories are a list in Settings.
 

@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 import { plainAdmin } from './wf-helpers';
 
-/** FINAL-R4 / migration 1095 (contract 0.15.1095): the duplicate contacts registers are merged into site_contacts. */
+/** FINAL-R4 / migration 1141 (contract 0.15.1095): the duplicate contacts registers are merged into site_contacts. */
 let app: NestExpressApplication;
 let db: PgClient;
 
@@ -32,6 +32,7 @@ describe('contacts merge (FINAL-R4)', () => {
     expect(links.rows).toEqual([
       { register_key: 'issues', target_register: 'site_contacts', same_site: false },
       { register_key: 'permits_hse', target_register: 'site_contacts', same_site: false },
+      { register_key: 'site_leases', target_register: 'site_contacts', same_site: false },
     ]);
   });
 });
