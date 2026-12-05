@@ -32,7 +32,7 @@ beforeAll(async () => {
   admin = await plainAdmin(app, db);
   noStep = await plainAdmin(app, db, false);
   viewer = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
-  outsider = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [9], modules: null });
+  outsider = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [7], modules: null });
   regDelegate = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
   await delegate(db, regDelegate.user.id, [['settings', 'edit']], [5]);
   siteId = (await makeSite(db, 5)).id;
