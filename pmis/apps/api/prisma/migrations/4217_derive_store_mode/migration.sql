@@ -82,6 +82,11 @@ BEGIN
       IF public.app_actor() IS NOT NULL THEN
         PERFORM public.log_audit_write('derive_stored', 'register_record', tgt.id::text, jsonb_build_object(rule ->> 'target_field', NULL),
                   jsonb_build_object(rule ->> 'target_field', v), 'stored by rule ' || (rule ->> 'key') || ' from the approved record ' || n.id::text, tgt.site_id, tgt.region_id);
+      ELSE
+        -- an import or a job approved the record: log_audit_write needs a signed-in person, so the row is written directly as the System actor (as 1368 does)
+        INSERT INTO public.audit_log (action, entity_type, entity_id, site_id, region_id, before, after, reason, actor_id)
+        VALUES ('derive_stored', 'register_record', tgt.id::text, tgt.site_id, tgt.region_id, jsonb_build_object(rule ->> 'target_field', NULL),
+                jsonb_build_object(rule ->> 'target_field', v), 'stored by rule ' || (rule ->> 'key') || ' from the approved record ' || n.id::text, public.system_user_id());
       END IF;
     END LOOP;
   END LOOP;
@@ -143,3 +148,4 @@ BEGIN
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
 END $$;
+GRANT INSERT ON public.audit_log TO pmis_definer;

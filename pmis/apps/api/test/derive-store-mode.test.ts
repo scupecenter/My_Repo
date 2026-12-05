@@ -21,6 +21,7 @@ describe('4217 derive store mode', () => {
     expect(sql).toContain("coalesce(t.data ->> (rule ->> 'target_field'), '') = ''");
     expect(sql).toContain("IS DISTINCT FROM 'entry'");
     expect(sql).toContain("'derive_stored'");
+    expect(sql).toContain('public.system_user_id()'); // an import or job approval (no signed-in person) is audited directly as the System actor
   });
   it('validates a store rule against the target field', () => {
     expect(sql).toContain("NOT IN (''show'', ''store'')");
