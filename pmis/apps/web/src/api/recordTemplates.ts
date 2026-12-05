@@ -17,3 +17,18 @@ export function useRecordTemplateOps(registerKey: string) {
     archive: useMutation<RecordTemplate, ApiError, string>({ mutationFn: (id) => api.post(`/record-templates/${id}/archive`), onSuccess: settle }),
   };
 }
+
+/** FT-40 (contract 0.15.8074): the template gallery — shared starter record templates, next to the personal ones. */
+export type GalleryEntry = components['schemas']['RecordTemplateGalleryEntry'];
+export type GalleryState = components['schemas']['RecordTemplateGallery'];
+
+export const useRecordTemplateGallery = (enabled = true) =>
+  useQuery({ queryKey: ['record-template-gallery'], enabled, retry: false, staleTime: 30_000, queryFn: () => api.get<GalleryState>('/record-templates/gallery') });
+
+export function useSetRecordTemplateGallery() {
+  const qc = useQueryClient();
+  return useMutation<GalleryState, ApiError, { entries: GalleryEntry[]; reason: string; version: number }>({
+    mutationFn: ({ entries, reason, version }) => api.put('/record-templates/gallery', { body: { entries, reason }, headers: { 'If-Match': `"${version}"` } }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['record-template-gallery'] }),
+  });
+}
