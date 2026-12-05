@@ -1,8 +1,8 @@
 import { HttpResponse, http } from 'msw';
-import { API } from '@/api/client';
-import { errCode } from '@/api/client';
+import { API_BASE } from '@/api/client';
+import { problem } from './handlers';
 
-const B = API.replace(/\/$/, '');
+const B = API_BASE.replace(/\/$/, '');
 const ok = <T,>(d: T) => HttpResponse.json(d);
 const rows = () => [
   { id: 1, setting: 'ui.training_mode', at: '2026-11-29T10:00:00Z', actor: 'emp-42', reason: 'Practice data back', changes: [{ field: 'on', before: false, after: true }, { field: 'text_en', before: '', after: 'Practice data' }, { field: 'text_ar', before: '', after: '' }], before: { on: true, text_en: 'Practice data', text_ar: '' }, after: { on: false, text_en: '', text_ar: '' } },
@@ -21,7 +21,7 @@ export const settingHistoryHandlers = [
     const raw = await request.json().catch(() => null);
     const b = (raw as { body?: Record<string, unknown> } | null)?.body;
     if (!b) return new Response(null, { status: 422 });
-    if (b.rows === 0) return errCode(422, 'validation_failed');
+    if (b.rows === 0) return problem(422, 'validation_failed', 'Validation failed');
     return ok({ ...seed().settings, ...b, version: 7 });
   }),
   http.get(`${B}/settings/history`, ({ request }) => {
