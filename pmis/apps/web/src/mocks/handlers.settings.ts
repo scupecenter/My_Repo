@@ -952,6 +952,8 @@ export const settingsHandlers = [
     obState = { ...obState, destinations: obState.destinations.map((d) => (d.id === params.id ? { ...d, active: false, archived_at: new Date().toISOString() } : d)) };
     return HttpResponse.json(obView());
   }),
+  http.post(`${B}/settings/integrations/outbound/deliveries/retry-failed`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ retried: 0 }, { status: 201 }); }),
+  http.post(`${B}/settings/integrations/outbound/deliveries/:id/retry`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ retried: 1 }, { status: 201 }); }),
   http.get(`${B}/settings/integrations/outbound/deliveries`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [] }); }),
   // ------------------------------------------------------------------ curve source (contract 0.15.1190)
   http.get(`${B}/settings/dashboard/curve-source`, () => { const g = guard(); if (g) return g; return HttpResponse.json(csView(), tag(csState.version)); }),

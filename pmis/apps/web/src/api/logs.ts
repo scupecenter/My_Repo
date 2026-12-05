@@ -228,3 +228,7 @@ export function sysQuery(f: SysFilter) {
   };
 }
 export const useSystemLog = (f: SysFilter) => usePaged<SystemLogEntry>('system-log', '/system-log', sysQuery(f));
+
+/** 1146: GET /admin/job-health. The 02:00 daily job and the hourly tick: last run, latest due time, on time or missed. */
+export type JobHealthItem = { name: string; every_minutes: number; grace_minutes: number; last_started_at: string | null; last_outcome: string | null; last_ok_at: string | null; due_by: string | null; state: 'on_time' | 'missed' | 'never' };
+export const useJobHealth = () => useQuery({ queryKey: ['job-health'], queryFn: () => api.get<{ enabled: boolean; items: JobHealthItem[] }>('/admin/job-health') });
