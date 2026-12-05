@@ -10534,7 +10534,6 @@
   "totals": {"label": "Totals", "sum": "Sum", "avg": "Average", "count": "Count", "min": "Min", "max": "Max", "of_rows": "Total of {{count}} loaded rows", "fn_for": "Function for the total of {{col}}"},
   "lu": {"updated": "Updated {{when}}", "now": "just now", "refresh": "Refresh the data on this page"},
   "chart": {"png": "Download chart as PNG", "png_failed": "Could not make the image"},
-  "totals": {"label": "Totals", "sum": "Sum", "avg": "Average", "count": "Count", "min": "Min", "max": "Max", "of_rows": "Total of {{count}} loaded rows", "fn_for": "Function for the total of {{col}}"},
   "ui": {
     "draft_found": "A draft of what you typed here was kept.",
     "draft_restore": "Restore",
@@ -10617,8 +10616,6 @@
     "extra_filter_folders_hint": "Adds a folder for saved views and a list of the filters used lately on each screen.",
     "extra_table_options": "Table sort and pin options",
     "extra_table_options_hint": "Adds Then-sort in the column menu (several sort columns), pinning a row to the top, and arrow keys between rows.",
-    "extra_totals_row": "Totals row in grids",
-    "extra_totals_row_hint": "Shows a totals row (sum, average, count, min or max, your choice per column) at the foot of a register grid with number columns.",
     "guard_title": "Unsaved changes",
     "guard_note": "Ask before anything with unsaved input is closed or left: the choices are Save and leave, Discard and leave, or Stay.",
     "guard_enabled": "Ask before leaving unsaved changes",
