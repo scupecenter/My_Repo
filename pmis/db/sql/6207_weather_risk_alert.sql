@@ -78,7 +78,7 @@ BEGIN
     END LOOP;
   END LOOP;
   IF n > 0 THEN
-    PERFORM public.log_audit_write('weather_risk_alert_job', 'weather', NULL, NULL, jsonb_build_object('plans', regions, 'sites', total, 'notifications', n), 'Automatic weather risk alert');
+    INSERT INTO public.audit_log (action, entity_type, after, reason) VALUES ('weather_risk_alert_job', 'weather', jsonb_build_object('plans', regions, 'sites', total, 'notifications', n), 'Automatic weather risk alert');
   END IF;
   RETURN n;
 END $$;
