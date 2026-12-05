@@ -15,6 +15,7 @@ info:
     - 0.15.4635 (2026-12-03): DAY1-3, the On-Air sites pulse softly on the site map (web only; no path, schema or migration change). Additive.
     - 0.15.2785 (2026-12-03): N-094, a Slack or Microsoft Teams incoming-webhook destination (migration 5066, mirror `db/sql/5066_chat_webhook.sql`). Additive. The outbound destination kind `chat` (`OutboundDestinationInput.kind`, `OutboundDestination.kind`) and the notification kinds `approval_due` and `sla_escalation` in `event_kinds`. A chat destination listens to those two kinds only (422 `validation_failed` on `/events` otherwise; no other kind may list them). Its URL is stored encrypted (the URL is the secret) and the list shows the host with a masked path. The message is `{text: <notice title>}`; no link, id or body. Same switch, `disable_export` lock, queue, retries, log and audit as 0.15.475. SMS and calendar sync are not built. No table, permission key, role or grant change; the worker door `outbound_claim` also returns the kind.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
+    - 0.15.1003 (2026-11-29): show-if rule per register column, display only (migration 1002, UX-4). Additive. `PUT /registers/{register_key}/fields/{code}/show-if` (`setRegisterFieldShowIf`, System Admin or delegate of `fields.edit`, reason, optional If-Match; `rule` null clears) and `show_if` on `RegisterColumn` and `RegisterField`. The record form hides the column when the rule does not hold (other column values, record state, viewer role). The server never reads the rule for validation, rights, saving or export, and no value is cleared; a hidden column is not protected. A required column cannot have a rule.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     ## Conventions
     - **Base path** `/api/v1`. JSON property names are snake_case (ADR 0001).
@@ -17605,6 +17606,44 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /registers/{register_key}/fields/{code}/show-if:
+    put:
+      tags: [registers]
+      operationId: setRegisterFieldShowIf
+      summary: Set or clear the show-if rule of a register column (display only)
+      description: |
+        0.15.1003. System Admin or a delegate of `fields.edit` (403 otherwise). The rule has up to three parts that must all hold for the form to show the column: `when` (up to 10 conditions on other active columns of the register: `{field, op, value}`, op eq, ne, in, filled or empty), `states` (record states: new, entry, in_review, in_approval, approved, voided) and `roles` (role codes of the viewer). It only hides the column in the form: the server never reads it for validation, rights, saving or export, and no value is cleared. A required column cannot have a rule (422). A null rule clears it.
+      parameters:
+        - { name: register_key, in: path, required: true, schema: { type: string } }
+        - { name: code, in: path, required: true, schema: { type: string } }
+        - { name: If-Match, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rule, reason]
+              properties:
+                rule: { oneOf: [{ $ref: '#/components/schemas/ShowIfRule' }, { type: 'null' }] }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, version]
+                properties:
+                  code: { type: string }
+                  version: { type: integer }
+                  show_if: { oneOf: [{ $ref: '#/components/schemas/ShowIfRule' }, { type: 'null' }] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /registers/{register_key}/fields-order:
     parameters:
       - $ref: '#/components/parameters/RegisterKeyAny'
@@ -33311,6 +33350,24 @@ components:
         op: { type: string, enum: [add, sub, mul, div, min, max, round] }
         args: { type: array, maxItems: 8, items: { $ref: '#/components/schemas/RegisterColumnExpr' } }
         digits: { type: integer, minimum: 0, maximum: 6 }
+    ShowIfRule:
+      type: object
+      additionalProperties: false
+      description: '0.15.1003. Display-only show-if rule of a register column; every part present must hold.'
+      properties:
+        when:
+          type: array
+          maxItems: 10
+          items:
+            type: object
+            required: [field, op]
+            additionalProperties: false
+            properties:
+              field: { type: string }
+              op: { type: string, enum: [eq, ne, in, filled, empty] }
+              value: {}
+        states: { type: array, minItems: 1, items: { type: string, enum: [new, entry, in_review, in_approval, approved, voided] } }
+        roles: { type: array, minItems: 1, maxItems: 30, items: { type: string } }
     RegisterColumnUsage:
       type: object
       properties:
@@ -33336,6 +33393,7 @@ components:
         in_export: { type: boolean }
         import_aliases: { type: array, items: { type: string, maxLength: 200 }, maxItems: 20, description: '0.15.520 (migration 0640). Other names of the column that the data upload accepts as its header (sorted, distinct). In a patch the list replaces the old one.' }
         default_value: { description: '0.15.154. Prefilled on a new record (null or absent = none).' }
+        show_if: { oneOf: [{ $ref: '#/components/schemas/ShowIfRule' }, { type: 'null' }], description: '0.15.1003. Display-only show-if rule (null or absent = always shown).' }
         prefill_from_last: { type: boolean, description: '0.15.731 (B3). On a new record the form prefills the column from the latest record of the chosen site (absent = no); never applied by the server.' }
         is_active: { type: boolean }
         is_system: { type: boolean, description: 'Protected: code or a derived rule depends on it.' }
@@ -33487,6 +33545,7 @@ components:
           items: { $ref: '#/components/schemas/RegisterFieldColumn' }
         in_list: { type: boolean }
         default_value: { description: '0.15.154. Prefilled on a new record by the form (absent = none).' }
+        show_if: { oneOf: [{ $ref: '#/components/schemas/ShowIfRule' }, { type: 'null' }], description: '0.15.1003. Display-only show-if rule (null or absent = always shown).' }
         prefill_from_last: { type: boolean, description: '0.15.731 (B3). On a new record the form prefills the field from the latest record of the chosen site (absent = no); never applied by the server.' }
         is_custom: { type: boolean }
         section: { type: [string, 'null'], description: '0.4.6. The form section of a base field (for example `Request`, `Validity`, `PTW checks`), in English, in the order of the fields. Absent for custom fields.' }

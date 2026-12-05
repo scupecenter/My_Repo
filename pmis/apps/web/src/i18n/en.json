@@ -11610,6 +11610,29 @@
       "text": "Drag a card on the board to change its status, press Space on a row or card for a quick preview, and use the arrow next to New to add a blank record or import rows from the template."
     }
   },
+  "showIf": {
+    "title": "Show-if rule of {{code}}",
+    "note": "Display only: the form hides this column when the rule does not hold. It does not protect the value: who can read, write, export or search it does not change, and nothing is cleared. A required column is always shown. Leave everything empty to always show it.",
+    "when": "Show when other columns match",
+    "field": "Column",
+    "op": "Condition",
+    "value": "Value",
+    "value_list": "Values, separated by commas",
+    "remove": "Remove this condition",
+    "add": "Add a condition",
+    "states": "Show only in these record states",
+    "roles": "Show only for these roles",
+    "op_eq": "is",
+    "op_ne": "is not",
+    "op_in": "is one of",
+    "op_filled": "has a value",
+    "op_empty": "is empty",
+    "state_new": "New record",
+    "column": "Show if",
+    "edit": "Edit the show-if rule of {{code}}",
+    "none": "Always shown",
+    "clear": "Always show"
+  },
   "guide": {
     "title": "Short guide",
     "note": "What each part of the Telecom Site Delivery Workspace is for and where to find it.",

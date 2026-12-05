@@ -417,6 +417,36 @@ describe('default value of a column (0254)', () => {
   });
 });
 
+describe('show-if rule of a column (1002, UX-4): display only', () => {
+  const showIf = (code: string, rule: unknown, who: Actor = admin, headers: Record<string, string> = {}) => who.api.call('put', `${F}/${code}/show-if`, { rule, reason: REASON }, headers);
+  it('sets, serves to the form, validates, clears, is admin only, and the server ignores it when saving a record', async () => {
+    expect((await add({ code: 'c_sif_a', label_en: 'Show-if a', field_type: 'text' })).status).toBe(201);
+    expect((await add({ code: 'c_sif_b', label_en: 'Show-if b', field_type: 'text' })).status).toBe(201);
+    const rule = { when: [{ field: 'c_sif_a', op: 'eq', value: 'yes' }], states: ['entry', 'new'] };
+    expect((await showIf('c_sif_b', rule, plain)).status).toBe(403);
+    const ok = await showIf('c_sif_b', rule);
+    expect(ok.status).toBe(200);
+    expect(ok.body.show_if).toEqual(rule);
+    expect((await field('c_sif_b'))?.show_if).toEqual(rule);
+    const defs = await admin.api.call('get', '/registers');
+    const gecol = (defs.body.items as { register_key: string; fields: { code: string; show_if?: unknown }[] }[]).find((d) => d.register_key === 'gecol');
+    expect(gecol?.fields.find((f) => f.code === 'c_sif_b')?.show_if).toEqual(rule);
+    // validation: unknown column, itself, unknown state, unknown role, bad op
+    expect((await showIf('c_sif_b', { when: [{ field: 'no_such_col', op: 'filled' }] })).status).toBe(422);
+    expect((await showIf('c_sif_b', { when: [{ field: 'c_sif_b', op: 'filled' }] })).status).toBe(422);
+    expect((await showIf('c_sif_b', { states: ['nope'] })).status).toBe(422);
+    expect((await showIf('c_sif_b', { roles: ['no_such_role'] })).status).toBe(422);
+    expect((await showIf('c_sif_b', { when: [{ field: 'c_sif_a', op: 'bad' }] })).status).toBe(422);
+    expect((await showIf('c_sif_b', rule, admin, { 'If-Match': '"999"' })).status).toBe(412);
+    // display only: the server still takes and keeps a value of a column the form would hide
+    const r = await rec({ pr_no: `SIF-${Date.now()}`, request_date: '2026-01-05', c_sif_b: 'kept' });
+    expect((r.data as Record<string, unknown>).c_sif_b).toBe('kept');
+    const cleared = await showIf('c_sif_b', null);
+    expect(cleared.status).toBe(200);
+    expect((await field('c_sif_b'))?.show_if ?? null).toBeNull();
+  });
+});
+
 describe('prefill from the latest record of the site (0776, B3)', () => {
   const prefill = (code: string, enabled: boolean, who: Actor = admin, headers: Record<string, string> = {}) => who.api.call('put', `${F}/${code}/prefill-from-last`, { enabled, reason: REASON }, headers);
   it('sets, serves to the form, is admin only and audited; the team columns are seeded on; the server never fills a record', async () => {
