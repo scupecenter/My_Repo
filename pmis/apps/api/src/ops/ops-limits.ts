@@ -29,6 +29,8 @@ export const OPS_LIMIT_DEFAULTS = {
   'registers.custom_max': 20,
   // 2801: the download lifetime of a finished export, in days
   'export.download_days': 7,
+  // 2774: the blank validated rows below the pre-filled ones of a generated register template
+  'template.blank_rows': 300,
 } as const;
 
 export type OpsLimitKey = keyof typeof OPS_LIMIT_DEFAULTS;
