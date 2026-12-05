@@ -214,6 +214,8 @@ jobs:
         run: node tools/check-rls.mjs
       - name: Migration mirrors (number and bytes, migrations 1291 and up)
         run: bash pmis/tools/checks/check-mirrors.sh
+      - name: One notification writer (no new direct INSERT INTO notifications)
+        run: bash pmis/tools/checks/check-notify-writer.sh
 
   installer:
     name: Installer scripts (syntax and shellcheck)
