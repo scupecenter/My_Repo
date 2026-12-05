@@ -2099,7 +2099,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Module keys of current assignments that name no module (read only) */
+        /**
+         * Module keys of current assignments that name no module (read only)
+         * @description Gap 33. Lists each module key held by a current assignment that is neither a built-in module nor a custom register (matched on the part before the first dot, like the database), with the number
+         *     of assignments and people holding it. Such a key grants nothing. Needs `admin.users` view. Nothing is changed. Writes refuse the same keys with 422 `unknown_module` (bulk-assign, bulk-update, copy).
+         */
         get: operations["listUnknownAssignmentModules"];
         put?: never;
         post?: never;
@@ -5372,7 +5376,7 @@ export interface paths {
         /**
          * Derived "stopped at" issue rows (computed, never stored)
          * @description 0.15.87. One row per stopped site: the site is not finished (not completed or cancelled, On-Air milestone MS6 not approved) and has an open task that is late
-         *     (SLA colour red) or blocked (rejected or suspended). The row shows the LATEST such task in workflow order. `category` and `blocker_reason` come from the map
+         *     (SLA colour red) or blocked (rejected or suspended). The row shows the LATEST such task in workflow order. 0.15.4153: a site whose uplink site (a site code of the file) is not On-Air is stopped by that cause too, category `Telecom`, reason `Uplink Site Not Ready`, `why` `uplink_not_ready`; still one row per site (a site that also has a late or blocked task keeps that row and gets `uplink_not_ready` true). `category` and `blocker_reason` come from the map
          *     `/settings/issue-task-map`; a task without a map row shows `Other` and `not_classified` true. Read only; the caller's regions of `issues` apply.
          */
         get: operations["listIssueStoppedRows"];
@@ -7979,6 +7983,30 @@ export interface paths {
          * @description 0.15.345. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden`). A register key that does not exist is 422 (`unknown_register`), a reason and If-Match are required. Saving the values in force is 409 `invalid_transition`. Audited as `imp_duplicate_policy_update` with the values before and after.
          */
         put: operations["setDuplicateRowsSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/asset-labels-module": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Asset QR labels module switch (asset_labels.module)
+         * @description 0.15.2450 (N-128). Every signed-in user may read it. `enabled` (default false): the printable QR labels, scan-to-open and count-by-scanning for warehouse items, serials and equipment records. `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.
+         */
+        get: operations["getAssetLabelsModule"];
+        /**
+         * Switch the Asset QR labels module (reason, If-Match, audited)
+         * @description 0.15.2450. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden`). A reason and If-Match. Saving the value in force is 409 `invalid_transition`. Audited as `asset_labels_module_update` with the value before and after.
+         */
+        put: operations["setAssetLabelsModule"];
         post?: never;
         delete?: never;
         options?: never;
@@ -14096,6 +14124,46 @@ export interface paths {
         patch: operations["updateWarehouseItem"];
         trace?: never;
     };
+    "/warehouse/asset-lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What one scanned code is (N-128)
+         * @description 0.15.2450 (N-128). Exists only while the module `asset_labels.module` is ON (404 `not_found` while OFF). `warehouse` view; a serial outside the caller's warehouse regions is not found. `code` is an active item code or a serial number (case-insensitive item match); a pasted label address resolves too (its `?code=` or `/warehouse/scan/{code}` part is taken).
+         */
+        get: operations["getWarehouseAssetLookup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/serials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Serial units (N-128)
+         * @description 0.15.2450 (N-128). Exists only while the module `asset_labels.module` is ON (404 `not_found` while OFF). `warehouse` view; dispatched serials respect the caller's warehouse regions. Filters: item_id, status, q (serial text). At most 1000 rows, ordered by serial number.
+         */
+        get: operations["listWarehouseSerials"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/warehouse/pac-settings": {
         parameters: {
             query?: never;
@@ -14105,7 +14173,10 @@ export interface paths {
         };
         /** Where the CW PAC form takes its quantities (RG-ASB, migration 2912) */
         get: operations["getWarehousePacSettings"];
-        /** Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions) */
+        /**
+         * Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions)
+         * @description `If-Match` is optional; when it is sent, a stale version answers 412. A reason is required; the change is audited (`pac_qty_source_update`) with before and after.
+         */
         put: operations["putWarehousePacSettings"];
         post?: never;
         delete?: never;
@@ -25406,6 +25477,21 @@ export interface components {
             version: number;
             can_edit: boolean;
         };
+        /** @description 0.15.2450 (N-128). The setting `asset_labels.module`. */
+        AssetLabelsModule: {
+            /** @description Default false. */
+            enabled: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        AssetLabelsModuleInput: {
+            enabled: boolean;
+            reason: string;
+        };
         ImportsUploadPolicyInput: {
             /** @enum {string} */
             policy: "enforce" | "accept_incomplete";
@@ -28084,6 +28170,35 @@ export interface components {
         };
         WarehouseItemColumnCreate: components["schemas"]["WarehouseItemColumnPatch"] & {
             code: string;
+        };
+        /** @description 0.15.2450 (N-128). One serial unit with its item and where it is now. */
+        WarehouseSerial: {
+            serial_no: string;
+            /** @enum {string} */
+            status: "In Stock" | "Dispatched" | "Returned";
+            /** Format: uuid */
+            item_id: string;
+            item_code: string;
+            name_en: string;
+            name_ar?: string | null;
+            uom?: string | null;
+            /** Format: uuid */
+            site_id?: string | null;
+            site_code?: string | null;
+            pl_invoice_no?: string | null;
+            dn_no?: string | null;
+            rn_no?: string | null;
+            /** @enum {string|null} */
+            return_condition?: "Good" | "Faulty" | "Damaged" | null;
+        };
+        WarehouseAssetLookup: {
+            /** @enum {string} */
+            kind: "item";
+            item: components["schemas"]["WarehouseItem"];
+        } | {
+            /** @enum {string} */
+            kind: "serial";
+            serial: components["schemas"]["WarehouseSerial"];
         };
         WarehouseItem: components["schemas"]["WarehouseItemFields"] & {
             /** Format: uuid */
@@ -35040,35 +35155,6 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
-    listUnknownAssignmentModules: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The keys, possibly none. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: {
-                            module_key: string;
-                            assignments: number;
-                            users: number;
-                        }[];
-                        total: number;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     listAssignments: {
         parameters: {
             query?: {
@@ -35096,6 +35182,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PageEnvelope"] & {
                         items?: components["schemas"]["Assignment"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listUnknownAssignmentModules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The keys, possibly none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            module_key: string;
+                            assignments: number;
+                            users: number;
+                        }[];
+                        total: number;
                     };
                 };
             };
@@ -45944,6 +46059,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DuplicateRowsSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getAssetLabelsModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetLabelsModule"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setAssetLabelsModule: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetLabelsModuleInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetLabelsModule"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -57008,6 +57179,63 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getWarehouseAssetLookup: {
+        parameters: {
+            query: {
+                code: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the code is. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseAssetLookup"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listWarehouseSerials: {
+        parameters: {
+            query?: {
+                item_id?: string;
+                status?: "In Stock" | "Dispatched" | "Returned";
+                q?: string;
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The serial units. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["WarehouseSerial"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getWarehousePacSettings: {
         parameters: {
             query?: never;
@@ -57025,6 +57253,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
                         qty_source: "as_built" | "net";
                         version: number;
                         /** Format: date-time */
@@ -57050,6 +57279,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["WithReason"] & {
+                    /** @enum {string} */
                     qty_source: "as_built" | "net";
                 };
             };
@@ -57063,6 +57293,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
                         qty_source: "as_built" | "net";
                         version: number;
                         /** Format: date-time */
