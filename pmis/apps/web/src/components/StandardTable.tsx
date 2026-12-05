@@ -57,7 +57,7 @@ export function useNarrow(): boolean {
   return n;
 }
 
-export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId, rowAttrs, ariaLabel, views, filter, rowExpand, headTestId, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, children }: {
+export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId, rowAttrs, ariaLabel, views, filter, rowExpand, headTestId, noun = 'items', loading, error, onRetry, empty, emptyState, onOpen, activeId, extra, primary, more, exportName, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, children }: {
   screen: string;
   testid: string;
   cols: StdCol<T>[];
@@ -72,6 +72,8 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
   empty?: string;
   /** Accessible name of the table; defaults to the testid. */
   ariaLabel?: string;
+  /** Replaces the default empty state when there are no rows at all (a hint or an action). */
+  emptyState?: ReactNode;
   onOpen?: (r: T) => void;
   activeId?: string | null;
   /** quick filters of the screen, placed with the search */
@@ -246,7 +248,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
           })}
         </div>
       )}
-      {!shown.length && <EmptyState title={empty ?? t('tstd.empty')} testid={`${testid}-empty`} />}
+      {!shown.length && (emptyState && !rows.length ? emptyState : <EmptyState title={empty ?? t('tstd.empty')} testid={`${testid}-empty`} />)}
       {hasMore && <div className="mt-3 text-center"><button className="btn" data-testid={`${testid}-more`} disabled={loadingMore} onClick={onMore}>{t('logs.load_more')}</button></div>}
     </div>
   );
