@@ -95,6 +95,68 @@ jobs:
           TEST_PG_APP_PASSWORD: ${{ env.CI_PMIS_APP_PASSWORD }}
         run: npm run test:perf
 
+  db-security:
+    # REPORT-ONLY (continue-on-error): the suite currently has 12 known failing cases on main
+    # (functional-review refresh 2026-12-05 §1(e)). UB-05/UB-08 are fixed by draft PR #2935 (unmerged);
+    # the other 10 stale cases are a separate fix. A blocking job would turn main red and block every
+    # merge, so this job reports the result without failing the check. Flip it to blocking by removing
+    # `continue-on-error` once all 12 cases land and the suite is green on main.
+    name: DB security suite (report-only, PostgreSQL 16)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    continue-on-error: true
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ${{ env.CI_PG_SUPERUSER_PASSWORD }}
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v4, pinned by commit (S-5)
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Create the pmis_app role (CI test password)
+        env:
+          PGPASSWORD: ${{ env.CI_PG_SUPERUSER_PASSWORD }}
+        run: |
+          psql -h 127.0.0.1 -p 5432 -U postgres -v ON_ERROR_STOP=1 \
+            -v app_pw="$CI_PMIS_APP_PASSWORD" <<'SQL'
+          SELECT format('CREATE ROLE pmis_app LOGIN PASSWORD %L', :'app_pw')
+          WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') \gexec
+          SQL
+
+      # run.mjs has zero dependencies: it drives psql, builds the pmis_secsuite scratch database,
+      # applies the migrations and app_grants.sql, then runs every case as pmis_app. No npm ci needed.
+      # Exit 0 = every case PASS, 1 = at least one case FAIL, 2 = setup failed. While this job is
+      # report-only, a non-zero exit is recorded in the log and the uploaded last-run.json, not as a
+      # failed check.
+      - name: Run the database security suite
+        working-directory: pmis
+        env:
+          PMIS_SECSUITE_SUPER_PASSWORD: ${{ env.CI_PG_SUPERUSER_PASSWORD }}
+          PMIS_SECSUITE_APP_PASSWORD: ${{ env.CI_PMIS_APP_PASSWORD }}
+        run: node tests/db-security/run.mjs
+
+      - name: Upload the suite results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7, pinned by commit (S-5)
+        with:
+          name: db-security-results
+          path: pmis/tests/db-security/results/last-run.json
+          if-no-files-found: ignore
+          retention-days: 14
+
   web:
     name: Web (typecheck, lint, unit tests, build, Playwright e2e)
     runs-on: ubuntu-24.04
