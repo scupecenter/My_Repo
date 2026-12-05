@@ -13,6 +13,7 @@ import { SavedViews } from '@/components/SavedViews';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { SearchBox, TableCount } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
+import { SignaturePanel } from './SignaturePanel';
 import { LibraryTabs } from './LibraryTabs';
 
 type SiteHit = { id: string; site_code: string; name: string | null };
@@ -109,6 +110,7 @@ export function GenerateDialog({ form, initialSite, recordId, onClose }: { form:
               {row && <span className="chip bg-card2 text-mute" data-testid="lib-generated-status">{t(`lib.status.${row.status}`)}</span>}
             </>)}
           </div>
+          {done && <SignaturePanel docId={done.id} voided={done.status === 'voided' || row?.status === 'voided'} />}
           {done && <p className="text-xs text-mute" data-testid="lib-upload-hint">{t('lib.upload_hint', { types: signedTypes, mb: slot?.max_size_mb ?? 20 })}{row?.needs_signature ? ` ${t('lib.signed_needed')}` : ''}</p>}
           {preview.isError && <p className="text-sm text-lateInk" role="alert" data-testid="lib-preview-error">{errText(preview.error)}</p>}
           {gen.isError && <p className="text-sm text-lateInk" role="alert" data-testid="lib-generate-error">{errText(gen.error)}</p>}

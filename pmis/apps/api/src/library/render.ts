@@ -108,3 +108,21 @@ export function formData(data: Ctx, bindings: Record<string, string> | null | un
 
 /** The headers of a served form: no script, no network, no framing by others; the browser shows it as a document. */
 export const FORM_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
+
+const escHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+export interface SignatureRow { signer_name: string; role_label: string; method: string; image: string | null; signed_at: string }
+
+/**
+ * FR-14: the signatures of a document, as a block added to the copy that is read (download, print, view). The stored file and its hash are not changed.
+ * Everything is escaped; an image is shown only when it is a PNG data URL made of base64 characters.
+ */
+export function withSignatureBlock(html: string, sigs: SignatureRow[]): string {
+  if (sigs.length === 0) return html;
+  const rows = sigs.map((s) => {
+    const img = s.image && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(s.image) ? `<img src="${s.image}" alt="" style="height:48px;display:block">` : `<i>${escHtml(s.signer_name)}</i>`;
+    return `<tr><td style="padding:4px 12px 4px 0">${img}</td><td style="padding:4px 12px 4px 0"><b>${escHtml(s.signer_name)}</b></td><td style="padding:4px 12px 4px 0">${escHtml(s.role_label)}</td><td style="padding:4px 0">${escHtml(new Date(s.signed_at).toISOString().replace('T', ' ').slice(0, 16))} UTC</td></tr>`;
+  }).join('');
+  const block = `<section data-signatures="1" style="margin-top:24px;border-top:1px solid #999;padding-top:8px"><table style="border-collapse:collapse;font-size:12px">${rows}</table></section>`;
+  return /<\/body>/i.test(html) ? html.replace(/<\/body>/i, () => `${block}</body>`) : html + block;
+}

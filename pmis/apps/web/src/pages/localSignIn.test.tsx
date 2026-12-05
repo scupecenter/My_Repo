@@ -443,7 +443,7 @@ describe('hybrid mode list', () => {
       'POST /settings/data-reset/requests/:id/cancel', 'POST /settings/data-reset/requests/:id/run',
       'POST /settings/data-reset/requests/:id/retry-files', 'POST /settings/data-reset/requests/:id/archive',
       'GET /settings/data-reset/requests/:id/archive/download', 'GET /library/forms', 'POST /library/forms/:id/preview',
-      'POST /library/forms/:id/generate', 'GET /library/generated/:id/download', 'POST /library/generated/:id/void', 'GET /library/archive',
+      'POST /library/forms/:id/generate', 'GET /library/generated/:id/download', 'POST /library/generated/:id/void', 'GET /library/generated/:id/signatures', 'POST /library/generated/:id/signatures', 'GET /library/archive',
       'GET /library/archive/rows', 'POST /library/archive/zip', 'GET /library/form-templates', 'POST /library/form-templates',
       'GET /library/form-templates/:id/html', 'POST /library/form-templates/:id/approve', 'POST /library/form-templates/:id/retire',
       'GET /settings/library-archive', 'PUT /settings/library-archive', 'GET /settings/document-marks', 'PUT /settings/document-marks/:code',
