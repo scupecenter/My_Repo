@@ -8,10 +8,11 @@ const mirror = readFileSync(join(__dirname, '../prisma/migrations/4209_relation_
 const grants = readFileSync(join(__dirname, '../../../db/sql/app_grants.sql'), 'utf8');
 
 describe('4209 relation shifts', () => {
-  it('is additive, mirrored, adds one door table and no trigger', () => {
+  it('is additive, mirrored, adds one door table and only the guarded-key triggers of its setting', () => {
     expect(mirror).toBe(sql);
-    expect(sql).not.toMatch(/DROP\s+(TABLE|COLUMN)|CREATE\s+TRIGGER|INSERT\s+INTO\s+(permissions|roles)/i);
+    expect(sql).not.toMatch(/DROP\s+(TABLE|COLUMN)|INSERT\s+INTO\s+(permissions|roles)/i);
     expect(sql.match(/CREATE TABLE/g)?.length).toBe(1);
+    expect(sql.match(/EXECUTE FUNCTION settings_guarded_keys\(\)/g)?.length).toBe(3);
     expect(sql).toContain('ALTER TABLE public.relation_shift_proposals OWNER TO pmis_definer');
     expect(grants).toContain('REVOKE ALL ON relation_shift_proposals FROM pmis_app');
     expect(sql).toContain("'relation_shift_proposals'"); // data_reset_plan LOG row

@@ -258,3 +258,14 @@ BEGIN
     IF f <> 'relation_shift_date(text)' AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f); END IF;
   END LOOP;
 END $$;
+
+-- the setting changes only through admin_save_relation_scheduling (audited): the generic settings door refuses it (guarded key)
+DROP TRIGGER IF EXISTS b_settings_relation_sched ON settings;
+DROP TRIGGER IF EXISTS b_settings_relation_sched_update ON settings;
+DROP TRIGGER IF EXISTS b_settings_relation_sched_delete ON settings;
+CREATE TRIGGER b_settings_relation_sched BEFORE INSERT ON settings FOR EACH ROW
+  WHEN (NEW.key = 'registers.relation_scheduling') EXECUTE FUNCTION settings_guarded_keys();
+CREATE TRIGGER b_settings_relation_sched_update BEFORE UPDATE ON settings FOR EACH ROW
+  WHEN (OLD.key = 'registers.relation_scheduling' OR NEW.key = 'registers.relation_scheduling') EXECUTE FUNCTION settings_guarded_keys();
+CREATE TRIGGER b_settings_relation_sched_delete BEFORE DELETE ON settings FOR EACH ROW
+  WHEN (OLD.key = 'registers.relation_scheduling') EXECUTE FUNCTION settings_guarded_keys();
