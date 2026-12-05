@@ -6,6 +6,9 @@ import { useCreateMovement, useMovements, useWhItems } from '@/api/warehouse';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 
+/** The order number of a Procurement record: its `po_wo_no` field (as the other order pickers show it), the id when it has none. */
+const orderNo = (o: { id: string; data?: Record<string, unknown> }) => (typeof o.data?.po_wo_no === 'string' && o.data.po_wo_no) || o.id;
+
 /** 10c field note: a quick goods receipt (RN) or issue (DN) from the Warehouse movements tab, through the existing POST /warehouse/movements; it waits for the normal approval. The order picker fills the site and the remark from an approved procurement order; the item picker fills the unit and the last quantity; the task/snag link stays out until a relation write endpoint exists. */
 export function FieldNoteDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
@@ -35,7 +38,7 @@ export function FieldNoteDialog({ onClose }: { onClose: () => void }) {
     const o = orderList.find((r) => r.id === id);
     if (o) {
       if (o.site_id) setSiteId(o.site_id);
-      setRemark(t('wh.fn_order_remark', { order: o.code ?? o.id }));
+      setRemark(t('wh.fn_order_remark', { order: orderNo(o) }));
     }
   };
   const pickItem = (id: string) => {
@@ -44,7 +47,7 @@ export function FieldNoteDialog({ onClose }: { onClose: () => void }) {
     const last = list[list.length - 1];
     const q = last?.lines.find((l) => l.item_id === id)?.qty;
     if (q) setQty(String(q));
-    if (!siteId && last?.site_code) { const s = siteList.find((x) => x.code === last.site_code); if (s) setSiteId(s.id); }
+    if (!siteId && last?.site_code) { const s = siteList.find((x) => x.site_code === last.site_code); if (s) setSiteId(s.id); }
   };
   const n = Number(qty);
   const submit = (reason: string) => {
@@ -62,7 +65,7 @@ export function FieldNoteDialog({ onClose }: { onClose: () => void }) {
       <label className="block text-sm">{t('wh.fn_order')}
         <select className="input mt-1 w-full" data-testid="wh-fn-order" value={orderId} onChange={(e) => pickOrder(e.target.value)}>
           <option value="">{t('wh.fn_no_order')}</option>
-          {orderList.map((o) => <option key={o.id} value={o.id}>{o.code ?? o.id}</option>)}
+          {orderList.map((o) => <option key={o.id} value={o.id}>{orderNo(o)}</option>)}
         </select></label>
       <label className="block text-sm">{t('wh.fn_item')}
         <select className="input mt-1 w-full" data-testid="wh-fn-item" value={itemId} onChange={(e) => pickItem(e.target.value)}>
@@ -75,7 +78,7 @@ export function FieldNoteDialog({ onClose }: { onClose: () => void }) {
       <label className="block text-sm">{t('wh.fn_site')}
         <select className="input mt-1 w-full" data-testid="wh-fn-site" value={siteId} onChange={(e) => setSiteId(e.target.value)}>
           <option value="">{t('wh.fn_pick_site')}</option>
-          {siteList.map((s) => <option key={s.id} value={s.id}>{s.code} · {s.name}</option>)}
+          {siteList.map((s) => <option key={s.id} value={s.id}>{s.site_code} · {s.name}</option>)}
         </select></label>
       <label className="block text-sm">{t('wh.fn_remark')}
         <input className="input mt-1 w-full" data-testid="wh-fn-remark" value={remark} onChange={(e) => setRemark(e.target.value)} /></label>

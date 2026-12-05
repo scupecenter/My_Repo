@@ -14,6 +14,7 @@ import { IntegrityTooLarge, isTooLarge } from '@/components/logs/IntegrityTooLar
 import { useToast } from '@/components/Toast';
 import { hasGrant, isAdmin } from '@/lib/perm';
 import { DateInput } from '@/components/DateInput';
+import { useVirtualRows } from '@/components/useVirtual';
 
 import { usePrintAction } from '@/components/PrintAction';
 import { ExportMenu } from '@/components/RecordTools';
@@ -50,6 +51,7 @@ export function SecurityLog() {
   const [exporting, setExporting] = useState(false);
   const admin = isAdmin(me.data), canExport = admin || hasGrant(me.data, 'export');
   const items = q.data ?? [];
+  const vr = useVirtualRows(items.length);   // N-022: a long log renders only the rows near the viewport
   const ar = i18n.language === 'ar';
   const run = (log: 'audit' | 'security') => { setBig(null); verify.mutate(log, { onSuccess: (r) => setRes((x) => ({ ...x, [log]: r })), onError: (e) => (isTooLarge(e) ? setBig(log) : toast(errText(e, t), 'err')) }); };
   const doExport = () => { setExporting(true); exportSecurityLog(f).then(() => toast(t('seclog.exported'))).catch((e) => toast(errText(e, t), 'err')).finally(() => setExporting(false)); };
@@ -75,15 +77,16 @@ export function SecurityLog() {
       </div>
       <div><UnifiedFilter screen="security-log" value={decodeFilter(adv)} onChange={(tree) => setAdv(encodeFilter(tree))} onClearAll={() => setAdv('')} />
         {adv && (q.data as { windowFull?: boolean } | undefined)?.windowFull && <p className="mt-1 text-xs text-mute" data-testid="seclog-filter-window">{t('logs.filter_window')}</p>}</div>
-      <div className="card overflow-x-auto">
+      <div className={`card ${vr.on ? 'max-h-[70vh] overflow-auto' : 'overflow-x-auto'}`} onScroll={vr.onScroll} data-testid="seclog-scroller">
         <table className="w-full text-sm">
-          <thead className="border-b border-line bg-card2 text-mute"><tr>
+          <thead className={`border-b border-line bg-card2 text-mute ${vr.on ? 'sticky top-0 z-10' : ''}`}><tr>
             <th className="p-2 text-start">#</th><th className="p-2 text-start">{t('seclog.at')}</th><th className="p-2 text-start">{t('seclog.event')}</th><th className="p-2 text-start">{t('seclog.outcome')}</th><th className="p-2 text-start">{t('seclog.who')}</th><th className="p-2 text-start">{t('seclog.actor')}</th>
             {admin && <th className="p-2 text-start" data-testid="seclog-ip-col">IP</th>}<th className="p-2 text-start">{t('logs.c_device')}</th><th className="p-2 text-start">{t('logs.c_session')}</th><th className="p-2 text-start">{t('seclog.request')}</th>
           </tr></thead>
           <tbody data-testid="seclog-list">
-            {items.map((e) => (
-              <tr key={e.id} className="border-b border-line" data-testid={`seclog-row-${e.id}`}>
+            {vr.padTop > 0 && <tr aria-hidden="true" style={{ height: vr.padTop }}><td colSpan={10} className="p-0" /></tr>}
+            {items.slice(vr.start, vr.end).map((e) => (
+              <tr key={e.id} style={vr.on ? { height: vr.rowH } : undefined} className="border-b border-line" data-testid={`seclog-row-${e.id}`}>
                 <td className="mono p-2 text-xs">{e.id}</td><td className="mono p-2 text-xs" dir="ltr">{new Date(e.at).toISOString().replace('T', ' ').slice(0, 19)}</td>
                 <td className="p-2">{t(`seclog.ev_${e.event}`)}</td><td className="p-2"><span className={`chip ${TONE[e.outcome]}`}>{t(`seclog.outcome_${e.outcome}`)}</span></td>
                 <td className="p-2">{e.user ? <PersonTag name={e.user.display_name} employeeId={e.user.employee_id} /> : <span className="mono" dir="ltr" data-testid={`seclog-masked-${e.id}`}>{e.identifier_masked}</span>}</td>
@@ -93,6 +96,7 @@ export function SecurityLog() {
                 <td className="mono p-2 text-xs" dir="ltr">{e.session_id ? e.session_id.slice(0, 8) : '—'}</td>
                 <td className="mono p-2 text-xs" dir="ltr">{e.request_id}</td>
               </tr>))}
+            {vr.padBottom > 0 && <tr aria-hidden="true" style={{ height: vr.padBottom }}><td colSpan={10} className="p-0" /></tr>}
             {q.isSuccess && !items.length && <tr><td colSpan={10} className="p-6 text-center text-mute" data-testid="seclog-empty">{t('seclog.empty')}</td></tr>}
           </tbody>
         </table>
