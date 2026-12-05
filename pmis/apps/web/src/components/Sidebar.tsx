@@ -142,8 +142,8 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
           ? <span data-testid="messages-badge" aria-label={t('messages.unread_count', { count: unread })} className="h-2 w-2 rounded-full bg-accent" />
           : <span data-testid="messages-badge" aria-label={t('messages.unread_count', { count: unread })} className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-xs text-accentInk">{unread}</span>)}
         {badge && badgeStyle !== 'none' && (counts[n.key] ?? 0) > 0 && (compact || badgeStyle === 'dot'
-          ? <span data-testid={`${n.key}-badge`} aria-label={t('nav.waiting_count', { count: counts[n.key] })} className="h-2 w-2 rounded-full bg-accent" />
-          : <span data-testid={`${n.key}-badge`} aria-label={t('nav.waiting_count', { count: counts[n.key] })} className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-xs text-accentInk">{badgeCount(counts[n.key] ?? 0)}</span>)}
+          ? <span data-testid={`${n.key}-badge`} aria-label={t(n.to.startsWith('/registers/') ? 'nav.new_count' : 'nav.waiting_count', { count: counts[n.key] })} className="h-2 w-2 rounded-full bg-accent" />
+          : <span data-testid={`${n.key}-badge`} aria-label={t(n.to.startsWith('/registers/') ? 'nav.new_count' : 'nav.waiting_count', { count: counts[n.key] })} className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-xs text-accentInk">{badgeCount(counts[n.key] ?? 0)}</span>)}
         {badgeStyle !== 'none' && n.key === 'logs.alerts' && alerts > 0 && (compact || badgeStyle === 'dot'
           ? <span data-testid="alerts-badge" aria-label={t('logs.open_alerts', { count: alerts })} className="h-2 w-2 rounded-full bg-late" />
           : <span data-testid="alerts-badge" aria-label={t('logs.open_alerts', { count: alerts })} className="grid h-5 min-w-5 place-items-center rounded-full bg-late px-1 text-xs text-white">{alerts}</span>)}
@@ -209,6 +209,8 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
     const open = compact || solo || !collapsed.includes(h.id);
     const hasActive = visible.some((k) => k === activeKey) || (visible.includes('sites') && loc.pathname.startsWith('/sites'));
     const concept = headingIcon(h);
+    // ENG-17: a folded group shows the sum of the register counters inside it (children of sub-headings included), cleared as each register is opened
+    const rolled = open ? 0 : visible.reduce((sum, k) => sum + (byKey(k)?.to.startsWith('/registers/') ? (counts[k] ?? 0) : 0), 0);
     const Icon = concept ? ICONS[concept] : null;
     return (
       <div key={h.id} className={sub ? 'mb-1 ms-3' : 'mb-3'} data-testid={`nav-group-${h.id}`} data-active={hasActive || undefined} data-depth={sub ? 2 : 1}>
@@ -237,6 +239,9 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
                 {Icon && <Icon {...ICON_PROPS} size={14} className="shrink-0" />}
                 <span className="truncate">{headingName(h, i18n.language)}</span>
               </Link>}
+              {rolled > 0 && badgeStyle !== 'none' && (badgeStyle === 'dot'
+                ? <span data-testid={`nav-group-count-${h.id}`} aria-label={t('nav.new_count', { count: rolled })} className="me-2 h-2 w-2 rounded-full bg-accent" />
+                : <span data-testid={`nav-group-count-${h.id}`} aria-label={t('nav.new_count', { count: rolled })} className="me-2 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-xs text-accentInk">{rolled > 99 ? '99+' : rolled}</span>)}
             </div>
             </SubmenuFlyout>
           )}

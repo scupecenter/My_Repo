@@ -454,6 +454,7 @@
     "icons_only": "Icons only",
     "pin_menu": "Pin the menu (always visible)",
     "waiting_count": "{{count}} waiting",
+    "new_count": "{{count}} changed since your last visit",
     "autohide_menu": "Hide the menu automatically",
     "full_menu": "Full menu",
     "sidebar_label": "Main menu",
@@ -10530,6 +10531,9 @@
   },
   "totals": {"label": "Totals", "sum": "Sum", "avg": "Average", "count": "Count", "min": "Min", "max": "Max", "of_rows": "Total of {{count}} loaded rows", "fn_for": "Function for the total of {{col}}"},
   "ui": {
+    "nc_title": "Register counters in the menu",
+    "nc_note": "Each register in the side menu shows how many of its records changed since you last opened it, and a folded group shows the sum. Opening the register clears it. Everyone sees only the records they can already read. Off by default.",
+    "nc_enabled": "Show the new-since-last-visit counters on register menu items",
     "draft_found": "A draft of what you typed here was kept.",
     "draft_restore": "Restore",
     "draft_discard": "Discard",

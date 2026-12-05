@@ -24,6 +24,8 @@ export const UI_FEATURES_SEED: UiFeatures = {
   dash_default_filter: { enabled: false, banner: true },
   dash_compare_all: { all_cards: false, remember: false },
   dash_keyboard: { card_keys: false, still: false },
+  // 0.15.1459 (ENG-17, migration 1459): the register menu counters; off until switched on in Settings.
+  nav_counts: { enabled: false },
   dash_print: { filter_header: false, card_csv: false },
   calendar_feed: { dlp_end: false, tool_calibration: false, meeting: false, field_trip: false, vehicle_due: false, pm_due: false },
   derived_dates: { warranty_end: false, equipment_next_due: false, equipment_interval_months: 12, template_tokens: false },

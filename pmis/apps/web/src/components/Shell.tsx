@@ -12,6 +12,7 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '@/api/client';
 import { useLogout, useMe, useNotifications, useSession } from '@/api/hooks';
 import { useMenuCounts, useUnreadTotal } from '@/api/msg';
+import { useRegisterNewCounts } from '@/api/navCounts';
 import { useUiFeatures } from '@/api/uiFeatures';
 import { setRecentRecordsMax } from '@/lib/recordMemory';
 import { useTrainingMode, useUiIdentity } from '@/api/settings';
@@ -160,7 +161,8 @@ function ShellFrame() {
   const allowed = new Set(me.data?.effective.nav ?? []);
   const unread = useUnreadTotal(allowed.has('messages')).data ?? 0;
   const waiting = useMenuCounts(allowed.has('approvals'), allowed.has('my_work'));
-  const counts = { approvals: waiting.approvals, my_work: waiting.my_work };
+  const regNew = useRegisterNewCounts();
+  const counts: Record<string, number> = { approvals: waiting.approvals, my_work: waiting.my_work };
   const alerts = useOpenAlertCount(isAdmin(me.data)).data ?? 0;
   // Users, Online now, Roles, Groups, Delegation and the Matrix are tabs of one screen: one sidebar entry, opening the first allowed tab.
   const inPeople = PEOPLE_TABS.some((p) => loc.pathname === p.to || loc.pathname.startsWith(`${p.to}/`));
@@ -168,6 +170,8 @@ function ShellFrame() {
   const fieldOn = useFieldPwaSettings().enabled;
   const timeOn = useTimeTrackingSettings().enabled;
   const sideItems = visibleNavItems(me.data).filter((n) => (n.key !== 'field' || fieldOn) && (n.key !== 'timesheet' || timeOn));
+  // ENG-17: a register item shows how many of its records changed since the user last opened it (the register key is the last part of its path)
+  for (const n of sideItems) { if (n.to.startsWith('/registers/')) { const c = regNew[n.to.slice('/registers/'.length)]; if (c) counts[n.key] = c; } }
   const ff = useUiFeatures().field_first;
   // the Field page has its own bottom tabs (tasks, snags, queue), so the shell bar steps aside there instead of stacking on it
   const barOn = !!ff?.tab_bar && loc.pathname !== '/field' && !loc.pathname.startsWith('/field/');
