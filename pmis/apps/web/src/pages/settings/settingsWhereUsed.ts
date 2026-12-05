@@ -26,6 +26,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'registers/gecol': { en: 'The warnings shown on GECOL orders when a record is saved.', ar: 'التحذيرات الظاهرة على طلبات GECOL عند حفظ السجل.' },
   'registers/derive': { en: 'Values copied or calculated from one register into another when a record is saved.', ar: 'قيم تُنسخ أو تُحسب من سجل إلى آخر عند حفظ السجل.' },
   'registers/team-scope': { en: 'Whether a Procurement order that names a team is accepted: the team specializations and contract against the order scope.', ar: 'قبول طلب مشتريات يسمّي فريقًا: تخصصات الفريق وعقده مقابل نطاق الطلب.' },
+  'documents/locks': { en: 'Every open register, entity and site-workflow lock in one read-only list; each lock itself is changed where it is set.', ar: 'كل الأقفال المفتوحة للسجلات والعناصر وسير عمل المواقع في قائمة واحدة للقراءة فقط؛ ويُغيَّر كل قفل من مكانه.' },
   'registers/issue-map': { en: 'The issue category suggested when an issue is raised from a task.', ar: 'فئة المشكلة المقترحة عند رفع مشكلة من مهمة.' },
   'registers/recycle': { en: 'Deleted records kept for restore. Read and restore only.', ar: 'السجلات المحذوفة المحفوظة للاسترجاع. قراءة واسترجاع فقط.' },
   'documents/types': { en: 'The document slots of tasks, the document library, the upload checks and the dashboard document figures.', ar: 'خانات مستندات المهام ومكتبة المستندات وفحوص الرفع وأرقام المستندات في لوحة المعلومات.' },
