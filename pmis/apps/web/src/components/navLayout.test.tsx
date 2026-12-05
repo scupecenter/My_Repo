@@ -211,6 +211,8 @@ describe('the side menu with a shared layout', () => {
     key('i:approvals', ' ');
     expect(live()).toMatch(/Approvals picked up: position 4 of 10 in Work/);
     key('i:approvals', 'ArrowUp');
+    key('i:approvals', 'ArrowUp');
+    key('i:approvals', 'ArrowUp');
     expect(live()).toMatch(/Approvals: position 1 of 10 in Work/);
     key('i:approvals', ' ');
     expect(live()).toMatch(/Approvals dropped at position 1 of 10 in Work/);
