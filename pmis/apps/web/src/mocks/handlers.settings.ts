@@ -468,7 +468,7 @@ const MATCH = { auto: 90, review: 60, gap: 10, version: 1, updated_at: null as s
 const matchView = () => ({ auto: MATCH.auto, review: MATCH.review, gap: MATCH.gap, defaults: { auto: 90, review: 60, gap: 10 }, updated_at: MATCH.updated_at, updated_by: null, version: MATCH.version, can_edit: isAdmin() });
 const policyView = () => {
   const c = IM();
-  return { policy: c.upload_policy ?? 'enforce', default_policy: 'enforce', policies: ['enforce', 'accept_incomplete'], updated_at: c.policy_updated_at ?? null,
+  return { policy: c.upload_policy ?? 'enforce', default_policy: 'enforce', policies: ['enforce', 'accept_incomplete', 'valid_rows_only'], updated_at: c.policy_updated_at ?? null,
     updated_by: c.policy_updated_by ? ref(c.policy_updated_by) : null, version: c.policy_version ?? 1, can_edit: isAdmin() };
 };
 const confirmation = () => {
@@ -1281,10 +1281,10 @@ export const settingsHandlers = [
     const b = await body<{ policy?: unknown; reason?: string } & Record<string, unknown>>(request);
     const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['policy', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
     if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
-    if (b.policy !== 'enforce' && b.policy !== 'accept_incomplete') errs.push({ path: '/policy', code: 'invalid' });
+    if (b.policy !== 'enforce' && b.policy !== 'accept_incomplete' && b.policy !== 'valid_rows_only') errs.push({ path: '/policy', code: 'invalid' });
     if (errs.length) return fields(...errs);
     if (policyView().policy === b.policy) return problem(409, 'invalid_transition', `The upload policy is already ${String(b.policy)}.`);
-    Object.assign(IM(), { upload_policy: b.policy as 'enforce' | 'accept_incomplete', policy_version: (IM().policy_version ?? 1) + 1, policy_updated_at: new Date().toISOString(), policy_updated_by: viewer()!.employee_id! }); save();
+    Object.assign(IM(), { upload_policy: b.policy as 'enforce' | 'accept_incomplete' | 'valid_rows_only', policy_version: (IM().policy_version ?? 1) + 1, policy_updated_at: new Date().toISOString(), policy_updated_by: viewer()!.employee_id! }); save();
     const j = policyView();
     return HttpResponse.json(j, tag(j.version));
   }),

@@ -6429,6 +6429,8 @@
     "outcome_register": "Register sheet: {{sheet}}",
     "outcome_queued": "in the background",
     "outcome_sheet_skipped": "{{sheet}} was not loaded: {{reason}}",
+    "outcome_skipped_rows_title": "Rows left out (valid rows only)",
+    "outcome_skipped_rows_item": "Row {{row}} ({{key}}): {{reason}}",
     "approve_directly": "Approve directly (no L2) — admin override",
     "approve_directly_warn": "Every task of this load that has an actual date is approved at once, with no L2 review. Each one is flagged \"Admin override\" and audited with your reason. Use it only for historical data that is already final.",
     "approved_directly_toast_one": "Applied: {{count}} task approved directly (admin override).",
@@ -7584,6 +7586,8 @@
     "policy_enforce_hint": "Nothing changes: the locks of each site decide.",
     "policy_accept_incomplete": "Accept incomplete data",
     "policy_accept_incomplete_hint": "The sites of the file are opened when the file is applied. Sites created by the same apply keep their locks.",
+    "policy_valid_rows_only": "Valid rows only",
+    "policy_valid_rows_only_hint": "Only the rows that pass validation are applied; the rest are left out and listed with their reason in the run result. For the normal Master upload.",
     "policy_current": "In force: {{policy}}.",
     "policy_confirm": "Change the upload policy from {{from}} to {{to}}. The next apply of a Master import file uses it.",
     "policy_save": "Save the policy"
