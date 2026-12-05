@@ -1,6 +1,7 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
+import { CardStamp } from "./dashboardStamp";
 import { fmtNum, fmtPct, na } from "@/lib/dashFormat";
 import { fmtDateTime } from "@/lib/time";
 import { useExtra } from "@/lib/uiExtras";
@@ -96,6 +97,7 @@ export function Card({
         </p>
       ) : null}
       {children}
+      <CardStamp testid={testid} />
     </section>
   );
 }
