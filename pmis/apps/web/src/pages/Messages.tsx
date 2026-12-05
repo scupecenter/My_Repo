@@ -1,6 +1,7 @@
 import { ArrowLeft, Send, SquarePen } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useEffect, useState } from 'react';
+import { QueryError } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMe } from '@/api/hooks';
@@ -62,7 +63,7 @@ function ThreadView({ id }: { id: string }) {
   const { mutate: markRead } = read;
   const loaded = q.data?.id;
   useEffect(() => { if (loaded) markRead(loaded); }, [loaded, markRead]);
-  if (q.isError) return <p role="alert" data-testid="thread-missing" className="p-6 text-mute">{t('messages.missing')}</p>;
+  if (q.isError) return <p role="alert" data-testid="thread-missing" className="p-6 text-mute">{t('messages.missing')} <button type="button" className="btn ms-2" data-testid="thread-missing-retry" onClick={() => void q.refetch()}>{t('states.retry')}</button></p>;
   const th: MessageThread | undefined = q.data;
   if (!th) return <p className="p-6 text-mute">{t('common.loading')}</p>;
   const replies = [...th.replies].sort((a, b) => b.created_at.localeCompare(a.created_at)); // newest first, whatever the order of arrival
@@ -158,7 +159,9 @@ export function Messages() {
           <ul data-testid="thread-list" aria-label={t('nav.messages')}>
             {items.map((th) => <ThreadRow key={th.id} th={th} active={th.id === threadId} />)}
           </ul>
+          {list.isLoading && <p role="status" className="p-6 text-center text-mute">{t('common.loading')}</p>}
           {list.isSuccess && !items.length && <p className="p-6 text-center text-mute" data-testid="threads-empty">{t(unreadOnly ? 'messages.empty_unread' : 'messages.empty')}</p>}
+          {list.isError && <QueryError error={list.error} onRetry={() => void list.refetch()} />}
         </div>
         <div className={threadId ? '' : 'hidden md:block'}>
           {threadId ? <ThreadView key={threadId} id={threadId} /> : <p className="p-10 text-center text-mute" data-testid="thread-none">{t('messages.pick')}</p>}
