@@ -46,7 +46,7 @@ CREATE TRIGGER z_site_uncancel_guard BEFORE UPDATE OF overall_status ON public.s
 -- ---------------------------------------------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION site_new_clean(p_raw jsonb, p_draft uuid DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE res jsonb := public.site_new_clean_core(p_raw, p_draft);
+DECLARE res jsonb := public.site_new_coords_required(public.site_new_clean_core(p_raw, p_draft));
   errs jsonb := coalesce(res -> 'errors', '[]'::jsonb); e jsonb; rest jsonb := '[]'::jsonb; dup boolean := false; code text;
 BEGIN
   IF jsonb_array_length(errs) = 0 THEN
