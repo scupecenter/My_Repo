@@ -1,5 +1,5 @@
--- 5141_register_later_of_date (F15 follow-up, task A5): a computed date column that holds the later of several dates, so one task source row can take "the later of two dates".
--- Mirror: db/sql/5141_register_later_of_date.sql (kept byte-identical).
+-- 5145_register_later_of_date (F15 follow-up, task A5): a computed date column that holds the later of several dates, so one task source row can take "the later of two dates".
+-- Mirror: db/sql/5145_register_later_of_date.sql (kept byte-identical).
 --
 -- The gap: register_task_sources reads ONE data key as the task date (reg_source_matches, reg_complete_task, reg_close_task, the historical feeds of 0123 and 0124). Task A5
 -- (MW LOS survey and link budget, HUB / Terminal only) is dated with the later of two RF & Design dates (0155 uses greatest()). One date field cannot say that.
@@ -70,11 +70,11 @@ INSERT INTO register_fields (register_key, code, label_en, label_ar, field_type,
                              in_filter, in_template, in_export, is_system, system_reason)
 SELECT 'rf_design', 'a5_later_of_date', 'MW LOS and link budget (later of the two)', 'المسح وميزانية الوصلة (الأحدث من التاريخين)', 'date', false, false, true,
        '{"later_of": ["mw_los_survey_date", "link_budget_date"], "when_in": {"site_type": ["HUB", "Terminal"]}}'::jsonb, false, 'MW', 340,
-       false, false, false, true, 'Date of task A5 (migration 5141): the later of MW LOS Survey Date and Link Budget Date, HUB / Terminal sites only.'
+       false, false, false, true, 'Date of task A5 (migration 5145): the later of MW LOS Survey Date and Link Budget Date, HUB / Terminal sites only.'
 WHERE EXISTS (SELECT 1 FROM register_definitions d WHERE d.register_key = 'rf_design')
 ON CONFLICT (register_key, code) DO NOTHING;
 
-UPDATE register_fields SET is_system = true, system_reason = coalesce(system_reason, 'Input of the A5 later-of date (migration 5141).')
+UPDATE register_fields SET is_system = true, system_reason = coalesce(system_reason, 'Input of the A5 later-of date (migration 5145).')
 WHERE register_key = 'rf_design' AND code IN ('mw_los_survey_date', 'link_budget_date', 'site_type') AND NOT is_system;
 
 -- 4. the task source row, OFF

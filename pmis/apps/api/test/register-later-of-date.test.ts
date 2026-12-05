@@ -5,12 +5,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { superDb } from './helpers';
 import { makeSite } from './wf-helpers';
 
-/** F15 / A5 (migration 5141): a computed date column "later of" feeds one task source row. Readers keep reading one key. */
+/** F15 / A5 (migration 5145): a computed date column "later of" feeds one task source row. Readers keep reading one key. */
 let db: PgClient;
 beforeAll(async () => { db = await superDb(); });
 afterAll(async () => { await db.end(); });
 
-const MIGRATION = join(__dirname, '..', 'prisma', 'migrations', '5141_register_later_of_date', 'migration.sql');
+const MIGRATION = join(__dirname, '..', 'prisma', 'migrations', '5145_register_later_of_date', 'migration.sql');
 const FIELD = 'a5_later_of_date';
 
 /** Runs fn inside a transaction that is always rolled back; the computed-column trigger fires even under replica mode. */

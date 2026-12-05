@@ -1,6 +1,6 @@
 # F15 follow-up: computed "later of" date column, source of task A5
 
-Status: built (migration 5141). Builds on F15 (migration 5140, PR 2964).
+Status: built (migration 5145). Builds on F15 (migration 5140, PR 2964).
 
 ## The gap
 `register_task_sources` takes the task date from one data key. Task A5 (MW LOS survey and link budget, HUB / Terminal only) is dated with the later of two RF & Design dates; the site-creation feed (0155) already uses `greatest()`. One date field cannot say that.
