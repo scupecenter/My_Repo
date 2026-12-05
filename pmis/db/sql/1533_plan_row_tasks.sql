@@ -49,6 +49,18 @@ BEGIN
   END IF;
 END $$;
 
+-- data reset: the table goes away with its daily-plan row (ON DELETE CASCADE), so it belongs to the cascaded list of data_reset_core (0152 checks every classified table has a place there)
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
+  IF position('''daily_plan_row_tasks''' IN def) = 0 THEN
+    IF position('''site_snapshots'', ''import_batch_rows''];'' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: the cascaded tail was not found'; END IF;
+    EXECUTE replace(def, '''site_snapshots'', ''import_batch_rows''];'', '''site_snapshots'', ''import_batch_rows'', ''daily_plan_row_tasks''];'');
+  END IF;
+END $$;
+
+
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('plan_row_tasks_applied', 'workflow', NULL,
         jsonb_build_object('tables', 'daily_plan_row_tasks', 'columns', 'daily_plan_rows.work_type'),
