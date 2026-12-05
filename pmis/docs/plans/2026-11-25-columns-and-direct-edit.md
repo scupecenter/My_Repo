@@ -1,6 +1,8 @@
 # Plan: templates, Columns page, direct edit (PR #214)
 
 Status: in progress. This file mirrors the coverage checklist in the pull request description and is updated with each area pushed in the same pull request.
+
+Carrier check (2026-12-04, against main and open PR heads): the pull request this tracked, #214, is merged. Treat this file as the record of that work.
 Owner decisions came from the project owner in voice notes on 2026-11-25. Merge order, deploy and main stay with the owner.
 
 Legend: DONE = in this PR and pushed, P2..P6 = area planned in this PR, ASK = not approved, ask first, NOT POSSIBLE = computed or without a write path.
@@ -17,7 +19,7 @@ PRs: #214 templates; P2 Table basics; P3 Settings and columns; P4 Inline and bat
 - [DONE #214] Download current version from the upload dialog
 - [DONE #214] Templates page grouped: Master, sections, registers and logs
 - [DONE #214] API tests: old-ID rejection, previous_ids, filter pre-fill (run in CI)
-- [DONE #214] Table "Alignment of text cells" reaches header rows (CSS; needs Ahmed's visual check)
+- [DONE #214] Table "Alignment of text cells" reaches header rows (CSS; needs the owner's visual check)
 - [ASK] Generated import maps and Master export layout (item 6)
 
 ### Table basics (P2)
@@ -58,18 +60,18 @@ PRs: #214 templates; P2 Table basics; P3 Settings and columns; P4 Inline and bat
 ### Board (P5)
 - [P5] Drag a site card to the next phase only through the existing task action dialog (single task opens; several tasks list); next column only; card moves when the server says so; waiting-for-L2 chip; "Open action" menu for touch and keyboard
 
-### Project data outside registers (P6; scope widened per Ahmed voice notes relayed by the parent at 14:00 and 14:02; to be confirmed in the PR discussion)
+### Project data outside registers (P6; scope widened per the owner voice notes relayed by the parent at 14:00 and 14:02; to be confirmed in the PR discussion)
 - [P6 design first] Warehouse items (warehouse_items), movements and dispatch (wh_movements, lines), stock views
 - [P6 design first] As-built items (as_built_items)
 - [P6 design first] Manual items (progress manual values/plans)
 - [P6 design first] Contractor reports (computed reports, columns are fixed by the report definition)
-- [OUT, per Ahmed] Users, Profiles, Roles, Departments, Groups, Delegation, Absence, Assignments, Permission matrix, Announcements, system logs
+- [OUT, per the owner] Users, Profiles, Roles, Departments, Groups, Delegation, Absence, Assignments, Permission matrix, Announcements, system logs
 
-### Dropdown readings (Ahmed voice 14:06, both covered)
+### Dropdown readings (the owner voice 14:06, both covered)
 - [P3 + P6] (a) Columns page dropdown lists every project-data table (Site Master streams, 14 registers/logs, warehouse items, as-built items, manual items) and each is editable there
 - [P3] (b) Lists library: dropdown option lists editable in place with add / rename / hide / reorder and a used-by warning
-- [note] Easier data entry: no action until Ahmed says more
-### Inline edit per table (Ahmed voice 14:03)
+- [note] Easier data entry: no action until the owner says more
+### Inline edit per table (the owner voice 14:03)
 - [P4] Sites + 6 streams (direct / Change Control / admin-edit per cell)
 - [P4] 14 registers/logs (only while in entry; later by new version)
 - [P4] Warehouse items, As-built items (admin save path, reason per save)
@@ -77,7 +79,7 @@ PRs: #214 templates; P2 Table basics; P3 Settings and columns; P4 Inline and bat
 - [NOT POSSIBLE] Stock levels, Contractor reports, computed columns (computed)
 - [ASK] Warehouse movements/dispatch: no edit path exists; proposal: no inline edit (cancel + new)
 
-### Settings, one line per tab (Ahmed voice 14:08 and 14:10: all tabs directly editable, add and delete for columns/lists, same rules)
+### Settings, one line per tab (the owner voice 14:08 and 14:10: all tabs directly editable, add and delete for columns/lists, same rules)
 - [P4] Calendar: working days, holidays, in place add/delete
 - [P4] Workflow (editor, columns, freeze, idle, board): edit in place; the draft is created/updated behind the scenes; one Save/Publish step; same versions, reasons, audit
 - [P4] SLA (rules, dlp): rows edited in place; versioned save keeps reason and audit

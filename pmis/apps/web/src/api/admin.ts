@@ -11,6 +11,12 @@ const refresh = (qc: QueryClient, ...ks: string[]) => ks.forEach((k) => void qc.
 export const useUsers = (f: { q: string; status: string; role_id: string; filter?: string }) =>
   useQuery({ queryKey: key('users', f), queryFn: () => api.get<Page<User>>('/users', { query: { ...f, limit: 200 } }) });
 export const useUser = (id: string) => useQuery({ queryKey: key('user', id), queryFn: () => api.get<UserDetail>(`/users/${id}`) });
+export interface EffectiveAccess { user_id: string; effective: { grants: { module_key: string; action: string; region_ids: 'all' | number[] }[]; nav: string[] }; assignments: Assignment[] }
+/** N-040: the final result of role + profile + regions + modules for one person (read-only). */
+export const useEffectiveAccess = (id: string) => useQuery({ queryKey: key('effective-access', id), queryFn: () => api.get<EffectiveAccess>(`/users/${id}/effective-access`) });
+export interface UnopenableModule { module_key: string; name_en: string; suggested_profile: { id: string; code: string; name_en: string } | null }
+/** N-045: modules that no active profile gives View to (read-only warning). */
+export const useUnopenableModules = () => useQuery({ queryKey: ['unopenable-modules'], staleTime: 60_000, queryFn: () => api.get<{ items: UnopenableModule[] }>('/permissions/unopenable-modules').then((r) => r.items) });
 export const useRoles = () => useQuery({ queryKey: ['roles'], queryFn: () => api.get<{ items: Role[] }>('/roles', { query: { include_inactive: true } }).then((r) => r.items) });
 export const useProfiles = (includeInactive = false) =>
   useQuery({ queryKey: ['profiles', includeInactive], staleTime: 60_000, queryFn: () => api.get<{ items: PermissionProfile[] }>('/permission-profiles', { query: { include_inactive: includeInactive } }).then((r) => r.items) });
@@ -22,6 +28,8 @@ export const useAssignments = (f: { role_id: string; include_ended: boolean; fil
     queryFn: ({ pageParam }) => api.get<Page<Assignment>>('/assignments', { query: { role_id: f.role_id, include_ended: f.include_ended, filter: f.filter, limit: 100, cursor: pageParam } }),
     getNextPageParam: (last) => last.page.next_cursor ?? undefined,
   });
+export const useUnknownAssignmentModules = () =>
+  useQuery({ queryKey: ['assignments-unknown-modules'], staleTime: 60_000, queryFn: () => api.get<{ items: { module_key: string; assignments: number; users: number }[]; total: number }>('/assignments/unknown-modules') });
 export const useGroups = () => useQuery({ queryKey: ['groups'], queryFn: () => api.get<Page<Group>>('/groups').then((r) => r.items) });
 export const useGroup = (id: string | null) => useQuery({ queryKey: key('group', id), enabled: !!id, queryFn: () => api.get<GroupDetail>(`/groups/${id}`) });
 export const useMfa = (id: string) => useQuery({ queryKey: key('mfa', id), queryFn: () => api.get<MfaExemption>(`/users/${id}/mfa-exemption`) });
@@ -253,3 +261,26 @@ export const useExportColumns = (source: ExportPartKey) =>
     queryFn: () => api.get<{ items: ExportPart[] }>('/exports/parts', { query: { include_columns: true } }).then((r) => r.items),
     select: (items) => items.find((p) => p.key === source)?.columns?.map((c) => c.code),
   }).data;
+
+export interface AccessRequest { id: string; user_id: string; user_name: string; area: string; module_key: string | null; note: string | null; status: 'open' | 'granted' | 'declined'; created_at: string; decided_at: string | null; decision_reason: string | null; profile_id: string | null }
+/** N-045 option B: the open access requests (System Admin or someone who may edit profiles). */
+export const useAccessRequests = (enabled: boolean) => useQuery({ queryKey: ['access-requests'], enabled, queryFn: () => api.get<{ items: AccessRequest[] }>('/access-requests', { query: { status: 'open' } }).then((r) => r.items) });
+/** Records the decision only; the grant itself goes through `useReplaceProfile` (the existing profile path). */
+export function useDecideAccessRequest() {
+  const qc = useQueryClient();
+  return useMutation<void, ApiError, { id: string; status: 'granted' | 'declined'; profile_id?: string; reason: string }>({
+    mutationFn: ({ id, ...body }) => api.post(`/access-requests/${id}/decision`, { body }),
+    onSettled: () => refresh(qc, 'access-requests'),
+  });
+}
+
+export interface AccessRequestTexts { title: string; body: string; granted: string; declined: string; version: number }
+/** Settings texts of the access-request notices (System Admin only). Empty means the built-in default. */
+export const useAccessRequestTexts = (enabled: boolean) => useQuery({ queryKey: ['access-request-texts'], enabled, queryFn: () => api.get<AccessRequestTexts>('/access-requests/texts') });
+export function useSaveAccessRequestTexts() {
+  const qc = useQueryClient();
+  return useMutation<AccessRequestTexts, ApiError, { version: number; body: Omit<AccessRequestTexts, 'version'> & { reason: string } }>({
+    mutationFn: ({ version, body }) => api.put('/access-requests/texts', { version, body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['access-request-texts'] }),
+  });
+}
