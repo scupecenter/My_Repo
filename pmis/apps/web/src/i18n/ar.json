@@ -9516,7 +9516,8 @@
     "discipline_te": "TE",
     "open_problems": "مشاكل مفتوحة",
     "no_candidates": "لا موقع يحتاج عملاً اليوم.",
-    "company_unavailable": "قائمة الشركات تحتاج صلاحية الاطلاع على المشتريات أو GECOL أو HLC."
+    "company_unavailable": "قائمة الشركات تحتاج صلاحية الاطلاع على المشتريات أو GECOL أو HLC.",
+    "weather_title": "طقس يعيق الوصول: راجع التوقعات قبل إرسال فريق."
   },
   "dailyPlanSettings": {
     "title": "الخطة اليومية",

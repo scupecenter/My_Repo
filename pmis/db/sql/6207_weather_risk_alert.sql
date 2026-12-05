@@ -83,10 +83,50 @@ BEGIN
   RETURN n;
 END $$;
 
+-- 4. the plan flag (ported from the sibling work of PR 3000): the live sites of a region whose cached forecast blocks access today or tomorrow (rain or wind; heat alone does not block)
+-- Internal read: owner pmis_definer, REVOKE PUBLIC, NOT granted to pmis_app; only dp_needs_action (also pmis_definer) calls it, after its entry check.
+CREATE OR REPLACE FUNCTION weather_poor_access_days(p_region integer DEFAULT NULL)
+RETURNS TABLE (site_id uuid, site_code text, region_id integer, day date, risks text[])
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  WITH c AS (SELECT public.weather_config_json() AS j)
+  SELECT s.id, s.site_code, s.region_id, d.day, d.risks
+    FROM public.site_weather w
+    JOIN public.sites s ON s.id = w.site_id
+    CROSS JOIN c
+    CROSS JOIN LATERAL (
+      SELECT (e ->> 'date')::date AS day,
+             ARRAY_REMOVE(ARRAY[
+               CASE WHEN coalesce((e ->> 'rain_mm')::numeric, 0) >= (c.j ->> 'rain_mm')::int OR (e ->> 'cond') = 'storm' THEN 'rain' END,
+               CASE WHEN greatest(coalesce((e ->> 'wind_kmh')::numeric, 0), coalesce((e ->> 'gust_kmh')::numeric, 0)) >= (c.j ->> 'wind_kmh')::int THEN 'wind' END,
+               CASE WHEN coalesce((e ->> 'tmax')::numeric, -999) >= (c.j ->> 'heat_c')::int THEN 'heat' END], NULL) AS risks
+        FROM jsonb_array_elements(w.forecast) e
+       WHERE (e ->> 'date') ~ '^\d{4}-\d{2}-\d{2}$') d
+   WHERE coalesce((c.j ->> 'enabled')::boolean, false)
+     AND s.is_active AND s.overall_status IN ('not_started', 'in_progress', 'on_hold')
+     AND (p_region IS NULL OR s.region_id = p_region)
+     AND d.day IN ((now() AT TIME ZONE 'Africa/Tripoli')::date, (now() AT TIME ZONE 'Africa/Tripoli')::date + 1)
+     AND ('rain' = ANY (d.risks) OR 'wind' = ANY (d.risks))
+   ORDER BY s.site_code, d.day
+$$;
+
+-- 5. dp_needs_action (0826 section 3, plus the blockers of 1077) gains the top-level 'weather' key. Patched in place from its current definition, like 1077, so
+-- the blockers of every candidate and the discipline and sites parts stay exactly as they are.
+DO $$
+DECLARE
+  def text := pg_get_functiondef('public.dp_needs_action(integer)'::regprocedure);
+  a1 text := E'prob.n > 0)), ''[]''::jsonb));';
+  b1 text := E'prob.n > 0)), ''[]''::jsonb),\n    ''weather'', coalesce((SELECT jsonb_agg(jsonb_build_object(''site_id'', w.site_id, ''site_code'', w.site_code, ''day'', w.day, ''risks'', w.risks) ORDER BY w.site_code, w.day)\n      FROM public.weather_poor_access_days(p_region) w), ''[]''::jsonb));';
+BEGIN
+  IF position('weather_poor_access_days' IN def) = 0 THEN
+    IF (length(def) - length(replace(def, a1, ''))) / length(a1) <> 1 THEN RAISE EXCEPTION 'dp_needs_action(): the result tail is not where it was'; END IF;
+    EXECUTE replace(def, a1, b1);
+  END IF;
+END $$;
+
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['weather_risk_job_gate()', 'weather_risk_job_sites(integer,date)', 'weather_risk_job_run()'] LOOP
+  FOREACH f IN ARRAY ARRAY['weather_risk_job_gate()', 'weather_risk_job_sites(integer,date)', 'weather_risk_job_run()', 'weather_poor_access_days(integer)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);

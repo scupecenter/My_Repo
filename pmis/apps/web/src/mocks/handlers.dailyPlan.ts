@@ -133,6 +133,15 @@ export const dailyPlanHandlers = [
     const r = u.searchParams.getAll('region_id').map(Number);
     return HttpResponse.json(day(date, r.length ? r : undefined));
   }),
+  // ML-04 (migration 5070): the Create-plan source list, with the poor-access weather of the region (tomorrow of the test day)
+  http.get(`${B}/daily-plans/needs-action`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({
+      discipline: { enabled: true, default: 'all' },
+      sites: [{ site_id: '5a000000-0000-4000-8000-000000000101', site_code: 'TR101', site_name: 'Tripoli 101', overall_status: 'in_progress', why: ['open_work'], open_problems: 0, cw: true, te: false }],
+      weather: [{ site_id: '5a000000-0000-4000-8000-000000000101', site_code: 'TR101', day: '2026-11-23', risks: ['rain'] }],
+    });
+  }),
   // 0567: history, claim and triage of a plan day (target: region + date); the state lives in this map in the mock
   http.get(`${B}/daily-plans/:date/regions/:region/history`, ({ params }) => {
     const g = guard(); if (g) return g;

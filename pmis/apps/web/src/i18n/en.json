@@ -9416,7 +9416,8 @@
     "discipline_te": "TE",
     "open_problems": "Open problems",
     "no_candidates": "No site needs action today.",
-    "company_unavailable": "The companies list needs the Procurement, GECOL or HLC view."
+    "company_unavailable": "The companies list needs the Procurement, GECOL or HLC view.",
+    "weather_title": "Poor-access weather: check the forecast before sending a team."
   },
   "dailyPlanSettings": {
     "title": "Daily Plan",

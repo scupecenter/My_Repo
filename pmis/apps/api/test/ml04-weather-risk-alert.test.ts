@@ -1,6 +1,7 @@
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeAdmin, superDb } from './helpers';
+import { regCell } from './reg-helpers';
 
 /**
  * Migration 6207 (ML-04): the weather risk alert. The functions answer only inside the signed job context `weather_risk_alert` with no signed-in person.
@@ -73,5 +74,30 @@ describe('weather risk alert job functions (6207)', () => {
     const mine = Object.fromEntries(j.filter((x) => x.site_code.startsWith(tag)).map((x) => [x.site_code.slice(-1), x.risks]));
     expect(mine).toEqual({ A: ['rain'], B: ['rain'], C: ['wind'], D: ['heat'] });
     await db.query('ROLLBACK');
+  });
+  it('flags the poor-access sites (rain or wind today or tomorrow, never heat alone) in dp_needs_action', async () => {
+    await db.query('BEGIN');
+    try {
+      await cfg(ON);
+      await regCell(db, 'daily_plan', 1, 'entry', { user: [adminId] });
+      const today = (await db.query(`SELECT (now() AT TIME ZONE 'Africa/Tripoli')::date::text AS d`)).rows[0].d as string;
+      const wf = await db.query('SELECT id FROM workflow_definitions WHERE version = 1');
+      const tag = `WF${Date.now().toString(36).toUpperCase()}`;
+      const mk = async (code: string, day: Record<string, unknown>) => {
+        const id = (await db.query(
+          `INSERT INTO sites (site_code, name, region_id, workflow_version_id, delivery_scenario, overall_status, updated_at)
+           VALUES ($1, $1, 1, $2, 'new_build', 'in_progress', now()) RETURNING id`, [code, wf.rows[0].id])).rows[0].id as string;
+        await db.query(`INSERT INTO site_weather (site_id, provider, latitude, longitude, forecast) VALUES ($1, 'open_meteo', 32.9, 13.1, $2::jsonb)`,
+          [id, JSON.stringify([{ date: today, cond: 'clear', tmax: 25, tmin: 15, rain_mm: 0, rain_prob: 0, wind_kmh: 5, gust_kmh: 8, ...day }])]);
+      };
+      await mk(`${tag}R`, { rain_mm: 15 });
+      await mk(`${tag}H`, { tmax: 45 });
+      await beginAs(db, adminId);
+      const needs = (await db.query('SELECT dp_needs_action(1) AS j')).rows[0].j as { weather: { site_code: string; risks: string[] }[] };
+      expect((needs as unknown as { sites: { blockers?: unknown }[] }).sites.every((x) => 'blockers' in x)).toBe(true);
+      expect(needs.weather.filter((w) => w.site_code.startsWith(tag)).map((w) => [w.site_code, w.risks])).toEqual([[`${tag}R`, ['rain']]]);
+    } finally {
+      await db.query('ROLLBACK');
+    }
   });
 });
