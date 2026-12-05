@@ -40,6 +40,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.4179 (2026-12-05): grid power gets the procurement link and the multi-purchase-request machinery optical fiber has (AH-71 G-B11/G-B13/G-B14; migrations 4176, 4178, 4179; spec `docs/plans/specs/ah-71b-gecol-hlc-link-parity.md`). Additive. `PUT /registers/gecol/records/{record_id}/purchase-requests` (If-Match, L1 of the record while in entry; an empty list = the single latest approved order of the site, any scope, Q56), and `RegisterRecord.purchase_requests` (GECOL records) shows the required set, the candidates and whether all are approved. New schema `GecolPurchaseRequests`. The GECOL record's `procurement_record_id` / `pr_no` now derive from the latest approved order of the site (4176) and follow the named set (4178); a valid explicit pick of the link is adopted into the named set instead of being derived over (4179, same for HLC). Execution (installation finish, AAT acceptance, power-on) is refused at submit and at the final approval (`no_approved_gecol_pr`, 422) until every named request is approved; a record that names none is never gated. When a Procurement record is approved, the entry holders of the GECOL row that names it are notified (`register_assigned`). New table `gecol_pr_links` (configuration of the link, kept by the data reset like `hlc_pr_links`). No grant, role or permission change.
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
     - 0.15.4991 (2026-12-04): Uplink Site Not Ready as an issue cause, automatic for every in-delivery site (no migration; plan `docs/plans/2026-12-04-uplink-not-ready-issues.md`). Additive. `GET /issues/stopped-rows` also returns, for an active site that is not finished and not On-Air, a row when its uplink site (a site code of the file) is not On-Air: `why` `uplink_not_ready`, category `Telecom`, reason `Uplink Site Not Ready`. One row per site: a site that also has a late or blocked task keeps that row and gets `uplink_not_ready` true with `uplink_site_code` and `uplink_site_name`. `IssueStoppedRow.task_code`, `stage_code` and the task name fields can be null on an uplink-only row; `counts.uplink_not_ready` is new. Computed, never stored; no table, setting, route or permission change.
@@ -14829,6 +14830,47 @@ paths:
               required: [procurement_entity_ids]
               properties:
                 procurement_entity_ids: { type: array, maxItems: 20, items: { type: string, format: uuid }, description: 'The `entity_id` of each Procurement record (scope HLC).' }
+      responses:
+        '200':
+          description: The record, with its `purchase_requests`.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegisterRecord'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /registers/gecol/records/{record_id}/purchase-requests:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    put:
+      tags: [registers]
+      operationId: setGecolPurchaseRequests
+      summary: Name the purchase requests a GECOL record covers (AH-71 G-B13)
+      description: |
+        0.15.4179. The L1 holder of the GECOL record, while it is in entry, names the Procurement records (any scope, Q56; of the same site) that the grid-power work covers.
+        The list replaces the previous one; an empty list means the single latest approved order of the site is required. An approved version keeps its list
+        (history); a new version starts with the same list. Execution (installation finish, AAT acceptance, power-on) is refused at submit and at the final
+        approval (`no_approved_gecol_pr`, 422) until every named request is approved; a record that names none is never gated.
+        Field errors: `not_gecol_pr`, `too_many`.
+      x-db-path: gecol_set_pr_links
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [procurement_entity_ids]
+              properties:
+                procurement_entity_ids: { type: array, maxItems: 20, items: { type: string, format: uuid }, description: 'The `entity_id` of each Procurement record.' }
       responses:
         '200':
           description: The record, with its `purchase_requests`.
@@ -33842,7 +33884,10 @@ components:
               message: { type: string }
               related_path: { type: string, description: '0.12.11. The field the value is compared with (GECOL `gecol_order`, `billing_before_event`).' }
           description: '0.9.0. Ordering issues that do not block the record (Q96), shown to the reviewer: HLC `no_approved_hlc_pr`, `hlc_not_approved`, `before_hlc_approval`, `before_link_received`, `test_without_installation`, `in_service_without_test`; Procurement scope HLC `approval_before_pr`. 0.12.5: `list_other` (a value that is not in its list, accepted while the list allows another value). 0.12.11: HLC `hlc_prs_incomplete`, `hlc_prs_not_linked`, `pr_exception_used`; GECOL `gecol_order`, `billing_before_event` (setting, off by default); Dismantle `execution_mode_missing`, `order_not_chosen`, `order_without_contractor`. Empty when there is none.'
-        purchase_requests: { $ref: '#/components/schemas/HlcPurchaseRequests' }
+        purchase_requests:
+          oneOf:
+          - { $ref: '#/components/schemas/HlcPurchaseRequests' }
+          - { $ref: '#/components/schemas/GecolPurchaseRequests' }
         last_transition:
           type: object
           description: Present on the answer of a transition (submit, review, approve, reject, claim, release).
@@ -33877,6 +33922,40 @@ components:
               pr_no: { type: string }
               pr_date: { type: string, format: date }
               hlc_approval_date: { type: string, format: date }
+              approved: { type: boolean }
+              state: { $ref: '#/components/schemas/RegisterRecordState' }
+        candidates:
+          type: array
+          items:
+            type: object
+            required: [entity_id, record_id, linked, cancelled]
+            properties:
+              entity_id: { type: string, format: uuid }
+              record_id: { type: string, format: uuid }
+              pr_no: { type: string }
+              pr_date: { type: string, format: date }
+              state: { $ref: '#/components/schemas/RegisterRecordState' }
+              cancelled: { type: boolean }
+              linked: { type: boolean }
+    GecolPurchaseRequests:
+      type: object
+      description: '0.15.4179 (AH-71 G-B13), GECOL records only. `items` = the required requests (the named ones, or the single latest approved order while none is named; cancelled ones left out); `candidates` = every Procurement record of the site the L1 may name (any scope, Q56).'
+      required: [linked_explicitly, complete, required, approved, items, candidates]
+      properties:
+        linked_explicitly: { type: boolean }
+        complete: { type: boolean, description: 'Every required request has an approved version.' }
+        required: { type: integer, minimum: 0 }
+        approved: { type: integer, minimum: 0 }
+        items:
+          type: array
+          items:
+            type: object
+            required: [entity_id, record_id, approved]
+            properties:
+              entity_id: { type: string, format: uuid }
+              record_id: { type: string, format: uuid }
+              pr_no: { type: string }
+              pr_date: { type: string, format: date }
               approved: { type: boolean }
               state: { $ref: '#/components/schemas/RegisterRecordState' }
         candidates:

@@ -9496,6 +9496,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/gecol/records/{record_id}/purchase-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Name the purchase requests a GECOL record covers (AH-71 G-B13)
+         * @description 0.15.4179. The L1 holder of the GECOL record, while it is in entry, names the Procurement records (any scope, Q56; of the same site) that the grid-power work covers.
+         *     The list replaces the previous one; an empty list means the single latest approved order of the site is required. An approved version keeps its list
+         *     (history); a new version starts with the same list. Execution (installation finish, AAT acceptance, power-on) is refused at submit and at the final
+         *     approval (`no_approved_gecol_pr`, 422) until every named request is approved; a record that names none is never gated.
+         *     Field errors: `not_gecol_pr`, `too_many`.
+         */
+        put: operations["setGecolPurchaseRequests"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/hlc/legacy-migration": {
         parameters: {
             query?: never;
@@ -24769,7 +24796,7 @@ export interface components {
                 /** @description 0.12.11. The field the value is compared with (GECOL `gecol_order`, `billing_before_event`). */
                 related_path?: string;
             }[];
-            purchase_requests?: components["schemas"]["HlcPurchaseRequests"];
+            purchase_requests?: components["schemas"]["HlcPurchaseRequests"] | components["schemas"]["GecolPurchaseRequests"];
             /** @description Present on the answer of a transition (submit, review, approve, reject, claim, release). */
             last_transition?: {
                 step_ids?: string[];
@@ -24808,6 +24835,37 @@ export interface components {
                 pr_date?: string;
                 /** Format: date */
                 hlc_approval_date?: string;
+                approved: boolean;
+                state?: components["schemas"]["RegisterRecordState"];
+            }[];
+            candidates: {
+                /** Format: uuid */
+                entity_id: string;
+                /** Format: uuid */
+                record_id: string;
+                pr_no?: string;
+                /** Format: date */
+                pr_date?: string;
+                state?: components["schemas"]["RegisterRecordState"];
+                cancelled: boolean;
+                linked: boolean;
+            }[];
+        };
+        /** @description 0.15.4179 (AH-71 G-B13), GECOL records only. `items` = the required requests (the named ones, or the single latest approved order while none is named; cancelled ones left out); `candidates` = every Procurement record of the site the L1 may name (any scope, Q56). */
+        GecolPurchaseRequests: {
+            linked_explicitly: boolean;
+            /** @description Every required request has an approved version. */
+            complete: boolean;
+            required: number;
+            approved: number;
+            items: {
+                /** Format: uuid */
+                entity_id: string;
+                /** Format: uuid */
+                record_id: string;
+                pr_no?: string;
+                /** Format: date */
+                pr_date?: string;
                 approved: boolean;
                 state?: components["schemas"]["RegisterRecordState"];
             }[];
@@ -48635,6 +48693,47 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @description The `entity_id` of each Procurement record (scope HLC). */
+                    procurement_entity_ids: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The record, with its `purchase_requests`. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterRecord"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    setGecolPurchaseRequests: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The `entity_id` of each Procurement record. */
                     procurement_entity_ids: string[];
                 };
             };

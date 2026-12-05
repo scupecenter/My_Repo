@@ -17,6 +17,7 @@ const legacySchema = z.object({ dry_run: z.boolean(), reason: z.string().trim().
 /**
  * Work package P4c (migration 0063, contract 0.12.11): the HLC record names its purchase requests (Q150), the Dismantle order picker (Q114) and the one-time
  * migration of the legacy HLC requests into Procurement drafts (Q139). The database decides every rule; the API checks the module and the region first.
+ * Migration 4178 (AH-71 G-B13, contract 0.15.4179) adds the same purchase-requests panel for GECOL.
  */
 @Injectable()
 export class P4cService {
@@ -34,6 +35,15 @@ export class P4cService {
     await this.registers.get(auth, 'hlc', id);   // 404 unless the caller may see the record in the HLC module
     await this.registers.call<unknown>(auth, Prisma.sql`SELECT hlc_set_pr_links(${id}::uuid, ${version}::int, ${body.procurement_entity_ids}::uuid[]) AS r`);
     return this.registers.get(auth, 'hlc', id);
+  }
+
+  /** PUT /registers/gecol/records/{id}/purchase-requests (If-Match): replaces the list; an empty list = the single latest approved order of the site (4178). */
+  async setGecolPurchaseRequests(auth: AuthContext, id: string, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
+    const version = parseIfMatch(ifMatch);
+    const body = parse(linksSchema, raw);
+    await this.registers.get(auth, 'gecol', id);   // 404 unless the caller may see the record in the GECOL module
+    await this.registers.call<unknown>(auth, Prisma.sql`SELECT gecol_set_pr_links(${id}::uuid, ${version}::int, ${body.procurement_entity_ids}::uuid[]) AS r`);
+    return this.registers.get(auth, 'gecol', id);
   }
 
   /** GET /registers/dismantle/order-options?site_id=&record_type= : the approved, active orders of the site for the part (CW Dismantle / TE Dismantle). */
