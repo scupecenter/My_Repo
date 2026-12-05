@@ -28,7 +28,7 @@ The system models the standard telecom site-delivery pipeline:
 - **Document management**: typed, versioned documents with per-type rules (formats, sizes, photo evidence requirements), immutable file history, withdraw-not-delete semantics, and encrypted, virus-scanned file storage.
 - **Generic register framework**: typed records with validation, child lists, file references, list catalogues, and governed import/export templates — new registers are defined by configuration, not new code.
 - **Bilingual UI (English/Arabic) with full RTL support**, light and dark themes, and switchable view modes (list, wide table, board, feed, map, calendar, chart) chosen from one View menu, remembered per user and register, with saved views.
-- **Bilingual UI (English/Arabic) with full RTL support**, light and dark themes, and switchable view modes (list, wide, board, map) with saved views.
+- **Row quick actions and key C**: when the pointer rests on a list row, small buttons show the controls the row already has (edit, assign, change status, duplicate); key C starts a new row (the inline add row of the screen, or its New button); both are switched on in Settings > Screens > Interface (off by default).
 - **Pinned dashboard cards**: the star on a dashboard card pins it to your own list, and the pinned cards strip on the dashboard home lets you order and unpin them; the strip sits in the dashboard layout like every other card.
 - **Pinned records and sites follow you**: record and site pins are kept in your profile pin list instead of one browser's storage, so they show on every device; the browser keeps the name, path and changed-since-you-opened-it dot, and a pin it has not seen fills in from the live read.
 - **Dashboard screen settings**: Settings > Screens > Dashboard opens with a card that gathers the dashboard display options: a preview written with the saved format, the state of each option, a reset of all options to their defaults (with a reason), and a reset of the dashboard choices kept in this browser.
@@ -55,6 +55,7 @@ The system models the standard telecom site-delivery pipeline:
 - **Spreadsheet editing on the Site Master grid**: copy a range of cells, paste from Excel and fill down; every cell saves through the one-cell edit with its validation. Switch in Settings > Screens > Tables (default on) and per screen in the Layout panel (EN/AR). Plan `pmis/docs/plans/2026-11-29-range-edit.md`.
 - **System health page**: a read-only overview for System Admins in Settings > Data (health answer, mail queue, last run of each job, last deployment, open alerts). Plan `pmis/docs/plans/2026-11-29-system-health.md`.
 - **Training mode banner**: a switch in Settings > Data that shows a Training mode banner on every screen (EN/AR). It changes nothing else. Plan `pmis/docs/plans/2026-11-29-training-mode.md`.
+- **Loading polish (UX-14)**: KPI and dashboard totals count up once on first load, text, tables and lists show a skeleton with a shimmer sweep at the final size while data arrives, refreshes swap quietly, and the save dialogs spin inside their button; switched and leveled in Settings > Screens > Interface, reduced motion respected (EN/AR). Plan `pmis/docs/plans/2026-12-02-loading-polish.md`.
 - **Phone layout**: a bottom tab bar (My Work, Approvals, Inbox, Sites, More), pull down to refresh and the + shortcuts within thumb reach on phones; each is switched in Settings > Screens > Interface (EN/AR), all off by default. Layout only. Plan `pmis/docs/plans/2026-11-29-field-first.md`.
 - **Configuration changes**: a read-only list in Settings > Data of every change to the settings (who, when, why) with the value before and after. Plan `pmis/docs/plans/2026-11-29-config-diff.md`.
 
@@ -99,6 +100,7 @@ pmis/
   infra/          CI notes, backup scripts, runbook
   tools/          Installer, capacity sizer, import tooling
   tests/          Database security test cases
+  scripts/        Small helper scripts
 ```
 
 ## Getting Started
@@ -106,8 +108,8 @@ pmis/
 Prerequisites: Node.js 24 and PostgreSQL 16.
 
 ```bash
-# API
-cd pmis/apps/api && npm ci   # from the repository root
+# API (from the repository root)
+cd pmis/apps/api && npm ci
 export TEST_PG_ADMIN_URL=postgresql://postgres:<password>@127.0.0.1:5432/postgres
 export TEST_PG_APP_PASSWORD=<pmis_app-password>
 npm run typecheck && npm run lint && npm run build && npm test
