@@ -64,6 +64,7 @@
 | [dash_print.md](dash_print.md) | Print and export of the dashboard |
 | [contractor-hub.md](contractor-hub.md) | See a contractor's orders, teams, score, documents, snags and issues on its company page |
 | [dash_screen.md](dash_screen.md) | Dashboard screen settings, preview and reset |
+| [hse-quality-hub.md](hse-quality-hub.md) | See a contractor's quality failures, snags, NCR, incidents, permits and inspections on its company page |
 | [phone-layout.md](phone-layout.md) | Bottom tab bar, pull to refresh and one-hand shortcuts on a phone |
 | [pinned-rows.md](pinned-rows.md) | Pinned tasks and sites on My Work and the Daily Plan |
 | [company-ranking-by-trade.md](company-ranking-by-trade.md) | Company ranking by trade |

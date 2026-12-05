@@ -118,6 +118,8 @@
       }
     }
   },
+  "hseh": {"title": "HSE and quality hub", "all_hidden": "All hub cards are hidden. An administrator can show them in Settings > Screens > HSE and quality hub.", "linked_records": "Linked records", "quality_fail": "Quality checks failed", "warn_at": "Flagged from {{n}}%", "snags_open": "Open / all snags", "snags_overdue": "Overdue snags", "w_quality": "Quality", "w_snags": "Snags", "w_ncr": "NCR", "w_incidents": "Incidents", "w_permits": "Permits", "w_inspections": "Inspections"},
+  "hss": {"title": "HSE and quality hub", "widgets_title": "Cards on the HSE and quality hub", "widgets_note": "Which cards the hub shows on a company page. Hiding a card hides only the display, never what a person may read.", "keys_title": "Registers each card counts", "keys_note": "Register keys, separated by commas (lower case letters, digits and underscore, up to 10). The card counts the records of these registers linked to the company.", "keys_ncr": "NCR", "keys_incidents": "Incidents", "keys_permits": "Permits", "keys_inspections": "Inspections", "warn_title": "Quality warning level", "warn_note": "The quality card turns red from this percentage of failed checks (0 to 100)."},
   "tileMap": {
     "zoom_in": "Zoom in",
     "zoom_out": "Zoom out",
@@ -1897,6 +1899,7 @@
     "section_screens_data-hub": "Data hub",
     "section_screens_finance-hub": "Finance hub",
     "section_screens_contractor-hub": "Contractor hub",
+    "section_screens_hse-hub": "HSE and quality hub",
     "section_screens_goals": "Goals",
     "section_security_newdevice": "New-device code",
     "section_security_tokens": "API tokens",

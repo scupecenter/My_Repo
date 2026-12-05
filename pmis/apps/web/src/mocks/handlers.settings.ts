@@ -2451,6 +2451,21 @@ export const settingsHandlers = [
         for (const k of Object.keys(o)) if (!['enabled', 'change_days'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         if (o.enabled !== undefined && typeof o.enabled !== 'boolean') errs.push({ path: `${path}/enabled`, code: 'invalid' });
         if (o.change_days !== undefined && (!Number.isInteger(o.change_days) || (o.change_days as number) < 1 || (o.change_days as number) > 30)) errs.push({ path: `${path}/change_days`, code: 'out_of_range' });
+      } else if (name === 'hse_hub') {
+        for (const k of Object.keys(o)) if (!['widgets', 'keys', 'fail_warn_pct'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        const w = o.widgets as Record<string, unknown> | undefined;
+        if (w !== undefined) for (const k of Object.keys(w)) {
+          if (!['quality', 'snags', 'ncr', 'incidents', 'permits', 'inspections'].includes(k)) errs.push({ path: `${path}/widgets/${k}`, code: 'unknown_key' });
+          else if (typeof w[k] !== 'boolean') errs.push({ path: `${path}/widgets/${k}`, code: 'invalid' });
+        }
+        const ks = o.keys as Record<string, unknown> | undefined;
+        if (ks !== undefined) for (const k of Object.keys(ks)) {
+          const a = ks[k];
+          if (!['ncr', 'incidents', 'permits', 'inspections'].includes(k)) errs.push({ path: `${path}/keys/${k}`, code: 'unknown_key' });
+          else if (!Array.isArray(a) || a.length > 10 || a.some((x) => typeof x !== 'string' || !/^[a-z0-9_]{2,40}$/.test(x))) errs.push({ path: `${path}/keys/${k}`, code: 'invalid' });
+        }
+        const fw = o.fail_warn_pct;
+        if (fw !== undefined && (typeof fw !== 'number' || !Number.isInteger(fw) || fw < 0 || fw > 100)) errs.push({ path: `${path}/fail_warn_pct`, code: 'invalid' });
       } else if (name === 'contractor_hub') {
         for (const k of Object.keys(o)) if (!['widgets', 'keys'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         const w = o.widgets as Record<string, unknown> | undefined;

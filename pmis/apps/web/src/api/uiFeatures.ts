@@ -25,6 +25,7 @@ export const UI_FEATURES_SEED: UiFeatures = {
   dash_compare_all: { all_cards: false, remember: false },
   dash_keyboard: { card_keys: false, still: false },
   dash_print: { filter_header: false, card_csv: false },
+  hse_hub: {widgets: {'quality': true, 'snags': true, 'ncr': true, 'incidents': true, 'permits': true, 'inspections': true}, keys: {'ncr': ['ncr'], 'incidents': ['incidents'], 'permits': ['permits'], 'inspections': ['inspections']}, fail_warn_pct: 10},
   contractor_hub: { widgets: { orders: true, teams: true, score: true, docs: true, snags: true, issues: true, ncr: true, delay: true }, keys: { orders: ['procurement'], issues: ['issues'], ncr: ['ncr'], delay: ['delay_damages'] } },
   calendar_feed: { dlp_end: false, tool_calibration: false, meeting: false, field_trip: false, vehicle_due: false, pm_due: false },
   derived_dates: { warranty_end: false, equipment_next_due: false, equipment_interval_months: 12, template_tokens: false },
