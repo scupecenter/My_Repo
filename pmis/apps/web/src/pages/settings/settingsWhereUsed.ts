@@ -13,6 +13,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'workflow/editor': { en: 'The stages and tasks every site follows, the site task list, the task board and the approval steps.', ar: 'مراحل ومهام كل موقع وقائمة مهام الموقع ولوحة المهام وخطوات الاعتماد.' },
   'workflow/columns': { en: 'The Master columns of the site list and the menus of the site profile.', ar: 'أعمدة الماستر في قائمة المواقع وقوائم ملف الموقع.', to: '/sites' },
   'workflow/sequence': { en: 'Which tasks wait for others (strict or open dates), used when dates are entered on a site and as the default for new sites.', ar: 'أي المهام تنتظر غيرها (صارم أو تواريخ مفتوحة)، ويُستخدم عند إدخال تواريخ الموقع وكافتراضي للمواقع الجديدة.' },
+  'workflow/baseline': { en: 'The baseline versions of the site dates: a draft from the plan in force, edited and approved.', ar: 'نسخ خط أساس تواريخ المواقع: مسودة من الخطة السارية تُعدَّل وتُعتمد.' },
   'workflow/freeze': { en: 'Blocks changes to the stages and tasks of sites that are already running.', ar: 'يمنع تغيير مراحل ومهام المواقع الجارية.' },
   'workflow/idle': { en: 'The idle-task alert sent to owners and shown on My Work.', ar: 'تنبيه المهمة الخاملة المرسل للمسؤولين والظاهر في عملي.' },
   'workflow/board': { en: 'The work-in-progress limits of the task board columns.', ar: 'حدود العمل الجاري لأعمدة لوحة المهام.' },
