@@ -1,6 +1,6 @@
 # Audit log retention
 
-Companion to `docs/spec/bi-feed.md` only in sharing the setting pattern; the engine is the logs core (migration 044). Migration 1844 retires the "never purged, ten years" stance.
+Companion to `docs/spec/bi-feed.md` only in sharing the setting pattern; the engine is the logs core (migration 044). Migration 5085 retires the "never purged, ten years" stance.
 
 ## What it is
 The Audit Log keeps `logs.retention.audit_log_days`, default and floor 365, settable in Settings > Security > Retention beside the System Log and the security log values, with the same rules: a reason, an ETag version, audited before and after, and reducing any value needs a fresh step-up and raises the mandatory `retention_reduced` alert.
@@ -17,5 +17,5 @@ The nightly job (`log_purge`) calls `log_purge_audit_log()` beside the other pur
 ## The archive
 `audit_log_archive` is append-only (its own block triggers, no purge exception), RLS on with no policy (no direct path), written only by the purge as the definer, and read by a System Admin through `audit_archive_read` (`GET /audit-log/archive`), which audits every read. No new permission key.
 
-## Exporting the archive (migration 1845)
+## Exporting the archive (migration 5086)
 `POST /audit-log/archive/exports` streams the archived prefix (optionally filtered by `from` / `to` / `action` / `q`) through the same job engine as the live exports and the Security Log, so it reuses the row cap, the idempotency key, the requester-only download and the 7-day file expiry. It is System Admin only — no permission key: the archive is the purge's own copy, the System Admin already sees it through the reader, and giving the export to a scoped admin would hand out rows outside their scope. Above the cap the export is refused with the exact count, never cut. Start, refusal, completion and every download ride the Audit Log (`audit_archive.export_*`). The web page carries an admin-only **Archive (CSV)** button (labels in EN/AR); no new setting — the feature exists exactly where the retention setting lives.

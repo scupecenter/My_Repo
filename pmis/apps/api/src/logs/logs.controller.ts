@@ -27,7 +27,7 @@ export class AuditLogController {
     return this.logs.archiveList(q);
   }
 
-  /** Migration 1845: the file export of the archived prefix; System Admin only, start/completion/download audited like every log export. */
+  /** Migration 5086: the file export of the archived prefix; System Admin only, start/completion/download audited like every log export. */
   @ExportAction()
   @Post('archive/exports')
   @HttpCode(202)

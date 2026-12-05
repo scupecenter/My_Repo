@@ -144,7 +144,7 @@ describe('Audit Log screen', () => {
     await waitFor(() => expect(screen.getByTestId('toast')).toHaveTextContent('Export downloaded'), { timeout: 5000 });
   });
 
-  it('a System Admin exports the archived prefix; the auditor sees no archive button (migration 1845)', async () => {
+  it('a System Admin exports the archived prefix; the auditor sees no archive button (migration 5086)', async () => {
     await signIn('pm');
     const u = userEvent.setup();
     renderApp(<AuditLog />);

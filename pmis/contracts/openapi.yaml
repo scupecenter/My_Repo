@@ -7326,7 +7326,7 @@ paths:
     get:
       tags: [audit]
       operationId: listAuditArchive
-      summary: The archived prefix of the Audit Log (migration 1844)
+      summary: The archived prefix of the Audit Log (migration 5085)
       description: >-
         The rows the retention purge moved out of the Audit Log, newest first.
         System Admin only; every read is itself audited. Filter by `from`, `to`,
@@ -7357,7 +7357,7 @@ paths:
     post:
       tags: [audit]
       operationId: exportAuditArchive
-      summary: Export the archived prefix of the Audit Log as CSV (migration 1845)
+      summary: Export the archived prefix of the Audit Log as CSV (migration 5086)
       description: >-
         System Admin only (403 `action_forbidden` otherwise). Above the row cap the
         export is refused with the exact count (`too_many_rows`), never cut. Start,
@@ -11633,7 +11633,7 @@ paths:
       description: >-
         The Audit Log keeps `audit_log_days` (default and floor 365); the nightly purge
         archives the expired prefix into `audit_log_archive` before deleting it
-        (migration 1844).
+        (migration 5085).
       responses:
         '200':
           description: Retention.
@@ -38286,7 +38286,7 @@ components:
       properties:
         system_log_days: { type: integer, minimum: 90, maximum: 3650, default: 365 }
         security_log_days: { type: integer, minimum: 365, maximum: 3650, default: 730 }
-        audit_log_days: { type: integer, minimum: 365, maximum: 3650, default: 365, description: 'Migration 1844: the expired prefix is archived before the purge.' }
+        audit_log_days: { type: integer, minimum: 365, maximum: 3650, default: 365, description: 'Migration 5085: the expired prefix is archived before the purge.' }
         version: { type: integer }
         updated_at: { type: string, format: date-time }
         updated_by: { $ref: '#/components/schemas/UserRef' }

@@ -4480,7 +4480,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The archived prefix of the Audit Log (migration 1844)
+         * The archived prefix of the Audit Log (migration 5085)
          * @description The rows the retention purge moved out of the Audit Log, newest first. System Admin only; every read is itself audited. Filter by `from`, `to`, `action`, `q` (entity id, request id or module) and a cursor.
          */
         get: operations["listAuditArchive"];
@@ -4502,7 +4502,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Export the archived prefix of the Audit Log as CSV (migration 1845)
+         * Export the archived prefix of the Audit Log as CSV (migration 5086)
          * @description System Admin only (403 `action_forbidden` otherwise). Above the row cap the export is refused with the exact count (`too_many_rows`), never cut. Start, refusal, completion and every download ride the Audit Log. Filter by `from`, `to`, `action`, `q`.
          */
         post: operations["exportAuditArchive"];
@@ -7408,7 +7408,7 @@ export interface paths {
         };
         /**
          * Retention of the System Log, the security log and the Audit Log
-         * @description The Audit Log keeps `audit_log_days` (default and floor 365); the nightly purge archives the expired prefix into `audit_log_archive` before deleting it (migration 1844).
+         * @description The Audit Log keeps `audit_log_days` (default and floor 365); the nightly purge archives the expired prefix into `audit_log_archive` before deleting it (migration 5085).
          */
         get: operations["getLogRetention"];
         /**
@@ -29127,7 +29127,7 @@ export interface components {
             /** @default 730 */
             security_log_days: number;
             /**
-             * @description Migration 1844: the expired prefix is archived before the purge.
+             * @description Migration 5085: the expired prefix is archived before the purge.
              * @default 365
              */
             audit_log_days: number;

@@ -1,4 +1,4 @@
--- 1844: audit_log retention. The audit log keeps 365 days by default (logs.retention.audit_log_days, floor 365, configurable in
+-- 5085: audit_log retention. The audit log keeps 365 days by default (logs.retention.audit_log_days, floor 365, configurable in
 -- Settings exactly like the other two logs). The nightly purge follows the security-log precedent: chain-aware prefix purge under
 -- the advisory lock, purged_through bumped, log_verify_chain resumes after it. Export before purge: the expired prefix lands in
 -- audit_log_archive first, in the same transaction. The archive is append-only, RLS on with no app policy, written only by the
@@ -120,6 +120,14 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
+-- 3b. The purge deletes audit_log rows, so the two child tables stop referencing them (the security_log_chain precedent has no
+-- foreign key either). audit_log_chain and audit_field_changes rows are kept: the hash chain stays whole and verifiable, and the
+-- field-level history stays queryable after the parent row moves to the archive.
+-- ---------------------------------------------------------------------------------------------------------------------
+ALTER TABLE public.audit_log_chain DROP CONSTRAINT IF EXISTS audit_log_chain_audit_id_fkey;
+ALTER TABLE public.audit_field_changes DROP CONSTRAINT IF EXISTS audit_field_changes_audit_id_fkey;
+
+-- ---------------------------------------------------------------------------------------------------------------------
 -- 4. The purge: archive the expired prefix, then delete it, chain-aware (the security-log precedent)
 -- ---------------------------------------------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.log_purge_audit_log() RETURNS bigint
@@ -142,8 +150,9 @@ BEGIN
   GET DIAGNOSTICS n = ROW_COUNT;
   PERFORM set_config('pmis.log_purge', '', true);
   UPDATE public.log_chain_heads SET purged_through = upto, updated_at = clock_timestamp() WHERE log = 'audit';
-  PERFORM public.log_audit_write('audit_log.purge', 'audit_log', NULL, NULL,
-    jsonb_build_object('purged_through', upto, 'rows', n, 'retention_days', days), NULL);
+  -- the nightly job has no signed-in actor, so the purge records itself directly (actor NULL, the chain trigger still seals it)
+  INSERT INTO public.audit_log (action, entity_type, entity_id, "after", reason)
+  VALUES ('audit_log.purge', 'audit_log', NULL, jsonb_build_object('purged_through', upto, 'rows', n, 'retention_days', days), 'retention purge');
   RETURN n;
 END $$;
 
@@ -166,4 +175,31 @@ BEGIN
     AND (p ->> 'q' IS NULL OR a.entity_id = p ->> 'q' OR a.request_id = p ->> 'q' OR a.module_key = p ->> 'q')
     AND (p ->> 'cursor_at' IS NULL OR (a."at", a.id) < ((p ->> 'cursor_at')::timestamptz, (p ->> 'cursor_id')::bigint))
   ORDER BY a."at" DESC, a.id DESC LIMIT lim;
+END $$;
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- 6. Owners and grants (the 0045 pattern): the definer functions belong to pmis_definer, the app may only execute them
+-- ---------------------------------------------------------------------------------------------------------------------
+DO $$
+DECLARE f text;
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+    GRANT SELECT, INSERT ON public.audit_log_archive TO pmis_definer;
+    GRANT SELECT, DELETE ON public.audit_log TO pmis_definer;
+    GRANT SELECT, UPDATE ON public.log_chain_heads TO pmis_definer;
+    FOREACH f IN ARRAY ARRAY[
+      'log_retention_json()', 'log_set_retention(integer,integer,integer,text,integer)', 'log_purge_audit_log()', 'audit_archive_read(jsonb,integer)'
+    ] LOOP
+      EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
+      EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
+    END LOOP;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    FOREACH f IN ARRAY ARRAY[
+      'log_retention_json()', 'log_set_retention(integer,integer,integer,text,integer)', 'log_purge_audit_log()', 'audit_archive_read(jsonb,integer)'
+    ] LOOP
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_app', f);
+    END LOOP;
+  END IF;
 END $$;

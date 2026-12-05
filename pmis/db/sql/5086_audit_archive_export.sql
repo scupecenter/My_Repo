@@ -1,4 +1,4 @@
--- 1845: file export from the audit archive (the read on top of the 1844 archive). The exact-count door of the export cap check,
+-- 5086: file export from the audit archive (the read on top of the 5085 archive). The exact-count door of the export cap check,
 -- mirroring log_audit_count; the rows themselves stream through audit_archive_read, and the job, file and download ride the
 -- existing export engine (document_export_jobs + object storage) with the kind audit_archive_export. System Admin only, as for
 -- every archive read; no new permission key.
@@ -14,4 +14,17 @@ BEGIN
     AND (p ->> 'action' IS NULL OR a.action = p ->> 'action')
     AND (p ->> 'q' IS NULL OR a.entity_id = p ->> 'q' OR a.request_id = p ->> 'q' OR a.module_key = p ->> 'q');
   RETURN n;
+END $$;
+
+-- Owner and grants, as in 5085.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+    ALTER FUNCTION public.audit_archive_count(jsonb) OWNER TO pmis_definer;
+    REVOKE ALL ON FUNCTION public.audit_archive_count(jsonb) FROM PUBLIC;
+    GRANT EXECUTE ON FUNCTION public.audit_archive_count(jsonb) TO pmis_definer;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION public.audit_archive_count(jsonb) TO pmis_app;
+  END IF;
 END $$;
