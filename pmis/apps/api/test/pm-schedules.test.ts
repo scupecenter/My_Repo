@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Client as PgClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { startApp, superDb } from "./helpers";
+import { makeUser, startApp, superDb } from "./helpers";
 import { GECOL, team, type Team } from "./reg-helpers";
 import { plainAdmin } from "./wf-helpers";
 
@@ -125,6 +125,12 @@ describe("pm schedules (contract 0.15.161)", () => {
     expect(badAlone.status).toBe(422);
     expect((badAlone.body.errors as { code: string; path: string }[]).map((e) => `${e.path}:${e.code}`)).toContain("/schedules/1/auto_create_by:not_applicable");
     expect((await put([auto({ auto_create: "yes" })], etag)).status).toBe(422);
+    // a creator who is deleted or not active is refused like an unknown one
+    const gone = await makeUser(db, { status: "active" });
+    await db.query("UPDATE users SET deleted_at = now() WHERE id = $1", [gone.id]);
+    const deleted = await put([auto({ auto_create_by: gone.id })], etag);
+    expect(deleted.status).toBe(422);
+    expect((deleted.body.errors as { code: string; path: string }[]).map((e) => `${e.path}:${e.code}`)).toContain("/schedules/1/auto_create_by:unknown_user");
 
     const ok = await put([auto()], etag);
     expect(ok.status).toBe(200);
