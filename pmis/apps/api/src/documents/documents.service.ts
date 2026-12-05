@@ -1,7 +1,7 @@
 import { CAMERA_SIGNATURE_DETAIL, burnStamp, hasCameraSignature, parseStamp } from '../media/photo-stamp';
 import { GeoService } from '../media/geo.service';
 import { Injectable, StreamableFile } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
