@@ -29735,11 +29735,16 @@ export interface components {
                 /** @description A column id of the screen (`f:<code>` for a register field). */
                 col: string;
                 /** @enum {string} */
-                op: "gt" | "gte" | "lt" | "lte" | "eq" | "ne" | "contains" | "empty" | "notempty" | "days_past" | "days_ahead";
-                /** @description Absent for `empty` and `notempty`; the number of days for `days_past` and `days_ahead`. */
+                op: "gt" | "gte" | "lt" | "lte" | "eq" | "ne" | "contains" | "empty" | "notempty" | "days_past" | "days_ahead" | "scale" | "databar";
+                /** @description Absent for `empty` and `notempty`; the number of days for `days_past` and `days_ahead`. `scale` and `databar` take no value. */
                 value?: string | number;
                 /** @enum {string} */
                 tone: "red" | "amber" | "green" | "blue" | "grey";
+                /**
+                 * @description grid Excel b4: the high tone of a `scale` rule (the rule`s `tone` is the low one). Required for `scale`; never on a condition op.
+                 * @enum {string}
+                 */
+                tone2?: "red" | "amber" | "green" | "blue" | "grey";
                 /** @enum {string} */
                 scope: "cell" | "row";
             }[];

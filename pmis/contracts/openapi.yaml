@@ -501,6 +501,7 @@ info:
 
     - 0.15.3014 (2026-12-01): Grid Excel features, batch 1 (spec `docs/plans/specs/grid-excel-features.md`; migration 3014, mirror `db/sql/3014_grid_menus.sql`). Additive and read-side only. `GET /registers/{register_key}/records` takes `sort`: up to 4 comma-separated `<column>.asc|desc` keys, applied before pagination, blanks always last, the final tie-break the previous fixed order (`created_at DESC, id DESC`); a sortable column is `site_code`, `state`, `record_type`, `created_at`, `updated_at` or an active single-value text, number, date or list field of the register (anything else: 422 `validation_failed` at `/sort`). With `sort` the cursor carries an offset instead of the time tuple. `UiFeatures` and `UiFeaturesPatch` gain the section `grid_menus` (`UiGridMenus`: `sort`, `filter`, `totals`; booleans, default on) - the switches of Settings > Screens > Tables; `filter` and `totals` take effect with their batches. No grant, role, permission, visibility or audit change.
     - 0.15.3015 (2026-12-01): Grid Excel features, batch 2 (spec `docs/plans/specs/grid-excel-features.md`). Additive and read-side only. New `GET /registers/{register_key}/columns/{col}/values` (`registerColumnValues`): the distinct values of one column within the rows the register list would show the caller (the same quick filters, pasted search, filter tree, triage and visibility as the list), top 50 by count with their counts, null for the blanks and a `more` flag. The column whitelist is the sort whitelist of 0.15.3014 (422 `validation_failed` at `/col`). No migration (the `grid_menus` section of 0.15.3014 holds the switch), no grant, role, permission, visibility or audit change.
+    - 0.15.3016 (2026-12-03): Grid Excel features, batch 4 (spec `docs/plans/specs/grid-excel-features.md`). Additive. `SavedViewColumns.rules` ops gain `scale` (a two-tone gradient across the column: `tone` the low one, the new `tone2` the high one, required for a `scale` rule) and `databar` (an in-cell bar). Both are column visuals, not conditions: they take no `value` and follow the same per-reader stripping (`sv_strip`, `stripped_columns`). The saved-view rule schema accepts what the UI writes. No new path, migration, permission, role or visibility change.
     - 0.15.4967 (2026-12-01): test-only diagnostic of the dashboard export time (no migration, no path, no schema change). Additive and informational; the label is a history entry only.
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
@@ -38798,9 +38799,10 @@ components:
             properties:
               id: { type: string, minLength: 1, maxLength: 40 }
               col: { type: string, minLength: 1, maxLength: 100, description: 'A column id of the screen (`f:<code>` for a register field).' }
-              op: { type: string, enum: [gt, gte, lt, lte, eq, ne, contains, empty, notempty, days_past, days_ahead] }
-              value: { oneOf: [{ type: string, maxLength: 120 }, { type: number }], description: 'Absent for `empty` and `notempty`; the number of days for `days_past` and `days_ahead`.' }
+              op: { type: string, enum: [gt, gte, lt, lte, eq, ne, contains, empty, notempty, days_past, days_ahead, scale, databar] }
+              value: { oneOf: [{ type: string, maxLength: 120 }, { type: number }], description: 'Absent for `empty` and `notempty`; the number of days for `days_past` and `days_ahead`. `scale` and `databar` take no value.' }
               tone: { type: string, enum: [red, amber, green, blue, grey] }
+              tone2: { type: string, enum: [red, amber, green, blue, grey], description: 'grid Excel b4: the high tone of a `scale` rule (the rule`s `tone` is the low one). Required for `scale`; never on a condition op.' }
               scope: { type: string, enum: [cell, row] }
     SavedViewSort:
       type: object
