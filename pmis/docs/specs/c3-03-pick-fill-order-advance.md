@@ -18,3 +18,7 @@ Both pickers accept the same optional callback as the generic picker: `onPicked?
 
 ## Wiring (AUTO-ONPICKED-3019)
 `RegisterDrawer` now passes `onPicked` to `WarehouseOrderSelect` and `AdvanceSelect`, the same handler it gives `RecordLinkSelect` (fills the empty configured fields from the linked record, marks them as filled, shows the preview, does not overwrite what the user typed). The pairs to fill are the ones configured in Settings > Pick fills (#2987); a link field with no configured pair fills nothing, so behaviour stays unchanged until an admin configures one. This branch carries the merge of #3019, #2987 and #2982 (its base); it shrinks to the wiring once they merge. Tests: `P4cPanels.test.tsx` (order and advance pickers fire `onPicked` on choose, not on clear).
+
+## Access notes (audit of #3172)
+- View rights: `PickFillsService.values` requires `view` on the register being edited and on the target register of the link (`requireRegions`) before it calls the functions. Inside, `pick_fill_values` and `pick_derive_preview` read only an approved, current, non-void record the caller may read by region (`app_region_read`), and return only the configured source fields or derived outputs, never the record or its documents.
+- `GRANT SELECT ... audit_log TO pmis_definer`: both functions are SECURITY DEFINER and write an audit row through `log_audit_write`, whose `INSERT INTO audit_log ... RETURNING audit_log.id` needs SELECT on the column it returns. It gives no caller any read of audit_log (the functions return only the values above).
