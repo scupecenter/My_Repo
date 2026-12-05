@@ -1,10 +1,6 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
-<<<<<<< HEAD
-import { Prisma } from '@prisma/client';
-=======
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
->>>>>>> origin/main
 import type { AuthContext } from '../auth/auth.types';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { SyslogService } from '../auth/syslog.service';
