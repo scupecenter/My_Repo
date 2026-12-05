@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../generated/prisma/client";
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { AccessService } from "../access/access.service";
@@ -33,7 +33,7 @@ const assignmentSchema = z
     permission_level: z.enum(["view", "entry", "review", "approve", "admin"]),
     team: z.enum(["cw", "te", "both", "none"]).optional(),
     all_regions: z.boolean().optional(),
-    region_ids: z.array(z.number().int().min(1).max(7)).max(7).optional(),
+    region_ids: z.array(z.number().int().min(1).max(99)).max(99).optional(),
     all_modules: z.boolean().optional(),
     module_keys: z.array(z.string().min(1).max(100)).max(100).optional(),
     profile_ids: z.array(z.guid()).max(50).optional(),
@@ -390,19 +390,30 @@ export class InvitationsService {
     fn: () => Promise<T | null>,
   ): Promise<T> {
     const key = `invite:ip:${ip ?? "unknown"}`;
-    const wait = this.limiter.progressiveWait(
-      key,
-      loginLimits().perIp,
-      loginLimits().windowMs,
-      loginLimits().baseSeconds,
-      loginLimits().maxSeconds,
-    );
-    if (wait) throw problems.rateLimited(wait);
+    // Reserved before the first await, so parallel attempts from one address count as failures until they end.
     const release = this.limiter.progressiveBegin(key);
+    let wait = 0;
+    try {
+      wait = await this.limiter.progressiveWait(
+        key,
+        loginLimits().perIp,
+        loginLimits().windowMs,
+        loginLimits().baseSeconds,
+        loginLimits().maxSeconds,
+        1,
+      );
+    } catch (e) {
+      release();
+      throw e;
+    }
+    if (wait) {
+      release();
+      throw problems.rateLimited(wait);
+    }
     try {
       const r = await fn();
       if (r === null) {
-        this.limiter.progressiveFail(key, loginLimits().windowMs);
+        await this.limiter.progressiveFail(key, loginLimits().windowMs);
         throw InvitationsService.invalid();
       }
       return r;
