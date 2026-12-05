@@ -1,0 +1,2 @@
+# RLS coverage allow-list: tables without row-level security, each with the reason it needs none (see tools/check-rls.mjs).
+api_tokens # personal API token hashes; REVOKE ALL from PUBLIC, definer and reset owner only, writes blocked outside the admin path by the api_tokens_guarded trigger (0890_api_tokens)
