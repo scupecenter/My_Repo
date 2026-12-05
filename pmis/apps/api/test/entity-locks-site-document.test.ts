@@ -91,3 +91,18 @@ describe('ENG-10: a locked site', () => {
     expect((await setKind('site', false)).status).toBe(200);
   });
 });
+
+describe('item 22: the list of all locks', () => {
+  it('lists an open site lock for a System Admin and refuses a non-admin', async () => {
+    expect((await setKind('site', true)).status).toBe(200);
+    const site = await makeSite(db, R, { prefix: 'ENG22A' });
+    expect((await admin.api.call('post', `/entity-locks/site/${site.id}`, { reason: 'Listed lock' })).status).toBe(200);
+    const all = await admin.api.call('get', '/entity-locks/overview');
+    expect(all.status).toBe(200);
+    expect(JSON.stringify(all.body)).toMatch(/Listed lock/);
+    expect(JSON.stringify(all.body)).toMatch(/"source":"entity"/);
+    expect([401, 403]).toContain((await editor.api.call('get', '/entity-locks/overview')).status);
+    expect((await admin.api.call('delete', `/entity-locks/site/${site.id}`, { reason: 'Done' })).status).toBe(200);
+    expect((await setKind('site', false)).status).toBe(200);
+  });
+});
