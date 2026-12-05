@@ -495,48 +495,42 @@ describe('hybrid mode list', () => {
       // contract 0.12.5 (P5): the list catalogue and the conversion of the old text of a meeting
       // contract 0.12.6 (P8): email code, phone change and its decision
       'GET /phone-change-requests', 'POST /phone-change-requests/:id/decide',
-      'POST /sites/:id/change-proposals', 'GET /saved-views',
-      'POST /saved-views', 'POST /saved-views/import',
-      'GET /saved-views/filter-fields', 'GET /saved-views/filter-fields/:field/values',
-      'GET /saved-views/:id', 'PATCH /saved-views/:id',
-      'POST /saved-views/:id/deactivate', 'POST /saved-views/:id/restore',
-      'POST /saved-views/:id/transfer', 'GET /saved-views/:id/versions',
-      'POST /presence/editing', 'POST /presence/editing/stop',
-      'GET /presence/editing', 'GET /me/dashboard-layout',
-      'PUT /me/dashboard-layout/:tab', 'DELETE /me/dashboard-layout/:tab',
-      'GET /me/dashboard-templates', 'POST /me/dashboard-templates',
-      'POST /me/dashboard-templates/:id/apply', 'DELETE /me/dashboard-templates/:id',
-      'GET /me/home-pins', 'POST /saved-views/:id/pin',
-      'POST /saved-views/:id/unpin', 'GET /me/default-views',
-      'POST /saved-views/:id/set-default', 'POST /saved-views/:id/clear-default',
-      'GET /labels', 'POST /labels',
-      'GET /labels/links', 'PATCH /labels/:id',
-      'POST /labels/:id/archive', 'POST /labels/:id/assign',
-      'POST /labels/:id/unassign', 'GET /record-templates',
-      'POST /record-templates', 'POST /record-templates/:id/archive',
-      'GET /me/drafts', 'GET /me/drafts/:key',
-      'PUT /me/drafts/:key', 'DELETE /me/drafts/:key',
-      'POST /registers/quality/records/:id/cancel-snag', 'POST /sites',
-      'GET /site-drafts', 'GET /site-drafts/:id',
-      'PATCH /site-drafts/:id', 'DELETE /site-drafts/:id',
-      'POST /site-drafts/:id/submit', 'POST /site-drafts/:id/decide',
-      'GET /settings/calendar-confirmation', 'PUT /settings/calendar-confirmation',
-      'GET /settings/calendar/reminder-days', 'PUT /settings/calendar/reminder-days',
-      'GET /settings/mail-policy', 'PUT /settings/mail-policy',
-      'GET /settings/start-checklist', 'GET /settings/mail-notification-kinds',
-      'PUT /settings/mail-notification-kinds', 'GET /settings/historical-waiver',
-      'PUT /settings/historical-waiver', 'GET /dashboard/site-map',
-      'GET /dashboard/activity-calendar', 'GET /dashboard/sparklines',
-      'GET /dashboard/alerts-strip', 'GET /settings/imports',
-      'PUT /settings/imports', 'GET /settings/duplicate-rows',
-      'PUT /settings/duplicate-rows', 'GET /settings/imports/upload-policy',
-      'PUT /settings/imports/upload-policy', 'GET /settings/imports/match',
-      'PUT /settings/imports/match', 'POST /settings/imports/match/test',
-      'GET /settings/template-change-notice', 'PUT /settings/template-change-notice',
-      'GET /voip/module', 'PUT /voip/module',
-      'GET /voip/calls', 'POST /voip/calls',
-      'GET /voip/cdr', 'PUT /voip/cdr',
-      'POST /voip/cdr/token', 'POST /integrations/cdr',
+      // contract 0.12.10: P4a (Q225 site change proposals)
+      'POST /sites/:id/change-proposals',
+      'GET /saved-views', 'POST /saved-views', 'POST /saved-views/import', 'GET /saved-views/filter-fields', 'GET /saved-views/filter-fields/:field/values', 'GET /saved-views/:id', 'PATCH /saved-views/:id', 'POST /saved-views/:id/deactivate',
+      'POST /saved-views/:id/restore', 'POST /saved-views/:id/transfer', 'GET /saved-views/:id/versions',
+      // contract 0.15.246 (item 17, migration 0345): the soft "... is editing this record" notice
+      'POST /presence/editing', 'POST /presence/editing/stop', 'GET /presence/editing', 'GET /me/dashboard-layout', 'PUT /me/dashboard-layout/:tab', 'DELETE /me/dashboard-layout/:tab', 'GET /me/dashboard-templates', 'POST /me/dashboard-templates', 'POST /me/dashboard-templates/:id/apply', 'DELETE /me/dashboard-templates/:id',
+      // contract 0.15.245 (0344): pin a saved view as a personal home card
+      'GET /me/home-pins', 'POST /saved-views/:id/pin', 'POST /saved-views/:id/unpin',
+      // contract 0.15.582 (0655): a default saved view per screen
+      'GET /me/default-views', 'POST /saved-views/:id/set-default', 'POST /saved-views/:id/clear-default',
+      // contract 0.15.620 (0740): personal coloured labels on records
+      'GET /labels', 'POST /labels', 'GET /labels/links', 'PATCH /labels/:id', 'POST /labels/:id/archive', 'POST /labels/:id/assign', 'POST /labels/:id/unassign',
+      // contract 0.15.621 (0741): personal record templates
+      'GET /record-templates', 'POST /record-templates', 'POST /record-templates/:id/archive',
+      'GET /me/drafts', 'GET /me/drafts/:key', 'PUT /me/drafts/:key',
+      'DELETE /me/drafts/:key',
+      // contract 0.13.2: follow-up group C (Q267 cancel of a mistaken Quality snag record)
+      'POST /registers/quality/records/:id/cancel-snag',
+      // contract 0.14.0: site creation (Q460): the draft and its life
+      'POST /sites', 'GET /site-drafts', 'GET /site-drafts/:id', 'PATCH /site-drafts/:id', 'DELETE /site-drafts/:id', 'POST /site-drafts/:id/submit', 'POST /site-drafts/:id/decide',
+      // contract 0.14.2: the official calendar confirmation (Q440) and the mail notification kinds (Q441)
+      'GET /settings/calendar-confirmation', 'PUT /settings/calendar-confirmation', 'GET /settings/calendar/reminder-days', 'PUT /settings/calendar/reminder-days', 'GET /settings/calendar/engine', 'PUT /settings/calendar/engine', 'GET /settings/mail-policy', 'PUT /settings/mail-policy', 'GET /settings/start-checklist', 'GET /settings/mail-notification-kinds', 'PUT /settings/mail-notification-kinds',
+      // contract 0.14.3: the one-time historical-load document waiver (Q462)
+      'GET /settings/historical-waiver', 'PUT /settings/historical-waiver',
+      // contract 0.14.5: the site map of the dashboard (OV-12)
+      'GET /dashboard/site-map',
+      // contract 0.15.803: the activity heat calendar of the dashboard (item 9)
+      'GET /dashboard/activity-calendar',
+      // contract 0.15.804: the sparklines of the dashboard (item 10)
+      'GET /dashboard/sparklines',
+      // contract 0.15.1070: the alerts strip of the dashboard (FINAL-D3)
+      'GET /dashboard/alerts-strip',
+      // contract 0.14.6: the background threshold of batches (Settings, Imports)
+      'GET /settings/imports', 'PUT /settings/imports', 'GET /settings/duplicate-rows', 'PUT /settings/duplicate-rows', 'GET /settings/imports/upload-policy', 'PUT /settings/imports/upload-policy', 'GET /settings/imports/match', 'PUT /settings/imports/match', 'POST /settings/imports/match/test', 'GET /settings/template-change-notice', 'PUT /settings/template-change-notice',
+      // contract 0.15.1: the shared layout of the side menu
+      'GET /voip/module', 'PUT /voip/module', 'GET /voip/calls', 'POST /voip/calls', 'GET /voip/cdr', 'PUT /voip/cdr', 'POST /voip/cdr/token', 'POST /integrations/cdr',
       'GET /settings/nav-layout', 'PUT /settings/nav-layout',
       'GET /settings/identity', 'PUT /settings/identity',
       // contract 0.15.97: Settings, Screens, Login page and its public read
