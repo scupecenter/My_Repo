@@ -4099,6 +4099,7 @@
     "reset": "Reset view"
   },
   "dash": {
+    "registerCard": {"approved": "approved", "inProgress": "{{count}} in the approval path", "na": "Not available for your regions or rights."},
     "kpis": {
       "title": "KPI per discipline",
       "hint": "Sites that reached the last stage of each stream",

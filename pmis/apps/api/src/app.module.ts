@@ -139,6 +139,8 @@ import { ForecastMethodController } from './dashboard/forecast-method.controller
 import { ForecastMethodService } from './dashboard/forecast-method.service';
 import { ForecastWindowController } from './dashboard/forecast-window.controller';
 import { ForecastWindowService } from './dashboard/forecast-window.service';
+import { RegisterCardsController } from './dashboard/register-cards.controller';
+import { RegisterCardsService } from './dashboard/register-cards.service';
 import { SystemValuesController } from './settings/system-values.controller';
 import { SystemValuesService } from './settings/system-values.service';
 import { WeatherController } from './weather/weather.controller';
@@ -387,6 +389,7 @@ GuestAccessController,
       DashboardFlowController, DashboardFlowSettingsController,
       ProgressCurveController, // 0.15.1190 (own line)
       ForecastWindowController, // 0.15.431 (own line)
+      RegisterCardsController, // 0.15.1981 (own line)
       WarrantyDefaultMonthsController, // 0.15.1366 (own line)
       SystemValuesController, // 0.15.2785 (own line)
       WeatherController, // 0.15.2770 (own line)
@@ -455,6 +458,7 @@ GuestAccessService,
       DashboardFlowService,
       ProgressCurveService, // 0.15.1190 (own line)
       ForecastWindowService, // 0.15.431 (own line)
+      RegisterCardsService, // 0.15.1981 (own line)
       WarrantyDefaultMonthsService, // 0.15.1366 (own line)
       SystemValuesService, // 0.15.2785 (own line)
       WeatherService, // 0.15.2770 (own line)
