@@ -92,6 +92,7 @@ import { LoginPageSettings } from './LoginPage';
 import { CapacitySettings } from './CapacitySettings';
 import { MediaSettingsScreen } from './MediaSettings';
 import { MediaGeoSettingsCard } from './MediaGeoSettings';
+import { PhotoProofSettingsCard } from './PhotoProofSettings';
 import { DataQualityScreen } from './DataQuality';
 import { DataHubSettings } from './DataHubSettings';
 import { FieldPwaSettings } from './FieldPwaSettings';
@@ -390,7 +391,7 @@ export function SettingsRoutes() {
           <Route path="forms" element={<FormTemplates />} />
           <Route path="archive" element={<ArchiveSettings />} />
           <Route path="pages" element={<WikiPagesSettings />} />
-          <Route path="media" element={<><MediaSettingsScreen /><MediaGeoSettingsCard /></>} />
+          <Route path="media" element={<><MediaSettingsScreen /><MediaGeoSettingsCard /><PhotoProofSettingsCard /></>} />
           <Route path="numbering" element={<NumberSequences />} />
           <Route path="search" element={<DocumentSearchIndex />} />
         </Route>
