@@ -43,7 +43,7 @@ function SitePicker({ siteId, onPick }: { siteId: string; onPick: (id: string, l
   const sites = useSites({ ...EMPTY_FILTERS, q });
   return (
     <>
-      <input className="input w-full" data-testid="ai-site-search" placeholder={t('ai.site_search')} value={q} onChange={(e) => setQ(e.target.value)} />
+      <input className="input w-full" data-testid="ai-site-search" aria-label={t('ai.site_search')} placeholder={t('ai.site_search')} value={q} onChange={(e) => setQ(e.target.value)} />
       <ul className="divide-y text-sm" data-testid="ai-sites">
         {(sites.data?.pages[0]?.items ?? []).slice(0, 10).map((s) => (
           <li key={s.id}>
@@ -130,7 +130,7 @@ function SearchTab() {
   const run = useAiSearch();
   return (
     <section className="card space-y-3 p-3" data-testid="ai-search">
-      <input className="input w-full" data-testid="ai-search-question" placeholder={t('ai.search.question')} value={question} onChange={(e) => setQuestion(e.target.value)} />
+      <input className="input w-full" data-testid="ai-search-question" aria-label={t('ai.search.question')} placeholder={t('ai.search.question')} value={question} onChange={(e) => setQuestion(e.target.value)} />
       <button className="btn" data-testid="ai-search-run" disabled={!question.trim() || run.isPending}
         onClick={() => run.mutate({ question: question.trim() }, {
           onSuccess: setAnswer,
