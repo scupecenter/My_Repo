@@ -235,6 +235,8 @@ describe('hybrid mode list', () => {
   it('passes exactly the agreed method + path patterns through, and nothing without the switch', () => {
     expect(REAL_API_AUTH_USERS.map(([m, p]) => `${m.toUpperCase()} ${p}`)).toEqual([
       'POST /auth/local/login', 'POST /auth/local/password', 'POST /auth/local/password-reset/request', 'POST /auth/local/password-reset/confirm', 'POST /auth/local/step-up',
+      // main-in 033a98458: routes added on main
+      'GET /assignments/unknown-modules', 'GET /me/menu-counts', 'GET /reports/team-calendar', 'GET /settings/system-values/:group', 'GET /settings/weather', 'GET /warehouse/items/:id/suppliers', 'GET /warehouse/pac-settings', 'GET /weather/forecast', 'PUT /admin/document-search-index/ocr-enabled', 'PUT /settings/system-values/:group', 'PUT /settings/weather', 'PUT /warehouse/items/:id/suppliers/:pid', 'PUT /warehouse/pac-settings',
       'POST /auth/local/2fa', 'POST /auth/local/2fa/device-code', 'POST /auth/local/2fa/passkey/options', 'POST /auth/local/2fa/passkey', 'POST /auth/local/2fa/enrol/start',
       'POST /auth/local/2fa/enrol/confirm', 'POST /auth/local/2fa/recovery-codes', 'GET /auth/session', 'POST /auth/logout', 'GET /me',
       'GET /users', 'GET /users/picker', 'GET /users/deleted', 'POST /users', 'GET /users/:id',
