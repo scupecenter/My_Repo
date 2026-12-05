@@ -1,7 +1,7 @@
 # Training mode banner (N-095, part 1)
 
 Status: built, draft PR. Migration 0829 (db/sql 829), contract 0.15.829.
-**Reading to confirm with Ahmed.** The request only said "training mode". This is the small, safe reading: a banner. If a real training sandbox is wanted, that is a separate, larger decision.
+**Reading to confirm with the owner.** The request only said "training mode". This is the small, safe reading: a banner. If a real training sandbox is wanted, that is a separate, larger decision.
 
 ## What it does
 Settings, Data, Training mode (System Admin only). A switch shows a "Training mode" banner at the top of every screen for everyone signed in, with an optional text in English and Arabic (empty text shows the built-in wording). Off by default.
