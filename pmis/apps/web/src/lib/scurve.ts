@@ -83,6 +83,7 @@ function linearVelocity(s: { date: string; actual: number }[], window: number): 
   const sxy = x.reduce((a, b, i) => a + (b - mx) * (y[i] - my), 0);
   return (sxy / sxx) * 7;
 }
+
 /**
  * The burndown view of the same snapshots (remaining work against time): remaining % = 100 - actual, the ideal line =
  * 100 - planned, and the projection from the last actual point to zero at the forecast date. Nothing new is read;
