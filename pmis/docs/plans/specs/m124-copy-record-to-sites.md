@@ -2,6 +2,8 @@
 
 Status: draft for the owner's review. This PR changes only this doc. Row wording: "Copy a record to other sites."
 
+Carrier check (2026-12-04, against main and open PR heads): part 3 of 3 (copy to sites on the drawer and row menu; migrations 1415 and 1416) is open in #1503. Not on main.
+
 ## What exists today (checked)
 - Register records carry `site_id`, `region_id`, `is_global`, `state` (`RegisterRecord`); created one at a time by `POST /registers/:key/records` (`registers.service.ts create`) or in batches (`RegisterBatch.tsx`, `batch_row_id`). Edits make a new version (`supersedes_id`, `is_current`).
 - Related, not the same: `sites/site-merge.*` (merge one site into another), `registers/link-fills.service.ts` (copy a field of an approved record into the linked record), `record-templates` (templates for new records), `notifications` (#487 is the personal notification settings PR, it does not copy records).
