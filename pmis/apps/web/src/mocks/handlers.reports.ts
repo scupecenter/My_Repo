@@ -21,7 +21,7 @@ let SCHEDULES: ReportSchedule[] = [];
 const CFG = { logo: false, header_en: '', header_ar: '', formats: {} as Record<string, ('csv' | 'pdf' | 'email')[]>, row_limit: 5000, hidden: [] as string[], retention_days: 365, version: 1, updated_at: null as string | null };
 const cfgBody = (): ReportsSettings => ({ ...CFG, roles: [{ code: 'PM', name_en: 'Project Manager', name_ar: 'مدير المشروع' }, { code: 'CW', name_en: 'Civil Works', name_ar: 'الأعمال المدنية' }],
   reports: ITEMS.map((i) => ({ key: i.key, title_en: i.title_en, title_ar: i.title_ar })), allowed_formats: ['csv', 'pdf', 'email'], updated_by: null, can_edit: true });
-// 0.15.827: the switch "send to company contacts" is OFF until a System Admin turns it ON
+// 0.15.854: the switch "send to company contacts" is OFF until a System Admin turns it ON
 const SW = { enabled: false, version: 1, updated_at: null as string | null };
 const swBody = (): ReportsCompanyContacts => ({ enabled: SW.enabled, updated_at: SW.updated_at, updated_by: null, version: SW.version, can_edit: true });
 const SAMPLE = [['entry', 'T-101', 1], ['approved', 'T-102', 1], ['approved', 'T-103', 2], ['in_review', 'T-104', 2]] as const;

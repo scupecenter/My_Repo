@@ -309,6 +309,7 @@ info:
     - 0.15.582 (2026-11-28): a default saved view per screen, chosen by each person (migration 0655, table `user_default_views`). Additive. `POST /saved-views/{view_id}/set-default` makes the view the caller's default for its screen (one per screen; a view the caller may not read answers 404, like `GET /saved-views/{view_id}`), `POST /saved-views/{view_id}/clear-default` clears it (a missing default is a no-op) and `GET /me/default-views` lists the caller's defaults (a deactivated or unreadable view drops out, and the screen then opens on its built-in view). Personal display preference: no grant, role, permission, visibility or audit change.
     - 0.15.595 (2026-11-28): resource capacity planning (migration 0666, mirror `db/sql/665_capacity_plan.sql`). Additive. `GET /capacity/plan` (the weekly load per region and skill: capacity days against the demand of the open tasks, by planned date else due date, with the effort entered per task definition; `region_id` filter; needs `sites` and `reports` view, region scoped) and `GET`/`PUT /settings/capacity-plan` (setting `capacity.plan`: skills, crews per region, effort per task definition, days per week, utilization, horizon; written by a System Admin or an all-regions delegate of `settings` edit with a reason, step-up and If-Match, audited `capacity_plan_update`). New navigation entry `capacity`.
     - 0.15.827 (2026-11-28): Report Center, step 7, a text notice to the saved contacts of a company, behind a switch that is OFF (migration 0825, db/sql 824). Additive. `GET/PUT /settings/reports/company-contacts` (`getReportsCompanyContacts`, `setReportsCompanyContacts`, ETag, If-Match, a reason; System Admin or an all-regions Settings delegate; audited `reports_company_contacts_update`): the switch, default OFF. `POST /reports/{key}/send-contacts` (`sendReportToContacts`): a notice to 1 to 20 saved contacts (`company_contacts`, active, with an address, of an active company); the mail holds the report name, the as-of time and the note, no figures, no file, no link; refuses with 403 `action_forbidden` while the switch is OFF, before the report is run; needs view on Companies; the export lock applies. `ReportSchedule` and its input gain `contact_ids` (a schedule may be saved while OFF; its run records "Company contacts skipped" while OFF and the system users still get their mail). `ReportDeliveries.items[].contacts` lists each contact with its status. Nothing external is sent unless a System Admin switches it ON.
+    - 0.15.854 (2026-11-28): Report Center, step 7, a text notice to the saved contacts of a company, behind a switch that is OFF (migration 0854, db/sql 854). Additive. `GET/PUT /settings/reports/company-contacts` (`getReportsCompanyContacts`, `setReportsCompanyContacts`, ETag, If-Match, a reason; System Admin or an all-regions Settings delegate; audited `reports_company_contacts_update`): the switch, default OFF. `POST /reports/{key}/send-contacts` (`sendReportToContacts`): a notice to 1 to 20 saved contacts (`company_contacts`, active, with an address, of an active company); the mail holds the report name, the as-of time and the note, no figures, no file, no link; refuses with 403 `action_forbidden` while the switch is OFF, before the report is run; needs view on Companies; the export lock applies. `ReportSchedule` and its input gain `contact_ids` (a schedule may be saved while OFF; its run records "Company contacts skipped" while OFF and the system users still get their mail). `ReportDeliveries.items[].contacts` lists each contact with its status. Nothing external is sent unless a System Admin switches it ON.
     - 0.15.604 (2026-11-28): Report Center, step 6, the contractor and company ranking as the first ready report. No migration and no new path. `GET /reports/library` lists `contractor_ranking` (group `projects`) to anyone with the contractors view; `POST /reports/contractor_ranking/run` (and the send, schedule and PDF paths of 0.15.601 to 0.15.603) answers the ranking of the scoring engine of 0.15.600 (`GET /reports/company-score`): best total first, one column per factor with its weight, the bounded manual adjustment, the band (Strong 80 to 100, Fair 60 to 79, Weak 0 to 59, No data) as the grouping, and the as-of stamp of the read. Region, period and company options do not apply to it. Settings > Reports (row limit, hide, formats per role) apply.
     - 0.15.603 (2026-11-28): Report Center, step 5, Settings > Reports (migration 0817, db/sql 816). Additive. `GET /settings/reports` (`getReportsSettings`, ETag): logo on or off, header text EN and AR, formats per role, row limit 100 to 5000 (default 5000), hidden reports, delivery log retention 30 to 3650 days (default 365), the roles and reports to pick from, and the formats the caller may use. `PUT /settings/reports` (`setReportsSettings`, If-Match, a reason): System Admin or an all-regions delegate of settings edit, audited. A hidden report leaves the library and its run answers 404; a role with formats listed may use only those for PDF and email (403 otherwise); a run carries `brand`; the delivery log shows the last retention days (rows stay). The defaults keep today's behaviour.
     - 0.15.602 (2026-11-28): Report Center, step 4b, schedule a report to system users (migration 0815, db/sql 814). Additive. `GET /reports/schedules` (`listReportSchedules`): the caller's own live schedules (all for a System Admin with Settings view) and whether the unattended switch is on. `PUT /reports/schedules` (`saveReportSchedule`): create (no `id`) or change one of the caller's own schedules (report, options, 1 to 20 active system users, cadence daily, weekly with a weekday, or monthly with a day 1 to 28; at most 20 per person). `DELETE /reports/schedules/{id}` (`removeReportSchedule`): hides it, the row stays. The hourly job runs a due schedule as its owner through the send path of 0.15.601, only while the system switch `export.unattended` is ON and the lock `disable_export` is off; each run is in the delivery log with its snapshot.
@@ -25852,8 +25853,8 @@ paths:
     post:
       tags: [reports]
       operationId: sendReportToContacts
-      summary: Send a text notice of a report to saved company contacts (0.15.827)
-      description: 0.15.827. Needs the switch in Settings > Data > Reports (OFF by default; 403 `action_forbidden` while OFF, before the report is run) and view on Companies. Contacts are active, have an email address and belong to an active company (422 otherwise). The mail is a notice only, with no figures, no file and no link. The figures are saved as a snapshot and each contact is logged. The export lock applies.
+      summary: Send a text notice of a report to saved company contacts (0.15.854)
+      description: 0.15.854. Needs the switch in Settings > Data > Reports (OFF by default; 403 `action_forbidden` while OFF, before the report is run) and view on Companies. Contacts are active, have an email address and belong to an active company (422 otherwise). The mail is a notice only, with no figures, no file and no link. The figures are saved as a snapshot and each contact is logged. The export lock applies.
       parameters:
       - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
       requestBody:
@@ -25985,8 +25986,8 @@ paths:
     get:
       tags: [reports]
       operationId: getReportsCompanyContacts
-      summary: The switch "send to company contacts" (0.15.827)
-      description: 0.15.827. Any signed-in user reads it. OFF by default. The response carries an ETag.
+      summary: The switch "send to company contacts" (0.15.854)
+      description: 0.15.854. Any signed-in user reads it. OFF by default. The response carries an ETag.
       responses:
         '200':
           description: The switch.
@@ -25997,8 +25998,8 @@ paths:
     put:
       tags: [reports]
       operationId: setReportsCompanyContacts
-      summary: Switch sending to company contacts ON or OFF (0.15.827)
-      description: 0.15.827. System Admin or an all-regions delegate of settings edit. A reason of 3 or more characters, If-Match required. Audited as reports_company_contacts_update.
+      summary: Switch sending to company contacts ON or OFF (0.15.854)
+      description: 0.15.854. System Admin or an all-regions delegate of settings edit. A reason of 3 or more characters, If-Match required. Audited as reports_company_contacts_update.
       parameters:
       - {name: If-Match, in: header, required: true, schema: {type: string}}
       requestBody:
@@ -26564,7 +26565,7 @@ components:
                     error: {type: string, nullable: true}
               contacts:
                 type: array
-                description: '0.15.827. The company contacts that got a notice.'
+                description: '0.15.854. The company contacts that got a notice.'
                 items:
                   type: object
                   required: [contact_id, name, company, status]
@@ -26585,7 +26586,7 @@ components:
         report_key: {type: string, maxLength: 60}
         params: {$ref: '#/components/schemas/ReportRunInput'}
         recipients: {type: array, minItems: 1, maxItems: 20, items: {type: string, format: uuid}}
-        contact_ids: {type: array, maxItems: 20, items: {type: string, format: uuid}, description: '0.15.827. Saved company contacts that also get a text notice while the switch in Settings > Data > Reports is ON.'}
+        contact_ids: {type: array, maxItems: 20, items: {type: string, format: uuid}, description: '0.15.854. Saved company contacts that also get a text notice while the switch in Settings > Data > Reports is ON.'}
         note: {type: string, maxLength: 500}
         cadence: {type: string, enum: [daily, weekly, monthly]}
         weekday: {type: integer, minimum: 0, maximum: 6}

@@ -13,7 +13,7 @@ const from = (c: Cfg): Draft => ({ logo: c.logo, header_en: c.header_en, header_
 const whole = (v: string, lo: number, hi: number) => /^[0-9]+$/.test(v.trim()) && Number(v) >= lo && Number(v) <= hi;
 
 /**
- * The switch "send to company contacts" (contract 0.15.827, migration 0825). OFF by default. While OFF nothing leaves the system for a company contact; ON lets a report
+ * The switch "send to company contacts" (contract 0.15.854, migration 0854). OFF by default. While OFF nothing leaves the system for a company contact; ON lets a report
  * notice (text only, no figures) go to the saved contacts of a company, by hand or from a schedule. Only a System Admin (or an all-regions Settings delegate) changes it,
  * with a reason, and the change is audited.
  */
