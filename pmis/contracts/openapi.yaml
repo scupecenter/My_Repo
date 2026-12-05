@@ -4,6 +4,7 @@ info:
   version: 0.15.3150
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.5073 (2026-12-02): the G-8 training check (setting `training.assignment`, 1147) now also runs on `POST /assignments/bulk-assign` and `POST /assignments/copy` (not a dry run) and `PATCH /matrix` (new assignees only: a person, the members of a group or the holders of a role). Additive: optional `training_ack` on those three bodies; new answers 409 `training_warning` and, while the Settings switch `block` is on, 422 `training_missing`. The check runs only after the setting was saved once on the Settings screen (`version` above 0); until then these paths behave exactly as before. Once saved: warn on, block off by default. No migration, table, key or grant.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
@@ -3498,6 +3499,7 @@ paths:
               required: [from_user_id, to_user_ids, mode, reason]
               properties:
                 from_user_id: { type: string, format: uuid }
+                training_ack: { type: boolean, description: '0.15.5073 (G-8 b). The caller has seen the warning that a named person has no valid training for a required type (setting `training.assignment`). Without it the call answers 409 `training_warning` (only once the Settings screen was saved); with the Settings switch `block` on it answers 422 `training_missing`.' }
                 to_user_ids:
                   type: array
                   minItems: 1
@@ -27527,7 +27529,7 @@ components:
     ExportPartKey:
       type: string
       description: Part key. Every register key used by `/registers` (including `dismantle`), plus the four non-register parts.
-      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, contract_boq, warranty_dlp, sites, milestones, tasks, project_status, rf_design, acquisition, training_records]
+      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, training_records, contract_boq, warranty_dlp, sites, milestones, tasks, project_status, rf_design, acquisition]
     ExportPart:
       type: object
       required: [key, label_en, label_ar, master_sheet]
@@ -28172,6 +28174,7 @@ components:
               required: [permission_level]
         reason: { $ref: '#/components/schemas/Reason' }
         dry_run: { type: boolean, default: false }
+        training_ack: { type: boolean, description: '0.15.5073 (G-8 b). The caller has seen the warning that a named person has no valid training for a required type (setting `training.assignment`). Without it the call answers 409 `training_warning` (only once the Settings screen was saved); with the Settings switch `block` on it answers 422 `training_missing`.' }
     PermissionCatalogue:
       type: object
       required: [modules, actions, delegable_rights]
@@ -29274,6 +29277,7 @@ components:
       required: [reason]
       minProperties: 2
       properties:
+        training_ack: { type: boolean, description: '0.15.5073 (G-8 b). The caller has seen the warning that a named person has no valid training for a required type (setting `training.assignment`). Without it the call answers 409 `training_warning` (only once the Settings screen was saved); with the Settings switch `block` on it answers 422 `training_missing`.' }
         workflow_version: { type: integer }
         stage_levels:
           type: array
@@ -33185,7 +33189,7 @@ components:
     # ---------------------------------------------------------- registers (B11) and Dismantle
     RegisterKey:
       type: string
-      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, contract_boq, warranty_dlp, training_records]
+      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, training_records, contract_boq, warranty_dlp]
     RegisterField:
       type: object
       required: [code, label_en, type]

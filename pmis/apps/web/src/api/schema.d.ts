@@ -18991,6 +18991,8 @@ export interface components {
             reason: components["schemas"]["Reason"];
             /** @default false */
             dry_run: boolean;
+            /** @description 0.15.2002 (G-8 b). The caller has seen the warning that a named person has no valid training for a required type (setting `training.assignment`). Without it the call answers 409 `training_warning` (only once the Settings screen was saved); with the Settings switch `block` on it answers 422 `training_missing`. */
+            training_ack?: boolean;
         };
         PermissionCatalogue: {
             modules: {
@@ -20205,6 +20207,8 @@ export interface components {
             }[];
         };
         MatrixPatch: {
+            /** @description 0.15.2002 (G-8 b). The caller has seen the warning that a named person has no valid training for a required type (setting `training.assignment`). Without it the call answers 409 `training_warning` (only once the Settings screen was saved); with the Settings switch `block` on it answers 422 `training_missing`. */
+            training_ack?: boolean;
             workflow_version?: number;
             stage_levels?: {
                 /** @description A stage code of the workflow version, or the code of a register or Dismantle row (0.4.6). */
@@ -34948,6 +34952,8 @@ export interface operations {
                 "application/json": {
                     /** Format: uuid */
                     from_user_id: string;
+                    /** @description 0.15.2002 (G-8 b). The caller has seen the warning that a named person has no valid training for a required type (setting `training.assignment`). Without it the call answers 409 `training_warning` (only once the Settings screen was saved); with the Settings switch `block` on it answers 422 `training_missing`. */
+                    training_ack?: boolean;
                     to_user_ids: string[];
                     /** @enum {string} */
                     mode: "add" | "replace";
