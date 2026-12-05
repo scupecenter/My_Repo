@@ -4,12 +4,13 @@
 // Field names are snake_case on purpose: they match db/sql, the importer mapping.csv and the API contract.
 
 generator client {
-  provider = "prisma-client-js"
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+  moduleFormat = "cjs"
 }
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
 // ============================================================================
@@ -296,10 +297,13 @@ enum ExternalPartyType {
 // ============================================================================
 
 model Region {
-  id      Int     @id // fixed ids 1..7 so RLS can compare integers
-  code    String  @unique // Tripoli, Middle, WM, Zawia, Benghazi, GM, Sebha
-  name_en String
-  name_ar String?
+  id         Int     @id // integer ids 1..99 (the seven seeded ones are fixed) so RLS can compare integers; N-109 manages them in Lists
+  code       String  @unique // Tripoli, Middle, WM, Zawia, Benghazi, GM, Sebha, and any region added in Lists
+  name_en    String
+  name_ar    String?
+  is_active  Boolean @default(true) // hidden regions leave the pick lists (refused while in use)
+  sort_order Int     @default(0)
+  version    Int     @default(1)
 
   sites                    Site[]
   UserRoleAssignmentRegion UserRoleAssignmentRegion[]
@@ -1517,7 +1521,7 @@ model ImportBatchRow {
   task_code          String?
   warnings           Json? // never blocking: SLA, calculated column, held for a predecessor
   ord                Int       @default(0) // the order of the rows in the preview (several task rows share one file row)
-  source_ref         String? // Sheet!row of the file (the comparison report of the parallel run)
+  source_ref         String? // Sheet!row of the file (the comparison report)
   task_submitted_at  DateTime? @db.Timestamptz(6)
   site_draft_id      String?   @db.Uuid // 0070: the site draft this row created when the batch was sent
 
@@ -3261,4 +3265,43 @@ model AssignmentReadiness {
 
   @@index([readiness], map: "assignment_readiness_state_idx")
   @@map("assignment_readiness")
+}
+
+// DI-15 (1621): a column name written in a file and the register template column it means. Never a grant. Written only by imp_header_alias_save.
+model RegisterHeaderAlias {
+  register        String
+  template_header String
+  alias           String
+  label           String
+  is_active       Boolean  @default(true)
+  updated_by      String?  @db.Uuid
+  updated_at      DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([register, alias])
+  @@map("register_header_aliases")
+}
+
+// DI-3 (1629): a name from a file waiting for a reviewer, with the engine candidates; decided rows stay. Written only by intake_stage and intake_decide.
+model IntakeStaged {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  batch         String
+  kind          String
+  value         String
+  value_norm    String
+  source        String?
+  decision      String
+  top_score     Int?
+  candidates    Json      @default("[]")
+  preselected   Boolean   @default(false)
+  status        String    @default("pending")
+  target_id     String?   @db.Uuid
+  decided_by    String?   @db.Uuid
+  decided_at    DateTime? @db.Timestamptz(6)
+  decision_note String?
+  created_by    String?   @db.Uuid
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([status, kind, created_at])
+  @@index([batch])
+  @@map("intake_staged")
 }
