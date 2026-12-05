@@ -18,8 +18,8 @@ export class AskController {
   }
 
   @Get('ask/features')
-  features(@Auth() auth: AuthContext) {
-    return this.svc.features(auth);
+  features() {
+    return this.svc.features();
   }
 
   @Post('ask')
@@ -29,12 +29,12 @@ export class AskController {
   }
 
   @Get('settings/ask-features')
-  async state(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
-    return this.tag(res, await this.svc.state(auth));
+  async state(@Res({ passthrough: true }) res: Response) {
+    return this.tag(res, await this.svc.state());
   }
 
   @Put('settings/ask-features')
-  async save(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    return this.tag(res, await this.svc.save(auth, parseIfMatch(ifMatch), body));
+  async save(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    return this.tag(res, await this.svc.save(parseIfMatch(ifMatch), body));
   }
 }
