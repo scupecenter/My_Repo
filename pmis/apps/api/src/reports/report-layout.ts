@@ -30,6 +30,9 @@ export const layoutShape = {
   canvas: z.array(canvasItemSchema).max(40).optional(),
   calc: z.array(calcSchema).max(5).optional(),
   colours: z.array(colourSchema).max(10).optional(),
+  /** Sort the rows by one column of the report (R-sort, 0.15.1700). */
+  sort_by: z.string().regex(/^[a-z][a-z0-9_]{0,59}$/).optional(),
+  sort_dir: z.enum(['asc', 'desc']).optional(),
 };
 export type Calc = z.infer<typeof calcSchema>;
 export type ColourRule = z.infer<typeof colourSchema>;
@@ -96,3 +99,27 @@ export function applyCanvas(run: ReportRun, canvas: CanvasItem[] = []): ReportRu
 /** Column widths for the PDF and Word tables (pixels, 0 = automatic) and the Excel sheet (characters). */
 export const WIDTH_PX: Record<'narrow' | 'normal' | 'wide', number> = { narrow: 60, normal: 0, wide: 220 };
 export const WIDTH_CHARS: Record<'narrow' | 'normal' | 'wide', number> = { narrow: 8, normal: 16, wide: 36 };
+
+/**
+ * Sort the rows of a run by one column (0.15.1700). Numbers sort as numbers, everything else as text with the numeric collation of the locale, empty values
+ * come last in both directions. The sort is stable and runs before the calculated columns and the colour rules, whose row numbers refer to the sorted rows.
+ * Groups, totals and the chart are not affected: they do not depend on the row order. A column the report does not have is a validation error.
+ */
+export function sortRunRows<T extends { columns: { code: string; kind: string }[]; rows: Record<string, unknown>[] }>(run: T, by: string | undefined, dir: 'asc' | 'desc' | undefined): T | null {
+  if (!by) return run;
+  const col = run.columns.find((c) => c.code === by);
+  if (!col) return null;
+  const sign = dir === 'desc' ? -1 : 1;
+  const empty = (v: unknown) => v === null || v === undefined || v === '';
+  const idx = run.rows.map((r, i) => ({ r, i }));
+  idx.sort((x, y) => {
+    const a = x.r[by];
+    const b = y.r[by];
+    if (empty(a) && empty(b)) return x.i - y.i;
+    if (empty(a)) return 1;
+    if (empty(b)) return -1;
+    const c = col.kind === 'number' ? Number(a) - Number(b) : String(a).localeCompare(String(b), 'en', { numeric: true });
+    return c === 0 ? x.i - y.i : c * sign;
+  });
+  return { ...run, rows: idx.map((o) => o.r) };
+}
