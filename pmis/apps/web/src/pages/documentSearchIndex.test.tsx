@@ -58,4 +58,31 @@ describe('Settings > Documents > Search index', () => {
     expect(screen.getByTestId('dsi-ocr-done')).toHaveTextContent('2');
     expect(seen).toEqual({ body: { enabled: true, reason: 'read the scanned delivery notes' }, ifMatch: '"0"' });
   });
+
+  it('edits the OCR limits through the reason dialog with the options version as If-Match (0.15.1471)', async () => {
+    let options = { langs: 'ara+eng', max_pages: 20, max_mb: 15, batch: 20 };
+    let version = 3;
+    let seen: { body: Record<string, unknown>; ifMatch: string | null } | null = null;
+    server.use(
+      http.get(`${API_BASE}/admin/document-search-index`, () => HttpResponse.json({ ...counts, ocr_options: options, ocr_options_version: version })),
+      http.put(`${API_BASE}/admin/document-search-index/ocr-options`, async ({ request }) => {
+        seen = { body: (await request.json()) as Record<string, unknown>, ifMatch: request.headers.get('If-Match') };
+        options = { langs: String(seen.body.langs), max_pages: Number(seen.body.max_pages), max_mb: Number(seen.body.max_mb), batch: Number(seen.body.batch) };
+        version += 1;
+        return HttpResponse.json({ ...options, version, updated_at: '2026-12-01T08:00:00Z', updated_by: null });
+      }),
+    );
+    const u = userEvent.setup();
+    await signIn('pm');
+    open();
+    expect(await screen.findByTestId('dsi-ocr-limits')).toHaveTextContent('ara+eng');
+    await u.click(screen.getByTestId('ocr-edit'));
+    const pages = await screen.findByTestId('ocr-pages');
+    await u.clear(pages);
+    await u.type(pages, '40');
+    await u.type(screen.getByTestId('ocr-edit-dialog-reason'), 'longer scanned contracts');
+    await u.click(screen.getByTestId('ocr-edit-dialog-submit'));
+    expect(await screen.findByTestId('dsi-ocr-limits')).toHaveTextContent('up to 40 pages');
+    expect(seen).toEqual({ body: { langs: 'ara+eng', max_pages: 40, max_mb: 15, batch: 20, reason: 'longer scanned contracts' }, ifMatch: '"3"' });
+  });
 });
