@@ -476,6 +476,25 @@ describe('X5 workload and the time report', () => {
     await waitFor(() => expect(screen.getByTestId('time-row-cw')).toHaveTextContent('2 d'));
   });
 
+  it('item 30.5: the shared person filter narrows the holder workload to one person and clears again', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    renderApp(<Routes><Route path="/workload" element={<Workload />} /></Routes>, { route: '/workload' });
+    const table = await screen.findByTestId('workload-table');
+    const all = within(table).getAllByTestId(/^workload-row-/).length;
+    expect(all).toBeGreaterThan(1);
+    const filter = await screen.findByTestId('person-filter');
+    const firstEmp = within(table).getAllByTestId(/^workload-row-/)[0]!.getAttribute('data-testid')!.replace('workload-row-', '');
+    const firstOpt = within(filter).getAllByRole('option').find((o) => o.textContent?.includes(firstEmp));
+    expect(firstOpt).toBeTruthy();
+    await u.selectOptions(filter, (firstOpt as HTMLOptionElement).value);
+    const rows = within(table).getAllByTestId(/^workload-row-/);
+    expect(rows.length).toBeLessThan(all);
+    expect(rows.every((r) => r.getAttribute('data-testid') === `workload-row-${firstEmp}`)).toBe(true);
+    await u.selectOptions(filter, '');
+    await waitFor(() => expect(within(table).getAllByTestId(/^workload-row-/).length).toBe(all));
+  });
+
   it('is closed to someone without Reports: 403 in the API and the no-permission state on the page', async () => {
     await signIn('engineer');
     expect((await fail(api.get('/reports/workload')))?.status).toBe(403);
