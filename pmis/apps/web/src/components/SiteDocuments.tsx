@@ -3,9 +3,11 @@ import { EntityRelatedButton } from './EntityRelated';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
-import { downloadDocument, useDocuments, zipDownload, type DocFilters, type DocumentListItem } from '@/api/documents';
+import { downloadDocument, useDocuments, useSetFileCapture, zipDownload, type DocFilters, type DocumentListItem } from '@/api/documents';
 import type { PipelineNode } from '@/api/types';
 import { DocumentsGrid } from './DocumentsGrid';
+import { InlineReasonCell } from '@/components/InlineReasonCell';
+import { registerErrorMessage } from '@/lib/registerErrors';
 import { StandardTable, type StdCol } from './StandardTable';
 import { useToast } from './Toast';
 import { SiteLifecycle } from '@/pages/library/Archive';
@@ -31,6 +33,7 @@ export function SiteDocuments({ siteId, stages, highlightId }: { siteId: string;
   };
   const q = useDocuments(filters);
   const rows = q.data ?? [];
+  const setCapture = useSetFileCapture();
   // A-07: ?doc= names a document slot, not a file; the row is keyed by its file. Bring the linked row into view once the list loads.
   const linked = highlightId ? rows.find((r) => r.slot_id === highlightId) ?? null : null;
   useEffect(() => {
@@ -58,6 +61,14 @@ export function SiteDocuments({ siteId, stages, highlightId }: { siteId: string;
     { id: 'version', label: t('docs.c_version'), w: 150, text: (r) => `v${r.file.version}`, cell: (r) => <><span className="chip bg-card2">v{r.file.version}</span>{!r.file.is_current && <span className="ms-1 text-xs text-mute" data-testid={`doc-superseded-${r.file.id}`}>{t('docs.superseded')}</span>}</> },
     { id: 'status', label: t('docs.c_status'), w: 140, text: (r) => t(`slotStatus.${r.slot_status}`), cell: (r) => <span className={`chip ${TONE[r.slot_status]}`}>{t(`slotStatus.${r.slot_status}`)}</span> },
     { id: 'uploaded', label: t('docs.c_uploaded'), w: 230, text: (r) => `${r.file.uploaded_by?.display_name ?? ''} ${r.file.uploaded_at.slice(0, 10)}`, cell: (r) => <>{r.file.uploaded_by?.display_name} · {r.file.uploaded_at.slice(0, 10)}</> },
+    { id: 'captured', label: t('docs.c_captured'), w: 190, text: (r) => (r.file.unknown_capture_date ? t('docs.capture_unknown') : (r.file.capture_date ?? '').slice(0, 10)),
+      cell: (r) => {
+        const shown = r.file.unknown_capture_date ? t('docs.capture_unknown') : (r.file.capture_date ?? '').slice(0, 10) || '—';
+        // only the current version of a slot that is not under review or approved; the server applies the same gate and the edit right
+        if (!r.file.is_current || !['missing', 'uploaded', 'rejected'].includes(r.slot_status)) return <span className="mono">{shown}</span>;
+        return <InlineReasonCell testid={`doc-capture-${r.file.id}`} type="date" value={r.file.unknown_capture_date ? '' : (r.file.capture_date ?? '').slice(0, 10)} display={<span className="mono">{shown}</span>}
+          onSave={(v, reason) => setCapture.mutateAsync({ fileId: r.file.id, capture: v ? `${v}T12:00:00Z` : null, reason }).catch((e: unknown) => { throw new Error(registerErrorMessage(t, e)); })} />;
+      } },
     { id: 'related', label: t('related.title'), w: 110, action: true, text: () => '', cell: (r) => <EntityRelatedButton kind="document" id={r.slot_id} testid={`doc-related-${r.slot_id}`} /> },
     { id: 'approved', label: t('docs.c_approved'), w: 130, text: (r) => r.file.approved_date ?? '', cell: (r) => <span className="mono">{r.file.approved_date ?? ''}</span> },
   ];

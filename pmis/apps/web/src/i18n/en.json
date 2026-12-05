@@ -4924,6 +4924,8 @@
     "c_status": "Status",
     "c_uploaded": "Uploaded",
     "c_approved": "Approved",
+    "c_captured": "Captured",
+    "capture_unknown": "Unknown",
     "superseded": "superseded",
     "empty": "No documents match.",
     "kind": {
