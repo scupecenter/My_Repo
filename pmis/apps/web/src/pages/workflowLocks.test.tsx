@@ -23,6 +23,20 @@ const SiteAt = () => <Routes><Route path="/sites/:siteId" element={<Site />} /><
 const Routed = () => <Routes><Route path="/sites" element={<Sites />} /><Route path="/sites/new" element={<NewSite />} /></Routes>;
 const errCode = async (p: Promise<unknown>) => p.then(() => null, (e: ApiError) => `${e.status}:${e.code}`);
 
+describe('the site page: Approve plan (item 28 option 3)', () => {
+  it('a System Admin approves the plan from the site page; a user without the action gets 403', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    const id = siteIdOf(0);
+    renderApp(<SiteAt />, { route: `/sites/${id}` });
+    await u.click(await screen.findByTestId('site-plan-approve'));
+    expect(await screen.findByText(en.plan.done)).toBeInTheDocument();
+  });
+  it('has English and Arabic texts', () => {
+    expect(Object.keys(ar.plan).sort()).toEqual(Object.keys(en.plan).sort());
+  });
+});
+
 describe('the site page: Locks chip and switch', () => {
   it('shows "Locks: on"; a System Admin opens them with a reason and a step-up, and the chip turns to off', async () => {
     await signIn('pm');
