@@ -14,6 +14,7 @@ info:
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
+    - 0.15.5076 (2026-12-04): truncation flags on the capped warehouse lists. Additive, no migration. `GET /warehouse/rma` and `GET /warehouse/rma/suppliers` answer a `truncated` flag, true when the data has more than the 500 rows returned; the cap itself is unchanged. A full cap no longer reads as a complete list. `GET /warehouse/demand` flags `truncated` when more than 500 sites fall in the window; the aggregates then cover the first 500 (before, the extra sites were silently left out of the totals). No path, permission or role change.
     - 0.15.4636 (2026-12-03): DAY1-1 step 2, documentation only: the description of `POST /exports/master` names the system (`master_columns`) as the reference of the Master layout, not a workbook file. No path, schema or behaviour change.
     - 0.15.4635 (2026-12-03): DAY1-3, the On-Air sites pulse softly on the site map (web only; no path, schema or migration change). Additive.
     - 0.15.2785 (2026-12-03): N-094, a Slack or Microsoft Teams incoming-webhook destination (migration 5066, mirror `db/sql/5066_chat_webhook.sql`). Additive. The outbound destination kind `chat` (`OutboundDestinationInput.kind`, `OutboundDestination.kind`) and the notification kinds `approval_due` and `sla_escalation` in `event_kinds`. A chat destination listens to those two kinds only (422 `validation_failed` on `/events` otherwise; no other kind may list them). Its URL is stored encrypted (the URL is the secret) and the list shows the host with a masked path. The message is `{text: <notice title>}`; no link, id or body. Same switch, `disable_export` lock, queue, retries, log and audit as 0.15.475. SMS and calendar sync are not built. No table, permission key, role or grant change; the worker door `outbound_claim` also returns the kind.
@@ -20884,16 +20885,17 @@ paths:
       - {name: status, in: query, required: false, schema: {type: string, enum: [sent, replaced, credited, rejected, closed]}}
       responses:
         '200':
-          description: Up to 500 supplier returns.
+          description: Up to 500 supplier returns, `truncated` true when more exist (0.15.5076).
           content:
             application/json:
               schema:
                 type: object
-                required: [items]
+                required: [items, truncated]
                 properties:
                   items:
                     type: array
                     items: {$ref: '#/components/schemas/WarehouseRma'}
+                  truncated: {type: boolean}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
@@ -20933,7 +20935,7 @@ paths:
       tags: [warehouse]
       operationId: listWarehouseRmaSuppliers
       summary: Active supplier parties for the RMA picker (0.15.1517)
-      description: '0.15.1517 (WH-11). Needs the warehouse view right. Active external parties of type supplier, by name (at most 500).'
+      description: '0.15.1517 (WH-11). Needs the warehouse view right. Active external parties of type supplier, by name (at most 500; 0.15.5076 `truncated` true when more exist).'
       responses:
         '200':
           description: Suppliers.
@@ -20941,9 +20943,10 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [items]
+                required: [items, truncated]
                 properties:
                   items: { type: array, items: { type: object, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string } } } }
+                  truncated: { type: boolean }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
   /warehouse/rma/prefill:
@@ -27706,11 +27709,12 @@ components:
         pending: { type: boolean, description: A rule of the group is not confirmed or the need cannot be judged yet. }
     WarehouseDemand:
       type: object
-      required: [days, planned_sites, items]
+      required: [days, planned_sites, items, truncated]
       properties:
         days: { type: integer }
         planned_sites: { type: integer }
         items: { type: array, items: { $ref: '#/components/schemas/WarehouseDemandGroup' } }
+        truncated: { type: boolean, description: '0.15.5076: true when more than 500 sites fall in the window; the aggregates then cover the first 500.' }
     ListCounts:
       type: object
       additionalProperties: false
