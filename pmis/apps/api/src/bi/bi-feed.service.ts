@@ -6,6 +6,7 @@ import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { BI_DATASET_SOURCE, BI_SINCE_RE, type BiColumn, type BiDatasetInfo, type BiDatasetSource } from './bi-dataset-source';
+import { BI_METRIC_DICTIONARY, type BiMetricDef } from './bi-metric-dictionary';
 
 const rowsQuery = z.object({
   page: z.coerce.number().int().min(1).max(100000).default(1),
@@ -38,6 +39,16 @@ export class BiFeedService {
   /** The token id (null for a call that has none) goes into the audit row so a read can be traced to the token, and so to the report, that made it. */
   private async audit(auth: AuthContext, dataset: string, rows: number, page: number): Promise<void> {
     await this.db.tx.$executeRaw(Prisma.sql`SELECT bi_feed_audit_read(${dataset}::text, ${rows}::integer, ${page}::integer, ${auth.apiToken?.id ?? null}::uuid)`);
+  }
+
+  /** The metric dictionary joined with the live dataset list: every dataset, its metrics ([] until the dictionary grows one) and whether it has a <key>__deletes companion. Gated and audited like every read. */
+  async dictionary(auth: AuthContext): Promise<{ entries: (BiDatasetInfo & { metrics: BiMetricDef[]; deletes: boolean })[] }> {
+    await this.gate();
+    const list = await this.source.list(auth);
+    await this.audit(auth, 'dictionary', list.length, 1);
+    const byKey = new Map(BI_METRIC_DICTIONARY.map((e) => [e.dataset, e.metrics]));
+    const keys = new Set(list.map((d) => d.key));
+    return { entries: list.map((d) => ({ ...d, metrics: byKey.get(d.key) ?? [], deletes: keys.has(`${d.key}__deletes`) })) };
   }
 
   async datasets(auth: AuthContext): Promise<{ datasets: BiDatasetInfo[]; row_cap: number; daily_budget: number; daily_used: number }> {
