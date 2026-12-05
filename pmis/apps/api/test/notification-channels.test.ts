@@ -93,7 +93,7 @@ describe("defaults and validation", () => {
     const row = (await db.query(`SELECT secret_enc FROM outbound_channels WHERE channel = 'telegram'`)).rows[0];
     expect(row.secret_enc.startsWith("v1:")).toBe(true);
     expect(row.secret_enc).not.toContain(token);
-    const au = (await db.query(`SELECT before, after FROM audit_log WHERE action = 'outbound_channel_save' AND entity_id = 'telegram' ORDER BY created_at DESC LIMIT 1`)).rows[0];
+    const au = (await db.query(`SELECT before, after FROM audit_log WHERE action = 'outbound_channel_save' AND entity_id = 'telegram' ORDER BY at DESC LIMIT 1`)).rows[0];
     expect(JSON.stringify(au)).not.toContain(token);
     expect(JSON.stringify(au)).not.toContain("secret_enc");
     expect((await putChannel("telegram", { clear_key: true })).status).toBe(200);
