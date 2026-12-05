@@ -1956,6 +1956,7 @@ export const settingsHandlers = [
     return HttpResponse.json({ ...flState, ranges: FL_RANGES, environment: flEnv }, tag(flState.version));
   }),
   // ------------------------------------------------------------------ system values (contract 0.15.2785)
+  http.get(`${B}/settings/installation`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ app: { version: '0.1.0', build: 'a1b2c3d4' }, runtime: { node: 'v22.0.0', environment: 'production', started_at: '2026-12-01T08:00:00Z', uptime_seconds: 273720 }, database: { version: '16.4', timezone: 'Africa/Tripoli' }, migrations: { applied: 2794, last: '2794_installation_info', first_at: '2026-06-01T08:00:00Z', last_at: '2026-12-04T08:00:00Z' } }); }),
   http.get(`${B}/settings/system-values/:group`, ({ params }) => { const g = needAdmin(); if (g) return g; const j = svOut(String(params.group)); return j ? HttpResponse.json(j, tag(svState.version)) : problem(404, 'not_found', 'Unknown group'); }),
   http.put(`${B}/settings/system-values/:group`, async ({ request, params }) => {
     const g = needAdmin(); if (g) return g;
