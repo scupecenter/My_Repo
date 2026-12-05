@@ -95,4 +95,28 @@ describe('register link settings (table register_links)', () => {
     const unknown = await admin.call('put', '/settings/register-links', { ...cur, other: 1, reason: 'unknown key' });
     expect(unknown.status).toBe(422);
   });
+
+  it('required-link gate per state (1109): off by default, switched on per link and state, refuses entering the state without the link', async () => {
+    const admin = await loggedIn(app, await makeAdmin(db));
+    const cur = (await admin.call('get', '/settings/register-links')).body as { links: (L & { required_states?: string[] })[]; version: number };
+    expect(cur.links.every((l) => (l.required_states ?? []).length === 0)).toBe(true);
+    const put = await admin.call('put', '/settings/register-links', { links: cur.links.some((l) => l.from_register === 'lessons_learned' && l.field === field) ? cur.links.map((l) => (l.from_register === 'lessons_learned' && l.field === field ? { ...l, enabled: true, enforce: false } : l)) : [...cur.links, { from_register: 'lessons_learned', field, to_register: 'incidents' }], reason: 'declare for the gate test' });
+    expect(put.status).toBe(200);
+    const mk = await t.entry.api.call('post', recPath('lessons_learned'), { site_id: t.site.id, data: {} });
+    expect(mk.status).toBe(201);
+    const id = (mk.body as { id: string }).id;
+    try {
+      const bad = await admin.call('put', '/settings/register-links', { links: (put.body as { links: L[] }).links.map((l) => (l.field === field && l.from_register === 'lessons_learned' ? { ...l, required_states: ['Bad State'] } : l)), reason: 'bad state code' });
+      expect(bad.status).toBe(422);
+      await db.query(`UPDATE register_records SET state = 'in_review' WHERE id = $1`, [id]);
+      await db.query(`UPDATE register_records SET state = 'entry' WHERE id = $1`, [id]);
+      const on = await admin.call('put', '/settings/register-links', { links: (put.body as { links: L[] }).links.map((l) => (l.field === field && l.from_register === 'lessons_learned' ? { ...l, required_states: ['in_review'] } : l)), reason: 'switch the gate on' });
+      expect(on.status).toBe(200);
+      await expect(db.query(`UPDATE register_records SET state = 'in_review' WHERE id = $1`, [id])).rejects.toThrow(/link_required/);
+      await db.query(`UPDATE register_records SET data = data || jsonb_build_object($2::text, 'x'), state = 'in_review' WHERE id = $1`, [id, field]);
+    } finally {
+      const now = (await admin.call('get', '/settings/register-links')).body as { links: L[] };
+      await admin.call('put', '/settings/register-links', { links: now.links.map((l) => (l.from_register === 'lessons_learned' && l.field === field ? { ...l, enabled: false, required_states: [] } : l)), reason: 'switch the gate test off' });
+    }
+  });
 });

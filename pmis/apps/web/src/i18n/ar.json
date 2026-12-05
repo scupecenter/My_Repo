@@ -5945,7 +5945,12 @@
     "add": "إضافة رابط",
     "add_title": "إضافة رابط بين سجلين",
     "choose": "اختر",
-    "toggle_title": "تغيير رابط"
+    "toggle_title": "تغيير رابط",
+    "required_in": "مطلوب قبل: {{state}}",
+    "gate_title": "جعل هذا الربط مطلوبًا",
+    "state_in_review": "قيد المراجعة",
+    "state_in_approval": "قيد الاعتماد",
+    "state_approved": "معتمد"
   },
   "regstate": {
     "empty": "لا توجد حالات للسجلات",

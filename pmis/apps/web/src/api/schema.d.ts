@@ -18415,6 +18415,8 @@ export interface components {
             enforce?: boolean;
             /** @description Declared and active (register_links.is_active). */
             enabled?: boolean;
+            /** @description 0.15.1109 (migration 1109). The states a record may only enter with this link filled; empty = no gate (the default). Omitted in a save = unchanged. */
+            required_states?: string[];
         };
         RegisterLinkCatalogue: {
             links: components["schemas"]["RegisterLinkEntry"][];
