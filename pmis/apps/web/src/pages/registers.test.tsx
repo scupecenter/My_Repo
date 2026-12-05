@@ -233,13 +233,20 @@ describe('Template entry', () => {
     expect(screen.getByTestId('batch-diff-old-4-order_status')).toHaveTextContent('Open');
     expect(screen.getByTestId('batch-diff-new-4-order_status')).toHaveTextContent('Issued');
     expect(screen.getByTestId('batch-diff-2-pr_no')).toHaveTextContent('PR-2026-11');
+    // DI-11: the uploader corrects the refused cell in the preview, before sending; the row is checked again
+    await u.click(screen.getByTestId('batch-fix-7'));
+    await u.type(await screen.findByTestId('fix-cell-site_code'), 'S-001');
+    await u.type(screen.getAllByRole('textbox').at(-1)!, 'typed again');
+    await u.click(screen.getByRole('button', { name: /confirm|save|apply/i }));
+    await waitFor(() => expect(screen.getByTestId('batch-count-invalid')).toHaveTextContent('1 invalid'));
+    expect(screen.getByTestId('batch-count-valid')).toHaveTextContent('5 valid');
     // nothing is a record yet: the rows wait for the uploader
     expect(screen.queryByTestId('batch-row-approve-2')).not.toBeInTheDocument();
     await u.click(screen.getByTestId('batch-submit'));
     await waitFor(() => expect(screen.getByTestId('batch-status')).toHaveTextContent('In approval'));
     expect(screen.getByTestId('batch-steps').querySelector('[aria-current="step"]')).toHaveTextContent(/In the flow/);
     // DI-12: the valid rows can be approved at once while the rows with errors stay out
-    expect(await screen.findByTestId('batch-partial')).toHaveTextContent('2 have errors');
+    expect(await screen.findByTestId('batch-partial')).toHaveTextContent('1 have errors');
     expect(screen.getByTestId('batch-accept-valid')).toBeEnabled();
     // L2 returns one row with a note, approves another, then approves what is left
     await u.click(await screen.findByTestId('batch-row-reject-2'));

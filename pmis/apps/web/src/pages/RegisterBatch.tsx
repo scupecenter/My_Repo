@@ -1,4 +1,5 @@
 import { OlderTemplateNote } from '@/components/OlderTemplateNote';
+import { FixRowDialog } from '@/components/FixRowDialog';
 import { ArrowRight, Check, Send, ShieldCheck, Trash2, Undo2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -112,6 +113,7 @@ export function RegisterBatch() {
   const [reportBusy, setReportBusy] = useState(false);
   const [returning, setReturning] = useState<'all' | 'selected' | string | null>(null);
   const [adminOpen, setAdminOpen] = useState(false);
+  const [fixing, setFixing] = useState<ImportRow | null>(null);
   const admin = isAdmin(useMe(true).data);
   const [outcome, setOutcome] = useState<(ImportBatchOutcome & { held: NonNullable<ImportBatchOutcome['held']>; failed: NonNullable<ImportBatchOutcome['failed']> }) | null>(null);
   const def = useRegisterDefs().data?.find((d) => d.register_key === key);
@@ -280,7 +282,7 @@ export function RegisterBatch() {
                       <td className="p-2"><span className={`chip ${ACTION_TONE[r.action]}`}>{t(`batch.action_${r.action}`)}</span></td>
                       <td className="p-2">{r.action === 'error' ? <span className="text-mute">—</span> : <RowDiff row={r} def={def} site={siteBatch} fmt={fmt} />}</td>
                       <td className="p-2 text-lateInk">
-                        {r.action === 'error' ? <RowErrors row={r} site={siteBatch} /> : r.note ? <span className="text-mute" data-testid={`batch-note-${rowId(r)}`}>{r.note}</span> : !r.warnings?.length ? '—' : null}
+                        {r.action === 'error' ? <><RowErrors row={r} site={siteBatch} />{b?.status === 'validated' && !stream && !siteBatch && !!r.errors?.some((e) => e.field) && <button className="btn mt-1 px-2 py-0.5 text-xs" data-testid={`batch-fix-${rowId(r)}`} onClick={() => setFixing(r)}>{t('batchReview.fix')}</button>}</> : r.note ? <span className="text-mute" data-testid={`batch-note-${rowId(r)}`}>{r.note}</span> : !r.warnings?.length ? '—' : null}
                         <RowWarnings row={r} />
                       </td>
                       <td className="p-2">{r.action === 'error' ? '—' : r.action === 'unchanged' ? <span className="text-mute">{t('batch.skipped')}</span>
@@ -312,6 +314,7 @@ export function RegisterBatch() {
           </div>
           <AdminApproveDialog open={adminOpen} count={openN} busy={decide.isPending} onClose={() => setAdminOpen(false)}
             onSend={(note) => { setAdminOpen(false); act(b, { action: 'admin_approve', scope: 'all', note }, t('batch.admin_done')); }} />
+          {fixing && <FixRowDialog batchId={batchId} row={fixing} onClose={() => setFixing(null)} />}
           <RejectDialog open={returning !== null} title={returning === 'all' ? t('batch.reject_all_title') : returning === 'selected' ? t('batchReview.return_selected_title', { count: picks.length }) : t('batch.return_row_title')} onClose={() => setReturning(null)}
             onSend={(note) => {
               const target = returning; setReturning(null);

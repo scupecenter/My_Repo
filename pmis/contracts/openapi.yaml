@@ -49,6 +49,7 @@ info:
     - 0.15.1065 (2026-11-29): GR-7, finance controls over the existing registers (migration 1065, mirror `db/sql/1065_finance_controls.sql`). Additive: `GET /finance-hub/controls` (3-way match per order beyond a tolerance, duplicate invoices by supplier and invoice number, custody per person) and in the finance_hub section of ui.features the widget `controls` and `match_tolerance_pct`. Derived and read only; no table, no permission change; approval limits by amount are not included. Payment block: `finance_hub.block_payment` (default false, Settings > Screens > Finance hub). When on, `POST`/`PATCH /registers/invoices/...` that leave `invoice_state` = Paid are refused (422, code `payment_blocked` on `/data/invoice_state`) while the 3-way match flags the order the invoice bills; the check runs in the API after the save and the request rolls back. No trigger, no stored flag, no permission change; bulk import is not covered.
     - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
     - 0.15.1477 (2026-12-01): consistency alert for register links (migration 1477, mirror `db/sql/1477_link_conflict_alert.sql`). Additive, notifications only. New alert rule kind `link_conflict` {register_key?, field_code?, min_rows 1..100000}: once a week, for every declared register link with at least `min_rows` approved current rows whose linked record in the target register is still open (neither approved nor voided), a notification to the audience of the rule; `AlertRuleInput.kind` and `AlertRule.kind` gain `link_conflict`, `GET /settings/alert-rules` lists the kind and a template. No record is changed. No grant, role or permission change.
+    - 0.15.1060 (2026-11-29): data intake DI-11, correct a refused row in the preview (migration 1060, mirror `db/sql/1060_fix_batch_row.sql`). Additive, no table, no permission key. `PATCH /import-batches/{batch_id}/rows/{row_id}` (`ImportRowFixInput`, `ImportRowFixResult`): the uploader, while the register upload is not sent, gives the corrected cells of one refused row; the database checks the row again with the same function as the file and replaces it. Nothing is sent, decided or created; audited as `import_batch.row_fix` (cell codes, reason).
 
     - 0.15.1541 (2026-12-01): suppliers per warehouse item (WH-10; migration 1541, mirror `db/sql/1541_wh_item_suppliers.sql`). Additive. `GET /warehouse/items/{item_id}/suppliers` (preferred first) and `PUT /warehouse/items/{item_id}/suppliers/{party_id}` (`state` listed, preferred or removed; System Admin or a delegate of warehouse.items.edit for all regions, a reason, audited; at most one preferred per item). New schema `WarehouseItemSupplier`. New admin function `admin_save_item_supplier` (same door and role as the reorder limit).
 
@@ -19335,6 +19336,36 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /import-batches/{batch_id}/rows/{row_id}:
+    parameters:
+    - {$ref: '#/components/parameters/BatchId'}
+    - {name: row_id, in: path, required: true, schema: {type: string, format: uuid}}
+    patch:
+      tags: [templates]
+      operationId: fixImportBatchRow
+      summary: 'Correct the cells of one refused row of an upload that was not sent (DI-11)'
+      description: |
+        Only the person who uploaded the file, only while the batch is `validated` (not sent), only a register upload and only a row whose action is `error`. The corrected cells
+        replace the values of the row and the row is checked again by the same function as the file (the same lists, links, keys, duplicate rule and regions the uploader holds now);
+        the answer is the row as it is now, with its remaining errors. Nothing is sent, decided or created. Audited as `import_batch.row_fix` with the cell codes (never the values)
+        and the reason. A cell the file had and that was refused is not kept, so every cell that still shows an error is typed again.
+      x-db-path: imp_fix_batch_row
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ImportRowFixInput'}
+      responses:
+        '200':
+          description: The row after the check.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ImportRowFixResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /import-batches/{batch_id}/error-report:
     parameters:
     - {$ref: '#/components/parameters/BatchId'}
@@ -31317,6 +31348,29 @@ components:
         is_active: { type: boolean, default: true }
         note: { type: [string, 'null'], maxLength: 500 }
         reason: { type: string, maxLength: 500 }
+    ImportRowFixInput:
+      type: object
+      required: [patch, reason]
+      additionalProperties: false
+      properties:
+        patch:
+          type: object
+          additionalProperties: false
+          properties:
+            data: { type: object, additionalProperties: { type: [string, number, boolean, 'null'] }, description: 'Field code to the corrected value.' }
+            custom: { type: object, additionalProperties: { type: [string, number, boolean, 'null'] } }
+            site_code: { type: string, maxLength: 60 }
+            record_type: { type: string, maxLength: 60 }
+        reason: { type: string, maxLength: 500 }
+    ImportRowFixResult:
+      type: object
+      required: [id, row_no, action, errors]
+      properties:
+        id: { type: string, format: uuid }
+        row_no: { type: integer }
+        action: { type: string, enum: [create, update, unchanged, error] }
+        errors: { type: array, items: { type: object, additionalProperties: true } }
+        diff: { type: object, additionalProperties: true }
     ImportHeaderAlias:
       type: object
       required: [register, template_header, alias, label, is_active]

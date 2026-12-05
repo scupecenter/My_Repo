@@ -274,6 +274,17 @@ export function useSubmitBatch() {
     onSettled: (_d, _e, b) => settleBatch(qc, b.id),
   });
 }
+/** Contract 0.15.1060 (migration 1060, DI-11): the uploader corrects the cells of one refused row of an upload that was not sent; the row is checked again by the server. */
+export type ImportRowFixInput = components['schemas']['ImportRowFixInput'];
+export type ImportRowFixResult = components['schemas']['ImportRowFixResult'];
+export function useFixBatchRow(batchId: string) {
+  const qc = useQueryClient();
+  return useMutation<ImportRowFixResult, ApiError, { rowId: string; body: ImportRowFixInput }>({
+    mutationFn: ({ rowId, body }) => api.patch(`/import-batches/${batchId}/rows/${rowId}`, { body }),
+    onSettled: () => { settleBatch(qc, batchId); void qc.invalidateQueries({ queryKey: ['import-batch', batchId] }); },
+  });
+}
+
 /** Approve, return (with a note) or discard: row by row, or all at once. The server decides every row again; the answer lists held and failed rows. */
 export function useDecideBatch() {
   const qc = useQueryClient();

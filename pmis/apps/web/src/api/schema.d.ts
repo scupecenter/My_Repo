@@ -12565,6 +12565,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/import-batches/{batch_id}/rows/{row_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Import batch. */
+                batch_id: components["parameters"]["BatchId"];
+                row_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Correct the cells of one refused row of an upload that was not sent (DI-11)
+         * @description Only the person who uploaded the file, only while the batch is `validated` (not sent), only a register upload and only a row whose action is `error`. The corrected cells
+         *     replace the values of the row and the row is checked again by the same function as the file (the same lists, links, keys, duplicate rule and regions the uploader holds now);
+         *     the answer is the row as it is now, with its remaining errors. Nothing is sent, decided or created. Audited as `import_batch.row_fix` with the cell codes (never the values)
+         *     and the reason. A cell the file had and that was refused is not kept, so every cell that still shows an error is typed again.
+         */
+        patch: operations["fixImportBatchRow"];
+        trace?: never;
+    };
     "/import-batches/{batch_id}/error-report": {
         parameters: {
             query?: never;
@@ -22317,6 +22344,33 @@ export interface components {
             is_active: boolean;
             note?: string | null;
             reason: string;
+        };
+        ImportRowFixInput: {
+            patch: {
+                /** @description Field code to the corrected value. */
+                data?: {
+                    [key: string]: string | number | boolean | null;
+                };
+                custom?: {
+                    [key: string]: string | number | boolean | null;
+                };
+                site_code?: string;
+                record_type?: string;
+            };
+            reason: string;
+        };
+        ImportRowFixResult: {
+            /** Format: uuid */
+            id: string;
+            row_no: number;
+            /** @enum {string} */
+            action: "create" | "update" | "unchanged" | "error";
+            errors: {
+                [key: string]: unknown;
+            }[];
+            diff?: {
+                [key: string]: unknown;
+            };
         };
         ImportHeaderAlias: {
             register: string;
@@ -54044,6 +54098,39 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    fixImportBatchRow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Import batch. */
+                batch_id: components["parameters"]["BatchId"];
+                row_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportRowFixInput"];
+            };
+        };
+        responses: {
+            /** @description The row after the check. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportRowFixResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     downloadImportBatchErrorReport: {
