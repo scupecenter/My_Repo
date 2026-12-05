@@ -137,6 +137,7 @@ export type CapacityPlan = S['CapacityPlan'];
 export type CapacityCell = S['CapacityCell'];
 export type LoginPage = S['LoginPage'];
 export type LoginPagePublic = S['LoginPagePublic'];
+export type ViewAs = S['ViewAs'];
 export type LoginPageInput = Omit<S['LoginPageInput'], never>;
 export type LoginBgSlot = S['LoginBgSlot'];
 export type SupportLink = S['SupportLink'];

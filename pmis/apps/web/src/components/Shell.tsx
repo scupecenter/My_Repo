@@ -5,7 +5,7 @@ import { AutoHints } from './AutoHints';
 import { PageTitle } from './PageTitle';
 import { useQueryClient } from '@tanstack/react-query';
 import { WhatsNewDot } from '@/pages/WhatsNew';
-import { BookOpen, Download, GraduationCap, Palette, Sparkles, Plus, Menu, Moon, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Search, Sun, LogOut, Lock, UserRound, X } from 'lucide-react';
+import { BookOpen, Download, Eye, GraduationCap, Palette, Sparkles, Plus, Menu, Moon, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Search, Sun, LogOut, Lock, UserRound, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -14,7 +14,7 @@ import { useLogout, useMe, useNotifications, useSession } from '@/api/hooks';
 import { useMenuCounts, useUnreadTotal } from '@/api/msg';
 import { useUiFeatures } from '@/api/uiFeatures';
 import { setRecentRecordsMax } from '@/lib/recordMemory';
-import { useTrainingMode, useUiIdentity } from '@/api/settings';
+import { useEndViewAs, useTrainingMode, useUiIdentity } from '@/api/settings';
 import { useOpenAlertCount } from '@/api/logs';
 import { useTimeTrackingSettings } from '@/api/timeTracking';
 import { useFieldPwaSettings } from '@/api/fieldPwa';
@@ -277,7 +277,7 @@ function ShellFrame() {
         </div>
       )}
       <div className="min-w-0 flex-1">
-        <TrainingBanner />
+        <ViewAsBanner /><TrainingBanner />
         {!focus && <header className="sticky top-0 z-30 flex flex-wrap items-center gap-2 border-b border-line bg-card px-4 py-2">
           <button className="btn min-h-11 min-w-11 md:hidden" data-testid="topbar-menu" aria-label={t('nav.open_menu')} aria-expanded={drawer} onClick={() => setDrawer(true)}><Menu size={16} aria-hidden /></button>
           <button className="btn hidden md:inline-flex" data-testid="topbar-collapse" aria-label={t(compact ? 'nav.full_menu' : 'nav.icons_only')} title={t(compact ? 'nav.full_menu' : 'nav.icons_only')} aria-pressed={compact} onClick={toggleCompact}>{compact ? <PanelLeftOpen size={16} aria-hidden className="rtl:-scale-x-100" /> : <PanelLeftClose size={16} aria-hidden className="rtl:-scale-x-100" />}</button>
@@ -370,6 +370,22 @@ function QuickCreate({ me, allowed }: { me: ReturnType<typeof useMe>['data']; al
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
+  );
+}
+
+/** N-092 (0905): while this session views the workspace as another user (read-only), a line at the top of every screen says who, with the door out. System Admin only; start and end are audited. */
+function ViewAsBanner() {
+  const { t, i18n } = useTranslation();
+  const session = useSession();
+  const end = useEndViewAs();
+  const viewAs = session.data?.authenticated ? session.data.view_as : null;
+  if (!viewAs?.user) return null;
+  return (
+    <div role="status" data-testid="viewas-banner" className="flex items-center justify-center gap-2 bg-warnSoft px-4 py-1 text-center text-sm font-semibold text-warnText">
+      <Eye size={15} aria-hidden />{t('viewas.banner', { name: viewAs.user.display_name })}
+      <button className="btn px-2 py-0.5 text-xs" data-testid="viewas-banner-end" disabled={end.isPending} onClick={() => end.mutate()}>{t('viewas.end')}</button>
+      <span className="sr-only">{i18n.language === 'ar' ? 'قراءة فقط' : 'read-only'}</span>
+    </div>
   );
 }
 

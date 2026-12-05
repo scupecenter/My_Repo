@@ -1738,7 +1738,7 @@
     "section_screens_data-hub": "Data hub",
     "section_screens_finance-hub": "Finance hub",
     "section_screens_goals": "Goals",
-    "section_security_newdevice": "New-device code",
+    "section_security_newdevice": "New-device code", "section_security_viewas": "View as",
     "section_security_tokens": "API tokens",
     "section_security_passkeys": "Passkeys",
     "section_security_pages": "Pages access",
@@ -11373,7 +11373,7 @@
     "bad_session": "The longest session cannot be shorter than the idle sign-out.",
     "in_force": "Changed"
   },
-  "presence": {
+  "viewas": {"title": "View as", "note": "See the workspace exactly as another user sees it: every list, page and figure follows that user\u2019s rights. The view is read-only: nothing can be changed, saved or sent until the view-as ends. Only a System Admin starts it, with a reason and their password; start and end are written to the audit log.", "search_label": "The user to view as", "search_placeholder": "Type a name or an employee ID", "picked": "Viewing as: {{name}}", "start": "Start the view-as", "end": "End the view-as", "current": "Viewing the workspace as {{name}} since {{when}}. Read-only.", "started": "Viewing as {{name}} now", "ended": "The view-as ended", "confirm_start": "You will see the workspace exactly as {{name}} sees it, read-only. Your password is asked again and the start is written to the audit log.", "confirm_end": "This ends the view-as; the workspace is yours again. The end is written to the audit log.", "banner": "Viewing as {{name}} (read-only)"}, "presence": {
     "editing_record_one": "{{names}} is editing this record",
     "editing_record_other": "{{names}} are editing this record",
     "editing_task_one": "{{names}} is editing this task",

@@ -571,6 +571,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/training-mode'],
   ['put', '/settings/training-mode'],
   ['get', '/settings/login-page/public'],
+  ['post', '/settings/view-as/start'],
+  ['post', '/settings/view-as/end'],
   ['get', '/settings/login-page/background/:slot'],
   ['put', '/settings/login-page/background/:slot'],
   ['patch', '/settings/login-page/background/:slot'],
