@@ -10611,6 +10611,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/paste-limit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The most cells one table paste or fill may write (0.15.1721)
+         * @description 0.15.1721 (R3-4). The setting `ui.paste_max_cells`: the most cells one paste or fill in a table writes at once. Default 500, range 50 to 5000. `version` is 0 until the first save and moves on every save (the ETag). Any signed-in person may read it.
+         */
+        get: operations["getPasteLimit"];
+        /**
+         * Save the most cells one table paste or fill may write (reason, If-Match, audited)
+         * @description 0.15.1721 (R3-4). System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field error (422 `validation_failed`): `invalid`
+         *     (`max_cells` is a whole number from 50 to 5000). One audit row (`paste_limit_update`) with before and after values and the reason. No new table.
+         */
+        put: operations["setPasteLimit"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/warranty-default-months": {
         parameters: {
             query?: never;
@@ -26944,6 +26969,17 @@ export interface components {
             default_green: number;
             /** @description The suggested amber (not stored). */
             default_amber: number;
+        };
+        /** @description 0.15.1721. The setting ui.paste_max_cells (default 500). */
+        PasteLimit: components["schemas"]["PasteLimitInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        PasteLimitInput: {
+            /** @description The most cells one paste or fill in a table writes at once. */
+            max_cells: number;
         };
         WarrantyDefaultMonthsInput: {
             rows: {
@@ -49967,6 +50003,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ForecastWindow"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getPasteLimit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The limit. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasteLimit"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setPasteLimit: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["PasteLimitInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasteLimit"];
                 };
             };
             401: components["responses"]["Unauthorized"];
