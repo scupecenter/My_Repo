@@ -227,7 +227,7 @@ describe('Site Master wide table', () => {
       await userEvent.click(await screen.findByTestId('wide-edit-S360-001-24'));
       await userEvent.clear(screen.getByTestId('wide-input-S360-001-24'));
       await userEvent.type(screen.getByTestId('wide-input-S360-001-24'), '999{Enter}');
-      expect((await screen.findByTestId('wide-error-S360-001-24')).textContent).toMatch(/out of range/);
+      expect((await screen.findByTestId('wide-error-S360-001-24')).textContent).toMatch(/outside its allowed range/);
       expect(screen.getByTestId('wide-input-S360-001-24')).toBeTruthy();
     });
   });
