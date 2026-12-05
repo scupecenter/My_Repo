@@ -258,3 +258,13 @@ describe('SiteMap', () => {
     expect(await screen.findByTestId('map-legend-on_air')).toBeInTheDocument();
   }, T);
 });
+
+describe('navigateHref (N-094)', () => {
+  it('is a geo link for valid coordinates and null otherwise', async () => {
+    const { navigateHref } = await import('@/lib/siteMap');
+    expect(navigateHref(32.8872, 13.1913)).toBe('geo:32.887200,13.191300');
+    expect(navigateHref(null, 13)).toBeNull();
+    expect(navigateHref(91, 13)).toBeNull();
+    expect(navigateHref(10, 181)).toBeNull();
+  });
+});

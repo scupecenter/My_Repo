@@ -167,7 +167,7 @@ export function marks(items: SiteMapItem[], ctx: Pick<MapContext, 'by' | 'stream
 const esc = (x: string): string => x.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 /**
- * The ECharts option of the map: the bundled outline of Libya (geo, pan and zoom), city labels, one tower per site and its light. In progress = an
+ * The ECharts option of the map: the bundled outline of the country (geo, pan and zoom), city labels, one tower per site and its light. In progress = an
  * effect-scatter ripple (or, with reduced motion, a steady halo); On-Air = a steady green dot with a slow soft ring; On Hold, not started and cancelled = a steady dot. A late site (late tasks or
  * behind its baseline) has a red ring and a slightly larger light. No tile layer: nothing is fetched.
  */
@@ -214,4 +214,11 @@ export function buildMapOption(ms: MapMark[], ctx: MapContext): Record<string, u
     },
     series,
   };
+}
+
+/** N-094: the "navigate" link of a site: a `geo:` link that opens the phone's own map app at the site. Nothing is sent to a web service; null when the coordinates are missing or out of range. */
+export function navigateHref(lat: number | null | undefined, lon: number | null | undefined): string | null {
+  if (typeof lat !== 'number' || typeof lon !== 'number' || !Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
+  return `geo:${lat.toFixed(6)},${lon.toFixed(6)}`;
 }
