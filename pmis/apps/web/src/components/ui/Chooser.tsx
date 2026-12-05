@@ -37,6 +37,10 @@ export interface ChooserProps {
   autoFocus?: boolean;
   /** The field cannot be changed (a missing right, a locked form): the input is disabled and the list does not open. */
   disabled?: boolean;
+  /** The id of the input, so a `<label htmlFor>` finds it. */
+  inputId?: string;
+  /** Marks the field invalid for assistive technology (aria-invalid). */
+  invalid?: boolean;
   /** Draw the list in place instead of in a popover (a picker that is the main content of a dialog). */
   inline?: boolean;
   /** Content under the list, for example an "add all" button. */
@@ -127,7 +131,7 @@ export function Chooser(p: ChooserProps) {
       <input
         ref={input} role="combobox" aria-expanded={p.inline ? listShown : open} aria-controls={listId} aria-autocomplete="list" aria-label={p.label} title={p.tip ?? p.label}
         aria-activedescendant={listShown && rows[active] ? optId(active) : undefined} data-testid={testid} autoComplete="off" spellCheck={false}
-        disabled={p.disabled} className="input w-full pe-8" placeholder={current ? current.label : p.placeholder}
+        id={p.inputId} disabled={p.disabled} aria-invalid={p.invalid || undefined} className="input w-full pe-8" placeholder={current ? current.label : p.placeholder}
         value={open || multiple || p.inline ? q : (current?.label ?? '')}
         onChange={(e) => { setQ(e.target.value); p.onQuery?.(e.target.value); if (!open) setOpen(true); }} onKeyDown={onKey}
         onClick={() => setOpen(true)} onFocus={(e) => { if (!multiple && !p.inline) e.currentTarget.select(); }}

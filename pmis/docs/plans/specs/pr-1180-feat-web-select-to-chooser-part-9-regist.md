@@ -1,0 +1,374 @@
+# feat(web): select-to-chooser part 9, register link pickers
+
+Spec note for PR #1180, extracted from the diff against its base branch (`feat/select-chooser-part8`). It states what the PR contains and adds no scope.
+
+## Covering spec
+No separate spec document covers this slice; this note is its spec.
+
+## Summary
+- Title: feat(web): select-to-chooser part 9, register link pickers
+- Base branch: `feat/select-chooser-part8`
+- Size: 1480 files changed, 82472 insertions(+), 34462 deletions(-)
+- Class: Behavior-changing: touches apps/api, apps/web, contracts, db
+- Migration: 1000_site_linked_target_state.sql, 1007_notification_digest_frequency.sql, 1008_notification_escalation.sql, 1020_finance_aging_bands.sql, 1065_finance_controls.sql, 1070_link_trigger_mail_kind.sql, 1071_dash_number_format.sql, 1072_dash_empty_state.sql, 1073_dash_default_filter.sql, 1074_dash_compare_all.sql, 1075_dash_keyboard.sql, 1076_dash_print.sql, 1077_request_gate.sql, 1080_gecol_procurement_link.sql, 1081_site_chain_links.sql, 1082_contractor_links.sql, 1083_alert_link_empty.sql, 1085_audit_entity_modules.sql, 1086_alert_dlp_result_kinds.sql, 1087_owner_company_links.sql, 1088_table_link_picker.sql, 1089_table_link_sources_more.sql, 1092_party_type_map.sql, 1093_scope_flags.sql, 1097_notify_pipeline.sql, 1098_import_batch_undo.sql, 1119_dashboard_share_links_rls.sql, 1130_contract_boq_register.sql, 1136_warranty_dlp_register.sql, 1155_dependent_register_links.sql, 1167_level_engine_overview.sql, 1180_company_score_custom.sql, 1181_company_score_history.sql, 1190_curve_source.sql, 1219_dash_tab_activities.sql, 1234_dash_hub_cards.sql, 1238_finance_custody_balances.sql, 1239_dash_strip_team_certs.sql, 1290_dash_card_widths.sql, 1350_warehouse_serials_item_idx.sql, 1360_dash_overview_perf.sql, 1365_dash_default_widths.sql, 1366_warranty_default_months.sql, 1367_warehouse_item_expiry.sql, 1368_alert_auto_snag.sql, 1369_fold_register_triggers.sql, 1379_dashboard_flow.sql, 1405_idempotency_store.sql, 1406_idempotency_definer.sql, 1444_calendar_feed_kinds.sql, 1446_label_task_document.sql, 1450_expiry_radar_sources.sql, 1462_dash_pinned_cards_card.sql, 1477_link_conflict_alert.sql, 1478_rule_dry_run.sql, 1494_site_compare.sql, 1501_status_update_teams_list.sql, 1503_free_text_to_lists.sql, 1512_new_device_mail_alert.sql, 1517_wh_rma_supplier_party.sql, 1531_derived_dates.sql, 1621_header_aliases.sql, 1625_link_suggest.sql, 1626_save_warnings.sql, 1629_intake_staging.sql, 2771_file_limits.sql, 2772_job_hours.sql, 613_automation_centre.sql, 620_plan_freezes.sql, 628_link_triggers.sql, 666_capacity_plan.sql, 671_sla_breach_alert.sql, 672_budget_cost.sql, 711_cw_warehouse_forms.sql, 760_expiry_radar_screen.sql, 771_register_link_fills.sql, 775_prefill_from_last.sql, 816_finance_hub_outstanding.sql, 824_field_trip_request.sql, 825_site_requests_register.sql, 826_create_plan.sql, 832_range_edit_display.sql, 833_comment_threads.sql, 840_regions_in_lists.sql, 848_permit_type_label.sql, 849_settings_hardcoded.sql, 851_gate_log_demand.sql, 859_site_relations_map.sql, 861_weekly_pack.sql, 872_guest_access.sql, 873_access_requests.sql, 874_plan_accuracy_contractor.sql, 878_company_score.sql, 879_dscf_from_dic.sql, 882_quality_snag_site.sql, 883_meeting_action_links.sql, 885_dash_stock_card.sql, 886_dash_custom_widgets.sql, 887_task_checklist.sql, 888_remaining_register_links.sql, 889_order_invoiced_total.sql, 890_api_tokens.sql, 893_security_settings_role_access.sql, 899_access_transparency.sql, 913_heavy_rate_limits.sql, 930_entity_aliases.sql, 931_data_match.sql, 946_field_first_options.sql, 948_region_generic_names.sql, 953_register_formula_expr.sql, 954_register_auto_number.sql, 955_register_currency_code.sql, 956_register_scan_column.sql, 957_dash_kpi_disciplines.sql, 958_dash_pipeline_merge.sql, app_grants.sql
+- Contract (`contracts/openapi.yaml`): changed
+- Strings: en and ar changed
+
+## API routes added or changed
+- GET /calendar/reminder-days (`apps/api/src/calendar/calendar.controller.ts`)
+- PUT /calendar/reminder-days (`apps/api/src/calendar/calendar.controller.ts`)
+- GET /capacity/plan (`apps/api/src/capacity/capacity.controller.ts`)
+- GET /settings/capacity-plan (`apps/api/src/capacity/capacity.controller.ts`)
+- PUT /settings/capacity-plan (`apps/api/src/capacity/capacity.controller.ts`)
+- GET /reports/company-score (`apps/api/src/contractors/company-score.controller.ts`)
+- GET /companies/:party_id/score (`apps/api/src/contractors/company-score.controller.ts`)
+- POST /reports/company-score/freeze (`apps/api/src/contractors/company-score.controller.ts`)
+- GET /reports/company-score/history (`apps/api/src/contractors/company-score.controller.ts`)
+- GET /companies/:party_id/score/history (`apps/api/src/contractors/company-score.controller.ts`)
+- GET /settings/company-score (`apps/api/src/contractors/company-score.controller.ts`)
+- PUT /settings/company-score (`apps/api/src/contractors/company-score.controller.ts`)
+- GET /settings/company-score/custom-factors (`apps/api/src/contractors/company-score.controller.ts`)
+- PUT /settings/company-score/custom-factors (`apps/api/src/contractors/company-score.controller.ts`)
+- POST /companies/:party_id/score/adjustment (`apps/api/src/contractors/company-score.controller.ts`)
+- GET /settings/party-type-map (`apps/api/src/contractors/contractors.controller.ts`)
+- PUT /settings/party-type-map (`apps/api/src/contractors/contractors.controller.ts`)
+- GET /needs-action (`apps/api/src/daily-plan/daily-plan.controller.ts`)
+- GET / (`apps/api/src/dashboard/curve-source.controller.ts`)
+- PUT / (`apps/api/src/dashboard/curve-source.controller.ts`)
+- GET /dashboard/custom-widgets/:code (`apps/api/src/dashboard/custom-widgets.controller.ts`)
+- GET /settings/dashboard/custom-widgets (`apps/api/src/dashboard/custom-widgets.controller.ts`)
+- PUT /settings/dashboard/custom-widgets (`apps/api/src/dashboard/custom-widgets.controller.ts`)
+- GET / (`apps/api/src/dashboard/dashboard-flow.controller.ts`)
+- PUT / (`apps/api/src/dashboard/dashboard-flow.controller.ts`)
+- GET / (`apps/api/src/dashboard/dashboard-tab-activities.controller.ts`)
+- PUT / (`apps/api/src/dashboard/dashboard-tab-activities.controller.ts`)
+- GET /dashboard/alerts-strip (`apps/api/src/dashboard/dashboard.controller.ts`)
+- GET /on-air-board (`apps/api/src/dashboard/on-air-board.controller.ts`)
+- GET / (`apps/api/src/dashboard/progress-curve.controller.ts`)
+- GET /warehouse-stock (`apps/api/src/dashboard/warehouse-stock-card.controller.ts`)
+- GET /settings/warranty-default-months (`apps/api/src/dashboard/warranty-default-months.controller.ts`)
+- PUT /settings/warranty-default-months (`apps/api/src/dashboard/warranty-default-months.controller.ts`)
+- GET /warranty-dlp/default-months (`apps/api/src/dashboard/warranty-default-months.controller.ts`)
+- GET /settings/file-limits (`apps/api/src/file-limits/file-limits.controller.ts`)
+- PUT /settings/file-limits (`apps/api/src/file-limits/file-limits.controller.ts`)
+- GET /finance-hub/budget (`apps/api/src/finance-hub/finance-budget.controller.ts`)
+- GET /settings/finance-budgets (`apps/api/src/finance-hub/finance-budget.controller.ts`)
+- PUT /settings/finance-budgets (`apps/api/src/finance-hub/finance-budget.controller.ts`)
+- GET /controls (`apps/api/src/finance-hub/finance-hub.controller.ts`)
+- and 91 more
+
+## Contract paths added
+- /admin/notification-escalation
+- /users/{user_id}/effective-access
+- /permissions/unopenable-modules
+- /access-requests/texts
+- /access-requests
+- /access-requests/{request_id}/decision
+- /settings/comment-threads
+- /matrix/levels
+- /finance-hub/controls
+- /finance-hub/budget
+- /finance-hub/outstanding
+- /settings/link-fills
+- /settings/alert-rules/{id}/dry-run
+- /settings/alert-rules/{id}/log
+- /settings/alert-rules/runs
+- /settings/expiry-radar
+- /daily-plans/needs-action
+- /settings/scope-flags
+- /reports/company-score
+- /companies/{party_id}/score
+- /companies/{party_id}/score/adjustment
+- /reports/company-score/freeze
+- /reports/company-score/history
+- /companies/{party_id}/score/history
+- /settings/company-score
+- /settings/finance-budgets
+- /settings/company-score/custom-factors
+- /settings/party-type-map
+- /settings/calendar/reminder-days
+- /settings/imports/match
+- /settings/imports/match/test
+- /capacity/plan
+- /settings/capacity-plan
+- /settings/access-explanation
+- /settings/access-review
+- /settings/view-log-settings
+- /settings/view-log
+- /settings/security-pages-access
+- /settings/security-role-access
+- /settings/guest-access
+- and 57 more
+
+## Schema models added
+- model EntityAlias
+- model RegisterHeaderAlias
+- model IntakeStaged
+
+## Settings keys referenced
+- app.region_ids
+- calendar.tentative_reminder_days
+- security.settings_roles
+- admin.settings
+- mail.notification_kinds
+- finance.budgets
+- ui.guard_settings
+- common.edit
+- common.save
+- settings.audited
+- idempotency.retention_hours
+- rate.export_per_minute
+- rate.import_per_minute
+- rate.search_per_minute
+- issues.risk_entity_id
+- invoices.advance_id
+- accex.title
+- accex.note
+- accex.user
+- accex.pick_user
+- accex.module
+- accex.pick_module
+- accex.action
+- accex.run
+- accex.allowed
+- accex.denied
+- accex.no_sources
+- accex.src_admin
+- accex.src_assignment
+- accex.src_regions
+- and 361 more
+
+## Strings added (key names)
+- en (1389): title, dismiss, register_traits, fill_down, fill_down_tip, range_done, nearest, nearest_busy, nearest_denied, nearest_none, nearest_note, site_away, subtitle, off, offline, stale, no_data, no_rights, pending, queue_title, queue_empty, queued, sync_now, synced, discard
+- ar (1405): title, dismiss, register_traits, fill_down, fill_down_tip, range_done, nearest, nearest_busy, nearest_denied, nearest_none, nearest_note, site_away, subtitle, off, offline, stale, no_data, no_rights, pending, queue_title, queue_empty, queued, sync_now, synced, discard
+
+## Tests added
+- access requests (`apps/api/test/access-requests.test.ts`)
+- a person asks once per page, a second ask returns the same request, and nobody sees the list without the right (`apps/api/test/access-requests.test.ts`)
+- an administrator lists it, decides it with a step-up and a reason, and a second decision is a conflict (`apps/api/test/access-requests.test.ts`)
+- GET /users/{id}/effective-access (`apps/api/test/access-views.test.ts`)
+- a System Admin shows everything, and the answer equals the person\ (`apps/api/test/access-views.test.ts`)
+- is refused without View on Users and roles (`apps/api/test/access-views.test.ts`)
+- GET /permissions/unopenable-modules (`apps/api/test/access-views.test.ts`)
+- lists only the eight watched modules and is refused without View on roles or users (`apps/api/test/access-views.test.ts`)
+- validates link_conflict params like link_orphans and counts conflicts per declared link (`apps/api/test/alert-rules-api.test.ts`)
+- link_empty alert rule (1083) (`apps/api/test/alert-rules.test.ts`)
+- checks its params and fires once per link and week for records whose link field is empty (`apps/api/test/alert-rules.test.ts`)
+- dlp_ending and result_failed alert rules (1086) (`apps/api/test/alert-rules.test.ts`)
+- check their params, and result_failed fires once per record with a failing value and no snag linked (`apps/api/test/alert-rules.test.ts`)
+- result_failed auto_snag (1368, FINAL-T4 part 2) (`apps/api/test/alert-rules.test.ts`)
+- checks the auto_snag param, and raises one snag per record only when it is switched on, as the System actor, audited with the reason (`apps/api/test/alert-rules.test.ts`)
+- sla_breach alert rules (0672) (`apps/api/test/alert-rules.test.ts`)
+- checks its params and fires once per party and week for late snags, with no amount in the text (`apps/api/test/alert-rules.test.ts`)
+- the route list (`apps/api/test/api-tokens.test.ts`)
+- lets a token read the routes of its scopes and nothing else (`apps/api/test/api-tokens.test.ts`)
+- the setting (`apps/api/test/api-tokens.test.ts`)
+- is off by default; only a System Admin reads or changes it (`apps/api/test/api-tokens.test.ts`)
+- needs a reason, a version and valid limits, and records before and after (`apps/api/test/api-tokens.test.ts`)
+- making and using a token (`apps/api/test/api-tokens.test.ts`)
+- shows the secret once, stores only its hash, and reads as its owner on its scopes (`apps/api/test/api-tokens.test.ts`)
+- needs a reason, a step-up, valid scopes and an end date within max_days, and counts the tokens of one person (`apps/api/test/api-tokens.test.ts`)
+- ending a token (`apps/api/test/api-tokens.test.ts`)
+- lets the owner or a System Admin revoke at once; nobody else; the token stops working (`apps/api/test/api-tokens.test.ts`)
+- stops working at the end date, when the switch is turned off, and when the owner is suspended (`apps/api/test/api-tokens.test.ts`)
+- keeps the table closed to direct writes (`apps/api/test/api-tokens.test.ts`)
+- alert rule runs (0614) (`apps/api/test/automation-centre.test.ts`)
+- records a run row and one system audit row for a rule that fired, and lists it for the admin (`apps/api/test/automation-centre.test.ts`)
+- records a rule that found nothing at most once per 12 hours (`apps/api/test/automation-centre.test.ts`)
+- keeps the run history out of the app role, readable only through the admin function (`apps/api/test/automation-centre.test.ts`)
+- dry run: shows what a rule would send and leaves nothing behind (no journal row, no notification) (`apps/api/test/automation-centre.test.ts`)
+- dry run and log are for System Admins only (`apps/api/test/automation-centre.test.ts`)
+- feed writer, ENG-8 kinds (`apps/api/test/calendar-feed.test.ts`)
+- writes the six new kinds as all-day lines (`apps/api/test/calendar-feed.test.ts`)
+- GET/PUT /settings/calendar/reminder-days (`apps/api/test/calendar-reminder-days.test.ts`)
+- reads the days (default 14), refuses a plain user and bad bodies, saves with a reason and audits it (`apps/api/test/calendar-reminder-days.test.ts`)
+- GET and PUT /settings/capacity-plan (`apps/api/test/capacity.test.ts`)
+- and 802 more
+
+## Files
+Code:
+- `CHANGELOG.md`
+- `CLAUDE.md`
+- `HANDOVER.md`
+- `ORCHESTRATION.md`
+- `README.md`
+- `README_AR.md`
+- `apps/api/README.md`
+- `apps/api/eslint.config.mjs`
+- `apps/api/package-lock.json`
+- `apps/api/pmbuild.local.mjs`
+- `apps/api/prisma/migrations/0614_automation_centre/migration.sql`
+- `apps/api/prisma/migrations/0621_plan_freezes/migration.sql`
+- `apps/api/prisma/migrations/0629_link_triggers/migration.sql`
+- `apps/api/prisma/migrations/0666_capacity_plan/migration.sql`
+- `apps/api/prisma/migrations/0672_sla_breach_alert/migration.sql`
+- `apps/api/prisma/migrations/0673_budget_cost/migration.sql`
+- `apps/api/prisma/migrations/0712_cw_warehouse_forms/migration.sql`
+- `apps/api/prisma/migrations/0760_expiry_radar_screen/migration.sql`
+- `apps/api/prisma/migrations/0772_register_link_fills/migration.sql`
+- `apps/api/prisma/migrations/0776_prefill_from_last/migration.sql`
+- `apps/api/prisma/migrations/0816_finance_hub_outstanding/migration.sql`
+- `apps/api/prisma/migrations/0824_field_trip_request/migration.sql`
+- `apps/api/prisma/migrations/0825_site_requests_register/migration.sql`
+- `apps/api/prisma/migrations/0826_create_plan/migration.sql`
+- `apps/api/prisma/migrations/0832_range_edit_display/migration.sql`
+- `apps/api/prisma/migrations/0833_comment_threads/migration.sql`
+- `apps/api/prisma/migrations/0840_regions_in_lists/migration.sql`
+- `apps/api/prisma/migrations/0848_permit_type_label/migration.sql`
+- `apps/api/prisma/migrations/0849_settings_hardcoded/migration.sql`
+- `apps/api/prisma/migrations/0851_gate_log_demand/migration.sql`
+- `apps/api/prisma/migrations/0859_site_relations_map/migration.sql`
+- `apps/api/prisma/migrations/0861_weekly_pack/migration.sql`
+- `apps/api/prisma/migrations/0872_guest_access/migration.sql`
+- `apps/api/prisma/migrations/0873_access_requests/migration.sql`
+- `apps/api/prisma/migrations/0874_plan_accuracy_contractor/migration.sql`
+- `apps/api/prisma/migrations/0878_company_score/migration.sql`
+- `apps/api/prisma/migrations/0879_dscf_from_dic/migration.sql`
+- `apps/api/prisma/migrations/0882_quality_snag_site/migration.sql`
+- `apps/api/prisma/migrations/0883_meeting_action_links/migration.sql`
+- `apps/api/prisma/migrations/0885_dash_stock_card/migration.sql`
+- `apps/api/prisma/migrations/0886_dash_custom_widgets/migration.sql`
+- `apps/api/prisma/migrations/0887_task_checklist/migration.sql`
+- `apps/api/prisma/migrations/0888_remaining_register_links/migration.sql`
+- `apps/api/prisma/migrations/0889_order_invoiced_total/migration.sql`
+- `apps/api/prisma/migrations/0890_api_tokens/migration.sql`
+- `apps/api/prisma/migrations/0893_security_settings_role_access/migration.sql`
+- `apps/api/prisma/migrations/0899_access_transparency/migration.sql`
+- `apps/api/prisma/migrations/0913_heavy_rate_limits/migration.sql`
+- `apps/api/prisma/migrations/0930_entity_aliases/migration.sql`
+- `apps/api/prisma/migrations/0931_data_match/migration.sql`
+- `apps/api/prisma/migrations/0946_field_first_options/migration.sql`
+- `apps/api/prisma/migrations/0948_region_generic_names/migration.sql`
+- `apps/api/prisma/migrations/0954_register_formula_expr/migration.sql`
+- `apps/api/prisma/migrations/0955_register_auto_number/migration.sql`
+- `apps/api/prisma/migrations/0956_register_currency_code/migration.sql`
+- `apps/api/prisma/migrations/0957_register_scan_column/migration.sql`
+- `apps/api/prisma/migrations/0958_dash_kpi_disciplines/migration.sql`
+- `apps/api/prisma/migrations/0959_dash_pipeline_merge/migration.sql`
+- `apps/api/prisma/migrations/1000_site_linked_target_state/migration.sql`
+- `apps/api/prisma/migrations/1007_notification_digest_frequency/migration.sql`
+- and 764 more
+Tests:
+- `apps/api/test/access-requests.test.ts`
+- `apps/api/test/access-views.test.ts`
+- `apps/api/test/alert-rules-api.test.ts`
+- `apps/api/test/alert-rules.test.ts`
+- `apps/api/test/api-tokens.test.ts`
+- `apps/api/test/approvals.test.ts`
+- `apps/api/test/automation-centre.test.ts`
+- `apps/api/test/calendar-feed.test.ts`
+- `apps/api/test/calendar-reminder-days.test.ts`
+- `apps/api/test/capacity.test.ts`
+- `apps/api/test/comment-threads.test.ts`
+- `apps/api/test/company-score-custom.test.ts`
+- `apps/api/test/company-score-history.test.ts`
+- `apps/api/test/company-score.test.ts`
+- `apps/api/test/contract-boq.test.ts`
+- `apps/api/test/custom-widgets.test.ts`
+- `apps/api/test/cw-forms.test.ts`
+- `apps/api/test/daily-digest.test.ts`
+- `apps/api/test/daily-plan-create.test.ts`
+- `apps/api/test/daily-plan.test.ts`
+- `apps/api/test/dash-default-widths.test.ts`
+- `apps/api/test/dash-strip-team-certs.test.ts`
+- `apps/api/test/dash-user-widgets.test.ts`
+- `apps/api/test/dash-warehouse-stock.test.ts`
+- `apps/api/test/dashboard-flow-sql.local.mjs`
+- `apps/api/test/dashboard-flow-unit.test.ts`
+- `apps/api/test/dashboard-flow.test.ts`
+- `apps/api/test/dashboard-hub-cards.test.ts`
+- `apps/api/test/dashboard-p2.test.ts`
+- `apps/api/test/dashboard-perf.test.ts`
+- `apps/api/test/dashboard-share.test.ts`
+- `apps/api/test/dashboard-tab-activities.rules.test.ts`
+- `apps/api/test/dashboard-treemap-funnel.test.ts`
+- `apps/api/test/dashboard.test.ts`
+- `apps/api/test/data-hub.test.ts`
+- `apps/api/test/data-match.test.ts`
+- `apps/api/test/delegations.test.ts`
+- `apps/api/test/dependent-register-links.test.ts`
+- `apps/api/test/document-library.test.ts`
+- `apps/api/test/documents-zip.test.ts`
+- `apps/api/test/download-headers.test.ts`
+- `apps/api/test/duplicate-numbers.test.ts`
+- `apps/api/test/entity-aliases.test.ts`
+- `apps/api/test/entity-related-rules.test.ts`
+- `apps/api/test/expiry-radar.test.ts`
+- `apps/api/test/export-schedules.test.ts`
+- `apps/api/test/f20-dashboard-settings.test.ts`
+- `apps/api/test/field-pwa.test.ts`
+- `apps/api/test/field-trips.test.ts`
+- `apps/api/test/field-types.test.ts`
+- `apps/api/test/file-limits.test.ts`
+- `apps/api/test/finance-budget.test.ts`
+- `apps/api/test/finance-hub.test.ts`
+- `apps/api/test/followup-b-warehouse.test.ts`
+- `apps/api/test/fr8-notify-pipeline.test.ts`
+- `apps/api/test/fr9-import-undo.test.ts`
+- `apps/api/test/free-layout-unit.test.ts`
+- `apps/api/test/free-text-lists.test.ts`
+- `apps/api/test/global-setup.ts`
+- `apps/api/test/gs-calc.local.ts`
+- and 248 more
+Docs:
+- `docs/README.md`
+- `docs/adr/0008-file-storage.md`
+- `docs/archive/db-gaps.md`
+- `docs/archive/document-drafts-stages-4-10.xlsx`
+- `docs/changelog-fragments/2026-11-29-auto-number-column.md`
+- `docs/changelog-fragments/2026-11-29-automation-centre.md`
+- `docs/changelog-fragments/2026-11-29-axe-lists-contrast.md`
+- `docs/changelog-fragments/2026-11-29-ci-supply-chain.md`
+- `docs/changelog-fragments/2026-11-29-comment-threads.md`
+- `docs/changelog-fragments/2026-11-29-contract_boq_register.md`
+- `docs/changelog-fragments/2026-11-29-csp-enforce-default.md`
+- `docs/changelog-fragments/2026-11-29-currency-code.md`
+- `docs/changelog-fragments/2026-11-29-dash-phone-overflow.md`
+- `docs/changelog-fragments/2026-11-29-dashboard-phone-fit.md`
+- `docs/changelog-fragments/2026-11-29-di1-entity-aliases.md`
+- `docs/changelog-fragments/2026-11-29-di12-accept-valid.md`
+- `docs/changelog-fragments/2026-11-29-di2-data-match.md`
+- `docs/changelog-fragments/2026-11-29-di3-review-queue.md`
+- `docs/changelog-fragments/2026-11-29-di6-free-layout-reader.md`
+- `docs/changelog-fragments/2026-11-29-download-headers.md`
+- `docs/changelog-fragments/2026-11-29-field-first.md`
+- `docs/changelog-fragments/2026-11-29-finance-aging-bands.md`
+- `docs/changelog-fragments/2026-11-29-formula-expressions.md`
+- `docs/changelog-fragments/2026-11-29-gr7-finance-controls.md`
+- `docs/changelog-fragments/2026-11-29-health-p2.md`
+- `docs/changelog-fragments/2026-11-29-heavy-rate-limits.md`
+- `docs/changelog-fragments/2026-11-29-home-phone-fit.md`
+- `docs/changelog-fragments/2026-11-29-hub-definition.md`
+- `docs/changelog-fragments/2026-11-29-install-7-pre-update-backup-rollback.md`
+- `docs/changelog-fragments/2026-11-29-installer-hardening.md`
+- `docs/changelog-fragments/2026-11-29-link-triggers.md`
+- `docs/changelog-fragments/2026-11-29-log-hygiene.md`
+- `docs/changelog-fragments/2026-11-29-on-air-board.md`
+- `docs/changelog-fragments/2026-11-29-range-paste.md`
+- `docs/changelog-fragments/2026-11-29-region-generic-names.md`
+- `docs/changelog-fragments/2026-11-29-remove-openapi-orig.md`
+- `docs/changelog-fragments/2026-11-29-rls-guard.md`
+- `docs/changelog-fragments/2026-11-29-scan-column.md`
+- `docs/changelog-fragments/2026-11-29-screen-gate.md`
+- `docs/changelog-fragments/2026-11-29-secrets-hygiene.md`
+- `docs/changelog-fragments/2026-11-29-select-chooser-part9.md`
+- `docs/changelog-fragments/2026-11-29-tab-strips-phone-fit.md`
+- `docs/changelog-fragments/2026-11-29-training-banner-clear.md`
+- `docs/changelog-fragments/2026-11-29-warranty_dlp_register.md`
+- `docs/changelog-fragments/2026-11-30-close-fills-links.md`
+- `docs/changelog-fragments/2026-11-30-dash-alerts-strip.md`
+- `docs/changelog-fragments/2026-11-30-dash-card-width-no-access.md`
+- `docs/changelog-fragments/2026-11-30-dash-hub-cards.md`
+- `docs/changelog-fragments/2026-11-30-dash-skeleton.md`
+- `docs/changelog-fragments/2026-11-30-dash-strip-team-certs.md`
+- `docs/changelog-fragments/2026-11-30-dash_compare_all.md`
+- `docs/changelog-fragments/2026-11-30-dash_default_filter.md`
+- `docs/changelog-fragments/2026-11-30-dash_empty_state.md`
+- `docs/changelog-fragments/2026-11-30-dash_keyboard.md`
+- `docs/changelog-fragments/2026-11-30-dash_number_format.md`
+- `docs/changelog-fragments/2026-11-30-dash_print.md`
+- `docs/changelog-fragments/2026-11-30-dash_screen.md`
+- `docs/changelog-fragments/2026-11-30-dashboard-kpi-disciplines.md`
+- `docs/changelog-fragments/2026-11-30-dashboard-pipeline-merge.md`
+- `docs/changelog-fragments/2026-11-30-dashboard-tab-activities.md`
+- and 195 more
