@@ -135,6 +135,8 @@ describe('the state of the screen', () => {
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ confirmation_phrase: phrase, single_admin: false, maintenance: false, request: null, storage: { driver: 'local', supported: true },
       backup: { ok: false, max_age_hours: 24, last_success: null }, settings: { request_expiry_minutes: 30, backup_max_age_hours: 24 }, can: { request: true } });
+    // a table without a decision is swallowed into an empty plan with this field: fail loudly
+    expect(res.body.plan.error ?? null).toBeNull();
     expect(res.body.system_admins_active).toBeGreaterThanOrEqual(4);
     const tables = new Map<string, { action: string; delete: number; keep: number }>(res.body.plan.tables.map((t: { table: string }) => [t.table, t]));
     expect(tables.get('sites')).toMatchObject({ action: 'delete', delete: 2, keep: 0 });
