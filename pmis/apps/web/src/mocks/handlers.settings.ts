@@ -583,6 +583,17 @@ const fcView = () => ({ ...fcState });
 /** The default warranty months by contractor and scope (contract 0.15.1366, GR-4): the setting warranty.default_months, empty until the first save. */
 type WdmRow = { contractor: string | null; scope: string | null; months: number };
 let wdmState = { version: 0, rows: [] as WdmRow[], updated_at: null as string | null, updated_by: null as null };
+// G-13 (0.15.3610): the warranty counter starts on the PAC date. Off by default; per warranty kind the PAC task that starts it and the FAC task that closes it.
+const WPA_TASK_CODES = new Set([...TASK_DEFS.map((t) => t.code), 'B13', 'B15', 'D18']); // the mock task catalogue is a sample; the default map's PAC/FAC codes are real workflow tasks
+const WPA_KINDS = new Set(['SiteDlp', 'Equipment']);
+let wpaState = {
+  enabled: false,
+  lead_days: 30,
+  tasks: { SiteDlp: { pac: 'B13', fac: 'B15' as string | null }, Equipment: { pac: 'D16', fac: 'D18' as string | null } } as Record<string, { pac: string; fac: string | null }>,
+  version: 0,
+  updated_at: null as string | null,
+  updated_by: null as null | { id: string; display_name: string; employee_id?: string },
+};
 /** The health index bands (contract 0.15.435): the setting dashboard.health_bands, default 85 and 70, version 0 until the first save. */
 /** The method of the dashboard forecast (contract 0.15.474): the setting dashboard.forecast_method, default mean, version 0 until the first save. */
 let csState = { version: 0, source: 'snapshots', updated_at: null as string | null, updated_by: null as null };
@@ -1014,6 +1025,30 @@ export const settingsHandlers = [
     const hit = c ? wdmState.rows.find((r) => r.contractor === c && !r.scope) : undefined;
     return HttpResponse.json(hit ? { months: hit.months, source: 'contractor' } : { months: null, source: null });
   }),
+  // ------------------------------------------------------------------ G-13 (0.15.3610): warranty start on PAC. Off by default; a change needs the version (If-Match) and a reason.
+  http.get(`${B}/settings/warranty-pac-auto`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...wpaState, can_edit: isAdmin() }, tag(wpaState.version)); }),
+  http.put(`${B}/settings/warranty-pac-auto`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { enabled?: unknown; lead_days?: unknown; tasks?: Record<string, { pac?: unknown; fac?: unknown }>; reason?: string } & Record<string, unknown>;
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['enabled', 'lead_days', 'tasks', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    if (!Number.isInteger(b.lead_days) || (b.lead_days as number) < 0 || (b.lead_days as number) > 999) errs.push({ path: '/lead_days', code: 'invalid' });
+    for (const k of Object.keys(b.tasks ?? {})) {
+      if (!WPA_KINDS.has(k)) { errs.push({ path: `/tasks/${k}`, code: 'unknown_kind' }); continue; }
+      const t = (b.tasks as Record<string, { pac?: unknown; fac?: unknown }>)[k];
+      if (typeof t?.pac !== 'string' || !WPA_TASK_CODES.has(t.pac)) errs.push({ path: `/tasks/${k}/pac`, code: 'unknown_task_code' });
+      if (t?.fac != null && (typeof t.fac !== 'string' || !WPA_TASK_CODES.has(t.fac))) errs.push({ path: `/tasks/${k}/fac`, code: 'unknown_task_code' });
+    }
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, wpaState.version); if (p) return p;
+    const v = viewer()!;
+    wpaState = { ...wpaState, enabled: b.enabled as boolean, lead_days: b.lead_days as number, tasks: b.tasks as typeof wpaState.tasks, version: wpaState.version + 1, updated_at: new Date().toISOString(),
+      updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } };
+    return HttpResponse.json({ ...wpaState, can_edit: true }, tag(wpaState.version));
+  }),
+  http.get(`${B}/warranty-dlp/pac-counters`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ enabled: wpaState.enabled, lead_days: wpaState.lead_days, items: [] }); }),
   // ------------------------------------------------------------------ health index bands (contract 0.15.435, settings review gap 8)
   http.get(`${B}/settings/dashboard/health-bands`, () => { const g = guard(); if (g) return g; return HttpResponse.json(bandsView(), tag(bandsState.version)); }),
   http.put(`${B}/settings/dashboard/health-bands`, async ({ request }) => {
