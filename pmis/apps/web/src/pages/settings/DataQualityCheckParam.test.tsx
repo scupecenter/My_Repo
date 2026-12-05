@@ -6,7 +6,7 @@ import { server } from '@/mocks/server';
 import { renderApp, signIn } from '@/test/utils';
 import { DataQualityScreen } from './DataQuality';
 
-/** ML-05: the alert links to /admin/settings/quality?check=<check>; the report opens on that check. */
+/** ML-05: the alert links to /admin/settings/data/quality?check=<check>; the report opens on that check. */
 describe('Data quality report opened from an alert (ML-05)', () => {
   beforeEach(async () => {
     await signIn('pm');
@@ -16,12 +16,12 @@ describe('Data quality report opened from an alert (ML-05)', () => {
     );
   });
   it('preselects the check named in the link', async () => {
-    renderApp(<DataQualityScreen />, { route: '/admin/settings/quality?check=orphan_ids' });
+    renderApp(<DataQualityScreen />, { route: '/admin/settings/data/quality?check=orphan_ids' });
     const sel = (await screen.findByTestId('dq-check')) as HTMLSelectElement;
     expect(sel.value).toBe('orphan_ids');
   });
   it('ignores an unknown check', async () => {
-    renderApp(<DataQualityScreen />, { route: '/admin/settings/quality?check=nope' });
+    renderApp(<DataQualityScreen />, { route: '/admin/settings/data/quality?check=nope' });
     const sel = (await screen.findByTestId('dq-check')) as HTMLSelectElement;
     expect(sel.value).toBe('');
   });

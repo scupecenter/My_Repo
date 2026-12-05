@@ -4,7 +4,7 @@
 -- Until now the checks of Settings > Data > Quality (0476) were pull-only: nobody learned of a new orphan or an out-of-order date unless they opened the report.
 -- data_quality_job_run() is the daily step. It reads the same settings (data_quality_cfg: enabled, which checks, required site fields), counts each enabled check
 -- over ALL regions (the job has no caller scope; counts only, never a value of a field) and, for every check with a count above 0, writes ONE in-app notification
--- per System Admin per day (kind alert_rule, link /admin/settings/quality?check=<check>, English and Arabic by the user's locale). A repeat run the same day adds
+-- per System Admin per day (kind alert_rule, link /admin/settings/data/quality?check=<check>, English and Arabic by the user's locale). A repeat run the same day adds
 -- nothing. One audit row `data_quality_alert_job` (no actor, via job) holds the counts when anything was raised. The checks themselves are unchanged.
 -- It answers only inside the signed job context `data_quality_alert` with no signed-in person (log_ctx_values()); a person, an admin included, another job or a
 -- plain request is refused with insufficient_privilege. Owner pmis_definer, REVOKE PUBLIC, EXECUTE to pmis_app only for the two functions below.
@@ -78,7 +78,7 @@ BEGIN
   counts := public.data_quality_job_counts();
   FOR k, v IN SELECT key, (value #>> '{}')::bigint FROM jsonb_each(counts) ORDER BY key COLLATE "C" LOOP
     CONTINUE WHEN v IS NULL OR v <= 0;
-    lnk := '/admin/settings/quality?check=' || k;
+    lnk := '/admin/settings/data/quality?check=' || k;
     ten := 'Data quality: ' || v || ' ' || (lbl_en ->> k);
     tar := 'جودة البيانات: ' || v || ' ' || (lbl_ar ->> k);
     ben := 'The daily data quality check found ' || v || ' ' || (lbl_en ->> k) || '. Open the report to see them.';

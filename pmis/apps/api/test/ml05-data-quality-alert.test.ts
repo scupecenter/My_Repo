@@ -53,8 +53,8 @@ describe('data quality alert job functions (6206)', () => {
     if (first > 0) {
       const a = (await db.query(`SELECT actor_id, via, job_name FROM audit_log WHERE action = 'data_quality_alert_job' ORDER BY id DESC LIMIT 1`)).rows[0];
       expect(a).toMatchObject({ actor_id: null, via: 'job', job_name: 'data_quality_alert' });
-      const link = (await db.query(`SELECT link FROM notifications WHERE kind = 'alert_rule' AND link LIKE '/admin/settings/quality?check=%' ORDER BY created_at DESC LIMIT 1`)).rows[0].link as string;
-      expect(link).toMatch(/^\/admin\/settings\/quality\?check=(site_without_contractor|dates_out_of_order)$/);
+      const link = (await db.query(`SELECT link FROM notifications WHERE kind = 'alert_rule' AND link LIKE '/admin/settings/data/quality?check=%' ORDER BY created_at DESC LIMIT 1`)).rows[0].link as string;
+      expect(link).toMatch(/^\/admin\/settings\/data\/quality\?check=(site_without_contractor|dates_out_of_order)$/);
     }
     await db.query('ROLLBACK');
   });
