@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { DraftNote } from '@/components/DraftNote';
 import { useTranslation } from 'react-i18next';
+import { formKeys } from '@/lib/formKeys';
 import { useFormDraft } from '@/lib/formDraft';
 import { useAskLeave, useGuardApi, useUnsavedGuard, type GuardSource } from '@/lib/unsavedGuard';
 
@@ -34,7 +35,7 @@ export function InlinePanel({ onClose, title, testid, children, onSubmit, submit
   const close = () => ask(() => { dr.clear(); onClose(); });
   return (
     <Tag ref={ref as never} data-testid={testid} role="group" aria-label={title} className="space-y-3 rounded-md border border-line bg-card2 p-4"
-      onInput={() => { setTyped(true); dr.touch(); }} onKeyDown={(e) => { if (e.key === 'Escape') close(); }}>
+      onInput={() => { setTyped(true); dr.touch(); }} onKeyDown={(e) => { if (e.key === 'Escape') close(); else formKeys(e, () => { if (busy || disabled) return; if (short) setTouched(true); else onSubmit(reason.trim()); }); }}>
       <h3 className="font-bold">{title}</h3>
       <DraftNote dr={dr} root={ref} testid={testid} hideOffer={typed} tone="bg-card" />
       {children}
