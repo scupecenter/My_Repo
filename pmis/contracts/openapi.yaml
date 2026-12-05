@@ -9,6 +9,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.2970 (2026-12-02): ENG-22, one holder engine (migration 2970, mirror `db/sql/2970_holder_engine.sql`). Additive. New setting `workflow.holder_engine` (`GET` and `PUT /workflow/holder-engine/settings`: `shared`, OFF by default; a System Admin or an all-regions delegate of `settings` edit, reason, step-up, If-Match, audited `holder_engine_update`). OFF: task holders (`wf_eligible`) run the body they always had. ON: they come from the one expansion that registers, snags and the daily plan already use; ON is refused (409 `invalid_transition`, with the number of differing task and kind pairs) while any open task and kind differs between the two. A task with no region always takes the old body. No admin gate changes. No new table, column, policy, role or permission key.
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
@@ -13008,6 +13009,50 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/MediaGeoSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /workflow/holder-engine/settings:
+    get:
+      tags: [workflow]
+      operationId: getHolderEngineSettings
+      summary: The holder engine switch (0.15.2970)
+      description: Every signed-in user may read it. `can_edit` is true for a System Admin or an all-regions delegate of `settings` edit. `shared` is off by default.
+      x-db-path: holder_engine_state
+      responses:
+        '200':
+          description: The settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HolderEngineSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [workflow]
+      operationId: setHolderEngineSettings
+      summary: Set the holder engine switch (reason, step-up, If-Match, audited) (0.15.2970)
+      description: A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Turning it on is refused (409 `invalid_transition`) while the two engines differ on any open task. Audited `holder_engine_update`.
+      x-step-up: true
+      x-db-path: admin_set_holder_engine
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/HolderEngineSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HolderEngineSettings'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
@@ -34837,6 +34882,23 @@ components:
         panorama_min_ratio: { type: number }
         panorama_min_width_px: { type: integer }
         drone_makes: { type: array, items: { type: string } }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [object, 'null'] }
+        version: { type: integer }
+        can_edit: { type: boolean }
+    HolderEngineSettingsInput:
+      type: object
+      required: [shared, reason]
+      additionalProperties: false
+      properties:
+        shared: { type: boolean, description: "When true, a task's holders come from the one shared expansion (checked equal first); off keeps the old one." }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    HolderEngineSettings:
+      type: object
+      description: '0.15.2970. Setting `workflow.holder_engine` (migration 2970).'
+      required: [shared, version, can_edit]
+      properties:
+        shared: { type: boolean }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { type: [object, 'null'] }
         version: { type: integer }
