@@ -41,8 +41,14 @@ afterAll(async () => { await db.end(); });
 
 const rules = async () => (await db.query(`SELECT value FROM settings WHERE key = 'derive.rules'`)).rows[0].value as { version: number; rules: Array<{ key: string; source_register: string; target_register: string; link_field: string; site_fallback?: boolean; output: string; enabled: boolean }> };
 
-const derive = async (id: string) =>
-  (await db.query(`SELECT derive_values(ARRAY[$1]::uuid[]) AS j`, [id])).rows[0].j[id] as Record<string, unknown>;
+/** set_config(..., true) lasts one transaction, so the region context and the read share one (outside a transaction it lasts one statement and derive_values sees no region-scoped record). */
+const derive = async (id: string) => {
+  await db.query('BEGIN');
+  try {
+    await db.query(`SELECT set_config('app.region_ids', '*', true)`);
+    return (await db.query(`SELECT derive_values(ARRAY[$1]::uuid[]) AS j`, [id])).rows[0].j[id] as Record<string, unknown>;
+  } finally { await db.query('ROLLBACK'); }
+};
 
 /**
  * Risks are global rows whose Matrix cells belong to other suites: insert the approved record directly (register-feeds.test.ts),
