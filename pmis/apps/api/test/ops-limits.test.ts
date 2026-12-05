@@ -158,3 +158,22 @@ describe('register.board_max_rows (migration 4915)', () => {
     expect(limit('register.board_max_rows')).toBe(2000);
   });
 });
+
+describe('template blank rows (migration 2774)', () => {
+  it('is in the catalogue as 300 (50 to 5000), is range-checked, and limit() follows a saved value', async () => {
+    await reset();
+    const r = await read(admin);
+    const item = (r.body.items as { key: string; value: number; default: number; min: number; max: number; is_default: boolean }[]).find((i) => i.key === 'template.blank_rows');
+    expect(item).toMatchObject({ value: 300, default: 300, min: 50, max: 5000, is_default: true });
+    expect(limit('template.blank_rows')).toBe(300);
+    const tag = etag(r);
+    expect((await put(admin, { values: { 'template.blank_rows': 49 }, reason: REASON }, tag)).status).toBe(422);
+    expect((await put(admin, { values: { 'template.blank_rows': 5001 }, reason: REASON }, tag)).status).toBe(422);
+    expect((await put(admin, { values: { 'template.blank_rows': 1000 }, reason: REASON }, tag)).status).toBe(200);
+    await app.get(OpsLimitsService).refresh();
+    expect(limit('template.blank_rows')).toBe(1000);
+    await reset();
+    resetLimits();
+    expect(limit('template.blank_rows')).toBe(300);
+  });
+});
