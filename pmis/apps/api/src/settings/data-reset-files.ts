@@ -49,7 +49,7 @@ export async function makeQuarantine(store: string, stamp = quarantineStamp()): 
   const real = await checkStore(store);
   // The stamp has one-second resolution: a second run in the same second (seen in CI) found the directory already there and was refused with
   // 409 quarantine_unavailable. mkdir without `recursive` fails on an existing name, so a taken name is never reused: try -2, -3, ...
-  let dir = '';
+  let dir: string;
   for (let n = 1; ; n++) {
     dir = join(real, `${QUARANTINE_PREFIX}${stamp}${n === 1 ? '' : `-${n}`}`);
     try {
@@ -161,7 +161,7 @@ export async function thumbKeysFor(store: string, keys: string[]): Promise<strin
     if (parts.length < 2 || !STORAGE_KEY_RE.test(key) || parts[0] === 'thumbs') continue;
     const last = parts[parts.length - 1]!;
     const dir = join(store, 'thumbs', ...parts.slice(1, -1));
-    let names: string[] = [];
+    let names: string[];
     try {
       names = await fs.readdir(dir);
     } catch {
