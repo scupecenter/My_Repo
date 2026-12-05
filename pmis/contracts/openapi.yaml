@@ -102,6 +102,7 @@ info:
     - 0.15.872 (2026-11-29): team overlay on the Sites calendar (N-087; no migration). Additive. New `GET /reports/team-calendar` (`getTeamCalendar`; View on `sites` and `reports`, the caller's regions only): open tasks with a planned date, at most 1000, each with `holder` (the person it is pinned to, or null when nobody claimed it), `late`, the site and the task name; optional `from`, `to`, `region_id`. Read only. No permission, role or default changes.
     - 0.15.812 (2026-11-29): no endpoint or field change (N-077, web only, no migration). The Risks register has a Matrix view: a probability by impact grid where a risk dragged to another cell is re-rated with the normal record edit (`PATCH /registers/{key}/records/{id}`, If-Match, edit right and field rules unchanged).
     - 0.15.849 (2026-11-28): hardcoded values move into Settings (review item B-025; migration 0849, mirror `db/sql/849_settings_hardcoded.sql`). Additive. `UiFeatures` and `UiFeaturesPatch` gain `polling` (`UiPolling`: the refresh seconds of the menu counts, presence and the Data hub summary), `records` (`UiRecords`: how many recent records the browser keeps) and `charts` (`UiCharts`: the colour row of the timeline bars); `UiDataHub` gains the optional `change_days` (how far back the Data hub "changed since" window reaches). A stored value without a section takes the seed. New `GET /settings/calendar/reminder-days` and `PUT /settings/calendar/reminder-days` (`CalendarReminderDays`, `CalendarReminderDaysInput`: `reminder_days` 1 to 90 and a `reason`; a System Admin or a delegate of `calendars` edit for all regions; audited as `cal_reminder_days_set`): the days before a tentative holiday that the daily job reminds the System Admins. The site statuses and the absence kinds are seeded as the fixed-code critical lists `SiteStatus` and `AbsenceKind` (Settings > Registers > Lists): codes and the active flag are fixed; labels, order and colour are managed there. No permission change.
+    - FT-06 (2026-12-05): inbound webhooks, off by default (migration 8050, mirror `db/sql/8050_inbound_webhooks.sql`). Additive. Admin paths under `/settings/integrations/inbound` (`getInbound`, `setInboundEnabled`, `createInboundSource`, `updateInboundSource`, `archiveInboundSource`, `listInboundEvents`; `admin.settings`, a reason, audited) and the public `POST /integrations/inbound/{key}` (`receiveInbound`; HMAC-SHA256 signature, 5 minute timestamp window, delivery id replay guard, 404 while off, 60 per minute). An accepted call creates one in-app notice for up to 20 named people and changes nothing else. New tables `inbound_sources` (configuration) and `inbound_events` (a 90 day journal), both classified in the data reset.
     - 0.15.860 (2026-11-28): record-event webhooks (migration 0860, mirror `db/sql/860_record_event_webhooks.sql`). Additive. The outbound destinations of `/settings/integrations/outbound/destinations` gain the event kinds `record_created`, `record_status_changed`, `record_approved` and `record_deleted` and an optional `registers` list (empty = every register); the payload carries ids, the register key, the kind, the time and a link path only. No new path, no new queue.
     - 0.15.480 (2026-11-28): frozen plans and variance against them (migration 0621, mirror `db/sql/620_plan_freezes.sql`). Additive. `GET`/`POST /plan-freezes`, `DELETE /plan-freezes/{freeze_id}` and `GET /plan-freezes/{freeze_id}/report`. A System Admin freezes the plan: the approved baseline date of each milestone of every active site is copied under a name; the official baselines are not changed. The report (view on the dashboard module, rows limited to the caller's regions, optional `region_id`) gives per stage, per region and for the 50 worst rows the rows, how many are done, done late, open past their frozen date, the average variance and the worst, in calendar days (actual minus the frozen date). Hide, never delete. Audit `plan_freeze_create`, `plan_freeze_hide`.
     - 0.15.874 (2026-11-29): the plan-freeze variance report also splits by contractor (N-102; migration 0874, mirror `db/sql/874_plan_accuracy_contractor.sql`). Additive. The report response gains `contractors` (per-contractor `PlanFreezeCounts` plus `worst_days`) and `contractor_source` (which field the contractor comes from): the contractor is the Site Master column AJ "Contractor Name" (the civil-works procurement party per site); no new data field is added. No endpoint, permission or setting change.
@@ -16859,6 +16860,190 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/integrations/inbound:
+    get:
+      tags: [settings]
+      operationId: getInbound
+      summary: Inbound webhooks, the switch and the sources (FT-06)
+      description: FT-06. `admin.settings` view. The secret of a source is never returned.
+      responses:
+        '200':
+          description: OK.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InboundOverview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/inbound/enabled:
+    put:
+      tags: [settings]
+      operationId: setInboundEnabled
+      summary: Turn inbound webhooks on or off (reason, If-Match, audited)
+      description: FT-06. `admin.settings` edit. Off by default. Audited as `inbound_enabled_update`. While off, the receive path answers 404.
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                required: [enabled]
+                additionalProperties: false
+                properties:
+                  enabled: {type: boolean}
+      responses:
+        '200':
+          description: OK.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InboundOverview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/integrations/inbound/sources:
+    post:
+      tags: [settings]
+      operationId: createInboundSource
+      summary: Add an inbound source (reason, audited)
+      description: FT-06. `admin.settings` edit. The server makes the secret and returns it once as `secret`, with `url_path`. 1 to 20 different active recipients (422 `validation_failed`). Audited as `inbound_source_save`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/InboundSourceInput'}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InboundSourceSaved'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/inbound/sources/{id}:
+    put:
+      tags: [settings]
+      operationId: updateInboundSource
+      summary: Change an inbound source (reason, audited)
+      description: FT-06. `admin.settings` edit. With `rotate_secret` a new secret is made and returned once; otherwise the saved one is kept. An archived source answers 409.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/InboundSourceInput'}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InboundSourceSaved'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /settings/integrations/inbound/sources/{id}/archive:
+    post:
+      tags: [settings]
+      operationId: archiveInboundSource
+      summary: Archive an inbound source (hidden, never deleted)
+      description: FT-06. `admin.settings` edit. Audited as `inbound_source_archive`. An archived source answers 404 on the receive path.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                additionalProperties: false
+                properties:
+                  archived: {type: boolean, default: true}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InboundOverview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/integrations/inbound/events:
+    get:
+      tags: [settings]
+      operationId: listInboundEvents
+      summary: The journal of inbound calls (last 100, kept 90 days)
+      description: FT-06. `admin.settings` view. Status, short reason and the number of people notified. No payload is stored.
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/InboundEvent'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integrations/inbound/{key}:
+    post:
+      tags: [settings]
+      operationId: receiveInbound
+      summary: Receive an inbound webhook call (FT-06)
+      description: |
+        Public, because the caller is another system. Answers 404 while the switch is off or for an unknown, inactive or archived source. Headers: `x-gsdn-timestamp`
+        (unix seconds, within 5 minutes), `x-gsdn-delivery` (8 to 100 characters, a repeat is answered `duplicate` and creates nothing) and `x-gsdn-signature`
+        (`sha256=` and the hex HMAC SHA-256 of `<timestamp>.<exact body>` with the secret of the source; else 401). Body: `title` (1 to 200) and optional `message` (up to 1000).
+        An accepted call creates one in-app notice for the recipients of the source and nothing else. 429 above 60 per minute per source and address.
+      security: []
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title: {type: string, minLength: 1, maxLength: 200}
+                message: {type: string, maxLength: 1000}
+      responses:
+        '202':
+          description: Accepted, or a repeated delivery id.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: {type: string, enum: [accepted, duplicate]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
   /settings/integrations/outbound:
     get:
       tags: [settings]
@@ -36344,6 +36529,60 @@ components:
           minimum: 1
           maximum: 30
           description: '0.15.29 (migration 0113): the working days a task may stay idle before the stale-task counter counts it (default 2). Optional on a save; absent keeps the stored value.'
+    InboundSource:
+      type: object
+      required: [id, label, recipients, recipient_names, active, updated_at, accepted, rejected]
+      properties:
+        id: {type: string, format: uuid}
+        label: {type: string}
+        recipients: {type: array, items: {type: string, format: uuid}}
+        recipient_names: {type: array, items: {type: string}}
+        link_path: {type: [string, 'null']}
+        active: {type: boolean}
+        archived_at: {type: [string, 'null'], format: date-time}
+        last_received_at: {type: [string, 'null'], format: date-time}
+        updated_at: {type: string, format: date-time}
+        accepted: {type: integer}
+        rejected: {type: integer}
+    InboundOverview:
+      type: object
+      required: [enabled, locked, version, sources]
+      properties:
+        enabled: {type: boolean}
+        locked: {type: boolean, description: The disable_export lock is on; nothing is accepted.}
+        version: {type: integer}
+        updated_at: {type: [string, 'null'], format: date-time}
+        sources: {type: array, items: {$ref: '#/components/schemas/InboundSource'}}
+    InboundSourceInput:
+      type: object
+      required: [label, recipients]
+      additionalProperties: false
+      properties:
+        label: {type: string, minLength: 1, maxLength: 120}
+        recipients: {type: array, minItems: 1, maxItems: 20, items: {type: string, format: uuid}}
+        link_path: {type: [string, 'null'], maxLength: 200, description: A path inside the app, starting with /.}
+        active: {type: boolean, default: true}
+        rotate_secret: {type: boolean, default: false}
+        reason: {type: string}
+    InboundSourceSaved:
+      allOf:
+      - {$ref: '#/components/schemas/InboundOverview'}
+      - type: object
+        required: [source_id, url_path]
+        properties:
+          source_id: {type: string, format: uuid}
+          url_path: {type: string}
+          secret: {type: string, description: Present once, when the secret was made or rotated. Never returned again.}
+    InboundEvent:
+      type: object
+      required: [id, source, status, notified, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        source: {type: string}
+        status: {type: string, enum: [accepted, rejected, duplicate]}
+        reason: {type: [string, 'null']}
+        notified: {type: integer}
+        created_at: {type: string, format: date-time}
     OutboundOverview:
       description: '0.15.475. The outbound switch and the destinations. `locked` is true while the disable_export lock is on.'
       type: object

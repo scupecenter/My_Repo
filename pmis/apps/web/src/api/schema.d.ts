@@ -10867,6 +10867,149 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/integrations/inbound": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Inbound webhooks, the switch and the sources (FT-06)
+         * @description FT-06. `admin.settings` view. The secret of a source is never returned.
+         */
+        get: operations["getInbound"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/inbound/enabled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Turn inbound webhooks on or off (reason, If-Match, audited)
+         * @description FT-06. `admin.settings` edit. Off by default. Audited as `inbound_enabled_update`. While off, the receive path answers 404.
+         */
+        put: operations["setInboundEnabled"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/inbound/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an inbound source (reason, audited)
+         * @description FT-06. `admin.settings` edit. The server makes the secret and returns it once as `secret`, with `url_path`. 1 to 20 different active recipients (422 `validation_failed`). Audited as `inbound_source_save`.
+         */
+        post: operations["createInboundSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/inbound/sources/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change an inbound source (reason, audited)
+         * @description FT-06. `admin.settings` edit. With `rotate_secret` a new secret is made and returned once; otherwise the saved one is kept. An archived source answers 409.
+         */
+        put: operations["updateInboundSource"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/inbound/sources/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive an inbound source (hidden, never deleted)
+         * @description FT-06. `admin.settings` edit. Audited as `inbound_source_archive`. An archived source answers 404 on the receive path.
+         */
+        post: operations["archiveInboundSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/inbound/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The journal of inbound calls (last 100, kept 90 days)
+         * @description FT-06. `admin.settings` view. Status, short reason and the number of people notified. No payload is stored.
+         */
+        get: operations["listInboundEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/inbound/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive an inbound webhook call (FT-06)
+         * @description Public, because the caller is another system. Answers 404 while the switch is off or for an unknown, inactive or archived source. Headers: `x-gsdn-timestamp`
+         *     (unix seconds, within 5 minutes), `x-gsdn-delivery` (8 to 100 characters, a repeat is answered `duplicate` and creates nothing) and `x-gsdn-signature`
+         *     (`sha256=` and the hex HMAC SHA-256 of `<timestamp>.<exact body>` with the secret of the source; else 401). Body: `title` (1 to 200) and optional `message` (up to 1000).
+         *     An accepted call creates one in-app notice for the recipients of the source and nothing else. 429 above 60 per minute per source and address.
+         */
+        post: operations["receiveInbound"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/integrations/outbound": {
         parameters: {
             query?: never;
@@ -27125,6 +27268,61 @@ export interface components {
             };
             /** @description 0.15.29 (migration 0113): the working days a task may stay idle before the stale-task counter counts it (default 2). Optional on a save; absent keeps the stored value. */
             stale_idle_days?: number;
+        };
+        InboundSource: {
+            /** Format: uuid */
+            id: string;
+            label: string;
+            recipients: string[];
+            recipient_names: string[];
+            link_path?: string | null;
+            active: boolean;
+            /** Format: date-time */
+            archived_at?: string | null;
+            /** Format: date-time */
+            last_received_at?: string | null;
+            /** Format: date-time */
+            updated_at: string;
+            accepted: number;
+            rejected: number;
+        };
+        InboundOverview: {
+            enabled: boolean;
+            /** @description The disable_export lock is on; nothing is accepted. */
+            locked: boolean;
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            sources: components["schemas"]["InboundSource"][];
+        };
+        InboundSourceInput: {
+            label: string;
+            recipients: string[];
+            /** @description A path inside the app */
+            link_path?: string | null;
+            /** @default true */
+            active: boolean;
+            /** @default false */
+            rotate_secret: boolean;
+            reason?: string;
+        };
+        InboundSourceSaved: components["schemas"]["InboundOverview"] & {
+            /** Format: uuid */
+            source_id: string;
+            url_path: string;
+            /** @description Present once */
+            secret?: string;
+        };
+        InboundEvent: {
+            /** Format: uuid */
+            id: string;
+            source: string;
+            /** @enum {string} */
+            status: "accepted" | "rejected" | "duplicate";
+            reason?: string | null;
+            notified: number;
+            /** Format: date-time */
+            created_at: string;
         };
         /** @description 0.15.475. The outbound switch and the destinations. `locked` is true while the disable_export lock is on. */
         OutboundOverview: {
@@ -50987,6 +51185,214 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getInbound: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboundOverview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setInboundEnabled: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & {
+                    enabled: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboundOverview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    createInboundSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["InboundSourceInput"];
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboundSourceSaved"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    updateInboundSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["InboundSourceInput"];
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboundSourceSaved"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    archiveInboundSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & {
+                    /** @default true */
+                    archived?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboundOverview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listInboundEvents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["InboundEvent"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    receiveInbound: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    title: string;
+                    message?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Accepted, or a repeated delivery id. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        status: "accepted" | "duplicate";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     getOutbound: {

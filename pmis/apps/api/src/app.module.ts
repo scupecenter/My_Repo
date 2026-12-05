@@ -129,6 +129,8 @@ import { ProgressRagController } from './dashboard/progress-rag.controller';
 import { ProgressRagService } from './dashboard/progress-rag.service';
 import { ChangeLogController } from './dashboard/change-log.controller';
 import { ChangeLogService } from './dashboard/change-log.service';
+import { InboundAdminController, InboundReceiveController } from './integrations/inbound.controller';
+import { InboundService } from './integrations/inbound.service';
 import { OutboundController } from './integrations/outbound.controller';
 import { OutboundService } from './integrations/outbound.service';
 import { CurveSourceController } from './dashboard/curve-source.controller';
@@ -381,6 +383,8 @@ GuestAccessController,
       StageTimesController, // 0.15.482 (own line)
       ProgressRagController, // 0.15.432 (own line)
       ChangeLogController, // 0.15.433 (own line)
+      InboundAdminController, // FT-06 (own line)
+      InboundReceiveController, // FT-06 (own line)
       OutboundController, // 0.15.475 (own line)
       ForecastMethodController, // 0.15.474 (own line)
       CurveSourceController, // 0.15.1190 (own line)
@@ -449,6 +453,7 @@ GuestAccessService,
       StageTimesService, // 0.15.482 (own line)
       ProgressRagService, // 0.15.432 (own line)
       ChangeLogService, // 0.15.433 (own line)
+      InboundService, // FT-06 (own line)
       OutboundService, // 0.15.475 (own line)
       ForecastMethodService, // 0.15.474 (own line)
       CurveSourceService, // 0.15.1190 (own line)
