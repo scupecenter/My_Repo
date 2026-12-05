@@ -1,4 +1,4 @@
-import { ArrowLeft, Forward, Link2, Paperclip, Pencil, Send, SquarePen, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Forward, Link2, ListPlus, Paperclip, Pencil, Send, SquarePen, Trash2, X } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,7 +6,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMe } from '@/api/hooks';
 import { downloadFile } from '@/api/client';
 import {
-  useDeleteMessage, useEditMessage, useForwardMessage, useMarkRead, useMessageContacts, useMessageFeatures, useMessageSearch, useMessageThreads, useReply, useStartThread, useThread, useUploadAttachment,
+  useDeleteMessage, useEditMessage, useForwardMessage, useLinkTaskProposal, useMarkRead, useMessageContacts, useMessageFeatures, useMessageSearch, useMessageThreads, useProposeTask, useReply, useStartThread, useTaskProposals, useThread, useUploadAttachment, useWithdrawTaskProposal,
   type MessageExtras,
 } from '@/api/msg';
 import { useSites } from '@/api/sites';
@@ -206,6 +206,9 @@ function Bubble({ m, testid, label, meId, threadId, features, onForwarded, seenA
   const { t, i18n } = useTranslation();
   const edit = useEditMessage(threadId);
   const del = useDeleteMessage(threadId);
+  const propose = useProposeTask(threadId);
+  const [proposing, setProposing] = useState(false);
+  const [proposalTitle, setProposalTitle] = useState('');
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(m.body);
   const [forwarding, setForwarding] = useState(false);
@@ -229,6 +232,7 @@ function Bubble({ m, testid, label, meId, threadId, features, onForwarded, seenA
           {canEdit && <button type="button" className="btn px-1.5 py-0.5" data-testid={`${testid}-edit`} aria-label={t('messages.edit')} onClick={() => { setEditing(true); setText(m.body); }}><Pencil size={12} /></button>}
           {canDelete && <button type="button" className="btn px-1.5 py-0.5" data-testid={`${testid}-delete`} aria-label={t('messages.delete')} onClick={() => setConfirming(true)}><Trash2 size={12} /></button>}
           {canForward && <button type="button" className="btn px-1.5 py-0.5" data-testid={`${testid}-forward`} aria-label={t('messages.forward')} onClick={() => setForwarding(true)}><Forward size={12} /></button>}
+          {!m.deleted && <button type="button" className="btn px-1.5 py-0.5" data-testid={`${testid}-propose-task`} aria-label={t('messages.propose_task')} onClick={() => { setProposing(true); setProposalTitle(m.body.trim().slice(0, 200)); }}><ListPlus size={12} /></button>}
         </span>
       </header>
       {m.deleted ? (
@@ -259,7 +263,60 @@ function Bubble({ m, testid, label, meId, threadId, features, onForwarded, seenA
       )}
       {seenAt && <p className="mt-1 text-end text-xs text-mute" data-testid="thread-seen">{t('messages.seen', { when: fmtTime(seenAt, i18n.language) })}</p>}
       {forwarding && <ForwardDialog messageId={m.id} onClose={() => setForwarding(false)} onDone={onForwarded} />}
+      {proposing && (
+        <div className="mt-2 space-y-1 rounded-md border border-line p-2" data-testid={`${testid}-propose-dialog`}>
+          <label className="block text-xs font-semibold">{t('messages.propose_task_title')}
+            <input className="input mt-1 w-full font-normal" data-testid={`${testid}-propose-title`} maxLength={200} value={proposalTitle} onChange={(e) => setProposalTitle(e.target.value)} /></label>
+          {propose.isError && <p role="alert" className="text-xs text-lateInk" data-testid={`${testid}-propose-error`}>{errText(propose.error, t)}</p>}
+          <div className="flex justify-end gap-2">
+            <button type="button" className="btn px-2 py-0.5 text-xs" data-testid={`${testid}-propose-cancel`} onClick={() => setProposing(false)}>{t('common.cancel')}</button>
+            <button type="button" className="btn btn-accent px-2 py-0.5 text-xs" data-testid={`${testid}-propose-save`} disabled={!proposalTitle.trim() || propose.isPending}
+              onClick={() => propose.mutate({ id: m.id, title: proposalTitle.trim() }, { onSuccess: () => setProposing(false) })}>{t('messages.propose_task_save')}</button>
+          </div>
+        </div>
+      )}
     </article>
+  );
+}
+
+// MSG-1 GAP-3 (2895): the task proposals of a thread - propose from a message, withdraw (the proposer), link an existing task (a member).
+function TaskProposalsBar({ threadId, meId }: { threadId: string; meId: string }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const proposals = useTaskProposals(threadId, open);
+  const withdraw = useWithdrawTaskProposal(threadId);
+  const link = useLinkTaskProposal(threadId);
+  const [taskId, setTaskId] = useState<Record<string, string>>({});
+  const rows = proposals.data ?? [];
+  return (
+    <div>
+      <button type="button" className="btn px-2 py-0.5 text-xs" data-testid="task-proposals-toggle" aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}>
+        <ListPlus size={12} aria-hidden />{t('messages.task_proposals', { count: rows.length })}</button>
+      {open && (
+        <div className="mt-1 space-y-1 rounded border border-line p-2" data-testid="task-proposals-panel">
+          {rows.length === 0 && <p className="text-xs text-mute" data-testid="task-proposals-empty">{t('messages.task_proposals_empty')}</p>}
+          {rows.map((r) => (
+            <div key={r.id} className="flex flex-wrap items-center gap-2 text-sm" data-testid={`task-proposal-${r.id}`}>
+              <span className="font-semibold" dir="auto">{r.title}</span>
+              <span className="chip bg-card2 text-mute" data-testid={`task-proposal-status-${r.id}`}>{t(`messages.proposal_status_${r.status}`)}</span>
+              {r.status === 'pending' && r.proposed_by === meId && (
+                <button type="button" className="btn-ghost text-xs" data-testid={`proposal-withdraw-${r.id}`} disabled={withdraw.isPending}
+                  onClick={() => withdraw.mutate(r.id)}>{t('messages.proposal_withdraw')}</button>)}
+              {r.status === 'pending' && (
+                <span className="ms-auto inline-flex items-center gap-1">
+                  <input className="input w-40 px-1 py-0.5 text-xs" placeholder={t('messages.proposal_task_id_ph')} data-testid={`proposal-task-input-${r.id}`}
+                    value={taskId[r.id] ?? ''} onChange={(e) => setTaskId({ ...taskId, [r.id]: e.target.value })} />
+                  <button type="button" className="btn-ghost text-xs" data-testid={`proposal-link-${r.id}`} disabled={link.isPending || !(taskId[r.id] ?? '').trim()}
+                    onClick={() => link.mutate({ id: r.id, task_id: (taskId[r.id] ?? '').trim() })}>{t('messages.proposal_link')}</button>
+                </span>
+              )}
+              {r.status === 'linked' && r.task_id && <span className="text-xs text-mute" data-testid={`proposal-task-${r.id}`}>{r.task_id}</span>}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -302,6 +359,7 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
         <p className="flex flex-wrap items-center gap-1 text-sm text-mute">{t('messages.between')} {th.participants.map((p, i) => <span key={p.id}>{i > 0 && <span className="me-1">·</span>}<PersonTag name={p.display_name} employeeId={p.employee_id} /></span>)}</p>
       </div>
       <Bubble m={th.original} testid="msg-original" label={t('messages.original')} meId={author.id} threadId={id} features={features} onForwarded={(tid) => nav(`/connect/chat/${tid}`)}  seenAt={myLast?.id === th.original.id ? seenAt : undefined} />
+      <TaskProposalsBar threadId={id} meId={author.id} />
       <div className="card p-3" data-testid="reply-box">
         <label htmlFor="reply-body" className="text-sm font-semibold">{t('messages.reply')}</label>
         <textarea id="reply-body" data-testid="reply-body" className="input mt-1 min-h-20" maxLength={BODY_MAX} placeholder={t('messages.reply_placeholder')} value={body} onChange={(e) => setBody(e.target.value)}

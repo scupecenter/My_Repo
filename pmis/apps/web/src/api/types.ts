@@ -225,6 +225,7 @@ export type MessageContacts = S['MessageContacts'];
 export type MessageThreadSummary = S['MessageThreadSummary'];
 export type MessageItem = S['MessageItem'];
 export type MessageThread = S['MessageThread'];
+export type TaskProposal = S['MessageTaskProposal'];
 export type MessageAttachment = S['MessageAttachment'];
 export type MessageLink = S['MessageLink'];
 export type MessageLinkInput = S['MessageLinkInput'];
