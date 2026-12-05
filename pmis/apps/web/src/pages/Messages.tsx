@@ -305,7 +305,7 @@ function TaskProposalsBar({ threadId, meId }: { threadId: string; meId: string }
                   onClick={() => withdraw.mutate(r.id)}>{t('messages.proposal_withdraw')}</button>)}
               {r.status === 'pending' && (
                 <span className="ms-auto inline-flex items-center gap-1">
-                  <input className="input w-40 px-1 py-0.5 text-xs" placeholder={t('messages.proposal_task_id_ph')} data-testid={`proposal-task-input-${r.id}`}
+                  <input className="input w-40 px-1 py-0.5 text-xs" aria-label={t('messages.proposal_task_id_ph')} placeholder={t('messages.proposal_task_id_ph')} data-testid={`proposal-task-input-${r.id}`}
                     value={taskId[r.id] ?? ''} onChange={(e) => setTaskId({ ...taskId, [r.id]: e.target.value })} />
                   <button type="button" className="btn-ghost text-xs" data-testid={`proposal-link-${r.id}`} disabled={link.isPending || !(taskId[r.id] ?? '').trim()}
                     onClick={() => link.mutate({ id: r.id, task_id: (taskId[r.id] ?? '').trim() })}>{t('messages.proposal_link')}</button>
