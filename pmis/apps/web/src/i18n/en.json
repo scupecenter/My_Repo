@@ -1650,6 +1650,7 @@
     "section_sla_weights": "Weights",
       "section_sla_scope-flags": "Scope flags",
     "section_registers_lists": "Lists",
+    "section_registers_snag-severities": "QC snag severities",
     "section_alerts_overview": "Overview",
     "section_alerts_policy": "Notification policy",
     "section_alerts_threads": "Comment threads",
@@ -1703,6 +1704,7 @@
     "section_documents_search": "Search index",
     "section_documents_archive": "Archive",
     "section_documents_numbering": "Numbering",
+    "section_documents_qc": "QC",
     "section_data_counts": "GECOL / HLC counts",
     "section_registers_recycle": "Recycle bin",
     "section_registers_custom": "Custom registers",
@@ -5463,6 +5465,29 @@
     "task_title": "Documents of the linked task",
     "task_note": "This record is the source of a task; its documents stay on the task:",
     "open_task": "open the task"
+  },
+  "snagSeverities": {
+    "title": "QC snag severities",
+    "note": "The severities of QC snags: their names, whether an open snag of the severity blocks, and whether it is active. A severity code cannot be left out — deactivate it instead. The Severity list in Settings > Lists mirrors this catalogue.",
+    "code": "Code",
+    "name_en": "Name (English)",
+    "name_ar": "Name (Arabic)",
+    "blocks": "Blocks",
+    "active": "Active",
+    "blocks_hint": "A snag with a blocking severity keeps the site from closing until it is fixed.",
+    "empty": "No severities yet."
+  },
+  "documentsQc": {
+    "title": "QC",
+    "note": "Documents and QC: whether a new version keeps the approval of unchanged document slots, and how far the EXIF date of a fix photo may differ from the taken date.",
+    "inherit": "A new version inherits the approval of unchanged document slots",
+    "inherit_hint": "When on, a new version of an approved record keeps the approval of document slots that did not change; only changed slots need approval again.",
+    "tolerance": "EXIF tolerance (hours)",
+    "tolerance_hint": "How many hours the EXIF date of a fix photo may differ from the taken date (0 to 168).",
+    "tolerance_range": "A whole number of hours from 0 to 168.",
+    "time_zone": "EXIF time zone",
+    "scan_mode": "Virus scan",
+    "scan_failure": "On scan failure"
   },
   "snags": {
     "tab": "QC snags",
