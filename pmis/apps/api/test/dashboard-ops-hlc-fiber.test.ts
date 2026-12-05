@@ -26,6 +26,23 @@ afterAll(async () => {
   await app.close();
 });
 
+/**
+ * Sets one date on the site's HLC record, which the register readers see once it is approved. The hlc register record is the store (U-18); the typed hlc_records table is updated too while it
+ * still exists, so the test runs before and after that retirement. The expression is a literal of this file, never user input.
+ */
+async function hlcDate(site: string, field: string, expr: string): Promise<void> {
+  // the register's own validation asks for the approved HLC purchase request before an in-service date; the test writes the row directly, as the typed-table update did
+  await db.query('BEGIN');
+  await db.query(`SET LOCAL session_replication_role = replica`);
+  await db.query(
+    `UPDATE register_records SET state = 'approved', is_current = true, approved_at = now(), current_level = 3, data = data || jsonb_build_object($2::text, to_char(${expr}, 'YYYY-MM-DD'))
+     WHERE register_key = 'hlc' AND site_id = $1 AND voided_at IS NULL`, [site, field]);
+  await db.query('COMMIT');
+  if ((await db.query(`SELECT to_regclass('public.hlc_records') IS NOT NULL AS t`)).rows[0].t) {
+    await db.query(`UPDATE hlc_records SET ${field} = ${expr} WHERE site_id = $1`, [site]);
+  }
+}
+
 type HlcSection = {
   available: boolean;
   in_scope: number | null;
@@ -43,13 +60,15 @@ describe('the HLC fiber position of GET /dashboard/ops (0.15.201)', () => {
     for (const s of [s1, s2, s3, s4, sGone]) await db.query(`UPDATE sites SET scope_hlc_fiber = 'yes' WHERE id = $1`, [s.id]);
 
     const tH = await team(app, db, 'hlc', 'hlc', R);
+    // the team helper's own site carries the HLC scope too; it is taken out so only the four sites of this test are counted
+    await db.query(`UPDATE sites SET scope_hlc_fiber = 'na' WHERE id = $1`, [tH.site.id]);
     // in service, waiting 40 days, installed but not in service; s4 has no record at all
     await createRec(tH, { ...HLC }, { site_id: s1.id });
-    await db.query(`UPDATE hlc_records SET in_service_date = CURRENT_DATE - 1 WHERE site_id = $1`, [s1.id]);
+    await hlcDate(s1.id, 'in_service_date', 'CURRENT_DATE - 1');
     await createRec(tH, { ...HLC }, { site_id: s2.id });
-    await db.query(`UPDATE hlc_records SET request_date = CURRENT_DATE - 40 WHERE site_id = $1`, [s2.id]);
+    await hlcDate(s2.id, 'request_date', 'CURRENT_DATE - 40');
     await createRec(tH, { ...HLC }, { site_id: s3.id });
-    await db.query(`UPDATE hlc_records SET installation_date = CURRENT_DATE - 5 WHERE site_id = $1`, [s3.id]);
+    await hlcDate(s3.id, 'installation_date', 'CURRENT_DATE - 5');
     void sOff;
 
     const viewer = await actor(app, db, { level: 'view', grants: [...G('dashboard', 'view'), ...G('hlc', 'view')], regions: [R], modules: null });
