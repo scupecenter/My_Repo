@@ -315,6 +315,11 @@ export default async function setup(): Promise<() => Promise<void>> {
   const ssaDb = await buildDatabase(adminUrl, ssa, appPassword);
   process.env.TEST_DATABASE_URL_SSA = ssaDb.appUrl;
   process.env.TEST_SUPER_URL_SSA = ssaDb.superUrl;
+  // The Knowledge Base database (migrations 2730 to 2732, N-135): the suite switches the module on and off, so no other suite may share it.
+  const kbn = `${dbName}_kbn`;
+  const kbnDb = await buildDatabase(adminUrl, kbn, appPassword);
+  process.env.TEST_DATABASE_URL_KBN = kbnDb.appUrl;
+  process.env.TEST_SUPER_URL_KBN = kbnDb.superUrl;
   // The data reset database (migration 0146): the suite resets the project data of its database (sites, tasks, registers, documents) and ends every session
   // in it, so no other suite may share it.
   const drst = `${dbName}_drst`;
@@ -383,6 +388,7 @@ export default async function setup(): Promise<() => Promise<void>> {
     await a.query(`DROP DATABASE IF EXISTS ${tplst} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${scols} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${ssa} WITH (FORCE)`);
+    await a.query(`DROP DATABASE IF EXISTS ${kbn} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${slaDb_} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${pstd} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${f20k} WITH (FORCE)`);

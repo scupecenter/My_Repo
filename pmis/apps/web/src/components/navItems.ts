@@ -47,6 +47,8 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   // W5 (owner decision 2026-11-23): the main menu Library, between Data entry and Administration
   { key: 'library.forms', to: '/library/forms', icon: 'forms', group: 'library' },
   { key: 'library.archive', to: '/library/archive', icon: 'archive', group: 'library' },
+  // 2732 (N-135): the Knowledge Base, SOP wiki; shown only while the module is on (Settings > Screens > Knowledge Base)
+  { key: 'knowledge_base', to: '/knowledge-base', icon: 'handbook', group: 'library' },
   { key: 'admin.users', to: '/admin/users', icon: 'people', group: 'admin' },
   { key: 'admin.roles', to: '/admin/roles', icon: 'role', group: 'admin' },
   { key: 'admin.groups', to: '/admin/groups', icon: 'group', group: 'admin' },
