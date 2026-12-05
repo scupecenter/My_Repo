@@ -224,6 +224,7 @@ export type DepartmentRef = S['DepartmentRef'];
 export type MessageContacts = S['MessageContacts'];
 export type MessageThreadSummary = S['MessageThreadSummary'];
 export type MessageItem = S['MessageItem'];
+export type MessageAttachment = S['MessageAttachment'];
 export type MessageThread = S['MessageThread'];
 export type AnnouncementAudience = S['AnnouncementAudience'];
 export type AnnouncementInput = S['AnnouncementInput'];
