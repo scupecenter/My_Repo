@@ -1,10 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useAlertRules, useCreateAlertRule, useUpdateAlertRule } from '@/api/settings';
+import { getAlertRuleLog, useAlertRules, useAlertRuleRuns, useCreateAlertRule, useUpdateAlertRule } from '@/api/settings';
+import type { AlertRuleLog } from '@/api/settings';
 import type { AlertRule, AlertRuleInput } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
+import { alertRuleTargetHref } from '@/lib/alertRuleTargets';
+import { fmtDateTime } from '@/lib/time';
 import { QueryFallback } from '@/components/States';
 import { StandardTable, type StdCol } from '@/components/StandardTable';
 
@@ -93,10 +97,44 @@ const toBody = (f: Form): AlertRuleInput => ({
   locked: f.locked,
 });
 
+/**
+ * AT-02 (deep review 2026-12-05): the firing journal of one rule, read from the existing log endpoint (GET
+ * /settings/alert-rules/{id}/log, migration 1478 — the runs and firings of one rule, newest first). Each firing's target
+ * links to the record or page it names (alertRuleTargetHref); a target that names nothing linkable stays plain text.
+ * Read only: nothing is sent and no journal row is written.
+ */
+function RuleLog({ rule }: { rule: AlertRule }) {
+  const { t, i18n } = useTranslation();
+  const [log, setLog] = useState<AlertRuleLog | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    getAlertRuleLog(rule.id).then((l) => { if (live) setLog(l); }).catch(() => { if (live) setFailed(true); });
+    return () => { live = false; };
+  }, [rule.id]);
+  if (failed) return <p role="alert" className="text-xs text-danger" data-testid={`ar-log-failed-${rule.code}`}>{t('alertRules.log_failed')}</p>;
+  if (!log) return <p className="text-xs text-mute" data-testid={`ar-log-loading-${rule.code}`}>{t('alertRules.log_loading')}</p>;
+  if (log.fires.length === 0) return <p className="text-xs text-mute" data-testid={`ar-log-empty-${rule.code}`}>{t('alertRules.log_empty')}</p>;
+  return (
+    <ul className="list-disc ps-4 text-xs" data-testid={`ar-log-out-${rule.code}`}>
+      {log.fires.slice(0, 8).map((f) => {
+        const href = alertRuleTargetHref(rule, f.target);
+        return (
+          <li key={`${f.period_key}-${f.target}`}>
+            {fmtDateTime(f.fired_at, i18n.language)} · {f.period_key} · {href ? <Link className="underline" to={href}>{f.target}</Link> : f.target}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export function AlertRules() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const q = useAlertRules();
+  const runs = useAlertRuleRuns();
+  const [openLog, setOpenLog] = useState<string | null>(null);
   const create = useCreateAlertRule();
   const update = useUpdateAlertRule();
   const [f, setF] = useState<Form | null>(null);
@@ -104,6 +142,8 @@ export function AlertRules() {
   if (!q.data) return <section className="card p-4" data-testid="page-alert-rules"><QueryFallback queries={[q]} testid="ar-loading" /></section>;
 
   const { rules, catalogue } = q.data;
+  // the runs endpoint returns the last 50 runs across all rules, newest first: the first row of a rule is its last run
+  const lastRun = (id: string) => runs.data?.runs.find((x) => x.rule_id === id);
   const errs = fieldErrors(create.error ?? update.error);
   const busy = create.isPending || update.isPending;
   const v = f;
@@ -139,6 +179,7 @@ export function AlertRules() {
         { id: 'title', label: t('alertRules.col_title'), w: 260, cell: (r) => <>{i18n.language === 'ar' ? r.title_ar : r.title_en}</>, text: (r) => (i18n.language === 'ar' ? r.title_ar : r.title_en) },
         { id: 'enabled', label: t('alertRules.col_enabled'), w: 80, cell: (r) => <>{r.enabled ? t('common.yes') : t('common.no')}</>, text: (r) => (r.enabled ? t('common.yes') : t('common.no')) },
         { id: 'locked', label: t('alertRules.col_locked'), w: 80, cell: (r) => <>{r.locked ? t('common.yes') : t('common.no')}</>, text: (r) => (r.locked ? t('common.yes') : t('common.no')) },
+        { id: 'last_fired', label: t('alertRules.col_last_fired'), w: 220, cell: (r) => { const run = lastRun(r.id); return <span data-testid={`ar-last-${r.code}`}>{runs.isPending ? '…' : run ? t('alertRules.last_run', { at: fmtDateTime(run.run_at, i18n.language), count: run.fired }) : t('alertRules.never_run')}{' '}<button className="btn px-2 py-0.5 text-xs" data-testid={`ar-log-${r.code}`} onClick={() => setOpenLog(openLog === r.code ? null : r.code)}>{openLog === r.code ? t('alertRules.log_hide') : t('alertRules.log')}</button></span>; }, text: (r) => { const run = lastRun(r.id); return run ? t('alertRules.last_run', { at: fmtDateTime(run.run_at, i18n.language), count: run.fired }) : t('alertRules.never_run'); } },
         { id: 'edit', label: '', w: 90, action: true, cell: (r) => <button className="btn" data-testid={`ar-edit-${r.code}`} onClick={() => setF(toForm(r))}>{t('common.edit')}</button>, text: () => '' },
       ] as StdCol<AlertRule>[])} rows={rules} rowId={(r) => r.id} rowTestId={(r) => `ar-row-${r.code}`}
         empty={t('alertRules.empty')} exportName="alert-rules" noun="records" />

@@ -8,10 +8,12 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { useToast } from '@/components/Toast';
+import { alertRuleTargetHref } from '@/lib/alertRuleTargets';
 import { fmtDateTime } from '@/lib/time';
 
 /** Preview (dry run) and log of one rule: read only, nothing is sent. */
-function RuleProbe({ id, code }: { id: string; code: string }) {
+function RuleProbe({ rule }: { rule: AlertRule }) {
+  const { id, code } = rule;
   const { t, i18n } = useTranslation();
   const [dry, setDry] = useState<AlertRuleDryRun | null>(null);
   const [log, setLog] = useState<AlertRuleLog | null>(null);
@@ -32,7 +34,10 @@ function RuleProbe({ id, code }: { id: string; code: string }) {
       {log && (
         <div className="text-xs" data-testid={`au-log-out-${code}`}>
           {log.fires.length === 0 ? <p className="text-mute">{t('automation.log_empty')}</p> : (
-            <ul className="list-disc ps-4">{log.fires.slice(0, 8).map((f) => <li key={`${f.period_key}-${f.target}`}>{fmtDateTime(f.fired_at, i18n.language)} · {f.target}</li>)}</ul>
+            <ul className="list-disc ps-4">{log.fires.slice(0, 8).map((f) => {
+              const href = alertRuleTargetHref(rule, f.target);
+              return <li key={`${f.period_key}-${f.target}`}>{fmtDateTime(f.fired_at, i18n.language)} · {href ? <Link className="underline" to={href}>{f.target}</Link> : f.target}</li>;
+            })}</ul>
           )}
         </div>
       )}
@@ -103,7 +108,7 @@ export function AutomationCentre() {
                 <p className="mt-2 text-xs text-mute" data-testid={`au-last-${r.code}`}>
                   {run ? t('automation.last_run', { at: fmtDateTime(run.run_at, i18n.language), count: run.fired }) : t('automation.never_run')}
                 </p>
-                <RuleProbe id={r.id} code={r.code} />
+                <RuleProbe rule={r} />
               </li>
             );
           })}
