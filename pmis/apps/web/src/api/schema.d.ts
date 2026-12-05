@@ -54250,10 +54250,7 @@ export interface operations {
     undoImportBatch: {
         parameters: {
             query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
+            header?: never;
             path: {
                 /** @description Import batch. */
                 batch_id: components["parameters"]["BatchId"];
@@ -54269,11 +54266,21 @@ export interface operations {
             /** @description Undone through the existing record doors; `outcome` lists what was voided, corrected and held. */
             200: {
                 headers: {
-                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ImportBatch"];
+                    "application/json": {
+                        /** Format: uuid */
+                        batch_id: string;
+                        discarded: boolean;
+                        voided: number;
+                        restore_submitted: number;
+                        left: {
+                            row_no: number;
+                            sheet: string;
+                            reason: string;
+                        }[];
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -54282,7 +54289,6 @@ export interface operations {
             409: components["responses"]["Conflict"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
         };
     };
     listMasterImportRuns: {
