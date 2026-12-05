@@ -567,7 +567,7 @@
     "forgot": "Forgot password?",
     "busy": "Please wait…",
     "need_access": "Need access? Ask your Project Manager or a System Admin to create your account.",
-    "session_ended": "You were signed out. Sign in again to continue."
+    "session_ended": "You were signed out. Sign in again to continue.", "paused": "Sign-ins are paused for maintenance. A System Admin can still sign in."
   },
   "mock": {
     "title": "Microsoft 365 (mock)",
@@ -1738,7 +1738,7 @@
     "section_screens_data-hub": "Data hub",
     "section_screens_finance-hub": "Finance hub",
     "section_screens_goals": "Goals",
-    "section_security_newdevice": "New-device code",
+    "section_security_newdevice": "New-device code", "section_security_signinblock": "Sign-in block",
     "section_security_tokens": "API tokens",
     "section_security_passkeys": "Passkeys",
     "section_security_pages": "Pages access",
@@ -11373,7 +11373,7 @@
     "bad_session": "The longest session cannot be shorter than the idle sign-out.",
     "in_force": "Changed"
   },
-  "presence": {
+  "sblock": {"title": "Sign-in block", "note": "Pause new sign-ins, for example while the database is moved. Only new sign-ins pause: everyone signed in keeps working, and a System Admin always signs in to switch this off. The sign-in page shows the message below. Independent of the maintenance window: an announcement never blocks, a block never announces. Only a System Admin changes this, with a reason; the change is audited.", "enabled": "Pause new sign-ins", "enabled_note": "Everyone except a System Admin sees the message instead of signing in.", "text_en": "Message on the sign-in page (English)", "text_ar": "Message on the sign-in page (Arabic)", "default": "Sign-ins are paused for maintenance", "never": "Never changed: sign-ins have never been paused.", "confirm_on": "This pauses new sign-ins for everyone except System Admins. Your password is asked again and the change is written to the audit log.", "confirm_off": "This lets everyone sign in again. Your password is asked again and the change is written to the audit log."}, "presence": {
     "editing_record_one": "{{names}} is editing this record",
     "editing_record_other": "{{names}} are editing this record",
     "editing_task_one": "{{names}} is editing this task",
