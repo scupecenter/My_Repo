@@ -1,6 +1,6 @@
 import { GeoService } from '../media/geo.service';
 import { readMediaGeo } from '../media/geo';
-import { CAMERA_SIGNATURE_DETAIL, burnStamp, hasCameraSignature, parseStamp } from '../media/photo-stamp';
+import { CAMERA_SIGNATURE_DETAIL, burnStamp, hasCameraSignature, parseStamp, serverStamp } from '../media/photo-stamp';
 import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { createHash } from 'node:crypto';
@@ -418,7 +418,7 @@ export class SnagsService {
             distance_m: p.distance_m === null ? null : Number(p.distance_m),
             geofence_ok: p.geofence_result === 'inside' ? true : p.geofence_result === 'outside' ? false : null,
             geofence_radius_m: p.geofence_radius_m,
-            ...(p.stamp_meta ? { stamp: p.stamp_meta } : {}),
+            stamp: p.stamp_meta ?? null,
             ...(u ? { uploaded_by: u } : {}),
             uploaded_at: p.uploaded_at,
           };
@@ -533,10 +533,12 @@ export class SnagsService {
     let bytes = file.buffer;
     let stampMeta: Record<string, unknown> | null = null;
     if (parsedStamp.stamp) {
-      const burned = await burnStamp(file.buffer, sn.mime, parsedStamp.stamp);
+      // the site fields and the engineer are written from the database, never taken from the client
+      const trusted = await serverStamp(this.db.tx, parsedStamp.stamp, String(snag.site_code), { taskId: snag.task_id ? String(snag.task_id) : null, fallback: String(snag.title ?? '') });
+      const burned = await burnStamp(file.buffer, sn.mime, trusted);
       const usable = burned !== null && burned.length <= rules.max_size_mb * 1024 * 1024;
       if (usable) bytes = burned;
-      stampMeta = { ...parsedStamp.stamp, burned_in: usable };
+      stampMeta = { ...trusted, burned_in: usable };
     }
     const shot = typeof body?.shot_type === 'string' && body.shot_type.trim() !== '' ? body.shot_type.trim() : null;
     const num = (v: unknown): number | null => (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
