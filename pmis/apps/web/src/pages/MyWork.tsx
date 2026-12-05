@@ -5,6 +5,7 @@ import { Fragment, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import { downloadFile } from '@/api/client';
+import { useTimeTrackingSettings } from '@/api/timeTracking';
 import { useMe, useMyTasks } from '@/api/hooks';
 import type { TaskSummary } from '@/api/types';
 import { Holders } from '@/components/HolderChip';
@@ -83,6 +84,7 @@ const LIST_EMPTY = { q: '' };
 export function MyWork() {
   const { t, i18n } = useTranslation();
   const me = useMe(true);
+  const timeOn = useTimeTrackingSettings().enabled;
   const [open, setOpen] = useState<string | null>(null);
   // F5 (0.15.32): List (the three buckets) or Board (the tasks board by approval state); the layout, the "mine" switch and the F3 tree live in the URL
   const [sp, setSp] = useSearchParams();
@@ -121,6 +123,7 @@ export function MyWork() {
           <p className="text-mute">{t('myWork.hello', { name: me.data?.user.display_name.split(' ')[0] ?? '' })}</p>
         </div>
         <span className="ms-auto"><ScreenSettingsLink screen="my_work" /></span>
+        {timeOn && <Link to="/my-work/timesheet" data-testid="my-work-go-timesheet" className="btn">{t('tt.title')}</Link>}
         <button type="button" className="btn" data-testid="my-work-ics" onClick={() => { void downloadFile('/me/tasks.ics').catch(() => undefined); }}><CalendarDays size={16} />{t('myWork.ics')}</button>
         <Link to="/approvals" data-testid="my-work-go-approvals" className="btn btn-accent"><Inbox size={16} />{t('myWork.go_approvals')}<span className="chip bg-card text-ink">{doNow.data?.items.length ?? 0}</span></Link>
       </div>
