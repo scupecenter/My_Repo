@@ -132,7 +132,7 @@ export function InterfaceSettings() {
         </div>
         <SwitchRow label={t('ui.guard_enabled')} checked={v.unsaved_guard.enabled} disabled={!can} testid="ui-guard-enabled" def={UI_FEATURES_SEED.unsaved_guard.enabled} onChange={(on) => set('unsaved_guard', { enabled: on })} />
         <div className="grid gap-1 sm:grid-cols-2">
-          {(['settings', 'dialogs', 'drawers', 'inline', 'composers', 'navigation'] as const).map((k) => (
+          {(['settings', 'dialogs', 'drawers', 'inline', 'composers', 'navigation', 'pages'] as const).map((k) => (
             <SwitchRow key={k} label={t(`ui.guard_${k}`)} hint={t(`ui.guard_${k}_hint`)} checked={v.unsaved_guard[k]} disabled={!can || !v.unsaved_guard.enabled} testid={`ui-guard-${k}`} def={UI_FEATURES_SEED.unsaved_guard[k]} onChange={(on) => set('unsaved_guard', { [k]: on })} />
           ))}
         </div>

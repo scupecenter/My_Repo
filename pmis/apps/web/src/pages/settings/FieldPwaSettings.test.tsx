@@ -14,7 +14,7 @@ describe('Settings > Screens > Field mode', () => {
     await u.click(sw);
     fireEvent.change(screen.getByTestId('fps-max_queue'), { target: { value: '30' } });
     await u.click(screen.getByTestId('fps-save'));
-    await u.type(await screen.findByTestId('fps-dialog-reason'), 'site teams pilot');
+    await u.type(await screen.findByTestId('fps-dialog-reason'), 'site teams');
     await u.click(screen.getByTestId('fps-dialog-submit'));
     await waitFor(() => expect(screen.getByTestId('fps-save')).toBeDisabled());
     expect(screen.getByTestId('fps-enabled')).toHaveAttribute('aria-checked', 'true');
