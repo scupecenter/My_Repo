@@ -10,6 +10,7 @@ info:
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
+    - 0.15.2789 (2026-12-03, SETTINGS-GAP D): group `misc` of the System values screen (migration 2789, mirror `db/sql/2789_system_values_misc.sql`). Additive. Same paths as 2785; the item kind `text` (a trimmed text of `min_len` to `max_len` characters, no control characters) is new, and items may carry `pattern`. Keys `dashboard.health_approved_factors` (factor codes D, I, P, B, S, F) and `warehouse.central_name` (the warehouse name on the CW DN and RN forms). No table, permission key or role.
     - 0.15.2788 (2026-12-03, SETTINGS-GAP C): group `logs` of the System values screen (migration 2788, mirror `db/sql/2788_system_values_logs.sql`). Additive. Same paths as 2785. Keys `logs.field_changes.ignore_actions` (action patterns, % is any text) and `logs.field_changes.ignore_keys` (field names, a leading or trailing * is a wildcard): 2 to 58 letters, digits, underscores or dots, one wildcard at each end at most, at most 100 entries, no repeats. Only the per-field detail of the Audit Log is affected; the audit row, its hash chain and before/after values are unchanged. No table, permission key or role.
     - 0.15.2787 (2026-12-03, SETTINGS-GAP B): group `calc` of the System values screen (migration 2787, mirror `db/sql/2787_system_values_calc.sql`). Additive. Same paths as 2785. Keys `calc.baseline_include_d1`, `calc.rfi_not_before_gate` (yes/no), `calc.milestone_ge_gate`, `calc.milestone_manual` (milestone codes MS1 to MS99) and `calc.gate_lock_exempt_tasks` (task codes, trailing * is a prefix); lists have at most 40 entries and no repeats (422 `invalid`, `duplicate` at `/values/<key>/<index>`). A save applies from the next calculation. No table, permission key or role.
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
@@ -36615,18 +36616,21 @@ components:
             oneOf:
             - {type: number}
             - {type: boolean}
+            - {type: string, maxLength: 200}
             - {type: array, maxItems: 200, items: {oneOf: [{type: number}, {type: string, maxLength: 200}]}}
     SystemValueItem:
       type: object
       required: [key, kind, value, default, is_set]
       properties:
         key: {type: string}
-        kind: {type: string, enum: [int, int_list, bool, text_list]}
+        kind: {type: string, enum: [int, int_list, bool, text_list, text]}
         min: {type: integer}
         max: {type: integer}
         min_items: {type: integer}
         max_items: {type: integer}
         pattern: {type: string}
+        min_len: {type: integer}
+        max_len: {type: integer}
         default: {}
         value: {}
         is_set: {type: boolean}

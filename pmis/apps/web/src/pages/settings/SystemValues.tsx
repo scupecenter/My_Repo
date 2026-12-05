@@ -9,7 +9,7 @@ import { UnsavedGuard } from "@/lib/unsavedGuard";
 import { FieldErr } from "./Calendar";
 
 /** The groups of the screen, in order. Each group is a card; the keys, kinds and limits come from the server catalogue. */
-export const SYSTEM_VALUE_GROUPS = ["timing", "calc", "logs"] as const;
+export const SYSTEM_VALUE_GROUPS = ["timing", "calc", "logs", "misc"] as const;
 
 const slug = (key: string) => key.replace(/[^a-z0-9]+/gi, "_");
 
@@ -25,6 +25,7 @@ export function itemInvalid(it: SystemValueItem, v: SystemValueData): boolean {
     const re = new RegExp(it.pattern ?? ".*");
     return !Array.isArray(v) || v.length < (it.min_items ?? 0) || v.length > (it.max_items ?? 200) || v.some((c) => typeof c !== "string" || !re.test(c)) || new Set(v).size !== v.length;
   }
+  if (it.kind === "text") return typeof v !== "string" || v.trim().length < (it.min_len ?? 1) || v.trim().length > (it.max_len ?? 200);
   if (it.kind === "bool") return typeof v !== "boolean";
   return false;
 }
@@ -60,6 +61,9 @@ function Group({ group }: { group: string }) {
               <span className="font-semibold">{t(`systemValues.key_${k}`)}</span>
               {it.kind === "bool" ? (
                 <input type="checkbox" className="mt-1 block" data-testid={`sv-${k}`} checked={cur === true} onChange={(e) => setDraft({ ...draft, [it.key]: e.target.checked })} />
+              ) : it.kind === "text" ? (
+                <input className="input mt-1 w-72" maxLength={it.max_len} aria-invalid={invalid || undefined} data-testid={`sv-${k}`}
+                  value={typeof cur === "string" ? cur : ""} onChange={(e) => setDraft({ ...draft, [it.key]: e.target.value })} />
               ) : it.kind === "text_list" ? (
                 <input dir="ltr" className="input mt-1 w-72" aria-invalid={invalid || undefined} data-testid={`sv-${k}`}
                   value={text[it.key] ?? (Array.isArray(cur) ? cur.join(", ") : "")}
@@ -72,7 +76,7 @@ function Group({ group }: { group: string }) {
                 <input type="number" dir="ltr" className="input mt-1 w-32" min={it.min} max={it.max} step={1} aria-invalid={invalid || undefined} data-testid={`sv-${k}`}
                   value={typeof cur === "number" && Number.isFinite(cur) ? cur : ""} onChange={(e) => setDraft({ ...draft, [it.key]: e.target.value === "" ? NaN : Number(e.target.value) })} />
               )}
-              <span className="block max-w-xs text-xs text-mute">{t(`systemValues.hint_${k}`, { min: it.min, max: it.max, def: Array.isArray(it.default) ? (it.default.length ? it.default.join(", ") : t("systemValues.none")) : String(it.default), min_items: it.min_items, max_items: it.max_items })}</span>
+              <span className="block max-w-xs text-xs text-mute">{t(`systemValues.hint_${k}`, { min: it.min, max: it.max, def: Array.isArray(it.default) ? (it.default.length ? it.default.join(", ") : t("systemValues.none")) : String(it.default), min_items: it.min_items, max_items: it.max_items, max_len: it.max_len })}</span>
               <FieldErr errs={errs} path={`/values/${it.key}`} />
             </label>
           );

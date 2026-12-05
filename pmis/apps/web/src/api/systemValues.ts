@@ -7,7 +7,7 @@ type S = components["schemas"];
 /** 0.15.2785 (SETTINGS-GAP): keys of the settings table the database reads, edited one group at a time in Settings > Data > System values. */
 export type SystemValues = S["SystemValues"];
 export type SystemValueItem = S["SystemValueItem"];
-export type SystemValueData = number | boolean | (number | string)[];
+export type SystemValueData = number | boolean | string | (number | string)[];
 
 export const useSystemValues = (group: string) =>
   useQuery({ queryKey: ["systemValues", group], queryFn: () => api.get<SystemValues>(`/settings/system-values/${group}`) });

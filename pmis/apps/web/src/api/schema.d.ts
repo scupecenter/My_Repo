@@ -27379,18 +27379,20 @@ export interface components {
         };
         SystemValuesInput: {
             values: {
-                [key: string]: number | boolean | (number | string)[];
+                [key: string]: number | boolean | string | (number | string)[];
             };
         };
         SystemValueItem: {
             key: string;
             /** @enum {string} */
-            kind: "int" | "int_list" | "bool" | "text_list";
+            kind: "int" | "int_list" | "bool" | "text_list" | "text";
             min?: number;
             max?: number;
             min_items?: number;
             max_items?: number;
             pattern?: string;
+            min_len?: number;
+            max_len?: number;
             default: unknown;
             value: unknown;
             is_set: boolean;
