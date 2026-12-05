@@ -11233,6 +11233,8 @@
     "th_medium": "Medium (px)",
     "th_quality": "Quality",
     "th_max": "Largest source (MB)",
+    "th_rate_note": "How many new thumbnails one person can make in a minute is one limit, set in Settings > Security > Limits (group Media). It is not a second setting here.",
+    "th_rate_open": "Open the limit",
     "th_format": "Thumbnail format",
     "readonly": "You can view these settings. A System Admin or a settings delegate changes them.",
     "confirm": "The change is audited with your reason."

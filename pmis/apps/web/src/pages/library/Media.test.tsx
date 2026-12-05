@@ -142,6 +142,7 @@ describe('Settings > Documents > Media', () => {
     await screen.findByTestId('page-media-settings');
     expect(screen.getByTestId('settings-section-documents-media')).toBeInTheDocument();
     expect(screen.getByTestId('ms-types-link')).toHaveAttribute('href', '/admin/settings/documents/types');
+    expect(screen.getByTestId('ms-th-rate-open')).toHaveAttribute('href', '/admin/settings/security/limits'); // the thumbnail limit is the one ops.limits key, not a second setting
     await u.click(screen.getByTestId('ms-image-only'));
     await u.click(screen.getByTestId('ms-kind-scanned_document'));
     await u.click(screen.getByTestId('ms-save'));
