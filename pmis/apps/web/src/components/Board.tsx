@@ -1,5 +1,7 @@
-import { AlertTriangle } from 'lucide-react';
-import { useState, type DragEvent, type ReactNode } from 'react';
+import { AlertTriangle, ChevronRight } from 'lucide-react';
+import { useCallback, useState, type DragEvent, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useNavGadgets, useSectionsAll } from '@/lib/navGadgets';
 import type { CardSize } from '@/lib/tablePrefs';
 
 /** V6 (0.15.574): the card size of the board (Display option of the screen): the cell air and the card list's spacing and base text. */
@@ -48,6 +50,14 @@ export function BoardGrid<C>({ columns, lanes, showLanes, cell, card, cardKey, t
 }) {
   const total = totalIn ?? columns.reduce((n, c) => n + c.count, 0);
   const [over, setOver] = useState<string | null>(null);
+  // N-068: a column can collapse to its header. Default is open (unchanged); the switch lives in Settings > Screens > Interface and the
+  // collapse/expand-all gadget drives every column at once. The state is of this board alone and starts open on every visit.
+  const { t } = useTranslation();
+  const [g] = useNavGadgets();
+  const collapsible = g.group_headers;
+  const [closed, setClosed] = useState<string[]>([]);
+  useSectionsAll(useCallback((open: boolean) => setClosed(open ? [] : columns.map((c) => c.key)), [columns]));
+  const toggleCol = (k: string) => setClosed((c) => (c.includes(k) ? c.filter((x) => x !== k) : [...c, k]));
   const hint = (c: string, l: string) => (over === `${c}|${l}` && dropHint ? dropHint(c, l) : null);
   return (
     <div className="overflow-auto" data-testid={testid} data-card-size={size}>
@@ -55,7 +65,9 @@ export function BoardGrid<C>({ columns, lanes, showLanes, cell, card, cardKey, t
         {columns.map((c) => (
           <div key={c.key} data-testid={`board-col-${c.key}`} data-over-wip={c.wip?.over || undefined}
             className={`sticky top-0 z-10 rounded-md border p-2 text-sm ${c.wip?.over ? 'border-waitInk bg-waitBg' : 'border-line bg-card2'}`}>
-            <div className="flex items-center gap-2 font-semibold"><span className="truncate">{c.name}</span><span className="chip ms-auto border border-line" data-testid={`board-col-count-${c.key}`}>{c.count}</span></div>
+            <div className="flex items-center gap-2 font-semibold">
+              {collapsible && <button type="button" data-testid={`board-col-toggle-${c.key}`} aria-expanded={!closed.includes(c.key)} aria-label={`${t(closed.includes(c.key) ? 'nav.expand' : 'nav.collapse')}: ${c.name}`} onClick={() => toggleCol(c.key)} className="rounded-md p-0.5 text-faint hover:bg-hover"><ChevronRight size={14} aria-hidden className={`transition-transform motion-reduce:transition-none ${closed.includes(c.key) ? 'rtl:rotate-180' : 'rotate-90 rtl:-rotate-90'}`} /></button>}
+              <span className="truncate">{c.name}</span><span className="chip ms-auto border border-line" data-testid={`board-col-count-${c.key}`}>{c.count}</span></div>
             {c.wip && (
               <div className={`mt-1 flex items-center gap-1 text-xs ${c.wip.over ? 'text-waitInk' : 'text-mute'}`} data-testid={`board-col-wip-${c.key}`} role={c.wip.over ? 'note' : undefined}>
                 {c.wip.over && <AlertTriangle size={12} aria-hidden />}{c.wip.text}
@@ -67,6 +79,7 @@ export function BoardGrid<C>({ columns, lanes, showLanes, cell, card, cardKey, t
           <div key={l.key} className="contents" data-testid={`board-lane-${l.key}`}>
             {showLanes && <h3 className="col-span-full mt-2 border-b border-line pb-1 text-sm font-bold" data-testid={`board-lane-title-${l.key}`}>{l.name} <span className="font-normal text-mute">({l.count})</span></h3>}
             {columns.map((c) => {
+              if (collapsible && closed.includes(c.key)) return <div key={c.key} className="min-h-4 rounded-md bg-card2/40" data-testid={`board-cell-${c.key}-${l.key}`} data-collapsed="1" />;
               const x = cell(c.key, l.key);
               return (
                 <div key={c.key} className={`min-h-12 rounded-md ${CARD_SIZE_CLASS[size].cell} ${hint(c.key, l.key) ? (hint(c.key, l.key)!.ok ? 'bg-doneBg/50 outline outline-2 outline-doneInk' : 'bg-lateBg/50 outline outline-2 outline-dashed outline-lateInk') : 'bg-card2/40'}`} data-testid={`board-cell-${c.key}-${l.key}`}

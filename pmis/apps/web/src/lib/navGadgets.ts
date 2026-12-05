@@ -7,10 +7,10 @@ import { loadPref, savePref } from './localPref';
  * changes data or permissions.
  */
 export const NAV_GADGETS_KEY = 'pmis.nav.gadgets';
-export const NAV_GADGET_KEYS = ['back_to_top', 'focus_mode', 'quick_bar', 'collapse_all'] as const;
+export const NAV_GADGET_KEYS = ['back_to_top', 'focus_mode', 'quick_bar', 'collapse_all', 'group_headers', 'site_sections'] as const;
 export type NavGadgetKey = (typeof NAV_GADGET_KEYS)[number];
 export type NavGadgets = Record<NavGadgetKey, boolean>;
-export const NAV_GADGETS_DEFAULT: NavGadgets = { back_to_top: true, focus_mode: true, quick_bar: false, collapse_all: true };
+export const NAV_GADGETS_DEFAULT: NavGadgets = { back_to_top: true, focus_mode: true, quick_bar: false, collapse_all: true, group_headers: true, site_sections: true };
 const EVENT = 'pmis:nav-gadgets';
 const FOCUS_ATTR = 'data-focus';
 
@@ -55,9 +55,22 @@ export function useFocusMode(): [boolean, (on: boolean) => void] {
   return [on, setFocusMode];
 }
 
-/** Opens or closes every collapsible section (`details` element) inside the page area. Returns how many it changed. */
+export const SECTIONS_EVENT = EVENT + ':sections';
+
+/** Opens or closes every collapsible section of the page: `details` elements directly, and the collapsible group headers and
+ * site sections (N-068) through one broadcast they listen to. Returns how many `details` it changed. */
 export function setAllSections(root: ParentNode, open: boolean): number {
   let n = 0;
   root.querySelectorAll('details').forEach((d) => { if (d.open !== open) { d.open = open; n += 1; } });
+  window.dispatchEvent(new CustomEvent<boolean>(SECTIONS_EVENT, { detail: open }));
   return n;
+}
+
+/** N-068: a component with collapsible groups (board columns, pivot groups, site sections) follows the collapse/expand-all gadget. */
+export function useSectionsAll(setOpen: (open: boolean) => void) {
+  useEffect(() => {
+    const h = (e: Event) => setOpen((e as CustomEvent<boolean>).detail === true);
+    window.addEventListener(SECTIONS_EVENT, h);
+    return () => window.removeEventListener(SECTIONS_EVENT, h);
+  }, [setOpen]);
 }

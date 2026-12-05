@@ -1,3 +1,4 @@
+import { CollapsibleSection } from '@/components/CollapsibleSection';
 import { MapPinOff } from 'lucide-react';
 import { validCoords } from '@/lib/libya';
 import { LabelPicker } from '@/components/LabelPicker';
@@ -147,12 +148,12 @@ export function Site() {
             <RecordPin rec={{ kind: 'site', id: s.id, code: s.site_code, name: s.name, path: `/sites/${s.id}` }} signature={siteSignature(s)} />
             <span className={`chip ${TONE[s.overall_status]}`} data-testid="site-status">{t(`status.${s.overall_status}`)}</span>
           </div>
-          <SiteSummaryStrip site={s} />
-          <SiteGantt site={s} />
-          <SiteIdentity site={s} />
-          <SitePendingChanges siteId={s.id} />
+          <CollapsibleSection title={t('site.sec_summary')} testid="site-sec-summary"><SiteSummaryStrip site={s} /></CollapsibleSection>
+          <CollapsibleSection title={t('site.sec_gantt')} testid="site-sec-gantt"><SiteGantt site={s} /></CollapsibleSection>
+          <CollapsibleSection title={t('site.sec_identity')} testid="site-sec-identity"><SiteIdentity site={s} /></CollapsibleSection>
+          <CollapsibleSection title={t('site.sec_pending')} testid="site-sec-pending"><SitePendingChanges siteId={s.id} /></CollapsibleSection>
           <SiteAdminEdit site={s} />
-          <SiteFields site={s} />
+          <CollapsibleSection title={t('site.sec_fields')} testid="site-sec-fields"><SiteFields site={s} /></CollapsibleSection>
           <EntityRelated kind="site" id={s.id} />
           <SiteWeeklyDraft siteId={s.id} />
           {cp && <div className="my-3 flex items-center gap-2 rounded-lg bg-openBg p-3 text-openInk" data-testid="cluster-progress"><Layers size={16} />{t('site.cluster', { code: cp.cluster_code, at: cp.sites_at_te_pac, total: cp.sites_total })}</div>}
