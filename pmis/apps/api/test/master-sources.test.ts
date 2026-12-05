@@ -106,7 +106,7 @@ describe('the columns that were always blank now have a source', () => {
     await makeTask(db, s, 'MS7', 'approved', { actualDate: '2026-03-15' });
     // readiness: the HOTO package valid date is the later of the two dates
     // 3991: the projection table is retired; the view reads the approved register record directly
-    await record(s, 'readiness_handover', null, { hoto_package_actual_date: '2026-06-01', access_keys_handover_date: '2026-06-03', obligations_closure_date: '2026-09-30' });
+    const rdy = await record(s, 'readiness_handover', null, { hoto_package_actual_date: '2026-06-01', access_keys_handover_date: '2026-06-03', obligations_closure_date: '2026-09-30' });
     // Dismantle: the CW part has an RFD and a work end date; the TE part is still a draft with an RFD only
     const cwPart = await record(s, 'dismantle', 'cw', { rfd_date: '2026-07-01', work_start_date: '2026-07-05', work_end_date: '2026-07-09' });
     const tePart = await record(s, 'dismantle', 'te', { rfd_date: '2026-07-02' }, 'entry');
