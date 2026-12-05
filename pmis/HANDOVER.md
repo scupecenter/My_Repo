@@ -198,6 +198,9 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 - 2026-11-29 (data intake DI-1, migration 0930, contract 0.15.930): one normaliser (`alias_norm`, built on `search_norm`) and one alias table (`entity_aliases`) for the names that mean a site, a contractor or a person, on the existing `/import-aliases` endpoint and the Template mapping screen (three more tabs). Same right as the region and role aliases (templates edit for all regions, a reason, audited); an alias is never a grant and is switched off, never deleted. `entity_alias_resolve(kind, text)` is what the next matching steps (DI-2 on) call. Test: `entity-aliases.test.ts`.
 - 2026-11-29 (N-077, no migration, contract 0.15.812): the Risks register has a Matrix view (probability by impact grid); dragging a risk to another cell re-rates it through the normal record edit, with undo. Source: `RegisterRiskMatrix.tsx`.
 | Global search coverage | `apps/api/src/search/search.service.ts`, spec `docs/plans/specs/gap-2-search-coverage.md` | Ctrl+K groups for risks, issues, invoices and linked records (through Register links); hits open the record |
+There is no fixed list here any more. Open work is in the open pull requests and in the `open` (مفتوح) lines of the newest `CHANGELOG.md` entries. Still planned for a later phase: the CPE / end-user installation module and the mobile app.
+- 2026-11-29 (test only): `apps/api/test/site-batch-async.test.ts` watches the large New sites batch sent in the background (202 processing, no second send, progress chunk by chunk, resume after an interruption, a failed row marked while the others go on, L1 send and L2 approve in the background). No migration, no runtime change. API tests need PostgreSQL.
+||||||| 2766ec767
 Open work is in the open pull requests and in the `open` (مفتوح) lines of the newest `CHANGELOG.md` entries.
 
 The pending list (fixed):
