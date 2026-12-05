@@ -14,6 +14,7 @@ info:
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
+    - 0.15.4385 (2026-12-03): U-02 step 1, one pending-decisions list (migration 4385, mirror `db/sql/4385_pending_decisions.sql`). Additive. `GET /me/pending-decisions` (`listMyPendingDecisions`): the open requests of eight kinds (email_change, phone_change, access_request, structure_proposal, link_trigger, data_reset, site_draft, library_form_template) in one shape, oldest first, with counts per kind. Each kind is read through the door it already has, so a caller sees only the kinds they may decide; nothing is decided here. No new table or key.
     - 0.15.4636 (2026-12-03): DAY1-1 step 2, documentation only: the description of `POST /exports/master` names the system (`master_columns`) as the reference of the Master layout, not a workbook file. No path, schema or behaviour change.
     - 0.15.4635 (2026-12-03): DAY1-3, the On-Air sites pulse softly on the site map (web only; no path, schema or migration change). Additive.
     - 0.15.2785 (2026-12-03): N-094, a Slack or Microsoft Teams incoming-webhook destination (migration 5066, mirror `db/sql/5066_chat_webhook.sql`). Additive. The outbound destination kind `chat` (`OutboundDestinationInput.kind`, `OutboundDestination.kind`) and the notification kinds `approval_due` and `sla_escalation` in `event_kinds`. A chat destination listens to those two kinds only (422 `validation_failed` on `/events` otherwise; no other kind may list them). Its URL is stored encrypted (the URL is the secret) and the list shows the host with a masked path. The message is `{text: <notice title>}`; no link, id or body. Same switch, `disable_export` lock, queue, retries, log and audit as 0.15.475. SMS and calendar sync are not built. No table, permission key, role or grant change; the worker door `outbound_claim` also returns the kind.
@@ -17685,6 +17686,26 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /me/pending-decisions:
+    get:
+      tags: [me]
+      operationId: listMyPendingDecisions
+      summary: Requests waiting for a decision, in one list (0.15.4385)
+      description: |
+        0.15.4385. Oldest first. Kinds: `email_change`, `phone_change`, `access_request`, `structure_proposal`, `link_trigger`, `data_reset`, `site_draft`,
+        `library_form_template`. Each kind is read through the door that already exists for it, so a caller sees the kinds they may decide and no others
+        (a kind with no right is absent, not an error). `door` is the screen where the decision is made; this endpoint decides nothing. `limit` caps each kind.
+      parameters:
+      - {name: kind, in: query, required: false, schema: {type: string}, description: 'Comma list of kinds.'}
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200}}
+      responses:
+        '200':
+          description: The pending requests.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PendingDecisions'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/job-registry:
     get:
       tags: [settings]
@@ -27897,6 +27918,30 @@ components:
         master_column: { type: [string, 'null'], description: 'Master column letters (for example `AB`); null for a custom field without a Master export column.' }
         custom: { type: boolean, description: 'true for a custom field.' }
         default_visible: { type: boolean, description: 'Shown by default on the list screen.' }
+    PendingDecisions:
+      description: '0.15.4385. Requests waiting for a decision.'
+      type: object
+      required: [items, counts, unavailable]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/PendingDecision'}
+        counts: {type: object, additionalProperties: {type: integer}, description: 'True total of open requests per kind (not capped by `limit`).'}
+        unavailable:
+          type: array
+          description: 'Kinds whose source failed with an unexpected error (logged); the screen shows "source unavailable" for them. A kind the caller may not read is absent, not listed here.'
+          items: {type: string}
+    PendingDecision:
+      type: object
+      required: [kind, ref, title, requester_id, requester_name, requested_at, door]
+      properties:
+        kind: {type: string, enum: [email_change, phone_change, access_request, structure_proposal, link_trigger, data_reset, site_draft, library_form_template]}
+        ref: {type: string, format: uuid}
+        title: {type: string}
+        requester_id: {type: [string, 'null'], format: uuid}
+        requester_name: {type: [string, 'null']}
+        requested_at: {type: string, format: date-time}
+        door: {type: string, description: 'Web path of the screen where the request is decided.'}
     ExportView:
       type: object
       description: The current view of a list screen. The export has exactly these rows (filters), columns and order, in the Master layout of the source part.
