@@ -77,7 +77,7 @@ describe('rules screens', () => {
     const u = userEvent.setup();
     settings('workflow/freeze');
     await u.click(await screen.findByTestId('freeze-lift'));
-    await u.type(screen.getByTestId('freeze-dialog-reason'), 'Pilot is over early');
+    await u.type(screen.getByTestId('freeze-dialog-reason'), 'Freeze is over early');
     expect(screen.getByTestId('freeze-dialog-submit')).toBeDisabled();
     await u.type(screen.getByTestId('freeze-confirm'), 'structural-freez');
     expect(screen.getByTestId('freeze-dialog-submit')).toBeDisabled();
@@ -250,7 +250,7 @@ describe('online now', () => {
     const u = userEvent.setup();
     renderApp(<OnlineNow />);
     const own = await screen.findByTestId('session-own');
-    const ownRow = own.closest('[role="row"]')!;
+    const ownRow = own.closest('tr')!;
     expect(ownRow.querySelector('[data-testid^="session-revoke-"], [data-testid^="user-revoke-"]')).toBeNull();
     expect(seen[0]).toBe('1');
     const rows = screen.getAllByTestId(/^session-9/);

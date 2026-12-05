@@ -56,7 +56,7 @@ describe('Templates page: Site Register templates', () => {
   it('shows no Site Register template to somebody who has no Templates page (permission)', async () => {
     await signIn('engineer');
     renderApp(<Routed />, { route: '/templates' });
-    expect(await screen.findByTestId('tpl-empty')).toBeInTheDocument();
+    expect(await screen.findByTestId('tpl-cat-empty')).toBeInTheDocument();
     const res = await api.get<{ items: { template_id: string }[] }>('/templates');
     const site = ['TPL-MASTER', 'TPL-DESIGN-ACQ', 'TPL-CIVIL', 'TPL-INSTALL', 'TPL-CLOSURE'];
     expect(res.items.some((i) => site.includes(i.template_id))).toBe(false);
@@ -166,7 +166,7 @@ describe('TPL-MASTER upload', () => {
     await screen.findByTestId('page-register-batch');
     const group = await screen.findByTestId('batch-group');
     expect(within(group).getAllByRole('link')).toHaveLength(3);
-    // the rows say where they came from (sheet and file row), the comparison report of the parallel run
+    // the rows say where they came from (sheet and file row), the comparison report
     expect(await screen.findByTestId('batch-row-2-B4')).toHaveAttribute('data-source', 'Master!2');
     // the sibling opens its own review: a register batch
     const link = within(group).getByText(/GECOL/);
