@@ -22,6 +22,13 @@ state rules are the usual homes), or raise the cap in the same PR and say why. T
 
 The replay does not see triggers made by a loop with `format()` (the `custom_validate_<key>` family and the audit trigger); the database test allows for them.
 
+## Raises so far
+
+- 4125_derived_dates_trigger (T-3): total 49 to 50, insert 31 to 32, update 43 to 44, data_save 32 to 33. The automatic-derivation mandate needs the derived
+dates computed on EVERY write path (form, import, master-import, API token, bulk edit), which only a row trigger covers; folding it into an existing function
+would tie the derived dates to a rule that does not own them. The trigger fires only for the two register_keys it serves, only when the data changes, and the
+feature flags keep it inert until switched on.
+
 ## Real-server run (not scheduled yet)
 
 Same as `docs/ops/load-test.md`, on the production-like host after the link work is merged: seed the 1000-site database, then run saves (insert and update of
