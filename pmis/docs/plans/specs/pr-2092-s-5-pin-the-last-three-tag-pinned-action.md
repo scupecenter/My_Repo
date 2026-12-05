@@ -1,6 +1,6 @@
 # PR 2092: S-5, pin the last three tag-pinned actions in ci.yml by commit
 
-Status: built. CI configuration only. No product code, no migration, no contract change.
+Status: superseded on current main. Main now pins every action in `ci.yml` by commit (newer releases), so after the main merge this PR no longer changes `ci.yml`; it keeps only its notes. CI configuration only. No product code, no migration, no contract change.
 
 ## Problem
 Most actions in `ci.yml` are pinned to a full commit hash. Three were still pinned to the moving tag `v4`: `actions/cache`, `actions/checkout` and `actions/setup-node`, in the Playwright and RLS-check jobs. A moved or re-tagged release would run in CI with no review.
