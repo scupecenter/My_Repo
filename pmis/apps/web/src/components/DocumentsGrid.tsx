@@ -8,6 +8,9 @@ import { useToast } from './Toast';
 import { useVirtualRows } from './useVirtual';
 import { pin, rowPad } from './TableKit';
 import { useTableDisplayDefaults } from '@/api/display';
+import { gxRow, pin, rowPad, totalWidth, tracks } from './TableKit';
+import { WideTotalCell, type WideTotals } from './WideTable';
+import { useExtra } from '@/lib/uiExtras';
 import { DateInput } from '@/components/DateInput';
 
 /** Status colour, icon and label of a grid cell: the icon carries the meaning too, so the colour is never the only cue. */
@@ -31,7 +34,6 @@ export function DocumentsGrid() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const pad = rowPad(useTableDisplayDefaults().density); // Settings > Display density, as every other grid
-  const frozen = pin({ pinned: true }, false);
   const [paste, setPaste] = useState('');
   const [status, setStatus] = useState<GridStatus | ''>('');
   const [from, setFrom] = useState('');
@@ -47,9 +49,15 @@ export function DocumentsGrid() {
   const columns = pages[0]?.columns ?? [];
   const rows = pages.flatMap((p) => p.rows);
   const vr = useVirtualRows(rows.length);   // N-022: only the rows near the viewport render once the grid is long
+  // the totals row (display extra `totals_row`): per document column the count of approved cells (sum), over the rows loaded in the grid
+  const showTotals = useExtra('totals_row');
+  const totals: WideTotals<GridRow> = { storeKey: 'docs-grid', numeric: () => true, value: (code, r) => (r.cells[code]?.status === 'approved' ? 1 : 0) };
   const saved = view.data ?? [];
   const chosen = draft ?? saved;
   const visible = columns.filter((c) => chosen.length === 0 || chosen.includes(c.doc_code));
+  // one track per column: the pinned site column, then every visible document type
+  const cols = [{ id: 'site', px: 220, pinned: true }, ...visible.map((c) => ({ id: c.doc_code, px: 150 }))];
+  const frozen = pin(cols[0]!, false, cols);
   const name = (c: GridColumn) => (i18n.language === 'ar' && c.name_ar) || c.name_en;
   const label = (s: GridStatus) => t(`docsGrid.status_values.${s}`);
   const toggleCol = (code: string) => {
@@ -111,26 +119,49 @@ export function DocumentsGrid() {
               {rows.slice(vr.start, vr.end).map((r) => (
                 <tr key={r.site_id} data-ctx style={vr.on ? { height: vr.rowH } : undefined} className="border-t border-line" data-testid={`docs-grid-row-${r.site_code}`}>
                   <th scope="row" className={`sticky start-0 bg-card px-2 ${pad} text-start font-mono`} style={frozen.style}>{r.site_code}{r.site_name ? <span className="ms-2 font-sans text-mute">{r.site_name}</span> : null}</th>
+          {/* N-019: the grid is laid out by TableKit's tracks (one column track per document type), the site column is pinned */}
+          <div role="table" aria-label={t('docsGrid.title')} aria-rowcount={rows.length + 1} className="text-sm" style={{ minWidth: totalWidth(cols, false) }} data-testid="docs-grid-table">
+            <div role="row" className="gx-head sticky top-0 z-sticky-hi grid items-center text-mute" style={{ gridTemplateColumns: tracks(cols, false) }}>
+              <div role="columnheader" className={`bg-inherit px-2 ${pad} text-start ${frozen.className}`} style={frozen.style}>{t('docsGrid.site')}</div>
+              {visible.map((c) => <div key={c.doc_code} role="columnheader" className={`truncate whitespace-nowrap px-2 ${pad} text-start`} title={c.group_label}>{name(c)}</div>)}
+            </div>
+            <div role="rowgroup">
+              {vr.padTop > 0 && <div aria-hidden="true" style={{ height: vr.padTop }} />}
+              {rows.slice(vr.start, vr.end).map((r, i) => (
+                <div key={r.site_id} role="row" data-ctx {...gxRow(vr.start + i)} style={{ gridTemplateColumns: tracks(cols, false), ...(vr.on ? { height: vr.rowH } : {}) }} className="gx-row grid items-center border-t border-line" data-testid={`docs-grid-row-${r.site_code}`}>
+                  <div role="rowheader" className={`flex items-baseline gap-2 overflow-hidden bg-inherit px-2 ${pad} text-start font-mono ${frozen.className}`} style={frozen.style}>{r.site_code}{r.site_name ? <span className="truncate font-sans text-mute">{r.site_name}</span> : null}</div>
                   {visible.map((c) => {
                     const cell = r.cells[c.doc_code];
-                    if (!cell) return <td key={c.doc_code} className={`px-1 ${pad}`} />;
+                    if (!cell) return <div key={c.doc_code} role="cell" className={`px-1 ${pad}`} />;
                     const { tone, Icon } = LOOK[cell.status];
                     return (
-                      <td key={c.doc_code} className={`px-1 ${pad}`}>
+                      <div key={c.doc_code} role="cell" className={`px-1 ${pad}`}>
                         <button type="button" data-testid={`docs-grid-cell-${r.site_code}-${c.doc_code}`} data-status={cell.status}
                           onClick={() => { setOpen({ row: r, col: c }); setReason(''); }}
                           className={`chip ${tone} inline-flex items-center gap-1`} title={cell.reason ?? label(cell.status)}>
                           <Icon size={12} aria-hidden="true" />{label(cell.status)}{cell.files > 0 ? ` (${cell.files})` : ''}
                         </button>
-                      </td>
+                      </div>
                     );
                   })}
-                </tr>
+                </div>
               ))}
-              {vr.padBottom > 0 && <tr aria-hidden="true" style={{ height: vr.padBottom }}><td colSpan={visible.length + 1} className="p-0" /></tr>}
-              {g.isSuccess && rows.length === 0 && <tr><td className="p-4 text-mute" colSpan={visible.length + 1} data-testid="docs-grid-empty">{t('docsGrid.empty')}</td></tr>}
-            </tbody>
-          </table>
+              {vr.padBottom > 0 && <div aria-hidden="true" style={{ height: vr.padBottom }} />}
+              {g.isSuccess && rows.length === 0 && <p className="p-4 text-mute" data-testid="docs-grid-empty">{t('docsGrid.empty')}</p>}
+            </div>
+            {showTotals && visible.length > 0 && rows.length > 0 && (
+              <div role="rowgroup" className="sticky bottom-0 z-sticky-hi border-t-2 border-line bg-card" data-testid="docs-grid-totals">
+                <div role="row" className="grid items-center" style={{ gridTemplateColumns: tracks(cols, false) }}>
+                  <div role="rowheader" className={`bg-card px-2 ${pad} text-end text-xs font-semibold text-mute ${frozen.className}`} style={frozen.style} title={t('totals.of_rows', { count: rows.length })}>{t('totals.label')}</div>
+                  {visible.map((c) => (
+                    <div key={c.doc_code} role="cell" data-col={c.doc_code} className={`min-w-0 overflow-hidden px-1 ${pad}`}>
+                      <WideTotalCell col={c.doc_code} label={name(c)} rows={rows} totals={totals} />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       )}
       {g.hasNextPage && (

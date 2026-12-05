@@ -1,5 +1,7 @@
 # Links for deliverables, tools and equipment, daily plan and risks (LS-1 item 1)
 
+Status (checked against main 2026-12-04): built, code found: `db/sql/1082_contractor_links.sql`.
+
 Migration 1082 (mirror `db/sql/1082_contractor_links.sql`). Additive: optional fields and `register_links` rows only. No table, no grant, no permission change.
 
 Links: deliverables.contractor_id -> contractors (company); tools_equipment.contractor_id -> contractors (company); tools_equipment.warehouse_record_id -> warehouse; daily_plan.contractor_id -> contractors (company); risks.contractor_id -> contractors (company); risks.meeting_id -> meetings.
