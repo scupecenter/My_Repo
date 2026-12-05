@@ -77,5 +77,7 @@ describe('Settings, automation centre', () => {
     expect(await screen.findByTestId('au-dry-out-weekly-status-missing')).toHaveTextContent('Nothing was sent');
     await u.click(screen.getByTestId('au-log-weekly-status-missing'));
     expect(await screen.findByTestId('au-log-out-weekly-status-missing')).toHaveTextContent('issues.risk_entity_id');
+    // AT-02: the firing target links to the register whose links broke
+    expect(screen.getByRole('link', { name: 'issues.risk_entity_id' })).toHaveAttribute('href', '/registers/issues');
   });
 });
