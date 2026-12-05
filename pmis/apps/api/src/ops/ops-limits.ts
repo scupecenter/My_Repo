@@ -27,6 +27,9 @@ export const OPS_LIMIT_DEFAULTS = {
   'rate.import_per_minute': 10,
   'rate.search_per_minute': 60,
   'registers.custom_max': 20,
+  // 4006: the Site ID list caps (pasted search, grid filter, site lists, template site lists)
+  'search.max_site_ids': 1000,
+  'lists.max_site_ids': 500,
 } as const;
 
 export type OpsLimitKey = keyof typeof OPS_LIMIT_DEFAULTS;
