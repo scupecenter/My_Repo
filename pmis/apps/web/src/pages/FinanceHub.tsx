@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { errText } from '@/components/FormDialog';
 import { EmptyState, LoadingSkeleton } from '@/components/States';
 import { FINANCE_HUB_IDS, HubGrid, HubWidget, type HubWidgetDef } from '@/components/HubWidget';
+import { fmtMoney } from '@/lib/money';
 
 function Stat({ label, value, testid, tone }: { label: string; value: ReactNode; testid: string; tone?: 'late' }) {
   return (
@@ -40,10 +41,10 @@ function BudgetCard() {
             {r.lines.map((l) => (
               <tr key={`${l.scope}:${l.ref}`} className="border-t border-line" data-testid={`fh-budget-row-${l.scope}-${l.ref}`}>
                 <td className="p-1"><span className="chip me-1">{t(`fhub.budget_scope_${l.scope}`)}</span>{l.label}</td>
-                <td className="p-1 text-end tnum">{fmtAmount(l.planned, i18n.language)}</td>
-                <td className="p-1 text-end tnum">{fmtAmount(l.actual, i18n.language)}</td>
-                <td className="p-1 text-end tnum">{fmtAmount(l.paid, i18n.language)}</td>
-                <td className={`p-1 text-end tnum ${l.over ? 'font-bold text-lateInk' : ''}`} data-testid={`fh-budget-var-${l.scope}-${l.ref}`}>{fmtAmount(l.variance, i18n.language)}</td>
+                <td className="p-1 text-end tnum">{fmtMoney(l.planned, i18n.language)}</td>
+                <td className="p-1 text-end tnum">{fmtMoney(l.actual, i18n.language)}</td>
+                <td className="p-1 text-end tnum">{fmtMoney(l.paid, i18n.language)}</td>
+                <td className={`p-1 text-end tnum ${l.over ? 'font-bold text-lateInk' : ''}`} data-testid={`fh-budget-var-${l.scope}-${l.ref}`}>{fmtMoney(l.variance, i18n.language)}</td>
                 <td className={`p-1 text-end tnum ${l.over ? 'font-bold text-lateInk' : ''}`}>{l.used_pct == null ? '—' : `${l.used_pct}%`}</td>
                 <td className="p-1 text-end tnum">{l.progress_pct == null ? '—' : `${l.progress_pct}%`}</td>
                 <td className="p-1 text-end tnum">{l.ev == null ? '—' : fmtAmount(l.ev, i18n.language)}</td>
@@ -82,7 +83,7 @@ export function FinanceHubPage() {
               <Stat label={t('fhub.adv_open')} value={adv!.open_count} testid="fh-adv-open" />
               <Stat label={t('fhub.adv_overdue', { days: cfg.settle_warn_days })} value={adv!.overdue_count} testid="fh-adv-overdue" tone={adv!.overdue_count > 0 ? 'late' : undefined} />
               {adv!.open_amount != null
-                ? <Stat label={t('fhub.adv_amount')} value={`${fmtAmount(adv!.open_amount, i18n.language)} ${adv!.currency ?? 'LYD'}`} testid="fh-adv-amount" />
+                ? <Stat label={t('fhub.adv_amount')} value={fmtMoney(adv!.open_amount, i18n.language, adv!.currency ?? 'LYD')} testid="fh-adv-amount" />
                 : <p className="text-xs text-mute" data-testid="fh-adv-amount-hidden">{t('fhub.amounts_hidden')}</p>}
             </HubWidget>
     ) },
@@ -114,7 +115,7 @@ export function FinanceHubPage() {
                     <li key={r.order_id} className="flex flex-wrap justify-between gap-2 border-t border-line py-1" data-testid="fh-ctl-match-row">
                       <span className="mono">{r.po_wo_no ?? r.order_id.slice(0, 8)}</span>
                       <span>{r.flags.map((x) => t(`fhub.ctl_flag_${x}`)).join(', ')}</span>
-                      <span className="mono">{fmtAmount(r.invoiced ?? 0, i18n.language)} / {fmtAmount(r.ordered_value, i18n.language)}</span>
+                      <span className="mono">{fmtMoney(r.invoiced ?? 0, i18n.language)} / {fmtMoney(r.ordered_value, i18n.language)}</span>
                     </li>))}</ul>
                   {ctl!.match.truncated && <p className="text-xs text-mute">{t('fhub.ctl_truncated')}</p>}
                 </div>)}
@@ -131,7 +132,7 @@ export function FinanceHubPage() {
                     <li key={r.custodian_user_id} className="flex flex-wrap justify-between gap-2 py-0.5" data-testid="fh-ctl-custody-row">
                       <span>{r.name ?? r.custodian_user_id.slice(0, 8)}</span>
                       <span>{t('fhub.ctl_custody_line', { open: r.open_advances, overdue: r.overdue_advances })}</span>
-                      <span className="mono">{r.open_balance != null ? fmtAmount(r.open_balance, i18n.language) : t('fhub.ctl_hidden')}</span>
+                      <span className="mono">{r.open_balance != null ? fmtMoney(r.open_balance, i18n.language) : t('fhub.ctl_hidden')}</span>
                     </li>))}</ul>
                 </div>)}
             </HubWidget>
@@ -149,7 +150,7 @@ export function FinanceHubPage() {
                     {r.site_code && <span className="text-xs"> · {r.site_code}{i18n.language === 'ar' && r.site_name_ar ? ` ${r.site_name_ar}` : r.site_name ? ` ${r.site_name}` : ''}</span>}
                   </span>
                   <span className="shrink-0 text-sm font-bold" data-testid={`fh-out-amt-${i}`}>
-                    {r.open_amount != null ? `${fmtAmount(r.open_amount, i18n.language)} ${outstanding.data?.currency ?? 'LYD'}` : t('fhub.amounts_hidden')}
+                    {r.open_amount != null ? fmtMoney(r.open_amount, i18n.language, outstanding.data?.currency ?? 'LYD') : t('fhub.amounts_hidden')}
                   </span>
                   <span className="shrink-0 text-xs text-mute" data-testid={`fh-out-cnt-${i}`}>{t('fhub.out_count', { count: r.open_count })}</span>
                 </div>
