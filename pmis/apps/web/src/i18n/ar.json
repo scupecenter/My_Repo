@@ -2405,6 +2405,8 @@
     "replies": "الردود",
     "replies_newest": "الردود، الأحدث أولًا ({{count}})",
     "no_replies": "لا توجد ردود بعد.",
+    "react": "استلام",
+    "react_ack": "استلمت",
     "to": "إلى",
     "choose": "اختر شخصًا",
     "rel_manager": "مديرك المباشر",
@@ -3807,6 +3809,12 @@
     "hint": "الإشارة تصل فقط إلى من يستطيع رؤية هذا العنصر.",
     "people": "الأشخاص",
     "reached": "وصلت إلى"
+  },
+  "conversations": {
+    "title": "محادثات غير مقروءة",
+    "messages": "{{count}} في الرسائل",
+    "announcements": "{{count}} بانتظار الرد",
+    "mentions": "{{count}} إشارات"
   },
   "inbox": {
     "title": "صندوق الوارد",

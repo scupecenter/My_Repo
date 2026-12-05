@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { MessageContactsDto, MessageThreadDto, MessageThreadSummaryDto, MessagesService } from './messages.service';
@@ -38,5 +38,17 @@ export class MessagesController {
   @HttpCode(204)
   async read(@Auth() auth: AuthContext, @Param('id') id: string): Promise<void> {
     await this.messages.markRead(auth, id);
+  }
+
+  @Put(':id/reactions')
+  @HttpCode(204)
+  async react(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown): Promise<void> {
+    await this.messages.react(auth, id, body, true);
+  }
+
+  @Delete(':id/reactions')
+  @HttpCode(204)
+  async unreact(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown): Promise<void> {
+    await this.messages.react(auth, id, body, false);
   }
 }

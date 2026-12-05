@@ -2401,6 +2401,8 @@
     "replies": "Replies",
     "replies_newest": "Replies, newest first ({{count}})",
     "no_replies": "No replies yet.",
+    "react": "Acknowledge",
+    "react_ack": "Acknowledged",
     "to": "To",
     "choose": "Choose a person",
     "rel_manager": "your manager",
@@ -3791,6 +3793,12 @@
     "hint": "A mention reaches only people who can see this item.",
     "people": "People",
     "reached": "Reached"
+  },
+  "conversations": {
+    "title": "Unread conversations",
+    "messages": "{{count}} in messages",
+    "announcements": "{{count}} to answer",
+    "mentions": "{{count}} mentions"
   },
   "inbox": {
     "title": "Inbox",

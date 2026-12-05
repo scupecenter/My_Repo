@@ -1,16 +1,17 @@
-import { ArrowLeft, Send, SquarePen } from 'lucide-react';
+import { ArrowLeft, Send, SquarePen, ThumbsUp } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMe } from '@/api/hooks';
-import { useMarkRead, useMessageContacts, useMessageThreads, useReply, useStartThread, useThread } from '@/api/msg';
+import { useMarkRead, useMessageContacts, useMessageReaction, useMessageThreads, useReply, useStartThread, useThread } from '@/api/msg';
 import type { MessageItem, MessageThread, MessageThreadSummary, UserPickerItem } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { PeoplePicker } from '@/components/PeoplePicker';
 import { SavedViews } from '@/components/SavedViews';
 import { PersonTag } from '@/components/PersonTag';
 import { fmtDateTime } from '@/lib/time';
+import { ConversationsStrip } from '@/components/ConversationsStrip';
 
 const SUBJECT_MAX = 200, BODY_MAX = 5000;
 
@@ -36,8 +37,9 @@ function ThreadRow({ th, active }: { th: MessageThreadSummary; active: boolean }
   );
 }
 
-function Bubble({ m, testid, label }: { m: MessageItem; testid: string; label?: string }) {
-  const { i18n } = useTranslation();
+function Bubble({ m, testid, label, onReact }: { m: MessageItem; testid: string; label?: string; onReact?: (messageId: string, emoji: string, on: boolean) => void }) {
+  const { t, i18n } = useTranslation();
+  const ack = m.reactions?.find((r) => r.emoji === '👍');
   return (
     <article data-testid={testid} className="card p-3">
       <header className="mb-1 flex flex-wrap items-center gap-2 text-sm">
@@ -47,6 +49,15 @@ function Bubble({ m, testid, label }: { m: MessageItem; testid: string; label?: 
       </header>
       {/* Plain text only: line breaks kept, nothing is rendered as HTML. */}
       <div className="whitespace-pre-wrap break-words" dir="auto" data-testid={`${testid}-body`}>{m.body}</div>
+      {onReact && (
+        <div className="mt-1 text-xs">
+          <button type="button" aria-pressed={!!ack?.mine} title={ack?.mine ? t('messages.react_ack') : t('messages.react')} data-testid={`${testid}-react`}
+            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 ${ack?.mine ? 'border-openInk bg-openBg text-openInk' : 'border-line text-mute hover:bg-hover'}`}
+            onClick={() => onReact(m.id, '👍', !ack?.mine)}>
+            <ThumbsUp size={12} aria-hidden />{t('messages.react_ack')}{ack?.count ? <span className="font-semibold" data-testid={`${testid}-react-count`}>{ack.count}</span> : null}
+          </button>
+        </div>
+      )}
     </article>
   );
 }
@@ -57,6 +68,7 @@ function ThreadView({ id }: { id: string }) {
   const q = useThread(id);
   const read = useMarkRead();
   const reply = useReply(id);
+  const react = useMessageReaction(id);
   const [body, setBody] = useState('');
   // Opening a thread marks it read, once per thread.
   const { mutate: markRead } = read;
@@ -81,7 +93,7 @@ function ThreadView({ id }: { id: string }) {
         <h2 className="text-xl font-bold" dir="auto" data-testid="thread-title">{th.subject}</h2>
         <p className="flex flex-wrap items-center gap-1 text-sm text-mute">{t('messages.between')} {th.participants.map((p, i) => <span key={p.id}>{i > 0 && <span className="me-1">·</span>}<PersonTag name={p.display_name} employeeId={p.employee_id} /></span>)}</p>
       </div>
-      <Bubble m={th.original} testid="msg-original" label={t('messages.original')} />
+      <Bubble m={th.original} testid="msg-original" label={t('messages.original')} onReact={(mid, emoji, on) => react.mutate({ messageId: mid, emoji, on })} />
       <div className="card p-3" data-testid="reply-box">
         <label htmlFor="reply-body" className="text-sm font-semibold">{t('messages.reply')}</label>
         <textarea id="reply-body" data-testid="reply-body" className="input mt-1 min-h-20" maxLength={BODY_MAX} placeholder={t('messages.reply_placeholder')} value={body} onChange={(e) => setBody(e.target.value)}
@@ -92,7 +104,7 @@ function ThreadView({ id }: { id: string }) {
       <section aria-label={t('messages.replies')} data-testid="reply-list" className="space-y-2">
         <h3 className="text-sm font-semibold text-mute">{t('messages.replies_newest', { count: replies.length })}</h3>
         {replies.length === 0 && <p className="text-sm text-mute" data-testid="replies-empty">{t('messages.no_replies')}</p>}
-        {replies.map((r) => <Bubble key={r.id} m={r} testid={`reply-${r.id}`} />)}
+        {replies.map((r) => <Bubble key={r.id} m={r} testid={`reply-${r.id}`} onReact={(mid, emoji, on) => react.mutate({ messageId: mid, emoji, on })} />)}
       </section>
     </div>
   );
@@ -148,6 +160,7 @@ export function Messages() {
         <h1 className="me-auto text-2xl font-bold">{t('nav.messages')}</h1>
         <button className="btn btn-accent" data-testid="messages-new" onClick={() => setComposing(true)}><SquarePen size={16} />{t('messages.new')}</button>
       </div>
+      <ConversationsStrip />
       <div className="card grid min-h-[calc(100dvh-9rem)] overflow-hidden md:grid-cols-[22rem_1fr]">
         <div className={`${threadId ? 'hidden md:block' : ''} border-e border-line`}>
           <div className="flex flex-wrap items-center gap-2 border-b border-line p-3">

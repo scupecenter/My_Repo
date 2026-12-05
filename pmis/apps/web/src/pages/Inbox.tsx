@@ -18,6 +18,7 @@ import { useUiFeatures } from '@/api/uiFeatures';
 import { byPriority, INBOX_TABS, inTab, isPriority, type InboxTab } from '@/lib/inboxPriority';
 import { notificationTarget, snoozeDate } from '@/lib/x';
 import { DateInput } from '@/components/DateInput';
+import { ConversationsStrip } from '@/components/ConversationsStrip';
 
 
 function SnoozeMenu({ n, onPick }: { n: Notification; onPick: (until: string | null) => void }) {
@@ -91,6 +92,7 @@ export function Inbox() {
   return (
     <div data-testid="page-inbox">
       <PageHeader title={t('inbox.title')} subtitle={t('inbox.subtitle')} context={<span className="chip bg-accentSoft text-accentText" data-testid="inbox-unread">{t('inbox.unread_n', { count: unread })}</span>} />
+      <ConversationsStrip />
       {cfg.tabs_enabled && (
         <div role="group" aria-label={t('inbox.tabs')} className="mb-2 flex flex-wrap gap-1" data-testid="inbox-tabs">
           {INBOX_TABS.map((x) => {
