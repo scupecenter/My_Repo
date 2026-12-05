@@ -1037,6 +1037,10 @@
     "weekly_link_progress": "Progress",
     "weekly_link_issue": "Open issue",
     "weekly_link_stopped": "Stopped at",
+    "weekly_draft_why_late": "late",
+    "weekly_draft_why_rejected": "rejected",
+    "weekly_draft_why_suspended": "suspended",
+    "weekly_draft_blocking": "{{count}} blocking task(s)",
     "weekly_draft_copy": "Copy",
     "weekly_draft_copied": "Copied",
     "weekly_draft_hint": "Assembled from the current site data. Edit it before any use; nothing is stored or sent."

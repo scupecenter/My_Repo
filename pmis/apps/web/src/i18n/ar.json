@@ -1037,6 +1037,10 @@
     "weekly_link_progress": "التقدم",
     "weekly_link_issue": "مشكلة مفتوحة",
     "weekly_link_stopped": "توقف عند",
+    "weekly_draft_why_late": "متأخرة",
+    "weekly_draft_why_rejected": "مرفوضة",
+    "weekly_draft_why_suspended": "معلّقة",
+    "weekly_draft_blocking": "{{count}} مهمة معيقة",
     "weekly_draft_copy": "نسخ",
     "weekly_draft_copied": "تم النسخ",
     "weekly_draft_hint": "مجمّعة من بيانات الموقع الحالية. عدّلها قبل أي استخدام؛ لا يُحفَظ شيء ولا يُرسَل شيء."

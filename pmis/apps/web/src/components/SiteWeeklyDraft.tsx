@@ -59,7 +59,8 @@ export function SiteWeeklyDraft({ siteId }: { siteId: string }) {
           </li>
         ))}
         {d.stopped_at && (
-          <li><span className="text-mute">{t('site.weekly_link_stopped')}: </span><Link className="underline" to={`${site}?task=${d.stopped_at.task_id}`} data-testid="weekly-link-stopped">{d.stopped_at.task_code} {(ar ? d.stopped_at.task_name_ar : null) ?? d.stopped_at.task_name_en}</Link></li>
+          <li><span className="text-mute">{t('site.weekly_link_stopped')}: </span><Link className="underline" to={`${site}?task=${d.stopped_at.task_id}`} data-testid="weekly-link-stopped">{d.stopped_at.task_code} {(ar ? d.stopped_at.task_name_ar : null) ?? d.stopped_at.task_name_en}</Link>
+            <span className="text-mute" data-testid="weekly-stopped-why"> ({t(`site.weekly_draft_why_${d.stopped_at.why}`)}{d.stopped_at.blocker_reason ? `, ${d.stopped_at.blocker_reason}` : ''}{' · '}{t('site.weekly_draft_blocking', { count: d.stopped_at.open_blocking_tasks })})</span></li>
         )}
       </ul>
       <textarea
