@@ -207,6 +207,7 @@ export function useSettingsMode() {
 }
 
 function Layout() {
+  const loc = useLocation();
   const { t } = useTranslation();
   const secVisible = useSecurityVisible();
   const { mode, set, busy } = useSettingsMode();
@@ -223,13 +224,14 @@ function Layout() {
           {t(mode === 'basic' ? 'settings.mode_show_advanced' : 'settings.mode_hide_advanced')}
         </button>
       </nav>
-      <Outlet />
+      <div key={loc.pathname.split('/')[3] ?? ''} className="mo-tab-panel"><Outlet /></div>
     </div>
   );
 }
 
 /** A tab with sections: a small sub-navigation, then the section. System-admin-only sections are hidden from others. */
 function TabFrame({ tab }: { tab: string }) {
+  const loc2 = useLocation();
   const { t } = useTranslation();
   const me = useMe(true);
   const secVisible = useSecurityVisible();
@@ -244,7 +246,7 @@ function TabFrame({ tab }: { tab: string }) {
       </nav>
       <WhereUsed id={`${tab}/${section}`} />
       {/* R3-6: a draft of what is typed on a Settings page, except the security tab (nothing of it is kept in the browser) */}
-      {tab === 'security' ? <Outlet /> : <DraftRegion id={`settings.${tab}.${section}`} scope="settings"><Outlet /></DraftRegion>}
+      <div key={tab + (loc2.pathname.split('/')[4] ?? '')} className="mo-tab-panel">{tab === 'security' ? <Outlet /> : <DraftRegion id={`settings.${tab}.${section}`} scope="settings"><Outlet /></DraftRegion>}</div>
     </div>
   );
 }
