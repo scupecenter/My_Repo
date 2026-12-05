@@ -24,7 +24,7 @@ import { useDashDefaultFilterSettings } from "@/api/dashDefaultFilter";
 import { useDashEmptyStateSettings } from "@/api/dashEmptyState";
 import { useDashNumberFormatSettings } from "@/api/dashNumberFormat";
 import { setDashFormat, na } from "@/lib/dashFormat";
-import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode, Fragment } from "react";
+import { useEffect, useMemo, useState, type ComponentProps, type ReactNode, Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { fmtDate } from "@/lib/time";
@@ -96,6 +96,7 @@ import { useDashboardSettings, useProgressRag } from "@/api/dashboardSettings";
 import { RAG_CLASS, ragTone } from "@/lib/progressRag";
 import { GoalsPanel } from "@/components/GoalsPanel";
 import { SavedViews } from "@/components/SavedViews";
+import { DashTabStrip } from "./dashboardTabStrip";
 import { UnifiedFilter } from "@/components/UnifiedFilter";
 import { decodeFilter, encodeFilter, type FilterTree } from "@/api/views";
 import {
@@ -616,19 +617,6 @@ export function Dashboard() {
     ),
     tabsAllowed,
   );
-  const shownTabs = DASH_TABS.filter((k) => tabsAllowed.includes(k));
-  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  /* DB-T: the tablist keyboard pattern (WAI tabs): the arrows move between the tabs (in RTL the other way), Home and End jump to the ends;
-     the focused tab is chosen with Enter or Space (the buttons keep their click), so an arrow pass does not refetch the dashboard. */
-  const onTabsKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
-    const i = shownTabs.findIndex((_, n) => tabRefs.current[n] === e.target);
-    if (i < 0) return;
-    e.preventDefault();
-    const forward = i18n.dir() === "rtl" ? e.key === "ArrowLeft" : e.key === "ArrowRight";
-    const j = e.key === "Home" ? 0 : e.key === "End" ? shownTabs.length - 1 : forward ? (i + 1) % shownTabs.length : (i - 1 + shownTabs.length) % shownTabs.length;
-    tabRefs.current[j]?.focus();
-  };
   const dashSettings = useDashboardSettings();
   const myLayouts = useMyDashboardLayouts();
   // DB-N: the cards the caller (or the global layout) has listed in the tab's saved order; only those show a no-access line when withheld
@@ -656,6 +644,17 @@ export function Dashboard() {
   const [pipelineTab, setPipelineTab] = useState<"pipeline" | "flow">("pipeline");
   const d = dash.data;
   // N-066: the same view for an earlier reference date, only read while a comparison is chosen
+  // Tab counts: the sites of each scope, read from the same endpoint with the same filters and the reader's own regions. PMO is the whole project (no view),
+  // CW and TE are the sites with at least one applicable task of that view (the view filter of the API). Loaded after the screen itself.
+  const tabCountQ = (k: DashTab): DashboardQuery => ({ ...q, view: k === "pmo" ? "" : tabView(k) });
+  const pmoCount = useDashboard(tabCountQ("pmo"), !!d && tabsAllowed.includes("pmo"));
+  const cwCount = useDashboard(tabCountQ("cw"), !!d && tabsAllowed.includes("cw"));
+  const teCount = useDashboard(tabCountQ("te"), !!d && tabsAllowed.includes("te"));
+  const tabCounts: Partial<Record<DashTab, number>> = {};
+  for (const [k, r] of [["pmo", pmoCount], ["cw", cwCount], ["te", teCount]] as const) {
+    const n = r.data?.headline?.sites_total;
+    if (typeof n === "number") tabCounts[k] = n;
+  }
   const prevDash = useDashboard({ ...q, ref_date: cmp ? compareRefDate(refDate, cmp) : "" }, !!cmp && !!d);
   const pd = cmp ? prevDash.data : undefined;
   // DB-P15: the filter written on printed pages and cards, and the one-card CSV
@@ -1203,40 +1202,14 @@ export function Dashboard() {
       </header>
       <DashboardAlertsStrip />
 
-      {/* F6: the three sections, as tabs (the tab sets the view filter) */}
-      <div
-        role="tablist"
-        aria-label={t("dash.tabs.label")}
-        className="flex flex-wrap gap-2 print:hidden"
-        data-testid="dash-tabs"
-        onKeyDown={onTabsKeyDown}
-      >
-        {/* DB-T: an unavailable tab is aria-disabled, not disabled: a disabled button swallows its own title, so the reason was never shown; now it reads on hover and focus, and the click is guarded instead */}
-        {shownTabs.map((k, i) => {
-          const on = tab === k;
-          const available =
-            k === "pmo" ||
-            !d ||
-            (d.filters.views ?? []).some((v) => v.code === tabView(k));
-          return (
-            <button
-              key={k}
-              type="button"
-              role="tab"
-              ref={(el) => { tabRefs.current[i] = el; }}
-              aria-selected={on}
-              aria-disabled={!available || undefined}
-              tabIndex={on ? 0 : -1}
-              title={available ? undefined : t("dash.tabs.unavailable")}
-              className={`btn ${on ? "btn-primary" : ""} ${available ? "" : "cursor-not-allowed opacity-50"}`}
-              data-testid={`dash-tab-${k}`}
-              onClick={() => { if (available) selectTab(k); }}
-            >
-              {t(`dash.tabs.${k}`)}
-            </button>
-          );
-        })}
-      </div>
+      {/* F6: the three sections as tabs: PMO is the whole project, CW and TE are its parts (the tab sets the view filter) */}
+      <DashTabStrip
+        tabs={DASH_TABS.filter((k) => tabsAllowed.includes(k))}
+        tab={tab}
+        available={(k) => k === "pmo" || !d || (d.filters.views ?? []).some((v) => v.code === tabView(k))}
+        onSelect={selectTab}
+        counts={tabCounts}
+      />
 
       {/* filters, reference date, export */}
       <div
