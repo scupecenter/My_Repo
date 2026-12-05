@@ -209,6 +209,25 @@ export const toolsEquipment: RegisterDefinition = {
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
   ],
 };
+// G-3 (migration 1132): Technical Queries & Submittals.
+export const techQueries: RegisterDefinition = {
+  register_key: 'tech_queries', name_en: 'Technical Queries & Submittals', name_ar: 'الاستفسارات الفنية والتسليمات', module_key: 'tech_queries', site_scoped: true, multiple_per_site: true, approval_levels: 2,
+  fields: [
+    F('tq_no', 'Reference', 'المرجع', 'text', 'Query', { required: true, in_list: true }),
+    F('kind', 'Kind', 'النوع', 'list', 'Query', { required: true, in_list: true, options: ['TQ', 'Drawing', 'MethodStatement', 'Material', 'Other'] }),
+    F('subject', 'Subject', 'الموضوع', 'text', 'Query', { required: true, in_list: true }),
+    F('revision', 'Revision', 'المراجعة', 'text', 'Query', { in_list: true }),
+    F('submitted_date', 'Submitted', 'تاريخ الإرسال', 'date', 'Dates'),
+    F('due_date', 'Due Date', 'تاريخ الاستحقاق', 'date', 'Dates', { in_list: true }),
+    F('status', 'Status', 'الحالة', 'list', 'Status', { required: true, in_list: true, options: ['Open', 'Submitted', 'Approved', 'ApprovedComments', 'Rejected', 'Closed'] }),
+    F('reply_date', 'Reply Date', 'تاريخ الرد', 'date', 'Status'),
+    F('reply_summary', 'Reply', 'الرد', 'text', 'Status'),
+    F('contractor_record_id', 'Contractor', 'المقاول', 'text', 'Links', { in_list: true }),
+    F('task_code', 'Task Held Back', 'المهمة المتأثرة', 'text', 'Links'),
+    F('issue_record_id', 'Issue', 'المشكلة', 'text', 'Links'),
+    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
+  ],
+};
 // G-1 (migration 1130): Contract Quantities (BOQ).
 export const contractBoq: RegisterDefinition = {
   register_key: 'contract_boq', name_en: 'Contract Quantities (BOQ)', name_ar: 'كميات العقد (BOQ)', module_key: 'contract_boq', site_scoped: false, multiple_per_site: true, approval_levels: 2,
@@ -306,7 +325,7 @@ export const REGISTER_DEFS: RegisterDefinition[] = [
   more('quality', 'Quality', 'الجودة', 'quality', true, ['qc', 'snag', 'itp', 'ncr']), more('issues', 'Issue Log', 'سجل المشاكل', 'issues', true), more('risks', 'Risk Register', 'سجل المخاطر', 'risks', false),
   more('change_control', 'Change Control', 'ضبط التغيير', 'change_control', true), more('readiness_handover', 'Readiness & Handover', 'الجاهزية والتسليم', 'readiness', true),
   more('as_built', 'As-Built', 'كما نُفّذ', 'as_built', true, ['cw_part', 'te_part']), meetings,
-  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, contractBoq, warrantyDlp, invoices, deliverables, toolsEquipment,
+more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, techQueries, contractBoq, warrantyDlp, invoices, deliverables, toolsEquipment,
 ];
 /** The template of each register (contract 0.7.0: one `TPL-*` per register, issued by the database). Only these four have a sample upload in the mock. */
 // 0.15.240: intake triage on the Issue Log and the Change Control Log (RegisterDefinition.triage_enabled)
@@ -322,6 +341,7 @@ export const TEMPLATE_OF_REGISTER: Record<string, string> = {
   deliverables: 'TPL-DELIVERABLES',
   incidents: 'TPL-INCIDENTS',
   tools_equipment: 'TPL-TOOLS-EQUIPMENT',
+  tech_queries: 'TPL-TECH-QUERIES',
   contract_boq: 'TPL-CONTRACT-BOQ',
   warranty_dlp: 'TPL-WARRANTY-DLP',
 };
