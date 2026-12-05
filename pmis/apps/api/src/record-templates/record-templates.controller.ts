@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { RecordTemplatesService } from './record-templates.service';
 
-/** Record templates (contract 0.15.621; sharing and the per-register default FT-19, contract 0.15.4250). The list is the caller's own plus the shared ones. */
+/** Record templates (contract 0.15.621; sharing and the per-register default FT-19, contract 0.15.4260). The list is the caller's own plus the shared ones. */
 @Controller('record-templates')
 export class RecordTemplatesController {
   constructor(private readonly svc: RecordTemplatesService) {}
