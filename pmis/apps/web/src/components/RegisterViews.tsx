@@ -180,7 +180,8 @@ export function RegisterWide({ pending, def, records, admin, regionName, onOpen,
         return onSave(row.rec, f.code, value === '' ? null : value);
       }}
       picked={picked} onPick={onPick} onPickAll={onPickAll} hasMore={hasMore} loadingMore={loadingMore} onMore={onMore} moreTestid="register-wide-more"
-      loaded={loaded} filtered={filtered} onClear={onClear} emptyTestid="register-empty" emptyTitle={t('registers.empty')} />
+      loaded={loaded} filtered={filtered} onClear={onClear} emptyTestid="register-empty" emptyTitle={t('registers.empty')}
+      totals={{ numeric: (k) => byCode.get(k)?.type === 'number', value: (k, row) => { const f = byCode.get(k); const v = f ? row.rec.data[f.code] : undefined; return typeof v === 'number' && Number.isFinite(v) ? v : null; }, storeKey: `reg.${def.register_key}` }} />
   );
 }
 
@@ -373,8 +374,6 @@ export function RegisterCalendar({ def, records, field, endField, onOpen, partia
     const start = day(r.data[field.code]);
     const e = end ? day(r.data[end.code]) : '';
     return { id: r.id, label, date: start, late: false, ...(end && iso.test(e) && e > start ? { end: e } : {}), ...(end && onSetDates && iso.test(start) && !editRefusal(t, r, end, admin) ? { resizable: true } : {}) };
-    return { id: r.id, label, date: String(r.data[field.code] ?? '').slice(0, 10), late: false,
-      movable: !!r.allowed_actions?.includes('edit') && !field.read_only && (!!admin || (!field.locked && !r.locked)) };
   });
   const shiftDays = (from: string, to: string, v: string) => new Date(Date.parse(`${v}T00:00:00Z`) + (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`))).toISOString().slice(0, 10);
   return (
@@ -528,7 +527,7 @@ export function RegisterTimeline({ def, records, onOpen, partial }: {
       {!model ? <EmptyState testid="register-timeline-empty" title={t('timeline.empty')} hint={t('timeline.empty_hint')} /> : (
         <div dir="ltr" className="overflow-x-auto">
           <div className="min-w-[640px]">
-            <div className="relative ms-[12.5rem] me-2 h-6 border-b border-line text-[11px] text-mute" aria-hidden>
+            <div className="relative ms-[12.5rem] me-2 h-6 border-b border-line text-xs text-mute" aria-hidden>
               {model.months.map((m) => <span key={m.day} className="absolute -translate-x-1/2" style={{ left: `${posPct(model, m.day)}%` }}>{m.label}</span>)}
             </div>
             <div className="relative">

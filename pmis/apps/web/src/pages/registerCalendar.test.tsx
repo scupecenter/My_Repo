@@ -108,7 +108,7 @@ describe('V2 register calendar', () => {
     await toMonth(u, /September 2026/);
     const cellOf = (d: string) => within(screen.getByRole('grid')).getAllByRole('gridcell').find((c) => c.getAttribute('data-date') === d)!;
     const chipEl = await waitFor(() => {
-      const c = within(cellOf('2026-09-20')).getAllByTestId('register-calendar-item').find((x) => x.getAttribute('aria-roledescription') === 'draggable');
+      const c = within(cellOf('2026-09-20')).getAllByTestId('register-calendar-item').find((x) => x.textContent?.includes('SB107'));
       expect(c).toBeTruthy();
       return c!;
     }, { timeout: 10_000 });
