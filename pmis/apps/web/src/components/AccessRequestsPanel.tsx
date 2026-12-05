@@ -1,10 +1,10 @@
+import { Select } from '@/components/Select';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAccessRequests, useCatalogue, useDecideAccessRequest, useEffectiveAccess, useProfiles, useReplaceProfile, type AccessRequest } from '@/api/admin';
 import type { PermissionProfile, PermissionProfileInput } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
-import { Select } from '@/components/Select';
 
 /** The body of the existing profile PUT with View on one module added (nothing else changes; a profile that has it already is sent as it is). */
 export function profileWithView(profile: PermissionProfile, moduleKey: string, reason: string): PermissionProfileInput {

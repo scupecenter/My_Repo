@@ -1,3 +1,4 @@
+import { Select } from '@/components/Select';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FACTORS, useCompanyScoreSettings, useSetCompanyScoreSettings, type ScoreSettings, type ScoreSettingsInput } from '@/api/companyScore';
@@ -6,7 +7,6 @@ import { CustomFactorsSettings } from '@/components/CustomFactorsSettings';
 import { FreezeMonth } from '@/components/ScoreHistory';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
-import { Select } from '@/components/Select';
 
 type Form = Record<string, string>;
 const OTHER = ['delay_ceiling', 'grace_days', 'cost_ceiling_pct'] as const;

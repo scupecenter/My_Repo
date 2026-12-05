@@ -1,3 +1,4 @@
+import { Select } from '@/components/Select';
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { nextCustomCode, useCustomWidgets, useSetCustomWidgets, type CustomWidget } from "@/api/customWidgets";
@@ -6,7 +7,6 @@ import { useFilterFields, type FilterTree } from "@/api/views";
 import { FilterTreeEditor } from "@/components/FilterBuilder";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
-import { Select } from '@/components/Select';
 
 const MEASURES = ["count", "share", "avg_days"] as const;
 const CHARTS = ["none", "bar", "donut"] as const;

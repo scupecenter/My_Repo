@@ -1,3 +1,4 @@
+import { Select } from '@/components/Select';
 import { Check, CornerDownRight, MessageSquare, ThumbsUp } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState, type ReactNode } from 'react';
@@ -8,7 +9,6 @@ import type { Comment, UserPickerItem } from '@/api/types';
 import { slashOptions, splitLinks, splitQuote } from '@/lib/commentRich';
 import { insertMention, mentionQuery, mentionTokens, splitMentions } from '@/lib/x';
 import { DictateButton } from './DictateButton';
-import { Select } from '@/components/Select';
 
 /** The text of a comment with each `@1234` token shown as a chip. */
 export function CommentBody({ text }: { text: string }) {

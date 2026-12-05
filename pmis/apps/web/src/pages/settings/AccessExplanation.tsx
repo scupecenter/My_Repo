@@ -1,3 +1,4 @@
+import { Select } from '@/components/Select';
 import { HelpCircle } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -5,7 +6,6 @@ import { useCatalogue, useUsers } from '@/api/admin';
 import { useMe } from '@/api/hooks';
 import { useAccessExplanation } from '@/api/settings';
 import { QueryFallback } from '@/components/States';
-import { Select } from '@/components/Select';
 
 /** One source row of the answer (the contract types the rows loosely: the database lists them by `source`). */
 interface ExplanationSource { source: string; role?: string; role_name?: string; regions?: string[] | '*'; grantor?: { display_name?: string } | null }

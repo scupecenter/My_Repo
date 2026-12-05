@@ -1,3 +1,4 @@
+import { ChooserSelect } from '@/components/ui/ChooserSelect';
 import { WeatherBadge } from '@/components/WeatherBadge';
 import { ChevronLeft, ChevronRight, ClipboardCopy, Download, FileSpreadsheet, ListPlus, Lock, LockOpen, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
 import { RequiredMark } from '@/components/RequiredMark';
@@ -360,14 +361,11 @@ function RowDialog({ row, tab, onClose, onSave, busy, error }: {
             <input className="input mt-1 font-normal" data-testid="daily-plan-field-plan_type_other" maxLength={300} value={planOther} onChange={(e) => setPlanOther(e.target.value)} />
           </label>
         )}
-        <label className="text-sm font-semibold">{t('dailyPlan.col.company')}
-          <Select className="input mt-1 font-normal" data-testid="daily-plan-field-company" value={company} disabled={companies.isError} onChange={(e) => setCompany(e.target.value)}>
-            <option value="">{t('dailyPlan.empty_value')}</option>
-            {(companies.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            {company && !(companies.data ?? []).some((c) => c.id === company) && <option value={company}>{vals.company ?? company}</option>}
-          </Select>
-          {companies.isError && <span className="text-xs font-normal text-mute">{t('dailyPlan.company_unavailable')}</span>}
-        </label>
+        <div className="text-sm font-semibold">
+          <ChooserSelect testid="daily-plan-field-company" label={t('dailyPlan.col.company')} value={company} placeholder={t('dailyPlan.empty_value')} noneLabel={t('dailyPlan.empty_value')}
+            options={[...(companies.data ?? []).map((c) => ({ id: c.id, label: c.name })), ...(company && !(companies.data ?? []).some((c) => c.id === company) ? [{ id: company, label: vals.company ?? company }] : [])]}
+            onChange={setCompany} />
+        </div>
         <div className="text-sm font-semibold sm:col-span-2">{t('dailyPlan.col.assignee')}
           <div className="mt-1 font-normal"><PeoplePicker id="daily-plan-assignee" single value={assignee} onChange={setAssignee} /></div>
         </div>

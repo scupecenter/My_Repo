@@ -30,7 +30,8 @@ describe('Access transparency', () => {
     const u = userEvent.setup();
     page('/admin/settings/security/review');
     await screen.findByTestId('page-access-review');
-    await u.selectOptions(await screen.findByTestId('accrev-module'), 'sites');
+    await u.click(await screen.findByTestId('accrev-module'));
+    await u.click(await screen.findByTestId('accrev-module-opt-sites'));
     const table = await screen.findByTestId('accrev-table');
     expect(table.textContent).toContain('Mona Fathi');
     expect(table.textContent).toContain('Samir Ali');

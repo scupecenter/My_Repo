@@ -1,3 +1,4 @@
+import { Select } from '@/components/Select';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLinkFills, useSaveLinkFills, type LinkFill } from '@/api/linkFills';
@@ -6,7 +7,6 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
-import { Select } from '@/components/Select';
 
 /**
  * Settings > Registers > Fill linked records (automation item 9, migration 0772). A rule says: when a record of this register gets its final approval, copy this field of it

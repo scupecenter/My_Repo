@@ -1,3 +1,4 @@
+import { ChooserSelect } from '@/components/ui/ChooserSelect';
 import { Snowflake, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -5,7 +6,6 @@ import { useRegions } from '@/api/sites';
 import { useCreatePlanFreeze, useHidePlanFreeze, usePlanFreezeReport, usePlanFreezes } from '@/api/x';
 import { errText } from './FormDialog';
 import { EmptyState, ErrorState, LoadingSkeleton } from './States';
-import { Select } from '@/components/Select';
 
 const days = (n: number | null | undefined) => (n === null || n === undefined ? '-' : n > 0 ? `+${n}` : String(n));
 
@@ -36,11 +36,8 @@ export function PlanBaselines({ region }: { region: string }) {
       </header>
       <div className="flex flex-wrap items-end gap-2">
         {items.length > 0 && (
-          <label>{t('planfreeze.version')}
-            <Select className="input ms-1" data-testid="planfreeze-select" value={id} onChange={(e) => setPick(e.target.value)}>
-              {items.map((f) => <option key={f.id} value={f.id}>{f.label} ({f.frozen_at.slice(0, 10)})</option>)}
-            </Select>
-          </label>
+          <ChooserSelect testid="planfreeze-select" label={t('planfreeze.version')} value={id} placeholder={t('planfreeze.version')}
+            options={items.map((f) => ({ id: f.id, label: `${f.label} (${f.frozen_at.slice(0, 10)})` }))} onChange={(v) => setPick(v)} />
         )}
         {list.data.can_freeze && (
           <>

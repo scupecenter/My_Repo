@@ -1,3 +1,4 @@
+import { Select } from '@/components/Select';
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -8,7 +9,6 @@ import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
-import { Select } from '@/components/Select';
 
 const SOURCES = ["snapshots", "tasks", "tasks_reports"] as const;
 type Src = (typeof SOURCES)[number];
