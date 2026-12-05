@@ -15,11 +15,11 @@ export function decodeCursor(cursor: string | undefined, arity: number): string[
   throw problems.badRequest('The cursor is not valid.');
 }
 
-export function parseLimit(raw: unknown): number {
+export function parseLimit(raw: unknown, max = 200): number {
   if (raw === undefined || raw === '') return 50;
   const n = typeof raw === 'string' && /^[0-9]+$/.test(raw) ? Number(raw) : NaN;
-  if (!Number.isInteger(n) || n < 1 || n > 200) {
-    throw problems.validation([{ path: '/limit', code: 'invalid', message: 'limit is an integer from 1 to 200.' }]);
+  if (!Number.isInteger(n) || n < 1 || n > max) {
+    throw problems.validation([{ path: '/limit', code: 'invalid', message: `limit is an integer from 1 to ${max}.` }]);
   }
   return n;
 }

@@ -22,6 +22,8 @@ export const OPS_LIMIT_DEFAULTS = {
   'login.ip_max_seconds': 60,
   'login.identifier_attempts': 5,
   'media.thumbnails_per_minute': 120,
+  // 1631 (SET-DEEP-9): the Library archive list page cap; every other list keeps 200 in parseLimit
+  'library.page_max': 200,
   // 0913 (S-3): the per-person per-minute guard of the heavy routes; 0 = no limit
   'rate.export_per_minute': 10,
   'rate.import_per_minute': 10,
