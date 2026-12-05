@@ -25,11 +25,11 @@ BEGIN
   vid := gen_random_uuid();
   INSERT INTO public.baseline_versions (id, version, label, status) VALUES (vid, vno, lbl, 'draft');
   INSERT INTO public.baseline_entries (version_id, site_id, region_id, milestone_code, baseline_date, planned_start)
-  SELECT vid, s.id, s.region_id, p.milestone_code, p.proposed_date, NULL
+  SELECT DISTINCT ON (s.id, p.milestone_code) vid, s.id, s.region_id, p.milestone_code, p.proposed_date, NULL
     FROM public.sites s
     CROSS JOIN LATERAL public.baseline_proposal(s.id) p
    WHERE s.overall_status <> 'cancelled' AND p.proposed_date IS NOT NULL
-   ON CONFLICT (version_id, site_id, milestone_code) DO NOTHING;
+   ORDER BY s.id, p.milestone_code;
   GET DIAGNOSTICS n = ROW_COUNT;
   SELECT count(DISTINCT site_id) INTO sites_n FROM public.baseline_entries WHERE version_id = vid;
   PERFORM public.calc_audit('baseline_create_draft', 'baseline_version', vid::text, NULL,
