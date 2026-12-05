@@ -4,6 +4,7 @@ import { DndRoot, DragItem, DropZone } from './dnd/Dnd';
 import { useTranslation } from 'react-i18next';
 import { monthGrid, type DayItem } from '@/lib/monthGrid';
 
+const TONES = ['bg-openBg text-openInk', 'bg-waitBg text-waitInk', 'bg-doneBg text-doneInk', 'bg-lockBg text-lockInk'];
 export type CalView = 'month' | 'week' | 'day' | 'agenda';
 const VIEWS: CalView[] = ['month', 'week', 'day', 'agenda'];
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -43,7 +44,7 @@ export function CalendarGrid({ testid, items, onOpen, head, onMove }: {
   // MO-4: the same drag layer as the boards; the screen's onMove decides what a move does and whether the caller may
   const chip = (i: DayItem, full = false, draggable = false) => (
     <DragItem as="button" key={i.id} id={i.id} label={i.label} disabled={!onMove || !draggable || i.movable === false} type="button" onClick={() => onOpen(i.id)} title={i.label}
-      className={`mt-0.5 block w-full rounded px-1 text-start ${full ? '' : 'truncate'} ${i.late ? 'bg-lateBg text-lateInk' : 'bg-openBg text-openInk'}`} data-testid={`${testid}-item`}>{i.label}</DragItem>
+      className={`mt-0.5 block w-full rounded px-1 text-start ${full ? '' : 'truncate'} ${i.late ? 'bg-lateBg text-lateInk' : 'bg-openBg text-openInk'(TONES[(i.tone ?? 0) % TONES.length] ?? TONES[0])}`} data-testid={`${testid}-item`}>{i.label}</DragItem>
   );
   const cell = (date: string, dim: boolean, max: number | null) => {
     const its = byDay(date);
