@@ -1,0 +1,1 @@
+- Procurement P1 fields (migration 4134): money (value, currency, VAT, terms), supplier link, expected delivery date, PR/PO document, and `order_status` becomes the Settings list `OrderStatus` (pending, open).
