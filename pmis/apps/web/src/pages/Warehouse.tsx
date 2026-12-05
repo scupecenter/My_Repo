@@ -4,7 +4,7 @@ import { EntityRelatedButton } from '@/components/EntityRelated';
 import { NewMovementDialog } from '@/components/NewMovementDialog';
 import { ScanButton } from '@/components/ScanButton';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError } from '@/api/client';
@@ -231,7 +231,7 @@ function Items() {
   );
 }
 
-function Movements() {
+function Movements({ movementId }: { movementId?: string | null }) {
   const { t } = useTranslation();
   const [status, setStatus] = useState('');
   const [adv, setAdv] = useState('');
@@ -243,6 +243,16 @@ function Movements() {
   const [creating, setCreating] = useState(false);
   // DN and RN, and the quarantine exits (Q270); the other documents (PL, OPEN, ADJ) have no site and are kept in the register.
   const items = (list.data?.items ?? []).filter((m) => m.kind === 'issue' || m.kind === 'return' || m.kind === 'quarantine_exit');
+  // A-08: a ?movement= link opens the movement: expand its edit form when it is editable, and bring its row into view.
+  /* eslint-disable react-hooks/set-state-in-effect -- opening a linked movement is a one-shot external trigger (the URL), not derived state */
+  useEffect(() => {
+    if (!movementId || !list.isSuccess) return;
+    const m = (list.data?.items ?? []).find((x) => x.id === movementId);
+    if (!m) return;
+    if (m.status === 'pending' && m.register_record_id) setEditing(m.id);
+    document.querySelector(`[data-testid="wh-mv-${m.doc_no ?? m.id}"]`)?.scrollIntoView?.({ block: 'nearest' });
+  }, [movementId, list.isSuccess, list.data]);
+  /* eslint-enable react-hooks/set-state-in-effect */
   const stdCols: StdCol<StockMovement>[] = [
     { id: 'doc_no', label: t('wh.doc_no'), w: 150, pinned: true, text: (m) => m.doc_no ?? '', cell: (m) => <span className="mono font-bold">{m.register_record_id ? <Link className="underline" to={`/registers/warehouse?record=${m.register_record_id}`}>{m.doc_no ?? '—'}</Link> : (m.doc_no ?? '—')}</span> },
     { id: 'type', label: t('wh.type'), w: 220, multi: true, text: (m) => (m.record_type ?? m.kind).toUpperCase(),
@@ -258,7 +268,7 @@ function Movements() {
   return (
     <div data-testid="wh-movements">
       {creating && <NewMovementDialog onClose={() => setCreating(false)} />}
-      <StandardTable<StockMovement> screen="warehouse-movements" testid="wh-movement-table" cols={stdCols} rows={items} rowId={(m) => m.id} rowTestId={(m) => `wh-mv-${m.doc_no ?? m.id}`} rowAttrs={(m) => ({ 'data-status': m.status })}
+      <StandardTable<StockMovement> screen="warehouse-movements" testid="wh-movement-table" cols={stdCols} rows={items} rowId={(m) => m.id} rowTestId={(m) => `wh-mv-${m.doc_no ?? m.id}`} rowAttrs={(m) => ({ 'data-status': m.status })} activeId={movementId ?? null}
         loading={list.isLoading} error={list.isError} onRetry={() => void list.refetch()} empty={t('wh.empty')} exportName="warehouse-movements" noun="documents"
         views={<SavedViews<Record<string, unknown>> screen="warehouse-movements" value={{ status, ...(decodeFilter(adv) ? { advanced: decodeFilter(adv) } : {}) }} empty={{ status: '' }}
           onApply={(v) => { setStatus(String(v.status ?? '')); setAdv(encodeFilter((v as { advanced?: FilterTree }).advanced)); }} />}
@@ -588,7 +598,9 @@ export function Warehouse() {
   const { t } = useTranslation();
   const [sp] = useSearchParams();
   const wanted = sp.get('tab');
-  const [tab, setTab] = useState<Tab>((['items', 'movements', 'stock', 'flow', 'reorder', 'rma', 'dispatch', 'gate', 'demand', 'gaps'] as const).find((x) => x === wanted) ?? 'items');
+  // A-08: a related-records link may name one movement (?movement=) without a tab; open the movements tab.
+  const movementId = sp.get('movement');
+  const [tab, setTab] = useState<Tab>((['items', 'movements', 'stock', 'flow', 'reorder', 'rma', 'dispatch', 'gate', 'demand', 'gaps'] as const).find((x) => x === wanted) ?? (movementId ? 'movements' : 'items'));
   return (
     <div data-testid="page-warehouse">
       <div className="mb-3 flex items-center gap-3">
@@ -601,7 +613,7 @@ export function Warehouse() {
             className={`px-3 py-2 text-sm ${tab === k ? 'border-b-2 border-accent font-semibold' : 'text-mute'}`}>{t(`wh.tab_${k}`)}</button>
         ))}
       </div>
-      {tab === 'items' && <Items />}{tab === 'movements' && <Movements />}{tab === 'stock' && <Stock />}{tab === 'flow' && <MaterialsFlowTab />}{tab === 'reorder' && <ReorderLimits />}{tab === 'rma' && <SupplierReturns />}{tab === 'dispatch' && <Dispatch />}{tab === 'gate' && <GateLog />}{tab === 'demand' && <Demand />}{tab === 'gaps' && <Gaps />}
+      {tab === 'items' && <Items />}{tab === 'movements' && <Movements movementId={movementId} />}{tab === 'stock' && <Stock />}{tab === 'flow' && <MaterialsFlowTab />}{tab === 'reorder' && <ReorderLimits />}{tab === 'rma' && <SupplierReturns />}{tab === 'dispatch' && <Dispatch />}{tab === 'gate' && <GateLog />}{tab === 'demand' && <Demand />}{tab === 'gaps' && <Gaps />}
     </div>
   );
 }
