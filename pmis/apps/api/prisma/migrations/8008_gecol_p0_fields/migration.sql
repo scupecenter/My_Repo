@@ -4,6 +4,15 @@
 -- and the register's own status as a Settings list (pending, open: values the owner fixes in Settings).
 SELECT set_config('app.region_ids', '*', true);
 
+-- Closed lists as Settings catalogues (every list field reads a catalogue: field-types.test.ts).
+INSERT INTO list_catalogues (code, name_en, name_ar, critical, status, allow_other, description) VALUES
+  ('PhaseType', 'Electrical phase', 'الأطوار الكهربائية', false, 'confirmed', false, 'Phase of a utility connection; editable in Settings.')
+ON CONFLICT (code) DO NOTHING;
+INSERT INTO list_values (catalogue_code, code, label_en, label_ar, sort_order) VALUES
+  ('PhaseType', 'Single-phase', 'Single-phase', 'أحادي الطور', 10),
+  ('PhaseType', 'Three-phase', 'Three-phase', 'ثلاثي الأطوار', 20)
+ON CONFLICT (catalogue_code, code) DO NOTHING;
+
 INSERT INTO list_catalogues (code, name_en, name_ar, critical, status, allow_other, description) VALUES
   ('GecolStatus', 'Grid power status', 'حالة كهرباء GECOL', false, 'pending', true, 'The grid power record own status (records review P0); open until the owner fixes the values in Settings.')
 ON CONFLICT (code) DO NOTHING;
@@ -25,7 +34,7 @@ INSERT INTO register_fields (register_key, code, label_en, label_ar, field_type,
   ('gecol', 'capacity_kw',         'Requested Capacity (kW)',    'القدرة المطلوبة (ك.و)',   'number',    false, false, false, NULL, false, 'Survey and layout',  45,  NULL),
   ('gecol', 'capacity_kva',        'Connection Capacity (kVA)',  'قدرة الربط (ك.ف.أ)',      'number',    false, false, false, NULL, false, 'Survey and layout',  46,  NULL),
   ('gecol', 'voltage_level',       'Voltage Level',              'مستوى الجهد',             'text',      false, false, false, NULL, false, 'Survey and layout',  47,  NULL),
-  ('gecol', 'phase_type',          'Phase',                      'الأطوار',                 'list',      false, false, false, '["Single-phase", "Three-phase"]'::jsonb, false, 'Survey and layout', 48, NULL),
+  ('gecol', 'phase_type',          'Phase',                      'الأطوار',                 'list',      false, false, false, NULL, false, 'Survey and layout', 48, 'PhaseType'),
   ('gecol', 'connection_fee',      'Connection Fee (LYD)',       'رسوم الربط (د.ل)',        'number',    false, false, false, NULL, false, 'Notice and works',   85,  NULL),
   ('gecol', 'deposit',             'Deposit (LYD)',              'التأمين (د.ل)',           'number',    false, false, false, NULL, false, 'Notice and works',   86,  NULL),
   ('gecol', 'payment_ref',         'Payment Reference',          'مرجع الدفع',              'text',      false, false, false, NULL, false, 'Notice and works',   87,  NULL),
