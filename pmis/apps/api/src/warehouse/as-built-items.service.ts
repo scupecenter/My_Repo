@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../generated/prisma/client";
 import { z } from "zod";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
@@ -81,7 +81,7 @@ const SELECT = Prisma.sql`
   FROM as_built_items a LEFT JOIN warehouse_items w ON w.id = a.warehouse_item_id`;
 
 /**
- * The As-Built item list (CLAUDE.md "Items and work fields are data"): the CW quantities and the TE configuration items are rows, not columns. Each active
+ * The As-Built item list (owner-answers-2026-11-04.md "Items and work fields are data"): the CW quantities and the TE configuration items are rows, not columns. Each active
  * item is a number field of the As-Built register (field_code), so it appears in the form, in the records, in templates and in the Master-format export
  * (master_column). Written by the System Admin or a delegate of fields.edit, with a reason; nothing is deleted.
  */
