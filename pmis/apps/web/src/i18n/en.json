@@ -10602,6 +10602,8 @@
     "extra_peek_keys_hint": "Adds Enter, X, E, N and Space on a focused row, a small peek card on hover or Space, and / to focus the list search box. J and K stay on.",
     "extra_filter_folders": "View folders and recent filters",
     "extra_filter_folders_hint": "Adds a folder for saved views and a list of the filters used lately on each screen.",
+    "extra_map_dot": "Map markers as dots",
+    "extra_map_dot_hint": "Draws each site on the map as a coloured dot without the tower shape. Colours, pulse for in-progress sites and the red ring for late sites stay the same.",
     "extra_table_options": "Table sort and pin options",
     "extra_table_options_hint": "Adds Then-sort in the column menu (several sort columns), pinning a row to the top, and arrow keys between rows.",
     "extra_totals_row": "Totals row in grids",

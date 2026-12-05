@@ -145,6 +145,8 @@ export interface MapContext {
   cityName: (key: string) => string;
   /** colours by token name (the active theme) */
   colour?: (tokenName: string) => string;
+  /** DB-5: `tower` (default) draws the lattice tower under each light; `dot` draws the light alone, a little larger */
+  marker?: 'tower' | 'dot';
 }
 
 /** DAY1-3 (owner 2026-11-26): the On-Air sites also pulse, softly and slowly; above this many the map keeps them steady so it stays light. */
@@ -174,7 +176,8 @@ const esc = (x: string): string => x.replace(/[&<>"']/g, (c) => ({ '&': '&amp;',
 export function buildMapOption(ms: MapMark[], ctx: MapContext): Record<string, unknown> {
   const col = ctx.colour ?? token;
   const late = col('late'), sea = col('map-sea'), mute = col('mute');
-  const point = (m: MapMark, size = 7) => ({
+  const dot = ctx.marker === 'dot';
+  const point = (m: MapMark, size = dot ? 9 : 7) => ({
     value: [m.site.longitude, m.site.latitude], name: m.site.site_code, site: m.site.id, tip: ctx.tip(m.site),
     symbolSize: m.site.late ? size + 3 : size,
     itemStyle: { color: m.colour, borderColor: m.site.late ? late : sea, borderWidth: m.site.late ? 2 : 1 },
@@ -189,10 +192,10 @@ export function buildMapOption(ms: MapMark[], ctx: MapContext): Record<string, u
       label: { show: true, position: ctx.rtl ? 'left' : 'right', color: mute, fontSize: 11, formatter: '{b}' },
       data: CITIES.map((c) => ({ name: ctx.cityName(c.key), value: [c.lon, c.lat] })),
     },
-    {
+    ...(dot ? [] : [{
       id: 'towers', type: 'scatter', coordinateSystem: 'geo', z: 2, symbol: TOWER_PATH, symbolSize: [9, 13], symbolOffset: [0, '50%'], itemStyle: { color: col('map-tower') },
       data: ms.map((m) => ({ value: [m.site.longitude, m.site.latitude], name: m.site.site_code, site: m.site.id, tip: ctx.tip(m.site) })),
-    },
+    }]),
     ...(halo.length ? [{ id: 'halo', type: 'scatter', coordinateSystem: 'geo', silent: true, z: 3, data: halo.map((m) => ({ ...point(m, 16), itemStyle: { color: m.colour, opacity: 0.28 } })) }] : []),
     { id: 'lights', type: 'scatter', coordinateSystem: 'geo', z: 4, data: steady.map((m) => point(m)) },
     ...(pulsing.length ? [{
