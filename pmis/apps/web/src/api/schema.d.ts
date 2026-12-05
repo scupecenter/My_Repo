@@ -2099,7 +2099,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Module keys of current assignments that name no module (read only) */
+        /**
+         * Module keys of current assignments that name no module (read only)
+         * @description Gap 33. Lists each module key held by a current assignment that is neither a built-in module nor a custom register (matched on the part before the first dot, like the database), with the number
+         *     of assignments and people holding it. Such a key grants nothing. Needs `admin.users` view. Nothing is changed. Writes refuse the same keys with 422 `unknown_module` (bulk-assign, bulk-update, copy).
+         */
         get: operations["listUnknownAssignmentModules"];
         put?: never;
         post?: never;
@@ -5421,7 +5425,7 @@ export interface paths {
         /**
          * Derived "stopped at" issue rows (computed, never stored)
          * @description 0.15.87. One row per stopped site: the site is not finished (not completed or cancelled, On-Air milestone MS6 not approved) and has an open task that is late
-         *     (SLA colour red) or blocked (rejected or suspended). The row shows the LATEST such task in workflow order. `category` and `blocker_reason` come from the map
+         *     (SLA colour red) or blocked (rejected or suspended). The row shows the LATEST such task in workflow order. 0.15.4153: a site whose uplink site (a site code of the file) is not On-Air is stopped by that cause too, category `Telecom`, reason `Uplink Site Not Ready`, `why` `uplink_not_ready`; still one row per site (a site that also has a late or blocked task keeps that row and gets `uplink_not_ready` true). `category` and `blocker_reason` come from the map
          *     `/settings/issue-task-map`; a task without a map row shows `Other` and `not_classified` true. Read only; the caller's regions of `issues` apply.
          */
         get: operations["listIssueStoppedRows"];
@@ -14154,7 +14158,10 @@ export interface paths {
         };
         /** Where the CW PAC form takes its quantities (RG-ASB, migration 2912) */
         get: operations["getWarehousePacSettings"];
-        /** Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions) */
+        /**
+         * Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions)
+         * @description `If-Match` is optional; when it is sent, a stale version answers 412. A reason is required; the change is audited (`pac_qty_source_update`) with before and after.
+         */
         put: operations["putWarehousePacSettings"];
         post?: never;
         delete?: never;
@@ -18282,11 +18289,11 @@ export interface components {
              * @description 0.4.5. With `duplicate` on a register record: the record that exists already (GECOL and HLC have one per site; make a new version of it).
              */
             existing_id?: string;
-            /** @description 0.15.1504. With `duplicate_active_site`: the Site ID the active site holds. */
+            /** @description 0.15.1504. With `duplicate_active_site`: the Site ID of the active site that holds the code. */
             existing_code?: string;
-            /** @description 0.15.1504. With `duplicate_active_site`: the English name of the active site. */
+            /** @description 0.15.1504. With `duplicate_active_site`: the English name of that site. */
             existing_name_en?: string;
-            /** @description 0.15.1504. With `duplicate_active_site`: the Arabic name of the active site. */
+            /** @description 0.15.1504. With `duplicate_active_site`: the Arabic name of that site. */
             existing_name_ar?: string | null;
             /**
              * Format: uuid
@@ -57158,6 +57165,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
                         qty_source: "as_built" | "net";
                         version: number;
                         /** Format: date-time */
@@ -57183,7 +57191,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["WithReason"] & {
-                    qty_source: "as_built" | "net";
+                    /** @enum {string} */
+                        qty_source: "as_built" | "net";
                 };
             };
         };
@@ -57196,6 +57205,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
                         qty_source: "as_built" | "net";
                         version: number;
                         /** Format: date-time */
