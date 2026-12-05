@@ -13,7 +13,7 @@ import { actor, makeSite } from './wf-helpers';
  */
 let app: NestExpressApplication;
 let db: PgClient;
-const R = 4;
+const R = 5;
 
 beforeAll(async () => {
   app = await startApp();
