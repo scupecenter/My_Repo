@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, downloadFile, viewFile } from './client';
-import type { Job, Page, TaskDetail } from './types';
+import { useCursorList } from './cursorList';
+import type { Job, TaskDetail } from './types';
 import type { components } from './schema';
 import { trackRealJob } from '@/lib/hybrid';
 
@@ -94,11 +95,7 @@ export interface DocFilters {
   /** the versions of one file (W5: the version history of the Archive list) */
   file_group_id?: string;
 }
-export const useDocuments = (f: DocFilters) =>
-  useQuery({
-    queryKey: ['documents', f],
-    queryFn: () => api.get<Page<DocumentListItem>>('/documents', { query: { ...f, limit: 200 } }).then((r) => r.items),
-  });
+export const useDocuments = (f: DocFilters) => useCursorList<DocumentListItem>(['documents', f], '/documents', { ...f });
 
 /** Bulk zip: starts the job, polls it, then downloads the file (audited). Resolves with the downloaded name. */
 export async function zipDownload(scope: ZipExportRequest, onStart?: (id: string) => void, wait = 500): Promise<string> {
@@ -116,8 +113,7 @@ export async function zipDownload(scope: ZipExportRequest, onStart?: (id: string
 
 // ------------------------------------------------------------------------------------------------------------- the Document Library (admin)
 export interface LibFilters { kind?: string; placement_ref?: string; include_inactive?: boolean }
-export const useLibrary = (f: LibFilters) =>
-  useQuery({ queryKey: ['library', f], queryFn: () => api.get<Page<DocumentType>>('/document-library', { query: { ...f, limit: 200 } }).then((r) => r.items) });
+export const useLibrary = (f: LibFilters) => useCursorList<DocumentType>(['library', f], '/document-library', { ...f });
 
 export function useLibraryItem(id: string | null) {
   return useQuery({
