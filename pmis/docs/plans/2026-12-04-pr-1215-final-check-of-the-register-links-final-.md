@@ -9,7 +9,7 @@ Extracted from the diff against `feat/lh12-link-health-page`. It adds no scope. 
 4. Land through the final review only, in stacked order where the base is another branch (`feat/lh12-link-health-page`).
 
 ## Rollback
-Revert the PR. The migration 855_link_health.sql, 856_link_suggest.sql, 857_link_derive.sql, 858_save_warnings.sql is forward-only; a follow-up migration is needed to undo it.
+Revert the PR. The migration 855_link_health.sql, 1625_link_suggest.sql, 857_link_derive.sql, 1626_save_warnings.sql is forward-only; a follow-up migration is needed to undo it.
 
 ## Status
 Draft PR. This note does not merge anything.

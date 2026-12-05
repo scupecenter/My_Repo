@@ -10,7 +10,7 @@ No separate spec document covers this slice; this note is its spec.
 - Base branch: `feat/lh12-link-health-page`
 - Size: 49 files changed, 4704 insertions(+), 2074 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 855_link_health.sql, 856_link_suggest.sql, 857_link_derive.sql, 858_save_warnings.sql
+- Migration: 855_link_health.sql, 1625_link_suggest.sql, 857_link_derive.sql, 1626_save_warnings.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -70,11 +70,11 @@ No separate spec document covers this slice; this note is its spec.
 - runs in a read only session: a write is refused (`apps/api/test/final-check-sql.test.ts`)
 - auto-fill rules of the links (migration 0857) (`apps/api/test/register-links.test.ts`)
 - saves a rule with a reason, refuses a bad one, and returns the values of the picked record (`apps/api/test/register-links.test.ts`)
-- link suggestions (migration 0856) (`apps/api/test/register-links.test.ts`)
+- link suggestions (migration 1625) (`apps/api/test/register-links.test.ts`)
 - ranks the exact number first, then the same site, and returns at most three (`apps/api/test/register-links.test.ts`)
 - link health (migration 0855) (`apps/api/test/register-links.test.ts`)
 - counts broken and empty links per declared link with example records, for a System Admin only (`apps/api/test/register-links.test.ts`)
-- save warnings (migration 0858, L7) (`apps/api/test/register-links.test.ts`)
+- save warnings (migration 1626, L7) (`apps/api/test/register-links.test.ts`)
 - warns about an expired permit of the site for an order, stays quiet for other registers, and writes nothing (`apps/api/test/register-links.test.ts`)
 - final-check report (`apps/web/src/finalCheckScript.test.ts`)
 - marks broken records and an enforced link with broken records as FAIL (`apps/web/src/finalCheckScript.test.ts`)
@@ -94,9 +94,9 @@ No separate spec document covers this slice; this note is its spec.
 Code:
 - `HANDOVER.md`
 - `apps/api/prisma/migrations/0855_link_health/migration.sql`
-- `apps/api/prisma/migrations/0856_link_suggest/migration.sql`
+- `apps/api/prisma/migrations/1625_link_suggest/migration.sql`
 - `apps/api/prisma/migrations/0857_link_derive/migration.sql`
-- `apps/api/prisma/migrations/0858_save_warnings/migration.sql`
+- `apps/api/prisma/migrations/1626_save_warnings/migration.sql`
 - `apps/api/src/app.module.ts`
 - `apps/api/src/registers/link-derive.controller.ts`
 - `apps/api/src/registers/link-derive.schema.ts`
@@ -119,9 +119,9 @@ Code:
 - `apps/web/src/pages/settings/Settings.tsx`
 - `contracts/openapi.yaml`
 - `db/sql/855_link_health.sql`
-- `db/sql/856_link_suggest.sql`
+- `db/sql/1625_link_suggest.sql`
 - `db/sql/857_link_derive.sql`
-- `db/sql/858_save_warnings.sql`
+- `db/sql/1626_save_warnings.sql`
 - `tools/final-check.mjs`
 Tests:
 - `apps/api/test/final-check-sql.test.ts`
