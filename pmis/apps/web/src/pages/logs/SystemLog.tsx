@@ -12,6 +12,7 @@ import { SavedViews } from '@/components/logs/SavedViews';
 import { PageHeader, Toolbar } from '@/components/PageHeader';
 import { LayoutPanel } from '@/components/LayoutPanel';
 import { ActiveChips, ColumnMenu, useTablePrefs, type Chip } from '@/components/TableKit';
+import { useFormatRules } from '@/components/useFormatRules';
 import { useToast } from '@/components/Toast';
 import { hasGrant, isAdmin } from '@/lib/perm';
 import type { ColDef } from '@/lib/tablePrefs';
@@ -161,6 +162,10 @@ export function SystemLog() {
   const [f, setF] = useState<SysFilter>(EMPTY_SYS_FILTER);
   const q = useSystemLog(f);
   const tbl = useTablePrefs('system-log', DEFS);
+  const fmt = useFormatRules<SystemLogEntry>(tbl, DEFS.map((d) => ({ id: d.id, label: t(`syslog.c_${d.id}`), kind: d.id === 'at' ? 'date' : 'text' })), (r, c) => {
+    const v = c === 'at' ? r.at : c === 'level' ? r.level : c === 'source' ? r.source : c === 'message' ? r.message : c === 'user' ? r.user?.display_name : c === 'request' ? r.request_id : c === 'route' ? r.route : c === 'id' ? r.id : undefined;
+    return { v: v ?? undefined, shown: v == null ? '' : String(v) };
+  });
   const [sel, setSel] = useState<SystemLogEntry | null>(null);
   const canExport = isAdmin(me.data) || hasGrant(me.data, 'export');
   const cell = (r: SystemLogEntry, c: string) => {
@@ -190,11 +195,11 @@ export function SystemLog() {
         filters={<SavedViews screen="system-log" value={f} onApply={setF} empty={EMPTY_SYS_FILTER} table={tbl} />}
         count={<span className="text-sm text-mute" data-testid="syslog-count">{t('syslog.shown', { count: q.items.length })}</span>}
         tools={<>
-          <LayoutPanel testid="system-log-layout" table={tbl} /><ColumnMenu density={false} api={tbl} label={(id) => t(`syslog.c_${id}`)} />
+          <LayoutPanel testid="system-log-layout" table={tbl} formatCols={fmt.formatCols} /><ColumnMenu density={false} api={tbl} label={(id) => t(`syslog.c_${id}`)} />
           {canExport && <button className="btn" data-testid="syslog-export" disabled={!q.items.length || gate.exportLocked} title={gate.note(gate.exportLocked)} onClick={doExport}><Download size={14} />{t('syslog.export')}</button>}
         </>} />
       <Filters f={f} set={setF} />
-      <LogTable tbl={tbl} label={(id) => t(`syslog.c_${id}`)} rows={q.items} rowId={(r) => String(r.id)} cell={cell} onOpen={setSel} activeId={sel ? String(sel.id) : null} testid="syslog-table"
+      <LogTable tbl={tbl} label={(id) => t(`syslog.c_${id}`)} rows={q.items} rowId={(r) => String(r.id)} cell={cell} fmt={fmt} onOpen={setSel} activeId={sel ? String(sel.id) : null} testid="syslog-table"
         loading={q.isLoading} error={q.isError} onRetry={() => void q.refetch()} hasMore={q.hasNextPage} onMore={() => void q.fetchNextPage()} loadingMore={q.isFetchingNextPage} />
       <DrawerFrame name="system-log" testid="syslog-drawer" open={!!sel} onClose={() => setSel(null)}>
         {sel && <Detail r={sel} onClose={() => setSel(null)} />}
