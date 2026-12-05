@@ -83,6 +83,9 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
    * (status empty), are read once with OCR and the found text goes through document_ocr_put into document_texts, so global
    * search finds scanned documents. Off by default; off means no file is read for OCR at all. One tesseract worker per
    * batch. Runs at the tail of indexBatch, off the request path.
+   * ENG-14 (migration 8036): one batch of OCR for clean-scan PDFs and images that the text indexer found empty or unsupported. Off unless the setting
+   * documents.ocr is on (the database returns no file while it is off). The programs run as child processes with a timeout, page and size caps (ocr.ts);
+   * a file that reads nothing or cannot be read is marked ocr_none and is not tried again. Files are only read, never changed.
    */
   async ocrBatch(limit = TEXT_INDEX_BATCH): Promise<{ done: number; failed: number }> {
     const on = await this.db.client.$queryRaw<{ v: boolean }[]>`SELECT coalesce((SELECT (s.value ->> 'enabled')::boolean FROM public.settings s WHERE s.key = 'documents.ocr_enabled'), false) AS v`;
