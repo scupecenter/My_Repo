@@ -199,23 +199,27 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 - 2026-11-29 (N-077, no migration, contract 0.15.812): the Risks register has a Matrix view (probability by impact grid); dragging a risk to another cell re-rates it through the normal record edit, with undo. Source: `RegisterRiskMatrix.tsx`.
 | Global search coverage | `apps/api/src/search/search.service.ts`, spec `docs/plans/specs/gap-2-search-coverage.md` | Ctrl+K groups for risks, issues, invoices and linked records (through Register links); hits open the record |
 
-The pending list (fixed):
+The pending list (fixed, plan only — 13 items, not current execution):
 
 | # | Item | When |
 |---|---|---|
-| 1 | Mobile app | later phase. Design note: a site engineer sees only the tasks assigned to them; the in-app camera stamps every photo, visibly and in metadata, with site ID, name, address, registered coordinates, device GPS, date/time, engineer, and task; a geofence check flags a photo taken too far from the site (configurable, the same check the snag photos already use); capture works offline and syncs later with the original timestamp. |
-| 2 | Multi-project support | later phase |
-| 2a | App marketplace | later phase |
-| 3 | Final security review (ASVS level 3) | end of the build |
-| 4 | Final test round (full suites and the dynamic security scan) | end of the build |
-| 5 | Repository cleanup and standardization | end of the build |
-| 6 | Load test on the real server | end of the build |
-| 7 | Penetration test | end of the build |
-| 8 | Documents of stages 4 to 10: 39 seeded drafts in the Document Library, awaiting owner review before publishing | open |
+| 1 | Mobile app (FT-33) | later phase. Design note: a site engineer sees only the tasks assigned to them; the in-app camera stamps every photo, visibly and in metadata, with site ID, name, address, registered coordinates, device GPS, date/time, engineer, and task; a geofence check flags a photo taken too far from the site (configurable, the same check the snag photos already use); capture works offline and syncs later with the original timestamp. |
+| 2 | Multi-project support (HOLD-MULTI-PROJECT) | later phase |
+| 3 | App marketplace (FT-32) | later phase |
+| 4 | Final security review, ASVS level 3 (SEC-ASVS) | end of the build |
+| 5 | Final test phase and end reviews (HOLD-FINAL-TESTS) | end of the build |
+| 6 | OWASP ZAP automated scan on a local demo copy (HOLD-ZAP) | end of the build, with the final tests |
+| 7 | Live email/SMTP password-reset test after merge (HOLD-EMAIL-RESET-TEST) | end phase, after merge |
+| 8 | End-of-work review items m102, m109, m111, m112 (HOLD-END-OF-WORK-ITEMS) | end of the build |
+| 9 | Identity census (IDENTITY-CENSUS) | at F-01 time |
+| 10 | Repository cleanup and standardization (PLAN-REPO-CLEANUP) | end of the build |
+| 11 | Load test on the real server (LOAD-1) | end of the build |
+| 12 | Penetration test (PLAN-PENETRATION-TEST) | end of the build |
+| 13 | Documents of stages 4 to 10: 39 seeded drafts in the Document Library, awaiting owner review before publishing; not mandatory until published (PLAN-STAGE-DOCS-REVIEW) | owner review |
 
+Repository documents are updated periodically and are not deferred; that refresh is current work, not a plan item above.
 The full per-item state of the build is in [docs/STATUS.md](docs/STATUS.md), generated from the master list. It is a generated snapshot: regenerate it from the master list to refresh it; do not hand-edit its rows.
-Open work is in the open pull requests and in the `open` (مفتوح) lines of the newest `CHANGELOG.md` entries. Still planned for a later phase only (not current execution): the mobile app, multi-project support, and the app marketplace.
-Planned for the end of the build, after the open work above is merged: a final security review against ASVS level 3; the final test round (full test suites and the dynamic security scan); repository cleanup and standardization; a load test on the real server; and a penetration test. Repository documents are refreshed periodically and are not deferred.
+Open work is in the open pull requests and in the `open` (مفتوح) lines of the newest `CHANGELOG.md` entries.
 
 - 2026-11-29 (N-067, no migration, contract 0.15.813): Settings > Documents > Form templates has a "Build a checklist" panel that turns a list of items into the HTML file of a form template (placeholders site_code and site_name). Per-task tick state is not built: it needs a new table with row-level security.
 - 2026-11-29 (N-029, migration 0848, contract 0.15.848): the permit type field of the Permits & HSE register is titled "Permit type" so it no longer repeats the title "Type" of the record type column (an admin-edited title is kept).

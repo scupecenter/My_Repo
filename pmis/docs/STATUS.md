@@ -1,6 +1,6 @@
 # STATUS
 
-Generated from the master list on 2026-12-05 (23:54 EET export). One row per item: current status and the pull requests carrying it. 4164 items.
+Generated from the master list on 2026-12-06 (00:14 EET export, master version 778). One row per item: current status and the pull requests carrying it. 4165 items.
 
 | Item | Status | PR |
 |---|---|---|
@@ -2344,7 +2344,7 @@ Generated from the master list on 2026-12-05 (23:54 EET export). One row per ite
 | PR-2686 | In progress | #2686 open |
 | PR-2687 | In progress | #2687 open |
 | PR-2688 | In progress | #2688 open |
-| PR-2689 | In progress | #2689 (closed, reopening) |
+| PR-2689 | In progress | #2689 (closed, Muse reopening) |
 | PR-2690 | In progress | #2690 open |
 | PR-2691 | In progress | #2691, #3210 |
 | PR-2692 | In progress | #2692 open |
@@ -4168,3 +4168,4 @@ Generated from the master list on 2026-12-05 (23:54 EET export). One row per ite
 | PLAN-REPO-DOCS-REFRESH | In progress | #3328 |
 | PLAN-PENETRATION-TEST | Plan |  |
 | PLAN-STAGE-DOCS-REVIEW | Plan |  |
+| PR-3330 | In progress | #3330 |
