@@ -117,6 +117,13 @@ export class RegistersController {
     return this.tag(res, await this.registers.void(auth, key, id, ifMatch, body));
   }
 
+  // AH-55: rename a record (change its record code) as an explicit, audited action
+  @Post(':key/records/:id/rename')
+  @HttpCode(200)
+  async rename(@Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    return this.tag(res, await this.registers.rename(auth, key, id, ifMatch, body));
+  }
+
   // 0103 (contract 0.15.22): lock and unlock a record (read-only for everyone but a System Admin), and a column for every record
   @Post(':key/records/:id/lock')
   @HttpCode(200)
