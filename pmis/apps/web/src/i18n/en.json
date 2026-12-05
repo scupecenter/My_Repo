@@ -5899,16 +5899,7 @@
     "add": "Add a link",
     "add_title": "Add a link between registers",
     "choose": "Choose",
-    "toggle_title": "Change a link",
-    "derive_title": "Auto-fill from a linked record",
-    "derive_note": "A rule copies one field of the linked record into an empty field of the record that holds the link, the moment the link is picked (for example the company type, the region, the order number or a date). The person can change what was filled. A rule is switched off, never removed. Every change needs a reason and is audited.",
-    "derive_none": "No auto-fill rule yet.",
-    "derive_add": "Add a rule",
-    "derive_enabled": "On",
-    "derive_toggle": "Switch the rule",
-    "derive_link": "Link",
-    "derive_from": "Field of the linked record",
-    "derive_to": "Field to fill"
+    "toggle_title": "Change a link"
   },
   "regstate": {
     "empty": "No register states",

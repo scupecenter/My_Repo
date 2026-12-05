@@ -345,7 +345,6 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 
 **Dashboard screen settings (Settings > Screens > Dashboard).** No table, column or endpoint. It reads `GET /settings/ui-features` and resets six sections with `PUT /settings/ui-features` (the existing audited save). The browser reset touches only `dash.*` local keys.
 
-**Auto-fill from a linked record (1627, L1).** Rules in the setting `registers.link_derive` (Settings > Registers > Links > Auto-fill; reason, If-Match, audited, switched off never removed) copy a field of the linked record into an empty field of the record that holds the link. The record form calls `GET /registers/{key}/link-derive/{field}?entity_id=` the moment a link is picked and fills only fields that are still empty; the person can change them. It is the reverse of automation 9 (#654: approval fills the linked record). Same rights as the picker; the fields must have the same type.
 
 **Save warnings (1626, L7).** While an order (Procurement or Dismantle) is typed, the form shows the conflicts it would meet later (`GET /registers/{key}/save-warnings`, `register_save_warnings()`): team not allowed for the scope, no active contract for the scope on the order date, an expired permit on the site. They reuse the rules of the save and the gates, are read only and never block. Spec: `docs/specs/l7-save-warnings.md`.
 
