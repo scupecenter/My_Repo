@@ -238,7 +238,7 @@ export function RegisterBatch() {
                 <p className="rounded-md bg-doneBg p-2 text-doneInk" data-testid="batch-undone">{t('batch.undone', { voided: undoOutcome.voided ?? 0, corrected: undoOutcome.corrected ?? 0 })}</p>
               ) : (
                 <div className="flex items-center gap-2">
-                  <input className="input flex-1" data-testid="batch-undo-reason" placeholder={t('batch.undo_reason')} value={undoReason} onChange={(e) => setUndoReason(e.target.value)} />
+                  <input className="input flex-1" data-testid="batch-undo-reason" aria-label={t('batch.undo_reason')} placeholder={t('batch.undo_reason')} value={undoReason} onChange={(e) => setUndoReason(e.target.value)} />
                   <button className="btn btn-danger" data-testid="batch-undo" disabled={undoReason.trim().length < 3 || undo.isPending}
                     onClick={() => undo.mutate({ batch: b, reason: undoReason.trim() }, { onSuccess: (r) => setUndoOutcome((r.outcome ?? {}) as unknown as { voided?: number; corrected?: number; held?: { row_no: number; reason: string }[] }), onError: fail })}>
                     <Undo2 size={16} />{t('batch.undo_button')}
