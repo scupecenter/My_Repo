@@ -1,0 +1,50 @@
+import type { ReactNode } from 'react';
+
+export type DataCol<T> = {
+  id: string;
+  head: ReactNode;
+  cell: (r: T) => ReactNode;
+  /** classes of this column's header cell (added to `thClass`) */
+  th?: string;
+  /** classes of this column's cells (added to `tdClass`) */
+  td?: string;
+  /** attributes of this column's cells */
+  tdAttrs?: (r: T) => Record<string, string | undefined>;
+};
+
+/**
+ * The one plain table (E14): a header row and one row per item, for the small read-only or button-only tables of the settings and log screens.
+ * It renders the same markup a hand-written table had (the class props carry each screen's look), so a screen that moves to it looks and behaves as before.
+ * Search, export and column prefs are the job of StandardTable and the wide tables; this has none, on purpose.
+ */
+export function DataTable<T>({ cols, rows, rowKey, testid, bodyTestId, className = 'w-full text-sm', headClass, headRowClass, thClass = 'p-2 text-start', tdClass = 'p-2', rowClass, rowTestId, rowAttrs }: {
+  cols: DataCol<T>[];
+  rows: T[];
+  rowKey: (r: T) => string;
+  testid?: string;
+  bodyTestId?: string;
+  className?: string;
+  headClass?: string;
+  headRowClass?: string;
+  thClass?: string;
+  tdClass?: string;
+  rowClass?: string;
+  rowTestId?: (r: T) => string;
+  rowAttrs?: (r: T) => Record<string, string | undefined>;
+}) {
+  const j = (...p: (string | undefined)[]) => p.filter(Boolean).join(' ') || undefined;
+  return (
+    <table className={className} data-testid={testid}>
+      <thead className={headClass}>
+        <tr className={headRowClass}>{cols.map((c) => <th key={c.id} className={j(thClass, c.th)}>{c.head}</th>)}</tr>
+      </thead>
+      <tbody data-testid={bodyTestId}>
+        {rows.map((r) => (
+          <tr key={rowKey(r)} className={rowClass} data-testid={rowTestId?.(r)} {...rowAttrs?.(r)}>
+            {cols.map((c) => <td key={c.id} className={j(tdClass, c.td)} {...c.tdAttrs?.(r)}>{c.cell(r)}</td>)}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
