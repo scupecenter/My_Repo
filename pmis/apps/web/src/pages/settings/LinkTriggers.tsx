@@ -33,6 +33,8 @@ export function LinkTriggers() {
   const [rState, setRState] = useState<'entry' | 'in_review' | 'in_approval' | 'voided'>('in_review');
   const [rReason, setRReason] = useState('');
   const [shown, setShown] = useState<{ id: string; data: LinkTriggerPreview } | null>(null);
+  const [rNotice, setRNotice] = useState(false);
+  const [rUpload, setRUpload] = useState(false);
   if (!q.data) return <QueryFallback queries={[q]} testid="lt-loading" />;
   const links = q.data.links;
   const link = links.find((l) => `${l.register_key}.${l.field_code}` === linkKey);
@@ -42,8 +44,6 @@ export function LinkTriggers() {
   const rule = links.find((l) => `${l.register_key}.${l.field_code}` === rLink);
   const fromType = rule?.origin_fields.find((f) => f.code === rFrom)?.field_type;
   const toOptions = (rule?.draft_fields ?? []).filter((f) => f.code !== rule?.field_code && (fromType === undefined || f.field_type === fromType));
-  const [rNotice, setRNotice] = useState(false);
-  const [rUpload, setRUpload] = useState(false);
   const capNum = Number(rCap);
   const canAddRule = !!rule && rReason.trim().length >= 3 && Number.isInteger(capNum) && capNum >= 1 && capNum <= 200 && (rFrom === '') === (rTo === '') && (!rNotice || (rFrom === '' && rType === '')) && !saveRule.isPending;
   const fail = (e: unknown) => toast(errText(e, t), 'err');
