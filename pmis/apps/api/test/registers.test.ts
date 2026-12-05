@@ -1,4 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { randomUUID } from 'node:crypto';
 import { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { allLocked, open, q, taskId, taskRow } from './calc-helpers';
@@ -724,6 +725,57 @@ describe('GECOL and HLC: one logical record per site, new requests are versions 
     const other = await team(app, db, 'hlc', 'hlc', R);
     const ap = await approveAll(other, (await createRec(other, HLC)).id, 1);
     expect((await post(admin.api, 'hlc', ap.id, 'void', ap.version, { reason: 'too late' })).status).toBe(409);   // an approved record is corrected by a version
+  });
+});
+
+describe('Record rename (AH-55)', () => {
+  const qcCode = () => `QC-${randomUUID().slice(0, 8).toUpperCase()}`;
+  const makeQc = async (t: Team, code: string) => createRec(t, { record_code: code, description: 'cover too thin' }, { record_type: 'qc' });
+
+  it('renames a record, audits it, and the Related panel shows the new code', async () => {
+    const t = await team(app, db, 'quality', 'quality', R);
+    const admin = await plainAdmin(app, db);
+    const before = qcCode();
+    const rec = await makeQc(t, before);
+    const after = qcCode();
+    const renamed = await post(admin.api, 'quality', rec.id, 'rename', rec.version, { new_code: after, reason: 'wrong code' });
+    expect(renamed.status, JSON.stringify(renamed.body)).toBe(200);
+    expect((renamed.body.data as { record_code: string }).record_code).toBe(after);
+    expect(renamed.body.version).toBe(rec.version + 1);
+    const au = await q<{ action: string; before: { data: { record_code: string } }; after: { data: { record_code: string } } }>(db, `SELECT action, before, after FROM audit_log WHERE entity_type = 'register_record' AND entity_id = $1 AND action = 'register_record_rename'`, [rec.id]);
+    expect(au).toHaveLength(1);
+    expect(au[0]!.before.data.record_code).toBe(before);
+    expect(au[0]!.after.data.record_code).toBe(after);
+    // a draft is not in the Related panel (it lists the current version of each record): approve the renamed record, then the link title follows live
+    await approveAll(t, rec.id, renamed.body.version);
+    const rel = await admin.api.call('get', `/entities/site/${t.site.id}/related`);
+    expect(rel.status, JSON.stringify(rel.body)).toBe(200);
+    const titles = (rel.body.groups as { items?: { id: string; title: string }[] }[]).flatMap((g) => g.items ?? []).filter((i) => i.id === rec.entity_id).map((i) => i.title);
+    expect(titles).toContain(after);
+  });
+
+  it('refuses a duplicate code, the same code, and a missing reason', async () => {
+    const t = await team(app, db, 'quality', 'quality', R);
+    const admin = await plainAdmin(app, db);
+    const a = await makeQc(t, qcCode());
+    const b = await makeQc(t, qcCode());
+    const bCode = (b.data as { record_code: string }).record_code;
+    expect((await post(admin.api, 'quality', a.id, 'rename', a.version, { new_code: bCode, reason: 'take the other code' })).status).toBe(422);
+    expect((await post(admin.api, 'quality', a.id, 'rename', a.version, { new_code: (a.data as { record_code: string }).record_code, reason: 'same code' })).status).toBe(422);
+    expect((await post(admin.api, 'quality', a.id, 'rename', a.version, { new_code: qcCode() })).status).toBe(422);
+  });
+
+  it('refuses a rename without step-up and on an approved record', async () => {
+    const t = await team(app, db, 'quality', 'quality', R);
+    const admin = await plainAdmin(app, db);
+    const rec = await makeQc(t, qcCode());
+    const noStep = await actor(app, db, { level: 'entry', grants: G('quality', 'view', 'create', 'edit'), regions: [R], modules: null, stepUp: false });
+    await regCell(db, 'quality', R, 'entry', { user: [t.entry.user.id, noStep.user.id] });
+    const refused = await post(noStep.api, 'quality', rec.id, 'rename', rec.version, { new_code: qcCode(), reason: 'no step-up' });
+    expect(refused.status).toBe(401);
+    expect(refused.body.code).toBe('step_up_required');
+    const approved = await approveAll(t, rec.id, rec.version);
+    expect((await post(admin.api, 'quality', approved.id, 'rename', approved.version, { new_code: qcCode(), reason: 'too late' })).status).toBe(409);
   });
 });
 
