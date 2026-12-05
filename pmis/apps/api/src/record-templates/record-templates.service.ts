@@ -13,13 +13,17 @@ const saveSchema = z.object({
   name: z.string().trim().min(1).max(60),
   record_type: KEY.nullable().optional(),
   data: z.record(z.string().max(100), z.union([z.string().max(2000), z.number(), z.boolean(), z.array(z.string().max(200)).max(100), z.null()])).refine((d) => Object.keys(d).length <= 200, 'At most 200 values.'),
+  /** FT-19 (4250): shared with the whole team instead of personal-only. */
+  shared: z.boolean().optional(),
 }).strict();
+const shareSchema = z.object({ shared: z.boolean() }).strict();
 
-export interface RecordTemplateDto { id: string; register_key: string; name: string; record_type: string | null; data: Record<string, unknown>; created_at: string }
+export interface RecordTemplateDto { id: string; register_key: string; name: string; record_type: string | null; data: Record<string, unknown>; created_at: string; shared: boolean; is_default: boolean; owner_id: string; owner_name: string | null }
 
 /**
- * Personal record templates (improvement list item 8, migration 0741). The database returns only the caller's own. A template only fills a form: the normal create
- * checks every right, field rule and value, so using one widens nothing. Hidden, never deleted.
+ * Record templates (improvement list item 8, migration 0741; sharing and the per-register default FT-19, migration 4250). The database returns the
+ * caller's own plus the shared ones, default first. A template only fills a form: the normal create checks every right, field rule and value, so
+ * using one widens nothing. Hidden, never deleted. Sharing is the owner's choice; naming the default of a register is a System Admin only.
  */
 @Injectable()
 export class RecordTemplatesService {
@@ -43,7 +47,18 @@ export class RecordTemplatesService {
 
   save(body: unknown): Promise<RecordTemplateDto> {
     const b = parse(saveSchema, body);
-    return this.run(Prisma.sql`SELECT record_tpl_save(${b.register_key}::text, ${b.name}::text, ${b.record_type ?? null}::text, ${JSON.stringify(b.data)}::jsonb) AS r`);
+    return this.run(Prisma.sql`SELECT record_tpl_save(${b.register_key}::text, ${b.name}::text, ${b.record_type ?? null}::text, ${JSON.stringify(b.data)}::jsonb, ${b.shared ?? false}::boolean) AS r`);
+  }
+
+  share(id: string, body: unknown): Promise<RecordTemplateDto> {
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    const b = parse(shareSchema, body);
+    return this.run(Prisma.sql`SELECT record_tpl_share(${id}::uuid, ${b.shared}::boolean) AS r`);
+  }
+
+  setDefault(id: string): Promise<RecordTemplateDto> {
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    return this.run(Prisma.sql`SELECT record_tpl_set_default(${id}::uuid) AS r`);
   }
 
   archive(id: string): Promise<RecordTemplateDto> {
