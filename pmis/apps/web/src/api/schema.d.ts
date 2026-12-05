@@ -9951,6 +9951,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/risks/{entity_id}/create-issues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create issue on a Materialized risk (5139)
+         * @description 5139. Needs the Risks and Issue log modules and the Issues create right. The risk must have Status = Materialized (`risk_not_materialized`) and name at least one affected site (`no_affected_site`; the picker `affected_site_list`, else the site codes of `affected_site_ids`). One Issue draft (state entry) is created per site that has no issue for this risk yet; the issue names the risk (`risk_entity_id`). Sites that already have one are returned in `existing` and nothing is created for them, so a second call is safe.
+         */
+        post: operations["createRiskIssues"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/procurement/{entity_id}/receipts": {
         parameters: {
             query?: never;
@@ -49387,6 +49407,49 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createRiskIssues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The issues created and the sites that already had one. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        created: {
+                            /** Format: uuid */
+                            entity_id: string;
+                            /** Format: uuid */
+                            record_id: string;
+                            /** Format: uuid */
+                            site_id: string;
+                            site_code: string;
+                        }[];
+                        existing: {
+                            /** Format: uuid */
+                            entity_id?: string | null;
+                            /** Format: uuid */
+                            site_id: string;
+                            site_code: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };
