@@ -1,9 +1,10 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { startApp, superDbTm } from './helpers';
+import { startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { actor, makeSite, makeTask, plainAdmin } from './wf-helpers';
+import { putUiFeatures } from './ui-features-write';
 
 /**
  * ENG-12 (0.15.1452, migration 1452): the weekly timesheet. Off by default (404 everywhere), then a person logs minutes on a task they can see, the daily
@@ -14,18 +15,16 @@ let app: NestExpressApplication;
 let db: PgClient;
 
 beforeAll(async () => {
-  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_TM as string });
-  db = await superDbTm();
+  app = await startApp();
+  db = await superDb();
 });
 afterAll(async () => {
   await db.end();
   await app.close();
 });
 
-const setting = async (a: Awaited<ReturnType<typeof actor>>, tt: Record<string, unknown>) => {
-  const cur = (await a.api.call('get', '/settings/ui-features')).body;
-  return a.api.call('put', '/settings/ui-features', { sections: { time_tracking: tt }, reason: 'test' }, { version: cur.version });
-};
+const setting = async (a: Awaited<ReturnType<typeof actor>>, tt: Record<string, unknown>) =>
+  putUiFeatures(a, { sections: { time_tracking: tt }, reason: 'test' });
 
 describe('ENG-12 time tracking', () => {
   it('is off by default: the week and an entry answer 404', async () => {
@@ -52,6 +51,32 @@ describe('ENG-12 time tracking', () => {
     expect((await a.api.call('post', '/time/week/submit', { week_start: '2026-11-28' })).status).toBe(200);
     const locked = await a.api.call('put', '/time/entries', { task_id: tid, day: '2026-11-30', minutes: 30 });
     expect(locked.status).toBe(409);
+  });
+
+  it('the timer: start, one at a time, stop adds the elapsed minutes, and a stranger sees none of it', async () => {
+    const s = await makeSite(db, REGION);
+    const tid = await makeTask(db, s, 'A1', 'open');
+    const tid2 = await makeTask(db, s, 'A2', 'open');
+    const admin = await plainAdmin(app, db);
+    await setting(admin, { enabled: true, allow_timer: true });
+    const a = await actor(app, db, { level: 'entry', grants: G('sites', 'view'), regions: [REGION], modules: null });
+    // off while allow_timer is off
+    const noTimer = await actor(app, db, { level: 'entry', grants: G('sites', 'view'), regions: [REGION], modules: null });
+    await setting(admin, { enabled: true, allow_timer: false });
+    expect((await noTimer.api.call('post', '/time/timer/start', { task_id: tid })).status).toBe(404);
+    await setting(admin, { enabled: true, allow_timer: true });
+    expect((await a.api.call('post', '/time/timer/start', { task_id: tid })).status).toBe(200);
+    // one running timer per person
+    expect((await a.api.call('post', '/time/timer/start', { task_id: tid2 })).status).toBe(409);
+    // the week carries the running timer
+    const wk = (await a.api.call('get', '/time/week?start=' + new Date().toISOString().slice(0, 10))).body;
+    expect(wk.timer).toMatchObject({ task_id: tid });
+    expect((await a.api.call('post', '/time/timer/stop', {})).status).toBe(200);
+    const after = (await a.api.call('get', '/time/week?start=' + new Date().toISOString().slice(0, 10))).body;
+    expect(after.timer).toBeNull();
+    expect(after.entries.find((e: { task_id: string }) => e.task_id === tid).minutes).toBeGreaterThanOrEqual(1);
+    // no running timer to stop
+    expect((await a.api.call('post', '/time/timer/stop', {})).status).toBe(404);
   });
 
   it('a stranger without the grant sees none of the rows, and cannot decide a week', async () => {

@@ -126,6 +126,19 @@ const needAdmin = () => guard() ?? (isAdmin() ? null : problem(403, 'action_forb
 const fields = (...errors: { path: string; code: string }[]) => problem(422, 'validation_failed', 'Validation failed', { errors });
 const reasonErr = (r?: string) => ((r ?? '').trim().length < 3 || (r ?? '').length > 1000 ? fields({ path: '/reason', code: 'required' }) : null);
 const tag = (n: number) => ({ headers: { ETag: `"${n}"` } });
+type SvItem = { group: string; key: string; kind: 'int' | 'int_list'; min: number; max: number; min_items?: number; max_items?: number; default: number | number[] };
+const SV_CATALOGUE: SvItem[] = [
+  { group: 'timing', key: 'invitations.expiry_hours', kind: 'int', min: 1, max: 720, default: 72 },
+  { group: 'timing', key: 'drafts.retention_days', kind: 'int', min: 1, max: 365, default: 30 },
+  { group: 'timing', key: 'dashboard.snapshot_catchup_days', kind: 'int', min: 1, max: 31, default: 7 },
+  { group: 'timing', key: 'mail.retry_minutes', kind: 'int_list', min: 1, max: 1440, min_items: 1, max_items: 10, default: [1, 5, 15, 60, 240] },
+];
+const svState = { version: 0, values: {} as Record<string, unknown> };
+const svOut = (group: string) => {
+  const items = SV_CATALOGUE.filter((c) => c.group === group);
+  if (!items.length) return null;
+  return { group, version: svState.version, items: items.map((c) => ({ ...c, group: undefined, value: svState.values[c.key] ?? c.default, is_set: c.key in svState.values })), updated_at: null, updated_by: null };
+};
 const ver = (req: Request, v: number) => { const h = req.headers.get('If-Match'); return h && Number(h.replace(/"/g, '')) !== v ? problem(412, 'precondition_failed', 'Changed by someone else; reload') : null; };
 const ref = (e: string) => ({ id: uid(e), display_name: byId(e).name_en, employee_id: e });
 const me = () => ref(viewer()!.employee_id!);
@@ -683,6 +696,9 @@ const tokRows: TokRow[] = [];
 const tokView = () => ({ ...tokCfg, scopes: TOKEN_SCOPES, can_edit: true });
 const tokDto = (k: TokRow) => ({ id: k.id, name: k.name, prefix: k.prefix, scopes: k.scopes, expires_at: k.expires_at, created_at: k.created_at, last_used_at: k.last_used_at, revoked_at: k.revoked_at,
   revoke_reason: k.revoke_reason, owner: { id: k.owner_id, display_name: viewer()?.name ?? '', employee_id: viewer()?.employee_id ?? null }, state: k.revoked_at ? 'revoked' : new Date(k.expires_at) <= new Date() ? 'expired' : 'active' });
+
+// N-062 (0833): the switch of comment replies and field comments (on by default); handlers.sites.ts and handlers.x.ts read it through commentThreadsOn()
+// N-062 (0833): the switch of comment replies and field comments (on by default), kept in commentThreads.ts for the comment handlers
 
 export const settingsHandlers = [
 // N-062 (0833): the switch of comment replies and field comments (on by default), kept in commentThreads.ts for the comment handlers
@@ -1946,6 +1962,29 @@ export const settingsHandlers = [
     flState = { ...flState, company_file_max_mb: b.company_file_max_mb as number, media_export_max_items: b.media_export_max_items as number, presence_minutes: b.presence_minutes as number, finance_scan_max_rows: b.finance_scan_max_rows as number, version: flState.version + 1, updated_at: new Date().toISOString() };
     return HttpResponse.json({ ...flState, ranges: FL_RANGES, environment: flEnv }, tag(flState.version));
   }),
+  // ------------------------------------------------------------------ system values (contract 0.15.2785)
+  http.get(`${B}/settings/system-values/:group`, ({ params }) => { const g = needAdmin(); if (g) return g; const j = svOut(String(params.group)); return j ? HttpResponse.json(j, tag(svState.version)) : problem(404, 'not_found', 'Unknown group'); }),
+  http.put(`${B}/settings/system-values/:group`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, svState.version); if (p) return p;
+    const grp = String(params.group);
+    if (!svOut(grp)) return problem(404, 'not_found', 'Unknown group');
+    const b = (await request.json()) as { values?: Record<string, unknown>; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    for (const [k, v] of Object.entries(b.values ?? {})) {
+      const it = SV_CATALOGUE.find((c) => c.group === grp && c.key === k);
+      if (!it) { errs.push({ path: `/values/${k}`, code: 'unknown_key' }); continue; }
+      const ok = (n: unknown) => Number.isInteger(n) && (n as number) >= (it.min ?? 0) && (n as number) <= (it.max ?? 0);
+      const good = it.kind === 'int' ? ok(v) : Array.isArray(v) && v.length >= (it.min_items ?? 1) && v.length <= (it.max_items ?? 1) && v.every(ok);
+      if (!good) errs.push({ path: `/values/${k}`, code: 'invalid' });
+    }
+    if (errs.length) return fields(...errs);
+    Object.assign(svState.values, b.values);
+    svState.version += 1;
+    return HttpResponse.json(svOut(grp), tag(svState.version));
+  }),
   // ------------------------------------------------------------------ schedules (contract 0.15.2772)
   http.get(`${B}/settings/schedules`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(scOut(), tag(scState.version)); }),
   http.put(`${B}/settings/schedules`, async ({ request }) => {
@@ -2375,17 +2414,19 @@ export const settingsHandlers = [
           if (!['card_keys', 'still'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
           else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
         }
+
+      } else if (name === 'calendar_feed') {
+        for (const k of Object.keys(o)) {
+          if (!['dlp_end', 'tool_calibration', 'meeting', 'field_trip', 'vehicle_due', 'pm_due'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+          else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
+        }
       } else if (name === 'time_tracking') {
         for (const k of Object.keys(o)) if (!['enabled', 'allow_timer', 'billable_flag', 'require_note', 'max_hours_per_day', 'week_start', 'lock_days'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         for (const k of ['enabled', 'allow_timer', 'billable_flag', 'require_note'] as const) if (o[k] !== undefined && typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
         if (o.max_hours_per_day !== undefined && (!Number.isInteger(o.max_hours_per_day) || (o.max_hours_per_day as number) < 1 || (o.max_hours_per_day as number) > 24)) errs.push({ path: `${path}/max_hours_per_day`, code: 'out_of_range' });
         if (o.lock_days !== undefined && (!Number.isInteger(o.lock_days) || (o.lock_days as number) < 0 || (o.lock_days as number) > 30)) errs.push({ path: `${path}/lock_days`, code: 'out_of_range' });
         if (o.week_start !== undefined) oneOf(o, path, 'week_start', ['sat', 'sun', 'mon']);
-      } else if (name === 'calendar_feed') {
-        for (const k of Object.keys(o)) {
-          if (!['dlp_end', 'tool_calibration', 'meeting', 'field_trip', 'vehicle_due', 'pm_due'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
-          else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
-        }
+
       } else if (name === 'dash_print') {
         for (const k of Object.keys(o)) {
           if (!['filter_header', 'card_csv'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
