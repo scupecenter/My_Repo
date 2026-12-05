@@ -38,9 +38,6 @@ export interface SiteMasterRowsQuery {
   limit?: number;
 }
 
-/** The eight Site Master menus in menu order: Master first, then the sections. */
-export const SITE_MASTER_MENU_KEYS: SiteMasterMenu[] = ['master', 'design_acq', 'sow', 'cw', 'te', 'hoto', 'dismantle', 'om'];
-
 export const useSiteMasterSections = (enabled = true) =>
   useQuery({ queryKey: ['site-master-sections'], queryFn: () => api.get<SiteMasterSections>('/site-master/sections'), enabled });
 
