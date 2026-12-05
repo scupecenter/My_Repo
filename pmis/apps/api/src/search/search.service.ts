@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import { RateLimiter } from '../auth/rate-limiter';
@@ -65,7 +65,7 @@ export class SearchService {
   async search(auth: AuthContext, q: Query): Promise<{ q: string; groups: SearchGroup[]; direct: SearchDirect | null }> {
     const perMinute = opsLimit('rate.search_per_minute'); // 0913 (S-3)
     if (perMinute > 0) {
-      const wait = this.limiter.hit(`search:${auth.user.id}`, perMinute);
+      const wait = await this.limiter.hit(`search:${auth.user.id}`, perMinute);
       if (wait > 0) {
         await this.syslog.write('warn', 'search_rate_limited', { limit: perMinute }, auth.user.id);
         throw new ProblemException(429, 'rate_limited', { detail: 'Too many searches were run in the last minute. Try again later.', headers: { 'Retry-After': String(wait) }, commit: true });
@@ -150,7 +150,7 @@ export class SearchService {
   async lookupSiteIds(auth: AuthContext, body: unknown): Promise<{ found: unknown[]; not_found: string[] }> {
     const perMinute = opsLimit('rate.search_per_minute'); // 0913 (S-3)
     if (perMinute > 0) {
-      const wait = this.limiter.hit(`search:${auth.user.id}`, perMinute);
+      const wait = await this.limiter.hit(`search:${auth.user.id}`, perMinute);
       if (wait > 0) {
         await this.syslog.write('warn', 'search_rate_limited', { limit: perMinute }, auth.user.id);
         throw new ProblemException(429, 'rate_limited', { detail: 'Too many searches were run in the last minute. Try again later.', headers: { 'Retry-After': String(wait) }, commit: true });
