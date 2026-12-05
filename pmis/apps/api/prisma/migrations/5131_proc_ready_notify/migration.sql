@@ -9,7 +9,8 @@
 -- The same pattern, patched into the same host (no new trigger: the budget of docs/ops/trigger-budget.json is
 -- unchanged): on a procurement approval, for every procurement-linked register above that is enabled and has no
 -- current, non-voided record for the site yet, the entry holders of the register row (reg_entry_holders) get one
--- register_assigned notice ("Procurement approved: <register> data can be entered", linked to the procurement
+-- register_assigned notice ("Procurement approved: <what> can be entered" -- per register: warehouse receipts,
+-- issues, quality inspections, dismantle work; the other registers get "<register> data", linked to the procurement
 -- record); the approver is not notified, as before. The HLC branch keeps its own rule and message. The patch is
 -- anchored, idempotent and keeps the owner and the rights of the host; no table, grant, role, permission, default
 -- or trigger change.
@@ -32,7 +33,7 @@ BEGIN
       || E'        IF NOT EXISTS (SELECT 1 FROM public.register_records x WHERE x.register_key = v_rk.register_key AND x.site_id = NEW.site_id AND x.is_current AND x.state <> ''voided'') THEN\n'
       || E'          FOR v_h IN SELECT e.user_id FROM public.reg_entry_holders(v_rk.register_key, NEW.region_id) e LOOP\n'
       || E'            IF v_actor IS NULL OR v_h.user_id <> v_actor THEN\n'
-      || E'              PERFORM public.reg_notify(v_h.user_id, ''register_assigned'', ''Procurement approved: '' || v_rk.name_en || '' data can be entered'', public.reg_label(NEW.id), NEW.id);\n'
+      || E'              PERFORM public.reg_notify(v_h.user_id, ''register_assigned'', ''Procurement approved: '' || CASE v_rk.register_key WHEN ''warehouse'' THEN ''warehouse receipts'' WHEN ''issues'' THEN ''issues'' WHEN ''quality'' THEN ''quality inspections'' WHEN ''dismantle'' THEN ''dismantle work'' ELSE v_rk.name_en || '' data'' END || '' can be entered'', public.reg_label(NEW.id), NEW.id);\n'
       || E'            END IF;\n'
       || E'          END LOOP;\n'
       || E'        END IF;\n'

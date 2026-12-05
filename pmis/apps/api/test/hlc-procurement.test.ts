@@ -380,6 +380,12 @@ describe('5131 (F6): the other procurement-linked registers are told when the fi
     const proc = await team(app, db, 'procurement', 'procurement', R);
     const whEntry = await actor(app, db, { level: 'entry', grants: G('warehouse', 'view', 'create', 'edit'), regions: [R], modules: null });
     await regCell(db, 'warehouse', R, 'entry', { user: [whEntry.user.id] });
+    const issEntry = await actor(app, db, { level: 'entry', grants: G('issues', 'view', 'create', 'edit'), regions: [R], modules: null });
+    await regCell(db, 'issues', R, 'entry', { user: [issEntry.user.id] });
+    const quaEntry = await actor(app, db, { level: 'entry', grants: G('quality', 'view', 'create', 'edit'), regions: [R], modules: null });
+    await regCell(db, 'quality', R, 'entry', { user: [quaEntry.user.id] });
+    const disEntry = await actor(app, db, { level: 'entry', grants: G('dismantle', 'view', 'create', 'edit'), regions: [R], modules: null });
+    await regCell(db, 'dismantle', R, 'entry', { user: [disEntry.user.id] });
     const gecolEntry = await actor(app, db, { level: 'entry', grants: G('gecol', 'view', 'create', 'edit'), regions: [R], modules: null });
     await regCell(db, 'gecol', R, 'entry', { user: [gecolEntry.user.id] });
 
@@ -388,7 +394,13 @@ describe('5131 (F6): the other procurement-linked registers are told when the fi
     expect(ok.state).toBe('approved');
     const mine = await q<{ kind: string; title: string; link: string }>(db, `SELECT kind, title, link FROM notifications WHERE user_id = $1 AND kind = 'register_assigned' AND link LIKE $2`, [whEntry.user.id, `%${rec.id}`]);
     expect(mine.length).toBe(1);
-    expect(mine[0]?.title).toContain('Warehouse');
+    expect(mine[0]?.title).toBe('Procurement approved: warehouse receipts can be entered');
+    // the per-register text of #2981, ported: issues, quality and dismantle holders get their own wording
+    const perReg = async (userId: string) =>
+      q<{ title: string }>(db, `SELECT title FROM notifications WHERE user_id = $1 AND kind = 'register_assigned' AND link LIKE $2`, [userId, `%${rec.id}`]);
+    expect((await perReg(issEntry.user.id)).map((x) => x.title)).toEqual(['Procurement approved: issues can be entered']);
+    expect((await perReg(quaEntry.user.id)).map((x) => x.title)).toEqual(['Procurement approved: quality inspections can be entered']);
+    expect((await perReg(disEntry.user.id)).map((x) => x.title)).toEqual(['Procurement approved: dismantle work can be entered']);
     expect(mine[0]?.link).toContain('/registers/procurement/records/');
     const approver = await q(db, `SELECT 1 FROM notifications WHERE user_id = $1 AND link LIKE $2 AND title LIKE 'Procurement approved%'`, [proc.approve.user.id, `%${rec.id}`]);
     expect(approver.length).toBe(0);

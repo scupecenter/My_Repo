@@ -6,7 +6,7 @@ Deep review 2026-12-05, area 4 (triggers), row F6, verdict ينفذ except grid 
 
 One migration (5131, mirror `db/sql/5131_proc_ready_notify.sql` byte-identical), patching `p4b_contractors_on_approved()` in place exactly as 1369 does (anchored, idempotent, same owner and rights). No new trigger: the budget of `docs/ops/trigger-budget.json` is unchanged. No table, grant, role, permission or default change.
 
-On a procurement approval (the host fires only there), for every procurement-linked register of the list above minus grid power that is enabled and active and has no current, non-voided record for the site yet, the entry holders of the register row (`reg_entry_holders(key, region)`) get one `register_assigned` notice: "Procurement approved: <register name> data can be entered", linked to the procurement record. The approver is not notified, as before. The HLC branch keeps its own rule (scope HLC, no HLC record of the site) and its own message.
+On a procurement approval (the host fires only there), for every procurement-linked register of the list above minus grid power that is enabled and active and has no current, non-voided record for the site yet, the entry holders of the register row (`reg_entry_holders(key, region)`) get one `register_assigned` notice: "Procurement approved: <what> can be entered", worded per register (warehouse receipts, issues, quality inspections, dismantle work; the other registers get "<register name> data"), linked to the procurement record. The approver is not notified, as before. The HLC branch keeps its own rule (scope HLC, no HLC record of the site) and its own message.
 
 ## Why this shape
 
