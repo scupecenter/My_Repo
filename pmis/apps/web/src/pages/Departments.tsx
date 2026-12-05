@@ -1,4 +1,5 @@
 import { Building2, Pencil, Power } from 'lucide-react';
+import { PrintViewButton } from '@/components/PrintAction';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
@@ -54,6 +55,7 @@ export function Departments() {
   const items = q.data ?? [];
   return (
     <div data-testid="page-departments" className="space-y-3">
+      <PrintViewButton title={t('nav.admin.users')} />
       <div className="flex flex-wrap items-center gap-2">
         <p className="me-auto text-mute">{t('dept.subtitle')}</p>
         {canEdit && <button className="btn btn-accent" data-testid="dept-new" onClick={() => setAct({ kind: 'create' })}><Building2 size={16} />{t('dept.new')}</button>}

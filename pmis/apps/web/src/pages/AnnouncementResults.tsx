@@ -1,4 +1,5 @@
 import { Download } from 'lucide-react';
+import { PrintViewButton } from '@/components/PrintAction';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
@@ -39,6 +40,7 @@ export function AnnouncementResults() {
       <Link to="/admin/announcements" className="text-sm text-mute">{t('ann.back')}</Link>
       <div>
         <h1 className="text-2xl font-bold" dir="auto" data-testid="ann-detail-title">{d.title}</h1>
+        <PrintViewButton title={d.title} />
         <p className="text-sm text-mute"><bdi>{t('annPopup.from', { name: d.created_by.display_name })}</bdi> · <bdi>{fmtDateTime(d.created_at, i18n.language)}</bdi></p>
       </div>
       <div className="card whitespace-pre-wrap break-words p-4" dir="auto" data-testid="ann-detail-body">{d.body}</div>
