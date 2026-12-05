@@ -814,6 +814,10 @@ describe('region scope (B3) and rows without a site (Q69)', () => {
     expect(list7.body.items.every((i: { region_id: number }) => i.region_id === 7)).toBe(true);
     expect((await t7.entry.api.call('get', recPath('procurement', r6.id))).status).toBe(404);
     expect((await t7.entry.api.call('get', recPath('procurement') + '?region_id=6')).body.items).toEqual([]);
+    // 0.15.1053: the dashboard cluster and phase only narrow the list (a cluster or phase no site has gives an empty list, a bad code 422)
+    expect((await t7.entry.api.call('get', recPath('procurement') + '?cluster_code=NO_SUCH_CLUSTER')).body.items).toEqual([]);
+    expect((await t7.entry.api.call('get', recPath('procurement') + '?project_phase=No%20such%20phase')).body.items).toEqual([]);
+    expect((await t7.entry.api.call('get', recPath('procurement') + '?cluster_code=bad%20code')).status).toBe(422);
     expect((await t7.entry.api.call('get', recPath('procurement') + `?site_id=${t6.site.id}`)).body.items).toEqual([]);
     expect((await post(t7.entry.api, 'procurement', r6.id, 'submit', r6.version)).status).toBe(404);
     expect((await patch(t7.entry.api, 'procurement', r6.id, r6.version, { data: { remark: 'x' } })).status).toBe(404);

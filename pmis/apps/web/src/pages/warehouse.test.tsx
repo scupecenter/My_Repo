@@ -12,6 +12,9 @@ import { AsBuiltItems } from './AsBuiltItems';
 import { RegisterPage } from './Register';
 import { Warehouse } from './Warehouse';
 import i18n from '@/i18n';
+import { http, HttpResponse } from 'msw';
+import { API_BASE } from '@/api/client';
+import { server } from '@/mocks/server';
 
 const Routed = () => (
   <Routes>
@@ -23,6 +26,20 @@ const Routed = () => (
 const COMBOS = [['en', 'light'], ['en', 'dark'], ['ar', 'light'], ['ar', 'dark']] as const;
 const show = (route: string, locale: 'en' | 'ar' = 'en', theme: 'light' | 'dark' = 'light') => { applyTheme(theme); return renderApp(<Routed />, { route, locale }); };
 const problem = (status: number, code: string) => new ApiError(status, { type: 'x', title: 'x', status, code } as Problem);
+
+describe('Warehouse dashboard link (DB item 8)', () => {
+  it('a card link opens the movements tab with the dashboard region as the filter tree', async () => {
+    await signIn('pm');
+    let seen: string | null = null;
+    server.use(http.get(`${API_BASE}/warehouse/movements`, ({ request }) => { seen = new URL(request.url).searchParams.get('filter'); return HttpResponse.json({ items: [], page: { limit: 50, next_cursor: null, total: 0 } }); }));
+    const adv = encodeURIComponent(JSON.stringify({ op: 'and', items: [{ field: 'region_id', operator: 'is', value: '6' }] }));
+    show(`/warehouse?tab=movements&adv=${adv}`);
+    expect(await screen.findByTestId('wh-movements')).toBeInTheDocument();
+    expect(screen.getByTestId('wh-tab-movements')).toHaveAttribute('aria-selected', 'true');
+    await waitFor(() => expect(seen).not.toBeNull());
+    expect(JSON.parse(seen as unknown as string).items[0]).toMatchObject({ field: 'region_id', operator: 'is', value: '6' });
+  });
+});
 
 describe('Warehouse item master', () => {
   it.each(COMBOS)('lists the items in %s, %s theme', async (locale, theme) => {

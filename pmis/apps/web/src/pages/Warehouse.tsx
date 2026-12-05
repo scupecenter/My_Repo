@@ -233,7 +233,8 @@ function Items() {
 function Movements({ movementId }: { movementId?: string | null }) {
   const { t } = useTranslation();
   const [status, setStatus] = useState('');
-  const [adv, setAdv] = useState('');
+  const [sp] = useSearchParams();
+  const [adv, setAdv] = useState(() => sp.get('adv') ?? '');
   const list = useMovements(status, adv);
   const [editing, setEditing] = useState<string | null>(null);
   const [reversing, setReversing] = useState<string | null>(null);
