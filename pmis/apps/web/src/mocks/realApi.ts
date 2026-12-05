@@ -1064,6 +1064,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/companies/import'],
   ['get', '/companies/:id/onboarding'],
   ['put', '/companies/:id/onboarding/:item'],
+  // U-21 step 1 (contract 0.15.4033): one picker over people and companies.
+  ['get', '/parties/picker'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */
