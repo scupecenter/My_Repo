@@ -55,13 +55,13 @@ async function pickColouredCell(request: APIRequestContext): Promise<{ key: stri
 
 test('walk: value colours on and off from the Layout panel', async ({ page, request }) => {
   test.setTimeout(240000);
-  const login = await request.post('/api/v1/auth/local/login', { data: { identifier: '9001', password: 'Walk-Admin-Pass-2026' } });
+  const login = await request.post('/api/v1/auth/local/login', { data: { identifier: '9001', password: (process.env.WALK_ADMIN_PASSWORD ?? 'Walk-Fixture-Pass-Local-1') } });
   expect(login.ok()).toBeTruthy();
   const target = await pickColouredCell(request);
 
   await page.goto('/login');
   await page.getByTestId('login-identifier').fill('9001');
-  await page.getByTestId('login-password').fill('Walk-Admin-Pass-2026');
+  await page.getByTestId('login-password').fill((process.env.WALK_ADMIN_PASSWORD ?? 'Walk-Fixture-Pass-Local-1'));
   await page.getByTestId('login-submit').click();
   await page.waitForURL((u) => !u.pathname.startsWith('/login'), { timeout: 20000 });
 

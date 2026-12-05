@@ -26,7 +26,7 @@ describe('Mail delivery screen', () => {
     const u = userEvent.setup();
     renderApp(<MailDelivery />);
     expect(await screen.findByTestId('mail-state')).toHaveAttribute('data-state', 'unverified');
-    expect(screen.getByTestId('mail-settings')).toHaveTextContent('relay.aljeel.local:587');
+    expect(screen.getByTestId('mail-settings')).toHaveTextContent('relay.corp-example.local:587');
     await u.click(screen.getByTestId('mail-test'));
     await waitFor(() => expect(screen.getByTestId('mail-state')).toHaveAttribute('data-state', 'verified'));
     expect(screen.getByTestId('mail-verified-at')).not.toHaveTextContent('—');
