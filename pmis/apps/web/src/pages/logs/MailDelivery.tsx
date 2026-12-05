@@ -1,6 +1,7 @@
 import { RotateCcw, Send } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { useMailOutbox, useMailStatus, useRetryMail, useSendTestMail, type MailOutboxItem, type MailStatus } from '@/api/logs';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { stamp } from '@/components/logs/bits';
@@ -75,7 +76,13 @@ export function MailDelivery() {
                 <td className="mono p-2 text-xs" dir="ltr">{stamp(m.created_at)}</td>
                 <td className="mono p-2 text-xs" dir="ltr">{m.kind}</td>
                 <td className="mono p-2 text-xs" dir="ltr">{m.to}</td>
-                <td className="p-2" dir="auto">{m.sensitive ? <span className="text-mute">{t('mail.hidden')}</span> : m.subject}</td>
+                <td className="p-2" dir="auto">{m.sensitive ? <span className="text-mute">{t('mail.hidden')}</span> : m.subject}
+                  {/* 0.15.4285 (gap 27): the typed record context the caller named */}
+                  {m.register_key && m.record_id && (
+                    <Link className="block text-xs text-link" dir="ltr" to={`/registers/${m.register_key}/records/${m.record_id}`} data-testid={`mail-record-${m.id}`}>{m.register_key}</Link>
+                  )}
+                  {m.task_id && <span className="block text-xs text-mute" dir="ltr" data-testid={`mail-task-${m.id}`}>{t('mail.ctx_task')}</span>}
+                </td>
                 <td className="p-2"><span className={`chip ${ROW_TONE[m.status] ?? 'bg-card2'}`} data-testid={`mail-status-${m.id}`}>{t(`mail.s_${m.status}`)}</span></td>
                 <td className="mono p-2 text-xs">{m.attempts}</td>
                 <td className="p-2 text-xs text-lateInk" dir="ltr">{m.last_error ?? ''}</td>
