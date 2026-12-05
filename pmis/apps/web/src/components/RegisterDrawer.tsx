@@ -34,7 +34,7 @@ import { AcquisitionSiteLocation } from './AcquisitionSiteLocation';
 import { SiteTaskField } from './SiteTaskField';
 import { SiteGateField } from './SiteGateField';
 import { fetchPickFill, useRegisterLinks, useRegisterSaveWarnings } from '@/api/p4c';
-import { IssueRiskSelect, RiskIssues, DismantleOrderSelect, DismantleRnSelect, HlcPurchaseRequests, OrderReceipts, RecordLinkSelect, SupplierSelect } from './P4cPanels';
+import { IssueRiskSelect, RiskIssues, DismantleOrderSelect, DismantleRnSelect, HlcPurchaseRequests, OrderReceipts, RecordLinkSelect, SupplierSelect, WarehouseOrderSelect, AdvanceSelect, LinkedDerivedPreview } from './P4cPanels';
 import { useRecordSlots } from '@/api/documents';
 import { Holders } from './HolderChip';
 import { AdvanceChildren, Balance, ExtendBooking, MembersEditor, ReadinessBadge, reservedMessage, TopUp, VehiclePicker } from './AssignmentPanels';
@@ -95,6 +95,26 @@ function Warnings({ record, labelOf }: { record: RegisterRecord; labelOf: (code:
           return <li key={`${w.code}-${i}`} data-testid={`reg-warning-${w.code}`}>{t(`regWarnings.${w.code}`, { field: labelOf(field), other, count: (w as { count?: number }).count, defaultValue: w.message ?? w.code })}</li>;
         })}
       </ul>
+    </section>
+  );
+}
+
+/** C3-03: the values the server derives for this record from another register (derive_values() on read), read-only. */
+function DerivedValues({ record }: { record: RegisterRecord }) {
+  const { t } = useTranslation();
+  const entries = Object.entries(record.derived ?? {}).map(([k, v]) => {
+    if (typeof v === 'string' || typeof v === 'number') return { k, v: String(v) };
+    if (v && typeof v === 'object' && typeof (v as { name?: unknown }).name === 'string') return { k, v: (v as { name: string }).name };
+    return null;
+  }).filter((x): x is { k: string; v: string } => !!x && x.v !== '');
+  if (!entries.length) return null;
+  return (
+    <section className="rounded-md bg-card2 p-3 text-sm" data-testid="reg-derived" aria-label={t('registers.derived_title')}>
+      <div className="mb-1 font-semibold">{t('registers.derived_title')}</div>
+      <ul className="list-disc ps-5">
+        {entries.map((e) => <li key={e.k} data-testid={`reg-derived-${e.k}`}><span className="text-mute">{t(`registers.derived_${e.k}`, { defaultValue: e.k })}: </span><span className="font-semibold">{e.v}</span></li>)}
+      </ul>
+      <p className="text-xs text-mute">{t('registers.derived_note')}</p>
     </section>
   );
 }
@@ -412,6 +432,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
         {record && key === 'hlc' && <HlcPurchaseRequest record={record} />}
         {record && key === 'hlc' && <HlcPurchaseRequests record={record} />}
         {record && <Warnings record={record} labelOf={labelOf} />}
+        {record && <DerivedValues record={record} />}
         {record && triageState && (
           <section className={`rounded-md p-3 text-sm ${triageWaiting ? 'bg-waitBg text-waitInk' : 'bg-card2'}`} data-testid="reg-triage" aria-label={t('registers.triage_title')}>
             <div className="mb-1 flex flex-wrap items-center gap-2 font-semibold">
@@ -487,6 +508,8 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
                 {s.fields.filter((f) => !(rk === 'warehouse' && f.code === 'procurement_order_id' && (!rtype || rtype === 'adj')) && !(rk === 'gecol' && f.code === 'contractor') && !(rk === 'procurement' && f.code === 'members') && !(rk === 'financial_advances' && f.code === 'balance')).map((f) => {
                   const iss = issues[f.code];
                   const show = iss && (tried || server[f.code] || dirty);
+                  // C3-03: the register a link field points at, for the derived-values preview below the picker
+                  const linkTarget = (f.code === 'procurement_order_id' || f.code === 'procurement_record_id') ? 'procurement' : declaredLinks?.find((l) => l.field === f.code)?.target_register;
                   return (
                     <div key={f.code} className={(f.type === 'text' && f.code === 'remark') || ['child_list', 'multi_user', 'multi_site'].includes(f.type) ? 'col-span-2' : ''}>
                       <div className="flex items-center gap-1"><label htmlFor={`reg-field-${f.code}`} className="text-sm text-mute">{fieldLabel(f, lang)}{f.required && <RequiredMark />}</label>
@@ -509,6 +532,10 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
                         ? <SiteGateField id={`reg-field-${f.code}`} siteId={site?.id} value={data[f.code]} onChange={(v) => set(f.code, v)} disabled={!editable} invalid={!!show} />
                         : key === 'invoices' && f.code === 'supplier_party_id'
                         ? <SupplierSelect value={data[f.code]} onChange={(v) => set(f.code, v)} editable={editable} invalid={!!show} />
+                        : key === 'financial_advances' && f.code === 'advance_id'
+                        ? <AdvanceSelect siteId={site?.id} value={data[f.code]} onChange={(v) => set(f.code, v)} onPicked={(id) => onPicked(f.code, id)} editable={editable} invalid={!!show} />
+                        : (f.code === 'procurement_order_id' || f.code === 'procurement_record_id') && ['warehouse', 'car_dispatcher', 'financial_advances', 'issues', 'quality', 'change_control', 'invoices'].includes(key)
+                        ? <WarehouseOrderSelect registerKey={key as 'warehouse' | 'car_dispatcher' | 'financial_advances' | 'issues' | 'quality' | 'change_control' | 'invoices'} field={f.code} siteId={site?.id} value={data[f.code]} onChange={(v) => set(f.code, v)} onPicked={(id) => onPicked(f.code, id)} editable={editable} invalid={!!show} />
                         : key !== 'hlc' && declaredLinks?.some((l) => l.field === f.code)
                         ? <RecordLinkSelect registerKey={key} field={f.code} siteId={site?.id} value={data[f.code]} onChange={(v) => set(f.code, v)} onPicked={(id) => onPicked(f.code, id)} editable={editable} invalid={!!show} targetLabel={declaredLinks.find((l) => l.field === f.code)?.target_register || declaredLinks.find((l) => l.field === f.code)?.target_source || undefined} hint={linkHint(data, f.code)} />
                         : editable && !(key === 'dismantle' && f.code === 'closing_rn_ref' && data.closing_rn_id) ? <FieldInput field={f} value={data[f.code]} onChange={(v) => set(f.code, v)} invalid={!!show} ctx={ctx} />
@@ -519,6 +546,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
                       )}
                       {editable && pickFilled.has(f.code) && <span className="chip bg-card2 text-[10px] text-mute" data-testid={`reg-pickfilled-${f.code}`} title={t('registers.pick_filled_hint')}>{t('registers.pick_filled')}</span>}
                       {editable && DUPLICATE_WARNED_FIELDS[key]?.includes(f.code) && <DuplicateNumberNote registerKey={key} field={f.code} value={data[f.code]} entityId={record?.entity_id} />}
+                      {editable && linkTarget && <LinkedDerivedPreview registerKey={key} linkField={f.code} targetRegister={linkTarget} value={data[f.code]} />}
                       {f.code === 'has_expiry' && data.has_expiry === false && <span className="chip mt-1 bg-doneBg text-doneInk" data-testid="reg-permanent">{t('registers.permanent')}</span>}
                       {show && <p id={`reg-field-${f.code}-error`} role="alert" data-testid={`reg-error-${f.code}`} className="text-sm text-lateInk">{issueText(t, fieldLabel(f, lang), iss, labelOf)}</p>}
                     </div>
@@ -593,6 +621,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
             <ChangeDiff entityType="register_record" entityId={record.entity_id} />
           </section>
         )}
+
       </div>
       <footer className="space-y-2 border-t border-line p-4">
         {editable && (!record || act('submit')) && (finalSelf || skipTo) && <p className="text-sm text-waitInk" data-testid="reg-skip-note">{finalSelf ? t('drawer.self_approval_note') : t('drawer.skip_note', { level: skipTo })}</p>}

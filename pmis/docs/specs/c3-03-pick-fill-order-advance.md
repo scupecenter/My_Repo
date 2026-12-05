@@ -15,3 +15,6 @@ Both pickers accept the same optional callback as the generic picker: `onPicked?
 
 ## Tests
 - Web: `P4cPanels.test.tsx` is created by #2982 (not duplicated here); CI runs it. No PostgreSQL in the build sandbox; CI is the check.
+
+## Wiring (AUTO-ONPICKED-3019)
+`RegisterDrawer` now passes `onPicked` to `WarehouseOrderSelect` and `AdvanceSelect`, the same handler it gives `RecordLinkSelect` (fills the empty configured fields from the linked record, marks them as filled, shows the preview, does not overwrite what the user typed). The pairs to fill are the ones configured in Settings > Pick fills (#2987); a link field with no configured pair fills nothing, so behaviour stays unchanged until an admin configures one. This branch carries the merge of #3019, #2987 and #2982 (its base); it shrinks to the wiring once they merge. Tests: `P4cPanels.test.tsx` (order and advance pickers fire `onPicked` on choose, not on clear).
