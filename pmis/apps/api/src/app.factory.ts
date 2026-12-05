@@ -18,7 +18,13 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
   app.disable('x-powered-by');
   // nginx sits in front on this host: believe X-Forwarded-For from the loopback address only.
   app.set('trust proxy', 'loopback');
-  app.useBodyParser('json', { limit: '100kb' });
+  // FT-06: the inbound webhook signature covers the exact bytes sent, so that one path keeps its raw body (no other route does).
+  app.useBodyParser('json', {
+    limit: '100kb',
+    verify: (req: { url?: string; rawBody?: Buffer }, _res: unknown, buf: Buffer) => {
+      if (req.url?.includes('/integrations/inbound/')) req.rawBody = buf;
+    },
+  });
   // SEC-3: browsers send CSP reports as application/csp-report or application/reports+json. Parsed on that one path only; every other route keeps JSON only.
   app.use(`/${API_PREFIX}/csp-report`, json({ type: ['application/csp-report', 'application/reports+json'], limit: '16kb' }));
   app.use(requestIdMiddleware);

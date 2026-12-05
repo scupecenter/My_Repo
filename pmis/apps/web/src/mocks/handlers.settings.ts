@@ -622,6 +622,9 @@ let bandsState = { version: 0, green: 85, amber: 70, updated_at: null as string 
 const bandsView = () => ({ ...bandsState });
 /** Outbound notifications (contract 0.15.475): the switch is OFF by default, no destination, version 0 until the first save. */
 type ObDest = { id: string; kind: 'webhook' | 'email' | 'chat'; label: string; target: string; has_secret: boolean; events: string[]; registers: string[]; active: boolean; archived_at: string | null; updated_at: string; queued: number; dead: number };
+type IbSrc = { id: string; label: string; recipients: string[]; recipient_names: string[]; link_path: string | null; active: boolean; archived_at: string | null; last_received_at: string | null; updated_at: string; accepted: number; rejected: number };
+let ibState = { version: 0, enabled: false, sources: [] as IbSrc[] };
+const ibView = () => ({ enabled: ibState.enabled, locked: false, version: ibState.version, updated_at: null, sources: ibState.sources });
 let obState = { version: 0, enabled: false, destinations: [] as ObDest[] };
 const obView = () => ({ enabled: obState.enabled, locked: false, version: obState.version, event_kinds: ['task_assigned', 'task_rejected', 'reassigned', 'assignment_request', 'followed_change', 'site_draft_assigned', 'site_draft_approved', 'site_draft_returned', 'absence_alert', 'import_batch', 'record_created', 'record_status_changed', 'record_approved', 'record_deleted', 'approval_due', 'sla_escalation'], register_keys: ['issues', 'risks', 'permits'], destinations: obState.destinations });
 
@@ -954,6 +957,44 @@ export const settingsHandlers = [
     return HttpResponse.json(obView());
   }),
   http.get(`${B}/settings/integrations/outbound/deliveries`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [] }); }),
+  // ------------------------------------------------------------------ inbound webhooks (FT-06): off by default
+  http.get(`${B}/settings/integrations/inbound`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(ibView(), tag(ibState.version)); }),
+  http.put(`${B}/settings/integrations/inbound/enabled`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, ibState.version); if (p) return p;
+    const b = (await request.json()) as { enabled?: boolean; reason?: string };
+    if (typeof b.enabled !== 'boolean' || (b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    ibState = { ...ibState, version: ibState.version + 1, enabled: b.enabled };
+    return HttpResponse.json(ibView(), tag(ibState.version));
+  }),
+  http.post(`${B}/settings/integrations/inbound/sources`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { label?: string; recipients?: string[]; link_path?: string | null; active?: boolean; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if (!(b.label ?? '').trim()) errs.push({ path: '/label', code: 'invalid' });
+    if (!(b.recipients ?? []).length || (b.recipients ?? []).length > 20) errs.push({ path: '/recipients', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    const id = `b0000000-0000-4000-8000-00000000000${ibState.sources.length + 1}`;
+    ibState = { ...ibState, sources: [...ibState.sources, { id, label: (b.label ?? '').trim(), recipients: b.recipients ?? [], recipient_names: (b.recipients ?? []).map(() => 'Person'), link_path: b.link_path ?? null, active: b.active ?? true, archived_at: null, last_received_at: null, updated_at: new Date().toISOString(), accepted: 0, rejected: 0 }] };
+    return HttpResponse.json({ ...ibView(), source_id: id, url_path: `/integrations/inbound/${id}`, secret: 'mock-secret-0123456789abcdef' }, { status: 201 });
+  }),
+  http.put(`${B}/settings/integrations/inbound/sources/:id`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { label?: string; recipients?: string[]; link_path?: string | null; active?: boolean; rotate_secret?: boolean; reason?: string };
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    ibState = { ...ibState, sources: ibState.sources.map((d) => (d.id === params.id ? { ...d, label: b.label ?? d.label, recipients: b.recipients ?? d.recipients, link_path: b.link_path ?? null, active: b.active ?? d.active } : d)) };
+    return HttpResponse.json({ ...ibView(), source_id: String(params.id), url_path: `/integrations/inbound/${String(params.id)}`, ...(b.rotate_secret ? { secret: 'mock-secret-rotated-0123456789' } : {}) });
+  }),
+  http.post(`${B}/settings/integrations/inbound/sources/:id/archive`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { reason?: string };
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    ibState = { ...ibState, sources: ibState.sources.map((d) => (d.id === params.id ? { ...d, active: false, archived_at: new Date().toISOString() } : d)) };
+    return HttpResponse.json(ibView());
+  }),
+  http.get(`${B}/settings/integrations/inbound/events`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [] }); }),
   // ------------------------------------------------------------------ curve source (contract 0.15.1190)
   http.get(`${B}/settings/dashboard/curve-source`, () => { const g = guard(); if (g) return g; return HttpResponse.json(csView(), tag(csState.version)); }),
   http.put(`${B}/settings/dashboard/curve-source`, async ({ request }) => {
