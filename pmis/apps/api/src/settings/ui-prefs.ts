@@ -49,11 +49,16 @@ export const UI_NAV_MODES = ['pinned', 'autohide'] as const;
 export type UiNavBadgeStyle = (typeof UI_NAV_BADGE_STYLES)[number];
 const NAV_KEY = /^[a-z0-9_.]{1,60}$/;
 const navKeyList = (max: number) => z.array(z.string().regex(NAV_KEY)).max(max);
+const SETTINGS_KEY = /^[a-z0-9_-]{1,40}(\/[a-z0-9_-]{1,40})?$/;
+const settingsKeyList = (max: number) => z.array(z.string().regex(SETTINGS_KEY)).max(max);
 export const uiNavSchema = z.object({
   hidden: navKeyList(200).optional(),
   order: navKeyList(200).optional(),
   badge_style: z.enum(UI_NAV_BADGE_STYLES).optional(),
   pins: navKeyList(20).optional(),
+  /** 0926 (SL-8): the Settings pages the person starred and opened lately, as `tab` or `tab/section` keys. */
+  settings_favs: settingsKeyList(30).optional(),
+  settings_recent: settingsKeyList(8).optional(),
   /** 0527: pinned (the menu stays open, default) or autohide (a rail that opens on hover, focus or the shortcut). */
   mode: z.enum(UI_NAV_MODES).optional(),
 }).strict();

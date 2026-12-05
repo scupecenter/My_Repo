@@ -1620,6 +1620,10 @@
     "6": "Saturday"
   },
   "settings": {
+    "fav_title": "Favourites",
+    "recent_title": "Recent",
+    "fav_add": "Add to favourites",
+    "fav_remove": "Remove from favourites",
     "mode_show_advanced": "Show advanced tabs",
     "mode_hide_advanced": "Hide advanced tabs",
     "mode_locked": "Your administrator locked personal choices, so the mode was not changed.",

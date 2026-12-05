@@ -113,6 +113,7 @@ import { DashPrintSettings } from './DashPrintSettings';
 import { DashboardScreenSettings } from './DashboardScreenSettings';
 import { RowQuickSettings } from './RowQuickSettings';
 import { OpenRecordSettings } from './OpenRecordSettings';
+import { FavouriteStar, SettingsQuickLinks } from './SettingsFavourites';
 import { ChangePreviewSwitch } from '@/components/ChangePreview';
 import { SettingsSearch, WhereUsed } from './SettingsSearch';
 
@@ -223,6 +224,8 @@ function Layout() {
           {t(mode === 'basic' ? 'settings.mode_show_advanced' : 'settings.mode_hide_advanced')}
         </button>
       </nav>
+      <SettingsQuickLinks />
+      <div className="mb-2 flex justify-end"><FavouriteStar /></div>
       <Outlet />
     </div>
   );

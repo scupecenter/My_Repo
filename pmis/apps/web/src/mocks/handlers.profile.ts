@@ -17,6 +17,10 @@ const navOk = (v: unknown): boolean => {
       if (!Array.isArray(x) || x.length > (k === 'pins' ? 20 : 200) || x.some((e) => typeof e !== 'string' || !NAV_KEY.test(e))) return false;
       continue;
     }
+    if (k === 'settings_favs' || k === 'settings_recent') {
+      if (!Array.isArray(x) || x.length > (k === 'settings_favs' ? 30 : 8) || x.some((e) => typeof e !== 'string' || !/^[a-z0-9_-]{1,40}(\/[a-z0-9_-]{1,40})?$/.test(e))) return false;
+      continue;
+    }
     return false;
   }
   return true;

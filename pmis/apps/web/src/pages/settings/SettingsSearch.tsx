@@ -1,9 +1,11 @@
+import { Star } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useMe } from "@/api/hooks";
 import { WHERE_USED } from "./settingsWhereUsed";
 import { SETTINGS_TABS } from "./Settings";
+import { useSettingsPages } from "./SettingsFavourites";
 
 export interface SettingsHit { tab: string; section: string | null; to: string; haystack: string }
 
@@ -38,7 +40,11 @@ export function SettingsSearch() {
   const me = useMe(true);
   const [q, setQ] = useState("");
   const [active, setActive] = useState(0);
-  const hits = q.trim() ? settingsIndex(t, i18n.language, !!me.data?.is_system_admin).filter((h) => matches(q, h.haystack)).slice(0, 12) : [];
+  const { favs } = useSettingsPages();
+  const keyOf = (h: SettingsHit) => (h.section ? `${h.tab}/${h.section}` : h.tab);
+  // SL-8 rollout: the pages the person starred come first in the results (stable order otherwise) and carry the star
+  const found = q.trim() ? settingsIndex(t, i18n.language, !!me.data?.is_system_admin).filter((h) => matches(q, h.haystack)) : [];
+  const hits = [...found.filter((h) => favs.includes(keyOf(h))), ...found.filter((h) => !favs.includes(keyOf(h)))].slice(0, 12);
   const nameOf = (h: SettingsHit) => (h.section ? `${t(`settings.tab_${h.tab}`)} > ${t(`settings.section_${h.tab}_${h.section}`)}` : t(`settings.tab_${h.tab}`));
   return (
     <div className="relative my-2 max-w-xl" data-testid="settings-search">
@@ -65,7 +71,7 @@ export function SettingsSearch() {
           {hits.map((h, i) => (
             <li key={h.to} role="option" aria-selected={i === active}>
               <Link to={h.to} data-testid={`settings-search-hit-${i}`} className={`block rounded px-2 py-1 ${i === active ? "bg-accentSoft text-accentText" : ""}`} onClick={() => setQ("")}>
-                {nameOf(h)}
+                {favs.includes(keyOf(h)) && <Star size={12} aria-hidden className="me-1 inline fill-current" data-testid={`settings-search-fav-${i}`} />}{nameOf(h)}
               </Link>
             </li>
           ))}

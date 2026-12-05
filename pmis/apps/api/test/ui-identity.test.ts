@@ -443,6 +443,22 @@ describe('the appearance profile: PATCH /me/profile ui_prefs and the identity de
 describe('the personal sidebar: PATCH /me/profile ui_prefs.sidebar', () => {
   const patchPrefs = async (api: Api, ui_prefs: unknown) => api.call('patch', '/me/profile', { ui_prefs }, { 'If-Match': await profileTag(api) });
 
+  // 0926 (SL-8): the Settings favourites and recent pages live in the same sidebar object, through the same audited door.
+  it('settings_favs and settings_recent: saved, deduplicated, capped and validated', async () => {
+    const u = await makeUser(db, { assigned: true });
+    const api = await loggedIn(app, u);
+    const r = await patchPrefs(api, { sidebar: { settings_favs: ['sla/rules', 'sla/rules', 'identity'], settings_recent: ['screens/daily-plan', 'sla/rules'] } });
+    expect(r.status).toBe(200);
+    expect(r.body.ui_prefs.sidebar).toEqual({ settings_favs: ['sla/rules', 'identity'], settings_recent: ['screens/daily-plan', 'sla/rules'] });
+    expect((await patchPrefs(api, { sidebar: { settings_favs: ['Not A Key'] } })).status).toBe(422);
+    expect((await patchPrefs(api, { sidebar: { settings_favs: ['a/b/c'] } })).status).toBe(422);
+    expect((await patchPrefs(api, { sidebar: { settings_recent: Array.from({ length: 9 }, (_, i) => `tab${i}`) } })).status).toBe(422);
+    expect((await patchPrefs(api, { sidebar: { settings_favs: Array.from({ length: 31 }, (_, i) => `tab${i}`) } })).status).toBe(422);
+    expect((await patchPrefs(api, { sidebar: { settings_favs: 'sla/rules' } })).status).toBe(422);
+    // the lists are stored; the sidebar of a body that leaves them out is replaced as before (the web always sends the whole object)
+    expect((await api.call('get', '/me')).body.user.ui_prefs.sidebar).toMatchObject({ settings_favs: ['sla/rules', 'identity'] });
+  });
+
   it('saves the sidebar (audited per key); keeps the dimensions on a sidebar-only body; a dimensions-only body keeps the sidebar', async () => {
     const u = await makeUser(db, { assigned: true });
     const api = await loggedIn(app, u);

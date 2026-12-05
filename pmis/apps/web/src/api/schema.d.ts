@@ -25494,6 +25494,10 @@ export interface components {
              * @enum {string}
              */
             mode?: "pinned" | "autohide";
+            /** @description 0.15.926 (0926): the Settings pages the person starred, as `tab` or `tab/section` keys. */
+            settings_favs?: string[];
+            /** @description 0.15.926 (0926): the Settings pages opened lately, newest first. */
+            settings_recent?: string[];
         };
         UiPrefsSelf: components["schemas"]["UiPrefs"] & {
             /** @description 0.15.231 (0242): the personal sidebar. Never an organization default; a `ui_prefs` body without it keeps the stored sidebar, and a body that names only `sidebar` keeps the stored appearance dimensions. While `identity.allow_user_choice` is false a sidebar-only change stays allowed. */
