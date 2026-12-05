@@ -6,7 +6,7 @@ import { API_BASE } from '@/api/client';
 import { mapItem, MAP_MILESTONES, SITE_COUNT, STREAMS } from '@/mocks/sites';
 import { server } from '@/mocks/server';
 import { renderApp, signIn } from '@/test/utils';
-import { applyFilters, buildMapOption, facet, lightOf, marks, readFilters, type SiteMapItem } from '@/lib/siteMap';
+import { AIR_PULSE_MAX, applyFilters, buildMapOption, facet, lightOf, marks, readFilters, type SiteMapItem } from '@/lib/siteMap';
 import { Sites } from '@/pages/Sites';
 import { hasValidCoords } from '@/mocks/sites';
 import { SiteMap } from './SiteMap';
@@ -49,7 +49,7 @@ describe('site map rules (lib/siteMap)', () => {
     expect(lightOf({ overall_status: 'on_hold', on_air_reached: true, milestone_code: 'kpi_acceptance' })).toBe('on_air');
     const m = marks(ROWS, { ...ctx, colour });
     expect(m.map((x) => x.site.site_code)).not.toContain('MAP-NOXY'); // no valid coordinates: not drawn
-    expect(m.find((x) => x.site.site_code === 'MAP-AIR')).toMatchObject({ colour: '#done', pulse: false });
+    expect(m.find((x) => x.site.site_code === 'MAP-AIR')).toMatchObject({ colour: '#done', pulse: false, airPulse: true });
     expect(m.find((x) => x.site.site_code === 'MAP-P1')).toMatchObject({ colour: '#stream-cw', pulse: true });
     expect(m.find((x) => x.site.site_code === 'MAP-HOLD')).toMatchObject({ colour: '#map-hold', pulse: false });
     expect(m.find((x) => x.site.site_code === 'MAP-IDLE')).toMatchObject({ colour: '#map-idle', pulse: false });
@@ -71,8 +71,12 @@ describe('site map rules (lib/siteMap)', () => {
     expect(sid('pulse').type).toBe('effectScatter');
     expect(sid('pulse').rippleEffect).toBeTruthy();
     expect(sid('pulse').data.map((d) => d.name).sort()).toEqual(['MAP-P1', 'MAP-P2']);
-    expect(sid('lights').data.map((d) => d.name)).toContain('MAP-AIR');
-    expect(sid('lights').data.find((d) => d.name === 'MAP-AIR')!.itemStyle!.color).toBe('#done');
+    // DAY1-3: On-Air sites pulse too, in their own slow soft ring (not the fast ripple of the in-progress ones)
+    expect(sid('air-pulse').type).toBe('effectScatter');
+    expect(sid('air-pulse').data.map((d) => d.name)).toEqual(['MAP-AIR']);
+    expect(sid('air-pulse').data[0]!.itemStyle!.color).toBe('#done');
+    expect((sid('air-pulse').rippleEffect as { period: number }).period).toBeGreaterThan((sid('pulse').rippleEffect as { period: number }).period);
+    expect(sid('lights').data.map((d) => d.name)).not.toContain('MAP-AIR');
     const late = sid('pulse').data.find((d) => d.name === 'MAP-P2')!;
     expect(late.itemStyle!.borderColor).toBe('#late');
     expect(late.symbolSize).toBeGreaterThan(sid('pulse').data.find((d) => d.name === 'MAP-P1')!.symbolSize!);
@@ -81,7 +85,14 @@ describe('site map rules (lib/siteMap)', () => {
     expect(JSON.stringify(o)).not.toMatch(/https?:|tile|bmap/i);
     const r = opt(true) as typeof o;
     expect(r.series.some((s) => s.type === 'effectScatter')).toBe(false);
+    expect(r.series.find((s) => s.id === 'lights')!.data.map((d) => d.name)).toContain('MAP-AIR'); // reduced motion: On-Air is a steady dot
     expect(r.series.find((s) => s.id === 'halo')!.data.map((d) => d.name).sort()).toEqual(['MAP-P1', 'MAP-P2']);
+  });
+
+  it('On-Air pulse is kept steady above the cap so a big map stays light', () => {
+    const many = Array.from({ length: AIR_PULSE_MAX + 1 }, (_, i) => ({ ...ROWS.find((r) => r.site_code === 'MAP-AIR')!, id: `air-${i}`, site_code: `A${i}` }));
+    expect(marks(many, { ...ctx, colour }).every((m) => !m.airPulse)).toBe(true);
+    expect(marks(many.slice(0, AIR_PULSE_MAX), { ...ctx, colour }).every((m) => m.airPulse)).toBe(true);
   });
 
   it('filters: cancelled only when the status filter asks; faceted counts; the URL form', () => {
@@ -253,4 +264,14 @@ describe('SiteMap', () => {
     expect(await screen.findByTestId('sites-map')).toBeInTheDocument();
     expect(await screen.findByTestId('map-legend-on_air')).toBeInTheDocument();
   }, T);
+});
+
+describe('navigateHref (N-094)', () => {
+  it('is a geo link for valid coordinates and null otherwise', async () => {
+    const { navigateHref } = await import('@/lib/siteMap');
+    expect(navigateHref(32.8872, 13.1913)).toBe('geo:32.887200,13.191300');
+    expect(navigateHref(null, 13)).toBeNull();
+    expect(navigateHref(91, 13)).toBeNull();
+    expect(navigateHref(10, 181)).toBeNull();
+  });
 });
