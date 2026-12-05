@@ -33,6 +33,8 @@ export function SiteDismantle({ siteId }: { siteId: string }) {
         <p className="me-auto text-sm text-mute" data-testid="site-dismantle-count">{t('site.dismantle_count', { count: rows.length })}</p>
         <Link className="btn" to="/registers/dismantle" data-testid="site-dismantle-open">{t('site.dismantle_open')}</Link>
       </div>
+      {(q.isLoading || q.isError) ? <QueryFallback queries={[q]} />
+        : denied ? <div className="card p-6"><NoAccess testid="site-dismantle-denied" /></div>
       {denied ? <div className="card p-6"><NoAccess testid="site-dismantle-denied" /></div>
         : (q.isLoading || q.isError) ? <QueryFallback queries={[q]} />
         : q.isError ? <p role="alert" className="text-lateInk" data-testid="site-dismantle-error">{t('site.dismantle_failed')}</p>
