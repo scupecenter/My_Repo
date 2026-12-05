@@ -193,7 +193,7 @@ export interface paths {
         };
         /**
          * Read a personal calendar feed (secret link, no session)
-         * @description 0.15.460 (D4). `file` is the secret followed by `.ics`. An unknown, rotated or revoked link answers 404. The body is an iCalendar file of the owner's own open tasks pinned to them with a planned date and the Valid To date of their own permits; nothing else. Not cached.
+         * @description 0.15.460 (D4). `file` is the secret followed by `.ics`. An unknown, rotated or revoked link answers 404. AI-3: an address that asks for more than 20 wrong links in a minute waits 2, 4, 8 ... up to 60 seconds and gets 429 `rate_limited` with `Retry-After` meanwhile; only wrong links count. The body is an iCalendar file of the owner's own open tasks pinned to them with a planned date and the Valid To date of their own permits; nothing else. Not cached.
          */
         get: operations["readMyCalendarFeed"];
         put?: never;
@@ -5112,7 +5112,7 @@ export interface paths {
         put?: never;
         /**
          * Start a full, partial or current-view export in the Site Master layout (job; needs the `export` grant)
-         * @description All sheets and the 187 columns of `GSDN_Site_Master.xlsx`, plus custom fields that carry a Master export column.
+         * @description All sheets and the 187 columns of the Site Master layout (the system's own `master_columns` are the reference, not a file), plus custom fields that carry a Master export column.
          *     Content is limited to the caller's regions and modules (B3); a System Admin gets everything. The same export feeds
          *     the comparison. Starting the export is audited.
          *
@@ -23041,7 +23041,7 @@ export interface components {
             /** @enum {string} */
             size: "sm" | "md" | "lg";
             /** @enum {string} */
-            align: "start" | "center";
+            align: "start" | "center" | "end";
             /** @enum {string} */
             density: "compact" | "normal" | "comfortable";
             wrap: boolean;
@@ -23389,6 +23389,7 @@ export interface components {
             inline: boolean;
             composers: boolean;
             navigation: boolean;
+            pages: boolean;
         };
         /** @description 0.15.185. The sections of the interface features setting; every section is complete. */
         UiFeatures: {
@@ -28517,6 +28518,8 @@ export interface components {
             new_version_inherit: boolean;
             /** @description Q232: tolerance of the EXIF date of a fix photo (default 24). */
             exif_tolerance_hours: number;
+            /** @description MB-03: a snag photo taken farther than this from the registered site point is flagged outside the geofence (default 300 m). Accepted either way. */
+            geofence_radius_m?: number;
             /** @description The time zone the EXIF wall clock is read in. */
             readonly exif_time_zone?: string;
             /** @description Q195: what the virus scan covers (set on the server: MALWARE_SCAN, SCAN_FAILURE). */
@@ -28557,7 +28560,10 @@ export interface components {
             unknown_capture_date?: boolean;
             in_app_camera?: boolean;
             distance_m?: number | null;
+            /** @description MB-03: inside the geofence, outside (flag for the reviewer), or null when the photo or the site has no point. */
             geofence_ok?: boolean | null;
+            /** @description The radius in force when the photo was uploaded. */
+            geofence_radius_m?: number;
             uploaded_by?: components["schemas"]["UserRef"];
             /** Format: date-time */
             uploaded_at?: string;
@@ -29722,7 +29728,7 @@ export interface components {
                 /** @enum {string} */
                 size?: "sm" | "md" | "lg";
                 /** @enum {string} */
-                align?: "start" | "center";
+                align?: "start" | "center" | "end";
                 wrap?: boolean;
                 zebra?: boolean;
                 groupbar?: boolean;
@@ -32375,6 +32381,7 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     subscribeMyPush: {
