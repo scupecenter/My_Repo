@@ -23624,6 +23624,15 @@ export interface components {
                 cw: boolean;
                 te: boolean;
             }[];
+            /** @description ML-04 (6207): the live sites of the region whose cached forecast blocks access today or tomorrow (rain or wind; heat alone does not block). Empty while the weather overlay is off. */
+            weather?: {
+                /** Format: uuid */
+                site_id: string;
+                site_code: string;
+                /** Format: date */
+                day: string;
+                risks: ("rain" | "wind" | "heat")[];
+            }[];
         };
         DailyPlanItem: {
             /** @enum {string} */

@@ -39,6 +39,8 @@ export interface DailyJobResult {
   /** 0362 (A9): approval digest notices written by this run */
   approvalDigests?: number;
   templateNotices?: number;
+  /** ML-04 (migration 6207): weather risk notices (in-app only) written by this run */
+  weatherAlerts?: number;
 }
 
 /** The wall-clock parts of an instant in a time zone, and the zone's offset from UTC at that instant (milliseconds). */
@@ -160,10 +162,12 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (expiring > 0) result.expiryNotices = expiring;
         const changed = await this.templateChanges();
         if (changed > 0) result.templateNotices = changed;
+        const weatherAlertsCount = await this.weatherAlertsStep();
+        if (weatherAlertsCount > 0) result.weatherAlerts = weatherAlertsCount;
       }
       this.lastRun = { at: new Date(), result };
       await this.runs.finish(run, result ? 'ok' : 'skipped', result ? result.slaApplied + result.reminders + (result.snapshots ?? 0) + (result.contractorAlerts ?? 0) + (result.calendarReset ?? 0) : null, null,
-        result ? { sla_applied: result.slaApplied, holiday_reminders: result.reminders, dashboard_snapshot_sites: result.snapshots ?? 0, contractor_alerts: result.contractorAlerts ?? 0, calendar_reset: result.calendarReset ?? 0 } : { reason: 'locked' });
+        result ? { sla_applied: result.slaApplied, holiday_reminders: result.reminders, dashboard_snapshot_sites: result.snapshots ?? 0, contractor_alerts: result.contractorAlerts ?? 0, calendar_reset: result.calendarReset ?? 0, weather_alerts: result.weatherAlerts ?? 0 } : { reason: 'locked' });
       if (result && (result.slaApplied > 0 || result.reminders > 0 || (result.snapshots ?? 0) > 0 || (result.calendarReset ?? 0) > 0)) {
         await this.syslog.write('info', 'daily job ran', { sla_applied: result.slaApplied, holiday_reminders: result.reminders, dashboard_snapshot_sites: result.snapshots ?? 0, calendar_reset: result.calendarReset ?? 0 });
       }
@@ -382,6 +386,17 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (n === null) {
       this.log.warn('expiry radar failed');
       await this.syslog.write('error', 'expiry radar failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** ML-04 (migration 6207): the carrier runs inside the 02:00 daily step (its own job_runs row and signed job context); a failure is logged and leaves the other steps alone. */
+  private async weatherAlertsStep(): Promise<number> {
+    const n = await this.runs.weatherRiskAlert();
+    if (n === null) {
+      this.log.warn('weather alerts failed');
+      await this.syslog.write('error', 'weather alerts failed', {});
       return 0;
     }
     return n;
