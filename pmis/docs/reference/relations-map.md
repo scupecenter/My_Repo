@@ -343,6 +343,8 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 **On-Air board of the regions (N-115, no migration).** Read only. `GET /dashboard/on-air-board` reads the MS6 task approvals of the sites in the caller's scope (the same rows the monthly counter reads); nothing is written and nothing runs on a timer.
 
 
+**Import wizard (1423, FR-16).** `POST /templates/{template_id}/wizard` reads a register file (`import` grant of `templates`, register templates only) and returns a proposal: column mapping, small fixes by kind, list values with no match. Mode `file` returns a cleaned file in the template layout. Nothing is stored; the cleaned file goes through the normal upload. Settings `ui.features` section `import_wizard` (`auto_map`, `cleanup`, `match_lists`, all off). Audit actions `import_wizard.analyse` and `import_wizard.file`.
+
 **Dashboard screen settings (Settings > Screens > Dashboard).** No table, column or endpoint. It reads `GET /settings/ui-features` and resets six sections with `PUT /settings/ui-features` (the existing audited save). The browser reset touches only `dash.*` local keys.
 
 

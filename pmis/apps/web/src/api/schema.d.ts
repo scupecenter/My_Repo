@@ -12458,6 +12458,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/templates/{template_id}/wizard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Template ID such as TPL-SITE. */
+                template_id: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The import wizard for a register template (FR-16)
+         * @description Needs `import` on `templates` (403 otherwise, before the file is read). Register templates only (422 `register_only` for the other kinds, which keep the plain upload). The file is any .xlsx the person has
+         *     (the same size, row and safety checks as the upload); the first sheet with a header row is read. Nothing is stored and no batch is started: the cleaned file goes through the normal upload, so every rule runs again.
+         *     `mode=analyse` answers 200 with the proposal. `mode=file` answers 200 with the .xlsx in the layout and header of the current template version.
+         *     Each kind of proposal is a switch of the setting `ui.features`, section `import_wizard`, off by default. With `auto_map` off only a header equal to the template header is mapped; `cleanup` proposes fixes for spaces, dates and numbers; `match_lists` proposes list values and yes/no words.
+         *     Audited `import_wizard.analyse` and `import_wizard.file`.
+         */
+        post: operations["runImportWizard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/import-batches": {
         parameters: {
             query?: never;
@@ -23314,6 +23341,52 @@ export interface components {
             filter_header?: boolean;
             card_csv?: boolean;
         };
+        /** @description 0.15.1423 (FR-16): the proposal of the import wizard. Nothing in it is applied by the server. */
+        ImportWizardAnalysis: {
+            template_id: string;
+            sheet: string;
+            header_row: number;
+            rows: number;
+            settings: components["schemas"]["UiImportWizard"];
+            mapping: {
+                code: string;
+                header: string;
+                source: number | null;
+                source_header: string | null;
+                /** @enum {string|null} */
+                how: "exact" | "alias" | "similar" | null;
+                score: number;
+            }[];
+            unmapped_source: {
+                index: number;
+                header: string;
+            }[];
+            fixes: {
+                /** @enum {string} */
+                kind: "whitespace" | "date" | "number" | "yes_no" | "list";
+                count: number;
+                examples: {
+                    kind: string;
+                    before: string;
+                    after: string;
+                }[];
+            }[];
+            unmatched_values: {
+                column: string;
+                value: string;
+                count: number;
+                suggestions: {
+                    option: string;
+                    score: number;
+                }[];
+            }[];
+        };
+        /** @description 0.15.1423: FR-16, the smart import wizard (Settings > Data > Import wizard). Each kind of proposal is off by default. */
+        UiImportWizard: {
+            auto_map?: boolean;
+            cleanup?: boolean;
+            match_lists?: boolean;
+        };
         /** @description 0.15.340. Field mode (the installable app for site teams that keeps working without a connection). `enabled` is the switch (off by default); `cache_hours` how long the read cache of a signed-in user lives on the device; `max_queue` the most actions waiting to sync; `max_photo_mb` the largest photo the device queues; `sync_seconds` the retry interval. */
         UiFieldPwa: {
             enabled: boolean;
@@ -23378,6 +23451,7 @@ export interface components {
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
             field_pwa: components["schemas"]["UiFieldPwa"];
+            import_wizard?: components["schemas"]["UiImportWizard"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
@@ -23403,6 +23477,7 @@ export interface components {
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
+            import_wizard?: components["schemas"]["UiImportWizard"];
             map?: components["schemas"]["UiMap"];
             finance_hub?: components["schemas"]["UiFinanceHub"];
             panel?: components["schemas"]["UiPanel"];
@@ -53853,6 +53928,48 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    runImportWizard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Template ID such as TPL-SITE. */
+                template_id: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    /** @enum {string} */
+                    mode: "analyse" | "file";
+                    /** @description JSON object, template column code to the column number of the file (0 based) or null. Replaces the proposal for the columns it names. */
+                    mapping?: string;
+                    /** @description Comma separated: whitespace, date, number, yes_no, list. Only for `mode=file`; absent = every kind that is switched on. */
+                    fix_kinds?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The proposal (`analyse`) or the cleaned file (`file`). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportWizardAnalysis"];
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            413: components["responses"]["PayloadTooLarge"];
             422: components["responses"]["Unprocessable"];
         };
     };

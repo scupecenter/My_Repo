@@ -50,6 +50,7 @@ info:
     - 0.15.1625 (2026-12-01): suggested links on save (L2; migration 1625, mirror `db/sql/1625_link_suggest.sql`). Additive, read only. New `GET /registers/{key}/link-suggest/{field}?site_id=&hint=` (`getRegisterLinkSuggest`): up to 3 records to propose for an empty declared link field, from the same candidates and under the same rights as the picker (`link-options`); ranked exact text of `hint` (a number typed in the record), contains, same site, most recent, each with its `reason`. Nothing is saved; the web form fills the field on one click. No table, grant, role or permission change.
     - 0.15.1626 (2026-12-01): early conflict warning before save (L7; migration 1626, mirror `db/sql/1626_save_warnings.sql`). Additive, read only. New `GET /registers/{key}/save-warnings?site_id=&data=` (`getRegisterSaveWarnings`): the conflicts a draft record would meet later, as warnings, never a block: `team_scope` (the team specialization is not allowed for the scope, Settings team / scope match), `no_contract` (no active contract of the company covers the scope on the order date), `permit_expired` (the site has permits of a type that ended and none valid today). Needs the register view; the permit warning follows the permit register region view. Nothing is saved. No table, grant, role or permission change.
     - 0.15.1065 (2026-11-29): GR-7, finance controls over the existing registers (migration 1065, mirror `db/sql/1065_finance_controls.sql`). Additive: `GET /finance-hub/controls` (3-way match per order beyond a tolerance, duplicate invoices by supplier and invoice number, custody per person) and in the finance_hub section of ui.features the widget `controls` and `match_tolerance_pct`. Derived and read only; no table, no permission change; approval limits by amount are not included. Payment block: `finance_hub.block_payment` (default false, Settings > Screens > Finance hub). When on, `POST`/`PATCH /registers/invoices/...` that leave `invoice_state` = Paid are refused (422, code `payment_blocked` on `/data/invoice_state`) while the 3-way match flags the order the invoice bills; the check runs in the API after the save and the request rolls back. No trigger, no stored flag, no permission change; bulk import is not covered.
+    - 0.15.1423 (2026-12-01): FR-16, the smart import wizard (migration 1423, mirror `db/sql/1423_import_wizard_settings.sql`). Additive, off by default. New `POST /templates/{template_id}/wizard` (multipart; `mode=analyse` answers the proposal, `mode=file` answers the cleaned .xlsx in the template layout; register templates only; needs `import` on `templates`; stores nothing and starts no batch). The interface features setting gains the section `import_wizard` (`auto_map`, `cleanup`, `match_lists`).
     - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
     - 0.15.1477 (2026-12-01): consistency alert for register links (migration 1477, mirror `db/sql/1477_link_conflict_alert.sql`). Additive, notifications only. New alert rule kind `link_conflict` {register_key?, field_code?, min_rows 1..100000}: once a week, for every declared register link with at least `min_rows` approved current rows whose linked record in the target register is still open (neither approved nor voided), a notification to the audience of the rule; `AlertRuleInput.kind` and `AlertRule.kind` gain `link_conflict`, `GET /settings/alert-rules` lists the kind and a template. No record is changed. No grant, role or permission change.
 
@@ -19159,6 +19160,44 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /templates/{template_id}/wizard:
+    parameters:
+    - {$ref: '#/components/parameters/TemplateId'}
+    post:
+      tags: [templates]
+      operationId: runImportWizard
+      summary: The import wizard for a register template (FR-16)
+      description: |
+        Needs `import` on `templates` (403 otherwise, before the file is read). Register templates only (422 `register_only` for the other kinds, which keep the plain upload). The file is any .xlsx the person has
+        (the same size, row and safety checks as the upload); the first sheet with a header row is read. Nothing is stored and no batch is started: the cleaned file goes through the normal upload, so every rule runs again.
+        `mode=analyse` answers 200 with the proposal. `mode=file` answers 200 with the .xlsx in the layout and header of the current template version.
+        Each kind of proposal is a switch of the setting `ui.features`, section `import_wizard`, off by default. With `auto_map` off only a header equal to the template header is mapped; `cleanup` proposes fixes for spaces, dates and numbers; `match_lists` proposes list values and yes/no words.
+        Audited `import_wizard.analyse` and `import_wizard.file`.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, mode]
+              properties:
+                file: {type: string, format: binary}
+                mode: {type: string, enum: [analyse, file]}
+                mapping: {type: string, maxLength: 4000, description: 'JSON object, template column code to the column number of the file (0 based) or null. Replaces the proposal for the columns it names.'}
+                fix_kinds: {type: string, maxLength: 100, description: 'Comma separated: whitespace, date, number, yes_no, list. Only for `mode=file`; absent = every kind that is switched on.'}
+      responses:
+        '200':
+          description: The proposal (`analyse`) or the cleaned file (`file`).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ImportWizardAnalysis'}
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: {type: string, contentMediaType: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /import-batches:
     get:
       tags: [templates]
@@ -32453,6 +32492,85 @@ components:
       properties:
         filter_header: { type: boolean }
         card_csv: { type: boolean }
+    ImportWizardAnalysis:
+      type: object
+      description: '0.15.1423 (FR-16): the proposal of the import wizard. Nothing in it is applied by the server.'
+      additionalProperties: false
+      required: [template_id, sheet, header_row, rows, settings, mapping, unmapped_source, fixes, unmatched_values]
+      properties:
+        template_id: {type: string}
+        sheet: {type: string}
+        header_row: {type: integer}
+        rows: {type: integer}
+        settings: {$ref: '#/components/schemas/UiImportWizard'}
+        mapping:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [code, header, source, source_header, how, score]
+            properties:
+              code: {type: string}
+              header: {type: string}
+              source: {type: [integer, 'null']}
+              source_header: {type: [string, 'null']}
+              how: {type: [string, 'null'], enum: [exact, alias, similar, null]}
+              score: {type: number}
+        unmapped_source:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [index, header]
+            properties:
+              index: {type: integer}
+              header: {type: string}
+        fixes:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [kind, count, examples]
+            properties:
+              kind: {type: string, enum: [whitespace, date, number, yes_no, list]}
+              count: {type: integer}
+              examples:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [kind, before, after]
+                  properties:
+                    kind: {type: string}
+                    before: {type: string}
+                    after: {type: string}
+        unmatched_values:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [column, value, count, suggestions]
+            properties:
+              column: {type: string}
+              value: {type: string}
+              count: {type: integer}
+              suggestions:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [option, score]
+                  properties:
+                    option: {type: string}
+                    score: {type: number}
+    UiImportWizard:
+      type: object
+      description: '0.15.1423: FR-16, the smart import wizard (Settings > Data > Import wizard). Each kind of proposal is off by default.'
+      additionalProperties: false
+      properties:
+        auto_map: {type: boolean}
+        cleanup: {type: boolean}
+        match_lists: {type: boolean}
     UiFieldPwa:
       type: object
       description: '0.15.340. Field mode (the installable app for site teams that keeps working without a connection). `enabled` is the switch (off by default); `cache_hours` how long the read cache of a signed-in user lives on the device; `max_queue` the most actions waiting to sync; `max_photo_mb` the largest photo the device queues; `sync_seconds` the retry interval.'
@@ -32517,6 +32635,7 @@ components:
         calendar_feed: { $ref: '#/components/schemas/UiCalendarFeed' }
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
+        import_wizard: { $ref: '#/components/schemas/UiImportWizard' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
         panel: { $ref: '#/components/schemas/UiPanel' }
@@ -32544,6 +32663,7 @@ components:
         calendar_feed: { $ref: '#/components/schemas/UiCalendarFeed' }
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
+        import_wizard: { $ref: '#/components/schemas/UiImportWizard' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
         panel: { $ref: '#/components/schemas/UiPanel' }
