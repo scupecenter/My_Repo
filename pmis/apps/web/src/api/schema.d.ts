@@ -16728,6 +16728,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/view-subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's subscribed views (0.15.1163)
+         * @description 0.15.1163 (migration 1163, FR-11). The views the caller subscribed to for a daily or weekly digest. `due` says the digest of that view may be posted now. A view that was deactivated or became unreadable drops out.
+         */
+        get: operations["getViewSubscriptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/view-subscriptions/digest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post the counts of the due subscriptions (0.15.1163)
+         * @description 0.15.1163. The web app counts each due view with the screen's own list endpoint (so the count stays inside the caller's permissions) and posts the counts here. For every subscription that is due the database writes one in-app notification (kind daily_digest or weekly_digest) with the count and the change since the last digest. A subscription that is not due writes nothing.
+         */
+        post: operations["postViewDigest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/saved-views/{id}/subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Subscribe to a view, or change the frequency (0.15.1163)
+         * @description 0.15.1163. Personal. At most 20 subscriptions per person. 404 for a view the caller may not read.
+         */
+        put: operations["subscribeToView"];
+        post?: never;
+        /**
+         * Unsubscribe from a view (0.15.1163)
+         * @description 0.15.1163. Personal. Unsubscribing from a view that was not subscribed to is not an error.
+         */
+        delete: operations["unsubscribeFromView"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/dashboard-layout": {
         parameters: {
             query?: never;
@@ -29877,6 +29943,29 @@ export interface components {
             closed_at?: string | null;
             /** Format: uuid */
             new_record?: string | null;
+        };
+        /** @description 0.15.1163: one subscribed view (migration 1163, FR-11). */
+        ViewSubscription: {
+            /** Format: uuid */
+            view_id: string;
+            name: string;
+            screen_key: components["schemas"]["SavedViewScreenKey"];
+            /** @description The view's filters, scrubbed for the caller like a read of the view. */
+            filters: {
+                [key: string]: unknown;
+            };
+            /** @enum {string} */
+            frequency: "daily" | "weekly";
+            /** Format: date-time */
+            last_digest_at: string | null;
+            last_count: number | null;
+            due: boolean;
+        };
+        ViewSubscriptionState: {
+            /** Format: uuid */
+            view_id: string;
+            /** @enum {string|null} */
+            frequency: "daily" | "weekly" | null;
         };
         /** @description 0.15.585: the caller's own card order and hidden cards of one dashboard tab, with the version to send back on save. */
         UserDashboardTab: {
@@ -61586,6 +61675,118 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getViewSubscriptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's subscriptions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ViewSubscription"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    postViewDigest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    items: {
+                        /** Format: uuid */
+                        view_id: string;
+                        count: number;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description How many digests were written. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        written: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    subscribeToView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    frequency: "daily" | "weekly";
+                };
+            };
+        };
+        responses: {
+            /** @description The subscription. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewSubscriptionState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    unsubscribeFromView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The subscription is gone. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewSubscriptionState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     getMyDashboardLayouts: {

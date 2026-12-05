@@ -128,3 +128,24 @@ export function decodeFilter(s: string | null | undefined): FilterTree | null {
     return null;
   }
 }
+
+// ---------------------------------------------------------------------------------------------------------------- view subscriptions (1163, FR-11)
+export type ViewSubscription = S['ViewSubscription'];
+export type ViewSubscriptionFrequency = 'daily' | 'weekly';
+const SUB_KEY = ['view-subscriptions'] as const;
+/** The caller's subscribed views with the digest state (`due` says a digest may be posted now). */
+export const useViewSubscriptions = () =>
+  useQuery({ queryKey: SUB_KEY, staleTime: 60_000, queryFn: async () => (await api.get<{ items: ViewSubscription[] }>('/me/view-subscriptions')).items });
+
+export function useViewSubscriptionOps() {
+  const qc = useQueryClient();
+  const settle = () => void qc.invalidateQueries({ queryKey: SUB_KEY });
+  return {
+    subscribe: useMutation<{ view_id: string; frequency: string | null }, ApiError, { id: string; frequency: ViewSubscriptionFrequency }>({ mutationFn: ({ id, frequency }) => api.put(`/saved-views/${id}/subscription`, { body: { frequency } }), onSuccess: settle }),
+    unsubscribe: useMutation<{ view_id: string; frequency: string | null }, ApiError, string>({ mutationFn: (id) => api.del(`/saved-views/${id}/subscription`), onSuccess: settle }),
+    postDigest: useMutation<{ written: number }, ApiError, { view_id: string; count: number }[]>({
+      mutationFn: (items) => api.post('/me/view-subscriptions/digest', { body: { items } }),
+      onSuccess: (r) => { settle(); if (r.written > 0) void qc.invalidateQueries({ queryKey: ['notifications'] }); },
+    }),
+  };
+}

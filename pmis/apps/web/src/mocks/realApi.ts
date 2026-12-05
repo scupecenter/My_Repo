@@ -480,6 +480,10 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/me/home-pins'],
   ['post', '/saved-views/:id/pin'],
   ['post', '/saved-views/:id/unpin'],
+  ['get', '/me/view-subscriptions'],
+  ['post', '/me/view-subscriptions/digest'],
+  ['put', '/saved-views/:id/subscription'],
+  ['delete', '/saved-views/:id/subscription'],
   // Contract 0.15.582 (0655): the default saved view per screen.
   ['get', '/me/default-views'],
   ['post', '/saved-views/:id/set-default'],

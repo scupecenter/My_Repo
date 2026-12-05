@@ -133,6 +133,7 @@ info:
     - 0.15.863 (2026-11-29): the route planner of the site map (N-081; migration 0863, mirror `db/sql/863_map_route_link.sql`). Additive. `UiMap` gains the optional `route_link_url` (empty or an https address with `{points}`; 422 `invalid` at `/sections/map/route_link_url` otherwise). The route itself is browser only: nothing is stored, no new endpoint.
     - 0.15.4987 (2026-12-03): R3-6 rollout completion (decRC-1) - the guard area `pages` (migration 1630, mirror `db/sql/1244_unsaved_guard_pages.sql`). Additive. `UiUnsavedGuard` gains `pages` (default true): the standalone data-entry pages outside dialogs, drawers, inline edits and Settings (a new site, an employee id, an intake review, a template mapping). The sign-in and security pages never carry a draft and are not part of the area. No new path.
     - 0.15.262 (2026-11-27): the unsaved-changes guard joins `ui.features` as the section `unsaved_guard` (migration 0401, mirror `db/sql/400_ui_unsaved_guard.sql`; CHANGELOG UnsavedGuard, Decision 11). Additive: `UiFeatures` and `UiFeaturesPatch` gain `unsaved_guard` (`UiUnsavedGuard`: `enabled` and one boolean per area); a stored value without the section takes the seed (guard on everywhere). No new path.
+    - 0.15.1163 (2026-11-29): view subscriptions and digests (FR-11; migration 1163). Additive. New paths `GET /me/view-subscriptions` (`getViewSubscriptions`), `POST /me/view-subscriptions/digest` (`postViewDigest`), `PUT` and `DELETE /saved-views/{id}/subscription` (`subscribeToView`, `unsubscribeFromView`). Personal; the counts come from each screen's own list endpoint for the caller.
     - 0.15.155 (2026-11-27): search inside uploaded document contents (migration 0255; CHANGELOG DocContentSearch). Additive. (1) `SearchHit` gains the optional `snippet` (documents group only): where the words were found inside the file, else null. (2) `GET /admin/document-search-index` (`getDocumentSearchIndex`): counts of indexed, empty, unsupported, too large, failed and pending files (System Admin). Text is extracted off the request path from clean-scan PDF and DOCX files and is visible only with the documents view right in the file's region.
     - 0.15.892 (2026-11-29): OCR of scanned documents (review backlog N-090, second half; migration 0892, mirror `db/sql/892_ocr_scanned_documents.sql`). Additive. When the System Admin switch `documents.ocr_enabled` is on (default off), the background indexing pass also reads clean-scan image files whose text row is unsupported or empty, and clean-scan PDF files without a text layer, with OCR (English and Arabic) and the found text joins the document contents search of 0.15.155; a file is OCRed once (`ocr_at` on the text row). New path `PUT /admin/document-search-index/ocr-enabled` (`setDocumentSearchOcrEnabled`; System Admin, a reason and If-Match, audited `document_ocr_update`); `DocumentSearchIndex` gains `ocr_enabled`, `ocr_version`, `ocr_done` and `ocr_pending`. Scanned PDF files without a text layer (`empty`) are read through their rendered pages, the first 20 pages of each file. No permission or visibility change: the search rules of 0.15.155 apply to the OCR text unchanged.
     - 0.15.369 (2026-11-27): the floating Inbox panel joins the appearance profile as two dimensions, `inbox_panel` (overlay, floating, docked) and `inbox_anchor` (end-top, end-bottom, start-top, start-bottom), in `UiPrefs` (migration 0526, mirror `db/sql/525_inbox_panel_mode.sql`). Additive: the same personal door, organization defaults and lock apply; no new route.
@@ -25425,6 +25426,103 @@ paths:
                   status: {type: string, enum: [dismissed]}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /me/view-subscriptions:
+    get:
+      tags: [saved-views]
+      operationId: getViewSubscriptions
+      summary: The caller's subscribed views (0.15.1163)
+      description: >-
+        0.15.1163 (migration 1163, FR-11). The views the caller subscribed to for a daily or weekly digest. `due` says the digest of that view
+        may be posted now. A view that was deactivated or became unreadable drops out.
+      responses:
+        '200':
+          description: The caller's subscriptions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/ViewSubscription'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /me/view-subscriptions/digest:
+    post:
+      tags: [saved-views]
+      operationId: postViewDigest
+      summary: Post the counts of the due subscriptions (0.15.1163)
+      description: >-
+        0.15.1163. The web app counts each due view with the screen's own list endpoint (so the count stays inside the caller's permissions) and
+        posts the counts here. For every subscription that is due the database writes one in-app notification (kind daily_digest or weekly_digest) with the count and the change since the last digest. A subscription that is not due writes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              additionalProperties: false
+              properties:
+                items:
+                  type: array
+                  maxItems: 20
+                  items:
+                    type: object
+                    required: [view_id, count]
+                    additionalProperties: false
+                    properties:
+                      view_id: {type: string, format: uuid}
+                      count: {type: integer, minimum: 0}
+      responses:
+        '200':
+          description: How many digests were written.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [written]
+                properties:
+                  written: {type: integer, minimum: 0}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /saved-views/{id}/subscription:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    put:
+      tags: [saved-views]
+      operationId: subscribeToView
+      summary: Subscribe to a view, or change the frequency (0.15.1163)
+      description: 0.15.1163. Personal. At most 20 subscriptions per person. 404 for a view the caller may not read.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [frequency]
+              additionalProperties: false
+              properties:
+                frequency: {type: string, enum: [daily, weekly]}
+      responses:
+        '200':
+          description: The subscription.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ViewSubscriptionState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [saved-views]
+      operationId: unsubscribeFromView
+      summary: Unsubscribe from a view (0.15.1163)
+      description: 0.15.1163. Personal. Unsubscribing from a view that was not subscribed to is not an error.
+      responses:
+        '200':
+          description: The subscription is gone.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ViewSubscriptionState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /me/dashboard-layout:
     get:
       tags: [dashboard]
@@ -38903,6 +39001,27 @@ components:
         created_at: {type: string, format: date-time}
         closed_at: {type: [string, 'null'], format: date-time}
         new_record: {type: [string, 'null'], format: uuid}
+    ViewSubscription:
+      type: object
+      description: '0.15.1163: one subscribed view (migration 1163, FR-11).'
+      required: [view_id, name, screen_key, filters, frequency, last_digest_at, last_count, due]
+      additionalProperties: false
+      properties:
+        view_id: {type: string, format: uuid}
+        name: {type: string, maxLength: 120}
+        screen_key: {$ref: '#/components/schemas/SavedViewScreenKey'}
+        filters: {type: object, additionalProperties: true, description: 'The view''s filters, scrubbed for the caller like a read of the view.'}
+        frequency: {type: string, enum: [daily, weekly]}
+        last_digest_at: {type: string, format: date-time, nullable: true}
+        last_count: {type: integer, minimum: 0, nullable: true}
+        due: {type: boolean}
+    ViewSubscriptionState:
+      type: object
+      required: [view_id, frequency]
+      additionalProperties: false
+      properties:
+        view_id: {type: string, format: uuid}
+        frequency: {type: string, enum: [daily, weekly], nullable: true}
     UserDashboardTab:
       type: object
       description: '0.15.585: the caller''s own card order and hidden cards of one dashboard tab, with the version to send back on save.'
