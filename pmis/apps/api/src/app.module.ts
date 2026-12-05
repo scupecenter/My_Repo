@@ -348,6 +348,12 @@ import { FileLimitsController } from './file-limits/file-limits.controller';
 import { FileLimitsService } from './file-limits/file-limits.service';
 import { SchedulesController } from './schedules/schedules.controller';
 import { SchedulesService } from './schedules/schedules.service';
+import { SystemValuesController } from './settings/system-values.controller';
+import { SystemValuesService } from './settings/system-values.service';
+import { WeatherController } from './weather/weather.controller';
+import { WeatherService } from './weather/weather.service';
+import { TimeController } from './time/time.controller';
+import { TimeService } from './time/time.service';
 export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
