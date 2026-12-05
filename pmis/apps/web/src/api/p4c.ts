@@ -82,6 +82,13 @@ export const useOrderReceipts = (entityId: string | null | undefined) =>
     queryFn: () => api.get<{ items: S['ProcurementOrderReceipt'][] }>(`/registers/procurement/${entityId}/receipts`).then((r) => r.items),
   });
 
+/** LNK-S3. GET /registers/procurement/{entity_id}/chain: the chain of one order. */
+export const useOrderChain = (entityId: string | null | undefined) =>
+  useQuery({
+    queryKey: ['order-chain', entityId], enabled: !!entityId,
+    queryFn: () => api.get<S['ProcurementOrderChain']>(`/registers/procurement/${entityId}/chain`),
+  });
+
 /** GET /registers/{key}/{entity_id}/related: the records linked to this record, both directions (0324). */
 export const useRelatedRecords = (key: string | null | undefined, entityId: string | null | undefined) =>
   useQuery({
