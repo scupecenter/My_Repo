@@ -52,3 +52,11 @@ Additive migrations only; no permission widened; a report never shows more than 
 - Logo on or off (the workspace logo of Settings > Identity, no new upload) and one header line in English and Arabic, shown in the report header and the PDF. Formats csv, pdf and email per role: a role not listed keeps all; the setting only narrows (PDF and email answer 403, the CSV button is hidden). Row limit 100 to 5000 (default 5000). Hidden reports leave the library and their run answers 404 (hide, never delete). Delivery log retention 30 to 3650 days (default 365): the log shows only that window and old rows stay in the table.
 - `GET/PUT /settings/reports` (ETag, If-Match, a reason, audited `reports_config_update`; System Admin or an all-regions settings delegate). Everyone signed in reads it.
 - Not in this step: the menu entry for the Report Center (needs the nav catalogue migration and its tests; it comes with the ranking report).
+
+## Step 6: contractor and company ranking (contract 0.15.604, no migration)
+
+- The first ready report (`contractor_ranking`, group Projects). It is not a register read: it asks the scoring engine of K5 (`CompanyScoreService.ranking`) for the same numbers as the Companies ranking and the dashboard scorecard, so the three never disagree. No factor is typed in the Report Center and no scoring rule lives here: the weights, bound and ceilings are the K5 settings.
+- Columns: rank, company, score, band, each factor with its weight in the header, and the manual adjustment. A company with no data has no rank and no score and sits last. Grouping is by band: Strong 80 to 100, Fair 60 to 79, Weak 0 to 59, No data.
+- It needs the contractors view (the library hides it otherwise). The as-of stamp is the time of the read, so a sent or scheduled copy keeps the figures as they were (step 4a snapshot).
+- Region, period and company options do not apply. The row limit of Settings > Reports applies.
+- This branch carries the K5 engine commits of #651 so it can build on it; after #651 merges they drop out of the diff.
