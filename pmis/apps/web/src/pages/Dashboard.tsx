@@ -75,6 +75,7 @@ import {
 import { OpsProcurementCard } from "./dashboardOps";
 import { PsDetailTable } from "./dashboardPsTable";
 import { WarehouseStockCard } from "./dashboardStock";
+import { SiteHealthCard } from "./dashboardSiteHealth";
 import { OpsPhaseCard } from "./dashboardPhase";
 import { pareto, paretoOption, PARETO_MARKER, trendOption } from "./dashboardPareto";
 import { PinnedViewsCard } from "./dashboardPins";
@@ -1720,6 +1721,13 @@ export function Dashboard() {
                 <>
                   {/* 0.15.593: received, issued, returned, on hand and available per item group */}
                   <WarehouseStockCard />
+                </>
+              ),
+
+              site_health: (
+                <>
+                  {/* 0.15.591: one health score and colour per site */}
+                  <SiteHealthCard />
                 </>
               ),
 
