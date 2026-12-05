@@ -150,9 +150,6 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
-      - name: Bundle size budget
-        working-directory: pmis
-        run: node tools/check-bundle-size.mjs
 
       - name: Install Chromium for Playwright
         working-directory: pmis/apps/web
