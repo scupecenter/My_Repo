@@ -350,6 +350,12 @@ export function mapDbError(e: unknown): ProblemException | null {
           errors: [{ path: '/department_id', code: 'inactive', message: 'The department must exist and be active.' }],
         });
       }
+      if (/announcement target does not exist/i.test(msg)) {
+        return new ProblemException(422, 'validation_failed', {
+          detail: 'An announcement target does not exist.',
+          errors: [{ path: '/audience', code: 'unknown_target', message: 'A user, group, role or department in the audience does not exist.' }],
+        });
+      }
       if (/no active recipient/i.test(msg)) {
         return new ProblemException(422, 'validation_failed', {
           detail: 'Nobody matches this audience.',

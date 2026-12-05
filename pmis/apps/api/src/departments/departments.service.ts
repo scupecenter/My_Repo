@@ -24,16 +24,18 @@ export interface DepartmentDto {
   name_ar: string | null;
   is_active: boolean;
   member_count: number;
+  announcement_count: number;
 }
 
-interface Row { id: string; code: string; name_en: string; name_ar: string | null; is_active: boolean; member_count: bigint }
+interface Row { id: string; code: string; name_en: string; name_ar: string | null; is_active: boolean; member_count: bigint; announcement_count: bigint }
 
 const toDto = (r: Row): DepartmentDto => ({
-  id: r.id, code: r.code, name_en: r.name_en, name_ar: r.name_ar, is_active: r.is_active, member_count: Number(r.member_count),
+  id: r.id, code: r.code, name_en: r.name_en, name_ar: r.name_ar, is_active: r.is_active, member_count: Number(r.member_count), announcement_count: Number(r.announcement_count),
 });
 
 const SELECT = Prisma.sql`d.id::text AS id, d.code, d.name_en, d.name_ar, d.is_active,
-  (SELECT count(*) FROM users u WHERE u.department_id = d.id) AS member_count`;
+  (SELECT count(*) FROM users u WHERE u.department_id = d.id) AS member_count,
+  (SELECT count(*) FROM announcement_targets t WHERE t.kind = 'department' AND t.target_id = d.id) AS announcement_count`;
 
 @Injectable()
 export class DepartmentsService {
