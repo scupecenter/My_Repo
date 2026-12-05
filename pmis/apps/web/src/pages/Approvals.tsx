@@ -13,6 +13,7 @@ import { useFormatRules } from '@/components/useFormatRules';
 import { PersonTag } from '@/components/PersonTag';
 import { RejectDialog } from '@/components/RejectDialog';
 import { QuickFilter, useTablePrefs } from '@/components/TableKit';
+import { ErrorState, LoadingSkeleton } from '@/components/States';
 import { displayAttrs, PastedChip, RowNo, SearchBox, TableCount, TableToolbar } from '@/components/TableStandard';
 import { ExportMenu } from '@/components/RecordTools';
 import { SavedViews } from '@/components/SavedViews';
@@ -152,6 +153,8 @@ export function Approvals() {
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="approval-select-all" checked={allChecked} onChange={() => setChecked(allChecked ? new Set() : new Set(items.map((i) => i.task.id)))} />{t('approvals.select_all')}</label>
           </div>
           <ul data-testid="approvals-list" {...displayAttrs(tbl.display)}>
+            {list.isError ? <li><ErrorState onRetry={() => void list.refetch()} testid="approvals-error" /></li>
+              : list.isLoading ? <li><LoadingSkeleton rows={4} testid="approvals-loading" /></li> : null}
             {items.map((i, k) => { const rr = fmt.rowRule(i); const cr = (c: string) => fmt.cellRule(i, c); return (
               <li key={i.task.id} data-testid={`approval-row-${i.task.id}`} style={fmt.style(rr, false)} data-fmt-row={rr?.tone} title={rr ? fmt.text(rr, t) : undefined} data-site={i.task.site_code} aria-current={sel === i.task.id ? 'true' : undefined}
                 role="listitem" data-zebra={k % 2 ? '1' : '0'}
