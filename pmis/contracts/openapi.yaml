@@ -38266,9 +38266,10 @@ components:
         job_run_id: { type: [string, 'null'], format: uuid }
     MailStatus:
       type: object
-      required: [enabled, state, settings, verified_at, counts, last_sent_at, last_error]
+      required: [enabled, provider, state, settings, verified_at, counts, last_sent_at, last_error]
       properties:
-        enabled: { type: boolean, description: 'SMTP_HOST is set.' }
+        enabled: { type: boolean, description: 'Mail is configured (SMTP_HOST is set, or MAIL_PROVIDER=outlook with its OUTLOOK_* settings).' }
+        provider: { type: string, enum: [smtp, outlook], description: 'MAIL_PROVIDER: smtp (the internal relay) or outlook (Microsoft 365 through Microsoft Graph sendMail).' }
         state: { type: string, enum: [disabled, unverified, verified, failing], description: '`verified` only after a test mail went out with the current settings; `failing` when a mail was given up in the last 24 hours.' }
         settings:
           oneOf:
@@ -38307,7 +38308,7 @@ components:
         to_user_id: { type: [string, 'null'], format: uuid }
         subject: { type: string, description: '`(hidden)` for a mail that holds a secret.' }
         sensitive: { type: boolean }
-        status: { type: string, enum: [queued, retrying, sending, sent, dead, logged, suppressed], description: '`logged`: no SMTP configured, recorded only; `suppressed`: above the hourly cap of the address.' }
+        status: { type: string, enum: [queued, retrying, sending, sent, dead, logged, suppressed], description: '`logged`: no mail provider configured, recorded only; `suppressed`: above the hourly cap of the address.' }
         attempts: { type: integer }
         next_attempt_at: { type: [string, 'null'], format: date-time }
         last_error: { type: [string, 'null'] }

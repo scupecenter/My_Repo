@@ -5778,6 +5778,9 @@
   "mail": {
     "subtitle": "Outbound mail: security alerts to the System Admins and the notices that are sent by email.",
     "channel": "Mail channel",
+    "provider": "Provider",
+    "provider_smtp": "SMTP relay",
+    "provider_outlook": "Outlook (Microsoft 365)",
     "test": "Send a test mail to me",
     "test_sent": "Test mail sent to {{to}}.",
     "test_failed": "The test mail was not delivered.",
@@ -5785,7 +5788,7 @@
     "state_unverified": "Not yet verified",
     "state_verified": "Verified",
     "state_failing": "Failing",
-    "hint_disabled": "No SMTP server is set on the server. Mails are recorded, not sent. Ask IT to fill the SMTP settings in the env file.",
+    "hint_disabled": "No mail provider is set on the server. Mails are recorded, not sent. Ask IT to fill the mail settings (SMTP or Outlook) in the env file.",
     "hint_unverified": "The server is set, but no test mail has gone out with these settings yet. Send one before relying on email.",
     "hint_verified": "A test mail went out with these settings.",
     "hint_failing": "At least one mail was given up in the last 24 hours. Check the error and the server.",
