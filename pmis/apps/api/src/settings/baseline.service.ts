@@ -37,7 +37,7 @@ export class BaselineService {
     return this.one(Prisma.sql`SELECT baseline_version_create(${b.label}::text, ${b.reason}::text) AS r`);
   }
 
-  one(id: string): Promise<Json> {
+  get(id: string): Promise<Json> {
     return this.one(Prisma.sql`SELECT baseline_version_json(${id}::uuid) AS r`);
   }
 

@@ -22,7 +22,7 @@ export class BaselineController {
 
   @Get(':id')
   async one(@Param('id') id: string): Promise<Json> {
-    return this.svc.one(id);
+    return this.svc.get(id);
   }
 
   @Put(':id/entries')
