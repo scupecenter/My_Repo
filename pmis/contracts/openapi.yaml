@@ -4,6 +4,7 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.4118 (2026-12-04): TRG-PROP-6 (triggers review gap C.6): contract end, lease end and absence join the personal calendar feed (migration 4118, mirror `db/sql/4118_calendar_feed_end_kinds.sql`). Additive. The `calendar_feed` section of the interface features setting gains three switches `contract_end`, `lease_end`, `absence`, all off; `UiCalendarFeed` gains them. Own rows only: Contractors and Acquisition rows the person created, and the person's own absences. No table, grant, role or permission change.
     - 0.15.4117 (2026-12-04): TRG-PROP-4, the expiry of a site document (migration 4117, mirror `db/sql/4117_document_slot_expiry.sql`). Additive. (1) A document type that tracks expiry (the `expiry_tracked` flag of the Library) takes the date with the upload: `expiry_date` (YYYY-MM-DD) on `uploadSlotFile` and `uploadRegisterRecordSlotFile`, required when the type tracks one (422 `required` on `/expiry_date`), refused when it does not (`expiry_not_tracked`); the slot keeps the date of its newest upload in `valid_to` (a withdraw that empties the slot clears it). (2) The expiry radar gains the source `document_slots` (field `valid_to`): a live register-owned slot whose date is inside a lead step notices the recipients of `reminder_recipients_checked` of the slot's register and region (the uploader of the newest file is the responsible), once per slot, date and step; task-owned slots are not a source. The Settings doors carry the source like the warehouse one (labels, candidates, save validation); the entry is seeded OFF. (3) The upload dialog shows the date field when the type tracks expiry and the slot shows its date. No new table, endpoint, grant or role.
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
@@ -32433,7 +32434,7 @@ components:
         still: { type: boolean }
     UiCalendarFeed:
       type: object
-      description: '0.15.1444: ENG-8: which more kinds of dated lines the personal calendar feed carries (Settings > Interface). All off by default. Own rows only.'
+      description: '0.15.1444: ENG-8: which more kinds of dated lines the personal calendar feed carries (Settings > Interface). All off by default. Own rows only. 0.15.4118 (TRG-PROP-6): contract_end, lease_end and absence join.'
       additionalProperties: false
       properties:
         dlp_end: { type: boolean }
@@ -32442,6 +32443,9 @@ components:
         field_trip: { type: boolean }
         vehicle_due: { type: boolean }
         pm_due: { type: boolean }
+        contract_end: { type: boolean }
+        lease_end: { type: boolean }
+        absence: { type: boolean }
     UiDashPrint:
       type: object
       description: '0.15.1076: DB-P15: the filter written on printed dashboards and cards and a one-card CSV export (Settings > Screens > Dashboard).'

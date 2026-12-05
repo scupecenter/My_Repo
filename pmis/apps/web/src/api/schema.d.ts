@@ -23300,7 +23300,7 @@ export interface components {
             card_keys?: boolean;
             still?: boolean;
         };
-        /** @description 0.15.1444: ENG-8: which more kinds of dated lines the personal calendar feed carries (Settings > Interface). All off by default. Own rows only. */
+        /** @description 0.15.1444: ENG-8: which more kinds of dated lines the personal calendar feed carries (Settings > Interface). All off by default. Own rows only. 0.15.4118 (TRG-PROP-6): contract_end, lease_end and absence join. */
         UiCalendarFeed: {
             dlp_end?: boolean;
             tool_calibration?: boolean;
@@ -23308,6 +23308,9 @@ export interface components {
             field_trip?: boolean;
             vehicle_due?: boolean;
             pm_due?: boolean;
+            contract_end?: boolean;
+            lease_end?: boolean;
+            absence?: boolean;
         };
         /** @description 0.15.1076: DB-P15: the filter written on printed dashboards and cards and a one-card CSV export (Settings > Screens > Dashboard). */
         UiDashPrint: {
