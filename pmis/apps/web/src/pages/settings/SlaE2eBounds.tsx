@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSaveSlaE2eBounds, useSlaE2eBounds } from '@/api/scenario';
 import { QueryFallback } from '@/components/States';
@@ -17,12 +17,10 @@ export function SlaE2eBounds() {
   const err = useErr();
   const q = useSlaE2eBounds();
   const save = useSaveSlaE2eBounds();
-  const [rows, setRows] = useState<Record<string, Row>>({});
+  const [edits, setEdits] = useState<Record<string, Row>>({});
   const [why, setWhy] = useState('');
   const d = q.data;
-  useEffect(() => {
-    if (d) setRows(Object.fromEntries(d.items.map((i) => [i.sla_code, { min: String(i.min_working_days), max: String(i.max_working_days) }])));
-  }, [d]);
+  const rows: Record<string, Row> = Object.fromEntries((d?.items ?? []).map((i) => [i.sla_code, edits[i.sla_code] ?? { min: String(i.min_working_days), max: String(i.max_working_days) }]));
   if (!d) return <section className="card p-4" data-testid="sla-e2e"><QueryFallback queries={[q]} testid="sla-e2e-loading" /></section>;
   const num = (v: string) => (/^\d{1,3}$/.test(v) ? Number(v) : NaN);
   const bad = d.items.some((i) => { const r = rows[i.sla_code]; return !r || Number.isNaN(num(r.min)) || Number.isNaN(num(r.max)) || num(r.min) > num(r.max); });
@@ -30,9 +28,9 @@ export function SlaE2eBounds() {
     save.mutate({
       version: d.version,
       body: { reason: why.trim(), items: d.items.map((i) => ({ sla_code: i.sla_code, min_working_days: num(rows[i.sla_code].min), max_working_days: num(rows[i.sla_code].max) })) },
-    }, { onSuccess: () => { setWhy(''); toast(t('slaE2e.saved')); }, onError: (e) => toast(err(e)) });
+    }, { onSuccess: () => { setEdits({}); setWhy(''); toast(t('slaE2e.saved')); }, onError: (e) => toast(err(e)) });
   };
-  const set = (code: string, k: keyof Row, v: string) => setRows((r) => ({ ...r, [code]: { ...r[code], [k]: v } }));
+  const set = (code: string, k: keyof Row, v: string) => setEdits((r) => ({ ...r, [code]: { ...rows[code], [k]: v } }));
   return (
     <section className="card space-y-3 p-4" data-testid="sla-e2e">
       <h2 className="font-bold">{t('slaE2e.title')}</h2>

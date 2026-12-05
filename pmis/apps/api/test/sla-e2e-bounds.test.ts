@@ -66,10 +66,12 @@ describe('D40: the three fixed bounds', () => {
     expect((await noStep.api.call('put', '/settings/sla-e2e-bounds', { reason: REASON, items }, { 'If-Match': etag })).status).toBe(401);
     expect((await plain.api.call('put', '/settings/sla-e2e-bounds', { reason: REASON, items }, { 'If-Match': etag })).status).toBe(403);
     const bad = await admin.api.call('put', '/settings/sla-e2e-bounds', {
-      reason: REASON, items: [{ sla_code: 'E2E-B1', min_working_days: 30, max_working_days: 20 }, { sla_code: 'E2E-B1', min_working_days: 1, max_working_days: 2 }, { sla_code: 'E2E-B5', min_working_days: 1, max_working_days: 2 }],
+      reason: REASON, items: [{ sla_code: 'E2E-B1', min_working_days: 30, max_working_days: 20 }, { sla_code: 'E2E-B1', min_working_days: 1, max_working_days: 2 }, { sla_code: 'E2E-B2', min_working_days: 1, max_working_days: 2 }],
     }, { 'If-Match': etag });
     expect(bad.status).toBe(422);
-    expect(bad.body.errors.map((e: { code: string }) => e.code)).toEqual(expect.arrayContaining(['min_exceeds_max', 'duplicate', 'unknown_code']));
+    expect(bad.body.errors.map((e: { code: string }) => e.code)).toEqual(expect.arrayContaining(['min_exceeds_max', 'duplicate', 'incomplete']));
+    const b5 = await admin.api.call('put', '/settings/sla-e2e-bounds', { reason: REASON, items: [...SEED.slice(0, 2), { sla_code: 'E2E-B5', min_working_days: 1, max_working_days: 2 }] }, { 'If-Match': etag });
+    expect(b5.status).toBe(422);
     const part = await admin.api.call('put', '/settings/sla-e2e-bounds', { reason: REASON, items: items.slice(0, 2) }, { 'If-Match': etag });
     expect(part.status).toBe(422);
     const ok = await admin.api.call('put', '/settings/sla-e2e-bounds', { reason: REASON, items }, { 'If-Match': etag });
@@ -86,10 +88,10 @@ describe('D40: the three fixed bounds', () => {
 
 describe('D40: the evaluation of a site', () => {
   it('picks B1 for adaption only, B2 for a rooftop tower and B3 for a ground tower; none for a tower without RT / GF', async () => {
-    const a = await site(`scope_site_adaption = true, scope_tower_erection = false`);
-    const rt = await site(`scope_tower_erection = true, scope_site_adaption = false, rt_or_gf = 'RT'`);
-    const gf = await site(`scope_tower_erection = true, scope_site_adaption = false, rt_or_gf = 'GF'`);
-    const none = await site(`scope_tower_erection = true, scope_site_adaption = false, rt_or_gf = NULL`);
+    const a = await site(`scope_site_adaption = 'yes', scope_tower_erection = 'na'`);
+    const rt = await site(`scope_tower_erection = 'yes', scope_site_adaption = 'na', rt_or_gf = 'RT'`);
+    const gf = await site(`scope_tower_erection = 'yes', scope_site_adaption = 'na', rt_or_gf = 'GF'`);
+    const none = await site(`scope_tower_erection = 'yes', scope_site_adaption = 'na', rt_or_gf = NULL`);
     expect(await e2e(a)).toMatchObject({ code: 'E2E-B1', applies: true, min_working_days: 11, max_working_days: 23, b5_bound_added: false });
     expect(await e2e(rt)).toMatchObject({ code: 'E2E-B2', min_working_days: 22, max_working_days: 38 });
     expect(await e2e(gf)).toMatchObject({ code: 'E2E-B3', min_working_days: 38, max_working_days: 62 });
@@ -98,14 +100,14 @@ describe('D40: the evaluation of a site', () => {
   });
 
   it('starts at the PR date (B1) when outsourced, at the PO / WO date (B2) when internal, and ends at the CW PAC (B13)', async () => {
-    const out = await site(`scope_tower_erection = true, scope_site_adaption = false, rt_or_gf = 'RT'`, true);
+    const out = await site(`scope_tower_erection = 'yes', scope_site_adaption = 'na', rt_or_gf = 'RT'`, true);
     await allLocked(db, out);
     await approve(db, out, 'B1', await wd(db, -20));
     await approve(db, out, 'B2', await wd(db, -10));
     expect(await e2e(out)).toMatchObject({ start_source: 'pr_date', start_date: await wd(db, -20), complete: false, end_date: null, elapsed_wd: 20, code: 'E2E-B2' });
     await approve(db, out, 'B13', await wd(db, -2));
     expect(await e2e(out)).toMatchObject({ complete: true, end_date: await wd(db, -2), elapsed_wd: 18 });
-    const inn = await site(`scope_tower_erection = true, scope_site_adaption = false, rt_or_gf = 'GF'`, false);
+    const inn = await site(`scope_tower_erection = 'yes', scope_site_adaption = 'na', rt_or_gf = 'GF'`, false);
     await allLocked(db, inn);
     await approve(db, inn, 'B1', await wd(db, -20));
     await approve(db, inn, 'B2', await wd(db, -10));
@@ -113,8 +115,8 @@ describe('D40: the evaluation of a site', () => {
   });
 
   it('gives a site with an analysis (B5 task) the same bound as one without', async () => {
-    const withB5 = await site(`scope_tower_erection = true, scope_site_adaption = false, rt_or_gf = 'RT'`);
-    const without = await site(`scope_tower_erection = true, scope_site_adaption = false, rt_or_gf = 'RT'`);
+    const withB5 = await site(`scope_tower_erection = 'yes', scope_site_adaption = 'na', rt_or_gf = 'RT'`);
+    const without = await site(`scope_tower_erection = 'yes', scope_site_adaption = 'na', rt_or_gf = 'RT'`);
     await allLocked(db, withB5);
     await approve(db, withB5, 'B5', await wd(db, -3));
     const x = await e2e(withB5);

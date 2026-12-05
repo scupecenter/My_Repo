@@ -144,3 +144,16 @@ BEGIN
     REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON sla_e2e_bounds, sla_e2e_state FROM pmis_app;
   END IF;
 END $$;
+
+-- The data reset plan keeps both tables (configuration: the three fixed bounds and their version), patched in place and idempotently.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('sla_e2e_bounds' IN def) = 0 THEN
+    IF position('''sla_master_columns''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan() has no sla_master_columns anchor'; END IF;
+    def := replace(def, '''sla_master_columns''', '''sla_master_columns'', ''sla_e2e_bounds'', ''sla_e2e_state''');
+    EXECUTE def;
+  END IF;
+END $$;
+GRANT SELECT ON public.sla_e2e_bounds, public.sla_e2e_state TO pmis_reset_owner;
