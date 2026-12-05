@@ -15,7 +15,7 @@ describe('Settings: default card fields per register board (0993)', () => {
       expect(el).not.toBeNull();
       return el!;
     }, { timeout: 4000 });
-    const [, , key, ...rest] = box.getAttribute('data-testid')!.split('-');
+    const [key, ...rest] = box.getAttribute('data-testid')!.replace('ui-board-card-', '').split('-');
     const code = rest.join('-');
     await u.click(box);
     expect(onChange).toHaveBeenCalledWith({ [key!]: [code] });
@@ -32,7 +32,7 @@ describe('Settings: default card fields per register board (0993)', () => {
       return el!.getAttribute('data-testid')!;
     }, { timeout: 4000 });
     first.unmount();
-    const [, , key, ...rest] = probe.split('-');
+    const [key, ...rest] = probe.replace('ui-board-card-', '').split('-');
     const code = rest.join('-');
     renderApp(<BoardCardsEditor value={{ [key!]: [code] }} onChange={onChange} />);
     const box = (await screen.findByTestId(probe)) as HTMLInputElement;
