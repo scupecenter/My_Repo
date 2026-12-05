@@ -56,3 +56,5 @@ BEGIN
   VALUES ('announcement_sent', 'announcement', aid::text, jsonb_build_object('title', btrim(p_title), 'recipients', n), a);
   RETURN aid;
 END $$;
+-- pmis_definer reads departments for the new target-existence check, like the SELECT grants of 0011/0018 for the other target tables.
+GRANT SELECT ON departments TO pmis_definer;
