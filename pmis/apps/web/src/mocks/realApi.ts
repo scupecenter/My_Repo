@@ -173,7 +173,13 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/template-mapping'],
   ['get', '/import-aliases'],
   ['put', '/import-aliases'],
-  ['get', '/import-header-aliases'], ['put', '/import-header-aliases'], ['get', '/import-intake'], ['post', '/import-intake/stage'], ['post', '/import-intake/decide'],
+  ['get', '/import-header-aliases'],
+  ['put', '/import-header-aliases'],
+  ['get', '/import-intake'],
+  ['get', '/import-intake/duplicates'],
+  ['post', '/import-intake/stage'],
+  ['post', '/import-intake/inbox'],
+  ['post', '/import-intake/decide'],
   // Contract 0.4.10 and 0.7.1, phase 4b (apps/api: notifications, follow, insights, status-updates; migrations 0031 and 0040).
   ['get', '/notifications'],
   ['post', '/notifications/read-all'],
@@ -204,6 +210,11 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/reports/stage-times'],
   ['get', '/reports/team-calendar'],
   ['get', '/reports/site-compare'],
+  ['get', '/settings/file-limits'],
+  ['put', '/settings/file-limits'],
+  ['get', '/settings/schedules'],
+  ['put', '/settings/schedules'],
+  ['post', '/settings/schedules/run-now'],
   ['get', '/reports/workload'],
   ['get', '/status-updates'],
   ['get', '/status-updates/region-health'], // 0.15.241, item 12
@@ -546,6 +557,13 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/imports/match'],
   ['put', '/settings/imports/match'],
   ['post', '/settings/imports/match/test'],
+  // Contract 0.15.3994 (migration 3994): who may merge duplicate sites, and the merge log.
+  ['get', '/settings/imports/merge'],
+  ['put', '/settings/imports/merge'],
+  ['get', '/settings/site-merge/log'],
+  // Contract 0.15.3996 (migration 3996): the rules of the file inbox.
+  ['get', '/settings/imports/inbox'],
+  ['put', '/settings/imports/inbox'],
   ['get', '/settings/template-change-notice'],
   ['put', '/settings/template-change-notice'],
   // Contract 0.15.1 (migration 0081; apps/api: settings): the shared layout of the side menu.
@@ -560,11 +578,6 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.312 (migration 0402; apps/api: settings): the operational limits (Settings, Security, Limits).
   ['get', '/settings/ops-limits'],
   ['put', '/settings/ops-limits'],
-  ['get', '/settings/file-limits'],
-  ['put', '/settings/file-limits'],
-  ['get', '/settings/schedules'],
-  ['put', '/settings/schedules'],
-  ['post', '/settings/schedules/run-now'],
   ['get', '/settings/training-mode'],
   ['put', '/settings/training-mode'],
   ['get', '/settings/login-page/public'],
@@ -735,6 +748,10 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/search/site-ids'],
   ['get', '/settings/site-merge/preview'],
   ['post', '/settings/site-merge'],
+  // Contract 0.15.3997 (migration 3997): the merge of a duplicate contractor.
+  ['get', '/settings/contractor-merge/preview'],
+  ['post', '/settings/contractor-merge'],
+  ['get', '/settings/contractor-merge/log'],
   ['get', '/settings/gecol-order-warnings'],
   ['put', '/settings/gecol-order-warnings'],
   ['get', '/settings/derive-rules'],
