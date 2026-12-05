@@ -1,6 +1,7 @@
 import { WeatherBadge } from '@/components/WeatherBadge';
 import { RoutePlanner } from '@/components/RoutePlanner';
 import { useSiteMap } from '@/api/dashboard';
+import { loadPref, savePref } from '@/lib/localPref';
 import { nearestOrder, type Stop } from '@/lib/routePlan';
 import { Route as RouteIcon, ChevronLeft, ChevronRight, ClipboardCopy, Download, FileSpreadsheet, ListPlus, Lock, LockOpen, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
 import { RequiredMark } from '@/components/RequiredMark';
@@ -78,7 +79,19 @@ export function DailyPlan() {
   const mine = progress.data?.my_region_ids ?? [];
   const scope = (d: DailyPlanDay | undefined): number[] => filters.region === 'mine' ? mine : filters.region ? [Number(filters.region)] : (d?.plans.map((p) => p.region_id) ?? []);
   const rowsOf = (d: DailyPlanDay | undefined) => (d ? filterRows(d.rows, filters, scope(d)) : []);
-  const rows = rowsOf(day.data);
+  // CP-04: "Route order" lists the plan rows by visit order (nearest next from the first site, sites without coordinates last); a view choice of this browser, default = site-code order
+  const siteMap = useSiteMap(true);
+  const [byRoute, setByRoute] = useState<boolean>(() => loadPref<boolean>('dailyPlan.byRoute', false) === true);
+  const toggleByRoute = () => { const v = !byRoute; setByRoute(v); savePref('dailyPlan.byRoute', v); };
+  const baseRows = rowsOf(day.data);
+  const rows = useMemo(() => {
+    if (!byRoute || !siteMap.data) return baseRows;
+    const byId = new Map(siteMap.data.items.map((x) => [x.id, x]));
+    const seen = new Set<string>(), stops: Stop[] = [];
+    for (const r of baseRows) { const x = byId.get(r.site_id); if (x && !seen.has(r.site_id)) { seen.add(r.site_id); stops.push(x); } }
+    const rank = new Map(nearestOrder(stops).map((x, i) => [x.id, i]));
+    return [...baseRows].sort((a, b) => (rank.get(a.site_id) ?? 1e9) - (rank.get(b.site_id) ?? 1e9));
+  }, [baseRows, byRoute, siteMap.data]);
   const plans = (day.data?.plans ?? []).filter((p) => scope(day.data).includes(p.region_id));
   const planOf = (region: number): DailyPlanRegion | undefined => day.data?.plans.find((p) => p.region_id === region);
   const regionName = (p: DailyPlanRegion) => (i18n.language === 'ar' && p.region_name_ar) || p.region_name_en || p.region_code || String(p.region_id);
@@ -110,7 +123,6 @@ export function DailyPlan() {
     }
   };
   // CP-04: the visit order of the sites of the shown plan (nearest-next from the first site, the rule of the site map); nothing is saved
-  const siteMap = useSiteMap(true);
   const [route, setRoute] = useState<Stop[]>([]);
   const planRoute = () => {
     const byId = new Map((siteMap.data?.items ?? []).map((x) => [x.id, x]));
@@ -184,6 +196,7 @@ export function DailyPlan() {
               { id: 'export', label: t('dailyPlan.export'), icon: <Download size={16} aria-hidden />, testid: 'daily-plan-export', disabled: !progress.data, onSelect: doExport },
               { id: 'template', label: t('dailyPlan.template'), icon: <FileSpreadsheet size={16} aria-hidden />, testid: 'daily-plan-template', disabled: !progress.data, onSelect: doTemplate },
               ...(plans.some((p) => p.can_edit) ? [{ id: 'import', label: t('dailyPlan.import'), icon: <Upload size={16} aria-hidden />, testid: 'daily-plan-import', onSelect: () => importInput.current?.click() }] : []),
+              { id: 'route-sort', label: byRoute ? t('dailyPlan.route_sort_off') : t('dailyPlan.route_sort_on'), icon: <RouteIcon size={16} aria-hidden />, testid: 'daily-plan-route-sort', disabled: !siteMap.data, onSelect: toggleByRoute },
               { id: 'route', label: t('dailyPlan.route_order'), icon: <RouteIcon size={16} aria-hidden />, testid: 'daily-plan-route', disabled: rows.length === 0 || !siteMap.data, onSelect: planRoute },
               { id: 'copy', label: t('dailyPlan.copy'), icon: <ClipboardCopy size={16} aria-hidden />, testid: 'daily-plan-copy', disabled: !progress.data || !tomorrow.data, onSelect: () => void copy() },
             ]} />

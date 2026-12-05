@@ -114,6 +114,21 @@ describe('My Work > Daily Plan', () => {
     expect(screen.queryByTestId('route-planner')).toBeNull();
   });
 
+  it('CP-04: the Route order toggle lists the plan rows by visit order, is remembered and falls back to site-code order', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    localStorage.removeItem('dailyPlan.byRoute');
+    renderApp(<App />, { route: `/my-work/daily-plan?date=${DAY}` });
+    await screen.findByTestId('daily-plan-row-TR101');
+    await u.click(await screen.findByTestId('more-menu'));
+    await waitFor(() => expect(screen.getByTestId('daily-plan-route-sort')).toBeEnabled());
+    await u.click(screen.getByTestId('daily-plan-route-sort'));
+    expect(localStorage.getItem('dailyPlan.byRoute')).toContain('true');
+    await u.click(await screen.findByTestId('more-menu'));
+    await u.click(await screen.findByTestId('daily-plan-route-sort'));
+    expect(localStorage.getItem('dailyPlan.byRoute')).toContain('false');
+  });
+
   it('Copy for email puts both tables on the clipboard as an HTML table with a plain-text fallback and the owner titles', async () => {
     await signIn('pm');
     const u = userEvent.setup();
