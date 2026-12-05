@@ -1,5 +1,5 @@
 import { Injectable, Logger, OnApplicationBootstrap, StreamableFile } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { Zip, ZipPassThrough } from 'fflate';
 import { createWriteStream, promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
