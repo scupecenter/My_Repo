@@ -16,6 +16,8 @@ Customer text: `docs/customer/display-extras.md`. Contract: no path change excep
 | 4 | 4 due dates in words | `relative_due` | `RelDue` in `TaskGrid` and `TaskDrawer` | Colour bands: overdue red, 0 to 2 days amber, within a week blue, later quiet; finished tasks show none. |
 | 5 | 1 totals row | `totals_row` | `lib/columnTotals.ts`, `RegisterGrid` `totals` prop | Loaded rows only; sum, average, count, min, max per column, remembered per register and column. |
 
+| 7 | global copied notice | `copy_toast` | `components/CopyToast.tsx`, mounted in `main.tsx` | One `copy` listener on the document; quiet when nothing is selected, for `copyText`'s flagged fallback and for button copies (the clipboard API fires no copy event); one notice per 800 ms. Text `toast.copied` (EN, AR). |
+
 ## Rules kept
 Every icon button has a tip and an aria-label. Arabic RTL and English. No migration. Each PR has a vitest file and a Playwright spec (EN, AR, 390px).
 
