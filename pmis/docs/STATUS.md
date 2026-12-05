@@ -1,134 +1,235 @@
 # STATUS
 
-Generated from the master list on 2026-12-04 (19:18 EET export). One row per item: current status and the pull requests carrying it. 3601 items.
-
-> **Note (2026-12-04, after the 19:18 EET export):** PR states after this export are not reflected here yet. Known changes since the export: PR #791 merged; PR #1612 merged (warehouse preferred supplier, migration 1541); 16 draft PRs marked ready for review (#2230, #2232, #2236, #2237, #2238, #2243, #2249, #2255, #2229, #2231, #2233, #2235, #2226, #943, #1840, #2799). Regenerate from the master list to refresh this file.
+Generated from the master list on 2026-12-05 (23:54 EET export). One row per item: current status and the pull requests carrying it. 4164 items.
 
 | Item | Status | PR |
 |---|---|---|
+| A1-18 | In progress | #2976 |
 | A11Y-FIX-2617 | In progress | #2617 open |
 | ACCESS-SCREENS-GAPS | In progress | #2611 open |
-| AGR-CHART-ENTRANCE-ANIM | In progress |  |
-| AGR-FROZEN-COLS-SITEHUB | In progress |  |
-| AGR-HEADER-ALIGN | In progress |  |
-| AGR-LINK-BEFORE-SUBMIT | In progress |  |
-| AGR-UPLINK-NOT-READY | In progress |  |
-| AGR-UPLOAD-POLICY-SETTING | In progress |  |
+| AGR-CHART-ENTRANCE-ANIM | In progress | #1905 #2903 #2897 open |
+| AGR-FROZEN-COLS-SITEHUB | In progress | #2905 open |
+| AGR-LINK-BEFORE-SUBMIT | In progress | #2899 open |
+| AGR-UPLOAD-POLICY-SETTING | In progress | #1486 #2911 open |
+| AH-02 | In progress | #3183 |
+| AH-06 | In progress | #3076 |
+| AH-32 | In progress | #3185 |
+| AH-45 | In progress | #3312 |
+| AH-52 | In progress | #3222 |
+| AH-55 | In progress | #3022, #3077 |
+| AH-66 | In progress | #3078 |
+| AH-68 | In progress | #3307 |
+| AH-69 | In progress | #3311 |
+| AH-70 | In progress | #3051, #2887, #3178 |
+| AH-71 | In progress | #3040, #3041, #3042, #3044, #3045, #3046, #3062, #3063, #3065, #3066, #3068, #3091, #3099, #3101, #3103, #3104, #3106, #3107, #3111, #3122, #3165, #3177, #3188, #3294 |
+| AH-72 | In progress | #3061, #3044, #3073, #3118, #3126, #3133, #3171, #3139, #3186 |
+| AH71-G-B01 | Superseded | #3091, #3099, #3101, #3106, #3107, #3111, #3122 |
+| AH71-G-B02 | Superseded | #3099, #3101, #3106, #3107, #3111, #3122, #3091 |
+| AH71-G-B03 | In progress | #3188 |
+| AH71-G-B04 | In progress | #3062, #3063, #3065 |
+| AH71-G-B05 | In progress | #3026, #3039, #3104 |
+| AH71-G-B06 | In progress | #3026, #3039, #3104 |
+| AH71-G-B07 | In progress | #3104 |
+| AH71-G-B08 | In progress | #3294 (rebuild of closed #3193), #3040 |
+| AH71-G-B09 | In progress | #2939, #3103 |
+| AH71-G-B10 | In progress | #2075, #3108, #3103 |
+| AH71-G-B11 | In progress | #3177, #3103 |
+| AH71-G-B12 | In progress | #3177, #3165 |
+| AH71-G-B13 | In progress | #3177, #3103 |
+| AH71-G-B14 | In progress | #3182, #3103 |
+| AH71-G-B15 | In progress | #3041 |
+| AH71-G-B16 | In progress | #3042, secondary #3026-#3039 |
+| AH71-G-B17 | In progress | #3045, secondary #3026-#3039 |
+| AH71-G-B18 | In progress | #3044, secondary #3026-#3039 |
+| AH71-G-B19 | In progress | #3044, secondary #3026-#3039 |
+| AH71-G-B20 | In progress | #3046, secondary #3026-#3039 |
+| AH71-G-B21 | In progress | #3046, secondary #3026-#3039 |
+| AH71-G-B22 | In progress | #3294 (rebuild of closed #3193), #3040 |
+| AH71-G-B23 | In progress | #3040, secondary #3026-#3039 |
+| AH71-G-B24 | In progress | #3040, secondary #3026-#3039 |
+| AH71-G-B25 | In progress | #3066, #3068 |
+| AH71-G-B26 | In progress | #3068, #3066 |
+| AH71-G-C1 | Superseded | #3043 |
+| AH71-G-C10 | Superseded | #3095, #3175, #3184 |
+| AH71-G-C11 | In progress | #3052 |
+| AH71-G-C12 | In progress | #3069 |
+| AH71-G-C13 | In progress | #3071 |
+| AH71-G-C2 | In progress | #3047 |
+| AH71-G-C3 | In progress | #3049 |
+| AH71-G-C4 | In progress | #3050 |
+| AH71-G-C5 | In progress | #3049 |
+| AH71-G-C6 | In progress | #3058 |
+| AH71-G-C7 | Superseded | #3047 |
+| AH71-G-C9 | In progress | #3048 |
+| AH72-I1 | Superseded | #3061, #3070 |
+| AH72-I2 | In progress | #3044 |
+| AH72-I3 | In progress | #3073, #3072 |
+| AH72-I4 | In progress | #3118 |
+| AH72-I5 | In progress | #3126 |
+| AH72-I6 | In progress | #3133, #3171 |
+| AH72-I7 | In progress | #3186, #3139 |
 | AI-1 | In progress | #1784 open, #1785 open, #1786 open, #1787 open, #1788 open, #1795 open, #1796 open, #1797 open, #1798 open, #1799 open |
 | AI-2 | In progress | #1788 open, #1795 open, #1799 open, #1811 open |
-| AI-3 | In progress | #1900 #2000 #2001 #2002 #2177 open |
+| AI-3 | In progress | #2177 merged, #1900 open, #2000 open, #2001 open, #2002 open |
 | ALERT-ROLE-1948 | In progress | #2641 open |
 | ARIA-LABELS | In progress | #2617 #2637 #2641 #2649 #2655 #2664 #2672 #2674 #2678 #2683 #2702 #2703 |
+| ASK-1 | In progress | #1949 |
+| ASK-2 | In progress | #1981 |
+| ASK-3 | In progress | #1986 |
+| ASK-4 | In progress | #1797 |
+| ASK-5 | In progress | #3249 |
+| AT-01 | In progress | #2980 open |
 | AU-01 | In progress | #853 open |
 | AU-02 | In progress | #853 open |
-| AUD-AU-09-RETURN-CLAIMED-TASKS | In progress | none |
-| AUD-AU-11-OVERLAP-SKIP | In progress | none |
-| AUD-DB-04 | In progress | none |
-| AUD-DB-05 | In progress | none |
-| AUD-DB-06 | In progress | none |
-| AUD-DB-10 | In progress | none |
-| AUD-DISMANTLE-EXCEL-TEMPLATE | In progress | none |
-| AUD-DL-10-GUARD-TEST | In progress | none |
-| AUD-LISTS-LIBRARY-TREE | In progress | none |
-| AUD-MB-02-PHOTO-STAMP | In progress | none |
-| AUD-MB-03-GEOFENCE-RESULT | In progress | none |
-| AUD-MB-04-CAMERA-SIGNATURE | In progress | none |
-| AUD-MENU-HIDE-PER-USER | In progress | none |
-| AUD-RG-ASB-D8-PAC-LINK | In progress | none |
-| AUD-RG-CHG-APPROVAL-EFFECTS | In progress | none |
-| AUD-RG-GEC-EXACTLY-ONE-ROW | In progress | none |
-| AUD-RG-HLC-D52-FIBER-ALERT | In progress | none |
-| AUD-RG-HLC-TX-TESTED-TO-RFI | In progress | none |
-| AUD-RG-ISS-DQ24-ORDERING | In progress | none |
-| AUD-RG-PRC-PR-TO-PO-WD | In progress | none |
-| AUD-RG-QI-ITP-READY-BLOCKING | In progress | none |
-| AUD-RG-RDY-CALCS | In progress | none |
-| AUD-RG-RSK-CREATE-ISSUE | In progress | none |
-| AUD-RG-RSK-LEVEL-BANDS | In progress | none |
-| AUD-RG-WH-SUMMARY-SHORTFALL | In progress | none |
-| AUD-SITEMASTER-PENDING-CHIP | In progress | none |
-| AUD-SPEC-STALE-WF-MX | In progress | none |
-| AUD-TI-02-GRACE-14D | In progress | none |
-| AUD-TI-03-XLSB-MASTER-UPLOAD | In progress | none |
-| AUD-TI-07-ORDER-AND-TAG | In progress | none |
-| AUD-WF-03-DEFAULT-START-TE-MOS | In progress | none |
-| AUD-WF-03-LOCK-REASON-TEXT | In progress | none |
-| AUD-WF-07-COMMENT-EDIT-15MIN | In progress | none |
-| AUD-WH-MOVEMENT-SCREEN-STEP9 | In progress | none |
-| AUD-WIDE-VIEW-VISUAL-REVIEW | In progress | none |
+| AUD-AU-09-RETURN-CLAIMED-TASKS | In progress | #3105 open |
+| AUD-DB-04 | In progress | #2879 open |
+| AUD-DB-05 | In progress | #3080 open |
+| AUD-DB-06 | In progress | #2882 open |
+| AUD-DB-10 | In progress | #3083 open |
+| AUD-DISMANTLE-EXCEL-TEMPLATE | In progress | #2887 |
+| AUD-DL-10-GUARD-TEST | In progress | #2895 open |
+| AUD-LISTS-LIBRARY-TREE | In progress | #2888 #2923 open |
+| AUD-MB-02-PHOTO-STAMP | In progress | #2892 (inferred, unverified) |
+| AUD-MB-03-GEOFENCE-RESULT | In progress | #2889, #2929, #2933 |
+| AUD-MB-04-CAMERA-SIGNATURE | In progress | #2894 |
+| AUD-RG-CHG-APPROVAL-EFFECTS | In progress | #2909 |
+| AUD-RG-GEC-EXACTLY-ONE-ROW | In progress | #2836 (rename, open) |
+| AUD-RG-HLC-D52-FIBER-ALERT | In progress | #2904 |
+| AUD-RG-ISS-DQ24-ORDERING | In progress | #3087 open |
+| AUD-RG-PRC-PR-TO-PO-WD | In progress | #2907 |
+| AUD-RG-QI-ITP-READY-BLOCKING | In progress | #3195 |
+| AUD-RG-RDY-CALCS | In progress | #3092 open |
+| AUD-RG-RSK-CREATE-ISSUE | In progress | #2917 |
+| AUD-RG-RSK-LEVEL-BANDS | In progress | #3252 open (ready) |
+| AUD-RG-WH-SUMMARY-SHORTFALL | In progress | #2908 |
+| AUD-SITEMASTER-PENDING-CHIP | In progress | #2890 #2924 open |
+| AUD-SPEC-STALE-WF-MX | In progress | #3079 |
+| AUD-TI-02-GRACE-14D | In progress | #3081 open |
+| AUD-WF-03-DEFAULT-START-TE-MOS | In progress | #3082 open |
+| AUD-WF-07-COMMENT-EDIT-15MIN | In progress | #3189 |
+| AUD-WH-MOVEMENT-SCREEN-STEP9 | In progress | #2886 #2927 open |
+| AUD-WIDE-VIEW-VISUAL-REVIEW | In progress | #2893 #2890 open |
 | AUDIT-1100-1199 | In progress | #1000 open, #1123 closed, #1164 closed, #1756 open, #1997 open |
 | AUDIT-1200-1299 | In progress | #988 open, #1065 open, #1069 open, #1168 open, #1203 open, #1207 closed, #1214 open, #1224 open, #1229 open, #1238 open, #1242 open, #1245 closed, #1253 open, #1261 open, #1262 closed, #1263 closed, #1264 open, #1265 open, #1267 open, #1269 open, #1272 open, #1273 open, #1274 open, #1276 open, #1278 open, #1281 open, #1293 open, #1620 open |
-| AUDIT-1400-1499 | In progress | #1404 closed, #1409 open, #1417 closed, #1418 open, #1423 open, #1426 open, #1427 open, #1437 open, #1443 open, #1452 open, #1455 open, #1473 closed, #1481 open, #1482 open, #1486 open, #1489 open, #1494 open, #1495 open, #1496 open, #1500 open, #1503 open, #1512 open, #1517 closed, #1695 open |
-| AUDIT-1500-1599 | In progress | #1500 open, #1505 closed, #1506 open, #1507 closed, #1509 closed, #1510 closed, #1511 closed, #1512 open, #1529 open, #1530 open, #1536 open, #1538 open, #1541 open, #1543 open, #1560 open, #1569 open, #1571 closed, #1579 open, #1582 open, #1585 open, #1588 open, #1595 open, #1596 open, #1597 open, #1825 open, #1831 open |
+| AUDIT-1400-1499 | In progress | #1404 closed, #1409 merged into a branch, not main, #1417 closed, #1418 open, #1423 open, #1426 open, #1427 open, #1437 open, #1443 open, #1452 open, #1455 open, #1473 closed, #1481 open, #1482 open, #1486 open, #1489 open, #1494 open, #1495 open, #1496 open, #1500 open, #1503 open, #1512 open, #1517 closed, #1695 open |
+| AUDIT-1500-1599 | In progress | #1500 open, #1505 closed, #1506 open, #1507 closed, #1509 closed, #1510 closed, #1511 closed, #1512 open, #1529 open, #1530 open, #1536 open, #1538 open, #1541 merged, #1543 open, #1560 open, #1569 open, #1571 closed, #1579 open, #1582 open, #1585 open, #1588 open, #1595 open, #1596 open, #1597 open, #1825 open, #1831 open |
 | AUDIT-1600-1699 | In progress | #900 open, #999 open, #1100 open, #1199 open, #1299 open, #1600 open, #1604 open, #1605 open, #1606 open, #1612 open, #1617 open, #1619 open, #1624 open, #1627 open, #1644 open, #1665 closed, #1675 open, #1800 open |
 | AUDIT-2000-2099 | In progress | #2000 open, #2005 open, #2006 open, #2007 open, #2162 open |
 | AUDIT-800-899 | In progress | #803 closed, #828 closed, #842 closed, #852 closed, #854 closed, #860 closed, #878 closed, #1348 open, #1577 open, #1767 open, #1840 open |
-| BR-settings-ui-confirmations | In progress | #2733 open |
-| BRN-08 | In progress | #2643 |
+| AUTO-3070-DATECOPY-STARTERS | Superseded | #2075 |
+| AUTO-3070-GAPS | In progress | #3070, #3175 |
+| AUTO-3070-PM-DRAFT-ACTION | Superseded | #3184 |
+| AUTO-7-MISSING-REGISTERS | In progress | #3091, #3099, #3101, #3106, #3107, #3111, #3122 |
+| AUTO-ACT-ENFORCE-FLIP | Superseded | #3324 |
+| AUTO-ACT-SMTP-VAPID-JOBS | Superseded | #3191 |
+| AUTO-DUE-RECURRING | In progress | #1103 |
+| AUTO-FREEZE-MONTHEND | In progress | #1648 |
+| AUTO-G1 | In progress | #2939 |
+| AUTO-G10 | In progress | #3155 |
+| AUTO-G11 | In progress | #3157 |
+| AUTO-G12 | In progress | #3160 |
+| AUTO-G14 | In progress | #3297 |
+| AUTO-G15 | Superseded | #3160 |
+| AUTO-G2 | In progress | #2075, #2640 |
+| AUTO-G3 | In progress | #2075, #2640 |
+| AUTO-G4 | In progress | #3108 |
+| AUTO-G5 | In progress | #2694 |
+| AUTO-G6 | In progress | #1934 |
+| AUTO-G7 | In progress | #3151, #3174 |
+| AUTO-G8 | In progress | #3179 |
+| AUTO-G9 | In progress | #3158 |
+| AUTO-GAP2-STUDIOADD | In progress | #3173 |
+| AUTO-GEN-ON-APPROVAL | In progress | #3154 |
+| AUTO-MATRIX-HOLDERS-8REG | In progress | #3167 |
+| AUTO-ONPICKED-3019 | In progress | #3172 (also #3019) |
+| AUTO-SLA-HOURLY | In progress | #3150 |
+| AUTO-TASK-SOURCES-SEEDS-4REG | Superseded | #3160 |
+| AUTO-TRIG-BACKBONE | Superseded | #1272, #2172, #1249 |
+| BR-settings-ui-confirmations | In progress | #2733 open (ready) |
+| BRN-08 | In progress | #2643 open (ready) |
 | BRN-08-PR | In progress | #2643 open |
-| BRN-13 | In progress | #2136 (carries it, auditor to confirm) |
-| BRN-14 | In progress | #2644 |
-| BRN-14-PR | In progress | #2644 open |
-| BRN-15 | In progress | #2645 (#2646 closed, contained) |
+| BRN-13 | In progress | #2136 open (ready), auditor to confirm) |
+| BRN-14 | In progress | #2644 open (ready), #3212 |
+| BRN-15 | In progress | #2134 open (ready), #2645 (#2646 closed, contained) |
 | BRN-15A-PR | In progress | #2645 open |
 | BRN-15B-PR | In progress | #2646 closed |
-| BRN-18 | In progress | #2647 |
-| BRN-18-PR | In progress | #2647 open |
-| BRN-21 | In progress | #2125 (carried) |
+| BRN-18 | In progress | #2647 open (ready), #3204 |
+| BRN-18-PR | In progress | #2647 open, #3204 |
+| BRN-21 | In progress | #2125 open (ready) |
 | BRN-22 | In progress | #2140 open (draft, on hold) |
 | BRN-23 | In progress | #874 open |
 | BRN-24 | In progress | #1329 open |
 | BRN-25 | In progress | #1330 open |
 | BRN-26 | In progress | #1341 open |
 | BRN-27 | In progress | #1342 open |
-| BRN-28 | In progress | #2148 open draft |
-| C-01 | In progress | #830 open, #1513 merged |
-| C-02 | In progress | #1415 merged, #1457 merged, #1461 open |
-| C-03 | In progress | #873 open |
-| C-04 | In progress | #1416 merged, #1494 open, #1495 open, #1496 open, #1773 open |
+| BRN-28 | In progress | #2148 open (ready) |
+| C-01 | Superseded | #830 open, #1513 merged, #3200 |
+| C-02 | Superseded | #1415 merged, #1457 merged, #1461 open |
+| C-03 | Superseded | #873 open |
+| C-04 | Superseded | #1416 merged, #1494 open, #1495 open, #1496 open, #1773 open |
+| C-05 | Superseded | #1417 not merged; carried by #2298 and #2805 (open), #1462/#1463/#1464 merged |
+| C3-01 | In progress | #2992 open |
+| C3-02 | In progress | #2982 open |
+| C3-03 | Superseded | #2987 open |
+| C3-04 | In progress | #2970 open |
+| C3-05 | In progress | #2968 open |
+| C3-06 | In progress | #2973 closed; carried by #3004 (open, head 8e250f301313) |
+| C3-16 | In progress | #2962 open |
+| C3-19 | In progress | #2965 open |
 | CC-07 | In progress | #1994 open, #1707 open |
-| CC07-M166 | In progress |  |
-| CI-PURGE-1 | In progress |  |
-| CI-REPAIR | In progress | none |
+| CC07-M166 | In progress | #1821 open (ready) |
+| CI-REPAIR | In progress |  |
+| CODE-C3-01 | In progress | #2992 |
+| CODE-C3-02 | In progress | #2982 |
+| CODE-C3-03 | Superseded | #3181 |
+| CODE-C3-04 | In progress | #2970 |
+| CODE-C3-05 | In progress | #2968 |
+| CODE-C3-06 | In progress | #3004 |
+| CODE-C3-19 | In progress | #2965 |
 | COMPONENTS-STATES | In progress | #2638 open |
+| CON-1 | In progress | #2003 |
 | CONTRAST | In progress | #2413 open |
+| CP-01 | In progress | #2961 open |
+| CP-02 | In progress | #2971 open |
+| CP-03 | In progress | #3001 open |
+| CP-04 | In progress | #2993 open |
+| CP-05 | In progress | #3003 open |
 | DASH-OPS-THRESHOLDS | In progress | #2482 open |
-| DAY1-1 | In progress | #2122 open (P-2122) |
-| DAY1-11 | In progress |  |
-| DAY1-12 | In progress | #2126 open (draft) |
-| DAY1-13 | In progress | #2132 open (draft) |
+| DAY1-1 | In progress | #2123 open (ready), #2122 open (P-2122) |
+| DAY1-11 | In progress | #2174 open (ready) |
+| DAY1-12 | In progress | #2126 open (ready) |
+| DAY1-13 | In progress | #2132 open (ready) |
 | DAY1-14 | In progress | #2118 open |
-| DAY1-15 | In progress | #2155 open draft |
-| DAY1-16 | In progress | #2128 draft, #2705 draft |
-| DAY1-16b | In progress | #2128 open draft, #2705 open |
-| DAY1-18 | In progress | none |
-| DAY1-2 | In progress | #2117 open (P-2117) |
-| DAY1-20 | In progress | #474 merged |
-| DAY1-21 | In progress |  |
-| DAY1-22 | In progress | #2175 open |
-| DAY1-23 | In progress | none |
+| DAY1-15 | In progress | #2155 open (ready) |
+| DAY1-16 | In progress | #2128 open (ready), #2705 open (ready) |
+| DAY1-16b | In progress | #2128 open (ready), #2705 open |
+| DAY1-18 | In progress |  |
+| DAY1-2 | In progress | #2117 open (ready) |
+| DAY1-21 | In progress | #2367 open (ready) |
+| DAY1-22 | In progress | #2175 open (ready) |
+| DAY1-23 | In progress | #3321 open |
 | DAY1-24 | In progress | #2112 open |
 | DAY1-25 | In progress | #2113 open |
-| DAY1-26 | In progress |  |
-| DAY1-27 | In progress |  |
-| DAY1-29 | In progress | none |
-| DAY1-3 | In progress |  |
-| DAY1-30 | In progress | #2809 open (draft) |
-| DAY1-31 | In progress | none |
-| DAY1-32 | In progress | #2809 open (draft) |
-| DAY1-33 | In progress |  |
-| DAY1-38 | In progress | #2150 open draft |
-| DAY1-39 | In progress | #2149 open draft |
+| DAY1-26 | In progress | #2978 open |
+| DAY1-27 | In progress | #1861 open (ready) |
+| DAY1-3 | In progress | #2121 open (ready) |
+| DAY1-30 | In progress | #2809 open (ready) |
+| DAY1-32 | In progress | #2809 open (ready) |
+| DAY1-33 | In progress | #1348 open (ready) |
+| DAY1-38 | In progress | #2150 open (ready) |
+| DAY1-39 | In progress | #2149 open (ready) |
 | DAY1-4 | In progress | #2107 open |
 | DAY1-44 | In progress | #2143 open |
-| DAY1-47 | In progress | #684 merged; #686 spec+built on main per main 03:23; #2144 open draft |
-| DAY1-48 | In progress | #1628 open draft (carrier), follow-ups #1629 #1635 |
-| DAY1-49 | In progress | #1621 open draft; #2146 open draft |
+| DAY1-47 | In progress | #2144 open (ready), #684 merged; #686 spec+built on main per main 03:23; #2144 open (ready) |
+| DAY1-48 | In progress | #1628 open (ready), follow-ups #1629 #1635 |
+| DAY1-49 | In progress | #905 open (ready), #1621 open (ready); #2146 open (ready) |
 | DAY1-50 | In progress | #2178 open |
-| DAY1-6 | In progress |  |
-| DAY1-7 | In progress |  |
+| DAY1-50-P2 | In progress | #3268 open (ready) |
+| DAY1-50-P3 | In progress | #3269 open (ready) |
+| DAY1-6 | In progress | #2314 open (ready) |
+| DAY1-7 | In progress | #2147 open (ready) |
 | DAY1-8 | In progress | #2820 open |
-| DAY1-9 | In progress | #2176 open (draft) |
+| DAY1-9 | In progress | #2176 open (ready) |
 | DB-1 | In progress | #1037 open, #1038 open |
 | DB-3 | In progress | #876 open, #935 closed, #1042 open, #1767 open, #1820 open |
 | DB-4 | In progress | #1037 open |
@@ -139,7 +240,6 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | DB-H | In progress | #1043 open |
 | DB-IDX | In progress | #1049 open |
 | DB-K | In progress | #1996 open |
-| DB-M2 | In progress | #1218 merged, #1456 merged, #1460 merged, #1465 open |
 | DB-N | In progress | #1124 open, #1217 merged |
 | DB-O | In progress | #1046 open |
 | DB-P10b | In progress | #1234 merged, #1402 merged, #1717 open, #1727 open |
@@ -151,33 +251,26 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | DB-P6 | In progress | #1216 open, #1608 open, #1611 open, #1616 open, #1618 open, #1625 open |
 | DB-P7 | In progress | #1044 open |
 | DB-P8 | In progress | #1047 open, #1909 open |
-| DB-T | In progress | #1244 merged, #1685 open |
+| DB-SECURITY-CASES | In progress | #2948 open (ready), #2940 open (ready) |
 | DE-BATCH-2 | In progress | #1342 #1343 #1345 #1346 open |
 | DEMAND-TRUNC-FLAG | In progress | #2403 open |
-| DEP-1 | In progress |  |
 | DI-10 | In progress | #876 open, #952 closed, #1666 open, #1767 open |
 | DI-11 | In progress | #964 open, #982 open |
 | DI-14 | In progress | #921 open, #1146 open, #1897 open |
-| DI-15 | In progress | #1667 merged |
-| DI-4 | In progress | #892 open |
+| DI-15 | In progress | #2159 open (ready), #1667 merged |
 | DI-5 | In progress | #898 open, #917 closed, #1686 open, #1872 open, #1876 open |
 | DI-7 | In progress | #1692 open, #1702 open |
 | DI-8 | In progress | #1682 open |
 | DI-9 | In progress | #949 closed, #1666 open, #2090 open |
-| DIRTY-REBASE | In progress | none |
-| DISMANTLE-API-STREAM | In progress | #2751 open draft, #2757 open draft |
-| DOCFAM-T | In progress | #2157 open draft |
-| DOCFAM-T-SCOPE | In progress | #2827 draft head d1b313bcd8 |
-| DOCS-FOLLOWUP-3-FILES | In progress | #2885 open (draft) |
-| DRIVE-1 | In progress | none |
+| DIRTY-REBASE | In progress | #1001 open (ready) |
+| DISMANTLE-API-STREAM | In progress | #2751 open (ready), #2757 open (ready) |
+| DOCFAM-T | In progress | #2157 open (ready) |
+| DOCFAM-T-SCOPE | In progress | #2827 open (ready) |
+| DRIVE-1 | Done |  |
 | DROP-F1-952 | In progress | #2770 #2159 open |
 | DROP-F2-1112 | In progress | #1840 open |
 | DROP-F3-1772-1263 | In progress | #2771 open |
 | DROP-F5-LEFTOVERS | In progress | #2773 #2774 #2775 #2781 #2797 open |
-| DROP-ONPURPOSE-484 | In progress | none |
-| DROP-ONPURPOSE-541 | In progress | none |
-| DROP-ONPURPOSE-543 | In progress | none |
-| DROP-ONPURPOSE-6 | In progress | none |
 | DROP-RESTORE-251 | In progress | #2762-#2765 #2767-#2770 open |
 | DROP-RESTORE-591 | In progress | #2767 open |
 | DROP-RESTORE-599 | In progress | #1701 open |
@@ -192,23 +285,23 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | DS-6 | In progress | #1002 open |
 | DS-7 | In progress | #895 open, #1212 open, #1828 open |
 | DS-9 | In progress | #1139 open |
-| DS4-BATCH-20-29 | In progress |  |
+| DS4-BATCH-20-29 | In progress | #2266 open #2270 open #2271 open #2272 open #2273 open #2274 open #2275 open #2276 open #2282 open #2283 open #2284 open #2285 open #2286 open #2288 open #2292 open #2313 open #2315 open #2317 open #2318 open #2319 open #2321 open #2322 open #2327 open #2329 open |
 | E4-FU | In progress | #1993 open |
-| EMPTY-STATES | In progress | #2848 open (draft), #2710, #1016 |
+| EMPTY-STATES | In progress | #2848 open (ready), #2710, #1016 open (ready) |
 | ENG-1 | In progress | #624 merged, #1627 open, #1661 open |
 | ENG-10 | In progress | #1552 open |
 | ENG-11 | In progress | #1532 open, #1533 open |
-| ENG-12 | In progress | #1168 open, #1541 open, #1595 open |
+| ENG-12 | In progress | #1168 open, #1541 merged, #1595 open |
 | ENG-13 | In progress | #1549 open |
 | ENG-14 | In progress | #1552 open |
 | ENG-15 | In progress | #1536 open |
 | ENG-16 | In progress | #1550 open |
-| ENG-17 | In progress | #1538 open |
-| ENG-18 | In progress | #1540 open |
+| ENG-17 | In progress | #1538 open (ready) |
+| ENG-18 | In progress | #1540 open (ready) |
 | ENG-19 | In progress | #1944 open |
 | ENG-2 | In progress | #1425 merged, #1531 open |
 | ENG-20 | In progress | #1932 open, #1934 open |
-| ENG-20-TRANSMITTAL-CORE | In progress | #1934 open (draft) |
+| ENG-20-TRANSMITTAL-CORE | In progress | #1921 open (ready), #1934 open (ready) |
 | ENG-21 | In progress | #1939 open |
 | ENG-22 | In progress | #1940 open |
 | ENG-23 | In progress | #1935 closed, #1948 open |
@@ -223,14 +316,25 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | ENG-6 | In progress | #1529 open, #1602 merged |
 | ENG-7 | In progress | #1604 open |
 | ENG-9 | In progress | #1544 merged, #1545 open |
-| ENG-PROPOSALS | In progress | none |
-| F5-23-DUP-CLAIM-GROUPS | In progress | none |
-| F5-88-CONTRACT-COLLISIONS | In progress | none |
-| F7-TESTS | In progress | #2229 #2233 #2235 #2236 #2243 #2303 #2330 (open drafts) |
+| ENG-PROPOSALS | In progress | #3007 |
+| F-10 | Superseded | #2985 |
+| F-11 | In progress | #2982 |
+| F-12 | In progress | #2986 |
+| F-3 | In progress | #2979 |
+| F-5 | In progress | #2939 |
+| F-6 | In progress | #2984 |
+| F-7 | In progress | #2985 |
+| F-8 | In progress | #2986 |
+| F-9 | In progress | #2986 |
+| F15 | Superseded | #2964 open |
+| F3-151-PARSE-ERROR-PRS | In progress | #1550 #1641 #1741 #1760 #1897 #1992 #2792 #1020 #1182 #1541 #1549 #1595 #421 #1355 (parse fixes) |
+| F5-23-DUP-CLAIM-GROUPS | In progress | #3321 open |
+| F5-88-CONTRACT-COLLISIONS | In progress | #3321 open |
+| F7-TESTS | In progress | #2229 open (ready) |
 | F8-1406-ALIGNMENT-CHECK | In progress | #2800 open |
 | F8-P1-1415 | In progress | #2803 open |
 | F8-P2-1416 | In progress | #2802 open |
-| F8-P3-1838 | In progress | #2804 open |
+| F8-P3-1838 | In progress | #2804 open (ready) |
 | FINAL-C1 | In progress | #771 open, #1066 open |
 | FINAL-C2 | In progress | #1117 merged, #1136 merged, #1562 open |
 | FINAL-C3 | In progress | #805 open, #807 open, #930 open, #932 open, #951 open, #1067 open, #1071 open |
@@ -244,7 +348,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | FINAL-D3 | In progress | #1266 merged, #1419 open, #1420 merged, #1455 open |
 | FINAL-D4 | In progress | #978 open, #1077 merged, #1083 open |
 | FINAL-D5 | In progress | #650 closed, #661 merged, #680 closed, #792 merged, #1257 open, #1260 merged, #1325 open |
-| FINAL-H1 | In progress | #876 open, #987 open, #998 merged, #1168 open, #1229 open, #1541 open, #1767 open, #1777 open |
+| FINAL-H1 | In progress | #876 open, #987 open, #998 merged, #1168 open, #1229 open, #1541 merged, #1767 open, #1777 open |
 | FINAL-H2 | In progress | #1032 merged, #1128 open, #1140 open |
 | FINAL-H3 | In progress | #793 merged, #986 closed, #994 open, #1026 merged, #1028 merged |
 | FINAL-H4 | In progress | #1242 open, #1524 merged |
@@ -270,8 +374,8 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | FINAL-S4 | In progress | #1060 open |
 | FINAL-S5 | In progress | #1058 open, #1472 merged, #1480 open |
 | FINAL-T1 | In progress | #1061 open |
-| FINAL-T3 | In progress | #652 merged, #654 merged, #766 open, #1057 open, #1272 open, #1473 closed, #2156 open draft (spec carrier), #1739 open, #1789 open |
-| FINAL-T4 | In progress | #1430 merged, #1436 merged, #1452 open |
+| FINAL-T3 | In progress | #652 merged, #654 merged, #766 open (ready), #1057 open (ready), #1272 open (ready), #1473 closed, #2156 open (ready) (spec carrier), #1739 open (ready), #1789 open (ready) |
+| FINAL-T4 | In progress | #1452 open (ready) |
 | FINAL-T5 | In progress | #1061 open, #1459 closed, #1478 open, #1483 closed, #1491 closed, #1502 merged, #1508 merged, #1512 open |
 | FINAL-U1 | In progress | #1317 open, #1318 open, #1319 open, #1320 open, #1321 open |
 | FINAL-U2 | In progress | #1172 open, #1891 open |
@@ -291,7 +395,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | FR-13 | In progress | #1027 open |
 | FR-14 | In progress | #1238 open |
 | FR-15 | In progress | #1030 open |
-| FR-16 | In progress | #966 open |
+| FR-16 | In progress | #966 open, #3217 |
 | FR-17 | In progress | #1257 open |
 | FR-2 | In progress | #778 closed, #793 merged, #799 merged, #801 open, #814 merged, #815 merged, #844 merged, #876 open, #878 closed, #1718 closed, #1720 open, #1723 open, #1767 open |
 | FR-3 | In progress | #876 open, #1222 open, #1767 open, #1815 open |
@@ -300,8 +404,51 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | FR-6 | In progress | #876 open, #919 open, #1141 open, #1479 merged, #1481 open, #1504 open, #1507 closed, #1509 closed, #1510 closed, #1511 closed, #1767 open, #1825 open, #1831 open, #1852 open |
 | FR-8 | In progress | #1252 merged, #1676 open |
 | FR-9 | In progress | #1254 merged, #1683 open |
-| FU-117 | In progress | #877 open |
-| G-10 | In progress | #1988 open (draft) |
+| FT-01 | In progress | #3053 |
+| FT-02 | In progress | #3096 |
+| FT-03 | In progress | #3093, #3190 |
+| FT-04 | In progress | #3098 |
+| FT-05 | In progress | #1770, #1811, AI stack |
+| FT-06 | In progress | #3318 |
+| FT-07 | In progress | #3100 |
+| FT-08 | In progress | #3060 |
+| FT-09 | In progress | #3109 |
+| FT-10 | In progress | #3088 |
+| FT-11 | In progress | #3056 |
+| FT-12 | In progress | #3086 |
+| FT-13 | In progress | #3121 |
+| FT-14 | In progress | #3102 |
+| FT-15 | In progress | #3054 |
+| FT-16 | In progress | #3316 |
+| FT-17 | In progress | #3067 |
+| FT-18 | In progress | #3148 |
+| FT-19 | In progress | #3117 |
+| FT-20 | In progress | #3176 |
+| FT-21 | In progress | #3170 |
+| FT-22 | In progress | #3153 |
+| FT-23 | In progress | #3055 |
+| FT-24 | In progress | #3149 |
+| FT-25 | In progress | #3147 |
+| FT-26 | In progress | #3162 |
+| FT-27 | In progress | #3325 |
+| FT-28 | In progress | #3326 |
+| FT-29 | In progress | #3326 |
+| FT-30 | In progress | #3326 |
+| FT-31 | In progress | #3317 |
+| FT-32 | Plan |  |
+| FT-33 | Plan |  |
+| FT-34 | In progress | #3325 |
+| FT-35 | In progress | #3320 |
+| FT-36 | In progress | #3320 |
+| FT-37 | In progress | #3320 |
+| FT-38 | In progress | #3327 |
+| FT-39 | In progress | #3325 |
+| FT-40 | In progress | #3320 |
+| FT-41 | In progress | #3320 |
+| FT-42 | In progress | #3325 |
+| FT-43 | In progress | #3325 |
+| FT-44 | In progress | #3320 |
+| FU-117 | In progress | #877 open (ready) |
 | G-11 | In progress | #1954 open |
 | G-12 | In progress | #980 open, #1143 open, #1144 open, #1984 open |
 | G-13 | In progress | #1971 open |
@@ -309,7 +456,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | G-15 | In progress | #977 open |
 | G-16 | In progress | #1973 open |
 | G-17 | In progress | #1965 open |
-| G-18 | In progress | #2230 open (draft) |
+| G-18 | In progress | #2230 open (ready) |
 | G-2 | In progress | #967 open, #1766 open |
 | G-3 | In progress | #968 open |
 | G-4 | In progress | #963 merged, #987 open, #988 open |
@@ -318,107 +465,101 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | G-7 | In progress | #989 open |
 | G-8 | In progress | #969 open, #1874 open, #1927 open |
 | G-9 | In progress | #970 open |
-| GAP-1424-LTREE-BUILD | In progress |  |
-| GAP-1601-WH10-BUILD | In progress |  |
+| GAP-1424-LTREE-BUILD | In progress | #1424 open (ready) |
+| GAP-1601-WH10-BUILD | In progress | #1636 open (ready) |
 | GAP-1646-RESTACK | In progress | #2609 open |
-| GAP-1907-WH29-BUILD | In progress | #2825 draft head 27fb5dd73b |
+| GAP-1907-WH29-BUILD | In progress | #1607 open (ready), #2825 open (ready) head 27fb5dd73b |
 | GAP-1976-1906-FINALREVIEW | In progress |  |
 | GAP-2375-UICHECK | In progress | #2375 open |
 | GAP-2376-HANDOVER-PLAN | In progress | #2376 open |
 | GAP-2379-PLAN | In progress | #2379 open |
 | GAP-2381-CUSTDOC | In progress | #2381 open |
 | GAP-2382-DUP0941 | In progress | #2382 open |
-| GAP-2386-TESTS | In progress |  |
+| GAP-2386-TESTS | In progress | #2386 open |
 | GAP-2387-TESTS-PLAN | In progress | #2387 open |
+| GAP-6 | In progress | #3064 |
 | GAP-847-TESTS | In progress | #847 open, #2391 open |
 | GAP-874-TESTS | In progress | #874 open, #2393 open |
 | GAP-LTREE-CONFORMANCE | In progress | #1424 open, #2394 open |
 | GR-1 | In progress | #978 open, #1755 open |
-| GR-10 | In progress | #1134 merged, #2821 open draft (head acb277f26), #2822 open draft (head 1c6b1c0af), #2824 open draft (head 8a40b7a61) |
+| GR-10 | In progress | #1134 merged, #2821 open (ready) (head acb277f26), #2822 open (ready) (head 1c6b1c0af), #2824 open (ready) |
 | GR-11 | In progress | #997 open |
-| GR-12 | In progress | #1922 open, #1924 open (drafts) |
-| GR-13 | In progress | #1924 open |
-| GR-14 | In progress | #1922 open |
+| GR-12 | In progress | #1922 open (ready), #1924 open (ready) |
+| GR-13 | In progress | #1924 open (ready) |
+| GR-14 | In progress | #1922 open (ready) |
 | GR-15 | In progress | #1934 open |
 | GR-16 | In progress | #1925 open |
 | GR-2 | In progress | #971 open |
 | GR-3 | In progress | #972 open, #1134 merged |
 | GR-5 | In progress | #980 open, #1134 merged |
-| GR-5P | In progress |  |
+| GR-5P | In progress | #980 open (ready) |
 | GR-6 | In progress | #974 open |
 | GR-7c | In progress | #979 open |
 | GR-8 | In progress | #975 open, #1134 merged |
 | GR-9 | In progress | #976 open |
-| HELD-SNAG-1 | In progress |  |
-| HOLD-1036-VIEWSUBS | In progress |  |
-| HOLD-1112-SHARES | In progress |  |
-| HOLD-1168-RLS | In progress |  |
-| HOLD-1214 | In progress |  |
-| HOLD-1238 | In progress |  |
-| HOLD-1357 | In progress |  |
-| HOLD-1369 | In progress |  |
-| HOLD-1371 | In progress |  |
-| HOLD-1385 | In progress |  |
-| HOLD-1409 | In progress |  |
-| HOLD-1437 | In progress |  |
-| HOLD-1511 | In progress |  |
-| HOLD-1512 | In progress |  |
+| HOLD-1036-VIEWSUBS | In progress | #1036 open (ready) |
+| HOLD-1168-RLS | In progress | #1168 open (ready) |
+| HOLD-1214 | In progress | #1214 |
+| HOLD-1238 | In progress | #1238 |
+| HOLD-1357 | In progress | #886 open (ready) |
+| HOLD-1369 | In progress | #1369 open (ready) |
+| HOLD-1371 | In progress | #1371 open |
+| HOLD-1385 | In progress | #1385 open |
+| HOLD-1409 | In progress | #1409 merged-into-stack, #1437 open |
+| HOLD-1437 | In progress | #1409 merged-into-stack, #1437 open |
+| HOLD-1511 | In progress | #1511 closed (live 02:56) |
 | HOLD-1529 | In progress |  |
-| HOLD-1530 | In progress |  |
-| HOLD-1536 | In progress |  |
-| HOLD-1538 | In progress | #1538 open (draft) |
-| HOLD-1541 | In progress |  |
-| HOLD-1543 | In progress |  |
-| HOLD-1545 | In progress | #1545 open (draft) |
-| HOLD-1560 | In progress | #1560 open (draft) |
-| HOLD-1569 | In progress |  |
-| HOLD-1577 | In progress | #1577 open (draft) |
-| HOLD-1588 | In progress |  |
-| HOLD-1595 | In progress | #1595 open (draft) |
-| HOLD-1597 | In progress | #1597 open (draft) |
-| HOLD-1606 | In progress | #1606 open (draft) |
-| HOLD-1612 | In progress | #1612 open (draft) |
-| HOLD-1636 | In progress | #1636 open (draft) |
-| HOLD-1664 | In progress | #1664 open (draft) |
-| HOLD-1694 | In progress | #1694 open (draft) |
-| HOLD-1809 | In progress | #1809 open (draft) |
+| HOLD-1530 | In progress | #1530 draft |
+| HOLD-1536 | In progress | #1536 open (ready) |
+| HOLD-1538 | In progress | #1538 open (ready) |
+| HOLD-1543 | In progress | #1543 open |
+| HOLD-1545 | In progress | #1545 open (ready) |
+| HOLD-1560 | In progress | #1560 open (ready) |
+| HOLD-1569 | In progress | #1569 open (ready) |
+| HOLD-1577 | In progress | #1577 open (ready) |
+| HOLD-1588 | In progress | #1588 open (ready) |
+| HOLD-1595 | In progress | #1595 open (ready) |
+| HOLD-1597 | In progress | #1597 open (ready) |
+| HOLD-1606 | In progress | #1606 open (ready) |
+| HOLD-1636 | In progress | #1636 open (ready) |
+| HOLD-1664 | In progress | #1664 open (ready) |
+| HOLD-1694 | In progress | #1694 open (ready) |
+| HOLD-1809 | In progress | #1809 open (ready) |
 | HOLD-1821 | In progress | #1821 open (draft) |
-| HOLD-1831 | In progress |  |
-| HOLD-1846 | In progress |  |
-| HOLD-819-OCR | In progress |  |
-| HOLD-850-VIEWAS | In progress |  |
-| HOLD-868-CODEOWNERS | In progress |  |
-| HOLD-886-ENTITYFEAT | In progress | #886 open (draft) |
-| HOLD-979-TABLE | In progress | #979 open (draft) |
-| HOLD-982-IMPORT | In progress |  |
-| HOLD-983-ROLLUP | In progress |  |
-| HOLD-AUTH-DOCS-LICENSE-MOVE | In progress |  |
-| HOLD-BACKUP-NIGHTLY | In progress |  |
-| HOLD-CI-READYTYPES | In progress |  |
-| HOLD-CLEAN-INSTALL-TEST | In progress | none |
-| HOLD-CLEANUP-REPO-AB | In progress | none |
-| HOLD-DASHBOARD-V2 | In progress | none |
-| HOLD-DAY1-33-TESTCOL | In progress |  |
-| HOLD-EMAIL-RESET-TEST | In progress | none |
-| HOLD-END-OF-WORK-ITEMS | In progress |  |
-| HOLD-F01-TRANSFER | In progress | none |
-| HOLD-FINAL-DOCS | In progress |  |
-| HOLD-FINAL-TESTS | In progress | none |
+| HOLD-1831 | In progress | #1831 open (ready) |
+| HOLD-850-VIEWAS | In progress | #850 open (ready) |
+| HOLD-868-CODEOWNERS | In progress | #868 open (ready) |
+| HOLD-886-ENTITYFEAT | In progress | #886 open (ready) |
+| HOLD-979-TABLE | In progress | #979 open (ready) |
+| HOLD-982-IMPORT | In progress | #982 open (ready) |
+| HOLD-983-ROLLUP | In progress | #983 open (ready) |
+| HOLD-AUTH-DOCS-LICENSE-MOVE | In progress | #3322 open (ready) |
+| HOLD-DAY1-33-TESTCOL | In progress | #2180 open (ready) |
+| HOLD-EMAIL-RESET-TEST | Plan |  |
+| HOLD-END-OF-WORK-ITEMS | Plan |  |
+| HOLD-FA-NEW-DRAFT-NON-L1-APPROVER | In progress | #2024 |
+| HOLD-FINAL-TESTS | Plan |  |
 | HOLD-FORMAT-CONFLICT | In progress |  |
-| HOLD-GRANT-TEMPLATE | In progress |  |
-| HOLD-MOBILE-APP | In progress |  |
-| HOLD-MULTI-PROJECT | In progress |  |
-| HOLD-PARKED-ITEMS | In progress |  |
-| HOLD-PRIVATE-REPO-PLAN | In progress | none |
-| HOLD-SCRUB-REPO-APPROVAL-TEXT | In progress |  |
-| HOLD-SERVER-FILES-EXPORT | In progress | none |
-| HOLD-ZAP | In progress |  |
+| HOLD-GRANT-TEMPLATE | In progress | #1188 open (ready) |
+| HOLD-MULTI-PROJECT | Plan |  |
+| HOLD-R2-12-PUBLIC-SHARE-LINKS | In progress | #2860, #2859 |
+| HOLD-REC-4-8-AS-BUILT-SERIALS | In progress | #3323 |
+| HOLD-REC-4-8-CAR-DISPATCHER-REFS | In progress | #3323 |
+| HOLD-REC-4-8-CONTRACT-SCOPES-LIST | In progress | #3323 |
+| HOLD-REC-4-8-CONTRACTORS-LICENCE | In progress | #3323 |
+| HOLD-REC-4-8-DELIVERABLES-LINKS | In progress | #3323 |
+| HOLD-REC-4-8-FIN-ADVANCES | In progress | #3323 |
+| HOLD-REC-4-8-PROCUREMENT-DUP-CHECK | In progress | #3323 |
+| HOLD-REC-4-8-QUALITY-LINKED-RECORD | In progress | #3323 |
+| HOLD-REC-4-8-RF-DESIGN-PER-SECTOR | In progress | #3323 |
+| HOLD-REC-4-8-RISKS-AFFECTED-SITES | In progress | #3323 |
+| HOLD-REC-4-8-RISKS-APPETITE | In progress | #3323 |
+| HOLD-ZAP | Plan |  |
 | I18N-ALL-HEADS | In progress | #2557 #2559 #2560 #2562 #2563 #2572 #2575 |
 | I18N-ERRORS-ALL | In progress | #2708 open |
-| IDENTITY-CENSUS | In progress |  |
+| IDENTITY-CENSUS | Plan |  |
 | INVITE-EXPIRY-2826 | In progress | #2826 draft |
-| K5-COMPANY-SCORE | In progress | on main |
-| KEYBOARD-ALT-1923 | In progress | #2637 open (draft) |
+| KEYBOARD-ALT-1923 | In progress | #2637 (carrier; depends on #1923 merging first) |
 | KEYBOARD-PLAN-PIN | In progress | #2637 open |
 | L-A1 | In progress | #1423 open, #1426 open |
 | L-A2 | In progress | #1219 open |
@@ -426,7 +567,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | L-A4 | In progress | #1213 open |
 | L-A5 | In progress | #1223 open |
 | L-A6 | In progress | #1228 open |
-| L-A7 | In progress | #1231 open |
+| L-A7 | In progress | #1231 open (ready) |
 | L-A8 | In progress | #876 open, #931 open, #1219 open, #1221 open, #1223 open, #1228 open, #1231 open, #1246 open, #1767 open |
 | LI-1 | In progress | #913 open |
 | LI-2 | In progress | #876 open, #924 open, #953 open, #955 open, #1767 open |
@@ -434,56 +575,58 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | LI-4 | In progress | #924 open |
 | LI-5 | In progress | #1139 open |
 | LI-6 | In progress | #908 open, #1004 open |
-| LI-7 | In progress | #1185 open |
+| LI-7 | In progress | #2368 open (ready), #1185 open |
 | LI-8 | In progress | #1015 open, #1029 open |
 | LI-EXPLORER | In progress | #1424 open, #1431 open, #1432 open, #1437 open, #1438 open |
-| LNK-1 | In progress |  |
-| LNK-10 | In progress |  |
-| LNK-12 | In progress |  |
+| LNK-1 | In progress | #2057 open (ready) |
+| LNK-10 | In progress | #1231 open (ready) |
+| LNK-12 | In progress | #2097 open (ready) |
 | LNK-13 | In progress | #2080 open |
-| LNK-14 | In progress |  |
-| LNK-15 | In progress |  |
-| LNK-16 | In progress |  |
-| LNK-17 | In progress |  |
-| LNK-18 | In progress |  |
-| LNK-19 | In progress | #2066 open (draft) |
+| LNK-14 | In progress | #2103 open (ready) |
+| LNK-15 | In progress | #2115 open (ready) |
+| LNK-16 | In progress | #2085 open (ready) |
+| LNK-17 | In progress | #2079 open (ready) |
+| LNK-18 | In progress | #2071 open (ready) |
+| LNK-19 | In progress | #2066 open (ready) |
 | LNK-2 | In progress | #2098 open |
-| LNK-20 | In progress |  |
-| LNK-21 | In progress |  |
-| LNK-22 | In progress |  |
-| LNK-23 | In progress |  |
-| LNK-24 | In progress |  |
-| LNK-25 | In progress |  |
-| LNK-26 | In progress |  |
-| LNK-27 | In progress |  |
-| LNK-28 | In progress |  |
-| LNK-29 | In progress |  |
-| LNK-3 | In progress |  |
-| LNK-30 | In progress |  |
-| LNK-31 | In progress |  |
-| LNK-32 | In progress |  |
-| LNK-33 | In progress |  |
-| LNK-34 | In progress |  |
-| LNK-35 | In progress |  |
-| LNK-36 | In progress |  |
+| LNK-20 | In progress | #2103 |
+| LNK-21 | In progress | #2072 open (ready) |
+| LNK-22 | In progress | #2248 open (ready) |
+| LNK-23 | In progress | #2059 open (ready) |
+| LNK-24 | In progress | #2064 open |
+| LNK-25 | In progress | #2074 open (ready) |
+| LNK-26 | In progress | #2099 open (ready) |
+| LNK-27 | In progress | #2094 open (ready) |
+| LNK-28 | In progress | #2084 open (ready) |
+| LNK-28-CRIT | In progress | #2976 open |
+| LNK-29 | In progress | #2081 open (ready) |
+| LNK-3 | In progress | #1610 open (ready) |
+| LNK-30 | In progress | #2058 open (ready) |
+| LNK-31 | In progress | #2047 open (ready) |
+| LNK-32 | In progress | #2062 open (ready) |
+| LNK-33 | In progress | #2204 open (ready) |
+| LNK-34 | In progress | #2204 open (ready) |
+| LNK-35 | In progress | #2204 open (ready) |
+| LNK-36 | In progress | #2204 open (ready) |
 | LNK-38 | In progress | #2068 open |
 | LNK-39 | In progress | #2111 open |
-| LNK-4 | In progress |  |
+| LNK-4 | In progress | #2067 open (ready) |
 | LNK-40 | In progress | #2095 open |
-| LNK-5 | In progress |  |
-| LNK-8 | In progress |  |
-| LNK-9 | In progress |  |
+| LNK-5 | In progress | #2076 open (ready) |
+| LNK-8 | In progress | #2065 open |
+| LNK-9 | In progress | #2070 open |
 | LNK-EDITOR | In progress | #2375 open, #2396 open |
 | LNK-S1 | In progress | #2109 open |
-| LNK-S2 | In progress |  |
-| LNK-S3 | In progress |  |
-| LNK-S4 | In progress | #2115 open (draft) |
-| LNK-S5 | In progress |  |
-| LOAD-1 | In progress | #1053 merged, #1447 open |
-| LS-1 | In progress | #1772, #1764, #1766 open (drafts) |
+| LNK-S2 | In progress | #2110 open (ready) |
+| LNK-S3 | In progress | #2108 open (ready) |
+| LNK-S4 | In progress | #2115 open (ready) |
+| LNK-S5 | In progress | #2105 open (ready) |
+| LOAD-1 | Plan |  |
+| LS-1 | In progress | #1772, #1764 open (ready), #1766 open (ready) |
 | LS-2 | In progress | #861 open, #1236 merged, #1525 open, #1527 open |
 | LS-4 | In progress | #871 open |
 | LZ-1 | In progress | #1999 open |
+| M-2 | In progress | #3187 |
 | M1 | In progress | #1916 open |
 | M10 | In progress | #1991 open |
 | M11 | In progress | #1920 open |
@@ -497,30 +640,35 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | M9 | In progress | #1990 open |
 | MAIL-COMPOSE-ARIA | In progress | #2649 open |
 | MF-1207 | In progress | #1207 closed, #2301 open, #2351 open, #2356 closed |
-| MF-1207-HELD-TOKENS | In progress | #2356 closed |
-| MF-1404 | In progress | #1404 closed, #2300 open |
-| MF-1417 | In progress | #2805 open |
+| MF-1417 | In progress | #2298 open (ready), #2805 open |
 | MF-1440-1442 | In progress | #1440 open, #1441 open, #1442 open, #2309 open |
 | MF-1444-1448 | In progress | #1444 closed, #1448 closed, #2308 open |
 | MF-1487-1499 | In progress | #1487 closed, #1499 closed, #2306 open |
 | MF-1935 | In progress | #1935 closed, #2299 open |
-| MF-421-SEC-2 | In progress | #421 open draft |
-| MF-440 | In progress | #440 closed, #2307 open |
-| MF-664-HELD | In progress |  |
+| MF-421-SEC-2 | In progress | #421 open (ready) |
+| MF-440 | In progress | #440 closed, #2307 closed; carried by #2100 (open, mig 4383) |
+| MF-664-HELD | In progress | #664 open (ready) |
 | MF-665 | In progress | #665 closed, #1684 open, #1840 open, #2311 open |
-| MF-854-S-1 | In progress | #854 closed, #2305 open, #2363 closed |
-| MF-854-S-1-2FA-HELD | In progress |  |
-| MF-944 | In progress | #944 closed, #2304 open, #2346 open |
+| MF-854-S-1 | In progress | #854 closed, #2305 closed, #2363 closed; carried by #2369 (open, MFA), #2306 and #1707 (open, contacts) |
+| MF-854-S-1-2FA-HELD | In progress | #2369 open (ready) |
+| MF-944 | In progress | #944 (unresolved), #2304 closed, #2346 closed; carried by #1822 (open) |
 | MF-958 | In progress | #958 closed, #2160 open, #2303 open |
 | MF-FR2-CHANGELOG-AR | In progress | #1767 open |
 | MF-GRANT-OUTBOUND-CHANNELS | In progress | #1459 closed, #1483 closed, #1491 closed, #2372 open |
 | MF-REPORTCENTER-I18N | In progress | #650 closed, #655 closed, #1684 open |
 | MF-UNLOCKNOTE-I18N | In progress | #1507 closed, #1509 closed, #1510 closed, #1825 open, #1831 open |
-| MIG-COLLISIONS | In progress | none |
-| MIG-LEFT-1931 | In progress | #1931 open |
+| MIG-37-COLLISIONS | In progress | #3321 open |
+| MIG-COLLISIONS | In progress | #3310 |
 | MIG-LEFT-2225 | In progress | #2225 open |
-| MIG-LEFT-791 | In progress | #791 open |
-| MO-1 | In progress | #901 open |
+| ML-01 | In progress | #2997 open |
+| ML-02 | In progress | #2996 open |
+| ML-03 | In progress | #2977 open |
+| ML-04 | In progress | #3005 open |
+| ML-05 | In progress | #3002 open |
+| ML-06 | In progress | #2994 |
+| ML-07 | In progress | #2988 open |
+| ML-08 | In progress | #2999 |
+| MO-1 | In progress | #901 open (ready) |
 | MO-2 | In progress | #1006 open |
 | MO-3 | In progress | #1079 open, #1021 open, #1740 open |
 | MO-4 | In progress | #859 merged, #1017 open, #1022 open, #1713 open |
@@ -528,159 +676,136 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | MO-6 | In progress | #901 open, #929 open, #1878 open |
 | MOBILE-CARDS | In progress | #2397 open, #2398 open |
 | MOBILE-NONSETTINGS | In progress | #2397 open, #2398 open |
-| MSG-1 | In progress | #1913 #1915 #1916 #1917 #1918 #1919 #1920 #1989 #1990 #1991 #2003 #2005 #2006 #2007 #2008 #2009 #2010 #2011 #2014 open |
-| MSG-1-GAP1 | In progress | #2003 open |
+| MSG-1 | In progress | #1916 open (ready) |
+| MSG-1-GAP1 | In progress | #1916 open (ready), #2003 open |
 | MSG-1-GAP2 | In progress | #2011 open |
 | MSG-1-GAP3 | In progress | #2014 open |
 | MSG-1-GAP4 | In progress | #2009 open |
 | MSG-1-GAP5 | In progress | #2010 open |
-| MSG-1-GAP6 | In progress | #2005 open, #2006 open, #2007 open |
+| MSG-1-GAP6 | In progress | #1916 open (ready), #2005 open, #2006 open, #2007 open |
 | MSG-1-GAP7 | In progress | #2008 open |
-| MSG-1-GAP8 | In progress | #1913 open |
-| N-002 | In progress | #691 open |
-| N-003 | In progress | #707 open |
+| MSG-1-GAP8 | In progress | #1913 open (ready) |
+| N-003 | In progress | #707 open (ready) |
 | N-006 | In progress | #808 open |
 | N-007 | In progress | #787 open |
 | N-012 | In progress | #806 open |
 | N-013 | In progress | #749 open |
-| N-014 | In progress | #750 open |
-| N-015 | In progress | #751 open |
-| N-016 | In progress | #723 open |
-| N-019 | In progress | #619 open, #701 open, #811 open, #2340 open |
+| N-015 | In progress | #751 open, #3209 |
+| N-016 | In progress | #723 open, #3205 |
+| N-019 | In progress | #619 open, #701 open, #811 open, #2340 open, #3203 |
 | N-020 | In progress | #529 closed, #794 open, #1999 open |
 | N-021 | In progress | #788 open |
-| N-022 | In progress | #701 open |
-| N-024 | In progress | #691 open |
+| N-022 | In progress | #701 open, #3203 |
 | N-025 | In progress | #813 open |
 | N-028 | In progress | #788 open |
-| N-045 | In progress |  |
-| N-045G | In progress |  |
-| N-045G-CARRIER | In progress | #2179 merged |
 | N-052 | In progress | #759 open |
 | N-053 | In progress | #788 open |
 | N-054 | In progress | #798 merged, #1013 open, #1774 open |
 | N-055 | In progress | #813 open |
-| N-056 | In progress | #796 open, #1541 open |
+| N-056 | In progress | #796 open (CONTAINED), #1541 merged, #3227 open (carrier) |
 | N-057 | In progress | #725 open, #1974 open |
 | N-057-SITE-STAGE-LINKS-HELD | In progress | #1974 open |
-| N-059 | In progress | #784 open |
 | N-060 | In progress | #806 open |
 | N-061 | In progress | #790 merged, #1680 open |
 | N-062 | In progress | #1182 open |
 | N-063 | In progress | #739 merged, #1454 merged, #1459 closed, #1483 closed, #1491 closed, #1512 open |
-| N-063-CHANNELS-REBUILD | In progress | #2819 open draft |
+| N-063-CHANNELS-REBUILD | In progress | #2189 open (ready), #2819 open (ready) |
 | N-064 | In progress | #838 open |
 | N-065 | In progress | #853 open |
 | N-066 | In progress | #577 merged, #613 open, #696 merged |
 | N-072 | In progress | #777 open |
 | N-073 | In progress | #808 open |
 | N-075 | In progress | #599 closed, #803 closed, #1577 open |
-| N-078 | In progress | #761 open |
 | N-079 | In progress | #805 open |
 | N-084 | In progress | #1066 open |
 | N-085 | In progress | #807 open |
 | N-086 | In progress | #588 merged, #590 merged, #725 open |
 | N-087 | In progress | #738 open, #1664 open |
-| N-090 | In progress | #704 merged, #819 open |
-| N-091 | In progress |  |
+| N-091 | In progress | #766 open |
 | N-092 | In progress | #831 merged, #850 open |
-| N-094 | In progress | #791 open |
 | N-094-SMS-CAL | In progress | #2817 open (draft) |
 | N-096 | In progress | #708 merged, #714 open, #728 merged, #795 open, #801 open, #802 open |
-| N-097 | In progress | #753 open |
+| N-097 | In progress | #753 open, #3211 |
 | N-098 | In progress | #735 open |
 | N-100 | In progress | #740 merged, #781 closed, #1264 open, #1998 open |
 | N-102 | In progress | #752 merged, #779 open |
 | N-103 | In progress | #606 merged, #840 open |
-| N-108 | In progress | #822 open, #846 open |
+| N-108 | In progress | #822 open, #846 open, #3199 |
 | N-114 | In progress | #1675 open |
-| N-118 | In progress | #774 open |
 | N-120 | In progress | #770 open |
 | N-124 | In progress | #1912 open |
 | N-125 | In progress | #1946 open |
 | N-126 | In progress | #1921 open |
 | N-127 | In progress | #1923 open |
-| N-128 | In progress |  |
+| N-128 | In progress | #1020 open (ready) |
 | N-129 | In progress | #1972 open |
 | N-130 | In progress | #1926 open |
 | N-131 | In progress | #1930 open |
 | N-132 | In progress | #1936 open |
-| N-133 | In progress | #1938 open, #1944 open, #1945 open |
 | N-134 | In progress | #1933 open |
 | N-135 | In progress | #1937 open |
 | N-136 | In progress | #1931 open |
 | N-137 | In progress | #1929 open |
 | N-138 | In progress | #1992 open |
-| N-139 | In progress | none |
-| N-140 | In progress | #1949 open draft (A), #1981 open draft (B), #1986 open draft (C) |
-| NOTE-GH-TOKEN | In progress |  |
-| OV-10 | In progress | #2878 open (draft) |
-| OVR-1 | In progress | #1729 carrier; #1776 open pending containment |
-| OVR-2 | In progress | #1985 carrier; #1846 open pending containment |
-| P-01 | In progress | #821 open |
-| P-02 | In progress | #823 merged |
-| P-04 | In progress | #825 open |
-| P-05 | In progress | #826 open |
-| P-06 | In progress | #827 open |
-| P-08 | In progress | #821 open, #874 open, #876 open, #920 open, #1684 open, #1706 open, #1767 open |
-| P-09 | In progress | #833 open |
-| P-10 | In progress | #874 open |
-| P-1000 | In progress |  |
+| N-140 | In progress | #1949 open (ready), #1981 open (ready) (B), #1986 open (ready) (C) |
+| OV-10 | In progress | #2878 open (ready) |
+| OVR-1 | In progress | #1729 open (ready) |
+| OVR-2 | In progress | #1846 open (ready) |
+| P-1000 | In progress | #1000 open (ready) |
 | P-1001 | In progress | #1001 open |
 | P-1002 | In progress | #1002 open |
 | P-1003 | In progress | #1003 open |
-| P-1004 | In progress |  |
-| P-1005 | In progress |  |
-| P-1006 | In progress |  |
-| P-1008 | In progress |  |
+| P-1004 | In progress | #1004 open (ready) |
+| P-1005 | In progress | #967 open (ready) |
+| P-1006 | In progress | #1006 open (ready) |
+| P-1008 | In progress | #1008 open (ready) |
 | P-1009 | In progress | #1009 open |
-| P-1010 | In progress |  |
+| P-1010 | In progress | #1010 open (ready) |
 | P-1012 | In progress | #1012 open |
-| P-1013 | In progress |  |
+| P-1013 | In progress | #1013 open (ready) |
 | P-1014 | In progress | #1014 open |
 | P-1015 | In progress | #1015 open |
-| P-1016 | In progress |  |
-| P-1017 | In progress |  |
-| P-1018 | In progress |  |
+| P-1016 | In progress | #1016 open (ready) |
+| P-1017 | In progress | #1017 open (ready) |
+| P-1018 | In progress | #1018 open (ready) |
 | P-1019 | In progress | #1019 open |
-| P-1020 | In progress |  |
-| P-1021 | In progress |  |
-| P-1022 | In progress |  |
-| P-1023 | In progress |  |
-| P-1024 | In progress |  |
-| P-1025 | In progress |  |
-| P-1027 | In progress |  |
+| P-1020 | In progress | #1020 open (ready) |
+| P-1021 | In progress | #1021 open (ready) |
+| P-1023 | In progress | #1023 open (ready) |
+| P-1024 | In progress | #1024 open (ready) |
+| P-1025 | In progress | #1025 open (ready) |
+| P-1027 | In progress | #1027 open (ready) |
 | P-1029 | In progress | #1029 open |
-| P-1030 | In progress |  |
-| P-1031 | In progress |  |
+| P-1030 | In progress | #1030 open (ready) |
+| P-1031 | In progress | #1031 open (ready) |
 | P-1033 | In progress | #1033 open |
 | P-1034 | In progress | #1034 open |
-| P-1035 | In progress |  |
+| P-1035 | In progress | #1035 open (ready) |
 | P-1036 | In progress | #1036 open |
 | P-1037 | In progress | #1000 open, #1037 open |
-| P-1038 | In progress |  |
-| P-1039 | In progress |  |
+| P-1038 | In progress | #1038 open (ready) |
+| P-1039 | In progress | #1039 open (ready) |
 | P-1040 | In progress | #1040 open |
 | P-1041 | In progress | #1000 open, #1041 open |
-| P-1042 | In progress | #1042 open draft |
+| P-1042 | In progress | #1042 open (ready) |
 | P-1043 | In progress | #1043 open |
-| P-1044 | In progress |  |
-| P-1045 | In progress |  |
-| P-1046 | In progress |  |
+| P-1044 | In progress | #1044 open (ready) |
+| P-1045 | In progress | #1045 open (ready) |
+| P-1046 | In progress | #1046 open |
 | P-1047 | In progress | #1047 open |
 | P-1048 | In progress | #1048 open |
 | P-1049 | In progress | #1049 open |
 | P-1050 | In progress | #1050 open |
 | P-1052 | In progress | #1052 open |
-| P-1057 | In progress |  |
-| P-1058 | In progress |  |
+| P-1057 | In progress | #1057 open (ready) |
+| P-1058 | In progress | #1058 open (ready) |
 | P-1059 | In progress | #1059 open |
 | P-1060 | In progress | #1060 open |
-| P-1061 | In progress |  |
+| P-1061 | In progress | #1061 open (ready) |
 | P-1062 | In progress | #1062 open |
 | P-1063 | In progress | #1063 open |
 | P-1065 | In progress | #1065 open |
-| P-1066 | In progress |  |
+| P-1066 | In progress | #1066 open (ready) |
 | P-1067 | In progress | #1067 open |
 | P-1068 | In progress | #1068 open |
 | P-1069 | In progress | #1069 open |
@@ -692,17 +817,16 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | P-1076 | In progress | #1076 open |
 | P-1078 | In progress | #1078 open |
 | P-1079 | In progress | #1079 open |
-| P-1080 | In progress | #1080 open |
 | P-1081 | In progress | #1081 open |
 | P-1082 | In progress | #1082 open |
-| P-1083 | In progress |  |
+| P-1083 | In progress | #1083 open (ready) |
 | P-1084 | In progress | #1084 open |
 | P-1085 | In progress | #1085 open |
 | P-1086 | In progress | #1086 open |
 | P-1087 | In progress | #1087 open |
 | P-1088 | In progress | #1088 open |
 | P-1089 | In progress | #1089 open |
-| P-1090 | In progress |  |
+| P-1090 | In progress | #1090 open (ready) |
 | P-1091 | In progress | #1091 open |
 | P-1092 | In progress | #1092 open |
 | P-1093 | In progress | #1093 open |
@@ -712,156 +836,153 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | P-1097 | In progress | #1097 open |
 | P-1098 | In progress | #1098 open |
 | P-1099 | In progress | #1099 open |
-| P-11 | In progress | #1418 open |
 | P-1100 | In progress | #1100 open |
 | P-1101 | In progress | #1101 open |
 | P-1102 | In progress | #1102 open |
-| P-1103 | In progress |  |
+| P-1103 | In progress | #1103 open (ready) |
 | P-1105 | In progress | #1105 open |
 | P-1106 | In progress | #1106 open |
-| P-1108 | In progress |  |
+| P-1108 | In progress | #1108 open (ready) |
 | P-1109 | In progress | #1109 open |
 | P-1110 | In progress | #1110 open |
-| P-1111 | In progress |  |
-| P-1112 | In progress |  |
+| P-1111 | In progress | #1066 open (ready) |
+| P-1112 | In progress | #1100 open (ready) |
 | P-1113 | In progress | #1113 open |
 | P-1115 | In progress | #1115 open |
-| P-1116 | In progress |  |
-| P-1118 | In progress | #1118 open (draft) |
+| P-1116 | In progress | #1007 open (ready) |
+| P-1118 | In progress | #1118 open (ready) |
 | P-1119 | In progress | #1119 open |
-| P-1120 | In progress | #1120 closed |
-| P-1121 | In progress | #1121 open (draft) |
+| P-1120 | In progress | #1100 open (ready), #1120 closed |
+| P-1121 | In progress | #1121 open (ready) |
 | P-1122 | In progress | #1122 open |
-| P-1124 | In progress |  |
-| P-1125 | In progress |  |
-| P-1126 | In progress |  |
-| P-1127 | In progress |  |
-| P-1128 | In progress |  |
-| P-1129 | In progress |  |
+| P-1124 | In progress | #1124 open |
+| P-1125 | In progress | #1125 open (ready) |
+| P-1126 | In progress | #1126 open (ready) |
+| P-1127 | In progress | #1127 open (ready) |
+| P-1128 | In progress | #1128 open (ready) |
+| P-1129 | In progress | #1129 open (ready) |
 | P-1130 | In progress | #1130 open |
 | P-1131 | In progress | #1131 open |
 | P-1132 | In progress | #1132 open |
 | P-1133 | In progress | #1133 open |
-| P-1135 | In progress |  |
+| P-1135 | In progress | #1100 open (ready) |
 | P-1137 | In progress | #1137 open |
 | P-1138 | In progress | #1138 open |
-| P-1139 | In progress |  |
-| P-1140 | In progress |  |
-| P-1141 | In progress |  |
+| P-1139 | In progress | #1139 open (ready) |
+| P-1140 | In progress | #1100 open (ready) |
+| P-1141 | In progress | #1100 open (ready) |
 | P-1142 | In progress | #1142 open |
-| P-1143 | In progress |  |
+| P-1143 | In progress | #1100 open (ready) |
 | P-1144 | In progress | #1100 open, #1144 open |
-| P-1145 | In progress |  |
-| P-1146 | In progress |  |
+| P-1145 | In progress | #1100 open (ready) |
+| P-1146 | In progress | #1146 open (ready) |
 | P-1147 | In progress | #1147 open |
-| P-1148 | In progress |  |
+| P-1148 | In progress | #1148 open (ready) |
 | P-1149 | In progress | #1149 open |
-| P-1150 | In progress | #1150 open draft |
+| P-1150 | In progress | #1150 open (ready) |
 | P-1152 | In progress | #1152 open |
 | P-1154 | In progress | #1154 open |
-| P-1155 | In progress |  |
-| P-1156 | In progress |  |
+| P-1155 | In progress | #1155 open (ready) |
+| P-1156 | In progress | #1156 open (ready) |
 | P-1157 | In progress | #1157 open |
 | P-1158 | In progress | #1158 open |
-| P-1159 | In progress |  |
-| P-1160 | In progress |  |
+| P-1159 | In progress | #1159 open (ready) |
+| P-1160 | In progress | #1160 open (ready) |
 | P-1161 | In progress | #1161 open |
-| P-1162 | In progress |  |
-| P-1163 | In progress |  |
-| P-1165 | In progress |  |
+| P-1162 | In progress | #1162 open (ready) |
+| P-1163 | In progress | #909 open (ready) |
+| P-1165 | In progress | #1165 open (ready) |
 | P-1166 | In progress | #1166 open |
-| P-1168 | In progress |  |
-| P-1169 | In progress |  |
+| P-1168 | In progress | #1100 open (ready) |
+| P-1169 | In progress | #1152 open (ready) |
 | P-1170 | In progress | #1170 open |
 | P-1172 | In progress | #1172 open |
 | P-1173 | In progress | #1173 open |
-| P-1174 | In progress | #1174 open draft |
-| P-1175 | In progress | #1175 open draft |
+| P-1174 | In progress | #1174 open (ready) |
+| P-1175 | In progress | #1175 open (ready) |
 | P-1176 | In progress | #1176 open |
 | P-1177 | In progress | #999 open, #1100 open, #1143 open, #1177 open, #1267 open |
 | P-1178 | In progress | #1178 open |
 | P-1179 | In progress | #1179 open |
 | P-1180 | In progress | #1180 open |
-| P-1182 | In progress |  |
+| P-1182 | In progress | #1182 open (ready) |
 | P-1183 | In progress | #1183 open |
-| P-1184 | In progress |  |
-| P-1185 | In progress |  |
-| P-1186 | In progress |  |
-| P-1187 | In progress |  |
-| P-1188 | In progress | #498 open, #817 open, #912 open, #1015 open, #1100 open, #1188 open, #1455 open |
-| P-1189 | In progress | #1189 open |
-| P-1190 | In progress |  |
+| P-1184 | In progress | #1184 open (ready) |
+| P-1186 | In progress | #1186 open (ready) |
+| P-1187 | In progress | #1187 open (ready) |
+| P-1188 | In progress | #498 open, #817 open, #912 open, #1015 open, #1100 open, #1188 open, #1455 open, #3215 |
+| P-1189 | In progress | #1189 open (ready) |
+| P-1190 | In progress | #1190 open (ready) |
 | P-1191 | In progress | #1191 open |
 | P-1197 | In progress | #1197 open |
 | P-1198 | In progress | #1198 open |
-| P-1199 | In progress |  |
+| P-1199 | In progress | #1199 open (ready) |
 | P-12 | In progress | #872 open |
 | P-1201 | In progress | #1201 open |
-| P-1202 | In progress |  |
+| P-1202 | In progress | #1202 open (ready) |
 | P-1203 | In progress | #1203 open |
-| P-1204 | In progress |  |
-| P-1205 | In progress |  |
+| P-1204 | In progress | #1204 open (ready) |
+| P-1205 | In progress | #1205 open (ready) |
 | P-1206 | In progress | #1206 open |
-| P-1209 | In progress | #1209 |
 | P-1210 | In progress | #1210 open |
-| P-1212 | In progress |  |
-| P-1213 | In progress |  |
-| P-1214 | In progress |  |
-| P-1215 | In progress | #1215 open (draft) |
-| P-1216 | In progress |  |
-| P-1219 | In progress |  |
-| P-1221 | In progress |  |
-| P-1222 | In progress |  |
-| P-1223 | In progress |  |
+| P-1212 | In progress | #1212 open (ready) |
+| P-1213 | In progress | #1213 open (ready) |
+| P-1214 | In progress | #1214 open |
+| P-1215 | In progress | #1215 open (ready) |
+| P-1216 | In progress | #1216 open (ready) |
+| P-1219 | In progress | #1219 open (ready) |
+| P-1221 | In progress | #1221 open (ready) |
+| P-1222 | In progress | #1222 open (ready) |
+| P-1223 | In progress | #1223 open (ready) |
 | P-1224 | In progress | #1224 open |
 | P-1227 | In progress | #1227 open |
-| P-1228 | In progress |  |
+| P-1228 | In progress | #1228 open (ready) |
 | P-1229 | In progress | #1168 open, #1229 open, #1242 open, #1261 open |
 | P-1237 | In progress | #1237 open |
-| P-1238 | In progress |  |
-| P-1242 | In progress |  |
-| P-1243 | In progress |  |
-| P-1246 | In progress |  |
+| P-1238 | In progress | #1238 open (ready) |
+| P-1242 | In progress | #1229 open (ready) |
+| P-1243 | In progress | #1204 open (ready) |
+| P-1246 | In progress | #1246 open (ready) |
 | P-1247 | In progress | #1247 open |
-| P-1249 | In progress |  |
-| P-1250 | In progress |  |
-| P-1253 | In progress |  |
-| P-1256 | In progress |  |
-| P-1257 | In progress |  |
+| P-1249 | In progress | #1249 open (ready) |
+| P-1250 | In progress | #1250 open (ready) |
+| P-1253 | In progress | #1253 open (ready) |
+| P-1256 | In progress | #1256 open (ready) |
+| P-1257 | In progress | #1257 open (ready) |
 | P-1261 | In progress | #1261 open |
-| P-1263 | In progress |  |
-| P-1264 | In progress |  |
-| P-1265 | In progress |  |
+| P-1263 | In progress | #3108 (carrier), #1263 closed (draft) |
+| P-1264 | In progress | #1264 open (ready) |
+| P-1265 | In progress | #1265 open (ready) |
 | P-1267 | In progress | #1267 open |
-| P-1269 | In progress |  |
+| P-1269 | In progress | #1253 open (ready) |
 | P-1271 | In progress | #1271 open |
-| P-1272 | In progress |  |
-| P-1273 | In progress |  |
-| P-1274 | In progress |  |
+| P-1272 | In progress | #1272 open (ready) |
+| P-1273 | In progress | #1273 open (ready) |
+| P-1274 | In progress | #1273 open (ready) |
 | P-1275 | In progress | #1275 open |
-| P-1276 | In progress |  |
+| P-1276 | In progress | #1273 open (ready) |
 | P-1277 | In progress | #1277 open |
-| P-1278 | In progress |  |
+| P-1278 | In progress | #1273 open (ready) |
 | P-1279 | In progress | #1279 open |
 | P-1280 | In progress | #1280 open |
-| P-1281 | In progress |  |
+| P-1281 | In progress | #1273 open (ready) |
 | P-1282 | In progress | #1282 open |
 | P-1283 | In progress | #1283 open |
-| P-1284 | In progress |  |
-| P-1285 | In progress |  |
+| P-1284 | In progress | #1284 open (ready) |
+| P-1285 | In progress | #1285 open (ready) |
 | P-1286 | In progress | #1286 open |
 | P-1287 | In progress | #1287 open |
-| P-1288 | In progress |  |
+| P-1288 | In progress | #1288 open (ready) |
 | P-1289 | In progress | #1289 open |
-| P-1290 | In progress |  |
-| P-1291 | In progress |  |
-| P-1292 | In progress |  |
-| P-1293 | In progress |  |
-| P-1294 | In progress |  |
-| P-1295 | In progress |  |
+| P-1290 | In progress | #1290 open (ready) |
+| P-1291 | In progress | #1291 open (ready) |
+| P-1292 | In progress | #1292 open (ready) |
+| P-1293 | In progress | #1293 open (ready) |
+| P-1294 | In progress | #1294 open (ready) |
+| P-1295 | In progress | #1295 open (ready) |
 | P-1296 | In progress | #1296 open |
 | P-1297 | In progress | #1297 open |
-| P-1298 | In progress |  |
+| P-1298 | In progress | #1298 open (ready) |
 | P-1299 | In progress | #1299 open |
 | P-1300 | In progress | #1300 open |
 | P-1301 | In progress | #1301 open |
@@ -880,308 +1001,296 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | P-1314 | In progress | #1314 open |
 | P-1315 | In progress | #1315 open |
 | P-1316 | In progress | #1316 open |
-| P-1317 | In progress |  |
-| P-1318 | In progress |  |
-| P-1319 | In progress |  |
-| P-1320 | In progress |  |
-| P-1321 | In progress |  |
+| P-1317 | In progress | #1300 open (ready) |
+| P-1318 | In progress | #1300 open (ready) |
+| P-1319 | In progress | #1300 open (ready) |
+| P-1320 | In progress | #1300 open (ready) |
+| P-1321 | In progress | #1300 open (ready) |
 | P-1322 | In progress | #1322 open |
 | P-1323 | In progress | #1323 open |
 | P-1324 | In progress | #1324 open |
-| P-1325 | In progress |  |
-| P-1326 | In progress |  |
-| P-1327 | In progress |  |
-| P-1328 | In progress |  |
-| P-1329 | In progress |  |
-| P-1330 | In progress |  |
-| P-1331 | In progress |  |
+| P-1325 | In progress | #1325 open (ready) |
+| P-1327 | In progress | #1327 open (ready) |
+| P-1328 | In progress | #1328 open (ready) |
+| P-1329 | In progress | #1329 open (ready) |
+| P-1330 | In progress | #1330 open (ready) |
+| P-1331 | In progress | #1331 open (ready) |
 | P-1332 | In progress | #1332 open |
 | P-1333 | In progress | #1333 open |
 | P-1334 | In progress | #1334 open |
 | P-1335 | In progress | #1335 open |
-| P-1336 | In progress |  |
+| P-1336 | In progress | #1336 open (ready) |
 | P-1337 | In progress | #1337 open |
 | P-1338 | In progress | #1338 open |
-| P-1339 | In progress |  |
+| P-1339 | In progress | #1339 open (ready) |
 | P-1340 | In progress | #1340 open |
-| P-1341 | In progress |  |
-| P-1342 | In progress |  |
+| P-1341 | In progress | #1341 open (ready) |
+| P-1342 | In progress | #1342 open (ready) |
 | P-1343 | In progress | #1343 open |
-| P-1344 | In progress |  |
 | P-1345 | In progress | #1345 open |
-| P-1346 | In progress |  |
+| P-1346 | In progress | #1399 open (ready) |
 | P-1348 | In progress | #1311 open, #1348 open, #1355 open |
 | P-1352 | In progress | #1352 open |
-| P-1355 | In progress |  |
-| P-1356 | In progress |  |
-| P-1357 | In progress | #1357 open |
-| P-1363 | In progress |  |
-| P-1364 | In progress |  |
+| P-1355 | In progress | #1348 open (ready) |
+| P-1356 | In progress | #1356 open (ready) |
+| P-1363 | In progress | #1363 open |
+| P-1364 | In progress | #1364 open |
 | P-1365 | In progress | #1365 open |
-| P-1366 | In progress |  |
-| P-1367 | In progress |  |
-| P-1369 | In progress |  |
-| P-1370 | In progress |  |
-| P-1371 | In progress |  |
-| P-1372 | In progress |  |
-| P-1373 | In progress |  |
-| P-1374 | In progress |  |
-| P-1375 | In progress |  |
-| P-1377 | In progress |  |
-| P-1378 | In progress |  |
-| P-1379 | In progress |  |
+| P-1366 | In progress | #1366 open |
+| P-1367 | In progress | #1399 open (ready) |
+| P-1369 | In progress | #1369 open (ready) |
+| P-1370 | In progress | #1370 open |
+| P-1371 | In progress | #1300 open (ready) |
+| P-1372 | In progress | #1372 open |
+| P-1373 | In progress | #1373 open |
+| P-1374 | In progress | #1374 open |
+| P-1375 | In progress | #1375 open |
+| P-1377 | In progress | #1377 open |
+| P-1378 | In progress | #1378 open |
+| P-1379 | In progress | #1379 open |
 | P-1380 | In progress | #1380 open |
-| P-1381 | In progress |  |
-| P-1382 | In progress |  |
-| P-1383 | In progress |  |
-| P-1384 | In progress |  |
-| P-1385 | In progress |  |
-| P-1386 | In progress |  |
-| P-1387 | In progress |  |
-| P-1388 | In progress |  |
-| P-1389 | In progress |  |
-| P-1395 | In progress |  |
+| P-1381 | In progress | #1381 open |
+| P-1382 | In progress | #1382 open |
+| P-1383 | In progress | #1383 open |
+| P-1384 | In progress | #1006 open (ready) |
+| P-1385 | In progress | #1999 open (ready) |
+| P-1386 | In progress | #1386 open |
+| P-1387 | In progress | #1387 |
+| P-1388 | In progress | #1006 open (ready) |
+| P-1389 | In progress | #1300 open (ready) |
+| P-1395 | In progress | #1395 open |
 | P-1399 | In progress | #1399 open |
-| P-1401 | In progress |  |
-| P-1405 | In progress |  |
-| P-1406 | In progress |  |
-| P-1408 | In progress |  |
-| P-1409 | In progress |  |
-| P-1410 | In progress |  |
-| P-1418 | In progress |  |
+| P-1405 | In progress | #1405 open (ready) |
+| P-1406 | In progress | #1406 open (ready) |
+| P-1408 | In progress | #1408 open (ready) |
+| P-1409 | In progress | #1188 open (ready) |
+| P-1410 | In progress | #1410 open |
+| P-1418 | In progress | #1418 open (ready) |
 | P-1419 | In progress | #1419 open |
 | P-1421 | In progress | #1421 open |
-| P-1423 | In progress |  |
-| P-1424 | In progress | #1424 open |
-| P-1426 | In progress |  |
-| P-1427 | In progress |  |
-| P-1428 | In progress |  |
-| P-1431 | In progress | #1431 open |
+| P-1423 | In progress | #1423 open (ready) |
+| P-1424 | In progress | #1424 open (ready) |
+| P-1426 | In progress | #1423 open (ready) |
+| P-1427 | In progress | #1427 open (ready) |
+| P-1428 | In progress | #1428 open |
+| P-1431 | In progress | #1431 open (ready) |
 | P-1432 | In progress | #1432 open |
 | P-1437 | In progress | #1437 open |
 | P-1438 | In progress | #1438 open |
-| P-1443 | In progress |  |
-| P-1447 | In progress |  |
-| P-1452 | In progress |  |
+| P-1443 | In progress | #1443 open (ready) |
+| P-1447 | In progress | #1447 open (ready) |
+| P-1452 | In progress | #1452 open (ready) |
 | P-1455 | In progress | #1455 open |
 | P-1458 | In progress | #1458 open |
-| P-1461 | In progress |  |
-| P-1465 | In progress |  |
-| P-1468 | In progress |  |
-| P-1469 | In progress |  |
-| P-1470 | In progress |  |
-| P-1475 | In progress |  |
-| P-1478 | In progress |  |
-| P-1480 | In progress |  |
-| P-1481 | In progress |  |
-| P-1482 | In progress |  |
-| P-1484 | In progress |  |
-| P-1485 | In progress |  |
-| P-1486 | In progress |  |
-| P-1488 | In progress |  |
-| P-1489 | In progress |  |
-| P-1490 | In progress |  |
-| P-1494 | In progress |  |
-| P-1495 | In progress |  |
-| P-1496 | In progress |  |
-| P-1500 | In progress |  |
-| P-1501 | In progress |  |
-| P-1503 | In progress |  |
-| P-1504 | In progress |  |
-| P-1506 | In progress |  |
-| P-1511 | In progress | #2316 (carrier, auditor line proof); re-land base #1825 |
-| P-1512 | In progress |  |
-| P-1514 | In progress |  |
-| P-1516 | In progress |  |
-| P-1517 | In progress |  |
-| P-1518 | In progress |  |
-| P-1519 | In progress |  |
-| P-1520 | In progress |  |
-| P-1521 | In progress |  |
+| P-1461 | In progress | #1461 open (ready) |
+| P-1468 | In progress | #1468 open (ready) |
+| P-1469 | In progress | #1469 open (ready) |
+| P-1470 | In progress | #1470 open (ready) |
+| P-1475 | In progress | #1475 open (ready) |
+| P-1478 | In progress | #1478 open (ready) |
+| P-1480 | In progress | #1480 open (ready) |
+| P-1481 | In progress | #1481 open |
+| P-1482 | In progress | #1482 open |
+| P-1484 | In progress | #1484 open (ready) |
+| P-1485 | In progress | #1485 open (ready) |
+| P-1486 | In progress | #1486 open (ready) |
+| P-1488 | In progress | #1488 open (ready) |
+| P-1489 | In progress | #1489 open |
+| P-1490 | In progress | #1490 open (ready) |
+| P-1494 | In progress | #1494 open (ready) |
+| P-1495 | In progress | #1495 open (ready) |
+| P-1496 | In progress | #1496 open (ready) |
+| P-1500 | In progress | #2799 open (ready) |
+| P-1501 | In progress | #1501 open (ready) |
+| P-1503 | In progress | #1503 open (ready) |
+| P-1504 | In progress | #1504 open |
+| P-1506 | In progress | #1506 open |
+| P-1511 | In progress | #2316 (carrier, #1825 open (ready) |
+| P-1512 | In progress | #1512 open |
+| P-1514 | In progress | #1514 closed |
+| P-1516 | In progress | #1516 open |
+| P-1517 | In progress | #1517 closed |
+| P-1518 | In progress | #1518 open |
+| P-1519 | In progress | #1519 open |
+| P-1520 | In progress | #1520 open |
+| P-1521 | In progress | #1521 (state unchecked) |
 | P-1522 | In progress | #1522 open |
-| P-1523 | In progress |  |
-| P-1525 | In progress |  |
-| P-1527 | In progress |  |
-| P-1529 | In progress |  |
-| P-1530 | In progress |  |
+| P-1523 | In progress | #1523 open |
+| P-1525 | In progress | #1525 open (ready) |
+| P-1527 | In progress | #1527 open (ready) |
+| P-1529 | In progress | #1529 open |
+| P-1530 | In progress | #1530 open |
 | P-1531 | In progress | #1531 open |
-| P-1532 | In progress |  |
-| P-1533 | In progress |  |
-| P-1534 | In progress |  |
-| P-1536 | In progress |  |
-| P-1538 | In progress |  |
-| P-1539 | In progress |  |
-| P-1540 | In progress | #1540 open |
-| P-1541 | In progress |  |
+| P-1532 | In progress | #1532 open (ready) |
+| P-1533 | In progress | #1533 open (ready) |
+| P-1534 | In progress | #1534 open (ready) |
+| P-1536 | In progress | #1536 open (ready) |
+| P-1538 | In progress | #1538 open (ready) |
+| P-1539 | In progress | #1539 open (ready) |
+| P-1540 | In progress | #1540 open (ready) |
 | P-1543 | In progress | #1543 open |
-| P-1545 | In progress |  |
-| P-1546 | In progress |  |
-| P-1547 | In progress |  |
-| P-1549 | In progress |  |
-| P-1550 | In progress |  |
-| P-1551 | In progress |  |
-| P-1553 | In progress |  |
+| P-1545 | In progress | #1545 open (ready) |
+| P-1546 | In progress | #1546 open |
+| P-1547 | In progress | #1547 open |
+| P-1549 | In progress | #1549 open (ready) |
+| P-1550 | In progress | #1550 open (ready) |
+| P-1551 | In progress | #1551 open |
+| P-1553 | In progress | #1553 open (ready) |
 | P-1554 | In progress | #1554 open |
-| P-1555 | In progress |  |
-| P-1556 | In progress |  |
-| P-1557 | In progress |  |
-| P-1558 | In progress |  |
-| P-1559 | In progress |  |
-| P-1560 | In progress |  |
-| P-1562 | In progress |  |
+| P-1555 | In progress | #1555 open (ready) |
+| P-1556 | In progress | #1556 open (ready) |
+| P-1557 | In progress | #1557 open (ready) |
+| P-1558 | In progress | #1558 open (ready) |
+| P-1559 | In progress | #1559 open |
+| P-1560 | In progress | #1560 open (ready) |
+| P-1562 | In progress | #1562 open (ready) |
 | P-1563 | In progress | #1563 open |
-| P-1564 | In progress |  |
-| P-1565 | In progress |  |
-| P-1566 | In progress |  |
-| P-1567 | In progress |  |
-| P-1568 | In progress |  |
+| P-1564 | In progress | #1564 open |
+| P-1565 | In progress | #1565 open (ready) |
+| P-1566 | In progress | #1566 open |
+| P-1567 | In progress | #1567 open |
+| P-1568 | In progress | #1568 open (ready) |
 | P-1569 | In progress | #1569 open |
-| P-1570 | In progress |  |
-| P-1571 | In progress |  |
-| P-1573 | In progress |  |
-| P-1574 | In progress |  |
-| P-1575 | In progress |  |
-| P-1576 | In progress |  |
-| P-1577 | In progress |  |
+| P-1570 | In progress | #1570 open |
+| P-1571 | In progress | #1607 open (ready) |
+| P-1573 | In progress | #1573 open (ready) |
+| P-1574 | In progress | #1574 open |
+| P-1575 | In progress | #1575 open |
+| P-1576 | In progress | #1576 open |
+| P-1577 | In progress | #1577 open (ready) |
 | P-1578 | In progress | #1578 open |
-| P-1579 | In progress |  |
-| P-1580 | In progress |  |
-| P-1581 | In progress |  |
-| P-1582 | In progress |  |
-| P-1585 | In progress | #1500 open, #1585 open |
-| P-1587 | In progress |  |
-| P-1588 | In progress |  |
-| P-1589 | In progress |  |
-| P-1590 | In progress |  |
-| P-1591 | In progress |  |
-| P-1592 | In progress |  |
-| P-1593 | In progress |  |
-| P-1594 | In progress |  |
-| P-1595 | In progress |  |
+| P-1579 | In progress | #1569 open (ready) |
+| P-1580 | In progress | #1580 open (ready) |
+| P-1581 | In progress | #1581 open (ready) |
+| P-1582 | In progress | #1582 open (ready) |
+| P-1585 | In progress | #1500 open, #1585 merged |
+| P-1587 | In progress | #1587 open (ready) |
+| P-1588 | In progress | #1588 open (ready) |
+| P-1589 | In progress | #1589 open (ready) |
+| P-1590 | In progress | #1590 open (ready) |
+| P-1592 | In progress | #1592 open (ready) |
+| P-1593 | In progress | #1593 open (ready) |
+| P-1594 | In progress | #1594 open (ready) |
+| P-1595 | In progress | #1595 open (ready) |
 | P-1596 | In progress | #1596 open |
-| P-1597 | In progress |  |
-| P-1598 | In progress |  |
-| P-1599 | In progress |  |
+| P-1597 | In progress | #1597 open (ready) |
+| P-1598 | In progress | #1598 open (ready) |
+| P-1599 | In progress | #1599 open |
 | P-1600 | In progress | #1591 open, #1600 open |
-| P-1601 | In progress |  |
-| P-1603 | In progress |  |
-| P-1604 | In progress |  |
-| P-1605 | In progress |  |
-| P-1606 | In progress |  |
-| P-1607 | In progress |  |
-| P-1608 | In progress |  |
-| P-1609 | In progress |  |
-| P-1610 | In progress |  |
-| P-1611 | In progress |  |
-| P-1612 | In progress |  |
-| P-1613 | In progress |  |
-| P-1614 | In progress |  |
-| P-1615 | In progress |  |
-| P-1616 | In progress |  |
-| P-1617 | In progress |  |
-| P-1618 | In progress |  |
-| P-1619 | In progress |  |
+| P-1601 | In progress | #1600 open (ready) |
+| P-1603 | In progress | #1600 open (ready) |
+| P-1604 | In progress | #1600 open (ready) |
+| P-1605 | In progress | #1600 open (ready) |
+| P-1606 | In progress | #1600 open (ready) |
+| P-1607 | In progress | #1607 open (ready) |
+| P-1608 | In progress | #1608 open (ready) |
+| P-1609 | In progress | #1600 open (ready) |
+| P-1610 | In progress | #1600 open (ready) |
+| P-1611 | In progress | #1600 open (ready) |
+| P-1613 | In progress | #1600 open (ready) |
+| P-1614 | In progress | #1600 open (ready) |
+| P-1615 | In progress | #1600 open (ready) |
+| P-1616 | In progress | #1600 open (ready) |
+| P-1617 | In progress | #1600 open (ready) |
+| P-1618 | In progress | #1600 open (ready) |
+| P-1619 | In progress | #1600 open (ready) |
 | P-1620 | In progress | #1620 open |
-| P-1621 | In progress |  |
-| P-1622 | In progress |  |
-| P-1623 | In progress |  |
-| P-1624 | In progress |  |
-| P-1625 | In progress |  |
-| P-1626 | In progress |  |
-| P-1627 | In progress |  |
-| P-1628 | In progress |  |
-| P-1629 | In progress |  |
-| P-1630 | In progress |  |
-| P-1631 | In progress |  |
-| P-1632 | In progress |  |
-| P-1633 | In progress |  |
-| P-1634 | In progress |  |
-| P-1635 | In progress |  |
-| P-1636 | In progress |  |
-| P-1637 | In progress |  |
-| P-1638 | In progress |  |
-| P-1639 | In progress |  |
-| P-1640 | In progress |  |
-| P-1641 | In progress |  |
+| P-1621 | In progress | #1600 open (ready) |
+| P-1622 | In progress | #1622 open (ready) |
+| P-1623 | In progress | #1623 open (ready) |
+| P-1624 | In progress | #1600 open (ready) |
+| P-1625 | In progress | #1600 open (ready) |
+| P-1626 | In progress | #1600 open (ready) |
+| P-1627 | In progress | #1600 open (ready) |
+| P-1628 | In progress | #1600 open (ready) |
+| P-1629 | In progress | #1600 open (ready) |
+| P-1630 | In progress | #1600 open (ready) |
+| P-1631 | In progress | #1600 open (ready) |
+| P-1632 | In progress | #1600 open (ready) |
+| P-1633 | In progress | #1600 open (ready) |
+| P-1634 | In progress | #1600 open (ready) |
+| P-1635 | In progress | #1635 open |
+| P-1636 | In progress | #1600 open (ready) |
+| P-1637 | In progress | #1600 open (ready) |
+| P-1638 | In progress | #1600 open (ready) |
+| P-1639 | In progress | #1600 open (ready) |
+| P-1640 | In progress | #1600 open (ready) |
+| P-1641 | In progress | #1600 open (ready) |
 | P-1642 | In progress | #1600 open |
-| P-1643 | In progress |  |
-| P-1644 | In progress |  |
-| P-1645 | In progress |  |
-| P-1646 | In progress |  |
-| P-1647 | In progress |  |
-| P-1648 | In progress |  |
-| P-1649 | In progress |  |
+| P-1643 | In progress | #1600 open (ready) |
+| P-1644 | In progress | #1644 open |
+| P-1645 | In progress | #1600 open (ready) |
+| P-1646 | In progress | #1600 open (ready) |
+| P-1647 | In progress | #1600 open (ready) |
+| P-1648 | In progress | #1600 open (ready) |
+| P-1649 | In progress | #1600 open (ready) |
 | P-1650 | In progress | #1650 open |
-| P-1651 | In progress |  |
-| P-1652 | In progress |  |
-| P-1653 | In progress |  |
-| P-1654 | In progress |  |
-| P-1655 | In progress |  |
-| P-1656 | In progress |  |
-| P-1657 | In progress |  |
-| P-1658 | In progress |  |
+| P-1651 | In progress | #1600 open (ready) |
+| P-1652 | In progress | #1600 open (ready) |
+| P-1653 | In progress | #1600 open (ready) |
+| P-1654 | In progress | #1600 open (ready) |
+| P-1655 | In progress | #1600 open (ready) |
+| P-1656 | In progress | #1600 open (ready) |
+| P-1657 | In progress | #1600 open (ready) |
+| P-1658 | In progress | #1600 open (ready) |
 | P-1659 | In progress | #1600 open |
-| P-1660 | In progress |  |
-| P-1661 | In progress |  |
+| P-1660 | In progress | #1600 open (ready) |
+| P-1661 | In progress | #1600 open (ready) |
 | P-1662 | In progress | #1600 open |
 | P-1663 | In progress | #1600 open |
-| P-1664 | In progress |  |
+| P-1664 | In progress | #1600 open (ready) |
 | P-1665 | In progress | #1600 open, #1665 closed |
-| P-1666 | In progress |  |
+| P-1666 | In progress | #1666 closed (duplicate of #2090) |
 | P-1667 | In progress | #1600 open |
-| P-1668 | In progress |  |
+| P-1668 | In progress | #1600 open (ready) |
 | P-1669 | In progress | #1669 open |
 | P-1670 | In progress | #1670 open |
 | P-1671 | In progress | #1671 open |
 | P-1672 | In progress | #1672 open |
-| P-1673 | In progress |  |
-| P-1674 | In progress |  |
-| P-1675 | In progress |  |
-| P-1676 | In progress |  |
-| P-1678 | In progress |  |
-| P-1680 | In progress |  |
-| P-1681 | In progress |  |
-| P-1682 | In progress |  |
-| P-1683 | In progress |  |
-| P-1684 | In progress |  |
-| P-1685 | In progress |  |
-| P-1686 | In progress |  |
-| P-1687 | In progress |  |
-| P-1688 | In progress |  |
-| P-1689 | In progress |  |
-| P-1690 | In progress |  |
+| P-1673 | In progress | #1600 open (ready) |
+| P-1674 | In progress | #1600 open (ready) |
+| P-1675 | In progress | #1600 open (ready) |
+| P-1676 | In progress | #1600 open (ready) |
+| P-1678 | In progress | #1600 open (ready) |
+| P-1680 | In progress | #1680 open (ready) |
+| P-1682 | In progress | #1600 open (ready) |
+| P-1683 | In progress | #1600 open (ready) |
+| P-1684 | In progress | #1840 open (ready) |
+| P-1686 | In progress | #1600 open (ready) |
+| P-1687 | In progress | #1600 open (ready) |
+| P-1688 | In progress | #1600 open (ready) |
+| P-1689 | In progress | #1600 open (ready) |
+| P-1690 | In progress | #1600 open (ready) |
 | P-1692 | In progress | #1692 open |
-| P-1693 | In progress | #1693 open |
-| P-1694 | In progress |  |
+| P-1693 | In progress | #1693 open (ready) |
+| P-1694 | In progress | #1600 open (ready) |
 | P-1698 | In progress | #1698 open |
-| P-1700 | In progress |  |
-| P-1701 | In progress |  |
-| P-1702 | In progress |  |
-| P-1703 | In progress |  |
-| P-1704 | In progress |  |
-| P-1705 | In progress |  |
+| P-1700 | In progress | #1700 open |
+| P-1701 | In progress | #1701 open (ready) |
+| P-1702 | In progress | #1702 open |
+| P-1703 | In progress | #1703 open (ready) |
+| P-1704 | In progress | #1704 open (ready) |
+| P-1705 | In progress | #1705 open (ready) |
 | P-1706 | In progress | #1706 open |
-| P-1707 | In progress |  |
-| P-1708 | In progress |  |
-| P-1709 | In progress |  |
-| P-1710 | In progress |  |
-| P-1711 | In progress |  |
-| P-1712 | In progress |  |
-| P-1713 | In progress |  |
+| P-1707 | In progress | #1707 open |
+| P-1708 | In progress | #1708 open |
+| P-1709 | In progress | #1703 open (ready) |
+| P-1710 | In progress | #1710 open |
+| P-1713 | In progress | #1300 open (ready) |
 | P-1714 | In progress | #1714 open |
-| P-1715 | In progress |  |
-| P-1716 | In progress |  |
-| P-1717 | In progress |  |
+| P-1715 | In progress | #1715 open |
+| P-1716 | In progress | #1716 open |
+| P-1717 | In progress | #1717 open (ready) |
 | P-1718 | In progress | #1700 open, #1710 open, #1718 closed, #1767 open |
 | P-1719 | In progress | #1719 open |
-| P-1720 | In progress |  |
-| P-1721 | In progress |  |
+| P-1720 | In progress | #1720 open |
+| P-1721 | In progress | #1721 open |
 | P-1722 | In progress | #1722 open |
-| P-1723 | In progress |  |
+| P-1723 | In progress | #1723 open |
 | P-1724 | In progress | #1724 closed |
 | P-1725 | In progress | #1725 closed |
 | P-1726 | In progress | #1726 open |
-| P-1727 | In progress |  |
+| P-1727 | In progress | #1717 open (ready) |
 | P-1728 | In progress | #1728 open |
 | P-1729 | In progress | #1729 open |
 | P-1730 | In progress | #1730 open |
@@ -1191,153 +1300,151 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | P-1734 | In progress | #1734 open |
 | P-1735 | In progress | #1735 open |
 | P-1736 | In progress | #1736 open |
-| P-1737 | In progress |  |
-| P-1738 | In progress |  |
-| P-1739 | In progress |  |
-| P-1740 | In progress |  |
+| P-1737 | In progress | #1737 open |
+| P-1738 | In progress | #1738 open |
+| P-1739 | In progress | #1739 open (ready) |
+| P-1740 | In progress | #1740 open |
 | P-1741 | In progress | #1741 open |
-| P-1742 | In progress |  |
-| P-1743 | In progress |  |
-| P-1744 | In progress |  |
+| P-1742 | In progress | #1742 open |
+| P-1743 | In progress | #1743 open |
+| P-1744 | In progress | #1744 open |
 | P-1745 | In progress | #1745 open |
-| P-1746 | In progress |  |
+| P-1746 | In progress | #1746 open |
 | P-1747 | In progress | #1747 open |
-| P-1748 | In progress |  |
+| P-1748 | In progress | #1739 open (ready) |
 | P-1749 | In progress | #1749 open |
 | P-1750 | In progress | #1750 open |
-| P-1751 | In progress |  |
+| P-1751 | In progress | #1748 open (ready) |
 | P-1752 | In progress | #1752 open |
 | P-1753 | In progress | #1753 open |
 | P-1754 | In progress | #1754 open |
-| P-1755 | In progress |  |
+| P-1755 | In progress | #1755 open (ready) |
 | P-1756 | In progress | #1756 open |
 | P-1757 | In progress | #1757 open |
-| P-1758 | In progress |  |
+| P-1758 | In progress | #1748 open (ready) |
 | P-1759 | In progress | #1759 open |
 | P-1760 | In progress | #1760 open |
-| P-1761 | In progress |  |
+| P-1761 | In progress | #1748 open (ready) |
 | P-1762 | In progress | #1762 open |
 | P-1763 | In progress | #1763 open |
-| P-1764 | In progress |  |
+| P-1764 | In progress | #1764 open (ready) |
 | P-1765 | In progress | #1765 open |
-| P-1766 | In progress |  |
-| P-1767 | In progress |  |
-| P-1768 | In progress |  |
-| P-1769 | In progress |  |
+| P-1766 | In progress | #1766 open |
+| P-1767 | In progress | #1767 open |
+| P-1768 | In progress | #1768 open (ready) |
+| P-1769 | In progress | #1769 open |
 | P-1770 | In progress | #1770 open |
-| P-1771 | In progress |  |
-| P-1772 | In progress | #1772 open draft |
-| P-1773 | In progress |  |
-| P-1774 | In progress |  |
+| P-1771 | In progress | #1770 open (ready) |
+| P-1772 | In progress | #1770 open (ready), #1772 open (ready) |
+| P-1773 | In progress | #1773 open (ready) |
+| P-1774 | In progress | #1770 open (ready) |
 | P-1775 | In progress | #1775 open |
-| P-1776 | In progress |  |
+| P-1776 | In progress | #1776 open (ready) |
 | P-1777 | In progress | #1777 open |
-| P-1778 | In progress |  |
-| P-1779 | In progress |  |
-| P-1780 | In progress |  |
-| P-1781 | In progress |  |
-| P-1789 | In progress |  |
-| P-1790 | In progress | #1790 open (draft) |
-| P-1791 | In progress |  |
-| P-1792 | In progress | #1792 open (draft) |
-| P-1793 | In progress | #1793 open (draft) |
-| P-1794 | In progress |  |
+| P-1778 | In progress | #1770 open (ready) |
+| P-1779 | In progress | #1770 open (ready) |
+| P-1780 | In progress | #1780 open |
+| P-1781 | In progress | #1781 open |
+| P-1789 | In progress | #1789 open (ready) |
+| P-1790 | In progress | #1790 open (ready) |
+| P-1791 | In progress | #1791 open |
+| P-1792 | In progress | #1792 open (ready) |
+| P-1793 | In progress | #1793 open (ready) |
+| P-1794 | In progress | #1794 open |
 | P-1800 | In progress | #1800 open |
-| P-1801 | In progress |  |
-| P-1802 | In progress |  |
+| P-1801 | In progress | #1800 open (ready) |
+| P-1802 | In progress | #1800 open (ready) |
 | P-1803 | In progress | #1803 open |
 | P-1804 | In progress | #1804 open |
-| P-1805 | In progress |  |
 | P-1807 | In progress | #1807 open |
 | P-1808 | In progress | #1808 open |
 | P-1809 | In progress | #1809 open |
-| P-1810 | In progress | #1810 merged into stack base, content on main (evolved) |
+| P-1810 | In progress | #1810 merged (draft) into stack base, content not on main; re-land #3012 open |
 | P-1811 | In progress | #1811 open |
 | P-1812 | In progress | #1812 open |
 | P-1813 | In progress | #1813 open |
 | P-1814 | In progress | #1814 open |
-| P-1815 | In progress |  |
-| P-1816 | In progress |  |
-| P-1817 | In progress |  |
-| P-1818 | In progress |  |
-| P-1819 | In progress |  |
-| P-1820 | In progress |  |
-| P-1821 | In progress |  |
+| P-1815 | In progress | #1800 open (ready) |
+| P-1816 | In progress | #1800 open (ready) |
+| P-1817 | In progress | #1817 open (ready) |
+| P-1818 | In progress | #1800 open (ready) |
+| P-1819 | In progress | #1800 open (ready) |
+| P-1820 | In progress | #1800 open (ready) |
+| P-1821 | In progress | #1800 open (ready) |
 | P-1822 | In progress | #1822 open |
-| P-1823 | In progress |  |
-| P-1824 | In progress |  |
-| P-1825 | In progress |  |
+| P-1823 | In progress | #1800 open (ready) |
+| P-1824 | In progress | #1800 open (ready) |
+| P-1825 | In progress | #1800 open (ready) |
 | P-1826 | In progress | #1826 open |
 | P-1827 | In progress | #1827 open |
-| P-1828 | In progress |  |
-| P-1829 | In progress |  |
+| P-1828 | In progress | #1800 open (ready) |
+| P-1829 | In progress | #1800 open (ready) |
 | P-1830 | In progress | #1830 open |
 | P-1831 | In progress | #1800 open, #1831 open |
 | P-1832 | In progress | #1832 open |
-| P-1833 | In progress |  |
+| P-1833 | In progress | #1800 open (ready) |
 | P-1834 | In progress | #1834 open |
-| P-1835 | In progress |  |
-| P-1836 | In progress |  |
-| P-1837 | In progress |  |
-| P-1838 | In progress |  |
-| P-1839 | In progress |  |
-| P-1840 | In progress |  |
+| P-1835 | In progress | #1835 open (ready) |
+| P-1836 | In progress | #1800 open (ready) |
+| P-1837 | In progress | #1800 open (ready) |
+| P-1838 | In progress | #1800 open (ready) |
+| P-1839 | In progress | #1800 open (ready) |
+| P-1840 | In progress | #1840 open (ready) |
 | P-1841 | In progress | #1841 open |
 | P-1842 | In progress | #1842 open |
 | P-1843 | In progress | #1843 open |
 | P-1844 | In progress | #1844 open |
 | P-1845 | In progress | #1845 open |
 | P-1846 | In progress | #1846 open |
-| P-1847 | In progress |  |
-| P-1848 | In progress |  |
-| P-1849 | In progress | #1849 open |
-| P-1850 | In progress |  |
+| P-1847 | In progress | #1800 open (ready) |
+| P-1848 | In progress | #1800 open (ready) |
+| P-1849 | In progress | #1849 closed (duplicate of #2100) |
+| P-1850 | In progress | #1800 open (ready) |
 | P-1851 | In progress | #1851 open |
-| P-1852 | In progress |  |
-| P-1853 | In progress |  |
+| P-1852 | In progress | #1800 open (ready) |
+| P-1853 | In progress | #1800 open (ready) |
 | P-1855 | In progress | #1855 open |
-| P-1857 | In progress |  |
-| P-1860 | In progress | #1860 open |
+| P-1857 | In progress | #1857 open (ready) |
 | P-1861 | In progress | #1861 open |
 | P-1862 | In progress | #1862 open |
 | P-1863 | In progress | #1863 closed |
-| P-1864 | In progress |  |
+| P-1864 | In progress | #1800 open (ready) |
 | P-1865 | In progress | #1865 closed |
 | P-1866 | In progress | #1866 closed |
 | P-1868 | In progress | #1868 open |
-| P-1869 | In progress |  |
-| P-1870 | In progress |  |
-| P-1871 | In progress |  |
-| P-1872 | In progress |  |
-| P-1873 | In progress |  |
+| P-1869 | In progress | #1869 open (ready) |
+| P-1870 | In progress | #1870 open (ready) |
+| P-1871 | In progress | #1800 open (ready) |
+| P-1872 | In progress | #1800 open (ready) |
+| P-1873 | In progress | #1873 open (ready) |
 | P-1874 | In progress | #1874 open |
-| P-1875 | In progress |  |
-| P-1876 | In progress |  |
-| P-1877 | In progress |  |
-| P-1878 | In progress |  |
-| P-1879 | In progress |  |
+| P-1875 | In progress | #1875 open (ready) |
+| P-1876 | In progress | #1800 open (ready) |
+| P-1877 | In progress | #1877 open (ready) |
+| P-1878 | In progress | #1800 open (ready) |
+| P-1879 | In progress | #1879 open (ready) |
 | P-1880 | In progress | #907 open, #1800 open, #1880 open |
 | P-1882 | In progress | #1882 open |
 | P-1884 | In progress | #1884 open |
 | P-1885 | In progress | #1885 open |
-| P-1886 | In progress |  |
-| P-1887 | In progress |  |
-| P-1888 | In progress |  |
+| P-1886 | In progress | #1800 open (ready) |
+| P-1887 | In progress | #1800 open (ready) |
+| P-1888 | In progress | #1888 open |
 | P-1889 | In progress | #1800 open |
-| P-1890 | In progress |  |
-| P-1891 | In progress |  |
+| P-1890 | In progress | #1890 open |
+| P-1891 | In progress | #1800 open (ready) |
 | P-1892 | In progress | #1892 open |
 | P-1893 | In progress | #1893 open |
 | P-1894 | In progress | #1894 open |
 | P-1895 | In progress | #1895 open |
-| P-1896 | In progress |  |
-| P-1897 | In progress |  |
+| P-1896 | In progress | #1800 open (ready) |
+| P-1897 | In progress | #1800 open (ready) |
 | P-1898 | In progress | #1800 open |
-| P-1899 | In progress |  |
+| P-1899 | In progress | #1800 open (ready) |
 | P-1900 | In progress | #1900 open |
 | P-1901 | In progress | #1901 open |
-| P-1906 | In progress |  |
-| P-1908 | In progress |  |
+| P-1906 | In progress | #1906 open (ready) |
+| P-1908 | In progress | #1908 open (ready), #3192 |
 | P-1909 | In progress | #1909 open |
 | P-1912 | In progress | #1912 open |
 | P-1913 | In progress | #1913 open |
@@ -1345,322 +1452,288 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | P-1915 | In progress | #1915 open |
 | P-1916 | In progress | #1916 open |
 | P-1917 | In progress | #1917 open |
-| P-1918 | In progress |  |
-| P-1919 | In progress |  |
-| P-1920 | In progress |  |
+| P-1918 | In progress | #1918 open |
+| P-1919 | In progress | #1919 open (ready) |
+| P-1920 | In progress | #1920 open (ready) |
 | P-1921 | In progress | #1921 open |
-| P-1922 | In progress |  |
+| P-1922 | In progress | #1922 open (ready) |
 | P-1923 | In progress | #1923 open |
 | P-1927 | In progress | #1927 open |
-| P-1931 | In progress |  |
-| P-1933 | In progress |  |
-| P-1934 | In progress |  |
-| P-1936 | In progress |  |
-| P-1939 | In progress |  |
-| P-1940 | In progress |  |
-| P-1941 | In progress |  |
-| P-1942 | In progress |  |
-| P-1948 | In progress |  |
+| P-1931 | In progress | #1931 open (ready) |
+| P-1933 | In progress | #1933 open (ready) |
+| P-1934 | In progress | #1934 open (ready) |
+| P-1936 | In progress | #1936 open |
+| P-1939 | In progress | #1939 open |
+| P-1940 | In progress | #1940 open (ready) |
+| P-1941 | In progress | #1941 open (ready) |
+| P-1942 | In progress | #1942 open (ready) |
+| P-1948 | In progress | #1948 open (ready) |
 | P-1949 | In progress | #1949 |
-| P-1951 | In progress |  |
-| P-1952 | In progress |  |
+| P-1951 | In progress | #1951 open (ready) |
+| P-1952 | In progress | #1952 open (ready) |
 | P-1953 | In progress | #1953 open |
 | P-1954 | In progress | #1954 open |
 | P-1955 | In progress | #1955 open |
-| P-1956 | In progress |  |
+| P-1956 | In progress | #1956 open (ready) |
 | P-1957 | In progress | #1957 open |
 | P-1958 | In progress | #1958 open |
 | P-1959 | In progress | #1959 open |
 | P-1960 | In progress | #1960 open |
 | P-1961 | In progress | #1961 open |
-| P-1962 | In progress |  |
-| P-1963 | In progress |  |
+| P-1962 | In progress | #1962 open |
+| P-1963 | In progress | #1963 open |
 | P-1965 | In progress | #1965 open |
 | P-1966 | In progress | #1966 open |
 | P-1967 | In progress | #1967 open |
 | P-1968 | In progress | #1968 open |
 | P-1969 | In progress | #1969 open |
-| P-1970 | In progress |  |
-| P-1971 | In progress |  |
-| P-1972 | In progress |  |
-| P-1973 | In progress |  |
-| P-1975 | In progress |  |
-| P-1976 | In progress |  |
-| P-1977 | In progress |  |
-| P-1978 | In progress |  |
-| P-1979 | In progress |  |
-| P-1980 | In progress |  |
+| P-1970 | In progress | #1970 open (ready) |
+| P-1971 | In progress | #1971 open (ready) |
+| P-1972 | In progress | #1972 open (ready) |
+| P-1973 | In progress | #1973 open (ready) |
+| P-1975 | In progress | #1975 open (ready) |
+| P-1976 | In progress | #1976 open (ready) |
+| P-1977 | In progress | #1977 open (ready) |
+| P-1978 | In progress | #1978 open (ready) |
+| P-1979 | In progress | #1979 open |
+| P-1980 | In progress | #1980 open |
 | P-1981 | In progress | #1981 |
 | P-1982 | In progress | #1982 open |
 | P-1984 | In progress | #1984 open |
 | P-1985 | In progress | #1985 open |
 | P-1986 | In progress | #1986 open |
-| P-1987 | In progress |  |
-| P-1988 | In progress |  |
-| P-1994 | In progress |  |
-| P-1996 | In progress |  |
-| P-1997 | In progress |  |
-| P-1998 | In progress |  |
-| P-1999 | In progress |  |
+| P-1987 | In progress | #1987 open (ready) |
+| P-1994 | In progress | #1994 open (ready) |
+| P-1996 | In progress | #1996 open (ready) |
+| P-1997 | In progress | #1997 open (ready) |
+| P-1998 | In progress | #1998 open (ready) |
+| P-1999 | In progress | #1999 open (ready) |
 | P-2000 | In progress | #2000 |
 | P-2001 | In progress | #2001 |
-| P-2003 | In progress |  |
-| P-2005 | In progress |  |
-| P-2006 | In progress |  |
-| P-2007 | In progress |  |
-| P-2008 | In progress |  |
-| P-2009 | In progress |  |
-| P-2010 | In progress |  |
-| P-2011 | In progress |  |
-| P-2012 | In progress | #2012 open |
+| P-2003 | In progress | #2003 open |
+| P-2005 | In progress | #2005 open |
+| P-2006 | In progress | #2006 open |
+| P-2007 | In progress | #2007 open |
+| P-2008 | In progress | #1916 open (ready) |
+| P-2009 | In progress | #2009 open |
+| P-2010 | In progress | #1916 open (ready) |
+| P-2011 | In progress | #2011 open |
+| P-2012 | In progress | #871 open (ready), #2012 open |
 | P-2013 | In progress | #2013 open |
-| P-2014 | In progress |  |
-| P-2024 | In progress |  |
-| P-2025 | In progress |  |
-| P-2027 | In progress |  |
-| P-2028 | In progress |  |
-| P-2029 | In progress |  |
-| P-2030 | In progress |  |
-| P-2031 | In progress |  |
-| P-2032 | In progress |  |
-| P-2033 | In progress |  |
-| P-2034 | In progress |  |
-| P-2035 | In progress |  |
-| P-2036 | In progress |  |
-| P-2037 | In progress |  |
-| P-2038 | In progress |  |
-| P-2039 | In progress |  |
-| P-2040 | In progress |  |
-| P-2041 | In progress |  |
-| P-2042 | In progress |  |
-| P-2043 | In progress |  |
-| P-2044 | In progress |  |
-| P-2045 | In progress |  |
-| P-2046 | In progress |  |
-| P-2047 | In progress |  |
-| P-2048 | In progress |  |
-| P-2049 | In progress |  |
-| P-2050 | In progress |  |
-| P-2051 | In progress |  |
-| P-2052 | In progress |  |
-| P-2053 | In progress |  |
-| P-2054 | In progress |  |
-| P-2055 | In progress |  |
-| P-2056 | In progress |  |
-| P-2057 | In progress |  |
-| P-2058 | In progress |  |
-| P-2059 | In progress |  |
-| P-2060 | In progress |  |
-| P-2061 | In progress |  |
-| P-2062 | In progress |  |
-| P-2063 | In progress |  |
-| P-2064 | In progress |  |
-| P-2065 | In progress |  |
+| P-2014 | In progress | #2014 open |
+| P-2024 | In progress | #2024 open (ready) |
+| P-2025 | In progress | #2025 open |
+| P-2027 | In progress | #2027 open (ready) |
+| P-2028 | In progress | #2028 open |
+| P-2029 | In progress | #2029 |
+| P-2030 | In progress | #2030 open (ready) |
+| P-2031 | In progress | #2031 open (ready) |
+| P-2032 | In progress | #2032 open (ready) |
+| P-2033 | In progress | #2033 open (ready) |
+| P-2034 | In progress | #2034 open (ready) |
+| P-2035 | In progress | #2035 open |
+| P-2036 | In progress | #2036 open (ready) |
+| P-2037 | In progress | #2037 open (ready) |
+| P-2038 | In progress | #2038 open (ready) |
+| P-2039 | In progress | #2039 open (ready) |
+| P-2040 | In progress | #2040 open (ready) |
+| P-2041 | In progress | #2041 open (ready) |
+| P-2042 | In progress | #2042 open (ready) |
+| P-2043 | In progress | #2043 open (ready) |
+| P-2044 | In progress | #2044 open (ready) |
+| P-2045 | In progress | #2045 open (ready) |
+| P-2046 | In progress | #2046 open |
+| P-2047 | In progress | #2047 open (ready) |
+| P-2048 | In progress | #2048 open (ready) |
+| P-2049 | In progress | #2049 open (ready) |
+| P-2050 | In progress | #2050 open (ready) |
+| P-2051 | In progress | #2051 open (ready) |
+| P-2053 | In progress | #2053 open (ready) |
+| P-2054 | In progress | #2054 open (ready) |
+| P-2055 | In progress | #2055 open |
+| P-2056 | In progress | #2056 open (ready) |
+| P-2057 | In progress | #2057 open (ready) |
+| P-2058 | In progress | #2058 open (ready) |
+| P-2060 | In progress | #2060 open (ready) |
+| P-2061 | In progress | #2061 open |
+| P-2062 | In progress | #2062 open (ready) |
+| P-2063 | In progress | #2063 open (ready) |
+| P-2065 | In progress | #2065 |
 | P-2066 | In progress | #2066 |
-| P-2067 | In progress |  |
-| P-2068 | In progress |  |
-| P-2069 | In progress |  |
-| P-2070 | In progress |  |
-| P-2071 | In progress |  |
-| P-2072 | In progress |  |
-| P-2073 | In progress |  |
-| P-2074 | In progress |  |
-| P-2075 | In progress |  |
-| P-2076 | In progress |  |
-| P-2077 | In progress |  |
-| P-2078 | In progress |  |
-| P-2079 | In progress |  |
-| P-2080 | In progress |  |
-| P-2081 | In progress |  |
-| P-2082 | In progress |  |
-| P-2083 | In progress |  |
-| P-2084 | In progress |  |
+| P-2067 | In progress | #2067 open (ready) |
+| P-2069 | In progress | #2069 open (ready) |
+| P-2070 | In progress | #2070 |
+| P-2071 | In progress | #2071 open (ready) |
+| P-2072 | In progress | #2072 open (ready) |
+| P-2073 | In progress | #2073 open (ready) |
+| P-2074 | In progress | #2074 open (ready) |
+| P-2075 | In progress | #2075 open (ready) |
+| P-2076 | In progress | #2076 open (ready) |
+| P-2077 | In progress | #2077 open (ready) |
+| P-2078 | In progress | #2078 open (ready) |
+| P-2079 | In progress | #2079 open (ready) |
+| P-2080 | In progress | #2080 open |
+| P-2081 | In progress | #2081 open (ready) |
+| P-2082 | In progress | #2082 open (ready) |
+| P-2083 | In progress | #2083 open (ready) |
+| P-2084 | In progress | #2084 open (ready) |
 | P-2085 | In progress | #2085 |
-| P-2086 | In progress |  |
-| P-2087 | In progress |  |
-| P-2088 | In progress |  |
-| P-2089 | In progress |  |
-| P-2090 | In progress |  |
-| P-2091 | In progress |  |
-| P-2092 | In progress |  |
-| P-2093 | In progress |  |
-| P-2094 | In progress |  |
-| P-2095 | In progress |  |
-| P-2096 | In progress |  |
-| P-2097 | In progress |  |
-| P-2098 | In progress |  |
-| P-2099 | In progress |  |
-| P-2100 | In progress |  |
+| P-2086 | In progress | #2086 open (ready) |
+| P-2088 | In progress | #2088 open (ready) |
+| P-2089 | In progress | #2089 |
+| P-2090 | In progress | #2090 open (ready) |
+| P-2091 | In progress | #2091 open (ready) |
+| P-2092 | In progress | #2092 open (ready) |
+| P-2093 | In progress | #2093 open (ready) |
+| P-2094 | In progress | #2094 open (ready) |
+| P-2095 | In progress | #2095 open (ready) |
+| P-2096 | In progress | #2096 open (ready) |
+| P-2097 | In progress | #2097 open (ready) |
+| P-2098 | In progress | #2098 open (ready) |
+| P-2099 | In progress | #2099 open (ready) |
+| P-2100 | In progress | #2100 open (ready) |
 | P-2101 | In progress | #2101 |
-| P-2102 | In progress |  |
-| P-2103 | In progress |  |
+| P-2102 | In progress | #2102 open (ready) |
+| P-2103 | In progress | #2103 open (ready) |
 | P-2104 | In progress | #2104 |
-| P-2105 | In progress |  |
-| P-2106 | In progress |  |
-| P-2107 | In progress |  |
-| P-2108 | In progress |  |
-| P-2109 | In progress |  |
-| P-2110 | In progress |  |
-| P-2111 | In progress |  |
-| P-2112 | In progress |  |
-| P-2113 | In progress |  |
-| P-2114 | In progress |  |
-| P-2115 | In progress |  |
+| P-2105 | In progress | #2105 open (ready) |
+| P-2106 | In progress | #2106 open (ready) |
+| P-2107 | In progress | #2107 open (ready) |
+| P-2108 | In progress | #2108 open (ready) |
+| P-2109 | In progress | #2109 open (ready) |
+| P-2110 | In progress | #2110 open (ready) |
+| P-2111 | In progress | #2111 open (ready) |
+| P-2112 | In progress | #2112 open (ready) |
+| P-2113 | In progress | #2113 open (ready) |
+| P-2114 | In progress | #2114 open (ready) |
+| P-2115 | In progress | #2115 open (ready) |
 | P-2116 | In progress | #2116 |
 | P-2117 | In progress | #2117 |
-| P-2118 | In progress |  |
-| P-2119 | In progress |  |
-| P-2120 | In progress |  |
+| P-2118 | In progress | #2118 open |
+| P-2119 | In progress | #1000 open (ready) |
+| P-2120 | In progress | #2120 |
 | P-2121 | In progress | #2121 |
 | P-2122 | In progress | #2122 |
 | P-2123 | In progress | #2123 |
 | P-2124 | In progress | #2124 |
-| P-2125 | In progress | #2125 |
-| P-2126 | In progress |  |
+| P-2125 | In progress | #2125 open (ready) |
+| P-2126 | In progress | #2126 open (ready) |
 | P-2127 | In progress | #2127 |
-| P-2128 | In progress |  |
+| P-2128 | In progress | #2128 open |
 | P-2129 | In progress | #2129 |
-| P-2130 | In progress |  |
-| P-2131 | In progress |  |
+| P-2130 | In progress | #2130 |
+| P-2131 | In progress | #2131 open (ready) |
 | P-2132 | In progress | #2132 |
-| P-2133 | In progress |  |
+| P-2133 | In progress | #2133 open (ready) |
 | P-2134 | In progress | #2134 |
 | P-2135 | In progress | #2135 open |
 | P-2136 | In progress | #2136 |
 | P-2137 | In progress | #2137 |
 | P-2138 | In progress | #2138 |
-| P-2139 | In progress | #2139 |
-| P-2140 | In progress |  |
+| P-2139 | In progress | #2097 open (ready), #2139 |
+| P-2140 | In progress | #2140 open |
 | P-2141 | In progress | #2141 |
-| P-2142 | In progress | #2142 |
-| P-2143 | In progress | #2143 open draft |
-| P-2144 | In progress | #2144 open draft |
-| P-2145 | In progress | #2145 open draft |
-| P-2146 | In progress | #2146 open draft |
-| P-2147 | In progress |  |
-| P-2148 | In progress |  |
-| P-2149 | In progress | #2149 open draft |
-| P-2150 | In progress | #2150 open draft |
-| P-2151 | In progress | #2151 open draft, ON HOLD FOR MERGE |
-| P-2152 | In progress | #2152 open draft (stacked on #2141) |
-| P-2153 | In progress |  |
+| P-2142 | In progress | #2101 open (ready), #2142 |
+| P-2143 | In progress | #2143 open (ready) |
+| P-2144 | In progress | #2144 open (ready) |
+| P-2145 | In progress | #2145 open (ready) |
+| P-2146 | In progress | #2146 open (ready) |
+| P-2147 | In progress | #1348 open (ready) |
+| P-2148 | In progress | #2148 open (ready) |
+| P-2149 | In progress | #2149 open (ready) |
+| P-2150 | In progress | #2150 open (ready) |
+| P-2151 | In progress | #2151 open (ready), ON HOLD FOR MERGE |
+| P-2152 | In progress | #2152 open (ready) (stacked on #2141) |
+| P-2153 | In progress | #2153 |
 | P-2154 | In progress | #2154 open |
-| P-2155 | In progress |  |
-| P-2156 | In progress |  |
-| P-2157 | In progress |  |
-| P-2158 | In progress |  |
-| P-2159 | In progress |  |
-| P-2160 | In progress |  |
-| P-2161 | In progress |  |
+| P-2155 | In progress | #2155 open (ready) |
+| P-2156 | In progress | #1057 open (ready) |
+| P-2157 | In progress | #2157 open |
+| P-2158 | In progress | #1764 open (ready) |
+| P-2159 | In progress | #2159 |
+| P-2160 | In progress | #2160 open (ready) |
 | P-2162 | In progress | #2162 open |
-| P-2163 | In progress |  |
-| P-2164 | In progress |  |
-| P-2165 | In progress |  |
-| P-2166 | In progress |  |
-| P-2167 | In progress |  |
-| P-2168 | In progress |  |
-| P-2169 | In progress |  |
-| P-2170 | In progress |  |
-| P-2171 | In progress |  |
-| P-2172 | In progress |  |
-| P-2173 | In progress |  |
-| P-2174 | In progress |  |
-| P-2175 | In progress |  |
-| P-2176 | In progress |  |
-| P-2177 | In progress |  |
-| P-383 | In progress | #383 open |
-| P-384 | In progress | #384 open |
-| P-385 | In progress | #385 open |
-| P-386 | In progress | #386 open |
-| P-387 | In progress | #387 open |
-| P-388 | In progress | #388 open |
-| P-389 | In progress | #389 open |
-| P-390 | In progress | #390 open |
-| P-391 | In progress | #391 open |
-| P-393 | In progress | #393 open |
-| P-446 | In progress | #446 open |
+| P-2164 | In progress | #1922 open (ready) |
+| P-2165 | In progress | #2165 open (ready) |
+| P-2166 | In progress | #2166 open (ready) |
+| P-2167 | In progress | #2167 |
+| P-2169 | In progress | #2169 open |
+| P-2171 | In progress | #2171 open (ready) |
+| P-2172 | In progress | #2172 open (ready) |
+| P-2173 | In progress | #2173 open (ready) |
+| P-2174 | In progress | #2174 open (ready) |
+| P-2175 | In progress | #2175 open (ready) |
+| P-2176 | In progress | #2176 open (ready) |
+| P-388 | In progress | #388 open, #3214 |
 | P-452 | In progress | #452 open |
 | P-466 | In progress | #466 open |
 | P-498 | In progress | #498 open |
 | P-504 | In progress | #504 open |
-| P-512 | In progress |  |
+| P-512 | In progress | #512 open (ready) |
 | P-523 | In progress | #523 open |
 | P-531 | In progress | #531 open |
 | P-536 | In progress | #536 open |
 | P-545 | In progress | #545 open |
-| P-548 | In progress |  |
-| P-551 | In progress |  |
+| P-548 | In progress | #548 open (ready) |
+| P-551 | In progress | #551 |
 | P-555 | In progress | #555 open |
 | P-558 | In progress | #558 open |
-| P-559 | In progress |  |
+| P-559 | In progress | #559 open (ready) |
 | P-578 | In progress | #578 open |
-| P-581 | In progress |  |
-| P-585 | In progress |  |
-| P-586 | In progress |  |
-| P-593 | In progress |  |
-| P-598 | In progress |  |
-| P-610 | In progress |  |
-| P-613 | In progress |  |
-| P-616 | In progress |  |
-| P-617 | In progress |  |
-| P-619 | In progress |  |
-| P-622 | In progress |  |
-| P-625 | In progress |  |
+| P-581 | In progress | #581 open (ready) |
+| P-585 | In progress | #585 open (ready) |
+| P-586 | In progress | #586 open (ready), #3194 |
+| P-593 | In progress | #593 open (ready) |
+| P-598 | In progress | #598 open (ready), #3202 |
+| P-610 | In progress | #610 open (ready) |
+| P-613 | In progress | #613 open (ready) |
+| P-616 | In progress | #616 open (ready) |
+| P-617 | In progress | #617 open (ready) |
+| P-619 | In progress | #619 open (ready) |
+| P-622 | In progress | #622 open (ready) |
+| P-625 | In progress | #625 open (ready) |
 | P-627 | In progress | #627 open |
-| P-630 | In progress |  |
-| P-631 | In progress |  |
-| P-632 | In progress |  |
+| P-630 | In progress | #630 open (ready) |
+| P-631 | In progress | #631 open (ready) |
+| P-632 | In progress | #632 open (ready) |
 | P-633 | In progress | #633 open |
-| P-645 | In progress |  |
-| P-648 | In progress |  |
+| P-645 | In progress | #645 open |
+| P-648 | In progress | #648 open (ready) |
 | P-653 | In progress | #653 open |
-| P-671 | In progress | #671 merged |
-| P-681 | In progress |  |
-| P-690 | In progress | #690 open |
-| P-691 | In progress | #691 open |
-| P-701 | In progress | #701 open |
+| P-690 | In progress | #690 open, #3197 |
+| P-701 | In progress | #701 open, #3203 |
 | P-714 | In progress | #714 open |
-| P-723 | In progress |  |
-| P-725 | In progress |  |
+| P-723 | In progress | #723 open (ready), #3205 |
+| P-725 | In progress | #725 open (ready) |
 | P-735 | In progress | #735 open |
-| P-738 | In progress |  |
 | P-749 | In progress | #749 open |
-| P-750 | In progress | #750 open |
-| P-751 | In progress | #751 open |
-| P-753 | In progress | #753 open |
+| P-751 | In progress | #751 open, #3209 |
+| P-753 | In progress | #753 open, #3211 |
 | P-759 | In progress | #759 open |
 | P-760 | In progress | #760 open |
-| P-761 | In progress | #761 open |
-| P-766 | In progress |  |
-| P-770 | In progress |  |
-| P-771 | In progress |  |
-| P-774 | In progress |  |
-| P-777 | In progress |  |
+| P-766 | In progress | #766 open |
+| P-770 | In progress | #770 |
+| P-771 | In progress | #771 |
+| P-777 | In progress | #777 open (ready) |
 | P-779 | In progress | #779 open |
-| P-784 | In progress |  |
 | P-787 | In progress | #787 open |
 | P-788 | In progress | #788 open |
-| P-791 | In progress |  |
 | P-794 | In progress | #794 open |
 | P-795 | In progress | #795 open |
-| P-797 | In progress |  |
-| P-801 | In progress |  |
+| P-797 | In progress | #797 open |
+| P-801 | In progress | #853 open (ready) |
 | P-802 | In progress | #802 open |
-| P-804 | In progress |  |
+| P-804 | In progress | #804 open (ready) |
 | P-805 | In progress | #805 open |
-| P-806 | In progress |  |
-| P-807 | In progress |  |
+| P-806 | In progress | #897 open (ready) |
+| P-807 | In progress | #807 open |
 | P-808 | In progress | #808 open |
-| P-810 | In progress |  |
-| P-811 | In progress | #811 open |
-| P-813 | In progress |  |
-| P-816 | In progress |  |
-| P-817 | In progress | #498 open, #817 open, #912 open, #1015 open, #1188 open, #1455 open |
-| P-819 | In progress |  |
+| P-810 | In progress | #810 open (ready) |
+| P-813 | In progress | #813 open (ready) |
+| P-817 | In progress | #498 open, #817 open, #912 open, #1015 open, #1188 open, #1455 open, #3215 |
 | P-821 | In progress | #821 open |
-| P-822 | In progress | #822 open |
-| P-823 | In progress | #823 merged |
-| P-825 | In progress | #825 open |
+| P-822 | In progress | #822 open, #3199 |
+| P-825 | In progress | #825 open, #3213 |
 | P-826 | In progress | #826 open |
 | P-827 | In progress | #827 open |
 | P-833 | In progress | #833 open |
@@ -1673,79 +1746,76 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | P-847 | In progress | #847 open |
 | P-848 | In progress | #848 open |
 | P-849 | In progress | #849 open |
-| P-850 | In progress |  |
+| P-850 | In progress | #850 open |
 | P-853 | In progress | #853 open |
 | P-855 | In progress | #855 open |
-| P-858 | In progress |  |
-| P-861 | In progress |  |
-| P-868 | In progress |  |
-| P-872 | In progress |  |
+| P-858 | In progress | #858 open (ready) |
+| P-861 | In progress | #861 open (ready) |
+| P-868 | In progress | #868 open |
+| P-872 | In progress | #861 open (ready) |
 | P-874 | In progress | #874 open |
-| P-875 | In progress |  |
-| P-876 | In progress |  |
-| P-881 | In progress |  |
+| P-875 | In progress | #875 open |
+| P-876 | In progress | #886 open (ready) |
+| P-881 | In progress | #881 open (ready) |
 | P-883 | In progress | #883 open |
-| P-884 | In progress |  |
-| P-886 | In progress |  |
-| P-891 | In progress |  |
-| P-892 | In progress |  |
+| P-886 | In progress | #886 open (ready) |
+| P-891 | In progress | #891 open (ready) |
 | P-893 | In progress | #893 open |
-| P-896 | In progress |  |
-| P-897 | In progress |  |
-| P-898 | In progress |  |
-| P-901 | In progress |  |
-| P-903 | In progress |  |
-| P-905 | In progress |  |
+| P-896 | In progress | #896 open (ready) |
+| P-897 | In progress | #897 open |
+| P-898 | In progress | #898 open (ready) |
+| P-901 | In progress | #901 open (ready) |
+| P-903 | In progress | #903 open (ready) |
+| P-905 | In progress | #905 open (ready) |
 | P-906 | In progress | #906 open |
-| P-907 | In progress |  |
+| P-907 | In progress | #907 open (ready) |
 | P-909 | In progress | #909 open |
-| P-912 | In progress |  |
-| P-919 | In progress |  |
-| P-920 | In progress | #920 open draft |
-| P-922 | In progress | #922 open |
+| P-912 | In progress | #912 open |
+| P-919 | In progress | #900 open (ready) |
+| P-920 | In progress | #920 open (ready) |
+| P-922 | In progress | #922 open (ready) |
 | P-925 | In progress | #925 open |
 | P-926 | In progress | #926 open |
-| P-928 | In progress |  |
-| P-929 | In progress |  |
+| P-928 | In progress | #900 open (ready) |
+| P-929 | In progress | #900 open (ready) |
 | P-930 | In progress | #930 open |
-| P-932 | In progress |  |
+| P-932 | In progress | #900 open (ready) |
 | P-936 | In progress | #936 open |
 | P-938 | In progress | #938 open |
 | P-941 | In progress | #941 open |
 | P-942 | In progress | #942 open |
-| P-943 | In progress |  |
-| P-945 | In progress |  |
-| P-946 | In progress |  |
-| P-950 | In progress |  |
+| P-943 | In progress | #900 open (ready) |
+| P-945 | In progress | #900 open (ready) |
+| P-946 | In progress | #900 open (ready) |
+| P-950 | In progress | #950 open (ready) |
 | P-952 | In progress | #952 closed, #962 open |
-| P-955 | In progress |  |
-| P-957 | In progress |  |
-| P-959 | In progress |  |
-| P-961 | In progress |  |
-| P-962 | In progress |  |
+| P-955 | In progress | #900 open (ready) |
+| P-957 | In progress | #957 open (ready) |
+| P-959 | In progress | #959 open (ready) |
+| P-961 | In progress | #961 open (ready) |
+| P-962 | In progress | #2160 open (ready) |
 | P-964 | In progress | #964 open |
-| P-965 | In progress |  |
-| P-966 | In progress |  |
-| P-967 | In progress |  |
-| P-968 | In progress |  |
+| P-965 | In progress | #965 open (ready) |
+| P-966 | In progress | #966 open (ready), #3217 |
+| P-967 | In progress | #967 open (ready) |
+| P-968 | In progress | #968 open (ready) |
 | P-969 | In progress | #969 open |
-| P-970 | In progress |  |
-| P-971 | In progress |  |
+| P-970 | In progress | #970 open (ready) |
+| P-971 | In progress | #971 open (ready) |
 | P-972 | In progress | #972 open |
-| P-974 | In progress |  |
+| P-974 | In progress | #974 open (ready) |
 | P-975 | In progress | #975 open |
 | P-976 | In progress | #976 open |
-| P-977 | In progress |  |
-| P-978 | In progress |  |
+| P-977 | In progress | #977 open (ready) |
+| P-978 | In progress | #978 open (ready) |
 | P-979 | In progress | #979 open |
-| P-980 | In progress |  |
+| P-980 | In progress | #980 open (ready) |
 | P-981 | In progress | #981 open |
 | P-982 | In progress | #982 open |
-| P-983 | In progress |  |
-| P-984 | In progress |  |
-| P-985 | In progress |  |
-| P-987 | In progress |  |
-| P-988 | In progress | #988 open |
+| P-983 | In progress | #983 open (ready) |
+| P-984 | In progress | #984 open (ready) |
+| P-985 | In progress | #985 open (ready) |
+| P-987 | In progress | #987 open (ready) |
 | P-989 | In progress | #989 open |
 | P-990 | In progress | #990 open |
 | P-991 | In progress | #991 open |
@@ -1753,7 +1823,8 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | P-993 | In progress | #993 open |
 | P-996 | In progress | #996 open |
 | P-997 | In progress | #997 open |
-| P-999 | In progress |  |
+| P-999 | In progress | #999 open (ready) |
+| P1263-UNBUILT | In progress | #3108 open |
 | PB-596 | In progress | #596 (evolved on main) |
 | PEND-1825-1852 | In progress | #1825, #1852 |
 | PERMIT-EXPIRING-DAYS-SETTING | In progress | #2650 open |
@@ -1761,809 +1832,999 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | PIN-3 | In progress | #1100 open, #1546 open |
 | PIN-4 | In progress | #1189 open |
 | PIN-5 | In progress | #876 open, #1394 closed, #1547 open, #1767 open |
-| PIN-6 | In progress | #1548 merged |
-| PIN-7 | In progress |  |
+| PIN-7 | In progress | #1728 open (ready) |
 | PP-1 | In progress | #924 open, #928 open |
 | PP-2 | In progress | #924 open, #928 open |
-| PR-1064 | In progress | #1064 merged |
-| PR-1072 | In progress | #1072 merged |
-| PR-1114 | In progress | #1114 merged |
-| PR-1153 | In progress | #1153 merged |
-| PR-1231 | In progress |  |
-| PR-1248 | In progress | #1248 merged |
-| PR-1255 | In progress | #1255 merged |
-| PR-1396 | In progress | #1396 merged |
-| PR-1450 | In progress | #1450 merged |
-| PR-1451 | In progress | #1451 merged |
-| PR-1497 | In progress |  |
-| PR-1542 | In progress |  |
-| PR-1691 | In progress | #1691 merged |
-| PR-1806 | In progress | #1806 merged |
-| PR-1881 | In progress |  |
-| PR-1883 | In progress | #1883 merged |
-| PR-1902 | In progress |  |
-| PR-1903 | In progress | #1903 merged |
-| PR-1911 | In progress |  |
-| PR-1932 | In progress |  |
-| PR-1943 | In progress |  |
-| PR-2016 | In progress | #2016 open (draft) |
-| PR-2178 | In progress |  |
-| PR-2179 | In progress |  |
-| PR-2180 | In progress |  |
-| PR-2181 | In progress |  |
-| PR-2182 | In progress |  |
-| PR-2183 | In progress |  |
-| PR-2184 | In progress |  |
-| PR-2185 | In progress |  |
-| PR-2186 | In progress |  |
-| PR-2187 | In progress |  |
-| PR-2188 | In progress |  |
-| PR-2189 | In progress |  |
-| PR-2190 | In progress |  |
-| PR-2191 | In progress |  |
-| PR-2192 | In progress |  |
-| PR-2193 | In progress |  |
-| PR-2194 | In progress |  |
-| PR-2195 | In progress |  |
-| PR-2196 | In progress |  |
-| PR-2197 | In progress |  |
-| PR-2198 | In progress |  |
-| PR-2199 | In progress |  |
-| PR-2200 | In progress |  |
-| PR-2201 | In progress |  |
-| PR-2202 | In progress |  |
-| PR-2203 | In progress |  |
-| PR-2204 | In progress |  |
-| PR-2205 | In progress |  |
-| PR-2206 | In progress |  |
-| PR-2207 | In progress |  |
-| PR-2208 | In progress |  |
-| PR-2209 | In progress |  |
-| PR-2210 | In progress |  |
-| PR-2211 | In progress |  |
-| PR-2212 | In progress |  |
-| PR-2213 | In progress |  |
-| PR-2214 | In progress |  |
-| PR-2215 | In progress |  |
-| PR-2216 | In progress |  |
-| PR-2217 | In progress |  |
-| PR-2218 | In progress |  |
-| PR-2219 | In progress |  |
-| PR-2220 | In progress |  |
-| PR-2221 | In progress |  |
-| PR-2222 | In progress |  |
-| PR-2223 | In progress |  |
-| PR-2224 | In progress |  |
-| PR-2225 | In progress |  |
-| PR-2226 | In progress |  |
-| PR-2227 | In progress |  |
-| PR-2228 | In progress |  |
-| PR-2229 | In progress |  |
-| PR-2230 | In progress |  |
-| PR-2231 | In progress |  |
-| PR-2232 | In progress |  |
-| PR-2233 | In progress |  |
-| PR-2234 | In progress |  |
-| PR-2235 | In progress |  |
-| PR-2236 | In progress |  |
-| PR-2237 | In progress |  |
-| PR-2238 | In progress |  |
-| PR-2239 | In progress |  |
-| PR-2240 | In progress |  |
-| PR-2241 | In progress |  |
-| PR-2242 | In progress |  |
-| PR-2243 | In progress |  |
-| PR-2244 | In progress |  |
-| PR-2245 | In progress |  |
-| PR-2246 | In progress |  |
-| PR-2247 | In progress |  |
-| PR-2248 | In progress |  |
-| PR-2249 | In progress |  |
-| PR-2250 | In progress |  |
-| PR-2251 | In progress |  |
-| PR-2252 | In progress |  |
-| PR-2253 | In progress |  |
-| PR-2254 | In progress |  |
-| PR-2255 | In progress |  |
-| PR-2256 | In progress |  |
-| PR-2257 | In progress |  |
-| PR-2258 | In progress |  |
-| PR-2259 | In progress |  |
-| PR-2260 | In progress |  |
-| PR-2261 | In progress |  |
-| PR-2262 | In progress |  |
-| PR-2263 | In progress |  |
-| PR-2264 | In progress |  |
-| PR-2265 | In progress |  |
-| PR-2266 | In progress |  |
-| PR-2267 | In progress |  |
-| PR-2268 | In progress |  |
-| PR-2269 | In progress |  |
-| PR-2270 | In progress |  |
-| PR-2271 | In progress |  |
-| PR-2272 | In progress |  |
-| PR-2273 | In progress |  |
-| PR-2274 | In progress |  |
-| PR-2275 | In progress |  |
-| PR-2276 | In progress |  |
-| PR-2277 | In progress |  |
-| PR-2278 | In progress |  |
-| PR-2279 | In progress |  |
-| PR-2280 | In progress |  |
-| PR-2281 | In progress |  |
-| PR-2282 | In progress |  |
-| PR-2283 | In progress |  |
-| PR-2284 | In progress |  |
-| PR-2285 | In progress |  |
-| PR-2286 | In progress |  |
-| PR-2287 | In progress |  |
-| PR-2288 | In progress |  |
-| PR-2289 | In progress |  |
-| PR-2290 | In progress |  |
-| PR-2291 | In progress |  |
-| PR-2292 | In progress |  |
-| PR-2293 | In progress |  |
-| PR-2294 | In progress |  |
-| PR-2295 | In progress |  |
-| PR-2296 | In progress |  |
-| PR-2297 | In progress |  |
-| PR-2298 | In progress |  |
-| PR-2299 | In progress |  |
-| PR-2300 | In progress |  |
-| PR-2301 | In progress |  |
-| PR-2302 | In progress |  |
-| PR-2303 | In progress |  |
-| PR-2304 | In progress |  |
-| PR-2305 | In progress |  |
-| PR-2306 | In progress |  |
-| PR-2307 | In progress |  |
-| PR-2308 | In progress |  |
-| PR-2309 | In progress |  |
-| PR-2310 | In progress | #2819 open draft |
-| PR-2311 | In progress |  |
-| PR-2312 | In progress |  |
-| PR-2313 | In progress |  |
-| PR-2314 | In progress |  |
-| PR-2315 | In progress |  |
-| PR-2316 | In progress |  |
-| PR-2317 | In progress |  |
-| PR-2318 | In progress |  |
-| PR-2319 | In progress |  |
-| PR-2320 | In progress |  |
-| PR-2321 | In progress |  |
-| PR-2322 | In progress |  |
-| PR-2323 | In progress |  |
-| PR-2324 | In progress |  |
-| PR-2325 | In progress |  |
-| PR-2326 | In progress |  |
-| PR-2327 | In progress |  |
-| PR-2328 | In progress |  |
-| PR-2329 | In progress |  |
-| PR-2330 | In progress |  |
-| PR-2331 | In progress |  |
-| PR-2332 | In progress |  |
-| PR-2333 | In progress |  |
-| PR-2334 | In progress |  |
-| PR-2335 | In progress |  |
-| PR-2336 | In progress |  |
-| PR-2337 | In progress |  |
-| PR-2338 | In progress |  |
-| PR-2339 | In progress |  |
-| PR-2340 | In progress |  |
-| PR-2341 | In progress |  |
-| PR-2342 | In progress |  |
-| PR-2343 | In progress |  |
-| PR-2344 | In progress |  |
-| PR-2345 | In progress |  |
-| PR-2347 | In progress |  |
-| PR-2348 | In progress |  |
-| PR-2349 | In progress |  |
-| PR-2350 | In progress |  |
-| PR-2351 | In progress |  |
-| PR-2352 | In progress |  |
+| PR-1022 | In progress | #1022 |
+| PR-1231 | In progress | #1231 open (ready) |
+| PR-1497 | In progress | #1497 open (ready) |
+| PR-1591 | In progress | #1591 |
+| PR-1681 | In progress | #1681 |
+| PR-1711 | In progress | #1711 |
+| PR-1712 | In progress | #1712 |
+| PR-1860 | In progress | #1860 |
+| PR-1881 | In progress | #1881 open (ready) |
+| PR-1902 | In progress | #1902 open (ready) |
+| PR-1911 | In progress | #1911 open (ready) |
+| PR-1932 | In progress | #1932 open (ready) |
+| PR-1943 | In progress | #1943 open (ready) |
+| PR-1964 | In progress | #1964 |
+| PR-2016 | In progress | #2016 open (ready) |
+| PR-2059 | In progress | #2059 |
+| PR-2064 | In progress | #2064 |
+| PR-2068 | In progress | #2068 |
+| PR-2178 | In progress | #2178 open (ready) |
+| PR-2180 | In progress | #2180 open (ready) |
+| PR-2181 | In progress | #2181 |
+| PR-2182 | In progress | #1006 open (ready) |
+| PR-2183 | In progress | #2183, #2504 |
+| PR-2184 | In progress | #2184 open (ready) |
+| PR-2185 | In progress | #2185 |
+| PR-2186 | In progress | #2186 |
+| PR-2187 | In progress | #2187 open (ready) |
+| PR-2188 | In progress | #1817 open (ready) |
+| PR-2189 | In progress | #2189 open (ready) |
+| PR-2190 | In progress | #2190 open (ready) |
+| PR-2191 | In progress | #2191 open (ready) |
+| PR-2192 | In progress | #2192 |
+| PR-2193 | In progress | #2193 open (ready) |
+| PR-2194 | In progress | #2194 |
+| PR-2195 | In progress | #2195 open (ready), #3232 |
+| PR-2196 | In progress | #2196 |
+| PR-2197 | In progress | #2197 |
+| PR-2198 | In progress | #2198 |
+| PR-2199 | In progress | #2199 open (ready) |
+| PR-2200 | In progress | #2200 open (ready) |
+| PR-2201 | In progress | #2201, #1243 |
+| PR-2202 | In progress | #2202 open (ready) |
+| PR-2203 | In progress | #2203 open (ready) |
+| PR-2204 | In progress | #2204 open (ready) |
+| PR-2205 | In progress | #2205 |
+| PR-2206 | In progress | #2206 open (ready) |
+| PR-2207 | In progress | #2207, #1890 |
+| PR-2208 | In progress | #2208 |
+| PR-2209 | In progress | #2209 |
+| PR-2210 | In progress | #2210 |
+| PR-2211 | In progress | #2211 |
+| PR-2212 | In progress | #2212 |
+| PR-2213 | In progress | #2213 open (ready) |
+| PR-2214 | In progress | #2214 |
+| PR-2215 | In progress | #2215 |
+| PR-2216 | In progress | #2216 |
+| PR-2217 | In progress | #2217 open (ready) |
+| PR-2218 | In progress | #2218 |
+| PR-2219 | In progress | #2219 |
+| PR-2220 | In progress | #2220 |
+| PR-2221 | In progress | #2221 |
+| PR-2222 | In progress | #2222 |
+| PR-2223 | In progress | #2223 |
+| PR-2224 | In progress | #2224 |
+| PR-2225 | In progress | #2225 open (ready) |
+| PR-2226 | In progress | #2226 open (ready) |
+| PR-2227 | In progress | #2227 |
+| PR-2228 | In progress | #2228 |
+| PR-2229 | In progress | #2229 open (ready) |
+| PR-2230 | In progress | #2230 open (ready) |
+| PR-2231 | In progress | #2231 open (ready) |
+| PR-2232 | In progress | #2232 open (ready) |
+| PR-2233 | In progress | #2233 open (ready) |
+| PR-2234 | In progress | #2234 open (ready) |
+| PR-2235 | In progress | #2235 open (ready) |
+| PR-2236 | In progress | #2236 open (ready) |
+| PR-2237 | In progress | #2237 open (ready) |
+| PR-2238 | In progress | #2238 open (ready) |
+| PR-2239 | In progress | #2239 |
+| PR-2240 | In progress | #2240 open (ready) |
+| PR-2241 | In progress | #2241 open (ready) |
+| PR-2242 | In progress | #2242 open (ready) |
+| PR-2243 | In progress | #2243 open (ready) |
+| PR-2244 | In progress | #2244 |
+| PR-2245 | In progress | #2245 |
+| PR-2246 | In progress | #2246 |
+| PR-2247 | In progress | #2247 |
+| PR-2248 | In progress | #2248 open (ready) |
+| PR-2249 | In progress | #2249 open (ready) |
+| PR-2250 | In progress | #2250 |
+| PR-2251 | In progress | #2251 |
+| PR-2252 | In progress | #2252 |
+| PR-2253 | In progress | #2253 |
+| PR-2254 | In progress | #2254 |
+| PR-2255 | In progress | #2255 open (ready) |
+| PR-2256 | In progress | #2256 |
+| PR-2257 | In progress | #2257 |
+| PR-2258 | In progress | #2258 |
+| PR-2259 | In progress | #2259 |
+| PR-2260 | In progress | #2260 |
+| PR-2261 | In progress | #2261 |
+| PR-2262 | In progress | #2262 |
+| PR-2263 | In progress | #2263 |
+| PR-2264 | In progress | #2264 |
+| PR-2265 | In progress | #2265 |
+| PR-2266 | In progress | #2266 |
+| PR-2267 | In progress | #2267 |
+| PR-2268 | In progress | #2268 |
+| PR-2269 | In progress | #2269 |
+| PR-2270 | In progress | #2270 |
+| PR-2271 | In progress | #2271 |
+| PR-2272 | In progress | #2272 |
+| PR-2273 | In progress | #2273 |
+| PR-2274 | In progress | #2274 |
+| PR-2275 | In progress | #2275 |
+| PR-2276 | In progress | #2276 |
+| PR-2277 | In progress | #2277 open (ready) |
+| PR-2278 | In progress | #2278 open (ready) |
+| PR-2279 | In progress | #2279 |
+| PR-2280 | In progress | #2280 open (ready) |
+| PR-2281 | In progress | #2281 open |
+| PR-2282 | In progress | #2282 |
+| PR-2283 | In progress | #2283 |
+| PR-2284 | In progress | #2284 |
+| PR-2285 | In progress | #2285 |
+| PR-2286 | In progress | #2286 |
+| PR-2288 | In progress | #2288 |
+| PR-2289 | In progress | #2289 open (ready) |
+| PR-2290 | In progress | #2290 open (ready) |
+| PR-2291 | In progress | #2291 open |
+| PR-2292 | In progress | #2292 |
+| PR-2293 | In progress | #2293 open |
+| PR-2294 | In progress | #2294 |
+| PR-2295 | In progress | #2295 |
+| PR-2296 | In progress | #2296 |
+| PR-2297 | In progress | #2297 open |
+| PR-2298 | In progress | #2298 open (ready) |
+| PR-2299 | In progress | #2299 open (ready) |
+| PR-2300 | In progress | #2300 open (ready) |
+| PR-2301 | In progress | #2301 open (ready) |
+| PR-2302 | In progress | #2302 open (ready) |
+| PR-2303 | In progress | #2303 open (ready) |
+| PR-2304 | In progress | #2304 closed (duplicate of #1822) |
+| PR-2305 | In progress | #2305 closed (unmerged), #2369 |
+| PR-2306 | In progress | #2306 open (ready) |
+| PR-2307 | In progress | #2307 closed (duplicate of #2100) |
+| PR-2308 | In progress | #2308 |
+| PR-2309 | In progress | #2309 |
+| PR-2310 | In progress | #2819 open (ready) |
+| PR-2311 | In progress | #2311 |
+| PR-2312 | In progress | #2312 |
+| PR-2313 | In progress | #2313 |
+| PR-2314 | In progress | #2314 open |
+| PR-2315 | In progress | #2315 |
+| PR-2316 | In progress | #2316 open |
+| PR-2317 | In progress | #2317 |
+| PR-2318 | In progress | #2318 |
+| PR-2319 | In progress | #2319 |
+| PR-2320 | In progress | #2320 |
+| PR-2321 | In progress | #2321 |
+| PR-2322 | In progress | #2322 |
+| PR-2323 | In progress | #2323 |
+| PR-2324 | In progress | #2324 |
+| PR-2325 | In progress | #2325 open (ready) |
+| PR-2326 | In progress | #2326 |
+| PR-2327 | In progress | #2327 |
+| PR-2328 | In progress | #2328 |
+| PR-2329 | In progress | #2329 |
+| PR-2330 | In progress | #2330 open (ready) |
+| PR-2331 | In progress | #2331 |
+| PR-2332 | In progress | #2332 |
+| PR-2333 | In progress | #2333 |
+| PR-2334 | In progress | #2334 |
+| PR-2335 | In progress | #2335 |
+| PR-2336 | In progress | #2336 |
+| PR-2337 | In progress | #2337 |
+| PR-2338 | In progress | #2338 |
+| PR-2339 | In progress | #2339 |
+| PR-2340 | In progress | #2340 |
+| PR-2341 | In progress | #2341 |
+| PR-2342 | In progress | #2342 open |
+| PR-2343 | In progress | #2343 open |
+| PR-2344 | In progress | #2344 |
+| PR-2345 | In progress | #2345 open |
+| PR-2346 | In progress | #2346 closed (duplicate of #1822) |
+| PR-2347 | In progress | #2347 open |
+| PR-2348 | In progress | #2348 |
+| PR-2349 | In progress | #2349 |
+| PR-2350 | In progress | #2350 open (ready) |
+| PR-2351 | In progress | #2351 open (ready) |
+| PR-2352 | In progress | #2352 |
 | PR-2353 | In progress | #2353 open |
-| PR-2354 | In progress |  |
-| PR-2355 | In progress |  |
-| PR-2356 | In progress |  |
-| PR-2357 | In progress |  |
-| PR-2358 | In progress |  |
-| PR-2359 | In progress |  |
-| PR-2360 | In progress |  |
-| PR-2361 | In progress |  |
-| PR-2362 | In progress |  |
-| PR-2363 | In progress |  |
-| PR-2364 | In progress |  |
-| PR-2365 | In progress |  |
-| PR-2366 | In progress |  |
-| PR-2367 | In progress |  |
-| PR-2368 | In progress |  |
-| PR-2369 | In progress |  |
-| PR-2370 | In progress |  |
-| PR-2371 | In progress |  |
-| PR-2372 | In progress |  |
-| PR-2373 | In progress |  |
-| PR-2374 | In progress |  |
-| PR-2375 | In progress |  |
-| PR-2376 | In progress |  |
-| PR-2377 | In progress |  |
-| PR-2378 | In progress |  |
-| PR-2379 | In progress |  |
-| PR-2380 | In progress |  |
-| PR-2381 | In progress |  |
-| PR-2382 | In progress |  |
-| PR-2383 | In progress |  |
-| PR-2384 | In progress |  |
-| PR-2385 | In progress |  |
-| PR-2386 | In progress |  |
-| PR-2387 | In progress |  |
-| PR-2388 | In progress |  |
-| PR-2389 | In progress |  |
-| PR-2390 | In progress |  |
-| PR-2391 | In progress |  |
-| PR-2392 | In progress |  |
-| PR-2393 | In progress |  |
-| PR-2394 | In progress |  |
-| PR-2395 | In progress |  |
-| PR-2396 | In progress |  |
-| PR-2397 | In progress |  |
-| PR-2398 | In progress |  |
-| PR-2399 | In progress |  |
-| PR-2400 | In progress |  |
-| PR-2401 | In progress |  |
-| PR-2402 | In progress |  |
-| PR-2403 | In progress |  |
-| PR-2404 | In progress |  |
-| PR-2405 | In progress |  |
-| PR-2406 | In progress |  |
-| PR-2407 | In progress |  |
-| PR-2408 | In progress |  |
-| PR-2409 | In progress |  |
-| PR-2410 | In progress |  |
-| PR-2411 | In progress |  |
-| PR-2412 | In progress |  |
-| PR-2413 | In progress |  |
-| PR-2414 | In progress |  |
-| PR-2415 | In progress |  |
-| PR-2416 | In progress |  |
-| PR-2417 | In progress |  |
-| PR-2418 | In progress |  |
-| PR-2419 | In progress |  |
-| PR-2420 | In progress |  |
-| PR-2421 | In progress |  |
-| PR-2422 | In progress |  |
-| PR-2423 | In progress |  |
-| PR-2424 | In progress |  |
-| PR-2425 | In progress |  |
-| PR-2426 | In progress |  |
-| PR-2427 | In progress |  |
-| PR-2428 | In progress |  |
-| PR-2429 | In progress |  |
-| PR-2430 | In progress |  |
-| PR-2431 | In progress |  |
-| PR-2432 | In progress |  |
-| PR-2433 | In progress |  |
-| PR-2434 | In progress |  |
-| PR-2435 | In progress |  |
-| PR-2436 | In progress |  |
-| PR-2437 | In progress |  |
-| PR-2438 | In progress |  |
-| PR-2439 | In progress |  |
-| PR-2440 | In progress |  |
-| PR-2441 | In progress |  |
-| PR-2442 | In progress |  |
-| PR-2443 | In progress |  |
-| PR-2444 | In progress |  |
-| PR-2445 | In progress |  |
-| PR-2446 | In progress |  |
-| PR-2447 | In progress |  |
-| PR-2448 | In progress |  |
-| PR-2449 | In progress |  |
-| PR-2450 | In progress |  |
-| PR-2451 | In progress |  |
-| PR-2452 | In progress |  |
-| PR-2453 | In progress |  |
-| PR-2454 | In progress |  |
-| PR-2455 | In progress |  |
-| PR-2456 | In progress |  |
-| PR-2457 | In progress | #2457 open (draft) |
-| PR-2458 | In progress |  |
-| PR-2459 | In progress |  |
-| PR-2460 | In progress |  |
-| PR-2461 | In progress |  |
-| PR-2462 | In progress |  |
-| PR-2463 | In progress |  |
-| PR-2464 | In progress |  |
-| PR-2465 | In progress |  |
-| PR-2466 | In progress |  |
-| PR-2467 | In progress |  |
-| PR-2468 | In progress |  |
-| PR-2469 | In progress |  |
-| PR-2470 | In progress |  |
-| PR-2471 | In progress |  |
-| PR-2472 | In progress |  |
-| PR-2473 | In progress |  |
-| PR-2474 | In progress | #2474 open (draft) |
-| PR-2475 | In progress |  |
-| PR-2476 | In progress |  |
-| PR-2477 | In progress |  |
-| PR-2478 | In progress | #2478 open (draft) |
-| PR-2479 | In progress |  |
-| PR-2480 | In progress |  |
-| PR-2481 | In progress |  |
-| PR-2482 | In progress |  |
-| PR-2483 | In progress |  |
-| PR-2484 | In progress |  |
-| PR-2485 | In progress |  |
-| PR-2486 | In progress |  |
-| PR-2487 | In progress |  |
-| PR-2488 | In progress |  |
-| PR-2489 | In progress |  |
-| PR-2490 | In progress |  |
-| PR-2491 | In progress | #2491 open (draft) |
-| PR-2492 | In progress |  |
-| PR-2493 | In progress |  |
-| PR-2494 | In progress | #2494 open (draft) |
-| PR-2495 | In progress |  |
-| PR-2496 | In progress |  |
-| PR-2497 | In progress |  |
-| PR-2498 | In progress |  |
-| PR-2499 | In progress |  |
-| PR-2500 | In progress |  |
-| PR-2501 | In progress |  |
-| PR-2502 | In progress |  |
-| PR-2503 | In progress |  |
-| PR-2504 | In progress |  |
-| PR-2505 | In progress | #2505 open (draft) |
-| PR-2506 | In progress | #2506 open (draft) |
-| PR-2507 | In progress |  |
-| PR-2508 | In progress | #2508 open (draft) |
-| PR-2509 | In progress | #2509 open (draft) |
-| PR-2510 | In progress | #2510 open (draft) |
-| PR-2511 | In progress | #2511 open (draft) |
-| PR-2512 | In progress | #2512 open (draft) |
-| PR-2513 | In progress | #2513 open (draft) |
-| PR-2514 | In progress | #2514 open (draft) |
-| PR-2515 | In progress | #2515 open (draft) |
-| PR-2516 | In progress | #2516 open (draft) |
-| PR-2517 | In progress | #2517 open (draft) |
-| PR-2518 | In progress |  |
-| PR-2519 | In progress | #2519 open (draft) |
-| PR-2520 | In progress |  |
-| PR-2521 | In progress |  |
-| PR-2522 | In progress | #2522 open (draft) |
-| PR-2523 | In progress | #2523 open (draft) |
-| PR-2524 | In progress | #2524 open (draft) |
-| PR-2525 | In progress |  |
-| PR-2526 | In progress |  |
-| PR-2527 | In progress | #2527 open (draft) |
-| PR-2528 | In progress |  |
-| PR-2529 | In progress | #2529 open (draft) |
-| PR-2530 | In progress |  |
-| PR-2531 | In progress |  |
-| PR-2532 | In progress |  |
-| PR-2533 | In progress |  |
-| PR-2534 | In progress |  |
-| PR-2535 | In progress |  |
-| PR-2536 | In progress |  |
-| PR-2537 | In progress | #2537 open (draft) |
-| PR-2538 | In progress |  |
-| PR-2539 | In progress |  |
-| PR-2540 | In progress |  |
-| PR-2541 | In progress |  |
-| PR-2542 | In progress |  |
-| PR-2543 | In progress |  |
-| PR-2544 | In progress |  |
-| PR-2545 | In progress |  |
-| PR-2546 | In progress |  |
-| PR-2547 | In progress |  |
-| PR-2548 | In progress |  |
-| PR-2549 | In progress |  |
-| PR-2550 | In progress |  |
-| PR-2551 | In progress |  |
-| PR-2552 | In progress | #2552 open (draft) |
-| PR-2553 | In progress | #2553 open (draft) |
-| PR-2554 | In progress | #2554 open (draft) |
-| PR-2555 | In progress | #2555 open (draft) |
-| PR-2556 | In progress | #2556 open (draft) |
-| PR-2557 | In progress |  |
-| PR-2558 | In progress | #2558 open (draft) |
-| PR-2559 | In progress |  |
-| PR-2560 | In progress |  |
-| PR-2561 | In progress |  |
-| PR-2562 | In progress |  |
-| PR-2563 | In progress |  |
-| PR-2564 | In progress |  |
-| PR-2565 | In progress |  |
-| PR-2566 | In progress |  |
-| PR-2567 | In progress |  |
-| PR-2568 | In progress |  |
-| PR-2569 | In progress |  |
-| PR-2570 | In progress |  |
-| PR-2571 | In progress |  |
-| PR-2572 | In progress |  |
-| PR-2573 | In progress |  |
-| PR-2574 | In progress |  |
-| PR-2575 | In progress |  |
-| PR-2576 | In progress |  |
-| PR-2577 | In progress |  |
-| PR-2578 | In progress |  |
-| PR-2579 | In progress |  |
-| PR-2580 | In progress |  |
-| PR-2581 | In progress |  |
-| PR-2582 | In progress |  |
-| PR-2583 | In progress |  |
-| PR-2584 | In progress |  |
-| PR-2585 | In progress |  |
-| PR-2586 | In progress | #2586 closed |
-| PR-2587 | In progress | #2587 closed |
-| PR-2588 | In progress |  |
-| PR-2589 | In progress |  |
-| PR-2590 | In progress |  |
-| PR-2591 | In progress | #2591 closed |
-| PR-2592 | In progress |  |
-| PR-2593 | In progress | #2593 closed |
-| PR-2594 | In progress |  |
-| PR-2595 | In progress | #2595 closed |
-| PR-2596 | In progress |  |
-| PR-2597 | In progress | #2597 closed |
-| PR-2598 | In progress |  |
-| PR-2599 | In progress | #2599 closed |
-| PR-2600 | In progress |  |
-| PR-2601 | In progress | #2601 closed |
-| PR-2602 | In progress |  |
-| PR-2603 | In progress |  |
-| PR-2604 | In progress | #2604 open (draft) |
-| PR-2605 | In progress | #2605 open (draft) |
-| PR-2606 | In progress | #2606 open (draft) |
-| PR-2607 | In progress |  |
-| PR-2608 | In progress |  |
-| PR-2609 | In progress |  |
-| PR-2610 | In progress |  |
-| PR-2611 | In progress |  |
-| PR-2612 | In progress |  |
-| PR-2613 | In progress |  |
-| PR-2614 | In progress |  |
-| PR-2615 | In progress |  |
-| PR-2616 | In progress |  |
-| PR-2617 | In progress |  |
-| PR-2618 | In progress |  |
-| PR-2619 | In progress |  |
-| PR-2620 | In progress |  |
-| PR-2621 | In progress |  |
-| PR-2622 | In progress |  |
-| PR-2623 | In progress |  |
-| PR-2624 | In progress |  |
-| PR-2625 | In progress |  |
-| PR-2626 | In progress |  |
-| PR-2627 | In progress |  |
-| PR-2628 | In progress | #2628 open (draft) |
-| PR-2629 | In progress |  |
-| PR-2630 | In progress |  |
-| PR-2631 | In progress |  |
-| PR-2632 | In progress |  |
-| PR-2633 | In progress |  |
-| PR-2634 | In progress |  |
-| PR-2635 | In progress |  |
-| PR-2636 | In progress |  |
-| PR-2637 | In progress |  |
-| PR-2639 | In progress |  |
-| PR-2640 | In progress |  |
-| PR-2641 | In progress |  |
-| PR-2642 | In progress |  |
-| PR-2651 | In progress |  |
-| PR-2652 | In progress |  |
-| PR-2653 | In progress |  |
-| PR-2654 | In progress |  |
-| PR-2655 | In progress |  |
-| PR-2656 | In progress |  |
-| PR-2657 | In progress |  |
-| PR-2658 | In progress |  |
-| PR-2659 | In progress |  |
-| PR-2660 | In progress |  |
-| PR-2661 | In progress |  |
-| PR-2662 | In progress |  |
-| PR-2663 | In progress |  |
-| PR-2664 | In progress |  |
-| PR-2665 | In progress |  |
-| PR-2666 | In progress |  |
-| PR-2667 | In progress |  |
-| PR-2668 | In progress |  |
-| PR-2669 | In progress |  |
-| PR-2670 | In progress |  |
-| PR-2671 | In progress |  |
-| PR-2672 | In progress |  |
-| PR-2673 | In progress |  |
-| PR-2674 | In progress |  |
-| PR-2675 | In progress |  |
-| PR-2676 | In progress |  |
-| PR-2677 | In progress |  |
-| PR-2678 | In progress |  |
-| PR-2679 | In progress |  |
-| PR-2680 | In progress |  |
-| PR-2681 | In progress |  |
-| PR-2682 | In progress |  |
-| PR-2683 | In progress |  |
-| PR-2684 | In progress |  |
-| PR-2685 | In progress |  |
-| PR-2686 | In progress |  |
-| PR-2687 | In progress |  |
-| PR-2688 | In progress |  |
-| PR-2689 | In progress |  |
-| PR-2690 | In progress |  |
-| PR-2691 | In progress |  |
-| PR-2692 | In progress |  |
-| PR-2693 | In progress |  |
-| PR-2694 | In progress |  |
-| PR-2695 | In progress |  |
-| PR-2696 | In progress |  |
-| PR-2697 | In progress |  |
-| PR-2698 | In progress |  |
-| PR-2699 | In progress |  |
-| PR-2700 | In progress |  |
-| PR-2701 | In progress |  |
-| PR-2702 | In progress |  |
-| PR-2703 | In progress |  |
-| PR-2704 | In progress |  |
-| PR-2705 | In progress |  |
-| PR-2706 | In progress |  |
-| PR-2707 | In progress |  |
-| PR-2708 | In progress |  |
-| PR-2709 | In progress |  |
-| PR-2710 | In progress |  |
-| PR-2711 | In progress |  |
-| PR-2712 | In progress |  |
-| PR-2713 | In progress |  |
-| PR-2714 | In progress |  |
-| PR-2715 | In progress |  |
-| PR-2716 | In progress |  |
-| PR-2722 | In progress |  |
-| PR-2723 | In progress |  |
-| PR-2724 | In progress |  |
-| PR-2725 | In progress |  |
-| PR-2726 | In progress |  |
-| PR-2727 | In progress |  |
-| PR-2728 | In progress |  |
-| PR-2729 | In progress |  |
-| PR-2730 | In progress |  |
-| PR-2731 | In progress |  |
-| PR-2732 | In progress |  |
-| PR-2733 | In progress |  |
-| PR-2734 | In progress |  |
-| PR-2736 | In progress |  |
-| PR-2737 | In progress |  |
-| PR-2738 | In progress | #2738 open (draft) |
-| PR-2742 | In progress | #2742 open (draft) |
-| PR-2752 | In progress |  |
-| PR-2753 | In progress |  |
-| PR-2754 | In progress |  |
-| PR-2755 | In progress |  |
-| PR-2756 | In progress |  |
-| PR-2757 | In progress |  |
-| PR-2758 | In progress |  |
-| PR-2759 | In progress |  |
-| PR-2760 | In progress |  |
-| PR-2761 | In progress |  |
-| PR-2762 | In progress |  |
-| PR-2763 | In progress |  |
-| PR-2764 | In progress |  |
-| PR-2765 | In progress |  |
-| PR-2766 | In progress |  |
-| PR-2767 | In progress |  |
-| PR-2768 | In progress |  |
-| PR-2769 | In progress |  |
-| PR-2770 | In progress |  |
-| PR-2771 | In progress |  |
-| PR-2772 | In progress |  |
-| PR-2773 | In progress |  |
-| PR-2774 | In progress |  |
-| PR-2775 | In progress |  |
-| PR-2776 | In progress |  |
-| PR-2777 | In progress |  |
-| PR-2778 | In progress |  |
-| PR-2779 | In progress |  |
-| PR-2780 | In progress |  |
-| PR-2781 | In progress |  |
-| PR-2782 | In progress |  |
-| PR-2783 | In progress |  |
-| PR-2784 | In progress |  |
-| PR-2785 | In progress |  |
-| PR-2786 | In progress |  |
-| PR-2787 | In progress |  |
-| PR-2788 | In progress |  |
-| PR-2789 | In progress |  |
-| PR-2790 | In progress |  |
-| PR-2791 | In progress |  |
-| PR-2792 | In progress |  |
-| PR-2793 | In progress |  |
-| PR-2794 | In progress |  |
-| PR-2795 | In progress |  |
-| PR-2796 | In progress |  |
-| PR-2797 | In progress |  |
-| PR-2798 | In progress |  |
-| PR-2799 | In progress |  |
-| PR-2800 | In progress |  |
-| PR-2801 | In progress |  |
-| PR-2802 | In progress |  |
-| PR-2803 | In progress |  |
-| PR-2804 | In progress |  |
-| PR-2805 | In progress |  |
-| PR-2806 | In progress |  |
-| PR-2807 | In progress |  |
-| PR-2810 | In progress | #2810 open (draft) |
+| PR-2354 | In progress | #2354 |
+| PR-2355 | In progress | #2355 |
+| PR-2356 | In progress | #2356 |
+| PR-2357 | In progress | #2357 open |
+| PR-2358 | In progress | #1202 open (ready) |
+| PR-2359 | In progress | #2314 open (ready) |
+| PR-2360 | In progress | #2360, #2370, #3265 |
+| PR-2361 | In progress | #2361 open (ready) |
+| PR-2362 | In progress | #2362 open |
+| PR-2363 | In progress | #2369, #2306, #1707 |
+| PR-2364 | In progress | #2364 open |
+| PR-2365 | In progress | #2365 |
+| PR-2366 | In progress | #2366, #2371, #2871, #3265 |
+| PR-2367 | In progress | #2367 |
+| PR-2368 | In progress | #2368 open |
+| PR-2369 | In progress | #2369 open |
+| PR-2370 | In progress | #2370 |
+| PR-2371 | In progress | #2371 |
+| PR-2372 | In progress | #2372 |
+| PR-2373 | In progress | #2373 |
+| PR-2374 | In progress | #2374 open |
+| PR-2375 | In progress | #2375 open |
+| PR-2376 | In progress | #2376 open |
+| PR-2377 | In progress | #2377 open |
+| PR-2378 | In progress | #2378 open |
+| PR-2379 | In progress | #2379 open |
+| PR-2380 | In progress | #2380 open |
+| PR-2381 | In progress | #2381 open |
+| PR-2382 | In progress | #2382 open |
+| PR-2383 | In progress | #2383 open |
+| PR-2384 | In progress | #2384 open |
+| PR-2385 | In progress | #2385 open |
+| PR-2386 | In progress | #2386 open |
+| PR-2387 | In progress | #2387 open |
+| PR-2388 | In progress | #2388 open |
+| PR-2389 | In progress | #2389 open |
+| PR-2390 | In progress | #2390 open |
+| PR-2391 | In progress | #2391 open |
+| PR-2392 | In progress | #2392 open |
+| PR-2393 | In progress | #2393 open |
+| PR-2394 | In progress | #2394 open |
+| PR-2395 | In progress | #2395 open |
+| PR-2396 | In progress | #2396 open |
+| PR-2397 | In progress | #2397 open |
+| PR-2398 | In progress | #2398 open |
+| PR-2399 | In progress | #2399 open |
+| PR-2400 | In progress | #2400 open |
+| PR-2401 | In progress | #2401 open |
+| PR-2402 | In progress | #2402 open |
+| PR-2403 | In progress | #2403 open |
+| PR-2404 | In progress | #2404 open |
+| PR-2405 | In progress | #2405 open |
+| PR-2406 | In progress | #2406 open |
+| PR-2408 | In progress | #2408 open |
+| PR-2409 | In progress | #2409 open |
+| PR-2410 | In progress | #2410 open |
+| PR-2411 | In progress | #2411 open |
+| PR-2412 | In progress | #2412 open |
+| PR-2413 | In progress | #2413 open |
+| PR-2414 | In progress | #2414 open |
+| PR-2415 | In progress | #2415 open |
+| PR-2416 | In progress | #2416 open |
+| PR-2417 | In progress | #2417 open |
+| PR-2418 | In progress | #2418 open |
+| PR-2419 | In progress | #2419 open |
+| PR-2420 | In progress | #2420 open |
+| PR-2422 | In progress | #2422 open |
+| PR-2423 | In progress | #2423 open |
+| PR-2424 | In progress | #2424 open |
+| PR-2425 | In progress | #2425 open |
+| PR-2426 | In progress | #2426 open |
+| PR-2427 | In progress | #2427 open |
+| PR-2428 | In progress | #2428 open |
+| PR-2429 | In progress | #2429 open |
+| PR-2430 | In progress | #2430 open |
+| PR-2431 | In progress | #2431 open |
+| PR-2432 | In progress | #2432 open |
+| PR-2433 | In progress | #2433 open |
+| PR-2434 | In progress | #2434 open |
+| PR-2435 | In progress | #2435 open |
+| PR-2436 | In progress | #2436 open |
+| PR-2437 | In progress | #2437 open |
+| PR-2438 | In progress | #2438 open |
+| PR-2439 | In progress | #2439 open |
+| PR-2440 | In progress | #2440 open |
+| PR-2441 | In progress | #2441 open |
+| PR-2442 | In progress | #2442 open |
+| PR-2443 | In progress | #2443 open |
+| PR-2444 | In progress | #2444 open |
+| PR-2445 | In progress | #2445 open |
+| PR-2446 | In progress | #2446 open |
+| PR-2447 | In progress | #2447 open |
+| PR-2448 | In progress | #2448 open |
+| PR-2449 | In progress | #2449 open |
+| PR-2450 | In progress | #2450 open |
+| PR-2451 | In progress | #2451 open |
+| PR-2452 | In progress | #2452 open |
+| PR-2453 | In progress | #2453 open |
+| PR-2454 | In progress | #2454 open |
+| PR-2455 | In progress | #2455 open |
+| PR-2456 | In progress | #2456 open |
+| PR-2457 | In progress | #2457 open (ready) |
+| PR-2458 | In progress | #2458 open |
+| PR-2459 | In progress | #2459 open |
+| PR-2460 | In progress | #2460 open |
+| PR-2461 | In progress | #2461 open |
+| PR-2462 | In progress | #2462 open |
+| PR-2463 | In progress | #2463 open |
+| PR-2464 | In progress | #2464 open |
+| PR-2465 | In progress | #2465 open |
+| PR-2466 | In progress | #2466 open |
+| PR-2467 | In progress | #2467 open |
+| PR-2468 | In progress | #2468 open |
+| PR-2469 | In progress | #2469 open |
+| PR-2470 | In progress | #2470 open |
+| PR-2471 | In progress | #2471 open |
+| PR-2472 | In progress | #2472 open |
+| PR-2473 | In progress | #2473 open |
+| PR-2475 | In progress | #2475 open |
+| PR-2476 | In progress | #2476 open |
+| PR-2477 | In progress | #2477 open |
+| PR-2478 | In progress | #2478 open (ready) |
+| PR-2479 | In progress | #2479 open |
+| PR-2480 | In progress | #2480 open |
+| PR-2481 | In progress | #2481 (state unchecked) |
+| PR-2482 | In progress | #2482 open |
+| PR-2483 | In progress | #2483 open |
+| PR-2484 | In progress | #2484 open |
+| PR-2485 | In progress | #2485 open |
+| PR-2486 | In progress | #2486 open |
+| PR-2487 | In progress | #2487 open |
+| PR-2488 | Superseded | #2488 open |
+| PR-2489 | In progress | #2489 open |
+| PR-2490 | In progress | #2490 open |
+| PR-2491 | In progress | #2491 open (ready) |
+| PR-2492 | In progress | #2492 open |
+| PR-2493 | In progress | #2493 open |
+| PR-2494 | In progress | #2494 open (ready) |
+| PR-2495 | In progress | #2495 open |
+| PR-2496 | In progress | #2496 open |
+| PR-2497 | In progress | #2497 open |
+| PR-2498 | In progress | #2498 open |
+| PR-2499 | In progress | #2499 open |
+| PR-2500 | In progress | #2500 open |
+| PR-2501 | In progress | #2501 open |
+| PR-2502 | In progress | #2502 open |
+| PR-2503 | In progress | #2503 open |
+| PR-2504 | In progress | #2504 open |
+| PR-2505 | In progress | #2505 open (ready) |
+| PR-2506 | In progress | #2506 open (ready) |
+| PR-2507 | In progress | #2507 open |
+| PR-2508 | In progress | #2508 open |
+| PR-2509 | In progress | #2509 open (ready) |
+| PR-2510 | In progress | #2510 open (ready) |
+| PR-2511 | In progress | #2511 open (ready) |
+| PR-2512 | In progress | #2512 open (ready) |
+| PR-2513 | In progress | #2513 open (ready) |
+| PR-2514 | In progress | #2514 open (ready) |
+| PR-2515 | In progress | #2515 open (ready) |
+| PR-2516 | In progress | #2516 open (ready) |
+| PR-2517 | In progress | #2517 open (ready) |
+| PR-2518 | In progress | #2518 open |
+| PR-2519 | In progress | #2519 open (ready) |
+| PR-2520 | In progress | #2520 open |
+| PR-2522 | In progress | #2522 open (ready) |
+| PR-2523 | In progress | #2523 open (ready) |
+| PR-2524 | In progress | #2524 open (ready) |
+| PR-2525 | In progress | #2525 open |
+| PR-2526 | In progress | #2526 open |
+| PR-2527 | In progress | #2527 open (ready) |
+| PR-2528 | In progress | #2528 open |
+| PR-2529 | In progress | #2529 open (ready) |
+| PR-2530 | In progress | #2530 open |
+| PR-2531 | In progress | #2531 open |
+| PR-2532 | In progress | #2532 open |
+| PR-2533 | In progress | #2533 open |
+| PR-2534 | In progress | #2534 open |
+| PR-2535 | In progress | #2535 open |
+| PR-2536 | In progress | #2536 open |
+| PR-2538 | In progress | #2538 open |
+| PR-2539 | In progress | #2539 open |
+| PR-2541 | In progress | #2541 open |
+| PR-2542 | In progress | #2542 open |
+| PR-2543 | In progress | #2543 open |
+| PR-2544 | In progress | #2544 (state unchecked) |
+| PR-2545 | In progress | #2545 open |
+| PR-2546 | In progress | #2546 open |
+| PR-2547 | In progress | #2547 open |
+| PR-2549 | In progress | #2549 open |
+| PR-2550 | In progress | #2550 open |
+| PR-2551 | In progress | #2551 open |
+| PR-2552 | In progress | #2552 open (ready) |
+| PR-2553 | In progress | #2553 open (ready) |
+| PR-2554 | In progress | #2554 open (ready) |
+| PR-2555 | In progress | #2555 open (ready) |
+| PR-2556 | In progress | #2556 open (ready) |
+| PR-2557 | In progress | #2557 open |
+| PR-2558 | In progress | #2558 open (ready) |
+| PR-2559 | In progress | #2559 open |
+| PR-2560 | In progress | #2560 open |
+| PR-2561 | In progress | #2561 open |
+| PR-2562 | In progress | #2562 open |
+| PR-2563 | In progress | #2563 merged |
+| PR-2564 | In progress | #2564 open |
+| PR-2565 | In progress | #2565 open |
+| PR-2566 | In progress | #2566 open |
+| PR-2567 | In progress | #2567 open |
+| PR-2569 | In progress | #2569 (state unchecked) |
+| PR-2570 | In progress | #2570 open |
+| PR-2571 | In progress | #2571 open |
+| PR-2572 | In progress | #2572 open |
+| PR-2573 | In progress | #2573, #3232 |
+| PR-2574 | In progress | #2574 open |
+| PR-2575 | In progress | #2575 open |
+| PR-2576 | In progress | #2576 open |
+| PR-2577 | In progress | #2577 closed |
+| PR-2578 | In progress | #2578 open |
+| PR-2579 | In progress | #2579 open |
+| PR-2580 | In progress | #2580 open |
+| PR-2581 | In progress | #2581 open |
+| PR-2582 | In progress | #2582 open |
+| PR-2583 | In progress | #2583 open |
+| PR-2584 | In progress | #2584 open |
+| PR-2585 | In progress | #2585 open |
+| PR-2586 | In progress | #2586 closed, #1971 |
+| PR-2587 | In progress | #2587 closed, #1973 |
+| PR-2588 | In progress | #2588 open (stacked) |
+| PR-2589 | In progress | #2589 open |
+| PR-2590 | In progress | #2590 open |
+| PR-2591 | In progress | #2591 closed, #1983 |
+| PR-2592 | In progress | #2592 open (stacked) |
+| PR-2593 | In progress | #2593 closed, #1999 |
+| PR-2594 | In progress | #2594 open |
+| PR-2595 | In progress | #2595 closed, #2031 |
+| PR-2596 | In progress | #2596 open |
+| PR-2597 | In progress | #2597 closed, #2033 |
+| PR-2598 | In progress | #2598 open |
+| PR-2599 | In progress | #2599 closed, #2039 |
+| PR-2600 | In progress | #2600 open |
+| PR-2601 | In progress | #2601 closed, #2041 |
+| PR-2602 | In progress | #2602 open |
+| PR-2603 | In progress | #2603 open |
+| PR-2604 | In progress | #2604 open (ready) |
+| PR-2605 | In progress | #2605 open (ready) |
+| PR-2606 | In progress | #2606 open (ready) |
+| PR-2607 | In progress | #2607 open |
+| PR-2608 | In progress | #2608 open |
+| PR-2609 | In progress | #2609 open |
+| PR-2610 | In progress | #2610 open |
+| PR-2611 | In progress | #2611 open |
+| PR-2612 | In progress | #2612 open |
+| PR-2613 | In progress | #2613 open |
+| PR-2614 | In progress | #2614 open |
+| PR-2615 | In progress | #2615 open |
+| PR-2616 | In progress | #2616 open |
+| PR-2617 | In progress | #2617 open |
+| PR-2618 | In progress | #2618 open |
+| PR-2619 | In progress | #2619 open |
+| PR-2620 | In progress | #2620 open |
+| PR-2621 | In progress | #2621 open |
+| PR-2622 | In progress | #2622 open |
+| PR-2623 | In progress | #2623 open |
+| PR-2624 | In progress | #2624 open |
+| PR-2625 | In progress | #2625 open |
+| PR-2626 | In progress | #2626 open |
+| PR-2627 | In progress | #2627 open |
+| PR-2628 | In progress | #2628 open (ready) |
+| PR-2629 | In progress | #2629 open |
+| PR-2630 | In progress | #2630 open |
+| PR-2631 | In progress | #2631 open |
+| PR-2632 | In progress | #2632 open |
+| PR-2633 | In progress | #2633 open |
+| PR-2634 | In progress | #2634 open |
+| PR-2635 | In progress | #2635 open |
+| PR-2636 | In progress | #2636 open |
+| PR-2637 | In progress | #2637 open |
+| PR-2639 | In progress | #2639 open |
+| PR-2640 | In progress | #2640 open |
+| PR-2641 | In progress | #2641 open |
+| PR-2642 | In progress | #2642 open |
+| PR-2651 | In progress | #2651 open |
+| PR-2652 | In progress | #2652 open |
+| PR-2653 | In progress | #2653 open |
+| PR-2654 | In progress | #2654 open |
+| PR-2655 | In progress | #2655 open |
+| PR-2656 | In progress | #2656 open |
+| PR-2657 | In progress | #2657 open |
+| PR-2658 | In progress | #2658 open |
+| PR-2659 | In progress | #2659 open |
+| PR-2660 | In progress | #2660 open |
+| PR-2661 | In progress | #2661 open |
+| PR-2662 | In progress | #2662, #3206 |
+| PR-2663 | In progress | #2663 open |
+| PR-2664 | In progress | #2664 open |
+| PR-2665 | In progress | #2665 open |
+| PR-2666 | In progress | #2666, #3207 |
+| PR-2667 | In progress | #2667 open |
+| PR-2668 | In progress | #2668 open |
+| PR-2669 | In progress | #2669 open |
+| PR-2670 | In progress | #2670, #3208 |
+| PR-2671 | In progress | #2671 open |
+| PR-2672 | In progress | #2672 open |
+| PR-2673 | In progress | #2673 open |
+| PR-2674 | In progress | #2674 open |
+| PR-2675 | In progress | #2675 open |
+| PR-2677 | In progress | #2677 open |
+| PR-2678 | In progress | #2678 open |
+| PR-2679 | In progress | #2679 open |
+| PR-2680 | In progress | #2680 open |
+| PR-2681 | In progress | #2681 open |
+| PR-2682 | In progress | #2682 open |
+| PR-2683 | In progress | #2683 open |
+| PR-2684 | In progress | #2684 open |
+| PR-2685 | In progress | #2685 open |
+| PR-2686 | In progress | #2686 open |
+| PR-2687 | In progress | #2687 open |
+| PR-2688 | In progress | #2688 open |
+| PR-2689 | In progress | #2689 (closed, Muse reopening) |
+| PR-2690 | In progress | #2690 open |
+| PR-2691 | In progress | #2691, #3210 |
+| PR-2692 | In progress | #2692 open |
+| PR-2694 | In progress | #2694 open |
+| PR-2695 | In progress | #2695 open |
+| PR-2696 | In progress | #2696 open |
+| PR-2697 | In progress | #2697 open |
+| PR-2698 | In progress | #2698, #3229 |
+| PR-2699 | In progress | #2699 open |
+| PR-2700 | In progress | #2700 open |
+| PR-2701 | In progress | #2701 open |
+| PR-2702 | In progress | #2702 open |
+| PR-2703 | In progress | #2703 open |
+| PR-2704 | In progress | #2704, #3230 |
+| PR-2705 | In progress | #2705 open |
+| PR-2706 | In progress | #2706, #3231 |
+| PR-2707 | In progress | #2707 open |
+| PR-2708 | In progress | #2708 open |
+| PR-2709 | In progress | #2709 open |
+| PR-2710 | In progress | #2710 open |
+| PR-2711 | In progress | #2711 open |
+| PR-2712 | In progress | #2712 open |
+| PR-2713 | In progress | #2713 open |
+| PR-2714 | In progress | #2714 open |
+| PR-2715 | In progress | #2715 open |
+| PR-2716 | In progress | #2716, #3233 |
+| PR-2722 | In progress | #2722 open |
+| PR-2723 | In progress | #2723 open |
+| PR-2724 | In progress | #2724 open |
+| PR-2725 | In progress | #2725 open |
+| PR-2726 | In progress | #2726, #3236 |
+| PR-2727 | In progress | #2727 open |
+| PR-2728 | In progress | #2728 open |
+| PR-2729 | In progress | #2729 open |
+| PR-2730 | In progress | #2730 open |
+| PR-2731 | In progress | #2731, #3237 |
+| PR-2732 | In progress | #2732 open |
+| PR-2733 | In progress | #3276 |
+| PR-2734 | In progress | #2734 open |
+| PR-2736 | In progress | #2736 open |
+| PR-2737 | In progress | #2737 open |
+| PR-2738 | In progress | #2738 open (ready), #3250 |
+| PR-2742 | In progress | #2742 open (ready) |
+| PR-2752 | In progress | #2752 open |
+| PR-2753 | In progress | #2753 open |
+| PR-2754 | In progress | #2754 closed |
+| PR-2755 | In progress | #2755 open |
+| PR-2756 | In progress | #2756 open |
+| PR-2757 | In progress | #2757 open |
+| PR-2758 | In progress | #2758 open |
+| PR-2759 | In progress | #2759 open |
+| PR-2760 | In progress | #2760 closed |
+| PR-2761 | In progress | #2761 open |
+| PR-2762 | In progress | #2762 open |
+| PR-2763 | In progress | #2763 open |
+| PR-2764 | In progress | #2764 open |
+| PR-2765 | In progress | #2765 closed (duplicate of #2100) |
+| PR-2766 | In progress | #2766, #3239 |
+| PR-2767 | In progress | #2767 open |
+| PR-2768 | In progress | #2768 open |
+| PR-2769 | In progress | #2769 open |
+| PR-2770 | In progress | #2770, #3225 |
+| PR-2771 | In progress | #2771 open |
+| PR-2772 | In progress | #2772 open |
+| PR-2773 | In progress | #2773 open |
+| PR-2774 | In progress | #2774, #3223 |
+| PR-2775 | In progress | #2775, #3240 |
+| PR-2776 | In progress | #2776 open |
+| PR-2777 | In progress | #2777 open |
+| PR-2778 | In progress | #2778 open |
+| PR-2779 | In progress | #2779 open |
+| PR-2780 | In progress | #2780 open |
+| PR-2781 | In progress | #2781 open |
+| PR-2782 | In progress | #2782 open |
+| PR-2783 | In progress | #2783 open |
+| PR-2784 | In progress | #2784 open |
+| PR-2785 | In progress | #2785 open |
+| PR-2786 | In progress | #2786 open |
+| PR-2787 | In progress | #2787 open |
+| PR-2788 | In progress | #2788 open |
+| PR-2789 | In progress | #2789 open |
+| PR-2790 | In progress | #2790 open |
+| PR-2791 | In progress | #2791 open |
+| PR-2792 | In progress | #2792 open |
+| PR-2793 | In progress | #2793 open |
+| PR-2794 | In progress | #2794 open |
+| PR-2795 | In progress | #2795 open |
+| PR-2796 | In progress | #2796 open |
+| PR-2797 | In progress | #2797 open |
+| PR-2798 | In progress | #2798 open |
+| PR-2799 | In progress | #1840 open (ready) |
+| PR-2800 | In progress | #1406 open (ready), #3277 |
+| PR-2801 | In progress | #2801 open (ready) |
+| PR-2802 | In progress | #2802 open (ready) |
+| PR-2803 | In progress | #2803 open (ready) |
+| PR-2804 | In progress | #2804 open (ready) |
+| PR-2805 | In progress | #2805 open (ready) |
+| PR-2806 | In progress | #2806 open (ready) |
+| PR-2807 | In progress | #2807 open (ready) |
+| PR-2810 | In progress | #2810 open (ready) |
 | PR-2811 | In progress | #2811 open |
 | PR-2812 | In progress | #2812 open |
 | PR-2813 | In progress | #2813 open |
 | PR-2814 | In progress | #2814 open |
 | PR-2817 | In progress | #2817 open |
-| PR-2818 | In progress | #2818 open (draft) |
 | PR-2819 | In progress | #2819 open |
-| PR-2823 | In progress | #2823 open (draft) |
-| PR-2829 | In progress | #2829 open |
-| PR-2830 | In progress | #2830 open |
-| PR-2831 | In progress | #2831 open |
-| PR-2832 | In progress | #2832 open |
-| PR-2833 | In progress | #2833 open |
+| PR-2823 | In progress | #2823 open (ready) |
+| PR-2829 | In progress | #2829 open (ready) |
+| PR-2830 | In progress | #2830 open (ready) |
+| PR-2831 | In progress | #2831 open (ready) |
+| PR-2832 | In progress | #2832 open (ready) |
+| PR-2833 | In progress | #2833 open (ready) |
 | PR-2834 | In progress | #2834 open |
-| PR-2835 | In progress | #2835 open (draft) |
-| PR-2836 | In progress | #2836 open (draft) |
-| PR-2837 | In progress | #2837 open (draft) |
-| PR-2848 | In progress | #2848 open (draft per relay) |
+| PR-2835 | In progress | #2835 open (ready) |
+| PR-2836 | In progress | #2836 open (ready) |
+| PR-2837 | In progress | #2837 open (ready) |
+| PR-2838 | Done | #2838 closed (draft); content on main per Package A (docs/repo-files-followup) |
+| PR-2839 | Done | #2839 closed (draft); content on main per Package A (docs/repo-files-followup) |
+| PR-2840 | Done | #2840 closed (draft); content on main per Package A (docs/repo-files-followup) |
+| PR-2841 | Done | #2841 closed (draft); content on main per Package A (docs/repo-files-followup) |
+| PR-2842 | Done | #2842 closed (draft); content on main per Package A (docs/repo-files-followup) |
+| PR-2843 | Done | #2843 closed (draft); content on main per Package A (docs/repo-files-followup) |
+| PR-2844 | Done | #2844 closed (draft); content on main per Package A (docs/repo-files-followup) |
+| PR-2845 | Done | #2845 closed (draft); content on main per Package A (docs/repo-files-followup) |
+| PR-2846 | In progress | #2846 closed (draft); content on main per Package A (docs/repo-files-followup), #3243 |
+| PR-2847 | Done | #2847 closed (draft); content on main per Package A (docs/repo-files-followup) |
+| PR-2848 | In progress | #2848 open (ready) |
 | PR-2849 | In progress | #2849 open |
-| PR-2850 | In progress | #2850 open (draft) |
-| PR-2851 | In progress | #2851 open (draft) |
-| PR-2852 | In progress | #2852 open (draft) |
-| PR-2853 | In progress | #2853 open (draft) |
-| PR-2854 | In progress | #2854 open (draft) |
-| PR-2855 | In progress | #2855 open (draft) |
-| PR-2856 | In progress | #2856 open (draft) |
-| PR-2857 | In progress | #2857 open (draft) |
-| PR-2858 | In progress | #2858 open (draft) |
-| PR-2859 | In progress | #2859 open (draft) |
-| PR-2860 | In progress | #2860 open (draft) |
-| PR-2861 | In progress | #2861 open (draft) |
-| PR-2862 | In progress | #2862 open (draft) |
-| PR-2863 | In progress | #2863 open (draft) |
-| PR-2864 | In progress | #2864 open (draft) |
-| PR-2865 | In progress | #2865 open (draft) |
-| PR-2866 | In progress | #2866 open (draft) |
-| PR-2867 | In progress | #2867 open (draft) |
-| PR-2868 | In progress | #2868 open (draft) |
-| PR-2869 | In progress | #2869 open (draft) |
-| PR-2870 | In progress | #2870 open (draft) |
-| PR-2871 | In progress | #2871 open (draft) |
-| PR-2872 | In progress | #2872 open (draft) |
-| PR-2873 | In progress | #2873 open (draft) |
-| PR-2874 | In progress | #2874 open (draft) |
-| PR-2875 | In progress | #2875 open (draft) |
-| PR-2876 | In progress | #2876 open (draft) |
-| PR-2877 | In progress | #2877 open (draft) |
-| PR-2878 | In progress | #2878 open (draft) |
-| PR-2879 | In progress | #2879 open (draft) |
-| PR-2880 | In progress | #2880 open (draft) |
-| PR-2881 | In progress | #2881 open (draft) |
-| PR-2882 | In progress | #2882 open (draft) |
-| PR-2883 | In progress | #2883 open (draft) |
-| PR-2886 | In progress |  |
-| PR-2887 | In progress |  |
-| PR-2888 | In progress |  |
-| PR-2889 | In progress |  |
-| PR-2890 | In progress |  |
-| PR-2891 | In progress |  |
-| PR-2892 | In progress |  |
-| PR-2893 | In progress |  |
-| PR-2894 | In progress |  |
-| PR-2895 | In progress |  |
-| PR-2896 | In progress |  |
-| PR-2897 | In progress |  |
-| PR-2898 | In progress |  |
-| PR-2899 | In progress |  |
-| PR-2900 | In progress |  |
-| PR-353 | In progress |  |
-| PR-373 | In progress |  |
-| PR-392 | In progress |  |
-| PR-395 | In progress |  |
-| PR-421 | In progress |  |
-| PR-430 | In progress |  |
-| PR-529 | In progress |  |
-| PR-532 | In progress |  |
-| PR-584 | In progress |  |
-| PR-596 | In progress |  |
-| PR-611 | In progress |  |
-| PR-664 | In progress |  |
-| PR-707 | In progress |  |
-| PR-873 | In progress |  |
-| PR-877 | In progress |  |
+| PR-2850 | In progress | #2850 open (ready), #3241 |
+| PR-2851 | In progress | #2851 open (ready), #3242 |
+| PR-2852 | In progress | #2852 open (ready), #3253 |
+| PR-2853 | In progress | #2853 open (ready) |
+| PR-2854 | In progress | #2854 open (ready), #3254 |
+| PR-2855 | In progress | #2855 open (ready) |
+| PR-2856 | In progress | #2856 open (ready), #3256 |
+| PR-2857 | In progress | #2857 open (ready) |
+| PR-2858 | In progress | #2858 open (ready), #3259 |
+| PR-2859 | In progress | #2859 open (ready) |
+| PR-2860 | In progress | #2860 open (ready) |
+| PR-2861 | In progress | #2861 open (ready), #3260 |
+| PR-2862 | In progress | #2862 open (ready), #3261 |
+| PR-2863 | In progress | #2863 open (ready), #3262 |
+| PR-2864 | In progress | #2864 open (ready), #3263 |
+| PR-2865 | In progress | #2865 open (ready), #3264 |
+| PR-2866 | In progress | #2866 open (ready) |
+| PR-2867 | In progress | #2867 open (ready) |
+| PR-2868 | In progress | #2868 open (ready), #3266 |
+| PR-2869 | In progress | #2869 open (ready), #3267 |
+| PR-2870 | In progress | #2870 open (ready), #3270 |
+| PR-2871 | In progress | #2871 open (ready), #3271 |
+| PR-2872 | In progress | #2872 open (ready), #3272 |
+| PR-2873 | In progress | #2873 open (ready), #3273 |
+| PR-2874 | In progress | #2874 open (ready), #3274 |
+| PR-2875 | In progress | #2875 open (ready) |
+| PR-2876 | In progress | #2876 open (ready), #3275 |
+| PR-2877 | In progress | #2877 open (ready) |
+| PR-2878 | In progress | #2878 open (ready) |
+| PR-2879 | In progress | #2879 open (ready) |
+| PR-2880 | In progress | #2880 open (ready) |
+| PR-2881 | In progress | #2881 open (ready) |
+| PR-2882 | In progress | #2882 open (ready) |
+| PR-2883 | In progress | #2883 open (ready) |
+| PR-2886 | In progress | #2886 |
+| PR-2887 | In progress | #2887 |
+| PR-2888 | In progress | #2888 |
+| PR-2890 | In progress | #2890 |
+| PR-2891 | In progress | #2891 open |
+| PR-2892 | In progress | #2892 |
+| PR-2893 | In progress | #2893 open |
+| PR-2894 | In progress | #2894 |
+| PR-2895 | In progress | #2895 |
+| PR-2899 | In progress | #2899 open (ready) |
+| PR-2903 | In progress | #2903 open |
+| PR-2904 | In progress | #2904 open (ready) |
+| PR-2905 | In progress | #2905 |
+| PR-2907 | In progress | #2907 open (ready) |
+| PR-2908 | In progress | #2908 open (ready) |
+| PR-2909 | In progress | #2909 open (ready) |
+| PR-2911 | In progress | #2911 open |
+| PR-2913 | In progress | #2913 open (draft) |
+| PR-2914 | In progress | #2914 open (ready) |
+| PR-2915 | In progress | #2915 open (ready) |
+| PR-2916 | In progress | #2916 open (ready) |
+| PR-2917 | In progress | #2917 open (ready) |
+| PR-2918 | In progress | #2918 closed (carried by #2936 merged) |
+| PR-2919 | In progress | #2919 closed (carried by #2936 merged) |
+| PR-2920 | In progress | #2920 closed (carried by #2936 merged) |
+| PR-2922 | In progress | #2922 open (ready) |
+| PR-2923 | In progress | #2923 open (ready) |
+| PR-2924 | In progress | #2924 open (ready) |
+| PR-2926 | In progress | #2926 open (ready) |
+| PR-2927 | In progress | #2927 closed; #2886 open (different implementation: NewMovementDialog, not the page) |
+| PR-2928 | In progress | #2928 open (ready) |
+| PR-2929 | In progress | #2929 open (ready) |
+| PR-2930 | In progress | #2930 open (ready) |
+| PR-2931 | In progress | #2931 open (ready); carrier #2892 |
+| PR-2932 | In progress | #2932 open (ready) |
+| PR-2933 | In progress | #2933 open (draft) |
+| PR-2935 | In progress | #2935 open (draft) |
+| PR-2937 | In progress | #2937 draft |
+| PR-2938 | In progress | #2938 draft |
+| PR-2939 | In progress | #2939 open |
+| PR-2940 | In progress | #2940 open |
+| PR-2948 | In progress | #2948 draft |
+| PR-2949 | In progress | #2949 open |
+| PR-2950 | In progress | #2950 |
+| PR-2952 | In progress | #2952 open |
+| PR-2953 | In progress | #2953 open |
+| PR-2954 | In progress | #2954 open |
+| PR-2955 | In progress | #2955 open |
+| PR-2958 | In progress | #2958 draft, #3251 |
+| PR-2961 | In progress | #2961 open |
+| PR-2962 | In progress | #2962 open |
+| PR-2963 | In progress | #2963 closed; carried by #2980 (open) |
+| PR-2964 | In progress | #2964 open |
+| PR-2965 | In progress | #2965 open |
+| PR-2966 | In progress | #2966 open |
+| PR-2967 | In progress | #2967 open |
+| PR-2968 | In progress | #2968 open |
+| PR-2970 | In progress | #2970 open |
+| PR-2971 | In progress | #2971 open |
+| PR-2972 | In progress | #2972 open |
+| PR-2973 | In progress | #2973 closed; carried by #3004 (open) |
+| PR-2975 | In progress | #2975 open |
+| PR-2976 | In progress | #2976 open |
+| PR-2977 | In progress | #2977 open |
+| PR-2978 | In progress | #2978 open |
+| PR-2979 | In progress | #2979 open |
+| PR-2980 | In progress | #2980 open |
+| PR-2981 | In progress | #2981 closed; carried by #2984 (open) |
+| PR-2982 | In progress | #2982 open |
+| PR-2983 | In progress | #2983 open |
+| PR-2984 | In progress | #2984 open |
+| PR-2985 | In progress | #2985 open |
+| PR-2986 | In progress | #2986 open |
+| PR-2987 | In progress | #2987 open |
+| PR-2988 | In progress | #2988 open |
+| PR-2989 | In progress | #2989 open |
+| PR-2991 | In progress | #2991 open |
+| PR-2992 | In progress | #2992 open |
+| PR-2993 | In progress | #2993 open |
+| PR-2994 | In progress | #2994 open |
+| PR-2995 | In progress | #2995 open |
+| PR-2996 | In progress | #2996 open |
+| PR-2997 | In progress | #2997 open |
+| PR-2998 | Superseded | #2998 open |
+| PR-2999 | In progress | #2999 open |
+| PR-3000 | In progress | #3000 closed; carried by #3005 and #3002 (open) |
+| PR-3001 | In progress | #3001 open |
+| PR-3002 | In progress | #3002 open |
+| PR-3003 | In progress | #3003 open |
+| PR-3004 | In progress | #3004 open |
+| PR-3005 | In progress | #3005 open |
+| PR-3006 | In progress | #3006 open |
+| PR-3007 | In progress | #3007 |
+| PR-3008 | In progress | #3008 |
+| PR-3009 | In progress | #3009 |
+| PR-3010 | In progress | #3010 |
+| PR-3011 | In progress | #3011 |
+| PR-3012 | In progress | #3012 |
+| PR-3013 | In progress | #3013 open |
+| PR-3014 | In progress | #3014 |
+| PR-3015 | In progress | #3015 |
+| PR-3016 | In progress | #3016 |
+| PR-3017 | In progress | #3017 |
+| PR-3018 | In progress | #3018 |
+| PR-3019 | In progress | #3019 open |
+| PR-3021 | In progress | #3021 |
+| PR-3022 | In progress | #3022 |
+| PR-3023 | In progress | #3023 |
+| PR-3024 | In progress | #3024 |
+| PR-3025 | In progress | #3025 |
+| PR-3026 | In progress | #3026 |
+| PR-3027 | In progress | #3027 |
+| PR-3028 | In progress | #3028 |
+| PR-3029 | In progress | #3029 |
+| PR-3030 | In progress | #3030 |
+| PR-3031 | In progress | #3031 |
+| PR-3032 | In progress | #3032 |
+| PR-3033 | In progress | #3033 |
+| PR-3034 | In progress | #3034 |
+| PR-3035 | In progress | #3035 |
+| PR-3036 | In progress | #3036 |
+| PR-3037 | In progress | #3037 |
+| PR-3038 | In progress | #3038 |
+| PR-3039 | In progress | #3039 |
+| PR-3040 | In progress | #3040 |
+| PR-3041 | In progress | #3041 |
+| PR-3042 | In progress | #3042 |
+| PR-3043 | In progress | #3043 |
+| PR-3044 | In progress | #3044 |
+| PR-3045 | In progress | #3045 |
+| PR-3046 | In progress | #3046 |
+| PR-3047 | In progress | #3047 |
+| PR-3048 | In progress | #3048 |
+| PR-3049 | In progress | #3049 |
+| PR-3050 | In progress | #3050 |
+| PR-3051 | In progress | #3051 |
+| PR-3052 | In progress | #3052 |
+| PR-3053 | In progress | #3053 |
+| PR-3054 | In progress | #3054 |
+| PR-3055 | In progress | #3055 |
+| PR-3056 | In progress | #3056 |
+| PR-3057 | In progress | #3057 |
+| PR-3058 | In progress | #3058 |
+| PR-3059 | In progress | #3059 |
+| PR-3060 | In progress | #3060 |
+| PR-3061 | In progress | #3061 |
+| PR-3062 | In progress | #3062 |
+| PR-3063 | In progress | #3063 |
+| PR-3064 | In progress | #3064 |
+| PR-3065 | In progress | #3065 |
+| PR-3066 | In progress | #3066 |
+| PR-3067 | In progress | #3067 |
+| PR-3068 | In progress | #3068 |
+| PR-3069 | In progress | #3069 |
+| PR-3070 | In progress | #3070 |
+| PR-3071 | In progress | #3071 |
+| PR-3072 | In progress | #3072 |
+| PR-3073 | In progress | #3073 |
+| PR-3074 | In progress | #3074 |
+| PR-3076 | In progress | #3076 |
+| PR-3077 | In progress | #3077 |
+| PR-3078 | In progress | #3078 |
+| PR-3079 | In progress | #3079 |
+| PR-3080 | In progress | #3080 |
+| PR-3081 | In progress | #3081 |
+| PR-3082 | In progress | #3082 |
+| PR-3083 | In progress | #3083 |
+| PR-3085 | In progress | #3085 |
+| PR-3086 | In progress | #3086 |
+| PR-3087 | In progress | #3087 |
+| PR-3088 | In progress | #3088 |
+| PR-3089 | In progress | #3089 |
+| PR-3090 | In progress | #3090 |
+| PR-3091 | In progress | #3091 |
+| PR-3092 | In progress | #3092 |
+| PR-3093 | In progress | #3093 |
+| PR-3094 | In progress | #3094 |
+| PR-3095 | In progress | #3095 |
+| PR-3096 | In progress | #3096 |
+| PR-3097 | In progress | #3097 |
+| PR-3098 | In progress | #3098 |
+| PR-3099 | In progress | #3099 |
+| PR-3100 | In progress | #3100 |
+| PR-3101 | In progress | #3101 |
+| PR-3102 | In progress | #3102 |
+| PR-3103 | In progress | #3103 |
+| PR-3104 | In progress | #3104 |
+| PR-3105 | In progress | #3105 |
+| PR-3106 | In progress | #3106 |
+| PR-3107 | In progress | #3107 |
+| PR-3108 | In progress | #3108 |
+| PR-3109 | In progress | #3109 |
+| PR-3110 | In progress | #3110 |
+| PR-3111 | In progress | #3111 |
+| PR-3112 | In progress | #3112 |
+| PR-3113 | In progress | #3113, #3219 |
+| PR-3114 | In progress | #3114 |
+| PR-3115 | In progress | #3115 |
+| PR-3116 | In progress | #3116 |
+| PR-3117 | In progress | #3117 |
+| PR-3118 | In progress | #3118 |
+| PR-3119 | In progress | #3119 |
+| PR-3120 | In progress | #3120, #3220, #3221, #3224, #3226, #3228 |
+| PR-3121 | In progress | #3121 |
+| PR-3122 | In progress | #3122 |
+| PR-3123 | In progress | #3123 |
+| PR-3124 | In progress | #3124 |
+| PR-3125 | In progress | #3125 |
+| PR-3126 | In progress | #3126 |
+| PR-3127 | In progress | #3127 |
+| PR-3128 | In progress | #3128 |
+| PR-3129 | In progress | #3129 |
+| PR-3130 | In progress | #3130 |
+| PR-3131 | In progress | #3131 |
+| PR-3132 | In progress | #3132 |
+| PR-3133 | In progress | #3133 |
+| PR-3134 | In progress | #3134, #3218 |
+| PR-3135 | In progress | #3135 |
+| PR-3136 | In progress | #3136 |
+| PR-3137 | In progress | #3137 |
+| PR-3138 | In progress | #3138 |
+| PR-3139 | In progress | #3139 |
+| PR-3140 | In progress | #3140, #3216 |
+| PR-3141 | In progress | #3141 |
+| PR-3142 | In progress | #3142, #2300 |
+| PR-3143 | In progress | #3143 |
+| PR-3144 | In progress | #3144 |
+| PR-3145 | In progress | #3145 |
+| PR-3146 | In progress | #3146 |
+| PR-3147 | In progress | #3147 |
+| PR-3148 | In progress | #3148 |
+| PR-3149 | In progress | #3149 |
+| PR-3150 | In progress | #3150 |
+| PR-3151 | In progress | #3151 |
+| PR-3152 | In progress | #3152 |
+| PR-3153 | In progress | #3153 |
+| PR-3154 | In progress | #3154 |
+| PR-3155 | In progress | #3155 |
+| PR-3156 | In progress | #3156 |
+| PR-3157 | In progress | #3157 |
+| PR-3158 | In progress | #3158 |
+| PR-3159 | In progress | #3159 |
+| PR-3160 | In progress | #3160 |
+| PR-3161 | In progress | #3161 |
+| PR-3162 | In progress | #3162 |
+| PR-3163 | In progress | #3163 |
+| PR-3164 | In progress | #3164 |
+| PR-3165 | In progress | #3165 |
+| PR-3166 | In progress | #3166 |
+| PR-3167 | In progress | #3167 |
+| PR-3168 | In progress | #3168 |
+| PR-3169 | In progress | #3169 |
+| PR-3170 | In progress | #3170 |
+| PR-3171 | In progress | #3171 |
+| PR-3172 | In progress | #3172 |
+| PR-3173 | In progress | #3173 |
+| PR-3174 | In progress | #3174 |
+| PR-3175 | In progress | #3175 |
+| PR-3176 | In progress | #3176 |
+| PR-3177 | In progress | #3177 |
+| PR-3178 | In progress | #3178 |
+| PR-3179 | In progress | #3179 |
+| PR-3180 | In progress | #3180 |
+| PR-3181 | In progress | #3181 |
+| PR-3182 | In progress | #3182 |
+| PR-3183 | In progress | #3183 |
+| PR-3184 | In progress | #3184 |
+| PR-3185 | In progress | #3185 |
+| PR-3186 | In progress | #3186 |
+| PR-3187 | In progress | #3187 |
+| PR-3188 | In progress | #3188 |
+| PR-3189 | In progress | #3189 |
+| PR-3190 | In progress | #3190 |
+| PR-3191 | In progress | #3191 |
+| PR-3195 | In progress | #3195 |
+| PR-3204 | In progress | #3204 |
+| PR-3278 | In progress | #3278 |
+| PR-3283 | In progress | #3283 |
+| PR-3285 | In progress | #3285 |
+| PR-3286 | In progress | #3286 |
+| PR-3287 | In progress | #3287 |
+| PR-3294 | In progress | #3294 |
+| PR-3297 | In progress | #3297 |
+| PR-3298 | In progress | #3298 |
+| PR-3306 | In progress | #3306 |
+| PR-3307 | In progress | #3307 |
+| PR-3308 | In progress | #3308 |
+| PR-3309 | In progress | #3309 |
+| PR-3310 | In progress | #3310 |
+| PR-3311 | In progress | #3311 |
+| PR-3312 | In progress | #3312 |
+| PR-3313 | In progress | #3313 |
+| PR-3314 | In progress | #3314 |
+| PR-3315 | In progress | #3315 |
+| PR-3316 | In progress | #3316 |
+| PR-353 | In progress | #353 closed |
+| PR-421 | In progress | #421 closed |
+| PR-430 | In progress | #430 closed |
+| PR-529 | In progress | #529 closed |
+| PR-532 | In progress | #532 closed |
+| PR-584 | In progress | #584 open |
+| PR-596 | In progress | #596 open |
+| PR-664 | In progress | #664 closed |
+| PR-707 | In progress | #707 open (ready) |
+| PR-873 | In progress | #873 open (ready) |
+| PR-877 | In progress | #877 open (ready) |
 | PRES-1 | In progress | #876 open, #1439 merged, #1440 open, #1441 open, #1442 open, #1482 open, #1767 open |
 | PRES-2 | In progress | #1439 merged, #1442 open, #1482 open |
+| PRESERVATION-BRANCHES | In progress | #3279, #3280, #3281, #3282, #3288, #3289, #3290, #3291, #3292, #3293, #3295, #3296, #3299, #3300, #3301, #3302, #3303, #3304, #3305 |
 | PRINT-LAYOUTS | In progress | #2485 open |
 | PROCUREMENT-INVOICE-NO-LINKFILL | In progress | #2640 open |
-| PRROW-2642 | In progress | #2642 open |
-| PRROW-2651 | In progress | #2651 open |
-| PRROW-2652 | In progress | #2652 open |
-| PRROW-2653 | In progress | #2653 open |
-| PRROW-2654 | In progress | #2654 open |
-| PRROW-2655 | In progress | #2655 open |
-| PRROW-2656 | In progress | #2656 open |
-| PRROW-2657 | In progress | #2657 open |
-| PRROW-2658 | In progress | #2658 open |
-| PRROW-2659 | In progress | #2659 open |
-| PRROW-2660 | In progress | #2660 open |
-| PRROW-2661 | In progress | #2661 open |
-| PRROW-2662 | In progress | #2662 open |
-| PRROW-2663 | In progress | #2663 open |
-| PRROW-2664 | In progress | #2664 open |
-| PRROW-2665 | In progress | #2665 open |
-| PRROW-2666 | In progress | #2666 open |
-| PRROW-2667 | In progress | #2667 open |
-| PRROW-2668 | In progress | #2668 open |
-| PRROW-2669 | In progress | #2669 open |
-| PRROW-2670 | In progress | #2670 open |
-| PRROW-2671 | In progress | #2671 open |
-| PRROW-2672 | In progress | #2672 open |
-| PRROW-2673 | In progress | #2673 open |
-| PRROW-2674 | In progress | #2674 open |
-| PRROW-2675 | In progress | #2675 open |
-| PRROW-2676 | In progress | #2676 open |
-| PRROW-2677 | In progress | #2677 open |
-| PRROW-2678 | In progress | #2678 open |
-| PRROW-2679 | In progress | #2679 open |
-| PRROW-2680 | In progress | #2680 open |
-| PRROW-2681 | In progress | #2681 open |
-| PRROW-2682 | In progress | #2682 open |
-| PRROW-2683 | In progress | #2683 open |
-| PRROW-2684 | In progress | #2684 open |
-| PRROW-2685 | In progress | #2685 open |
-| PRROW-2686 | In progress | #2686 open |
-| PRROW-2687 | In progress | #2687 open |
-| PRROW-2688 | In progress | #2688 open |
-| PRROW-2689 | In progress | #2689 open |
-| PRROW-2690 | In progress | #2690 open |
-| PRROW-2691 | In progress | #2691 open |
-| PRROW-2692 | In progress | #2692 open |
-| PRROW-2693 | In progress | #2693 merged |
-| PRROW-2694 | In progress | #2694 open |
-| PRROW-2695 | In progress | #2695 open |
-| PRROW-2696 | In progress | #2696 open |
-| PRROW-2697 | In progress | #2697 open |
-| PRROW-2698 | In progress | #2698 open |
-| PRROW-2699 | In progress | #2699 open |
-| PRROW-2700 | In progress | #2700 open |
-| PRROW-2701 | In progress | #2701 open |
-| PRROW-2702 | In progress | #2702 open |
-| PRROW-2703 | In progress | #2703 open |
-| PRROW-2704 | In progress | #2704 open |
-| PRROW-2705 | In progress | #2705 open |
-| PRROW-2706 | In progress | #2706 open |
-| PRROW-2707 | In progress | #2707 open |
-| PRROW-2708 | In progress | #2708 open |
-| PRROW-2709 | In progress | #2709 open |
-| PRROW-2710 | In progress | #2710 open |
-| PRROW-2711 | In progress | #2711 open |
-| PRROW-2712 | In progress | #2712 open |
-| PRROW-2713 | In progress | #2713 open |
-| PRROW-2714 | In progress | #2714 open |
-| PRROW-2715 | In progress | #2715 open |
-| PRROW-2716 | In progress | #2716 open |
-| PRROW-2717 | In progress | #2717 open |
+| PRROW-2717 | In progress | #2717 open, #3234 |
 | PRROW-2718 | In progress | #2718 open |
 | PRROW-2719 | In progress | #2719 open |
-| PRROW-2720 | In progress | #2720 open |
+| PRROW-2720 | In progress | #2720 open, #3235 |
 | PRROW-2721 | In progress | #2721 open |
-| PRROW-2722 | In progress | #2722 open |
-| PRROW-2723 | In progress | #2723 open |
-| PRROW-2724 | In progress | #2724 open |
-| PRROW-2726 | In progress | #2726 open |
-| PRROW-2728 | In progress | #2728 open |
-| PRROW-2729 | In progress | #2729 open |
-| PRROW-2730 | In progress | #2730 open |
-| PRROW-2731 | In progress | #2731 open |
-| PRROW-2732 | In progress | #2732 open |
-| PRROW-2733 | In progress | #2733 open |
-| PRROW-2734 | In progress | #2734 open |
-| PRROW-2736 | In progress | #2736 open |
-| PRROW-2737 | In progress | #2737 open |
 | PRROW-2739 | In progress | #2739 open |
-| PRROW-2740 | In progress | #2740 open |
+| PRROW-2740 | In progress | #2740 open, #3238 |
 | PRROW-2741 | In progress | #2741 open |
 | PRROW-2743 | In progress | #2743 open |
 | PRROW-2744 | In progress | #2744 open |
@@ -2573,66 +2834,11 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | PRROW-2748 | In progress | #2748 open |
 | PRROW-2749 | In progress | #2749 open |
 | PRROW-2750 | In progress | #2750 open |
-| PRROW-2754 | In progress | #2754 closed |
-| PRROW-2755 | In progress | #2755 open |
-| PRROW-2756 | In progress | #2756 open |
-| PRROW-2757 | In progress | #2757 open |
-| PRROW-2758 | In progress | #2758 open |
-| PRROW-2759 | In progress | #2759 open |
-| PRROW-2760 | In progress | #2760 closed |
-| PRROW-2761 | In progress | #2761 open |
-| PRROW-2762 | In progress | #2762 open |
-| PRROW-2763 | In progress | #2763 open |
-| PRROW-2764 | In progress | #2764 open |
-| PRROW-2765 | In progress | #2765 open |
-| PRROW-2766 | In progress | #2766 open |
-| PRROW-2767 | In progress | #2767 open |
-| PRROW-2768 | In progress | #2768 open |
-| PRROW-2769 | In progress | #2769 open |
-| PRROW-2770 | In progress | #2770 open |
-| PRROW-2771 | In progress | #2771 open |
-| PRROW-2772 | In progress | #2772 open |
-| PRROW-2773 | In progress | #2773 open |
-| PRROW-2774 | In progress | #2774 open |
-| PRROW-2775 | In progress | #2775 open |
-| PRROW-2776 | In progress | #2776 open |
-| PRROW-2777 | In progress | #2777 open |
-| PRROW-2778 | In progress | #2778 open |
-| PRROW-2779 | In progress | #2779 open |
-| PRROW-2780 | In progress | #2780 open |
-| PRROW-2781 | In progress | #2781 open |
-| PRROW-2782 | In progress | #2782 open |
-| PRROW-2783 | In progress | #2783 open |
-| PRROW-2784 | In progress | #2784 open |
-| PRROW-2785 | In progress | #2785 open |
-| PRROW-2786 | In progress | #2786 open |
-| PRROW-2787 | In progress | #2787 open |
-| PRROW-2788 | In progress | #2788 open |
-| PRROW-2789 | In progress | #2789 open |
-| PRROW-2790 | In progress | #2790 open |
-| PRROW-2791 | In progress | #2791 open |
-| PRROW-2792 | In progress | #2792 open |
-| PRROW-2793 | In progress | #2793 open |
-| PRROW-2794 | In progress | #2794 open |
-| PRROW-2795 | In progress | #2795 open |
-| PRROW-2796 | In progress | #2796 open |
-| PRROW-2797 | In progress | #2797 open |
-| PRROW-2798 | In progress | #2798 open |
-| PRROW-2799 | In progress | #2799 open |
-| PRROW-2800 | In progress | #2800 open |
-| PRROW-2801 | In progress | #2801 open |
-| PRROW-2802 | In progress | #2802 open |
-| PRROW-2803 | In progress | #2803 open |
-| PRROW-2804 | In progress | #2804 open |
-| PRROW-2805 | In progress | #2805 open |
-| PRROW-2806 | In progress | #2806 open |
-| PRROW-2807 | In progress | #2807 open |
 | PW-1 | In progress | #1581 open, #1587 open, #1597 open |
-| PX-07 | In progress | #2882 open (draft) |
+| PX-07 | In progress | #2882 open (ready) |
 | Q-01 | In progress | #1090 open, #1645 open |
 | Q-02 | In progress | #1928 open |
-| Q-03 | In progress | none |
-| Q-04 | In progress | none |
+| Q-04 | In progress | #3007 |
 | R-02 | In progress | #1684 open, #1687 open, #1688 open, #1689 open, #1690 open, #1697 open |
 | R-03 | In progress | #1684 open, #1687 open, #1688 open, #1689 open, #1690 open, #1694 open, #1696 open |
 | R-04 | In progress | #1994 open, #1871 open |
@@ -2641,17 +2847,17 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | R-09 | In progress | #1994 open |
 | R-1 | In progress | #1969 open |
 | R-10 | In progress | #1994 open |
-| R-11 | In progress | #1874 open, #1927 open (drafts) |
+| R-11 | In progress | #1874 open (ready), #1927 open (ready) |
 | R-12 | In progress | #1977 open |
-| R-2 | In progress | none |
-| R-3 | In progress |  |
+| R-2 | In progress | #3321 open |
+| R-3 | In progress | #970 open (ready) |
 | R-32 | In progress | #1994 open, #1840 open |
-| R-4 | In progress |  |
-| R-5 | In progress |  |
-| R-6 | In progress |  |
-| R-7 | In progress |  |
-| R-8 | In progress |  |
-| R-9 | In progress | #2828 draft head f13d9208c5 |
+| R-4 | In progress | #2384 open (ready) |
+| R-5 | In progress | #1025 open (ready) |
+| R-6 | In progress | #1906 open (ready) |
+| R-7 | In progress | #1626 |
+| R-8 | In progress | #1084 open (ready) |
+| R-9 | In progress | #2828 open (ready) |
 | R11-1 | In progress | #1426 open |
 | R11-2 | In progress | #2776 #2777-#2796 open |
 | R11-3 | In progress | #1947 open |
@@ -2703,22 +2909,22 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | R3-3 | In progress | #900 open |
 | R3-30 | In progress | #876 open, #984 open, #994 open, #1767 open, #1771 open |
 | R3-31 | In progress | #1011 merged, #1031 open |
-| R3-32 | In progress | #876 open, #965 open, #1104 merged, #1767 open, #1805 open |
+| R3-32 | In progress | #876 open, #965 open, #1104 merged, #1767 open, #1805 MERGED 12:46 (6a015a433f). Auditor 12:49 per main relay: stays جاري (partial, carriers #876 #965 #1767 open) |
 | R3-33 | In progress | #880 open, #1520 open |
 | R3-34 | In progress | #1169 open |
 | R3-35 | In progress | #932 open |
 | R3-36 | In progress | #1189 open, #1190 open, #1191 open |
 | R3-37 | In progress | #1190 open, #1406 open |
 | R3-38 | In progress | #1121 open |
-| R3-39 | In progress | #1189 open |
+| R3-39 | In progress | #1189 open (ready) |
 | R3-3A | In progress | #2588 open |
 | R3-3B | In progress | #2618 open |
 | R3-4 | In progress | #1013 open |
-| R3-40 | In progress | #1188 open, #1407 closed, #1409 open, #1428 open |
+| R3-40 | In progress | #1188 open, #1407 closed, #1409 merged into a branch, not main, #1428 open |
 | R3-40-FR12 | In progress | #2357 |
 | R3-5 | In progress | #1129 open, #1145 open |
 | R3-5A | In progress | #2607 open |
-| R3-6 | In progress | #1003 open, #1805 open |
+| R3-6 | In progress | #1805 merged (6a015a433f git-verified ancestor of main), #1003 open |
 | R3-7 | In progress | #1127 open |
 | R3-8 | In progress | #1111 open |
 | R3-8A | In progress | #2585 open |
@@ -2726,35 +2932,228 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | R3-9F | In progress | #876 open, #1165 open, #1174 open, #1715 open, #1767 open, #1800 open, #1801 open, #1802 open |
 | R3-9R | In progress | #1174 open, #1175 open, #1800 open |
 | R3-A | In progress | #1978 open |
-| R3-B | In progress |  |
+| R3-B | In progress | #1969 |
 | R3-C | In progress | #1979 open |
-| R3-X2-23A | In progress | none |
-| R9-BUILD-1423 | In progress |  |
-| R9-BUILD-1838 | In progress |  |
+| R9-BUILD-1423 | In progress | #1423 open (ready) |
+| R9-BUILD-1838 | In progress | #1838 |
 | REBUILD-778 | In progress | #778 closed, #1577 open, #1681 open, #1703 open, #1772 open |
 | REBUILD-803 | In progress | #803 closed, #1577 open, #1703 open, #1732 open, #1772 open, #2772 open |
+| REBUILD-BRN-15B-PR-WEB | In progress | #2645 open (ready); web slice already on main |
 | REBUILD-FR2-AR-GUIDE | In progress | #1720 open, #1723 open, #1767 open, #1771 open, #1814 open, #1816 open |
+| REBUILD-P-1514-1517-AGG-FACETS-MENUS | In progress | #1843 |
+| REBUILD-P-1863-1865-1866-SERVER | In progress | #1668 open (ready), #1678 open (ready) |
+| REBUILD-PR-2310-SAVED-VIEWS | In progress | #2819 |
+| REC-4-8-PR-L1 | In progress | #3026, #3028, #3029, #3033, #3036, #3037, #3038 |
+| REC-4-8-PR-L2 | In progress | #3308 |
+| REC-4-8-PR-L3 | In progress | #2954, #3309 |
+| REC-FIBER-CABLE-TYPE | In progress | #3027 |
+| REC-FIBER-FIBER-COUNT | In progress | #3027 |
+| REC-FIBER-FIBER-MODE | In progress | #3027 |
+| REC-FIBER-FIBER-STATUS-CATALOGUE | In progress | #3027 |
+| REC-FIBER-OLT-PORT | In progress | #3027 |
+| REC-FIBER-OTDR-LOSS-DB | In progress | #3027 |
+| REC-FIBER-P0 | In progress | #3027 |
+| REC-FIBER-ROUTE-LENGTH-KM | In progress | #3027 |
+| REC-FIBER-SERVICE-COST | In progress | #3027 |
+| REC-FIBER-SERVICE-ORDER-REF | In progress | #3027 |
+| REC-FIBER-SPLITTER-REF | In progress | #3027 |
+| REC-FIBER-TEST-EVIDENCE-FILE | In progress | #3027 |
+| REC-FIBER-TEST-REPORT-REF | In progress | #3027 |
+| REC-GRID-APPLICATION-NO | In progress | #3026 |
+| REC-GRID-CAPACITY-KVA | In progress | #3026 |
+| REC-GRID-CAPACITY-KW | In progress | #3026 |
+| REC-GRID-CONNECTION-FEE | In progress | #3026 |
+| REC-GRID-CONTRACTOR-LINK | In progress | #3026 |
+| REC-GRID-DEPOSIT | In progress | #3026 |
+| REC-GRID-EVIDENCE-FILE | In progress | #3026 |
+| REC-GRID-GECOL-STATUS | In progress | #3026 |
+| REC-GRID-METER-READING-START | In progress | #3026 |
+| REC-GRID-METER-TARIFF | In progress | #3026 |
+| REC-GRID-METER-TYPE | In progress | #3026 |
+| REC-GRID-P0 | In progress | #3026 |
+| REC-GRID-PAYMENT-REF | In progress | #3026 |
+| REC-GRID-PHASE-TYPE | In progress | #3026 |
+| REC-GRID-QUOTE-REF | In progress | #3026 |
+| REC-GRID-UTILITY-ACCOUNT-NO | In progress | #3026 |
+| REC-GRID-VOLTAGE-LEVEL | In progress | #3026 |
+| REC-P1-3028-CURRENCY | In progress | #3028 |
+| REC-P1-3028-EXPECTED-DELIVERY-DATE | In progress | #3028 |
+| REC-P1-3028-PAYMENT-TERMS | In progress | #3028 |
+| REC-P1-3028-PO-FILE | In progress | #3028 |
+| REC-P1-3028-PR-VALUE | In progress | #3028 |
+| REC-P1-3028-SUPPLIER-PARTY | In progress | #3028 |
+| REC-P1-3028-VAT-AMOUNT | In progress | #3028 |
+| REC-P1-3029-ADDRESS | In progress | #3029 |
+| REC-P1-3029-BANK-ACCOUNT-NO | In progress | #3029 |
+| REC-P1-3029-BANK-NAME | In progress | #3029 |
+| REC-P1-3029-CONTACT-EMAIL | In progress | #3029 |
+| REC-P1-3029-CONTACT-PHONE | In progress | #3029 |
+| REC-P1-3029-CONTRACT-CURRENCY | In progress | #3029 |
+| REC-P1-3029-CONTRACT-VALUE | In progress | #3029 |
+| REC-P1-3030-FEE-RECEIPT-REF | In progress | #3030 |
+| REC-P1-3030-ISSUING-AUTHORITY | In progress | #3030 |
+| REC-P1-3030-NA-APPROVED-BY-USER | In progress | #3030 |
+| REC-P1-3030-PERMIT-FEE | In progress | #3030 |
+| REC-P1-3030-PERMIT-FILE | In progress | #3030 |
+| REC-P1-3030-RENEWAL-OF | In progress | #3030 |
+| REC-P1-3030-RENEWAL-REMINDER-DATE | In progress | #3030 |
+| REC-P1-3031-ISSUES-ESCALATED-TO | In progress | #3031 |
+| REC-P1-3031-ISSUES-ESCALATION-DATE | In progress | #3031 |
+| REC-P1-3031-ISSUES-EVIDENCE-FILE | In progress | #3031 |
+| REC-P1-3031-ISSUES-IMPACT | In progress | #3031 |
+| REC-P1-3031-ISSUES-PRIORITY | In progress | #3031 |
+| REC-P1-3031-QUALITY-EVIDENCE-FILE | In progress | #3031 |
+| REC-P1-3031-QUALITY-INSPECTOR | In progress | #3031 |
+| REC-P1-3031-QUALITY-REINSPECTION-DATE | In progress | #3031 |
+| REC-P1-3031-QUALITY-REWORK-COST | In progress | #3031 |
+| REC-P1-3032-CHANGE-CHANGE-FILE | In progress | #3032 |
+| REC-P1-3032-CHANGE-CLOSURE-DATE | In progress | #3032 |
+| REC-P1-3032-CHANGE-COST-IMPACT | In progress | #3032 |
+| REC-P1-3032-CHANGE-IMPLEMENTATION-DATE | In progress | #3032 |
+| REC-P1-3032-CHANGE-IMPLEMENTER | In progress | #3032 |
+| REC-P1-3032-CHANGE-REQUESTER | In progress | #3032 |
+| REC-P1-3032-CHANGE-RISK-IMPACT | In progress | #3032 |
+| REC-P1-3032-CHANGE-ROLLBACK-PLAN | In progress | #3032 |
+| REC-P1-3032-CHANGE-SCHEDULE-IMPACT-DAYS | In progress | #3032 |
+| REC-P1-3032-CHANGE-SCOPE-IMPACT | In progress | #3032 |
+| REC-P1-3032-CHANGE-VERIFICATION-DATE | In progress | #3032 |
+| REC-P1-3032-RISKS-CONTINGENCY-COST | In progress | #3032 |
+| REC-P1-3032-RISKS-CONTINGENCY-TIME-DAYS | In progress | #3032 |
+| REC-P1-3032-RISKS-MATERIALIZED-RECORD | In progress | #3032 |
+| REC-P1-3032-RISKS-RESIDUAL-IMPACT | In progress | #3032 |
+| REC-P1-3032-RISKS-RESIDUAL-PROBABILITY | In progress | #3032 |
+| REC-P1-3032-RISKS-RESIDUAL-SCORE | In progress | #3032 |
+| REC-P1-3033-CURRENCY | In progress | #3033 |
+| REC-P1-3033-DELIVERY-NOTE-FILE | In progress | #3033 |
+| REC-P1-3033-RECEIVER | In progress | #3033 |
+| REC-P1-3033-STORE-LOCATION | In progress | #3033 |
+| REC-P1-3033-STOREKEEPER | In progress | #3033 |
+| REC-P1-3033-SUPPLIER-PARTY | In progress | #3033 |
+| REC-P1-3033-TOTAL-VALUE | In progress | #3033 |
+| REC-P1-3034-DELIVERABLES-ACCEPTOR | In progress | #3034 |
+| REC-P1-3034-DELIVERABLES-REVIEWER | In progress | #3034 |
+| REC-P1-3034-DELIVERABLES-REVISION-NO | In progress | #3034 |
+| REC-P1-3034-DELIVERABLES-SUBMITTER | In progress | #3034 |
+| REC-P1-3034-HANDOVER-ACCEPTANCE-CONDITIONS | In progress | #3034 |
+| REC-P1-3034-HANDOVER-ACCEPTANCE-EXCEPTIONS | In progress | #3034 |
+| REC-P1-3034-HANDOVER-HOTO-PACKAGE-FILE | In progress | #3034 |
+| REC-P1-3034-HANDOVER-OM-ACCEPTED-BY-USER | In progress | #3034 |
+| REC-P1-3034-HANDOVER-OPEN-SNAGS-COUNT | In progress | #3034 |
+| REC-P1-3034-HANDOVER-RECEIVING-PARTY | In progress | #3034 |
+| REC-P1-3035-AS-BUILT-CHECKER | In progress | #3035 |
+| REC-P1-3035-AS-BUILT-DRAWINGS-FILE | In progress | #3035 |
+| REC-P1-3035-AS-BUILT-INSTALLER | In progress | #3035 |
+| REC-P1-3035-AS-BUILT-PIM | In progress | #3035 |
+| REC-P1-3035-AS-BUILT-REVISION-DATE | In progress | #3035 |
+| REC-P1-3035-AS-BUILT-REVISION-NO | In progress | #3035 |
+| REC-P1-3035-AS-BUILT-TESTER | In progress | #3035 |
+| REC-P1-3035-AS-BUILT-THROUGHPUT-MBPS | In progress | #3035 |
+| REC-P1-3035-AS-BUILT-VSWR | In progress | #3035 |
+| REC-P1-3035-MEETINGS-CHAIR | In progress | #3035 |
+| REC-P1-3035-MEETINGS-DISTRIBUTION-LIST | In progress | #3035 |
+| REC-P1-3035-MEETINGS-DURATION-MINUTES | In progress | #3035 |
+| REC-P1-3035-MEETINGS-END-TIME | In progress | #3035 |
+| REC-P1-3035-MEETINGS-START-TIME | In progress | #3035 |
+| REC-P1-3035-MEETINGS-VENUE | In progress | #3035 |
+| REC-P1-3036-ACQUISITION-ACCESS-ROAD | In progress | #3036 |
+| REC-P1-3036-ACQUISITION-CONTRACT-FILE | In progress | #3036 |
+| REC-P1-3036-ACQUISITION-DEPOSIT | In progress | #3036 |
+| REC-P1-3036-ACQUISITION-LEASE-TERM-MONTHS | In progress | #3036 |
+| REC-P1-3036-ACQUISITION-PAYMENT-FREQUENCY | In progress | #3036 |
+| REC-P1-3036-ACQUISITION-PLOT-AREA-SQM | In progress | #3036 |
+| REC-P1-3036-ACQUISITION-POWER-AVAILABLE | In progress | #3036 |
+| REC-P1-3036-ACQUISITION-RENT-AMOUNT | In progress | #3036 |
+| REC-P1-3036-ACQUISITION-RENT-CURRENCY | In progress | #3036 |
+| REC-P1-3036-RF-DESIGN-ANTENNA-GAIN | In progress | #3036 |
+| REC-P1-3036-RF-DESIGN-ANTENNA-MODEL | In progress | #3036 |
+| REC-P1-3036-RF-DESIGN-ANTENNA-VENDOR | In progress | #3036 |
+| REC-P1-3036-RF-DESIGN-CHANNEL | In progress | #3036 |
+| REC-P1-3036-RF-DESIGN-EIRP-DBM | In progress | #3036 |
+| REC-P1-3036-RF-DESIGN-FREQUENCY-BAND | In progress | #3036 |
+| REC-P1-3036-RF-DESIGN-LINK-BUDGET-FILE | In progress | #3036 |
+| REC-P1-3036-RF-DESIGN-TSSR-FILE | In progress | #3036 |
+| REC-P1-3037-DISMANTLE-DISMANTLE-COST | In progress | #3037 |
+| REC-P1-3037-DISMANTLE-DISPOSAL-METHOD | In progress | #3037 |
+| REC-P1-3037-DISMANTLE-RECOVERED-MATERIALS | In progress | #3037 |
+| REC-P1-3037-DISMANTLE-RESTORATION-VERIFIED | In progress | #3037 |
+| REC-P1-3037-DISMANTLE-RFD-FILE | In progress | #3037 |
+| REC-P1-3037-INCIDENTS-ACTION-DUE-DATE | In progress | #3037 |
+| REC-P1-3037-INCIDENTS-ACTION-OWNER | In progress | #3037 |
+| REC-P1-3037-INCIDENTS-AUTHORITY-REF | In progress | #3037 |
+| REC-P1-3037-INCIDENTS-EVIDENCE-FILE | In progress | #3037 |
+| REC-P1-3037-INCIDENTS-INJURED-NAMES | In progress | #3037 |
+| REC-P1-3037-INCIDENTS-LOCATION-DETAIL | In progress | #3037 |
+| REC-P1-3037-INCIDENTS-REPORTER | In progress | #3037 |
+| REC-P1-3037-INCIDENTS-WITNESS | In progress | #3037 |
+| REC-P1-3037-LESSONS-LEARNED-ACTION-DUE-DATE | In progress | #3037 |
+| REC-P1-3037-LESSONS-LEARNED-APPLIED-TO-SITES | In progress | #3037 |
+| REC-P1-3037-LESSONS-LEARNED-EFFECTIVENESS-CHECKED | In progress | #3037 |
+| REC-P1-3037-LESSONS-LEARNED-EVIDENCE-FILE | In progress | #3037 |
+| REC-P1-3037-LESSONS-LEARNED-LESSON-OWNER | In progress | #3037 |
+| REC-P1-3038-CONTRACT-BOQ-CURRENCY | In progress | #3038 |
+| REC-P1-3038-CONTRACT-BOQ-EFFECTIVE-DATE | In progress | #3038 |
+| REC-P1-3038-CONTRACT-BOQ-LINE-STATUS | In progress | #3038 |
+| REC-P1-3038-CONTRACT-BOQ-LINE-TOTAL | In progress | #3038 |
+| REC-P1-3038-CONTRACT-BOQ-MEASURED-QTY | In progress | #3038 |
+| REC-P1-3038-CONTRACT-BOQ-REVISION-NO | In progress | #3038 |
+| REC-P1-3038-INVOICES-APPROVAL-DATE | In progress | #3038 |
+| REC-P1-3038-INVOICES-APPROVER | In progress | #3038 |
+| REC-P1-3038-INVOICES-CURRENCY | In progress | #3038 |
+| REC-P1-3038-INVOICES-PAID-AMOUNT | In progress | #3038 |
+| REC-P1-3038-INVOICES-PAYMENT-METHOD | In progress | #3038 |
+| REC-P1-3038-INVOICES-VAT-AMOUNT | In progress | #3038 |
+| REC-P1-3038-INVOICES-VAT-RATE | In progress | #3038 |
+| REC-P1-3038-TOOLS-EQUIPMENT-CERTIFICATE-FILE | In progress | #3038 |
+| REC-P1-3038-TOOLS-EQUIPMENT-LOCATION | In progress | #3038 |
+| REC-P1-3038-TOOLS-EQUIPMENT-MAINTENANCE-HISTORY | In progress | #3038 |
+| REC-P1-3038-TOOLS-EQUIPMENT-PURCHASE-DATE | In progress | #3038 |
+| REC-P1-3038-TOOLS-EQUIPMENT-PURCHASE-PRICE | In progress | #3038 |
+| REC-P1-3038-TOOLS-EQUIPMENT-SUPPLIER | In progress | #3038 |
+| REC-P1-3038-TOOLS-EQUIPMENT-WARRANTY-EXPIRY | In progress | #3038 |
+| REC-P1-3038-WARRANTY-DLP-CLAIM-AMOUNT | In progress | #3038 |
+| REC-P1-3038-WARRANTY-DLP-CLAIM-CURRENCY | In progress | #3038 |
+| REC-P1-3038-WARRANTY-DLP-DLP-END-DATE | In progress | #3038 |
+| REC-P1-3038-WARRANTY-DLP-DLP-START-DATE | In progress | #3038 |
+| REC-P1-3038-WARRANTY-DLP-REMINDER-DATE | In progress | #3038 |
+| REC-P1-3038-WARRANTY-DLP-RETENTION-AMOUNT | In progress | #3038 |
+| REC-P1-3038-WARRANTY-DLP-RETENTION-RELEASE-DATE | In progress | #3038 |
+| REC-P1-3039-CAR-DISPATCHER-BOOKING-APPROVER | In progress | #3039 |
+| REC-P1-3039-CAR-DISPATCHER-CANCELLATION-DATE | In progress | #3039 |
+| REC-P1-3039-CAR-DISPATCHER-CANCELLATION-REASON | In progress | #3039 |
+| REC-P1-3039-CAR-DISPATCHER-DRIVER-LICENCE-EXPIRY | In progress | #3039 |
+| REC-P1-3039-CAR-DISPATCHER-DRIVER-LICENCE-NO | In progress | #3039 |
+| REC-P1-3039-CAR-DISPATCHER-FUEL-LITERS | In progress | #3039 |
+| REC-P1-3039-CAR-DISPATCHER-ODOMETER-END | In progress | #3039 |
+| REC-P1-3039-CAR-DISPATCHER-ODOMETER-START | In progress | #3039 |
+| REC-P1-3039-CAR-DISPATCHER-SEATS | In progress | #3039 |
+| REC-P1-3039-CAR-DISPATCHER-TRIP-COST | In progress | #3039 |
+| REC-P1-3039-FINANCIAL-ADVANCES-APPROVAL-DATE | In progress | #3039 |
+| REC-P1-3039-FINANCIAL-ADVANCES-APPROVER | In progress | #3039 |
+| REC-P1-3039-FINANCIAL-ADVANCES-BUDGET-REF | In progress | #3039 |
+| REC-P1-3039-FINANCIAL-ADVANCES-RECEIPT-VERIFIED | In progress | #3039 |
+| REC-P1-3039-FINANCIAL-ADVANCES-SETTLEMENT-DATE | In progress | #3039 |
+| REC-P1-3039-FINANCIAL-ADVANCES-WRITE-OFF | In progress | #3039 |
+| REC-REGISTERS-4-8-FIELDS | In progress | #3026, #3027, #3028, #3029, #3030, #3031, #3032, #3033, #3034, #3035, #3036, #3037, #3038, #3039 |
 | REG-BAR | In progress | #1760 open, #1762 open, #2390 open |
 | REG-CARD | In progress | #2390 open, #2395 open |
 | REG-COLUMNS-EDITORS | In progress | #2626 open |
 | REG-EDITORS-5 | In progress | #2631 open |
 | REG-LINK-CATALOGUE-FIELDS | In progress | #2415 open |
-| REG-LOOKUP-SEARCH | In progress | #2246 open |
-| REG-NEW-IMPACT | In progress | #2020 open |
-| REG-NEW-TRIG-CHAIN | In progress | #2694 open (draft); #2025 open (draft) |
+| REG-LOOKUP-SEARCH | In progress | #2023 open (ready), #2246 open |
+| REG-NEW-IMPACT | In progress | #2020 open (ready) |
+| REG-NEW-TRIG-CHAIN | In progress | #2694 open (ready) |
 | REG-NEW-TRIG-CHAIN-REQUIRE-UPLOAD | In progress | #2025 open, #2375 open |
-| REG-NEW-TRIG-Q7 | In progress |  |
+| REG-NEW-TRIG-Q7 | In progress | #2024 |
 | REG-NEW-TRIG-STATE | In progress | #2025 open |
-| REG-PROP-1 | In progress |  |
-| REG-PROP-10 | In progress | #2238 open (draft) |
-| REG-PROP-2 | In progress | #2023 open |
+| REG-PROP-10 | In progress | #2238 open (ready) |
+| REG-PROP-2 | In progress | #2507 open (ready), #2023 open |
 | REG-PROP-3 | In progress | #2015 open |
 | REG-PROP-4 | In progress | #2017 open |
-| REG-PROP-5 | In progress | #2237 open (draft) |
-| REG-PROP-6 | In progress | #2249 open (draft) |
-| REG-PROP-7 | In progress | #2255 open (draft) |
+| REG-PROP-5 | In progress | #2237 open (ready) |
+| REG-PROP-6 | In progress | #2249 open (ready) |
+| REG-PROP-7 | In progress | #2255 open (ready) |
 | REG-PROP-8 | In progress | #2694 open |
-| REG-PROP-9 | In progress |  |
+| REG-PROP-9 | In progress | #2016 |
 | REL-1120-REGISTER-ENTRY | In progress | #2769 open |
 | REN-1 | In progress | #624 merged, #1585 open, #1592 open, #1627 open, #1661 open |
 | REN-1a | In progress | #1610 open, #1633 open |
@@ -2767,119 +3166,110 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | REN-R1 | In progress | #624 merged, #1585 open, #1592 open |
 | REN-R13 | In progress | #1581 open |
 | REN-R14 | In progress | #1581 open |
-| REN-R2 | In progress | #624 merged, #1585 open, #1592 open |
+| REN-R2 | In progress | #624 merged, #1585 merged, #1592 open (ready) |
 | REN-R3 | In progress | #1605 open, #1631 open |
 | REN-R4 | In progress | #1537 merged, #1604 open, #1632 open |
-| REN-R5 | In progress | #624 merged, #1585 open, #1592 open, #1864 open |
+| REN-R5 | In progress | #624 merged, #1585 merged, #1592 open (ready), #1864 open (ready) |
 | REN-S1 | In progress | #1604 open, #1632 open |
 | REN-S2 | In progress | #1604 open, #1632 open |
 | REN-S3 | In progress | #1604 open, #1632 open |
-| REPAIR-MIRROR-1 | In progress | #2232 open (draft) |
+| REPAIR-MIRROR-1 | In progress | #2232 open (ready) |
 | REPORTS-STATES-TOKENS | In progress | #2619 open |
-| RESTACK-44 | In progress | #2428 open |
 | RESTACK-MAIN-63 | In progress | #2427 open |
+| RESTORE-1821 | In progress | #1821 open |
 | RET-TEST-FIX-1811 | In progress | #1811 #2000 #2001 open |
 | REVIEW-JSON-DUP | In progress | #2532 #920 #2645 #1949 #2567 #2557 #1120 closed |
 | REVIEW-LEFT-1 | In progress | #650 closed, #2086 open |
-| REVIEW-LEFT-10 | In progress | #392 open draft |
-| REVIEW-LEFT-11 | In progress | #395 open draft |
 | REVIEW-LEFT-12 | In progress | #251 closed, #2091 open |
 | REVIEW-LEFT-13 | In progress | #2768 open |
 | REVIEW-LEFT-16 | In progress | #541 closed, #2088 open |
 | REVIEW-LEFT-17 | In progress | #543 closed, #2093 open |
-| REVIEW-LEFT-18 | In progress | #1665 closed, #2087 open |
 | REVIEW-LEFT-19 | In progress | #440 closed, #2100 open |
 | REVIEW-LEFT-2 | In progress | #655 closed, #2086 open |
-| REVIEW-LEFT-22 | In progress | #430 open draft |
-| REVIEW-LEFT-23 | In progress | #421 open draft |
-| REVIEW-LEFT-23D | In progress |  |
+| REVIEW-LEFT-23 | In progress | #421 open (ready) |
+| REVIEW-LEFT-23D | In progress | #3321 open |
 | REVIEW-LEFT-3 | In progress | #659 closed, #2086 open |
 | REVIEW-LEFT-4 | In progress | #664 open, #2086 open |
 | REVIEW-LEFT-5 | In progress | #677 closed, #2086 open |
 | REVIEW-LEFT-6 | In progress | #837 closed, #2086 open |
 | REVIEW-LEFT-7 | In progress | #484 closed, #2086 open |
 | REVIEW-LEFT-8 | In progress | #534 closed, #2086 open |
-| REVIEW-LEFT-9 | In progress | #373 open draft |
 | RN-1 | In progress | #933 merged, #1148 open |
-| RPT-1 | In progress | none |
-| RPT-10 | In progress | none |
-| RPT-11 | In progress | none |
-| RPT-12 | In progress | none |
-| RPT-13 | In progress | none |
-| RPT-14 | In progress | none |
-| RPT-15 | In progress | none |
-| RPT-16 | In progress |  |
-| RPT-2 | In progress |  |
-| RPT-3 | In progress | none |
-| RPT-4 | In progress | none |
-| RPT-5 | In progress | none |
-| RPT-6 | In progress | none |
-| RPT-7 | In progress | none |
-| RPT-8 | In progress | none |
-| RPT-9 | In progress | none |
+| RPT-1 | Done |  |
+| RPT-10 | Done |  |
+| RPT-11 | Done |  |
+| RPT-12 | Done |  |
+| RPT-13 | Done |  |
+| RPT-14 | Done |  |
+| RPT-15 | Done |  |
+| RPT-16 | In progress | #1840 open (ready) |
+| RPT-2 | In progress | #1970 open (ready) |
+| RPT-4 | Done |  |
+| RPT-5 | Done |  |
+| RPT-7 | Done |  |
+| RPT-8 | Done |  |
+| RPT-9 | Done |  |
 | RTL-MIRROR | In progress | #2413 open |
-| RULE-1 | In progress |  |
-| RULE-2 | In progress |  |
+| RULE-1 | Done |  |
+| RULE-2 | Done |  |
 | RV-1 | In progress | #925 open |
 | S-1 | In progress | #1348 open, #1356 open, #1879 open |
 | S-11 | In progress | #868 open, #1705 open |
-| S-12 | In progress | #869 open |
+| S-12 | In progress | #869 open (ready) |
 | S-13c | In progress | #870 merged, #1704 open |
 | S-2 | In progress | #860 closed, #1355 open, #1889 merged |
 | S-4 | In progress | #863 merged, #876 open, #1060 open, #1542 merged, #1543 open, #1714 open, #1767 open |
 | S-5 | In progress | #864 merged, #1768 open, #2092 open |
-| S-7 | In progress | #819 open, #866 merged |
 | S-8 | In progress | #857 open |
 | S-9 | In progress | #858 open |
-| SC-09 | In progress | #2880 open (draft) |
+| SC-09 | In progress | #2880 open (ready) |
 | SC-1 | In progress | #1628 open, #1629 open, #1635 open |
-| SC-13 | In progress | #2879 open (draft) |
+| SC-13 | In progress | #2879 open (ready) |
 | SC-2 | In progress | #1628 open, #1629 open, #1635 open |
-| SC-21 | In progress | #2881 open (draft) |
-| SC-26 | In progress | #2883 open (draft) |
-| SC-27 | In progress | #2883 open (draft) |
+| SC-21 | In progress | #2881 open (ready) |
+| SC-26 | In progress | #2883 open (ready) |
+| SC-27 | In progress | #2883 open (ready) |
 | SEC-2 | In progress | #2351 (commit 0c4400da5); #421 cite superseded |
 | SEC-2369-INSTALLER-MFA | In progress | #2369 |
 | SEC-4 | In progress | #1578 open |
-| SEC-ASVS | In progress | #1834 open |
+| SEC-ASVS | Plan |  |
 | SEC-LOCKOUT-LIMITS-SETTINGS | In progress | #2613 open |
-| SET-DEEP-1 | In progress |  |
-| SET-DEEP-10 | In progress | #2236 open (draft) |
-| SET-DEEP-11 | In progress |  |
-| SET-DEEP-12 | In progress |  |
-| SET-DEEP-12A | In progress |  |
-| SET-DEEP-12A-LIT-1 | In progress |  |
-| SET-DEEP-12A-LIT-2 | In progress |  |
-| SET-DEEP-13 | In progress |  |
-| SET-DEEP-14 | In progress | #943 open (draft) |
-| SET-DEEP-15 | In progress | #891 open (draft) |
+| SET-DEEP-1 | In progress | #2608, #2482 |
+| SET-DEEP-10 | In progress | #2236 open (ready) |
+| SET-DEEP-11 | In progress | #2983 open |
+| SET-DEEP-12 | In progress | #2027 open (ready) |
+| SET-DEEP-12A | In progress | #2029 open #2279 open |
+| SET-DEEP-12A-LIT-1 | In progress | #2330 open (ready) |
+| SET-DEEP-12A-LIT-2 | In progress | #2330 open (ready) |
+| SET-DEEP-13 | In progress | #2031 open |
+| SET-DEEP-14 | In progress | #943 open (ready) |
+| SET-DEEP-15 | In progress | #891 open (ready) |
 | SET-DEEP-17 | In progress | #2225 |
-| SET-DEEP-18 | In progress |  |
-| SET-DEEP-19 | In progress |  |
+| SET-DEEP-18 | In progress | #2217 open (ready) |
+| SET-DEEP-19 | In progress | #1384 open (ready) |
 | SET-DEEP-19-S0 | In progress | #1384 open |
 | SET-DEEP-19-S1 | In progress | #2028 open |
 | SET-DEEP-19-S2A | In progress | #2035 open |
 | SET-DEEP-19-S2B | In progress | #2046 open |
 | SET-DEEP-19-S2C | In progress | #2061 open |
 | SET-DEEP-19-S3 | In progress | #2055 open |
-| SET-DEEP-20 | In progress |  |
-| SET-DEEP-21 | In progress |  |
-| SET-DEEP-22 | In progress |  |
-| SET-DEEP-23 | In progress |  |
-| SET-DEEP-24 | In progress |  |
-| SET-DEEP-25 | In progress |  |
-| SET-DEEP-25-FLAG-EDIT-HELD | In progress |  |
-| SET-DEEP-26 | In progress |  |
-| SET-DEEP-27 | In progress |  |
-| SET-DEEP-28 | In progress |  |
-| SET-DEEP-3 | In progress | migration 2771 on main |
-| SET-DEEP-4 | In progress | #2243 open (draft) |
-| SET-DEEP-5 | In progress | #2233 open (draft) |
-| SET-DEEP-6 | In progress |  |
-| SET-DEEP-7 | In progress | #2235 open (draft) |
-| SET-DEEP-8 | In progress | #2816 open (draft) |
-| SET-DEEP-9 | In progress | #2229 open (draft) |
-| SET-GAP-A | In progress | #2421 open |
+| SET-DEEP-20 | In progress | #2116 open (ready) |
+| SET-DEEP-21 | In progress | #2213 open (ready), #2823 |
+| SET-DEEP-22 | In progress | #2069 open (ready) |
+| SET-DEEP-23 | In progress | #2036 open (ready) |
+| SET-DEEP-24 | In progress | #1020 open (ready) |
+| SET-DEEP-25 | In progress | #2043 open (ready) |
+| SET-DEEP-25-FLAG-EDIT-HELD | In progress | #2043 open (ready) |
+| SET-DEEP-26 | In progress | #2041 open (ready) |
+| SET-DEEP-27 | In progress | #2036 open (ready) |
+| SET-DEEP-28 | In progress | #891 open (ready) |
+| SET-DEEP-3 | In progress | #2020 open (ready), migration 2771 on main |
+| SET-DEEP-4 | In progress | #2243 open (ready) |
+| SET-DEEP-5 | In progress | #2233 open (ready) |
+| SET-DEEP-6 | In progress | #2029 open |
+| SET-DEEP-7 | In progress | #2235 open (ready) |
+| SET-DEEP-8 | In progress | #2816 open (ready) |
+| SET-DEEP-9 | In progress | #2229 open (ready) |
 | SET-GAP-B | In progress | #2425 open |
 | SET-GAP-C | In progress | #2429 open |
 | SET-GAP-D | In progress | #2430 open |
@@ -2887,20 +3277,20 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | SET-GAP-F | In progress | #2442 open |
 | SET-GAP-G | In progress | #2727 open |
 | SET-KEYS-5 | In progress | #2432 open |
-| SET-PROP-1 | In progress |  |
-| SET-PROP-10 | In progress | #2815 open (draft) |
-| SET-PROP-11 | In progress |  |
-| SET-PROP-12 | In progress |  |
+| SET-PROP-1 | In progress | #2373 open (ready) |
+| SET-PROP-10 | In progress | #891 open (ready), #2815 open (ready) |
+| SET-PROP-11 | In progress | #2225 open (ready) |
+| SET-PROP-12 | In progress | #2217 open (ready) |
 | SET-PROP-13 | In progress | #2431 (mig 2792) |
-| SET-PROP-14 | In progress |  |
-| SET-PROP-2 | In progress |  |
-| SET-PROP-3 | In progress |  |
-| SET-PROP-4 | In progress |  |
-| SET-PROP-5 | In progress | #2027 open (draft) |
-| SET-PROP-6 | In progress | #2686 open |
-| SET-PROP-7 | In progress | #2225 |
-| SET-PROP-8 | In progress | #2213/#2102 (SET-DEEP-21) |
-| SET-PROP-9 | In progress | #891 open (draft) |
+| SET-PROP-14 | In progress | #2213 open (ready), #2823 |
+| SET-PROP-2 | In progress | #2022 open (ready) |
+| SET-PROP-3 | In progress | #2020 open (ready) |
+| SET-PROP-4 | In progress | #2020 open (ready) |
+| SET-PROP-5 | In progress | #2027 open (ready) |
+| SET-PROP-6 | In progress | #891 open (ready), #2686 open |
+| SET-PROP-7 | In progress | #2225 open (ready) |
+| SET-PROP-8 | In progress | #2213 open (ready), #2823 |
+| SET-PROP-9 | In progress | #891 open (ready) |
 | SITE-LIST-LIMITS-SETTINGS | In progress | #2621 open |
 | SL-1 | In progress | #895 open, #1023 open |
 | SL-10 | In progress | #946 open, #1008 open (built, unmerged) |
@@ -2908,7 +3298,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | SL-12 | In progress | #959 open |
 | SL-2 | In progress | #887 open |
 | SL-2-CALENDAR | In progress | #2458 open |
-| SL-2-CATCHUP | In progress | #2752 open draft |
+| SL-2-CATCHUP | In progress | #887 open (ready), #2752 open (ready) |
 | SL-2-DOCLIB | In progress | #2458 open |
 | SL-2-PORT | In progress | #2386 open, #2392 open |
 | SL-2-WEIGHTSETS | In progress | #2458 open |
@@ -2919,16 +3309,15 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | SL-7 | In progress | #903 open |
 | SL-8 | In progress | #896 open |
 | SL-9 | In progress | #894 open |
-| SPECGAP-2018 | In progress | #2018 |
 | SPECGAP-2050 | In progress | #2050 |
 | SPECGAP-2088 | In progress | #2088 |
 | SPECGAP-2090 | In progress | #2090 |
-| SPECGAP-2092 | In progress | #2092 |
+| SPECGAP-2092 | In progress | #1768 |
 | SPECGAP-2100 | In progress | #2100 |
 | SPECGAP-2112 | In progress | #2112 |
 | SPECGAP-2113 | In progress | #2113 |
-| STAFF-CHECK-GENERICISATION | In progress |  |
-| SUP-16 | In progress | #922 open |
+| STAFF-CHECK-GENERICISATION | In progress | #2379 |
+| SUP-16 | In progress | #922 open (ready) |
 | SUP-17 | In progress | #925 open, #926 open |
 | SUP-29 | In progress | #1327 open |
 | SUP-30 | In progress | #1328 open |
@@ -2942,14 +3331,12 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | SUP-40 | In progress | #854 closed, #1348 open, #1879 open |
 | SUP-44 | In progress | #1352 open |
 | SUP-45 | In progress | #860 closed, #1355 open |
-| SUP-46 | In progress | #862 merged, #1357 open |
 | SUP-47 | In progress | #1353 open |
 | SUP-48 | In progress | #1353 open, #1354 open |
 | SUP-49 | In progress | #1356 open |
 | SUP-51 | In progress | #860 closed, #1355 open, #1365 open, #1823 open |
 | SUP-53 | In progress | #1387 open |
 | SUP-54 | In progress | #1384 open |
-| SUP-61 | In progress | #1401 open |
 | SUP-63 | In progress | #1458 open |
 | SUP-64 | In progress | #1526 merged, #1902 open |
 | SUP-65 | In progress | #1445 closed, #1446 closed |
@@ -2967,28 +3354,40 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | SUP-81 | In progress | #484 closed, #1838 open, #1987 open |
 | SUP-82 | In progress | #541 closed, #1836 open |
 | SUP-83 | In progress | #543 closed, #1835 open |
-| SUP-84 | In progress | #664 open draft |
-| SUP-85 | In progress | #1411 merged, #1908 open |
+| SUP-84 | In progress | #664 open (ready) |
+| SUP-85 | In progress | #1411 merged, #1908 open, #3192 |
 | SUP-86 | In progress | #1906 open, #2600 open |
 | SUP-87 | In progress | #1571 closed, #1607 open |
-| SUP-88 | In progress | #1950 open |
+| SUP-88 | In progress | #1950 open (ready) |
 | SUP-89 | In progress | #1975 open, #1976 open |
+| T-3 | In progress | #2954 open |
 | TEMPLATE-GEN-AUDIT | In progress | #2411 open |
 | TESTS-ERRPATHS | In progress | #2414 #2416 #2417 open |
 | TOUCH-TARGETS | In progress | #2410 open |
-| TRG-BENCH | In progress | none |
-| TRG-DESIGN | In progress | #2172 open draft |
-| TRG-PROP-1 | In progress | #2737 open |
-| TRG-PROP-10 | In progress | #2231 open (draft) |
-| TRG-PROP-2 | In progress | #2694 open |
-| TRG-PROP-3 | In progress | #2226 open (draft) |
-| TRG-PROP-4 | In progress | #2711 open |
-| TRG-PROP-5 | In progress | #2748 open |
-| TRG-PROP-6 | In progress | #2725 open |
-| TRG-PROP-7 | In progress | #2249 open |
-| TRG-PROP-8 | In progress | #2067 open draft |
-| TRG-PROP-9 | In progress | #2753 open draft, #2065 |
-| TRG-REVIEW | In progress | none |
+| TRG-DESIGN | In progress | #2172 open (ready) |
+| TRG-F1 | In progress | #2939 open |
+| TRG-F10 | Superseded | #2985 open |
+| TRG-F11 | In progress | #2982 open |
+| TRG-F12 | In progress | #2986 open |
+| TRG-F13 | In progress | #2966 open |
+| TRG-F2 | In progress | #2939 open |
+| TRG-F3 | In progress | #2979 open |
+| TRG-F4 | In progress | #2985 open |
+| TRG-F5 | In progress | #2939 open |
+| TRG-F6 | In progress | #2981 closed; carried by #2984 (open) |
+| TRG-F7 | In progress | #2985 open |
+| TRG-F8 | In progress | #2986 open |
+| TRG-F9 | In progress | #2986 open |
+| TRG-PROP-1 | In progress | #2737 open (ready) |
+| TRG-PROP-10 | In progress | #2231 open (ready) |
+| TRG-PROP-2 | In progress | #2694 open (ready) |
+| TRG-PROP-3 | In progress | #2226 open (ready) |
+| TRG-PROP-4 | In progress | #2711 open (ready) |
+| TRG-PROP-5 | In progress | #2748 open (ready) |
+| TRG-PROP-6 | In progress | #2725 open (ready) |
+| TRG-PROP-7 | In progress | #2249 open (ready) |
+| TRG-PROP-8 | In progress | #2067 open (ready) |
+| TRG-PROP-9 | In progress | #2753 open (ready), #2065 |
 | TRUNCATED-FLAG-RMA-SUPPLIERS | In progress | #2639 open |
 | U-01 | In progress | #2054 open |
 | U-02 | In progress | #2105 open |
@@ -2996,34 +3395,39 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | U-04 | In progress | #2097 open |
 | U-05 | In progress | #2032 open |
 | U-06 | In progress | #2037 open |
-| U-07 | In progress | #2145 open (draft) |
+| U-07 | In progress | #2145 open (ready) |
 | U-08 | In progress | #2078 open |
-| U-09 | In progress |  |
+| U-09 | In progress | #2989 open |
 | U-10 | In progress | #2060 open |
 | U-11 | In progress | #2073 open |
 | U-12 | In progress | #2049 open |
-| U-13 | In progress |  |
+| U-13 | In progress | #2280 open (ready) |
 | U-14 | In progress | #2038 open |
-| U-15 | In progress |  |
+| U-15 | In progress | #3085 open |
 | U-16 | In progress | #2053 open |
-| U-17 | In progress |  |
-| U-18 | In progress | #2151 open draft, ON HOLD FOR MERGE |
-| U-18-PR2 | In progress | #2689 open |
+| U-17 | In progress | #2991 open |
+| U-18 | In progress | #2151 open (ready), ON HOLD FOR MERGE |
 | U-19 | In progress | #2034 open |
-| U-20 | In progress |  |
+| U-20 | In progress | #2281 open #2291 open #2295 open #2297 open |
 | U-21 | In progress | #2050 open, #2044 open |
 | U-22 | In progress | #2042 open, #2082 open, #2106 open |
-| U-22-S1 | In progress |  |
+| U-22-S1 | In progress | #2082 open (ready) |
 | U-22-S2 | In progress | #2082 open |
 | U-22-S3 | In progress | #2082 open |
 | U-22-S4 | In progress | #2106 open |
 | U-22-S5 | In progress | #2106 open |
 | U-23 | In progress | #2040 open |
-| U-24 | In progress |  |
+| U-24 | In progress | #2280 open (ready) |
 | U-25 | In progress | #2036 open |
 | U-26 | In progress | #2033 open |
 | U-27 | In progress | #2289, #2294, #2849 open |
-| UI-1 | In progress |  |
+| U18-1 | In progress | #2140 |
+| U18-2 | In progress | #2140, #2151 |
+| U18-3 | In progress | #2140 |
+| U18-4 | In progress | #2140, #2151 |
+| U18-5 | In progress | #2151 |
+| U18-6 | In progress | #3298 |
+| UI-1 | In progress | #783 |
 | UI-2 | In progress | #875 open |
 | USERS-GROUPS-STATES | In progress | #2625 open |
 | UX-1 | In progress | #895 open, #943 open |
@@ -3041,7 +3445,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | UX-8 | In progress | #905 open |
 | UX-9 | In progress | #876 open, #1359 open, #1360 open, #1361 open, #1362 closed, #1368 closed, #1390 closed, #1391 closed, #1392 closed, #1393 closed, #1394 closed, #1395 open, #1767 open, #1904 open |
 | V-1 | In progress | #1152 open, #1157 open, #1522 open |
-| V-2 | In progress |  |
+| V-2 | In progress | #908 open (ready) |
 | V-3 | In progress | #907 open, #1880 open, #1888 open, #1890 open |
 | V-4 | In progress | #905 open |
 | V-5 | In progress | #1024 open |
@@ -3049,11 +3453,11 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | VIS-1 | In progress | #1588 open |
 | WF-SITE-LOCKS-ERROR | In progress | #2648 open |
 | WH-1 | In progress | #1539 open |
-| WH-10 | In progress | #1552 open, #1565 open, #1579 open, #1586 merged, #1591 open, #1594 open, #1600 open, #1601 open, #1606 open, #1612 open, #1636 open, #1637 open, #1638 open, #1639 open, #1646 open, #1652 open |
+| WH-10 | In progress | #1552 open (ready), #1565 open (ready), #1579 open (ready), #1586 merged, #1591 open (ready), #1594 open (ready), #1600 open (ready), #1601 open (ready), #1606 open (ready), #1612 merged, #1636 open (ready), #1637 open (ready), #1638 open (ready), #1639 open (ready), #1646 open (ready), #1652 open (ready) |
 | WH-12 | In progress | #624 merged, #1619 open |
 | WH-13 | In progress | #1582 open |
 | WH-15 | In progress | #1581 open |
-| WH-16 | In progress | #1541 open, #1595 open |
+| WH-16 | In progress | #1541 merged, #1595 open |
 | WH-17 | In progress | #1536 |
 | WH-18 | In progress | #1551 open, #1630 open, #1644 open |
 | WH-19 | In progress | #1551 open, #1644 open |
@@ -3061,13 +3465,13 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | WH-20 | In progress | #1551 open |
 | WH-21 | In progress | #1551 open, #1593 open, #1644 open |
 | WH-22 | In progress | #1552 open, #1591 open, #1626 open |
-| WH-23 | In progress | #1614 open |
+| WH-23 | In progress | #1614 open (ready) |
 | WH-24 | In progress | #967 open, #1623 open, #1624 open, #1641 open, #1660 open |
 | WH-25 | In progress | #1584 merged, #1596 open |
 | WH-26 | In progress | #1545 open, #1590 open, #1599 open, #1910 open, #1911 open |
 | WH-27 | In progress | #1576 open |
 | WH-28 | In progress | #1559 open, #1567 open, #1575 open, #1603 open, #1621 open |
-| WH-29 | In progress | #1553 open, #1571 closed, #1607 open, #1609 open, #1654 open, #1658 open #2825 draft head 27fb5dd73b |
+| WH-29 | In progress | #1553 open (ready), #1571 closed, #1607 open (ready), #1609 open (ready), #1654 open (ready), #1658 open (ready) #2825 open (ready) head 27fb5dd73b |
 | WH-3 | In progress | #1558 open, #1574 open |
 | WH-30 | In progress | #1566 open, #1568 open, #1570 open, #1572 MERGED f0d4f6a8f8, #1573 open |
 | WH-31 | In progress | #1969 open |
@@ -3092,13 +3496,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | WH-P1 | In progress | #1952 open |
 | WH-P2 | In progress | #1956 open |
 | WH-Q | In progress | #1961 open |
-| X-1 | In progress | #841 open, #845 open, #848 open |
 | X-13 | In progress | #1084 open |
-| X-2 | In progress | #843 open, #845 open, #848 open |
-| X-3 | In progress | #845 open, #848 open |
-| X-4 | In progress | #845 open, #847 open, #848 open |
-| X-5 | In progress | #845 open, #848 open |
-| X-6 | In progress | #845 open, #848 open, #849 open |
 | XL-1 | In progress | #1443 open, #1444 closed, #1695 open |
 | XL-2 | In progress | #1443 open, #1444 closed, #1448 closed, #1695 open |
 | XL-3 | In progress | #1443 open, #1448 closed, #1453 closed, #1695 open |
@@ -3109,17 +3507,17 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | XL-6e | In progress | #1622 |
 | XL-7 | In progress | #876 open, #1477 closed, #1515 merged, #1517 closed, #1521 open, #1523 open, #1767 open |
 | XL-8 | In progress | #1443 open, #1453 closed, #1695 open |
-| m001 | In progress | migrations 0051/0037/0060 on main |
+| m001 | In progress | migrations 0051/0037/0060 on main, #3178 |
 | m005 | In progress | #456 merged, #457 merged, #1468 open, #1486 open |
-| m007 | In progress | #568 merged, #690 open |
+| m007 | In progress | #568 merged, #690 open, #3197 |
 | m018 | In progress | #551 open, #559 open |
 | m019 | In progress | #497 merged, #512 open |
 | m020 | In progress | #553 merged, #555 open, #561 merged |
 | m021 | In progress | #556 merged, #1639 open, #1646 open, #1652 open |
 | m047 | In progress | #466 open |
 | m048 | In progress | #360 merged, #490 merged, #548 open, #1867 open |
-| m059 | In progress | #276 merged, #598 open |
-| m070 | In progress | #446 open, #452 open, #577 merged |
+| m059 | In progress | #276 merged, #598 open, #3202 |
+| m070 | In progress | #446 merged, #452 open (ready), #577 merged |
 | m071 | In progress | #585 open, #591 closed, #597 merged, #605 merged, #613 open, #1818 open, #1819 open, #1820 open |
 | m074 | In progress | #646 open, #650 closed, #655 closed, #672 closed, #1684 open, #1698 open, #1721 open |
 | m075 | In progress | #646 open, #650 closed, #655 closed, #665 closed, #672 closed, #1684 open, #1698 open |
@@ -3129,33 +3527,33 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | m088 | In progress | #554 merged, #581 open, #604 merged, #632 open |
 | m090 | In progress | #498 open, #504 open, #558 open |
 | m096 | In progress | #523 open |
-| m097 | In progress | #572 merged, #586 open, #588 merged, #589 merged, #590 merged, #596 closed |
-| m110 | In progress | #373 open, #381 merged, #382 merged, #383 open, #384 open, #385 open, #386 open, #387 open, #388 open, #389 open, #390 open, #391 open, #392 open, #393 open, #394 merged, #395 open |
+| m097 | In progress | #572 merged, #586 open, #588 merged, #589 merged, #590 merged, #596 closed, #3194 |
+| m110 | In progress | #373 merged, #381 merged, #382 merged, #383 merged, #384 merged, #385 merged, #386 merged, #387 merged, #388 open (ready), #389 merged, #390 merged, #391 merged, #392 merged, #393 merged, #394 merged, #395 merged |
 | m113 | In progress | #933 merged, #1011 merged, #1148 open |
 | m117 | In progress | #523 open |
 | m124 | In progress | #455 merged, #487 merged, #876 open, #1471 merged, #1493 closed, #1498 closed, #1503 open, #1555 open, #1767 open |
 | m135 | In progress | #466 open |
-| m142 | In progress | #598 open |
-| m155 | In progress | #621 merged, #1556 open |
+| m142 | In progress | #598 open, #3202 |
+| m155 | In progress | #1556 open (ready) |
 | m158 | In progress | #645 open, #1763 open |
 | m159 | In progress | #593 open, #651 merged, #1421 open |
-| m159b | In progress | #618 merged, #651 merged, #681 open, #804 open |
+| m159b | In progress | #618 merged, #651 merged, #681 merged, #804 open (ready) |
 | m159e | In progress | #669 merged, #1405 open, #1648 open |
 | m160 | In progress | #620 merged, #648 open |
 | m161 | In progress | #645 open |
 | m164 | In progress | #625 open |
 | m165 | In progress | #598 open, #602 open |
 | m166 | In progress | #620 merged, #665 closed, #672 closed, #876 open, #1475 open, #1487 closed, #1499 closed, #1500 open, #1767 open, #1821 open |
-| m167 | In progress | #669 merged, #1405 open |
+| m167 | In progress | #1405 open (ready) |
 | m169 | In progress | #625 open, #1708 open |
 | m170 | In progress | #575 merged, #625 open, #627 open, #630 open, #631 open, #1561 merged |
-| m174 | In progress | #598 open, #810 open |
+| m174 | In progress | #598 open, #810 open, #3202 |
 | m175 | In progress | #645 open, #651 merged, #680 closed |
 | m177 | In progress | #1469 open, #1488 open |
 | m178 | In progress | #1885 open |
 | m179 | In progress | #1772 open |
 | m180 | In progress | #1772 open |
-| m182 | In progress | #510 merged, #817 open |
+| m182 | In progress | #510 merged, #817 open, #3215 |
 | m184 | In progress | #512 open, #814 merged |
 | m189 | In progress | #648 open, #676 merged |
 | m191 | In progress | #649 merged, #1776 open, #1729 open |
@@ -3171,22 +3569,54 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | m208 | In progress | #1112 closed, #1739 open, #1748 open, #1751 open, #1758 open, #1761 open, #1788 open, #1790 open, #1791 open, #1792 open, #1793 open, #1794 open |
 | m243 | In progress | #531 open |
 | m245 | In progress | #534 closed, #536 open, #539 merged, #545 open |
-| rule-1 | In progress |  |
-| rule-10 | In progress |  |
-| rule-11 | In progress |  |
-| rule-2 | In progress |  |
-| rule-3 | In progress |  |
-| rule-4 | In progress |  |
-| rule-5 | In progress |  |
-| rule-6 | In progress |  |
-| rule-7 | In progress |  |
-| rule-8 | In progress |  |
-| rule-9 | In progress |  |
+| RULE-1-NO-IDLE | Done |  |
+| rule-10 | Done |  |
+| rule-11 | Done |  |
+| rule-12 | Done |  |
+| RULE-2-NO-PARTIAL-PR | Done |  |
+| rule-3 | Done |  |
+| rule-4 | Done |  |
+| rule-5 | Done |  |
+| rule-6 | Done |  |
+| rule-7 | Done |  |
+| rule-8 | Done |  |
+| rule-9 | Done |  |
 | s13k | In progress | #668 merged, #671 merged, #1817 open |
-| s13n | In progress | #1665 closed |
+| s13n | Done | #1995 merged |
 | s13q | In progress | #577 merged, #797 open |
-| AGR-DOCS-REMOVE-PILOT | Done |  |
-| AUD-WRITETHROUGH-WORKVIEW-2E | Done | none |
+| HOLD-REC-4-8-STRUCTURAL | Superseded |  |
+| PR-3193 | Superseded | #3193 |
+| PR-3253 | Superseded | #3253 open (rebuild of #2852) |
+| PR-3254 | Superseded | #3254 open (rebuild of #2854) |
+| PR-3256 | Superseded | #3256 open (rebuild of #2856) |
+| PR-3259 | Superseded | #3259 open (rebuild of #2858) |
+| PR-3260 | Superseded | #3260 open (rebuild of #2861) |
+| PR-3261 | Superseded | #3261 open (rebuild of #2862) |
+| PR-3262 | Superseded | #3262 open (rebuild of #2863) |
+| PR-3263 | Superseded | #3263 open (rebuild of #2864) |
+| PR-3264 | Superseded | #3264 open (rebuild of #2865) |
+| PR-3266 | Superseded | #3266 open (rebuild of #2868) |
+| PR-3267 | Superseded | #3267 open (rebuild of #2869) |
+| PR-3270 | Superseded | #3270 open (rebuild of #2870) |
+| PR-3271 | Superseded | #3271 open (rebuild of #2871) |
+| PR-3272 | Superseded | #3272 open (rebuild of #2872) |
+| PR-3273 | Superseded | #3273 open (rebuild of #2873) |
+| PR-3274 | Superseded | #3274 open (rebuild of #2874) |
+| PR-3275 | Superseded | #3275 open (rebuild of #2876) |
+| PR-3276 | Superseded | #3276 open (rebuild of #2733) |
+| PR-3277 | Superseded | #3277 open (rebuild of #2800) |
+| A1-19 | Done |  |
+| AGR-DOCS-REMOVE-PILOT | Done | #2901 merged, #2902 merged |
+| AGR-HEADER-ALIGN | Done | #2900 MERGED 13:28 (74030a3faf) |
+| AGR-UPLINK-NOT-READY | Done | #2906 merged |
+| AH-26 | Done |  |
+| AH71-G-C8 | Done |  |
+| AT-02 | Done | #2969 merged |
+| AUD-AU-11-OVERLAP-SKIP | Done |  |
+| AUD-MENU-HIDE-PER-USER | Done |  |
+| AUD-RG-ASB-D8-PAC-LINK | Done | #2912 |
+| AUD-WF-03-LOCK-REASON-TEXT | Done |  |
+| AUD-WRITETHROUGH-WORKVIEW-2E | Done |  |
 | AUDIT-1050-1099 | Done | no PR (audit report row, per main 05:30) |
 | AUDIT-1300-1399 | Done | no PR (audit report row, per main 05:30) |
 | AUDIT-1700-1799 | Done | no PR (audit report row, per main 05:30) |
@@ -3209,11 +3639,16 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | BRN-17 | Done | branch contained (auditor), no PR |
 | BRN-19 | Done | branch contained (auditor), no PR |
 | BRN-20 | Done | branch contained (auditor), no PR |
-| C-05 | Done | #1417 closed, #1462 merged, #1463 merged, #1464 merged |
+| C3-07 | Done | #2974 |
+| CI-PURGE-1 | Done |  |
+| CODE-C3-07 | Done | #2974 MERGED (5868e67a03) |
 | DAY1-10 | Done | #349 merged |
-| DAY1-17 | Done | none |
+| DAY1-17 | Done |  |
 | DAY1-19 | Done | #679 merged |
+| DAY1-20 | Done | #474 merged |
 | DAY1-28 | Done | #374 merged |
+| DAY1-29 | Done |  |
+| DAY1-31 | Done |  |
 | DAY1-34 | Done | #464 merged |
 | DAY1-35 | Done | #447 merged, #439 merged, #423 merged, #420 merged, #438 merged, #432 merged, #426 merged, #433 merged, #442 merged, #435 merged |
 | DAY1-36 | Done | #454 merged |
@@ -3224,10 +3659,11 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | DAY1-43 | Done | #458 merged |
 | DAY1-45 | Done | #449 merged |
 | DAY1-46 | Done | #566 merged |
-| DAY1-5 | Done | none |
+| DAY1-5 | Done |  |
 | DB-2 | Done | #1244 merged |
 | DB-6 | Done | #267 merged, #285 merged, #287 merged, #302 merged, #307 merged, #320 merged, #323 merged, #510 merged |
 | DB-M | Done | #1218 merged |
+| DB-M2 | Done | #1218 merged, #1456 merged, #1460 merged, #1465 open |
 | DB-P1 | Done | #1200 merged |
 | DB-P10 | Done | #1234 merged |
 | DB-P12 | Done | #1220 merged |
@@ -3237,37 +3673,55 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | DB-P16 | Done | #1239 merged, #1241 merged |
 | DB-P9 | Done | #1226 merged, #1230 merged |
 | DB-R | Done | #1217 merged, #1422 merged |
+| DB-T | Done | #1244 merged, #1685 open |
 | DB-X | Done | #1208 merged |
 | DB-Y | Done | #434 merged |
+| DEP-1 | Done |  |
 | DI-1 | Done | #884 merged |
 | DI-12 | Done | #956 merged |
 | DI-13 | Done | #344 |
 | DI-2 | Done | #885 merged |
 | DI-3 | Done | #890 merged |
+| DI-4 | Done |  |
 | DI-6 | Done | #888 merged |
+| DOCS-FOLLOWUP-3-FILES | Done | #2885 merged |
 | DS-8 | Done | #904 merged, #1429 merged |
 | ENG-8 | Done | #1528 merged |
-| F3-151-PARSE-ERROR-PRS | Done | #1550 #1641 #1741 #1760 #1897 #1992 #2792 #1020 #1182 #1541 #1549 #1595 #421 #1355 (parse fixes) |
-| F6-I18N-ASYMMETRY | Done | none |
+| F6-I18N-ASYMMETRY | Done |  |
 | FINAL-T2 | Done | #1053 merged, #1449 merged |
 | FR-7 | Done | #1225 merged, #1476 merged |
 | G-1 | Done | #963 merged |
+| G-10 | Done | #1988 merged |
 | GR-4 | Done | #973 merged, #1425 merged |
 | GR-7 | Done | #998 merged |
+| HELD-SNAG-1 | Done |  |
+| HOLD-1541 | Done | #1541 open (ready) |
+| HOLD-1612 | Done | #1612 merged |
+| HOLD-BACKUP-NIGHTLY | Done |  |
 | HOLD-COMPLETION-CRITERION | Done |  |
+| K5-COMPANY-SCORE | Done | on main |
+| LNK-4-CRIT | Done |  |
 | LS-3 | Done | #1107 merged |
 | LS-5 | Done | #1236 merged |
 | LS-6 | Done | #1240 merged |
+| MIG-LEFT-791 | Done | #791 merged |
+| ML-04-DAILYSTEP | Closed, carried awaiting merge | #3005 open |
+| ML-04-RESTORE-VS-3000 | Closed, carried awaiting merge | #3005 open |
+| ML-05-CHECK-VS-3000 | Closed, carried awaiting merge | #3002 open |
+| ML-05-COUNTERS | Closed, carried awaiting merge | #3002 open |
 | N-001 | Done | #324 merged, #480 merged, #510 merged, #692 merged |
+| N-002 | Done | #691 merged |
 | N-004 | Done | commit 5b1b8d4dc on main (auditor) |
 | N-005 | Done | #702 merged |
 | N-008 | Done | #710 merged |
 | N-009 | Done | #710 merged |
 | N-010 | Done | #698 merged |
 | N-011 | Done | #780 merged |
+| N-014 | Done | #750 merged |
 | N-017 | Done | #754 merged |
 | N-018 | Done | #757 merged |
 | N-023 | Done | #789 merged |
+| N-024 | Done | #691 merged |
 | N-026 | Done | #663 merged, #1258 merged |
 | N-027 | Done | #730 merged |
 | N-029 | Done | #775 merged, #1268 merged |
@@ -3286,6 +3740,9 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | N-042 | Done | #709 merged |
 | N-043 | Done | commit 614c24bc5 on main (auditor) |
 | N-044 | Done | #765 merged |
+| N-045 | Done |  |
+| N-045G | Done |  |
+| N-045G-CARRIER | Done | #2179 merged |
 | N-046 | Done | #762 merged, #763 merged |
 | N-047 | Done | #724 merged |
 | N-048 | Done | verified on main by auditor, no hash given |
@@ -3293,6 +3750,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | N-050 | Done | #820 merged |
 | N-051 | Done | #676 merged, #678 merged, #767 merged |
 | N-058 | Done | #716 merged |
+| N-059 | Done | #784 merged |
 | N-067 | Done | #776 merged, #812 merged |
 | N-068 | Done | #694 merged |
 | N-069 | Done | #715 merged |
@@ -3301,13 +3759,16 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | N-074 | Done | #719 merged |
 | N-076 | Done | #673 merged, #782 merged |
 | N-077 | Done | #711 merged |
+| N-078 | Done | #761 merged |
 | N-080 | Done | #579 merged, #729 merged |
 | N-081 | Done | #687 merged, #764 merged |
 | N-082 | Done | #722 merged |
 | N-083 | Done | #733 merged |
 | N-088 | Done | #697 merged |
 | N-089 | Done | #734 merged |
+| N-090 | Done | #704 merged, #819 open |
 | N-093 | Done | #414 merged, #755 merged |
+| N-094 | Done |  |
 | N-095 | Done | #678 merged, #705 merged, #717 merged, #732 merged, #744 merged |
 | N-099 | Done | #731 merged |
 | N-101 | Done | #786 merged |
@@ -3321,61 +3782,153 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | N-115 | Done | #603 merged, #809 merged |
 | N-116 | Done | #769 merged |
 | N-117 | Done | #742 merged |
+| N-118 | Done | #774 merged |
 | N-119 | Done | #773 merged |
 | N-121 | Done | #746 merged |
 | N-123 | Done | #742 merged |
-| P-03 | Done | #824 merged |
-| P-07 | Done | #829 merged |
 | P-1056 | Done | #1056 merged |
+| P-1080 | Done | #1080 merged |
+| P-1185 | Done | #1185 merged |
+| P-1326 | Done |  |
+| P-1344 | Done |  |
+| P-1357 | Done | #1357 open |
+| P-1401 | Done |  |
 | P-1415 | Done | #1415 merged |
 | P-1416 | Done | #1416 merged (GitHub live search, closed_at 13:21Z) |
+| P-1465 | Done |  |
+| P-1541 | Done | #1541 merged |
+| P-1612 | Done | #1612 merged |
+| P-1685 | Done | #1685 merged |
+| P-1805 | Done | #1805 MERGED 12:46 (6a015a433f, git-verified) |
 | P-1854 | Done | #1854 merged |
 | P-1907 | Done | #1907 merged |
+| P-1988 | Done | #1988 merged |
 | P-1995 | Done | #1995 merged 5f7e812ff9 |
 | P-2004 | Done | #2004 merged |
+| P-2052 | Done | #2052 merged |
+| P-2087 | Done | #2087 merged c7fd0ac64b9b; 60-min limit live on main ci.yml |
+| P-2161 | Done | #2161 MERGED 13:17 (f56f3ae000, git-verified) |
+| P-2163 | Done | #2163 open (ready) |
+| P-2168 | Done | #2168 open (ready) |
+| P-2170 | Done | #2170 open (ready) |
+| P-2177 | Done | #2177 |
 | P-382 | Done | #382 merged |
+| P-383 | Done | #383 merged |
+| P-384 | Done | #384 merged |
+| P-385 | Done | #385 merged |
+| P-386 | Done | #386 merged |
+| P-387 | Done | #387 merged |
+| P-389 | Done | #389 merged |
+| P-390 | Done | #390 merged |
+| P-391 | Done | #391 merged |
+| P-393 | Done | #393 merged |
+| P-446 | Done | #446 merged |
 | P-539 | Done | #539 merged |
 | P-549 | Done | #549 merged |
 | P-626 | Done | #626 merged |
+| P-671 | Done | #671 merged |
+| P-681 | Done | #681 merged |
+| P-691 | Done | #691 merged |
 | P-698 | Done | #698 merged |
 | P-708 | Done | #708 merged |
+| P-738 | Done | #738 merged |
+| P-750 | Done | #750 merged |
+| P-761 | Done | #761 merged |
 | P-765 | Done | #765 merged |
+| P-774 | Done | #774 merged |
+| P-784 | Done | #784 merged |
+| P-791 | Done | #791 merged |
+| P-811 | Done | #811 merged |
+| P-816 | Done |  |
+| P-819 | Done |  |
+| P-823 | Done | #823 merged |
 | P-824 | Done | #824 merged |
 | P-829 | Done | #829 merged |
+| P-884 | Done |  |
+| P-892 | Done | #892 merged |
 | P-910 | Done | #910 merged |
+| P-988 | Done | #988 open |
 | PIN-2 | Done | #1535 merged |
+| PIN-6 | Done | #1548 merged |
+| PR-1064 | Done | #1064 merged |
+| PR-1072 | Done | #1072 merged |
+| PR-1114 | Done | #1114 merged |
+| PR-1153 | Done | #1153 merged |
+| PR-1248 | Done | #1248 merged |
+| PR-1255 | Done | #1255 merged |
+| PR-1396 | Done | #1396 merged |
+| PR-1450 | Done | #1450 merged |
+| PR-1451 | Done | #1451 merged |
+| PR-1542 | Done |  |
+| PR-1691 | Done | #1691 merged |
+| PR-1806 | Done | #1806 merged |
+| PR-1883 | Done | #1883 merged |
+| PR-1903 | Done | #1903 merged |
 | PR-2019 | Done | #2019 merged |
-| PR-2735 | Done |  |
-| PR-2808 | Done |  |
-| PR-2838 | Done | #2838 open (draft) |
-| PR-2839 | Done | #2839 open (draft) |
-| PR-2840 | Done | #2840 open (draft) |
-| PR-2841 | Done | #2841 open (draft) |
-| PR-2842 | Done | #2842 open (draft) |
-| PR-2843 | Done | #2843 open (draft) |
-| PR-2844 | Done | #2844 open (draft) |
-| PR-2845 | Done | #2845 open (draft) |
-| PR-2846 | Done | #2846 open (draft) |
-| PR-2847 | Done | #2847 open (draft) |
-| PR-2884 | Done | #2884 open (draft) |
-| PR-2885 | Done | #2885 open (draft) |
-| PRROW-2735 | Done | #2735 open |
-| PRROW-2808 | Done | #2808 open |
+| PR-2179 | Done |  |
+| PR-2287 | Done | #2287 merged (effbd3cc24) |
+| PR-2407 | Done | #2407 MERGED (bc9c3abaa8, git-verified) |
+| PR-2421 | Done |  |
+| PR-2474 | Done | #2474 merged |
+| PR-2521 | Done | #2521 merged (09288265e8) |
+| PR-2537 | Done | #2537 |
+| PR-2540 | Done | #2540 MERGED 12:56 (6d3298c5c9, git-verified) |
+| PR-2548 | Done | #2548 |
+| PR-2568 | Done |  |
+| PR-2676 | Done | #2676 merged (dc2ea543d6) |
+| PR-2693 | Done | #2693 squash-merged (f45e48e518) |
+| PR-2735 | Done | #2735 squash-merged (b2e473b416) |
+| PR-2808 | Done | #2808 squash-merged (76549dc23a) |
+| PR-2818 | Done | #2818 merged |
+| PR-2884 | Done | #2884 merged |
+| PR-2885 | Done | #2885 merged |
+| PR-2889 | Done |  |
+| PR-2896 | Done |  |
+| PR-2897 | Done | #2897 |
+| PR-2898 | Done | #2898 merged |
+| PR-2900 | Done | #2900 MERGED 13:28 (74030a3faf, git-verified) |
+| PR-2901 | Done | #2901 merged |
+| PR-2902 | Done | #2902 merged |
+| PR-2906 | Done | #2906 merged |
+| PR-2910 | Done | #2910 open (ready) |
+| PR-2912 | Done | #2912 merged |
+| PR-2925 | Done | #2925 merged |
+| PR-2934 | Done |  |
+| PR-2936 | Done | #2936 merged |
+| PR-2941 | Done |  |
+| PR-2946 | Done | #2946 merged |
+| PR-2947 | Done | #2947 merged |
+| PR-2957 | Done | #2957 open |
+| PR-2959 | Done | #2959 open |
+| PR-2960 | Done | #2960 MERGED (56d9543404, git-verified) |
+| PR-2969 | Done | #2969 merged |
+| PR-2974 | Done | #2974 MERGED (5868e67a03, git-verified) |
+| PR-2990 | Done | #2974 |
+| PR-3020 | Done | #3020 |
+| PR-373 | Done | #373 merged |
+| PR-392 | Done | #392 merged |
+| PR-395 | Done | #395 merged |
+| PR-611 | Done |  |
 | R3-17 | Done | #1026 merged |
 | R3-21 | Done | #1151 merged |
 | R3-23 | Done | #1032 merged |
+| RESTACK-44 | Done | #2540 MERGED 12:56 (6d3298c5c9, git-verified) |
 | REVIEW-LEFT-14 | Done | #529 closed unmerged, contained on main (auditor) |
 | REVIEW-LEFT-15 | Done | #532 closed unmerged, contained on main (auditor) |
+| REVIEW-LEFT-18 | Done | #2087, #1665 |
 | REVIEW-LEFT-20 | Done | #584 closed unmerged, contained on main (auditor) |
 | REVIEW-LEFT-21 | Done | #596 closed unmerged, contained on main (auditor) |
 | S-10 | Done | #867 merged |
 | S-13 | Done | #660 merged, #870 merged |
 | S-3 | Done | #862 merged |
 | S-6 | Done | #865 merged |
+| S-7 | Done | #819 merged, #866 merged |
 | SEC-1 | Done | #1434 merged, #1435 merged, #1399 mis-cite (superseded) |
 | SEC-3 | Done | check only, no PR (0 open secret-scanning alerts, per main 9:56) |
 | SET-DEEP-16 | Done | on main: 22858df326, 85e794d8f1, 34a923242c |
 | SET-DEEP-2 | Done | #772 merged |
+| SET-GAP-A | Done | #2421 merged |
+| SPECGAP-2018 | Done | #2018 |
 | SUP-1 | Done | #851 merged |
 | SUP-10 | Done | #785 merged, #851 merged |
 | SUP-11 | Done | #914 merged into stack base, content on main (evolved) |
@@ -3400,7 +3953,8 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | SUP-41 | Done | #1349 merged |
 | SUP-42 | Done | #1350 merged |
 | SUP-43 | Done | #1351 merged |
-| SUP-5 | Done | none |
+| SUP-46 | Done | #862 merged, #1357 open |
+| SUP-5 | Done |  |
 | SUP-50 | Done | #652 merged, #1358 merged |
 | SUP-52 | Done | #1376 merged |
 | SUP-55 | Done | #1397 merged |
@@ -3410,6 +3964,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | SUP-59 | Done | #1411 merged |
 | SUP-6 | Done | #748 merged |
 | SUP-60 | Done | #1414 merged |
+| SUP-61 | Done | #1401 merged |
 | SUP-62 | Done | #1413 merged |
 | SUP-66 | Done | #1513 merged |
 | SUP-68 | Done | #1642 merged |
@@ -3505,7 +4060,6 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | m104 | Done | #217 merged, #286 merged, #350 merged, #363 merged, #370 merged, #396 merged, #401 merged |
 | m105 | Done | #463 merged, #626 merged |
 | m106 | Done | #380 merged, #404 merged, #411 merged, #450 merged |
-| m107 | Done | #380 merged, #422 merged |
 | m108 | Done | repo setting, no PR (not re-verifiable anonymously) |
 | m114 | Done | #509 merged |
 | m115 | Done | #637 merged |
@@ -3607,3 +4161,10 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | s13m | Done | #684 merged, #686 merged |
 | s13o | Done | #689 merged |
 | s13p | Done | #792 merged |
+| COMMITTEE-POLICY-MAPPING-REPORT | In progress | #3321 open |
+| PR-3319 | In progress | #3319 |
+| AUTO-G13-IMPORT-RECALC | In progress | #3329 open |
+| PLAN-REPO-CLEANUP | Plan |  |
+| PLAN-REPO-DOCS-REFRESH | In progress | #3328 |
+| PLAN-PENETRATION-TEST | Plan |  |
+| PLAN-STAGE-DOCS-REVIEW | Plan |  |
