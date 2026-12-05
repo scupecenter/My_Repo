@@ -10274,7 +10274,7 @@
     "edit_title": "Sequence {{key}}",
     "pattern_help": "Tokens {REGION}, {YYYY}, {YY} and {SEQ:n} (once). Characters A-Z 0-9 - / _ .",
     "next_help": "A whole number from 1. The database refuses a value that would repeat a number already issued.",
-    "region_code": "Region code"
+    "region_code": "Region code", "for_register": "Register: {{register}} · {{field}}", "new_open": "New register sequence", "new_title": "New register sequence (CP-03)", "new_register": "Register", "new_field": "Number field", "key_help": "Upper-case letters, digits and hyphens, for example PR-NO."
   },
   "noGrants": {
     "title_one": "A module nobody can open yet:",

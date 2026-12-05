@@ -21005,6 +21005,8 @@ paths:
                   key: {type: string, pattern: '^[A-Z0-9][A-Z0-9-]{1,40}$'}
                   form_kind: {$ref: '#/components/schemas/FormKind'}
                   record_type: {type: string, enum: [te_dn, cw_dn, te_rn, cw_rn, pl, open, adj], description: 'With form_kind, only dn + cw_dn or rn + cw_rn. A DN or RN type needs region_id; PL, OPEN and ADJ have none.'}
+                  register_key: {type: string, pattern: '^[a-z][a-z_]{1,30}$', description: 'CP-03 (8006): a register sequence. Not with form_kind or record_type; region_id optional.'}
+                  number_field: {type: string, pattern: '^[a-z][a-z0-9_]{0,40}$', description: 'Required with register_key: an active text field of the register.'}
                   region_id: {$ref: '#/components/schemas/RegionId'}
       responses:
         '201':
@@ -37246,6 +37248,8 @@ components:
       properties:
         key: { type: string, examples: [DN-CW-TR] }
         form_kind: { oneOf: [{ $ref: '#/components/schemas/FormKind' }, { type: 'null' }] }
+        register_key: { type: [string, 'null'], pattern: '^[a-z][a-z_]{1,30}$', description: 'CP-03 (8006): set with number_field for a register sequence; the numbered field of a new record of this register is filled with the next number when it is empty (a typed number wins; no active sequence = typed as before).' }
+        number_field: { type: [string, 'null'], pattern: '^[a-z][a-z0-9_]{0,40}$', description: 'An active text field of the register.' }
         record_type: { type: [string, 'null'], enum: [te_dn, cw_dn, te_rn, cw_rn, pl, open, adj, sup_dn, null], description: 'The warehouse document type this sequence numbers (one active sequence per type and region). 0.13.1: sup_dn (seed DN-SUP-WH) numbers the DN to the vendor of a quarantine exit; it cannot be created, only its pattern edited.' }
         region_id: { type: [integer, 'null'], description: 'null for PL, OPEN and ADJ.' }
         region_code: { type: [string, 'null'], pattern: '^[A-Z]{1,6}$', description: 'The {REGION} token (Q32: only TR is known).' }
