@@ -322,7 +322,7 @@ export class DashboardService {
       scenarios: [...SCENARIOS],
       // 0.15.368: the phase values the quick filter offers (the registered sites the caller can see)
       phases: phases.map((r) => r.phase),
-      streams: [...streams.sort((a, b) => a.sort_order - b.sort_order).map(({ code, name_en, name_ar }) => ({ code, name_en, name_ar })), { code: 'DISMANTLE', name_en: 'Dismantle', name_ar: 'الفك' }],
+      streams: [...streams.sort((a, b) => a.sort_order - b.sort_order).map(({ code, name_en, name_ar }) => ({ code, name_en, name_ar })), ...(streams.some((x) => x.code === 'DISMANTLE') ? [] : [{ code: 'DISMANTLE', name_en: 'Dismantle', name_ar: 'الفك' }])], // since 4150 the stream is real; the fallback keeps a version without it
       views: views.sort((a, b) => a.sort_order - b.sort_order).map(({ code, name_en, name_ar }) => ({ code, name_en, name_ar })),
     };
   }
