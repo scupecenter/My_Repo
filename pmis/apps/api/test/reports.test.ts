@@ -31,6 +31,7 @@ describe('report library and run', () => {
     const r = await api.call('post', '/reports/procurement_status/run', {});
     expect(r.status).toBe(200);
     expect(Number.isNaN(Date.parse(r.body.as_of))).toBe(false);
+    expect(r.body.register).toBe('procurement');
     expect(r.body.freshness).toBe('live');
     const n = r.body.groups.reduce((s: number, g: { count: number }) => s + g.count, 0);
     expect(n).toBe(r.body.totals.count);

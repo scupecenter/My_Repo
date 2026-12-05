@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useMemo, useState } from 'react';
 import { Download, Eye, FileText, Mail } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -129,7 +130,7 @@ export function ReportCenter() {
           {view === 'table' && (
             <div className="overflow-x-auto"><table className="w-full text-sm" data-testid="rc-table">
               <thead className="text-mute"><tr>{result.columns.map((c) => <th key={c.code} className="p-2 text-start">{ar ? c.label_ar : c.label_en}</th>)}</tr></thead>
-              <tbody>{result.rows.map((r, i) => <tr key={i} className="border-t border-line">{result.columns.map((c) => <td key={c.code} className="p-2">{String(r[c.code] ?? '')}</td>)}</tr>)}</tbody>
+              <tbody>{result.rows.map((r, i) => <tr key={i} className="border-t border-line">{result.columns.map((c, ci) => <td key={c.code} className="p-2">{ci === 0 && result.register && r.id ? <Link to={`/registers/${result.register}/records/${String(r.id)}`} className="underline" title={t('reportCenter.open_record')} aria-label={t('reportCenter.open_record')} data-testid={`rc-drill-${i}`}>{String(r[c.code] ?? '') || '-'}</Link> : String(r[c.code] ?? '')}</td>)}</tr>)}</tbody>
             </table></div>
           )}
           {view === 'cards' && (
