@@ -364,6 +364,7 @@ Planned for the end of the build, after the open work above is merged: multi-pro
 
 
 - 2026-12-04 (PR #1080, feat(web): one shared No access state for hidden dashboard data (displ; no migration; no contract change; en and ar strings): tests NoAccess.test.tsx ; row added in the verification pass because the PR carried no HANDOVER line of its own.
+- 2026-12-04 (PR #827, Installer: config templates in infra/templates (P6); no migration; no contract change; no new strings): row added in the verification pass because the PR carried no HANDOVER line of its own.
 - 2026-12-03 (DB-D1 re-land, migration 1236, mirror db/sql/1236): warranty and DLP end dates join the default `expiry.radar` setting (field `end_date`, lead times 90, 30, 7) only when the register exists and no entry is set; idempotent, no table, no permission, no data change. Restored from the closed hub-tile branch; the hub card from that branch is not part of this row. Test `apps/api/test/warranty-dlp-radar-seed.test.ts`, fragment `docs/changelog-fragments/2026-11-30-warranty-dlp-radar.md`.
 - 2026-12-03 (ci: API and Web job timeout 60 minutes (s13n)): CI config only: timeout-minutes raised from 45 to 60 on the API and Web jobs in .github/workflows/ci.yml (the s13n row).
 - 2026-12-03 (U-09 first slice, migration 4814, contract 0.15.4814): view `locks_open` (every open lock, security invoker) and door `lock_set` routing to the existing lock doors. No table or data move, no key. Remaining: one table and one check for all kinds.
