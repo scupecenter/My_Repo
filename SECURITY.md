@@ -12,6 +12,10 @@ Please include what you found, the steps to reproduce it, and the version (the c
 
 The repository owner reads every report and keeps it private until a fix is merged.
 
+## Supported versions
+
+Only the latest commit on `main` is supported. Older checkouts, forks and deployments are not patched; update to the latest `main` before reporting a vulnerability.
+
 ## Scope
 
 In scope: the API (`pmis/apps/api`), the web app (`pmis/apps/web`), the database migrations and functions (`pmis/apps/api/prisma/migrations`, `pmis/db`), the installer and infrastructure scripts (`pmis/tools`, `pmis/infra`).

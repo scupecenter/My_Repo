@@ -32,3 +32,4 @@ export const inboundModeSchema = z
   .object({ reason, mode: z.enum(["create_draft", "propose_change"]), match_field: z.string().trim().regex(/^[a-z][a-z0-9_]{0,40}$/).nullable().default(null) })
   .strict();
 export const inboundDecideSchema = z.object({ reason, apply: z.boolean() }).strict();
+export const inboundPreviewSchema = z.object({ body: z.record(z.string(), z.unknown()) }).strict();

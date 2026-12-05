@@ -14,6 +14,11 @@ export class AssignmentsController {
     return this.assignments.listForUser(auth, id, query);
   }
 
+  @Get('assignments/unknown-modules')
+  unknownModules(@Auth() auth: AuthContext) {
+    return this.assignments.unknownModules(auth);
+  }
+
   @Get('assignments')
   list(@Auth() auth: AuthContext, @Query() query: Record<string, unknown>) {
     return this.assignments.list(auth, query);
