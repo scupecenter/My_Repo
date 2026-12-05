@@ -36,7 +36,7 @@
     "values": "أحد القيم (مفصولة بفاصلة)"
   },
   "app": {
-    "name": "GSDN Workspace"
+    "name": "Telecom Site Delivery Workspace"
   },
   "title": {
     "product": "مساحة عمل تسليم مواقع الاتصالات"
@@ -550,7 +550,7 @@
     "too_many": "يُتحقق من أول {{max}} رقماً فقط"
   },
   "login": {
-    "title": "تسجيل الدخول إلى GSDN Workspace",
+    "title": "تسجيل الدخول إلى Telecom Site Delivery Workspace",
     "subtitle": "أدخل رقمك الوظيفي (4 أرقام) أو بريد الشركة أو هاتفك المسجّل، ثم كلمة المرور.",
     "label": "البريد أو الرقم الوظيفي أو الهاتف",
     "placeholder": "البريد الإلكتروني أو رقم الموظف أو الهاتف",
@@ -2274,7 +2274,7 @@
       "expired": "منتهية"
     },
     "title": "مرحبًا {{name}}",
-    "intro": "اختر كلمة مرور لإنشاء حسابك في GSDN Workspace.",
+    "intro": "اختر كلمة مرور لإنشاء حسابك في Telecom Site Delivery Workspace.",
     "policy": "{{min}} أحرف على الأقل و{{max}} على الأكثر.",
     "submit": "إنشاء حسابي",
     "conflict": "البريد أو الرقم الوظيفي أو الهاتف في هذه الدعوة صار مستخدمًا في حساب آخر. راجع المسؤول.",
@@ -3608,7 +3608,7 @@
     "use_recovery": "استخدم رمز استرداد بدلًا من ذلك",
     "use_code": "استخدم رمز تطبيق المصادقة بدلًا من ذلك",
     "login_title": "التحقق بخطوتين",
-    "login_body": "افتح تطبيق المصادقة وأدخل الرمز المكوّن من 6 أرقام الخاص بـ GSDN Workspace.",
+    "login_body": "افتح تطبيق المصادقة وأدخل الرمز المكوّن من 6 أرقام الخاص بـ Telecom Site Delivery Workspace.",
     "login_submit": "تحقّق",
     "login_back": "البدء من جديد",
     "wrong": "الرمز غير صحيح. تحقق من وقت هاتفك وحاول مرة أخرى.",
@@ -3633,7 +3633,7 @@
     "codes_saved": "حفظت رموز الاسترداد",
     "codes_continue": "متابعة",
     "codes_file": "رموز-الاستعادة.txt",
-    "codes_file_header": "رموز استرداد GSDN Workspace. كل رمز يعمل مرة واحدة. احتفظ بهذا الملف بسرية.",
+    "codes_file_header": "رموز استرداد Telecom Site Delivery Workspace. كل رمز يعمل مرة واحدة. احتفظ بهذا الملف بسرية.",
     "card_title": "التحقق الثنائي",
     "card_on": "مفعّل. يُطلب رمز من تطبيق المصادقة عند الدخول وعند إعادة المصادقة.",
     "card_off": "متوقف. وحده مدير النظام يستطيع تفعيله.",
@@ -3928,7 +3928,7 @@
     "t_phone_change_to_approve": "تغيير هاتف بانتظار الاعتماد",
     "t_notification_policy_a_protected_setting_changed": "سياسة الإشعارات: تغيّر إعداد محمي",
     "t_tomorrow_plan_is_empty": "خطة الغد فارغة",
-    "t_you_are_exempt_from_the_gsdn_workspace_mfa_requirement": "أنت معفى من شرط المصادقة الثنائية في GSDN Workspace",
+    "t_you_are_exempt_from_the_gsdn_workspace_mfa_requirement": "أنت معفى من شرط المصادقة الثنائية في Telecom Site Delivery Workspace",
     "t_your_mfa_exemption_was_revoked": "أُلغي إعفاؤك من المصادقة الثنائية",
     "t_new_device_code_not_sent": "لم يُرسَل رمز الجهاز الجديد",
     "t_your_upload_was_approved_by_a_system_admin": "اعتمد مدير النظام ملفك المرفوع",
@@ -8102,7 +8102,7 @@
     "revert": "تراجع",
     "reverted": "تم التراجع عن التجاوز",
     "was_reverted": "تم التراجع",
-    "by_rule": "GSDN Workspace (قاعدة تلقائية)",
+    "by_rule": "Telecom Site Delivery Workspace (قاعدة تلقائية)",
     "none": "(لا شيء)",
     "field": {
       "na_reason": "سبب عدم الانطباق",
@@ -9953,7 +9953,7 @@
     "show_password": "إظهار كلمة المرور",
     "hide_password": "إخفاء كلمة المرور",
     "caps_lock": "مفتاح Caps Lock مفعّل.",
-    "footer": "GSDN Workspace · للدعم تواصل مع مدير النظام.",
+    "footer": "Telecom Site Delivery Workspace · للدعم تواصل مع مدير النظام.",
     "brand": {
       "title": "مساحة عمل واحدة لكل موقع، من المسح حتى التسليم.",
       "p1": "خريطة حيّة وتقدّم كل موقع",
