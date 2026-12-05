@@ -9,9 +9,10 @@ import {
 } from '@/api/masterImport';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { IntakeReview } from '@/pages/IntakeReview';
 import { registerErrorMessage } from '@/lib/registerErrors';
 
-const TABS = ['fields', 'role', 'region', 'site', 'contractor', 'user'] as const;
+const TABS = ['fields', 'role', 'region', 'site', 'contractor', 'user', 'review'] as const;
 type Tab = (typeof TABS)[number];
 const fieldErrors = (e: unknown): string[] => (e instanceof ApiError && Array.isArray(e.problem.errors) ? e.problem.errors.map((x) => `${x.path}: ${x.message}`) : []);
 
@@ -32,7 +33,7 @@ export function TemplateMappingPanel() {
             onClick={() => setSp((p) => { const n = new URLSearchParams(p); n.set('tab', x); return n; }, { replace: true })}>{t(`tmap.tab_${x}`)}</button>
         ))}
       </div>
-      {tab === 'fields' ? <FieldsTab /> : <AliasesTab kind={tab} />}
+      {tab === 'fields' ? <FieldsTab /> : tab === 'review' ? <IntakeReview /> : <AliasesTab kind={tab} />}
     </div>
   );
 }
@@ -136,7 +137,7 @@ function FieldDialog({ field, onClose }: { field: Partial<TemplateTaskField>; on
   );
 }
 
-function AliasesTab({ kind }: { kind: Exclude<Tab, 'fields'> }) {
+function AliasesTab({ kind }: { kind: Exclude<Tab, 'fields' | 'review'> }) {
   const { t } = useTranslation();
   const toast = useToast();
   const list = useImportAliases(kind);
@@ -159,7 +160,7 @@ function AliasesTab({ kind }: { kind: Exclude<Tab, 'fields'> }) {
           <tbody>
             {list.data.items.map((a) => (
               <tr key={a.alias} className="border-t border-line" data-testid={`tmap-alias-${a.alias}`} data-status={a.status}>
-                <td className="p-2 font-semibold">{a.label}</td>
+                <td className="p-2 font-semibold">{a.label}{a.source === 'learned' && <span className="chip ms-2 bg-card2 text-mute" data-testid={`tmap-alias-learned-${a.alias}`}>{t('tmap.source_learned')}</span>}</td>
                 <td className="p-2">{a.target_name ?? '—'}</td>
                 <td className="p-2"><span className={`chip ${a.status === 'mapped' ? 'bg-doneBg text-doneInk' : 'bg-lateBg text-lateInk'}`}>{t(`tmap.status_${a.status}`)}</span></td>
                 <td className="p-2 text-mute">{a.note ?? ''}</td>
