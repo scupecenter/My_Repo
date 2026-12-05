@@ -1,6 +1,7 @@
 import { DashboardFlowController, DashboardFlowSettingsController } from './dashboard/dashboard-flow.controller';
 import { DashboardFlowService } from './dashboard/dashboard-flow.service';
 import { Module } from '@nestjs/common';
+import { BI_CONTROLLERS, BI_PROVIDERS } from './bi/bi.providers';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AccessService } from './access/access.service';
 import { AnnouncementsController, MeAnnouncementsController } from './announcements/announcements.controller';
@@ -350,6 +351,7 @@ import { CustomWidgetsService } from './dashboard/custom-widgets.service';
 export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
+      ...BI_CONTROLLERS,
       CustomWidgetsController, // 0.15.594 (own line)
       CustomRegistersController,
       FileLimitsController, // 0.15.2771 (own line)
@@ -419,6 +421,7 @@ GuestAccessController,
       FinanceBudgetController, // 0.15.673 (0673): budget and cost tracking
     ],
     providers: [
+      ...BI_PROVIDERS,
       CustomWidgetsService, // 0.15.594 (own line)
       CustomRegistersService,
       { provide: APP_CONFIG, useValue: config },
