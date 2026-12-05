@@ -397,6 +397,10 @@ describe('self-skip and self-approval preview (B5, B6)', () => {
     await db.query(`INSERT INTO user_role_assignments (user_id, role_id, permission_level, all_regions, all_modules) VALUES ($1, $2, 'entry', true, true)`, [u1.id, role]);
     const level = () => db.query(`SELECT permission_level FROM user_role_assignments WHERE user_id = $1 AND role_id = $2`, [u1.id, role]).then((r) => r.rows[0].permission_level);
     expect(await level()).toBe('entry');
+    // the edits below commit to the shared database: snapshot the global quality cells and restore them at the end, so the
+    // suites that read them later (the snags twin parity of 4826) still see the migration seed
+    const beforeCells = (m: MatrixBody) => [cellOf(m, 'quality', 1), cellOf(m, 'quality', 3)].map((c) => ({ stage_code: 'quality', level: c.level, rule: c.rule, assignees: c.assignees.map((a) => ({ kind: a.kind, ref_id: a.ref_id })) }));
+    const original = beforeCells((await getMatrix(api)).body as MatrixBody);
     const l2 = (kind: string, ref: string) => ({
       reason: 'Groups and roles',
       cells: [
@@ -405,19 +409,24 @@ describe('self-skip and self-approval preview (B5, B6)', () => {
       ],
     });
     const skipsOf = (m: MatrixBody) => rowOf(m, 'quality').preview.skips.filter((x) => x.user.id === u1.id).map((x) => `${x.from_level_kind}>${x.skipped_level_kinds}:${x.self_approval}`);
-    let res = await patchMatrix(api, etag(await getMatrix(api)), l2('role', role));
-    expect(res.status).toBe(200);
-    // L2 is the role, and U1 holds it with entry level only: the role gives no approve right, so U1 cannot take the L2 decision: no skip
-    expect(skipsOf(res.body)).toEqual([]);
-    // the old middle permission level 'review' is folded into 'approve' (= L2) by migration 0032, also for a value written afterwards
-    await db.query(`UPDATE user_role_assignments SET permission_level = 'review' WHERE user_id = $1 AND role_id = $2`, [u1.id, role]);
-    expect(await level()).toBe('approve');
-    // now the role carries the approve right: U1 holds L1 and (through the role) L2, a self-approval
-    expect(skipsOf((await getMatrix(api)).body as MatrixBody)).toEqual(['entry>approve:true']);
-    // the same through a group of which U1 is a member (U1 holds the approve right through the role assignment)
-    res = await patchMatrix(api, etag(await getMatrix(api)), l2('group', g));
-    expect(res.status).toBe(200);
-    expect(skipsOf(res.body)).toEqual(['entry>approve:true']);
+    try {
+      let res = await patchMatrix(api, etag(await getMatrix(api)), l2('role', role));
+      expect(res.status).toBe(200);
+      // L2 is the role, and U1 holds it with entry level only: the role gives no approve right, so U1 cannot take the L2 decision: no skip
+      expect(skipsOf(res.body)).toEqual([]);
+      // the old middle permission level 'review' is folded into 'approve' (= L2) by migration 0032, also for a value written afterwards
+      await db.query(`UPDATE user_role_assignments SET permission_level = 'review' WHERE user_id = $1 AND role_id = $2`, [u1.id, role]);
+      expect(await level()).toBe('approve');
+      // now the role carries the approve right: U1 holds L1 and (through the role) L2, a self-approval
+      expect(skipsOf((await getMatrix(api)).body as MatrixBody)).toEqual(['entry>approve:true']);
+      // the same through a group of which U1 is a member (U1 holds the approve right through the role assignment)
+      res = await patchMatrix(api, etag(await getMatrix(api)), l2('group', g));
+      expect(res.status).toBe(200);
+      expect(skipsOf(res.body)).toEqual(['entry>approve:true']);
+    } finally {
+      const back = await patchMatrix(api, etag(await getMatrix(api)), { reason: 'Restore the quality holders after the scenario', cells: original });
+      expect(back.status).toBe(200);
+    }
   });
 });
 

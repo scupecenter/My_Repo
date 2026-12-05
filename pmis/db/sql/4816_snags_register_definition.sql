@@ -48,3 +48,14 @@ BEGIN
     GRANT SELECT ON snag_register_blueprint TO pmis_app;
   END IF;
 END $$;
+
+-- Settings data reset: the snags register key belongs to the Quality Control part (QC snags), patched in place into data_reset_register_part() (idempotent).
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_register_part(text)'::regprocedure);
+  IF position('''snags''' IN def) = 0 THEN
+    IF position('''quality_te''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_register_part() has no quality_te key to patch'; END IF;
+    EXECUTE regexp_replace(def, '''quality_te''', '''quality_te'', ''snags''');
+  END IF;
+END $$;
