@@ -81,6 +81,15 @@ export function useSetColumnShowIf(key: string) {
   });
 }
 
+/** 0.15.970 (N-084): the required-if and default-from rules of a column (null clears each); the database enforces them on every save and upload. */
+export function useSetColumnLogic(key: string) {
+  const settle = useSettle(key);
+  type Rule = { field: string; op: string; value?: string | string[] };
+  return useMutation<{ code: string; version: number; required_if?: unknown; default_from?: unknown }, ApiError, { code: string; version?: number; required_if: Rule | null; default_from: { field: string } | null; reason: string }>({
+    mutationFn: ({ code, version, required_if, default_from, reason }) => api.put(`/registers/${key}/fields/${code}/logic`, { version, body: { required_if, default_from, reason } }), onSettled: settle,
+  });
+}
+
 /** 0.15.731 (B3): the prefill_from_last flag of a column; the register form prefills the column from the latest record of the chosen site on a new record. */
 export function useSetColumnPrefill(key: string) {
   const settle = useSettle(key);
