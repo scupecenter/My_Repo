@@ -15,7 +15,6 @@ import { ItemColumns } from './ItemColumns';
 import { StructureChangesTab } from './StructureByTemplate';
 import { RegisterStatePanel } from './RegisterStatePanel';
 import { LinkFills } from './LinkFills';
-import { LinkDerivePanel } from './LinkDerivePanel';
 import { RegisterLinksPanel } from './RegisterLinksPanel';
 import { RegisterRulesPanel } from './RegisterRulesPanel';
 import { TaskSourceRules } from './TaskSourceRules';
@@ -88,7 +87,6 @@ function ItemsPage() {
       <RegisterStatePanel />
       <RegisterRulesPanel />
       <RegisterLinksPanel />
-      <LinkDerivePanel />
       <LinkFills />
       <TaskSourceRules />
       <div className="card space-y-3 p-4">
