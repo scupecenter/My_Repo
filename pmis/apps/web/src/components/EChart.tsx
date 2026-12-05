@@ -74,8 +74,8 @@ export function EChart({ build, height = 220, label, testid, renderer = 'svg', o
 
   /** The motion the loading polish level allows: off (or the reduced-motion choice) freezes the chart, subtle shortens it, full lets it draw. */
   const motion = () => {
-    if (!polish.enabled || motionReduced()) return { animation: false as const };
-    return polish.countUpMs < 600 ? { animationDuration: 300, animationDurationUpdate: 300 } : {};
+    if (!polish.charts || motionReduced()) return { animation: false as const };
+    return polish.subtle ? { animationDuration: 300, animationDurationUpdate: 300 } : {};
   };
 
   useEffect(() => {
@@ -114,7 +114,7 @@ export function EChart({ build, height = 220, label, testid, renderer = 'svg', o
     appliedShape.current = shape;
     c.setOption(next, rebuild);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- motion() reads only what is already in the dependency list
-  }, [build, env, polish.enabled, polish.countUpMs]);
+  }, [build, env, polish.charts, polish.subtle]);
 
   return (
     <div className="relative" style={{ height, width: '100%' }}>

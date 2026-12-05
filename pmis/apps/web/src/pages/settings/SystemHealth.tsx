@@ -17,7 +17,7 @@ export function SystemHealth() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === 'ar' ? 'ar' : 'en';
   const health = useHealth(), mail = useMailStatus(), jobs = useJobRuns(), deps = useDeployments(), alerts = useAlerts('open');
-  if (!health.data) return <QueryFallback queries={[health]} testid="health-loading" />;
+  if (!health.data) return <QueryFallback queries={[health]} testid="health-loading" variant="table" />;
   const h = health.data;
   const last = new Map<string, JobRun>();
   for (const j of jobs.items) if (!last.has(j.name)) last.set(j.name, j);

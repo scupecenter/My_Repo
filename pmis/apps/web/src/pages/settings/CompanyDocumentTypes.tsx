@@ -18,7 +18,7 @@ export function CompanyDocumentTypes() {
   const [rows, setRows] = useState<CompanyDocumentType[] | null>(null);
   const [open, setOpen] = useState(false);
   const [n, setN] = useState({ code: '', label_en: '', label_ar: '' });
-  if (!q.data) return <section className="card p-4" data-testid="page-company-doc-types"><QueryFallback queries={[q]} testid="cdt-loading" /></section>;
+  if (!q.data) return <section className="card p-4" data-testid="page-company-doc-types"><QueryFallback queries={[q]} testid="cdt-loading" variant="table" /></section>;
   const list = rows ?? q.data.types;
   const can = q.data.can_edit;
   const errs = fieldErrors(save.error);
