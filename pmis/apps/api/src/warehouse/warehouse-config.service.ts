@@ -67,6 +67,7 @@ const limitPut = z
     reason,
   })
   .strict();
+const itemSupplierPut = z.object({ state: z.enum(["listed", "preferred", "removed"]), reason }).strict();
 const RMA_STATUSES = ["sent", "replaced", "credited", "rejected", "closed"];
 const rmaCreate = z
   .object({
@@ -101,6 +102,10 @@ const NEED_STATUSES = [
  * Migration 0053 (work package P7: Q105, Q106, Q107, D6): the numbering service (`/number-sequences`), the TE dispatch view of each site (the Q65 date and
  * the need-based Workspace status, side by side), the region WL vendors (Setting tblRegionVendor, D58) and the list of the owner data still missing.
  */
+const pacPut = z
+  .object({ qty_source: z.enum(["as_built", "net"]), reason })
+  .strict();
+
 @Injectable()
 export class WarehouseConfigService {
   constructor(
@@ -194,6 +199,27 @@ export class WarehouseConfigService {
     return this.call(
       Prisma.sql`SELECT admin_save_region_vendor(${Number(rawRegion)}::int, ${b.wl_vendor}::text, ${b.reason}::text, ${version}::int) AS r`,
     );
+  }
+
+  // ------------------------------------------------------------------ suppliers per item (contract 0.15.1541)
+  /** The suppliers of an item, the preferred one first. Needs the warehouse view. */
+  async listItemSuppliers(rawItem: string): Promise<{ items: unknown[] }> {
+    await this.access.requireRegions("warehouse", "view");
+    if (!uuidSchema.safeParse(rawItem).success) throw problems.notFound("Unknown item.");
+    const rows = await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
+      SELECT s.supplier_party_id::text AS supplier_party_id, e.name AS supplier, s.is_preferred, e.is_active
+      FROM warehouse_item_suppliers s JOIN external_parties e ON e.id = s.supplier_party_id
+      WHERE s.item_id = ${rawItem}::uuid ORDER BY s.is_preferred DESC, e.name`);
+    return { items: rows };
+  }
+
+  /** List, prefer or remove one supplier of an item: System Admin or a delegate of warehouse.items.edit for all regions, a reason, audited. */
+  async putItemSupplier(rawItem: string, rawParty: string, raw: unknown): Promise<unknown> {
+    await this.access.requireAdmin("warehouse_items", "edit");
+    if (!uuidSchema.safeParse(rawItem).success) throw problems.notFound("Unknown item.");
+    if (!uuidSchema.safeParse(rawParty).success) throw problems.notFound("Unknown supplier.");
+    const b = parse(itemSupplierPut, raw);
+    return this.call(Prisma.sql`SELECT admin_save_item_supplier(${rawItem}::uuid, ${rawParty}::uuid, ${b.state}::text, ${b.reason}::text) AS r`);
   }
 
   // ------------------------------------------------------------------ reorder limits (contract 0.15.342)
@@ -425,5 +451,21 @@ export class WarehouseConfigService {
         "The site does not exist or is not visible to you.",
       );
     return rows[0].d;
+  }
+
+  // ------------------------------------------------------------------ CW PAC quantity source (RG-ASB, migration 2912)
+  /** Where the CW PAC form takes its quantities: as_built (default) or net, with its version. */
+  async getPacSettings(auth: AuthContext): Promise<Record<string, unknown>> {
+    await this.access.requireModuleView(auth, "warehouse");
+    return this.call(Prisma.sql`SELECT pac_qty_source_json() AS r`);
+  }
+
+  async putPacSettings(ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown> & { version: number }> {
+    const version = ifMatch === undefined || ifMatch.trim() === "" ? null : parseIfMatch(ifMatch);
+    await this.access.requireAdmin("warehouse_items", "edit");
+    const b = parse(pacPut, raw);
+    return this.call(
+      Prisma.sql`SELECT admin_save_pac_qty_source(${b.qty_source}::text, ${b.reason}::text, ${version}::int) AS r`,
+    );
   }
 }
