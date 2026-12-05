@@ -13,7 +13,7 @@ const saveSchema = z.object({
   name: z.string().trim().min(1).max(60),
   record_type: KEY.nullable().optional(),
   data: z.record(z.string().max(100), z.union([z.string().max(2000), z.number(), z.boolean(), z.array(z.string().max(200)).max(100), z.null()])).refine((d) => Object.keys(d).length <= 200, 'At most 200 values.'),
-  /** FT-19 (4250): shared with the whole team instead of personal-only. */
+  /** FT-19 (4260): shared with the whole team instead of personal-only. */
   shared: z.boolean().optional(),
 }).strict();
 const shareSchema = z.object({ shared: z.boolean() }).strict();
@@ -21,7 +21,7 @@ const shareSchema = z.object({ shared: z.boolean() }).strict();
 export interface RecordTemplateDto { id: string; register_key: string; name: string; record_type: string | null; data: Record<string, unknown>; created_at: string; shared: boolean; is_default: boolean; owner_id: string; owner_name: string | null }
 
 /**
- * Record templates (improvement list item 8, migration 0741; sharing and the per-register default FT-19, migration 4250). The database returns the
+ * Record templates (improvement list item 8, migration 0741; sharing and the per-register default FT-19, migration 4260). The database returns the
  * caller's own plus the shared ones, default first. A template only fills a form: the normal create checks every right, field rule and value, so
  * using one widens nothing. Hidden, never deleted. Sharing is the owner's choice; naming the default of a register is a System Admin only.
  */
