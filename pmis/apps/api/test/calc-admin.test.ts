@@ -261,7 +261,7 @@ describe('SLA rule sets: versions, publishing and applying to open tasks', () =>
     closedBefore = await openD1(-1);
     region1 = { site: await newSite(db, 1), start: await wd(db, 0) };
     await db.query(`UPDATE task_instances SET state = 'approved', actual_date = cal_today(), approved_date = cal_today() WHERE site_id = $1 AND sla_rule_id IS NOT NULL AND state = 'open'`, [closedBefore.site.id]);
-    const res = await admin.api.call('post', '/settings/sla-rule-sets', { reason: 'review of D-1 after the pilot' });
+    const res = await admin.api.call('post', '/settings/sla-rule-sets', { reason: 'review of D-1' });
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({ version: 2, status: 'draft', base_version: 1, is_active: false, effective_from: null, apply_to_open_tasks: null, rule_count: 49 });
     expect(res.headers.etag).toBe('"1"');
