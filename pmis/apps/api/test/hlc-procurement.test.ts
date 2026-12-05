@@ -278,7 +278,7 @@ describe('the HLC register: execution only, linked to the HLC request; C4 on the
     const pr = await createRec(hlc, HLC_PR);
     let res = (await post(hlc.entry.api, 'procurement', pr.id, 'submit', pr.version)).body;
     await stage.api.stepUp(stage.user.password);
-    res = (await post(stage.api, 'procurement', pr.id, 'approve', res.version)).body;
+    await post(stage.api, 'procurement', pr.id, 'approve', res.version);
     expect((await taskRow(db, hlc.site, 'C3')).state).toBe('approved');
     expect((await taskRow(db, hlc.site, 'C4')).state).toBe('open');
     // a record with the TX link test only is not the source of C4 any more

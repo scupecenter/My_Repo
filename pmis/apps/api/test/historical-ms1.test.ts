@@ -304,7 +304,7 @@ describe('0124: A3 from the Acquisition sheet of the historical load (Master T)'
     };
     // as an earlier load left them (fixture rows, triggers off)
     await db.query('SET session_replication_role = replica');
-    let b1 = '';
+    let b1: string;
     try {
       b1 = await batch('partially_approved', s, '2026-01-19');
       await batch('discarded', d, '2026-01-19');
