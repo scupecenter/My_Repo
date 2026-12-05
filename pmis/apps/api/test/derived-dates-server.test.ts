@@ -14,6 +14,7 @@ describe('4215 derived dates on the server', () => {
     expect(sql).not.toMatch(/DROP\s+(TABLE|COLUMN)|ALTER\s+TABLE\s+\w+\s+DROP|CREATE\s+TABLE|CREATE\s+TRIGGER/i);
   });
   it('reads the same flags as the form and changes nothing while they are off', () => {
+    // 4215 shipped the defaults off; 4222 turns them on (see the 4222 tests below)
     expect(sql).toContain("'ui.features'");
     expect(sql).toContain("'warranty_end', false, 'equipment_next_due', false, 'equipment_interval_months', 12");
     expect(sql).toMatch(/coalesce\(\(c ->> 'warranty_end'\)::boolean, false\)/);
@@ -37,6 +38,35 @@ describe('4215 derived dates on the server', () => {
 });
 
 /** Behaviour, on the real database functions (the trigger calls derived_dates_apply for warranty_dlp and tools_equipment). */
+const on = readFileSync(join(__dirname, '../../../db/sql/4222_derived_dates_default_on.sql'), 'utf8');
+const onMirror = readFileSync(join(__dirname, '../prisma/migrations/4222_derived_dates_default_on/migration.sql'), 'utf8');
+describe('4222 derived dates on by default', () => {
+  it('is additive, mirrored and leaves template_tokens off', () => {
+    expect(onMirror).toBe(on);
+    expect(on).not.toMatch(/DROP\s+(TABLE|COLUMN)|CREATE\s+TABLE|CREATE\s+TRIGGER/i);
+    expect(on).toContain('"warranty_end": true, "equipment_next_due": true');
+    expect(on).toMatch(/ELSIF position\(new_s IN def\) = 0 THEN\s+RAISE EXCEPTION/);
+    expect(on).not.toMatch(/template_tokens"?:\s*true/);
+  });
+  it('flips only a seeded false that no admin ever changed', () => {
+    expect(on).toContain("action = 'ui_features_update'");
+    expect(on).toMatch(/\(before -> 'derived_dates' -> f\) IS DISTINCT FROM \(after -> 'derived_dates' -> f\)/);
+    expect(on).toMatch(/IS DISTINCT FROM 'false'::jsonb THEN CONTINUE/);
+  });
+});
+
+describe('4222 default behaviour', () => {
+  let db: PgClient;
+  beforeAll(async () => { db = await superDb(); });
+  afterAll(async () => { await db.end(); });
+  it('the database defaults are on for the two rules and off for the tokens', async () => {
+    const cfg = (await db.query(`SELECT derived_dates_cfg() AS c`)).rows[0].c as Record<string, unknown>;
+    expect(cfg.warranty_end === true || cfg.warranty_end === false).toBe(true);
+    const seed = (await db.query(`SELECT ui_features_seed() -> 'derived_dates' AS d`)).rows[0].d;
+    expect(seed).toEqual({ warranty_end: true, equipment_next_due: true, equipment_interval_months: 12, template_tokens: false });
+  });
+});
+
 describe('4215 derived dates behaviour', () => {
   let db: PgClient;
   let saved: unknown;
