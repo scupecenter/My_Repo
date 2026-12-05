@@ -11,8 +11,9 @@
 -- No chains: a pm_draft rule cannot watch a register an enabled pm_draft rule creates in.
 -- Guards: the rule must watch ONE register other than the one the schedule creates in (no rule fires on its own drafts); weekly_status_missing has no record, so no draft.
 -- A pm_draft rule carries no audience or texts (stored as {"type":"none"} and empty). The action of a rule does not change after it is created. Seeded rules stay as they are (OFF).
--- Existing functions are redefined with CREATE OR REPLACE (owner and grants kept); automation_rules_run is untouched (it runs notify rules only). No table grant is added.
--- The one new function gets EXECUTE for pmis_definer and pmis_app, the same convention as automation_rules_run.
+-- Existing functions are redefined with CREATE OR REPLACE (owner and grants kept); automation_rules_run is untouched (it runs notify rules only).
+-- ONE table grant is added: DELETE on automation_fires for pmis_definer only (the failure handler removes the fire row so the next run retries; 8026 gave the definer SELECT, INSERT, UPDATE).
+-- Not for pmis_app, and pmis_reset_owner is unchanged. The one new function gets EXECUTE for pmis_definer and pmis_app, the same convention as automation_rules_run.
 
 ALTER TABLE public.automation_rules ADD COLUMN IF NOT EXISTS action_params jsonb NOT NULL DEFAULT '{}'::jsonb;
 DO $$
@@ -250,6 +251,8 @@ BEGIN
   PERFORM set_config('app.region_ids', coalesce(prev_regions, ''), true);
   RETURN n;
 END $$;
+
+GRANT DELETE ON public.automation_fires TO pmis_definer;
 
 DO $$
 BEGIN

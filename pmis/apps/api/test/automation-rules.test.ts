@@ -168,7 +168,8 @@ describe('automation rules: the pm_draft action (8028)', () => {
     await db.query('ROLLBACK');
   });
 
-  it('the new daily step is a definer function the app may run, and no table grant was added', async () => {
+  it('the new daily step is a definer function the app may run; the definer may delete a fire row (the failure retry) and the app may not touch the table', async () => {
+    expect((await db.query(`SELECT has_table_privilege('pmis_definer', 'automation_fires', 'DELETE') AS ok`)).rows[0].ok).toBe(true);
     expect((await db.query(`SELECT p.prosecdef FROM pg_proc p WHERE p.proname = 'automation_pm_drafts_run'`)).rows[0].prosecdef).toBe(true);
     if (!(await db.query(`SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app'`)).rowCount) return;
     expect((await db.query(`SELECT has_function_privilege('pmis_app', 'automation_pm_drafts_run(date)', 'EXECUTE') AS ok`)).rows[0].ok).toBe(true);
