@@ -6,7 +6,7 @@ import { useContractorPerformance } from '@/api/settings';
 import type { ContractorPerformanceRow } from '@/api/types';
 
 type Level = ContractorPerformanceRow['level'];
-const TONE: Record<Level, string> = { ok: 'bg-card2', amber: 'bg-lateBg text-lateInk', red: 'bg-lateBg text-lateInk font-bold', insufficient: 'bg-card2 text-mute' };
+const TONE: Record<Level, string> = { green: 'bg-card2', amber: 'bg-lateBg text-lateInk', red: 'bg-lateBg text-lateInk font-bold', none: 'bg-card2 text-mute' };
 
 export function Chip({ level, label, testid }: { level: Level; label: string; testid?: string }) {
   const { t } = useTranslation();
