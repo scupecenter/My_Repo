@@ -1,0 +1,22 @@
+# F6: procurement-approved ready-notify for every procurement-linked register
+
+Deep review 2026-12-05, area 4 (triggers), row F6, verdict ينفذ except grid power (يبقى, parked on owner decision Q56). Finding (`z_proc_hlc_ready_notify` 0174, folded into `p4b_contractors_on_approved` by 1369): the ready-notify existed for optical fiber only; the other 11 procurement-linked registers (warehouse, issues, quality, dismantle, car_dispatcher, financial_advances, invoices, change_control, meetings, gecol, contract_boq) got no signal that their work can start when a procurement order of their site is approved. Grid power is excluded: 0174 records "GECOL has no Procurement scope (now named grid power) (Q56): its flow is a separate decision".
+
+## What changes
+
+One migration (5131, mirror `db/sql/5131_proc_ready_notify.sql` byte-identical), patching `p4b_contractors_on_approved()` in place exactly as 1369 does (anchored, idempotent, same owner and rights). No new trigger: the budget of `docs/ops/trigger-budget.json` is unchanged. No table, grant, role, permission or default change.
+
+On a procurement approval (the host fires only there), for every procurement-linked register of the list above minus grid power that is enabled and active and has no current, non-voided record for the site yet, the entry holders of the register row (`reg_entry_holders(key, region)`) get one `register_assigned` notice: "Procurement approved: <register name> data can be entered", linked to the procurement record. The approver is not notified, as before. The HLC branch keeps its own rule (scope HLC, no HLC record of the site) and its own message.
+
+## Why this shape
+
+- Same door, same pattern: the review asks for the 0174 pattern applied to the other registers whose entry waits on an approved order, and 1369 made `p4b_contractors_on_approved` the accumulating host for procurement-approval effects. A new trigger would spend the trigger budget 1369 just recovered.
+- "No current record of the site" is the HLC condition, generalized: the signal is "your work can start", so once the register holds any live row for the site it does not fire again for later orders.
+- The register name in the message comes from `register_definitions.name_en`, so a renamed register reads right without a deploy.
+
+## Tests
+
+- `pmis/apps/api/test/hlc-procurement.test.ts` gains the 5131 suite: a scope-CW approval notifies the warehouse entry holders once (kind `register_assigned`, linked to the order, register name in the title), never the approver, never the grid power row (Q56), and not again once the register has a record of the site.
+- `pmis/apps/api/test/trigger-fold.test.ts` asserts the host carries the 5131 block (the fold pattern holds, no trigger added).
+
+Migration number checked free against every open PR title on 2026-12-05 (5130 taken by the A1-18 build of the same review; main max 5067).
