@@ -12,7 +12,6 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { useStructureProposals } from '@/api/structureProposals';
 import { ItemColumns } from './ItemColumns';
-import { LinkDerivePanel } from './LinkDerivePanel';
 import { StructureChangesTab } from './StructureByTemplate';
 import { RegisterStatePanel } from './RegisterStatePanel';
 import { LinkFills } from './LinkFills';
@@ -89,7 +88,6 @@ function ItemsPage() {
       <RegisterRulesPanel />
       <RegisterLinksPanel />
       <LinkFills />
-      <LinkDerivePanel />
       <TaskSourceRules />
       <div className="card space-y-3 p-4">
         <h2 className="font-bold">{t('regcols.title')}</h2>
@@ -143,7 +141,7 @@ function RegisterColumnsOf() {
   const saveCol = async (c: RegisterColumn, patch: Partial<RegisterColumnPatch>) => {
     if (inReason.trim().length < 3) throw new Error(t('regcols.inline_need_reason'));
     try { await upd.mutateAsync({ code: c.code, version: c.version, patch: { ...patch, reason: inReason.trim() } as RegisterColumnPatch }); toast(t('regcols.saved')); }
-    catch (e) { throw new Error(errText(e, t)); }
+    catch (e) { throw new Error(errText(e, t), { cause: e }); }
   };
   /** Drag and drop: the dragged column takes the place of the one it is dropped on (the arrows are the keyboard way). */
   const dropOn = (onto: string) => {
