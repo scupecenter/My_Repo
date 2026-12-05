@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { ProfileUiPrefs } from '../settings/ui-prefs';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { contentVersion } from '../common/etag';
 import { DbService } from '../db/db.service';
 
