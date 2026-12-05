@@ -312,6 +312,7 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 
 
 **Warehouse item expiry (1367, 0.15.1367, FINAL-T4).** `warehouse_items.expiry_date` (optional) is written by `admin_save_warehouse_item` and read by `expiry_radar_notify` (0360) through the setting entry `expiry.radar` > `warehouse` (field `expiry_date`, 30, 14 and 7 days). The notice goes to the holders of the Matrix row of the `warehouse` register in each region (`reg_cell_row`, `reg_eligible_cell`), active items only. No table, endpoint, grant or setting of its own. The alerts strip does not count warehouse items yet.
+
 **Alerts strip on the Project Status manual items page (0.15.1371, FINAL-D3).** `DashboardAlertsStrip` and `GET /dashboard/alerts-strip` (0.15.1070) are rendered on the Project Status manual items page (`/dashboard/manual-items`), the page behind the Project Status section. No API, schema, migration, setting or permission change. Spec `docs/spec/alerts-strip-project-status.md`.
 
 **Warehouse serial lookup and valuation (1497, 0.15.1497).** `wh_movement_lines.unit_cost` (optional, receipts only) feeds the stock value (average unit cost times `wh_stock_levels` on hand) read by `GET /warehouse/stock` and `GET /dashboard/warehouse-stock`, only while the setting `warehouse.valuation` is on. `GET /warehouse/serials/{serial}` reads `warehouse_serials`, the movement lines that name the serial, and the current `tools_equipment` record with the same `serial_no` (derived link, no column).
