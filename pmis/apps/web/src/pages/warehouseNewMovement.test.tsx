@@ -8,6 +8,7 @@ import { server } from '@/mocks/server';
 import { applyTheme } from '@/i18n';
 import { siteMeta } from '@/mocks/sites';
 import { renderApp, signIn } from '@/test/utils';
+import { buildMovementBody, MOVEMENT_TYPES } from '@/api/warehouseMovements';
 import { Warehouse } from './Warehouse';
 
 /** Warehouse step 9: the new delivery or return note dialog posts to the existing POST /warehouse/movements. */
@@ -87,5 +88,56 @@ describe('new Warehouse document', () => {
     await u.type(screen.getByTestId('wh-newmv-qty-0'), '9999');
     await u.click(screen.getByTestId('wh-newmv-submit'));
     expect(await screen.findByTestId('wh-newmv-error')).toHaveTextContent('Not enough stock');
+  });
+
+  it('builds the body: a site only for DN and RN, empty fields left out, lines without item or quantity dropped, serials one per line', () => {
+    const F = { doc_no: ' ', doc_date: '', condition: '' as const, remark: '', po: '', reason: '' };
+    const l = (o: object) => ({ key: 1, item_id: 'i1', qty: '3', approved: '', condition: '' as const, serials: '', ...o });
+    expect(buildMovementBody('te_dn', 's1', F, [l({}), l({ item_id: '' }), l({ qty: '' })])).toEqual({ record_type: 'te_dn', site_id: 's1', lines: [{ item_id: 'i1', qty: 3 }] });
+    expect(buildMovementBody('adj', 's1', { ...F, reason: 'count' }, [l({ qty: '-2', approved: '1', condition: 'Faulty', serials: 'A\n\n B ' })]))
+      .toEqual({ record_type: 'adj', reason: 'count', lines: [{ item_id: 'i1', qty: -2, qty_approved: 1, condition: 'Faulty', serials: ['A', 'B'] }] });
+    expect(buildMovementBody('pl', null, { ...F, doc_no: ' PL-9 ', po: ' PO-1 ', condition: 'Good' }, [l({})]))
+      .toEqual({ record_type: 'pl', doc_no: 'PL-9', condition: 'Good', procurement_order_id: 'PO-1', lines: [{ item_id: 'i1', qty: 3 }] });
+  });
+
+  it('offers all seven types; a packing list needs no site and posts the document number, order and per-line condition', async () => {
+    await signIn('pm');
+    let posted: { body: Record<string, unknown> } | null = null;
+    server.use(http.post(`${API_BASE}/warehouse/movements`, async ({ request }) => {
+      posted = { body: (await request.json()) as never };
+      return HttpResponse.json({ id: 'n2', doc_no: 'PL-2026-0001', record_type: 'pl', kind: 'receipt', status: 'pending', lines: [], version: 1 }, { status: 201 });
+    }));
+    show();
+    const u = userEvent.setup();
+    const dlg = await open(u);
+    expect(within(screen.getByTestId('wh-newmv-type')).getAllByRole('option').map((o) => o.getAttribute('value'))).toEqual([...MOVEMENT_TYPES]);
+    await u.selectOptions(screen.getByTestId('wh-newmv-type'), 'pl');
+    expect(within(dlg).getByTestId('wh-newmv-nosite')).toBeInTheDocument();
+    await u.type(screen.getByTestId('wh-newmv-docno'), 'PL-77');
+    await u.type(screen.getByTestId('wh-newmv-po'), 'PO-5');
+    const sel = screen.getByTestId('wh-newmv-item-0') as HTMLSelectElement;
+    await waitFor(() => expect(sel.options.length).toBeGreaterThan(1));
+    await u.selectOptions(sel, sel.options[1]!.value);
+    await u.type(screen.getByTestId('wh-newmv-qty-0'), '4');
+    await u.selectOptions(screen.getByTestId('wh-newmv-linecond-0'), 'Faulty');
+    await u.click(screen.getByTestId('wh-newmv-submit'));
+    await waitFor(() => expect(screen.queryByTestId('wh-newmv')).not.toBeInTheDocument());
+    expect(posted).toMatchObject({ body: { record_type: 'pl', doc_no: 'PL-77', procurement_order_id: 'PO-5', lines: [{ qty: 4, condition: 'Faulty' }] } });
+    expect((posted as unknown as { body: Record<string, unknown> }).body.site_id).toBeUndefined();
+  });
+
+  it('accepts a negative quantity for an adjustment only', async () => {
+    await signIn('pm');
+    show();
+    const u = userEvent.setup();
+    await open(u);
+    const sel = screen.getByTestId('wh-newmv-item-0') as HTMLSelectElement;
+    await waitFor(() => expect(sel.options.length).toBeGreaterThan(1));
+    await u.selectOptions(sel, sel.options[1]!.value);
+    await u.selectOptions(screen.getByTestId('wh-newmv-type'), 'adj');
+    await u.type(screen.getByTestId('wh-newmv-qty-0'), '-2');
+    expect(screen.getByTestId('wh-newmv-submit')).toBeEnabled();
+    await u.selectOptions(screen.getByTestId('wh-newmv-type'), 'pl');
+    expect(screen.getByTestId('wh-newmv-submit')).toBeDisabled();
   });
 });
