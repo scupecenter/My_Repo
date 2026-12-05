@@ -7,7 +7,7 @@
 -- @actor CAROL
 -- @region 1
 -- @expect output 0
-SELECT count(*) FROM meetings WHERE id = '{{MTG_ALICE}}';
+SELECT count(*) FROM connect_meetings WHERE id = '{{MTG_ALICE}}';
 -- @end
 
 -- @case MT-02
@@ -34,7 +34,7 @@ SELECT count(*) FROM meeting_decisions WHERE meeting_id = '{{MTG_ALICE}}';
 -- @actor CAROL
 -- @region 1
 -- @expect error 42501
-INSERT INTO meetings (title, starts_at, ends_at, created_by) VALUES ('Injected', now(), now() + interval '1 hour', '{{CAROL}}');
+INSERT INTO connect_meetings (title, starts_at, ends_at, created_by) VALUES ('Injected', now(), now() + interval '1 hour', '{{CAROL}}');
 -- @end
 
 -- @case MT-05

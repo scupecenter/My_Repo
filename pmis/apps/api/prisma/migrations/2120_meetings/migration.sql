@@ -90,7 +90,7 @@ END $$;
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 2. Tables
 -- ---------------------------------------------------------------------------------------------------------------------
-CREATE TABLE public.meetings (
+CREATE TABLE public.connect_meetings (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   title       text NOT NULL CHECK (char_length(btrim(title)) BETWEEN 1 AND 200),
   body        text NOT NULL DEFAULT '' CHECK (char_length(body) <= 5000),
@@ -110,11 +110,11 @@ CREATE TABLE public.meetings (
   cancelled_at timestamptz,
   version     integer NOT NULL DEFAULT 1
 );
-CREATE INDEX meetings_starts ON public.meetings (starts_at);
-CREATE INDEX meetings_site ON public.meetings (site_id) WHERE site_id IS NOT NULL;
+CREATE INDEX connect_meetings_starts ON public.connect_meetings (starts_at);
+CREATE INDEX connect_meetings_site ON public.connect_meetings (site_id) WHERE site_id IS NOT NULL;
 
 CREATE TABLE public.meeting_participants (
-  meeting_id  uuid NOT NULL REFERENCES public.meetings(id) ON UPDATE CASCADE ON DELETE CASCADE,
+  meeting_id  uuid NOT NULL REFERENCES public.connect_meetings(id) ON UPDATE CASCADE ON DELETE CASCADE,
   user_id     uuid NOT NULL REFERENCES public.users(id) ON UPDATE CASCADE ON DELETE CASCADE,
   role        text NOT NULL DEFAULT 'required' CHECK (role IN ('organizer', 'required', 'optional')),
   rsvp        text NOT NULL DEFAULT 'pending' CHECK (rsvp IN ('pending', 'yes', 'no', 'maybe')),
@@ -127,7 +127,7 @@ CREATE INDEX meeting_participants_user ON public.meeting_participants (user_id);
 
 CREATE TABLE public.meeting_decisions (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  meeting_id  uuid NOT NULL REFERENCES public.meetings(id) ON UPDATE CASCADE ON DELETE CASCADE,
+  meeting_id  uuid NOT NULL REFERENCES public.connect_meetings(id) ON UPDATE CASCADE ON DELETE CASCADE,
   position    integer NOT NULL,
   body        text NOT NULL CHECK (char_length(btrim(body)) BETWEEN 1 AND 500),
   task_id     uuid REFERENCES public.task_instances(id) ON UPDATE CASCADE ON DELETE SET NULL,
@@ -147,13 +147,13 @@ CREATE TABLE public.user_presence (
   updated_at  timestamptz NOT NULL DEFAULT now()
 );
 
-ALTER TABLE public.meetings ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.meetings FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_select ON public.meetings FOR SELECT USING (
+ALTER TABLE public.connect_meetings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.connect_meetings FORCE ROW LEVEL SECURITY;
+CREATE POLICY rls_select ON public.connect_meetings FOR SELECT USING (
   public.app_is_seeding()
   OR created_by = public.app_actor()
   OR EXISTS (SELECT 1 FROM public.meeting_participants mp WHERE mp.meeting_id = id AND mp.user_id = public.app_actor()));
-CREATE POLICY rls_seed_write ON public.meetings FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+CREATE POLICY rls_seed_write ON public.connect_meetings FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
 
 ALTER TABLE public.meeting_participants ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.meeting_participants FORCE ROW LEVEL SECURITY;
@@ -183,7 +183,7 @@ CREATE POLICY rls_seed_write ON public.user_presence FOR ALL USING (public.app_i
 -- The single participant check (the RLS policies use it too where a plain EXISTS is not clearer).
 CREATE OR REPLACE FUNCTION public.meeting_is_participant(p_meeting uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT EXISTS (SELECT 1 FROM public.meetings m WHERE m.id = p_meeting AND m.created_by = public.app_actor())
+  SELECT EXISTS (SELECT 1 FROM public.connect_meetings m WHERE m.id = p_meeting AND m.created_by = public.app_actor())
       OR EXISTS (SELECT 1 FROM public.meeting_participants mp WHERE mp.meeting_id = p_meeting AND mp.user_id = public.app_actor())
 $$;
 
@@ -217,7 +217,7 @@ BEGIN
   IF p_site IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.sites s WHERE s.id = p_site) THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'Unknown site.'));
   END IF;
-  INSERT INTO public.meetings (title, body, site_id, starts_at, ends_at, provider, join_url, location, created_by)
+  INSERT INTO public.connect_meetings (title, body, site_id, starts_at, ends_at, provider, join_url, location, created_by)
   VALUES (btrim(p_title), left(coalesce(p_body, ''), 5000), p_site, p_starts, p_ends, coalesce(p_provider, 'none'),
           NULLIF(btrim(coalesce(p_join_url, '')), ''), NULLIF(btrim(coalesce(p_location, '')), ''), a)
   RETURNING id INTO mid;
@@ -256,10 +256,10 @@ CREATE OR REPLACE FUNCTION public.meeting_update(
   p_provider text, p_join_url text, p_location text, p_version integer
 ) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE a uuid := public.app_actor(); m public.meetings%ROWTYPE; f jsonb := public.meetings_features();
+DECLARE a uuid := public.app_actor(); m public.connect_meetings%ROWTYPE; f jsonb := public.meetings_features();
 BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
-  SELECT * INTO m FROM public.meetings WHERE id = p_meeting;
+  SELECT * INTO m FROM public.connect_meetings WHERE id = p_meeting;
   IF m.id IS NULL THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'Unknown meeting.')); END IF;
   IF m.created_by <> a THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only the organizer changes the meeting.')); END IF;
   IF m.status = 'cancelled' THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'The meeting is cancelled.')); END IF;
@@ -273,7 +273,7 @@ BEGIN
   IF p_join_url IS NOT NULL AND (p_join_url !~ '^https://' OR char_length(p_join_url) > 500) THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'The join link must be an https address.'));
   END IF;
-  UPDATE public.meetings SET title = btrim(p_title), body = left(coalesce(p_body, ''), 5000), site_id = p_site,
+  UPDATE public.connect_meetings SET title = btrim(p_title), body = left(coalesce(p_body, ''), 5000), site_id = p_site,
          starts_at = p_starts, ends_at = p_ends, provider = coalesce(p_provider, 'none'),
          join_url = NULLIF(btrim(coalesce(p_join_url, '')), ''), location = NULLIF(btrim(coalesce(p_location, '')), ''),
          updated_at = now(), version = version + 1
@@ -286,14 +286,14 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.meeting_cancel(p_meeting uuid, p_reason text DEFAULT NULL) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE a uuid := public.app_actor(); m public.meetings%ROWTYPE;
+DECLARE a uuid := public.app_actor(); m public.connect_meetings%ROWTYPE;
 BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
-  SELECT * INTO m FROM public.meetings WHERE id = p_meeting;
+  SELECT * INTO m FROM public.connect_meetings WHERE id = p_meeting;
   IF m.id IS NULL THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'Unknown meeting.')); END IF;
   IF m.created_by <> a THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only the organizer cancels the meeting.')); END IF;
   IF m.status = 'cancelled' THEN RETURN; END IF;
-  UPDATE public.meetings SET status = 'cancelled', cancelled_at = now(), updated_at = now(), version = version + 1 WHERE id = p_meeting;
+  UPDATE public.connect_meetings SET status = 'cancelled', cancelled_at = now(), updated_at = now(), version = version + 1 WHERE id = p_meeting;
   INSERT INTO public.notifications (user_id, channel, kind, title, body, link)
   SELECT mp.user_id, 'in_app', 'meeting_invite', 'Cancelled: ' || m.title, left(coalesce(p_reason, ''), 140), '/connect/meetings/' || p_meeting::text
   FROM public.meeting_participants mp WHERE mp.meeting_id = p_meeting AND mp.user_id <> a;
@@ -302,14 +302,14 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.meeting_respond(p_meeting uuid, p_rsvp text) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE a uuid := public.app_actor(); f jsonb := public.meetings_features(); m public.meetings%ROWTYPE;
+DECLARE a uuid := public.app_actor(); f jsonb := public.meetings_features(); m public.connect_meetings%ROWTYPE;
 BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_rsvp NOT IN ('yes', 'no', 'maybe') THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'Answer yes, no or maybe.')); END IF;
   IF p_rsvp = 'maybe' AND NOT coalesce((f ->> 'allow_maybe')::boolean, true) THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'The maybe answer is off.'));
   END IF;
-  SELECT * INTO m FROM public.meetings WHERE id = p_meeting;
+  SELECT * INTO m FROM public.connect_meetings WHERE id = p_meeting;
   IF m.id IS NULL THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'Unknown meeting.')); END IF;
   UPDATE public.meeting_participants SET rsvp = p_rsvp, responded_at = now()
   WHERE meeting_id = p_meeting AND user_id = a;
@@ -322,10 +322,10 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.meeting_minutes_set(p_meeting uuid, p_minutes text, p_version integer DEFAULT NULL) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE a uuid := public.app_actor(); m public.meetings%ROWTYPE; f jsonb := public.meetings_features();
+DECLARE a uuid := public.app_actor(); m public.connect_meetings%ROWTYPE; f jsonb := public.meetings_features();
 BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
-  SELECT * INTO m FROM public.meetings WHERE id = p_meeting;
+  SELECT * INTO m FROM public.connect_meetings WHERE id = p_meeting;
   IF m.id IS NULL THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'Unknown meeting.')); END IF;
   IF m.created_by <> a
      AND NOT (coalesce(f ->> 'minutes_edit', 'organizer') = 'participants' AND public.meeting_is_participant(p_meeting)) THEN
@@ -334,7 +334,7 @@ BEGIN
   IF p_version IS NOT NULL AND p_version <> m.version THEN
     PERFORM public.wf_err('precondition_failed', jsonb_build_object('detail', 'The meeting changed since it was read.'));
   END IF;
-  UPDATE public.meetings SET minutes = NULLIF(left(coalesce(p_minutes, ''), 20000), ''), minutes_at = now(), minutes_by = a,
+  UPDATE public.connect_meetings SET minutes = NULLIF(left(coalesce(p_minutes, ''), 20000), ''), minutes_at = now(), minutes_by = a,
          updated_at = now(), version = version + 1 WHERE id = p_meeting;
   PERFORM public.log_audit_write('meeting_minutes', 'meeting', p_meeting::text, NULL, jsonb_build_object('minutes_len', char_length(coalesce(p_minutes, ''))), NULL);
 END $$;
@@ -361,7 +361,7 @@ END $$;
 -- any visible task.
 CREATE OR REPLACE FUNCTION public.meeting_decision_link_task(p_decision uuid, p_task uuid) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE a uuid := public.app_actor(); d public.meeting_decisions%ROWTYPE; m public.meetings%ROWTYPE; ts uuid;
+DECLARE a uuid := public.app_actor(); d public.meeting_decisions%ROWTYPE; m public.connect_meetings%ROWTYPE; ts uuid;
 BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO d FROM public.meeting_decisions WHERE id = p_decision;
@@ -369,7 +369,7 @@ BEGIN
   IF NOT public.meeting_is_participant(d.meeting_id) THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only a participant links a task.'));
   END IF;
-  SELECT * INTO m FROM public.meetings WHERE id = d.meeting_id;
+  SELECT * INTO m FROM public.connect_meetings WHERE id = d.meeting_id;
   SELECT ti.site_id INTO ts FROM public.task_instances ti WHERE ti.id = p_task;
   IF ts IS NULL THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'Unknown task.')); END IF;
   IF m.site_id IS NOT NULL AND ts IS DISTINCT FROM m.site_id THEN
@@ -415,7 +415,7 @@ DECLARE
   marker text := E'  ) q;\n  RETURN v_out;';
   add_sql text := $blk$    UNION ALL
     SELECT jsonb_build_object('uid', 'mtg-' || mt.id::text, 'kind', 'meeting', 'date', (mt.starts_at AT TIME ZONE 'UTC')::date::text, 'site_code', coalesce(s.site_code, ''), 'title', left(mt.title, 80), 'code', '')
-    FROM public.meetings mt LEFT JOIN public.sites s ON s.id = mt.site_id
+    FROM public.connect_meetings mt LEFT JOIN public.sites s ON s.id = mt.site_id
     WHERE public.calendar_feed_kind_on('meeting') AND public.meetings_open() AND mt.status = 'scheduled'
       AND (mt.created_by = v_user OR EXISTS (SELECT 1 FROM public.meeting_participants mp WHERE mp.meeting_id = mt.id AND mp.user_id = v_user))
 $blk$;
@@ -433,8 +433,8 @@ DECLARE def text;
 BEGIN
   def := pg_get_functiondef('public.mail_kind_catalogue()'::regprocedure);
   IF position('''meeting_invite''' IN def) = 0 THEN
-    IF def !~ E'\n\s*\]\) WITH ORDINALITY' THEN RAISE EXCEPTION 'mail_kind_catalogue: the end of the kind list was not found'; END IF;
-    def := regexp_replace(def, E'(\n\s*)\]\) WITH ORDINALITY', E',\1  ''meeting_invite'', ''meeting_rsvp''\1]) WITH ORDINALITY');
+    IF def !~ '\n\s*\]\) WITH ORDINALITY' THEN RAISE EXCEPTION 'mail_kind_catalogue: the end of the kind list was not found'; END IF;
+    def := regexp_replace(def, '(\n\s*)\]\) WITH ORDINALITY', ',\1  ''meeting_invite'', ''meeting_rsvp''\1]) WITH ORDINALITY');
     EXECUTE def;
   END IF;
 END $$;

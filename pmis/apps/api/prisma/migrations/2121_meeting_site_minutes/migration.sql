@@ -9,7 +9,7 @@
 CREATE OR REPLACE FUNCTION public.meeting_site_can_view(p_meeting uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT EXISTS (
-    SELECT 1 FROM public.meetings m JOIN public.sites s ON s.id = m.site_id
+    SELECT 1 FROM public.connect_meetings m JOIN public.sites s ON s.id = m.site_id
     WHERE m.id = p_meeting AND public.app_region_check(s.region_id))
 $$;
 
@@ -33,7 +33,7 @@ BEGIN
          ) ORDER BY m.starts_at DESC), '[]'::jsonb),
          coalesce(jsonb_agg(m.id ORDER BY m.starts_at DESC), '[]'::jsonb)
     INTO items, ids
-    FROM public.meetings m
+    FROM public.connect_meetings m
    WHERE m.site_id = p_site;
   PERFORM public.log_audit_write('meeting_minutes_site_list', 'site', p_site::text, NULL, jsonb_build_object('meetings', ids), NULL, p_site);
   RETURN items;
@@ -58,11 +58,11 @@ BEGIN
            'minutes_by', CASE WHEN m.minutes_by IS NULL THEN NULL
                               ELSE jsonb_build_object('id', u.id, 'name', u.display_name) END)
     INTO r
-    FROM public.meetings m LEFT JOIN public.users u ON u.id = m.minutes_by
+    FROM public.connect_meetings m LEFT JOIN public.users u ON u.id = m.minutes_by
    WHERE m.id = p_meeting;
   PERFORM public.log_audit_write('meeting_minutes_site_read', 'meeting', p_meeting::text, NULL,
     jsonb_build_object('minutes_len', char_length(coalesce(r ->> 'minutes', ''))), NULL,
-    (SELECT m2.site_id FROM public.meetings m2 WHERE m2.id = p_meeting));
+    (SELECT m2.site_id FROM public.connect_meetings m2 WHERE m2.id = p_meeting));
   RETURN r;
 END $$;
 
