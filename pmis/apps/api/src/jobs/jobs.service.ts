@@ -39,6 +39,10 @@ export interface DailyJobResult {
   /** 0362 (A9): approval digest notices written by this run */
   approvalDigests?: number;
   templateNotices?: number;
+  /** ML-04 (migration 5070): poor-access weather notices (in-app only) written by this run */
+  weatherAlerts?: number;
+  /** ML-05 (migration 5071): data-quality alert notices (in-app only) written by this run */
+  dataQualityAlerts?: number;
 }
 
 /** The wall-clock parts of an instant in a time zone, and the zone's offset from UTC at that instant (milliseconds). */
@@ -160,10 +164,14 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (expiring > 0) result.expiryNotices = expiring;
         const changed = await this.templateChanges();
         if (changed > 0) result.templateNotices = changed;
+        const weather = await this.weatherAlerts();
+        if (weather > 0) result.weatherAlerts = weather;
+        const dq = await this.dataQualityAlerts();
+        if (dq > 0) result.dataQualityAlerts = dq;
       }
       this.lastRun = { at: new Date(), result };
       await this.runs.finish(run, result ? 'ok' : 'skipped', result ? result.slaApplied + result.reminders + (result.snapshots ?? 0) + (result.contractorAlerts ?? 0) + (result.calendarReset ?? 0) : null, null,
-        result ? { sla_applied: result.slaApplied, holiday_reminders: result.reminders, dashboard_snapshot_sites: result.snapshots ?? 0, contractor_alerts: result.contractorAlerts ?? 0, calendar_reset: result.calendarReset ?? 0 } : { reason: 'locked' });
+        result ? { sla_applied: result.slaApplied, holiday_reminders: result.reminders, dashboard_snapshot_sites: result.snapshots ?? 0, contractor_alerts: result.contractorAlerts ?? 0, calendar_reset: result.calendarReset ?? 0, weather_alerts: result.weatherAlerts ?? 0, data_quality_alerts: result.dataQualityAlerts ?? 0 } : { reason: 'locked' });
       if (result && (result.slaApplied > 0 || result.reminders > 0 || (result.snapshots ?? 0) > 0 || (result.calendarReset ?? 0) > 0)) {
         await this.syslog.write('info', 'daily job ran', { sla_applied: result.slaApplied, holiday_reminders: result.reminders, dashboard_snapshot_sites: result.snapshots ?? 0, calendar_reset: result.calendarReset ?? 0 });
       }
@@ -382,6 +390,30 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (n === null) {
       this.log.warn('expiry radar failed');
       await this.syslog.write('error', 'expiry radar failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** ML-04 (migration 5070): the cached forecast fires — one in-app notice per entry holder, site and poor-access day. A failure is logged and leaves the other steps alone. */
+  private async weatherAlerts(): Promise<number> {
+    if (!(await this.jobEnabled('weather_poor_access'))) return 0;
+    const n = await this.runs.run('weather_poor_access', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT weather_poor_access_notify() AS n`)[0]?.n ?? 0));
+    if (n === null) {
+      this.log.warn('weather alerts failed');
+      await this.syslog.write('error', 'weather alerts failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** ML-05 (migration 5071): the Data quality report is read — one in-app alert per enabled check with findings, to the System Admins. A failure is logged and leaves the other steps alone. */
+  private async dataQualityAlerts(): Promise<number> {
+    if (!(await this.jobEnabled('data_quality_alert'))) return 0;
+    const n = await this.runs.run('data_quality_alert', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT data_quality_daily_check() AS n`)[0]?.n ?? 0));
+    if (n === null) {
+      this.log.warn('data quality alerts failed');
+      await this.syslog.write('error', 'data quality alerts failed', {});
       return 0;
     }
     return n;
