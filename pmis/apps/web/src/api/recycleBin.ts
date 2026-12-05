@@ -9,6 +9,14 @@ export type RecycleBinItem = RecycleBin['items'][number];
 /** 0.15.98: the recycle bin of voided register records (System Admin only). */
 export const useRecycleBin = () => useQuery({ queryKey: ['recycleBin'], queryFn: () => api.get<RecycleBin>('/recycle-bin') });
 
+/** 0.15.1451: the withdrawn document files in the bin (read only; a restore door is a later step). */
+export type RecycleBinDocuments = S['RecycleBinDocuments'];
+export const useRecycleBinDocuments = () => useQuery({ queryKey: ['recycleBin', 'documents'], queryFn: () => api.get<RecycleBinDocuments>('/recycle-bin/documents') });
+
+/** 0.15.1454: the sites hidden by a merge (read only) and the restore of a withdrawn file. */
+export type RecycleBinSites = S['RecycleBinSites'];
+export const useRecycleBinSites = () => useQuery({ queryKey: ['recycleBin', 'sites'], queryFn: () => api.get<RecycleBinSites>('/recycle-bin/sites') });
+
 const refresh = (qc: ReturnType<typeof useQueryClient>) => { void qc.invalidateQueries({ queryKey: ['recycleBin'] }); void qc.invalidateQueries({ queryKey: ['registers'] }); };
 
 export const useRestoreRecord = () => {
@@ -16,6 +24,14 @@ export const useRestoreRecord = () => {
   return useMutation<{ id: string; register_key: string; state: 'entry'; version: number }, ApiError, { id: string; version: number; reason: string }>({
     mutationFn: ({ id, version, reason }) => api.post(`/recycle-bin/${id}/restore`, { body: { reason }, version }),
     onSettled: () => refresh(qc),
+  });
+};
+
+export const useRestoreFile = () => {
+  const qc = useQueryClient();
+  return useMutation<{ slot_status: string; file_id: string }, ApiError, { id: string; reason: string }>({
+    mutationFn: ({ id, reason }) => api.post(`/recycle-bin/documents/${id}/restore`, { body: { reason } }),
+    onSettled: () => { refresh(qc); void qc.invalidateQueries({ queryKey: ['documents'] }); },
   });
 };
 
