@@ -13,6 +13,7 @@ import { siteIndex, siteMeta } from './sites';
 
 const B = API_BASE;
 const R = () => db().reg;
+const parityCfg = () => ((db().cfg as { gecolParity?: { enabled: boolean; guard_approval: boolean; version: number } }).gecolParity ??= { enabled: false, guard_approval: false, version: 0 });
 const isAdmin = () => viewer()?.key === 'pm';
 const fields = (...errors: { path: string; code: string }[]) => problem(422, 'validation_failed', 'Validation failed', { errors });
 const body = async <T,>(r: Request) => ((await r.json().catch(() => ({}))) ?? {}) as T;
@@ -52,6 +53,22 @@ export const p4cHandlers = [
     const ids = [...new Set(b.procurement_entity_ids as string[])];
     const bad = ids.map((e, i) => [e, i] as const).filter(([e]) => !R().records.some((x) => x.entity_id === e && x.register_key === 'procurement' && x.site_index === r.site_index && x.data.scope === 'HLC' && x.state !== 'voided'));
     if (bad.length) return fields(...bad.map(([, i]) => ({ path: `/procurement_entity_ids/${i}`, code: 'not_hlc_pr' })));
+    r.pr_links = ids; r.version += 1; r.updated_at = new Date().toISOString(); save();
+    return HttpResponse.json(toRecord(r), { headers: { ETag: `"${r.version}"` } });
+  }),
+
+  http.put(`${B}/registers/gecol/records/:id/purchase-requests`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const r = R().records.find((x) => x.id === params.id && x.register_key === 'gecol');
+    if (!r) return problem(404, 'not_found', 'Record not found');
+    const m = ifMatch(request, r.version); if (m) return m;
+    if (r.state !== 'entry') return problem(409, 'invalid_transition', 'The purchase requests are named while the record is in entry.');
+    if (!toRecord(r).allowed_actions?.includes('edit')) return problem(403, 'not_eligible_holder', 'You do not hold the entry level');
+    const b = await body<{ procurement_entity_ids?: unknown }>(request);
+    if (!Array.isArray(b.procurement_entity_ids) || b.procurement_entity_ids.length > 20) return fields({ path: '/procurement_entity_ids', code: 'invalid' });
+    const ids = [...new Set(b.procurement_entity_ids as string[])];
+    const bad = ids.map((e, i) => [e, i] as const).filter(([e]) => !R().records.some((x) => x.entity_id === e && x.register_key === 'procurement' && x.site_index === r.site_index && x.data.scope === 'GECOL' && x.state !== 'voided'));
+    if (bad.length) return fields(...bad.map(([, i]) => ({ path: `/procurement_entity_ids/${i}`, code: 'not_gecol_pr' })));
     r.pr_links = ids; r.version += 1; r.updated_at = new Date().toISOString(); save();
     return HttpResponse.json(toRecord(r), { headers: { ETag: `"${r.version}"` } });
   }),
@@ -201,6 +218,23 @@ export const p4cHandlers = [
     return HttpResponse.json({ dry_run: b.dry_run, items, counts });
   }),
 
+  http.get(`${B}/settings/gecol-parity`, () => { const g = guard(); if (g) return g; const c = parityCfg(); return HttpResponse.json(c, { headers: { ETag: `"${c.version}"` } }); }),
+  http.put(`${B}/settings/gecol-parity`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!isAdmin()) return problem(403, 'action_forbidden', 'Administrators only');
+    const c = parityCfg();
+    const m = ifMatch(request, c.version); if (m) return m;
+    const b = await body<{ reason?: string; enabled?: unknown; guard_approval?: unknown } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = [];
+    for (const k of Object.keys(b)) if (!['reason', 'enabled', 'guard_approval'].includes(k)) errs.push({ path: `/${k}`, code: 'unknown_key' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    for (const k of ['enabled', 'guard_approval'] as const) if (b[k] !== undefined && typeof b[k] !== 'boolean') errs.push({ path: `/${k}`, code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    if (typeof b.enabled === 'boolean') c.enabled = b.enabled;
+    if (typeof b.guard_approval === 'boolean') c.guard_approval = b.guard_approval;
+    c.version += 1; save();
+    return HttpResponse.json(c, { headers: { ETag: `"${c.version}"` } });
+  }),
   http.get(`${B}/settings/gecol-order-warnings`, () => { const g = guard(); if (g) return g; const j = gecolJson(); return HttpResponse.json(j, { headers: { ETag: `"${j.version}"` } }); }),
   http.put(`${B}/settings/gecol-order-warnings`, async ({ request }) => {
     const g = guard(); if (g) return g;

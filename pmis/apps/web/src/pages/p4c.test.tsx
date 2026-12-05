@@ -86,6 +86,27 @@ describe('Q150: the HLC purchase requests of an HLC record', () => {
   });
 });
 
+describe('G-B13: the grid power purchase requests of a GECOL record', () => {
+  it('shows the (empty) required set and refuses a request of another scope', async () => {
+    await signIn('pm');
+    const site_id = siteIdOf(6);
+    // Procurement refuses scope GECOL until the switch in Settings lifts it (Q56), so the set is empty here
+    const cw = await api.post<RegisterRecord>('/registers/procurement/records', { body: { site_id, data: { scope: 'CW', delivery: 'Outsourced', pr_no: 'GPR-T-CW', pr_date: '2026-10-01', order_status: 'Open' } } });
+    const rec = await api.post<RegisterRecord>('/registers/gecol/records', { body: { site_id, data: {} } });
+    expect(rec.purchase_requests).toMatchObject({ enabled: false, linked_explicitly: false, required: 0, complete: false });
+    const saved = await api.put<RegisterRecord>(`/registers/gecol/records/${rec.id}/purchase-requests`, { version: rec.version, body: { procurement_entity_ids: [] } });
+    expect(saved.purchase_requests).toMatchObject({ linked_explicitly: false });
+    expect(await errCode(api.put(`/registers/gecol/records/${rec.id}/purchase-requests`, { version: saved.version, body: { procurement_entity_ids: [cw.entity_id] } }))).toBe('422:validation_failed');
+  });
+  it('shows the panel on the GECOL form', async () => {
+    await signIn('pm');
+    const site_id = siteIdOf(6);
+    const rec = await api.post<RegisterRecord>('/registers/gecol/records', { body: { site_id, data: {} } });
+    renderApp(<Routed />, at('gecol', `?record=${rec.id}`));
+    expect(await screen.findByTestId('reg-gecol-prs', {}, { timeout: 15000 })).toBeInTheDocument();
+  });
+});
+
 describe('Q114: the Dismantle contractor comes from the Procurement order', () => {
   it('lists the active orders of the part and shows the contractor of the one chosen', async () => {
     await signIn('pm');
@@ -170,5 +191,22 @@ describe('Derived values between registers (Settings, 0.15.260)', () => {
     await waitFor(async () => expect((await api.get<{ rules: unknown[] }>('/settings/derive-rules')).rules).toHaveLength(3));
     expect(await errCode(api.put('/settings/derive-rules', { version: 1, body: { reason: 'stale', rules: [] } }))).toBe('412:precondition_failed');
     expect(await errCode(api.put('/settings/derive-rules', { version: 2, body: { reason: 'bad', rules: [{ key: 'x', enabled: true, target_register: 'gecol', output: 'o', source_register: 'gecol', source: 'external_party', link_field: null }] } }))).toBe('422:validation_failed');
+  });
+});
+
+describe('Grid power purchase request switches (Settings, 0.15.5002)', () => {
+  it('is off by default, saves with a reason and refuses a stale version or an unknown key', async () => {
+    await signIn('pm');
+    renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/registers/gecol-parity' });
+    const u = userEvent.setup();
+    const on = (await screen.findByTestId('gecol-parity-enabled')) as HTMLInputElement;
+    expect(on.checked).toBe(false);
+    await u.click(on);
+    await u.click(screen.getByTestId('gecol-parity-save'));
+    await u.type(await screen.findByTestId('gecol-parity-dialog-reason'), 'GECOL requests on');
+    await u.click(screen.getByTestId('gecol-parity-dialog-submit'));
+    await waitFor(async () => expect((await api.get<{ enabled: boolean }>('/settings/gecol-parity')).enabled).toBe(true));
+    expect(await errCode(api.put('/settings/gecol-parity', { version: 0, body: { reason: 'stale', enabled: false } }))).toBe('412:precondition_failed');
+    expect(await errCode(api.put('/settings/gecol-parity', { version: 1, body: { reason: 'bad', nope: true } }))).toBe('422:validation_failed');
   });
 });

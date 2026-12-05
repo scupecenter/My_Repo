@@ -2099,7 +2099,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Module keys of current assignments that name no module (read only) */
+        /**
+         * Module keys of current assignments that name no module (read only)
+         * @description Gap 33. Lists each module key held by a current assignment that is neither a built-in module nor a custom register (matched on the part before the first dot, like the database), with the number
+         *     of assignments and people holding it. Such a key grants nothing. Needs `admin.users` view. Nothing is changed. Writes refuse the same keys with 422 `unknown_module` (bulk-assign, bulk-update, copy).
+         */
         get: operations["listUnknownAssignmentModules"];
         put?: never;
         post?: never;
@@ -5372,7 +5376,7 @@ export interface paths {
         /**
          * Derived "stopped at" issue rows (computed, never stored)
          * @description 0.15.87. One row per stopped site: the site is not finished (not completed or cancelled, On-Air milestone MS6 not approved) and has an open task that is late
-         *     (SLA colour red) or blocked (rejected or suspended). The row shows the LATEST such task in workflow order. `category` and `blocker_reason` come from the map
+         *     (SLA colour red) or blocked (rejected or suspended). The row shows the LATEST such task in workflow order. 0.15.4153: a site whose uplink site (a site code of the file) is not On-Air is stopped by that cause too, category `Telecom`, reason `Uplink Site Not Ready`, `why` `uplink_not_ready`; still one row per site (a site that also has a late or blocked task keeps that row and gets `uplink_not_ready` true). `category` and `blocker_reason` come from the map
          *     `/settings/issue-task-map`; a task without a map row shows `Other` and `not_classified` true. Read only; the caller's regions of `issues` apply.
          */
         get: operations["listIssueStoppedRows"];
@@ -9496,6 +9500,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/gecol/records/{record_id}/purchase-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Name the grid power purchase requests a GECOL record covers (G-B13)
+         * @description 0.15.5002 (migration 4224). The entry holder of the GECOL record, while it is in entry, names the Procurement records of scope GECOL (same site) that it covers. The list replaces
+         *     the previous one; an empty list means every submitted GECOL request of the site. Field errors: `not_gecol_pr`, `too_many`. Works whether or not the switch `registers.gecol_parity` is on.
+         */
+        put: operations["setGecolPurchaseRequests"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/hlc/legacy-migration": {
         parameters: {
             query?: never;
@@ -10448,6 +10476,31 @@ export interface paths {
          *     field; `billing_after` cannot be the billing conversion itself), `duplicate`, `invalid`, `too_many`.
          */
         put: operations["setGecolOrderWarnings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/gecol-parity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The grid power purchase request switches (0.15.5002)
+         * @description 0.15.5002. The setting `registers.gecol_parity`: `enabled` lets Procurement accept scope GECOL in manual entry and derives the PR number and link of a GECOL record from the site requests;
+         *     `guard_approval` holds the approval of a GECOL record until every required request is approved. Both are off by default. Reading needs the Settings screen.
+         */
+        get: operations["getGecolParity"];
+        /**
+         * Save the grid power switches (reason, If-Match, audited)
+         * @description 0.15.5002. System Admin, or a delegation of `admin.settings` edit for all regions. A key left out keeps its value. Field errors: `unknown_key`, `invalid`, `required`.
+         */
+        put: operations["setGecolParity"];
         post?: never;
         delete?: never;
         options?: never;
@@ -14105,7 +14158,10 @@ export interface paths {
         };
         /** Where the CW PAC form takes its quantities (RG-ASB, migration 2912) */
         get: operations["getWarehousePacSettings"];
-        /** Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions) */
+        /**
+         * Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions)
+         * @description `If-Match` is optional; when it is sent, a stale version answers 412. A reason is required; the change is audited (`pac_qty_source_update`) with before and after.
+         */
         put: operations["putWarehousePacSettings"];
         post?: never;
         delete?: never;
@@ -24769,7 +24825,8 @@ export interface components {
                 /** @description 0.12.11. The field the value is compared with (GECOL `gecol_order`, `billing_before_event`). */
                 related_path?: string;
             }[];
-            purchase_requests?: components["schemas"]["HlcPurchaseRequests"];
+            /** @description HLC records (Q150) and, from 0.15.5002, GECOL records. */
+            purchase_requests?: components["schemas"]["HlcPurchaseRequests"] | components["schemas"]["GecolPurchaseRequests"];
             /** @description Present on the answer of a transition (submit, review, approve, reject, claim, release). */
             last_transition?: {
                 step_ids?: string[];
@@ -24809,6 +24866,46 @@ export interface components {
                 /** Format: date */
                 hlc_approval_date?: string;
                 approved: boolean;
+                state?: components["schemas"]["RegisterRecordState"];
+            }[];
+            candidates: {
+                /** Format: uuid */
+                entity_id: string;
+                /** Format: uuid */
+                record_id: string;
+                pr_no?: string;
+                /** Format: date */
+                pr_date?: string;
+                state?: components["schemas"]["RegisterRecordState"];
+                cancelled: boolean;
+                linked: boolean;
+            }[];
+        };
+        /** @description 0.15.5002 (G-B11/12/13). The setting registers.gecol_parity. */
+        GecolParity: {
+            enabled: boolean;
+            guard_approval: boolean;
+            /** @description ETag (If-Match). */
+            version: number;
+        };
+        /** @description 0.15.5002 (G-B13), GECOL records only. `items` = the required requests (the named ones, or every submitted one while none is named); `candidates` = every GECOL request of the site the record may name. */
+        GecolPurchaseRequests: {
+            /** @description The switch registers.gecol_parity: the link is derived from these requests. */
+            enabled: boolean;
+            linked_explicitly: boolean;
+            complete: boolean;
+            required: number;
+            approved: number;
+            items: {
+                /** Format: uuid */
+                entity_id: string;
+                /** Format: uuid */
+                record_id: string;
+                pr_no?: string;
+                /** Format: date */
+                pr_date?: string;
+                approved: boolean;
+                linked?: boolean;
                 state?: components["schemas"]["RegisterRecordState"];
             }[];
             candidates: {
@@ -35040,35 +35137,6 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
-    listUnknownAssignmentModules: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The keys, possibly none. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: {
-                            module_key: string;
-                            assignments: number;
-                            users: number;
-                        }[];
-                        total: number;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     listAssignments: {
         parameters: {
             query?: {
@@ -35096,6 +35164,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PageEnvelope"] & {
                         items?: components["schemas"]["Assignment"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listUnknownAssignmentModules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The keys, possibly none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            module_key: string;
+                            assignments: number;
+                            users: number;
+                        }[];
+                        total: number;
                     };
                 };
             };
@@ -48659,6 +48756,47 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    setGecolPurchaseRequests: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The `entity_id` of each Procurement record (scope GECOL). */
+                    procurement_entity_ids: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The record, with its `purchase_requests`. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterRecord"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     migrateLegacyHlcRequests: {
         parameters: {
             query?: never;
@@ -50104,6 +50242,66 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getGecolParity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GecolParity"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setGecolParity: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & {
+                    reason?: unknown;
+                    enabled?: boolean;
+                    guard_approval?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GecolParity"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getDeriveRules: {
@@ -57025,6 +57223,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
                         qty_source: "as_built" | "net";
                         version: number;
                         /** Format: date-time */
@@ -57050,6 +57249,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["WithReason"] & {
+                    /** @enum {string} */
                     qty_source: "as_built" | "net";
                 };
             };
@@ -57063,6 +57263,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
                         qty_source: "as_built" | "net";
                         version: number;
                         /** Format: date-time */
