@@ -32,6 +32,8 @@ interface Row {
   read_at: Date | null;
   snoozed_until: Date | null;
   ts?: string;
+  /** FT-11 (0.15.4254): the date bucket of the row, Tripoli days — today, yesterday, last_week or older. */
+  bucket?: string;
 }
 
 export interface NotificationDto {
@@ -47,6 +49,30 @@ export interface NotificationDto {
   read_at: Date | null;
   snoozed_until: Date | null;
 }
+
+/** FT-11 (0.15.4254): the date bucket of a group's latest item, in Tripoli days. */
+export type NotificationDateBucket = 'today' | 'yesterday' | 'last_week' | 'older';
+
+/**
+ * FT-11 (0.15.4254): one inbox row per source record. Notifications from the same task (task_id), else the same link,
+ * else with no source at all (personal) sit in one group, newest first, with an expandable count. The bucket is the
+ * bucket of the group's latest item.
+ */
+export interface NotificationGroupDto {
+  key: string;
+  entity_type: string | null;
+  entity_id: string | null;
+  link: string | null;
+  title: string;
+  count: number;
+  unread_count: number;
+  latest_at: Date;
+  date_bucket: NotificationDateBucket;
+  items: NotificationDto[];
+}
+
+/** FT-11: the grouped answer reads at most this many of the caller's most recent visible notifications. */
+const GROUP_WINDOW = 200;
 
 const COLS = Prisma.sql`n.id::text AS id, n.kind, n.title, n.body, n.task_id::text AS task_id, n.link, n.created_at, n.read_at, n.snoozed_until`;
 
@@ -90,11 +116,7 @@ export class NotificationsService {
   async list(auth: AuthContext, q: Record<string, unknown>) {
     const limit = parseLimit(oneParam(q, 'limit'));
     const cursor = decodeTypedCursor(oneParam(q, 'cursor'), ['ts', 'uuid']);
-    const unreadOnly = boolParam(q, 'unread_only') === true;
-    const snoozed = oneParam(q, 'snoozed') ?? 'hide';
-    if (!['hide', 'only', 'include'].includes(snoozed)) throw problems.validation([{ path: '/snoozed', code: 'invalid', message: 'snoozed is hide, only or include.' }]);
-    const kind = oneParam(q, 'kind');
-    if (kind && !KINDS.has(kind)) throw problems.validation([{ path: '/kind', code: 'invalid', message: 'Unknown notification kind.' }]);
+    const { unreadOnly, snoozed, kind } = this.listFilters(q);
     const me = auth.user.id;
     const seen = await this.visible(me);
     const conds: Prisma.Sql[] = [Prisma.sql`n.user_id = ${me}::uuid`, Prisma.sql`n.channel = 'in_app'`, seen];
@@ -115,6 +137,70 @@ export class NotificationsService {
       page: { limit, next_cursor: rows.length > limit && last?.ts ? encodeCursor([last.ts, last.id]) : null },
       unread_count: Number(unread[0]?.n ?? 0),
     };
+  }
+
+  /** FT-11 (0.15.4254): the filters `list` and `grouped` share, validated the same way (422 on a bad kind or snoozed value). */
+  private listFilters(q: Record<string, unknown>): { unreadOnly: boolean; snoozed: string; kind: string | undefined } {
+    const unreadOnly = boolParam(q, 'unread_only') === true;
+    const snoozed = oneParam(q, 'snoozed') ?? 'hide';
+    if (!['hide', 'only', 'include'].includes(snoozed)) throw problems.validation([{ path: '/snoozed', code: 'invalid', message: 'snoozed is hide, only or include.' }]);
+    const kind = oneParam(q, 'kind');
+    if (kind && !KINDS.has(kind)) throw problems.validation([{ path: '/kind', code: 'invalid', message: 'Unknown notification kind.' }]);
+    return { unreadOnly, snoozed, kind };
+  }
+
+  /**
+   * FT-11 (0.15.4254): the caller's visible notifications grouped by source record. Same visibility and filters as `list`
+   * (a notification the caller can no longer read is left out of its group, its count and its title); the groups keep
+   * newest-first order and the answer covers the 200 most recent visible notifications, at most `limit` groups.
+   * Read, unread and snooze stay per notification; grouping changes no rule and writes nothing.
+   */
+  async grouped(auth: AuthContext, q: Record<string, unknown>): Promise<{ groups: NotificationGroupDto[]; unread_count: number }> {
+    const limit = parseLimit(oneParam(q, 'limit'));
+    const { unreadOnly, snoozed, kind } = this.listFilters(q);
+    const me = auth.user.id;
+    const seen = await this.visible(me);
+    const conds: Prisma.Sql[] = [Prisma.sql`n.user_id = ${me}::uuid`, Prisma.sql`n.channel = 'in_app'`, seen];
+    if (unreadOnly) conds.push(Prisma.sql`n.read_at IS NULL`);
+    if (snoozed === 'hide') conds.push(Prisma.sql`(n.snoozed_until IS NULL OR n.snoozed_until <= now())`);
+    if (snoozed === 'only') conds.push(Prisma.sql`n.snoozed_until > now()`);
+    if (kind) conds.push(Prisma.sql`n.kind = ${kind}`);
+    const rows = await this.db.tx.$queryRaw<Row[]>(Prisma.sql`
+      SELECT ${COLS},
+        CASE WHEN (n.created_at AT TIME ZONE 'Africa/Tripoli')::date = (now() AT TIME ZONE 'Africa/Tripoli')::date THEN 'today'
+             WHEN (n.created_at AT TIME ZONE 'Africa/Tripoli')::date = (now() AT TIME ZONE 'Africa/Tripoli')::date - 1 THEN 'yesterday'
+             WHEN (n.created_at AT TIME ZONE 'Africa/Tripoli')::date >= (now() AT TIME ZONE 'Africa/Tripoli')::date - 7 THEN 'last_week'
+             ELSE 'older' END AS bucket
+      FROM notifications n WHERE ${Prisma.join(conds, ' AND ')}
+      ORDER BY n.created_at DESC, n.id DESC LIMIT ${GROUP_WINDOW}`);
+    const unread = await this.db.tx.$queryRaw<{ n: bigint }[]>(Prisma.sql`
+      SELECT count(*) AS n FROM notifications n WHERE n.user_id = ${me}::uuid AND n.channel = 'in_app' AND n.read_at IS NULL AND (n.snoozed_until IS NULL OR n.snoozed_until <= now()) AND ${seen}`);
+    const groups: NotificationGroupDto[] = [];
+    const byKey = new Map<string, NotificationGroupDto>();
+    for (const r of rows) {
+      const key = r.task_id ?? r.link ?? 'personal';
+      let g = byKey.get(key);
+      if (!g) {
+        g = {
+          key,
+          entity_type: r.task_id ? 'task' : null,
+          entity_id: r.task_id,
+          link: r.link,
+          title: r.title,
+          count: 0,
+          unread_count: 0,
+          latest_at: r.created_at,
+          date_bucket: (r.bucket ?? 'older') as NotificationDateBucket,
+          items: [],
+        };
+        byKey.set(key, g);
+        groups.push(g);
+      }
+      g.count += 1;
+      if (!r.read_at) g.unread_count += 1;
+      g.items.push(dto(r));
+    }
+    return { groups: groups.slice(0, limit), unread_count: Number(unread[0]?.n ?? 0) };
   }
 
   private async audit(auth: AuthContext, action: string, id: string | null, before: unknown, after: unknown): Promise<void> {
