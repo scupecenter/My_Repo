@@ -26881,7 +26881,7 @@ components:
         method: {type: string, enum: [draw, type]}
         name: {type: string, minLength: 1, maxLength: 200}
         role: {type: string, minLength: 1, maxLength: 120}
-        image: {type: string, nullable: true, maxLength: 300000, description: A PNG data URL, required for draw and absent for type.}
+        image: {type: [string, 'null'], maxLength: 300000, description: 'A PNG data URL, required for draw and absent for type.'}
     LibrarySignature:
       type: object
       required: [id, doc_id, signer, signer_name, role_label, method, image, signed_at]
@@ -26892,7 +26892,7 @@ components:
         signer_name: {type: string}
         role_label: {type: string}
         method: {type: string, enum: [draw, type]}
-        image: {type: string, nullable: true}
+        image: {type: [string, 'null']}
         signed_at: {type: string, format: date-time}
     LibrarySignatureList:
       type: object
