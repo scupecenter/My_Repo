@@ -686,6 +686,30 @@ export class SitesService {
     return { active_count: Number(r.active_count), items: await overrideDtos(this.view, r.items) };
   }
 
+  // ------------------------------------------------------------------ GET /sites/{id}/pending-changes (DAY1-4, read only)
+  /**
+   * The open Change Control drafts of one site, one per field: what was proposed (old and new value), the state, and the L2 note of a return. It reads the
+   * `change_control` register through the same door as the register list, so the region and register rules are the same. Nothing is written.
+   */
+  async pendingChanges(auth: AuthContext, id: string): Promise<{ count: number; items: Record<string, unknown>[] }> {
+    const regions = await this.access.requireRegions('sites', 'view');
+    if (!(await this.siteRow(regions, id))) throw problems.notFound('The site does not exist or is not visible to you.');
+    const page = await this.registers.listRecords(auth, 'change_control', { site_id: id, limit: '100' });
+    const open = new Set(['entry', 'in_review', 'in_approval']);
+    const seen = new Set<string>();
+    const items: Record<string, unknown>[] = [];
+    for (const r of page.items as { id: string; state: string; is_current?: boolean; last_return_note?: string | null; data: Record<string, unknown> }[]) {
+      const item = String(r.data?.field_item ?? '');
+      if (!item || !open.has(r.state) || r.is_current === false || seen.has(item)) continue;
+      seen.add(item);
+      items.push({
+        record_id: r.id, field_item: item, state: r.state, old_value: r.data.old_value ?? null, new_value: r.data.new_value ?? null,
+        returned: r.state === 'entry' && !!r.last_return_note, return_note: r.state === 'entry' ? (r.last_return_note ?? null) : null,
+      });
+    }
+    return { count: items.length, items };
+  }
+
   // ------------------------------------------------------------------ POST /sites/{id}/change-proposals (Q225, site_propose_change)
   /**
    * A rule-affecting site field (near_airport) and, since Q473, the identity of the site (names, coordinates, region, cluster) are changed by a Change Control draft per
