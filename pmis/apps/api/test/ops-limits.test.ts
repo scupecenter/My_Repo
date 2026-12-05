@@ -120,6 +120,19 @@ describe('PUT /settings/ops-limits', () => {
   });
 });
 
+describe('Assignment-copy and import-note caps (migration 4012)', () => {
+  it('are in the catalogue with the old numbers and are range-checked', async () => {
+    await reset();
+    const r = await read(admin);
+    const byKey = Object.fromEntries((r.body.items as { key: string; value: number }[]).map((i) => [i.key, i]));
+    expect(['assignments.max_copy_rows', 'master_import.note_cells'].map((k) => byKey[k]?.value)).toEqual([1000, 25]);
+    const tag = etag(r);
+    expect((await put(admin, { values: { 'master_import.note_cells': 3 }, reason: REASON }, tag)).status).toBe(422);
+    expect((await put(admin, { values: { 'assignments.max_copy_rows': 2000, 'master_import.note_cells': 50 }, reason: REASON }, tag)).status).toBe(200);
+    await reset();
+  });
+});
+
 describe('sign-in rate limits (migration 0563)', () => {
   it('are in the catalogue with the old numbers, are range-checked, and loginLimits() follows a saved value', async () => {
     await reset();
