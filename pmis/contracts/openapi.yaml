@@ -15,7 +15,7 @@ info:
     - 0.15.2785 (2026-12-03): N-094, a Slack or Microsoft Teams incoming-webhook destination (migration 5066, mirror `db/sql/5066_chat_webhook.sql`). Additive. The outbound destination kind `chat` (`OutboundDestinationInput.kind`, `OutboundDestination.kind`) and the notification kinds `approval_due` and `sla_escalation` in `event_kinds`. A chat destination listens to those two kinds only (422 `validation_failed` on `/events` otherwise; no other kind may list them). Its URL is stored encrypted (the URL is the secret) and the list shows the host with a masked path. The message is `{text: <notice title>}`; no link, id or body. Same switch, `disable_export` lock, queue, retries, log and audit as 0.15.475. SMS and calendar sync are not built. No table, permission key, role or grant change; the worker door `outbound_claim` also returns the kind.
     - 0.15.2773 (2026-12-02): settings review item 1, the organisation time zone (migration 2773, mirror `db/sql/2773_org_timezone.sql`). Additive. No new key: the existing setting `calc.timezone` gets an editor. Paths `GET` and `PUT /settings/org-timezone`. Functions `org_timezone_json` and `admin_save_org_timezone`. No table, permission key or role.
     - 0.15.2777 (2026-12-03): settings review item 6, `import_max_chunk_failures` joins `files.limits` (migration 2777, mirror `db/sql/2777_import_chunk_failures.sql`). Additive: 1 to 10, default 3 (IMPORT_MAX_CHUNK_FAILURES). `FileLimits` and its input gain the field. No table, key, permission or role.
-    - 0.15.2776 (2026-12-03): settings review item 6, `export_link_days` joins `files.limits` (migration 2776, mirror `db/sql/2776_export_link_days.sql`). Additive: 1 to 90, default 7 (the number that sat in doc_job_update). `FileLimits` and its input gain the field. No table, key, permission or role.
+    - 0.15.2776 (2026-12-03): settings review item 6, the download lifetime of a finished export is the Ops limit `export.download_days` (migration 5090, mirror `db/sql/5090_export_days_from_ops_limit.sql`), 1 to 30, default 7 (the number that sat in doc_job_update). `files.limits` gets no export number. No contract field, table, key, permission or role.
     - 0.15.4913 (2026-12-02): settings review item 2, date style, digits and first day of the week (migration 4913, mirror `db/sql/4913_format_prefs.sql`). Additive. `UiPrefs` gains three dimensions: `date_style` (`medium` default), `digits` (`auto` default) and `week_start` (`default` default). Each default keeps the screen as it was. The organization default (Settings > Identity) and the personal choice (My profile > Appearance) use the existing doors. No table, endpoint, permission key or role.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
@@ -35462,10 +35462,9 @@ components:
           enabled: {type: boolean}
     FileLimitsInput:
       type: object
-      required: [company_file_max_mb, media_export_max_items, presence_minutes, finance_scan_max_rows, export_link_days, import_max_chunk_failures]
+      required: [company_file_max_mb, media_export_max_items, presence_minutes, finance_scan_max_rows, import_max_chunk_failures]
       additionalProperties: false
       properties:
-        export_link_days: {type: integer, minimum: 1, maximum: 90, description: '0.15.2776: days a finished zip export stays available (default 7).'}
         import_max_chunk_failures: {type: integer, minimum: 1, maximum: 10, description: '0.15.2777: times in a row a chunk of an import run may fail before the run is abandoned (default 3).'}
         company_file_max_mb: {type: integer, minimum: 1, maximum: 200}
         media_export_max_items: {type: integer, minimum: 10, maximum: 5000}
@@ -35497,9 +35496,8 @@ components:
           updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
           ranges:
             type: object
-            required: [company_file_max_mb, media_export_max_items, presence_minutes, finance_scan_max_rows, export_link_days, import_max_chunk_failures]
+            required: [company_file_max_mb, media_export_max_items, presence_minutes, finance_scan_max_rows, import_max_chunk_failures]
             properties:
-              export_link_days: {$ref: '#/components/schemas/FileLimitRange'}
               import_max_chunk_failures: {$ref: '#/components/schemas/FileLimitRange'}
               company_file_max_mb: {$ref: '#/components/schemas/FileLimitRange'}
               media_export_max_items: {$ref: '#/components/schemas/FileLimitRange'}
