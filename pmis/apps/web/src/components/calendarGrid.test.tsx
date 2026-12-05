@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { dragTo } from '@/test/dnd';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
@@ -72,22 +73,20 @@ describe('CalendarGrid views', () => {
     const moved: [string, string][] = [];
     const { unmount } = render(<MemoryRouter><CalendarGrid testid="calm" items={its} onOpen={() => {}} onMove={(id, d) => moved.push([id, d])} /></MemoryRouter>);
     const chipEl = screen.getByTestId('calm-item');
-    expect(chipEl).toHaveAttribute('draggable', 'true');
+    expect(chipEl).toHaveAttribute('aria-roledescription', 'draggable');
     const target = within(screen.getByRole('grid')).getAllByRole('gridcell').find((c) => c.getAttribute('data-date') === ymd(tomorrow));
     if (target) {
-      const dt = { data: {} as Record<string, string>, setData(k: string, v: string) { this.data[k] = v; }, getData(k: string) { return this.data[k] ?? ''; } };
-      fireEvent.dragStart(chipEl, { dataTransfer: dt });
-      fireEvent.drop(target, { dataTransfer: dt });
+      await dragTo(chipEl, target);
       expect(moved).toEqual([['w1', ymd(tomorrow)]]);
     }
     unmount();
     render(<MemoryRouter><CalendarGrid testid="calp" items={its} onOpen={() => {}} /></MemoryRouter>);
-    expect(screen.getByTestId('calp-item')).toHaveAttribute('draggable', 'false');
+    expect(screen.getByTestId('calp-item')).not.toHaveAttribute('aria-roledescription');
   });
   it('an item marked movable: false is not draggable and a drop of it does nothing', () => {
     const moved: string[] = [];
     render(<MemoryRouter><CalendarGrid testid="calx" items={its.map((x) => ({ ...x, movable: false }))} onOpen={() => {}} onMove={(id) => moved.push(id)} /></MemoryRouter>);
-    expect(screen.getByTestId('calx-item')).toHaveAttribute('draggable', 'false');
+    expect(screen.getByTestId('calx-item')).not.toHaveAttribute('aria-roledescription');
     expect(moved).toEqual([]);
   });
 });
