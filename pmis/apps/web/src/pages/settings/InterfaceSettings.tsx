@@ -130,7 +130,7 @@ export function InterfaceSettings() {
         </div>
         <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-guard-enabled" checked={v.unsaved_guard.enabled} onChange={(e) => set('unsaved_guard', { enabled: e.target.checked })} />{t('ui.guard_enabled')}</label>
         <div className="grid gap-1 sm:grid-cols-2">
-          {(['settings', 'dialogs', 'drawers', 'inline', 'composers', 'navigation'] as const).map((k) => (
+          {(['settings', 'dialogs', 'drawers', 'inline', 'composers', 'navigation', 'pages'] as const).map((k) => (
             <label key={k} className="flex items-center gap-2 text-sm" title={t(`ui.guard_${k}_hint`)}><input type="checkbox" disabled={!can || !v.unsaved_guard.enabled} data-testid={`ui-guard-${k}`} checked={v.unsaved_guard[k]} onChange={(e) => set('unsaved_guard', { [k]: e.target.checked })} />{t(`ui.guard_${k}`)}</label>
           ))}
         </div>
@@ -154,6 +154,16 @@ export function InterfaceSettings() {
           <FieldErr errs={errs} path="/sections/derived_dates/equipment_interval_months" />
         </label>
         <FieldErr errs={errs} path="/sections/derived_dates" />
+      </section>
+      <section className="card space-y-3 p-4" data-testid="ui-field-first">
+        <div>
+          <h2 className="font-bold">{t('ui.ff_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.ff_note')}</p>
+        </div>
+        {(['tab_bar', 'pull_refresh', 'one_hand'] as const).map((k) => (
+          <label key={k} className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can || (k === 'one_hand' && !v.field_first?.tab_bar)} data-testid={`ui-ff-${k}`} checked={v.field_first?.[k] === true} onChange={(e) => set('field_first', { ...v.field_first, [k]: e.target.checked })} />{t(`ui.ff_${k}`)}</label>
+        ))}
+        <FieldErr errs={errs} path="/sections/field_first" />
       </section>
       <section className="card space-y-3 p-4" data-testid="ui-gadgets">
         <div>
