@@ -37,3 +37,8 @@ export function useSaveReorderMax() {
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-reorder'] }); },
   });
 }
+
+/** 1517 (WH-11): the supplier parties of the RMA form and the draft taken from the latest returned-to-supplier exit of an item. */
+export type RmaPrefill = { movement: { movement_id: string; qty: number; at: string } | null; supplier: string | null; supplier_party_id: string | null };
+export const useRmaSuppliers = (enabled = true) => useQuery({ queryKey: ['wh-rma-suppliers'], enabled, queryFn: () => api.get<{ items: { id: string; name: string }[] }>('/warehouse/rma/suppliers') });
+export const fetchRmaPrefill = (itemId: string) => api.get<RmaPrefill>('/warehouse/rma/prefill', { query: { item_id: itemId } });
