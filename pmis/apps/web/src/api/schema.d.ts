@@ -10673,6 +10673,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/feature-flags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The list of feature flags and their state (read only)
+         * @description Settings review item 25. Every switch the settings table holds: a row of `settings` whose value is a boolean or an object with a boolean `enabled` (`source` setting), and every section of `ui.features`
+         *     with a boolean `enabled`, the seed merged in so a switch that was never saved still shows (`source` ui_feature, key `ui.features.<section>`). Only the key and the state are returned, never the rest of the value.
+         *     Sorted by key. System Admin, or a delegation of `admin.settings` view (403 `action_forbidden` otherwise). Nothing is written. `editable` is true for a ui_feature flag, which `PUT /settings/feature-flags/{key}` switches;
+         *     a `settings` row is edited on the screen that owns it. `version` is the ETag of the `ui.features` setting.
+         */
+        get: operations["getFeatureFlags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/feature-flags/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch one interface feature flag
+         * @description Settings review item 25, edit part. `key` is `ui.features.<section>`. Only `enabled` changes; the rest of the section is kept. Needs `admin.feature_flags` edit (a new permission key held by no profile: System Admin, or a delegation that names it) and,
+         *     through the audited door `admin_set_ui_features`, `admin.settings` edit for all regions, so the key narrows access and never widens it. A reason of 3 characters or more, If-Match with the ETag of the list
+         *     (428 missing, 412 stale). A `settings` row or an unknown section is refused (422 `not_editable`, 404). Audit row `ui_features_update`.
+         */
+        put: operations["setFeatureFlag"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/warranty-default-months": {
         parameters: {
             query?: never;
@@ -27430,6 +27475,22 @@ export interface components {
             months: number | null;
             /** @enum {string|null} */
             source: "contractor_scope" | "scope" | "contractor" | null;
+        };
+        FeatureFlags: {
+            version: number;
+            items: {
+                editable: boolean;
+                key: string;
+                /** @enum {string} */
+                source: "setting" | "ui_feature";
+                area: string;
+                enabled: boolean;
+                /** Format: date-time */
+                updated_at: string | null;
+            }[];
+            total: number;
+            on: number;
+            off: number;
         };
         /** @description 0.15.431. The setting dashboard.forecast_window_weeks (default 4). */
         ForecastWindow: components["schemas"]["ForecastWindowInput"] & {
@@ -50557,6 +50618,78 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getFeatureFlags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The flags. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeatureFlags"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setFeatureFlag: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The flag after the change. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        key: string;
+                        /** @enum {string} */
+                        source: "ui_feature";
+                        area: string;
+                        enabled: boolean;
+                        /** Format: date-time */
+                        updated_at: string;
+                        editable: boolean;
+                        version: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
