@@ -248,6 +248,7 @@ info:
     - 0.15.475 (2026-11-28): outbound notifications to a webhook or an email address (D8, as a Settings page, off by default; migration 0613, mirror `db/sql/612_outbound_integrations.sql`). Additive. `GET /settings/integrations/outbound` (`getOutbound`), `PUT .../enabled` (`setOutboundEnabled`, reason, If-Match), `POST .../destinations` (`createOutboundDestination`), `PUT .../destinations/{id}` (`updateOutboundDestination`), `POST .../destinations/{id}/archive` (`archiveOutboundDestination`) and `GET .../deliveries` (`listOutboundDeliveries`); all need `admin.settings` (view or edit, all regions); every change has a reason and an audit row. The switch `integrations.outbound_enabled` is OFF by default and nothing is sent while it is off or while the `disable_export` lock is on. A destination is an https webhook (signed with HMAC SHA-256 in `x-gsdn-signature` over `<x-gsdn-timestamp>.<body>`; the secret is encrypted with the existing key and never returned; private, loopback and link-local addresses are refused; redirects are not followed; 3 attempts) or an email address (sent through the existing mail outbox). The events are the existing notification kinds listed in `event_kinds`. The payload has the kind, the title, the notification id, the task id, the link and the time, never the recipient or the body. A destination is archived, never deleted. New tables `outbound_destinations` (configuration) and `outbound_deliveries` (a log), both classified in the data reset.
     - 0.15.620 (2026-11-28): personal coloured labels on records (migration 0740, mirror `db/sql/739_personal_labels.sql`). Additive, personal. `GET /labels`, `POST /labels`, `PATCH /labels/{id}`, `POST /labels/{id}/archive` (hidden, never deleted), `POST /labels/{id}/assign` and `/unassign` (a label on a `site` or `register_record`), `GET /labels/links?kind=` (the caller's labels per record, for the filter and the chips). A label and its links belong to the person who made them; nobody else sees or uses them (another person's id answers 404). At most 30 active labels, 1 to 40 characters, unique per person among the active ones (409 `duplicate`), colour from a fixed palette (422 `validation_failed`). No grant, role or permission change.
     - 0.15.434 (2026-11-28): the weights preview lists the item level differences against the set in force (Settings review gap 7; no migration). Web only, no path or schema change: Settings > Weights > Preview now also shows, from the saved draft and the set in force (`GET /settings/weight-sets/{id}` and the list), which activities and items are added, removed or changed (name, weight, unit, measure rule). Nothing is written.
+    - 0.15.470 (2026-11-28): Project Status items read the Deliverables register (F4 follow-up 1; migration 6001, mirror `db/sql/6001_ps_deliverables_source.sql`). Additive. `GET /settings/dashboard/ps-deliverables` (`getPsDeliverables`, needs `dashboard.view`) and `PUT /settings/dashboard/ps-deliverables` (`setPsDeliverables`, `admin.settings` edit for all regions, reason, If-Match, audited as `ps_deliverables_update` with before and after): per central Project Status item the deliverable `kind` (a DeliverableKind code) and the `mode` (`auto` or `manual`). An item in mode `auto` shows accepted / non-cancelled deliverables of its kind (current approved records) while at least one exists, otherwise its manual value; mode `manual` never reads the register. Defaults without a saved row: items 1.3 HLD, 1.5 DOC, 3.8 NMS-S, 3.10 BILL, 6.1 PILOT, 6.6 NMS-I, 7.7 NMS-A, 8.1 TRN, all `auto`. Manual values and their history are never changed. The dashboard card item `manual` object gains `source` (`manual` or `deliverables`) and `deliverables` (`accepted`, `total`; present only for the register source). No new table, no permission change.
     - 0.15.510 (2026-11-27): the orphans alert of the register links (D60 follow-up; migration 0650, mirror `db/sql/649_link_orphans_alert.sql`). Additive. New alert kind `link_orphans` for the generic alert rules (params `register_key`, `field_code`, `min_rows`; one in-app notification per declared link with at least `min_rows` dangling rows, once per working week) and `GET /settings/alert-rules/link-orphans` (`getLinkOrphans`, System Admin): the dangling counts per link with up to 20 example record ids.
     - 0.15.929 (2026-11-29): the empty-link reminder (decision 4; migration 1083, mirror `db/sql/1083_alert_link_empty.sql`). Additive. New alert kind `link_empty` for the generic alert rules (params `register_key?`, `field_code?`, `min_rows` 1..100000): fires once a week per active declared register link that has at least `min_rows` current records with the link field still empty. Placeholders {{register}}, {{field}}, {{target}}, {{count}}. Notifications only; `GET /settings/alert-rules` offers it in its catalogue.
     - 0.15.1086 (2026-11-29): two more alert kinds for decision 4 (migration 1086, mirror `db/sql/1086_alert_dlp_result_kinds.sql`). Additive. `dlp_ending` {days_before 0..365}: active sites whose final-acceptance task (B15, D18) is open and whose DLP end date is within the days. `result_failed` {register_key, field_code, fail_values, snag_field?}: once per current record whose result field holds a failing value and has no snag linked; it asks the audience to raise the snag and opens nothing itself. Notifications only.
@@ -16473,6 +16474,57 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/TabActivities'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/dashboard/ps-deliverables:
+    get:
+      tags: [settings]
+      operationId: getPsDeliverables
+      summary: Which Project Status items read the Deliverables register (0.15.470)
+      description: |
+        0.15.470. The setting `dashboard.ps_deliverables`: for every central Project Status item in force, the deliverable `kind` it reads and the `mode` (`auto` or `manual`),
+        with the live counts (`accepted`, `total`: current approved deliverables of the kind, cancelled ones left out) and the `source` the dashboard shows now (`deliverables` only
+        in mode `auto` with at least one deliverable). `version` is 0 until the first save and moves on every save (the ETag). Reads need `dashboard.view` (403 `module_forbidden` otherwise).
+      responses:
+        '200':
+          description: The mapping.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PsDeliverables'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setPsDeliverables
+      summary: Save the Project Status to Deliverables mapping (reason, If-Match, audited)
+      description: |
+        0.15.470. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). All items are sent. Field errors (422 `validation_failed`):
+        `invalid` (`item_code` is not a central Project Status item in force, `mode` is not auto or manual, `kind` is not an active DeliverableKind), `duplicate` (an item listed twice),
+        `required` (`kind` in mode `auto`). One audit row with before and after values and the reason. Manual values are never touched.
+      x-db-path: admin_save_ps_deliverables
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/PsDeliverablesInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PsDeliverables'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
@@ -36511,6 +36563,46 @@ components:
           version: { type: integer, minimum: 0 }
           updated_at: { type: [string, 'null'], format: date-time }
           updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    PsDeliverablesItemInput:
+      type: object
+      required: [item_code, mode]
+      additionalProperties: false
+      properties:
+        item_code: { type: string, maxLength: 20, description: 'A central Project Status item in force (for example 1.3).' }
+        kind: { type: [string, 'null'], description: 'A DeliverableKind code. Required in mode auto.' }
+        mode: { type: string, enum: [auto, manual], description: 'auto: the register figure while deliverables of the kind exist. manual: the manual value only.' }
+    PsDeliverablesInput:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: { $ref: '#/components/schemas/PsDeliverablesItemInput' }
+    PsDeliverablesItem:
+      allOf:
+      - $ref: '#/components/schemas/PsDeliverablesItemInput'
+      - type: object
+        required: [name_en, weight, accepted, total, source]
+        properties:
+          name_en: { type: string }
+          name_ar: { type: [string, 'null'] }
+          weight: { type: number }
+          accepted: { type: [integer, 'null'], description: 'Accepted deliverables of the kind now (null without a kind).' }
+          total: { type: [integer, 'null'], description: 'Non-cancelled deliverables of the kind now (null without a kind).' }
+          source: { type: string, enum: [manual, deliverables], description: 'Where the dashboard figure comes from now.' }
+    PsDeliverables:
+      description: '0.15.470. The setting dashboard.ps_deliverables with the live counts.'
+      type: object
+      required: [items, version]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/PsDeliverablesItem' }
+        version: { type: integer, minimum: 0 }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
     ProgressRagItemInput:
       type: object
       required: [enabled, green, amber]
@@ -40051,6 +40143,13 @@ components:
             value_pct: {type: number}
             effective_date: {type: string, format: date}
             version: {type: integer}
+            source: {type: string, enum: [manual, deliverables], description: '0.15.470: where the figure comes from. deliverables: accepted / non-cancelled deliverables of the mapped kind (Settings > Dashboard).'}
+            deliverables:
+              description: '0.15.470: the counts behind a figure taken from the Deliverables register; null for a manual figure.'
+              type: [object, 'null']
+              properties:
+                accepted: {type: integer}
+                total: {type: integer}
     DashboardProjectStatusActivity:
       type: object
       required: [code, name_en, weight, progress_pct, measured, items]
