@@ -4,6 +4,7 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.4126 (2026-12-05, F-3): the baseline writer (migration 4126, mirror `db/sql/4126_baseline_writer.sql`). Additive. The `baseline_versions` and `baseline_entries` tables (0001) had no product writer; this adds the doors `baseline_version_create` / `baseline_entry_save` / `baseline_version_approve` / `baseline_versions_json` / `baseline_version_json` behind the existing `baseline` module (view for the readers, edit for the writers; a region-filtered delegation writes only the sites of its regions, approve needs the delegation for all regions), reason and audit `baseline_version_create` / `baseline_entry_save` / `baseline_version_approve`. A version is created as a draft seeded from the plan in force; a milestone baseline follows the baseline of the previous milestone (the rule of mapping.csv line 22, 422 `before_previous_milestone` / `after_next_milestone`); approving supersedes the version in force. The Master import apply writes the baseline columns of the file (owner `baseline`, today only column U) into one draft version per run. Paths `GET`/`POST /settings/baseline/versions`, `GET /settings/baseline/versions/{version_id}`, `PUT /settings/baseline/versions/{version_id}/entries`, `POST /settings/baseline/versions/{version_id}/approve`. `baseline_versions` and `baseline_entries` keep SELECT and lose INSERT/UPDATE/TRUNCATE: writes go through the doors only. No table, permission key or role.
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
@@ -12135,6 +12136,136 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/baseline/versions:
+    get:
+      tags: [settings]
+      operationId: listBaselineVersions
+      summary: Baseline versions (F-3)
+      x-db-path: baseline_versions_json
+      responses:
+        '200':
+          description: The versions, newest first, with their entry and site counts.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/BaselineVersionSummary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: createBaselineVersion
+      summary: Create a draft baseline from the plan in force
+      description: The draft starts with the entries of the latest approved version (the plan in force). Entries are then edited with `PUT .../entries` and the version is approved with `POST .../approve`.
+      x-db-path: baseline_version_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                required: [label]
+                properties:
+                  label: {type: string, minLength: 1, maxLength: 200}
+      responses:
+        '200':
+          description: Created draft.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BaselineVersionSummary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/baseline/versions/{version_id}:
+    get:
+      tags: [settings]
+      operationId: getBaselineVersion
+      summary: One baseline version with its entries
+      x-db-path: baseline_version_json
+      parameters:
+      - name: version_id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: The version.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BaselineVersion'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/baseline/versions/{version_id}/entries:
+    put:
+      tags: [settings]
+      operationId: saveBaselineEntry
+      summary: Save one entry of a draft version (upsert per site and milestone)
+      description: 'A milestone baseline follows the baseline of the previous milestone (mapping.csv line 22): a date before the previous milestone''s saved baseline answers 422 `before_previous_milestone`, after the next milestone''s saved baseline 422 `after_next_milestone`. Only drafts are edited (409 otherwise).'
+      x-db-path: baseline_entry_save
+      parameters:
+      - name: version_id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                required: [site_id, milestone_code, baseline_date]
+                properties:
+                  site_id: {type: string, format: uuid}
+                  milestone_code: {type: string, minLength: 1, maxLength: 40}
+                  baseline_date: {anyOf: [{type: string, format: date}, {type: 'null'}]}
+      responses:
+        '200':
+          description: Saved entry.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BaselineEntry'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/baseline/versions/{version_id}/approve:
+    post:
+      tags: [settings]
+      operationId: approveBaselineVersion
+      summary: Approve a draft baseline (supersedes the version in force)
+      description: The version in force becomes `superseded` and the draft becomes `approved`. The status change is what the variance capture (PR #950, migration 1440) listens to. Approving needs the delegation for all regions because a version spans regions.
+      x-db-path: baseline_version_approve
+      parameters:
+      - name: version_id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: Approved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BaselineVersionSummary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/data-reset:
     get:
       tags: [settings]
@@ -26033,6 +26164,39 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    BaselineVersionSummary:
+      type: object
+      required: [id, version, status]
+      properties:
+        id: {type: string, format: uuid}
+        version: {type: integer}
+        label: {type: string}
+        status: {type: string, enum: [draft, approved, superseded]}
+        created_at: {type: string, format: date-time}
+        approved_by: {anyOf: [{type: string}, {type: 'null'}]}
+        approved_at: {anyOf: [{type: string, format: date-time}, {type: 'null'}]}
+        entries: {type: integer}
+        sites: {type: integer}
+    BaselineEntry:
+      type: object
+      required: [site_id, milestone_code]
+      properties:
+        id: {type: string, format: uuid}
+        version_id: {type: string, format: uuid}
+        site_id: {type: string, format: uuid}
+        site_code: {type: string}
+        region_id: {type: integer}
+        milestone_code: {type: string}
+        baseline_date: {anyOf: [{type: string, format: date}, {type: 'null'}]}
+        planned_start: {anyOf: [{type: string, format: date}, {type: 'null'}]}
+    BaselineVersion:
+      allOf:
+      - {$ref: '#/components/schemas/BaselineVersionSummary'}
+      - type: object
+        properties:
+          entries:
+            type: array
+            items: {$ref: '#/components/schemas/BaselineEntry'}
     ApiTokenSetting:
       type: object
       description: '0.15.731. The API token setting (`security.api_tokens`, migration 0890).'

@@ -4,6 +4,7 @@ import type { LoginPageInput, CapacityPlan, CapacityPlanSettings, OpsLimits, Tra
   NotificationPolicy, NotificationPolicyInput, NotificationTypeDef, Page, ReassignmentAlert, SecurityLogEntry, SessionRevokeResult, SlaPublishPreview, SlaRuleSet, SlaRuleSetPublishResult, SlaRuleSetSummary, SlaTaskRule, StaffCard, StaffVisibility, StructuralFreeze,
   TaskDefinition, TeamScopeMatch, TeamScopeMatchInput, TransitionResultT, User, UserDetail, WeekendDaysResult, WeightSet, WeightSetCode, WeightSetInput, WeightSetPreview, WeightSetPublishResult, WorkflowVersion, WorkflowVersionSummary,
   AccessExplanation, AccessReview, ViewLogSettings, ViewLog,
+  BaselineVersionSummary, BaselineVersion, BaselineEntry,
 } from './types';
 
 import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess } from './types';
@@ -797,3 +798,24 @@ export const useSetReminderDays = () => {
     onSettled: () => refresh(qc, 'calendar-reminder-days'),
   });
 }; 
+
+// ---------------------------------------------------------------- F-3 (migration 4126): the baseline writer (Settings > Workflow > Baseline)
+export const useBaselineVersions = () => useQuery({ queryKey: ['baseline'], queryFn: () => api.get<{ items: BaselineVersionSummary[] }>('/settings/baseline/versions') });
+export const useBaselineVersion = (id: string | null) =>
+  useQuery({ queryKey: ['baseline', id], enabled: !!id, queryFn: () => api.get<BaselineVersion>(`/settings/baseline/versions/${id}`) });
+export const useCreateBaselineVersion = () => {
+  const qc = useQueryClient();
+  return useMutation<BaselineVersionSummary, ApiError, { label: string; reason: string }>({ mutationFn: (body) => api.post('/settings/baseline/versions', { body }), onSettled: () => refresh(qc, 'baseline') });
+};
+export const useSaveBaselineEntry = () => {
+  const qc = useQueryClient();
+  return useMutation<BaselineEntry, ApiError, { id: string; body: { site_id: string; milestone_code: string; baseline_date: string | null; reason: string } }>({
+    mutationFn: ({ id, body }) => api.put(`/settings/baseline/versions/${id}/entries`, { body }), onSettled: () => refresh(qc, 'baseline'),
+  });
+};
+export const useApproveBaselineVersion = () => {
+  const qc = useQueryClient();
+  return useMutation<BaselineVersionSummary, ApiError, { id: string; body: { reason: string } }>({
+    mutationFn: ({ id, body }) => api.post(`/settings/baseline/versions/${id}/approve`, { body }), onSettled: () => refresh(qc, 'baseline'),
+  });
+};

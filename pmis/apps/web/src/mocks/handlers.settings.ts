@@ -693,7 +693,70 @@ const tokDto = (k: TokRow) => ({ id: k.id, name: k.name, prefix: k.prefix, scope
 // N-062 (0833): the switch of comment replies and field comments (on by default); handlers.sites.ts and handlers.x.ts read it through commentThreadsOn()
 // N-062 (0833): the switch of comment replies and field comments (on by default), kept in commentThreads.ts for the comment handlers
 
+
+// ---------------------------------------------------------------- F-3 (migration 4126): the baseline writer
+type BaselineMockEntry = { site_id: string; site_code: string; region_id: number; milestone_code: string; baseline_date: string | null; planned_start: string | null };
+type BaselineMockVersion = { id: string; version: number; label: string; status: 'draft' | 'approved' | 'superseded'; created_at: string; approved_by: string | null; approved_at: string | null; entries: BaselineMockEntry[] };
+const baselineState: { versions: BaselineMockVersion[] } = { versions: [] };
+const baselineSummary = (v: BaselineMockVersion) => ({ ...v, entries: v.entries.length, sites: new Set(v.entries.map((e) => e.site_id)).size });
+const baselineSeq = (code: string) => Number(code.replace(/\D+/g, '')) || 0;
+/** mapping.csv line 22: a milestone baseline follows the baseline of the previous milestone (per site, inside the version). */
+const baselineOrderErr = (v: BaselineMockVersion, site: string, code: string, date: string | null): string | null => {
+  if (!date) return null;
+  const mine = baselineSeq(code);
+  const rows = v.entries.filter((e) => e.site_id === site && e.baseline_date);
+  const prev = rows.filter((e) => baselineSeq(e.milestone_code) < mine).sort((a, b) => baselineSeq(b.milestone_code) - baselineSeq(a.milestone_code))[0];
+  if (prev && date < prev.baseline_date!) return 'before_previous_milestone';
+  const next = rows.filter((e) => baselineSeq(e.milestone_code) > mine).sort((a, b) => baselineSeq(a.milestone_code) - baselineSeq(b.milestone_code))[0];
+  if (next && date > next.baseline_date!) return 'after_next_milestone';
+  return null;
+};
+
 export const settingsHandlers = [
+  http.get(`${B}/settings/baseline/versions`, () => { const g = guard(); if (g) return g;
+    return HttpResponse.json({ items: [...baselineState.versions].sort((a, b) => b.version - a.version).map(baselineSummary) }); }),
+  http.post(`${B}/settings/baseline/versions`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ label?: string; reason?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (!b.label?.trim()) return fields({ path: '/label', code: 'required' });
+    const src = [...baselineState.versions].reverse().find((v) => v.status === 'approved');
+    const v: BaselineMockVersion = { id: `bl-${baselineState.versions.length + 1}`, version: (baselineState.versions.at(-1)?.version ?? 0) + 1, label: b.label.trim(), status: 'draft', created_at: new Date().toISOString(), approved_by: null, approved_at: null,
+      entries: (src?.entries ?? []).map((e) => ({ ...e })) };
+    baselineState.versions.push(v);
+    return HttpResponse.json(baselineSummary(v));
+  }),
+  http.get(`${B}/settings/baseline/versions/:id`, ({ params }) => { const g = guard(); if (g) return g;
+    const v = baselineState.versions.find((x) => x.id === params.id);
+    if (!v) return problem(404, 'not_found', 'The baseline version does not exist');
+    return HttpResponse.json(v); }),
+  http.put(`${B}/settings/baseline/versions/:id/entries`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const v = baselineState.versions.find((x) => x.id === params.id);
+    if (!v) return problem(404, 'not_found', 'The baseline version does not exist');
+    if (v.status !== 'draft') return problem(409, 'conflict', 'Only a draft version is edited');
+    const b = await body<{ site_id?: string; milestone_code?: string; baseline_date?: string | null; reason?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (!b.site_id) return fields({ path: '/site_id', code: 'required' });
+    if (!b.milestone_code) return fields({ path: '/milestone_code', code: 'required' });
+    const orderErr = baselineOrderErr(v, b.site_id, b.milestone_code, b.baseline_date ?? null);
+    if (orderErr) return fields({ path: '/baseline_date', code: orderErr });
+    let e = v.entries.find((x) => x.site_id === b.site_id && x.milestone_code === b.milestone_code);
+    if (e) e.baseline_date = b.baseline_date ?? null;
+    else { e = { site_id: b.site_id!, site_code: b.site_id!, region_id: 1, milestone_code: b.milestone_code!, baseline_date: b.baseline_date ?? null, planned_start: null }; v.entries.push(e); }
+    return HttpResponse.json(e);
+  }),
+  http.post(`${B}/settings/baseline/versions/:id/approve`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const v = baselineState.versions.find((x) => x.id === params.id);
+    if (!v) return problem(404, 'not_found', 'The baseline version does not exist');
+    if (v.status !== 'draft') return problem(409, 'conflict', 'Only a draft version is approved');
+    const b = await body<{ reason?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    baselineState.versions.forEach((x) => { if (x.status === 'approved') x.status = 'superseded'; });
+    Object.assign(v, { status: 'approved', approved_by: 'The administrator', approved_at: new Date().toISOString() });
+    return HttpResponse.json(baselineSummary(v));
+  }),
   http.get(`${B}/import-header-aliases`, ({ request }) => {
     const g = guard(); if (g) return g;
     const reg = new URL(request.url).searchParams.get('register');
