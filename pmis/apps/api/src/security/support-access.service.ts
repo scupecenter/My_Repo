@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { RateLimiter } from '../auth/rate-limiter';
 import type { AuthContext } from '../auth/auth.types';
@@ -75,7 +75,7 @@ export class SupportAccessService {
   /** POST /support-access: grant (step-up, reason, rate limited). The expiry is now + hours (default_hours when omitted). */
   async grant(auth: AuthContext, raw: unknown): Promise<DelegationDto> {
     const b = parse(grantBody, raw);
-    const wait = this.limiter.hit(`support-access:${auth.user.id}`, GRANTS_PER_MINUTE);
+    const wait = await this.limiter.hit(`support-access:${auth.user.id}`, GRANTS_PER_MINUTE);
     if (wait) throw problems.rateLimited(wait);
     await this.stepUp.require(auth);
     const hours = b.hours ?? (await this.getSetting()).default_hours;
