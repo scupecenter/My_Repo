@@ -1,5 +1,7 @@
 # [DRAFT-SPEC] Item 10 More menu icon grid with search
 
+Status (checked against main 2026-12-04): partly found: a more-menu preference exists in `apps/api/src/settings/ui-prefs.ts`; no dedicated icon-grid component was found by name. Not confirmed built.
+
 Source: the owner via main (WhatsApp go-ahead 01:24 EET Nov 27 2026: implement the full proposal, settings for everything, professional execution; standing order 7:06 PM: all remaining work as PRs). Definition from the owner own text; main confirmed 7:21 PM.
 
 ## Agreed requirements
