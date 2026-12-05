@@ -1,3 +1,4 @@
+import { WeatherBadge } from '@/components/WeatherBadge';
 import { ChevronLeft, ChevronRight, ClipboardCopy, Download, FileSpreadsheet, Link2, ListPlus, Lock, LockOpen, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
 import { RequiredMark } from '@/components/RequiredMark';
 import { Fragment, useMemo, useRef, useState } from 'react';
@@ -223,6 +224,7 @@ export function DailyPlan() {
                           {id === 'site_code' && linkOn && r.link != null && (() => { const l = r.link as { register_key?: string; id?: string; label?: string | null; href?: string | null };
                             return l.href ? <Link className="ms-1 inline-flex align-middle text-accentText hover:underline" to={l.href} title={l.label ?? undefined} data-testid={`daily-plan-link-${r.site_code}`}><Link2 size={11} aria-label={t('dailyPlan.link_record')} /></Link>
                               : <span className="ms-1 inline-flex align-middle text-mute" title={l.id} data-testid={`daily-plan-link-${r.site_code}`}><Link2 size={11} aria-label={t('dailyPlan.link_record_unreadable')} /></span>; })()}
+                          {id === 'site_code' && shownDate && <WeatherBadge siteId={r.site_id} date={shownDate} testid={`daily-plan-weather-${r.site_code}`} />}
                           {manual && <span className="ms-1 inline-block align-middle text-accentText" title={t('dailyPlan.manual_value', { auto: (r.auto as Record<string, string | null>)[id] ?? '' })} data-testid={`daily-plan-manual-${r.site_code}-${id}`}><Pencil size={11} aria-label={t('dailyPlan.manual')} /></span>}
                           {id === 'reason' && r.reason_missing && <span className="chip ms-1 bg-lateBg text-lateInk" data-testid={`daily-plan-reason-missing-${r.site_code}`}>{t('dailyPlan.reason_needed')}</span>}
                         </td>
