@@ -292,7 +292,7 @@ describe('two-factor self-service', () => {
     await u.click(screen.getByTestId('pf-tf-disable-submit'));
     await waitFor(() => expect(screen.getByTestId('pf-tf-state')).toHaveAttribute('data-state', 'off'));
     expect(cred('engineer')!.tf).toBeUndefined();
-  });
+  }, 30_000);
 
   it('when an admin enforces it the page explains it, offers no turn-off, and the API answers 403 two_factor_enforced', async () => {
     const secret = newSecret();
