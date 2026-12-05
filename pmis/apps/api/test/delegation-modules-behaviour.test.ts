@@ -47,17 +47,18 @@ describe('delegation limited to modules against the database (gap 34)', () => {
       expect(grants).toContain(g);
     }
     // the read-back of the stored grant set is the same shape as a hand-made one: still scope full, still modules
-    const again = await api.call('get', `/delegations/${res.body.id}`);
-    expect(again.status).toBe(200);
-    expect([...(again.body.module_codes as string[])].sort()).toEqual(['reports', 'sites']);
-    expect(again.body.rights).toEqual([]);
+    const list = await api.call('get', '/delegations?state=all&limit=200');
+    expect(list.status).toBe(200);
+    const again = (list.body.items as { id: string; module_codes: string[]; rights: string[] }[]).find((d) => d.id === res.body.id)!;
+    expect([...again.module_codes].sort()).toEqual(['reports', 'sites']);
+    expect(again.rights).toEqual([]);
   });
 
   it('a partial delegation with module_codes is refused, and an unknown module is named', async () => {
     const { api } = await adminApi(app, db);
     const { user: to } = await person();
     const partial = await api.call('post', '/delegations', {
-      to_user_id: to.id, scope: 'partial', rights: ['sites.view'], module_codes: ['sites'], valid_from: ago(), reason: 'Not both',
+      to_user_id: to.id, scope: 'partial', rights: ['users.edit'], module_codes: ['sites'], valid_from: ago(), reason: 'Not both',
     });
     expect(partial.status).toBe(422);
     expect(JSON.stringify(partial.body)).toContain('/module_codes');

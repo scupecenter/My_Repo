@@ -61,7 +61,7 @@ describe('a full delegation limited to modules (gap 34)', () => {
     const { api } = await adminApi(app, db);
     const { user: to } = await person();
     const res = await api.call('post', '/delegations', {
-      to_user_id: to.id, scope: 'partial', rights: ['sites.view'], module_codes: ['sites'], valid_from: ago(), reason: 'not this shape',
+      to_user_id: to.id, scope: 'partial', rights: ['users.edit'], module_codes: ['sites'], valid_from: ago(), reason: 'not this shape',
     });
     expect(res.status, JSON.stringify(res.body)).toBe(422);
     expect(JSON.stringify(res.body)).toContain('/module_codes');
