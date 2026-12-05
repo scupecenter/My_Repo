@@ -233,7 +233,9 @@ function CountersPanel({ ex }: { ex: DashboardExtras | undefined }) {
             { id: 'breach', label: t("dash.counters.breach"), w: 90, cell: (s) => <span className={`tnum ${s.breach > 0 ? COUNTER_TONE.red : ""}`}>{s.breach}</span>, text: (s) => String(s.breach) },
             { id: 'at_risk', label: t("dash.counters.at_risk"), w: 90, cell: (s) => <span className="tnum">{s.at_risk}</span>, text: (s) => String(s.at_risk) },
           ] as StdCol<(typeof stages)[number]>[])} rows={stages} rowId={(s) => s.stage_code} rowTestId={(s) => `dash-counter-stage-${s.stage_code}`}
-            exportName="dash-counters-stages" noun="records" />
+            exportName="dash-counters-stages" noun="records">
+            <p className="sr-only">{t("dash.counters.stage_caption")}</p>
+          </StandardTable>
         </div>
       )}
       {c.pending_kpis && c.pending_kpis.length > 0 && (
@@ -499,6 +501,7 @@ function F13Panel({
               { id: 'on_hold', label: t("dash.f13.overall.on_hold"), w: 100, cell: (r) => <span className="tnum">{r.by_overall_status.on_hold}</span>, text: (r) => String(r.by_overall_status.on_hold) },
               { id: 'cancelled', label: t("dash.f13.overall.cancelled"), w: 100, cell: (r) => <span className="tnum">{r.by_overall_status.cancelled}</span>, text: (r) => String(r.by_overall_status.cancelled) },
             ] as StdCol<NonNullable<(typeof sw)["rows"]>[number]>[])} rows={sw.rows ?? []} rowId={(r) => r.scenario}
+              rowTestId={() => "dash-swap-row"}
               rowAttrs={(r) => ({ "data-scenario": r.scenario })}
               exportName="dash-swap-table" noun="records" />
             </div>
