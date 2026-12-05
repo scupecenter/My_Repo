@@ -10,6 +10,7 @@ import type { SiteDetail } from '@/api/types';
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { useToast } from './Toast';
 import { Select } from '@/components/Select';
+import { ChooserSelect } from '@/components/ui/ChooserSelect';
 
 /**
  * Owner decision 2026-11-12 (2), contract 0.15.6: "Edit (admin)". A System Admin edits identity, scenario and custom fields of a site at once (reason + step-up),
@@ -101,9 +102,7 @@ export function SiteAdminEdit({ site }: { site: SiteDetail }) {
             {txt('latitude', t('siteIdentity.latitude'))}
             {txt('longitude', t('siteIdentity.longitude'))}
             <label className="flex flex-col gap-1"><span className="text-mute">{t('siteIdentity.region')}</span>
-              <Select className="input" data-testid="site-admin-region_id" value={form.region_id} onChange={(e) => set('region_id', e.target.value)}>
-                {(regions.data ?? []).map((r) => <option key={r.id} value={r.id}>{regionName(r.id)}</option>)}
-              </Select></label>
+              <ChooserSelect testid="site-admin-region_id" label={t('siteIdentity.region')} value={String(form.region_id)} onChange={(v) => set('region_id', v)} placeholder={t('siteIdentity.region')} options={(regions.data ?? []).map((r) => ({ id: String(r.id), label: regionName(r.id) }))} /></label>
             {txt('cluster_code', t('siteIdentity.cluster'))}
             <label className="flex flex-col gap-1"><span className="text-mute">{t('siteAdminEdit.scenario')}</span>
               <Select className="input" data-testid="site-admin-scenario" value={form.scenario} onChange={(e) => set('scenario', e.target.value)}>
