@@ -5176,6 +5176,209 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /public/forms/{token}:
+    get:
+      tags: [registers]
+      operationId: getPublicForm
+      summary: The definition of a public intake form (public, no session) (0.15.4248)
+      description: |
+        Answers the name, the fields (labels in both languages, type, options, required) and the expiry. Never the token and never the site. While the switch of
+        Settings > Registers > Public forms is off, or the form is disabled, expired or unknown, the answer is the same 404. Rate limited per address (429).
+      security: []
+      x-db-path: public_form_json
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string, pattern: '^[0-9a-f]{32}$' } }
+      responses:
+        '200':
+          description: The form.
+          headers:
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicFormDefinition' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /public/forms/{token}/submit:
+    post:
+      tags: [registers]
+      operationId: submitPublicForm
+      summary: Submit a public intake form (public, no session) (0.15.4248)
+      description: |
+        Nothing is written to a register: the submission waits as `pending` until an entry holder or an admin accepts it. Limits (Settings): per address per hour
+        (429), per form per hour, pending rows per form, 20000 bytes per submission, a character cap per value. A filled hidden trap field `website` answers like a
+        success and stores nothing.
+      security: []
+      x-db-path: public_form_submit
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string, pattern: '^[0-9a-f]{32}$' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [data]
+              properties:
+                data: { type: object, additionalProperties: true, description: 'Field code to a single value (text, number, date YYYY-MM-DD, list option, yes or no).' }
+                website: { type: string, maxLength: 200, description: The hidden trap field. Leave empty. }
+      responses:
+        '201':
+          description: Received, pending review.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicFormReceipt' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /settings/public-forms:
+    get:
+      tags: [registers]
+      operationId: getPublicFormsSettings
+      summary: The public form switch and limits (0.15.4248)
+      description: Every signed-in user reads them; `can_edit` is true for a System Admin only. Off by default.
+      x-db-path: public_forms_config_state
+      responses:
+        '200':
+          description: The settings.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicFormsSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      tags: [registers]
+      operationId: setPublicFormsSettings
+      summary: Change the public form switch and limits (System Admin, reason, step-up, If-Match, audited) (0.15.4248)
+      description: Audit action `public_forms_config_update`. Saving what is already in force is 409 `invalid_transition`.
+      x-step-up: true
+      x-db-path: admin_set_public_forms_config
+      parameters:
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PublicFormsSettingsInput' }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicFormsSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /public-forms:
+    get:
+      tags: [registers]
+      operationId: listPublicForms
+      summary: The public intake forms, with the token of each link (settings administrator) (0.15.4248)
+      x-db-path: public_forms_list
+      responses:
+        '200':
+          description: The forms, newest first.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/PublicFormAdmin' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [registers]
+      operationId: createPublicForm
+      summary: Create a public intake form (System Admin, reason, step-up, audited) (0.15.4248)
+      description: A form needs a site; the token is made by the database (32 hex characters).
+      x-step-up: true
+      x-db-path: public_form_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PublicFormInput' }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /public-forms/{form_id}:
+    put:
+      tags: [registers]
+      operationId: updatePublicForm
+      summary: Change a public intake form (System Admin, reason, step-up, audited) (0.15.4248)
+      x-step-up: true
+      x-db-path: public_form_update
+      parameters:
+        - { name: form_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PublicFormInput' }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /public-forms/submissions:
+    get:
+      tags: [registers]
+      operationId: listPublicFormSubmissions
+      summary: The submissions a person may review (0.15.4248)
+      description: An admin sees all; an entry holder of the register in the form's site region sees those of that form.
+      x-db-path: public_form_submissions_list
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [pending, accepted, rejected] } }
+      responses:
+        '200':
+          description: Newest first, at most 100.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/PublicFormSubmission' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /public-forms/submissions/{submission_id}/review:
+    post:
+      tags: [registers]
+      operationId: reviewPublicFormSubmission
+      summary: Accept or reject a pending submission (0.15.4248)
+      description: Accept makes an entry-state record from the submission after the register's own data checks; reject records the note. Both need a reason and are audited.
+      x-db-path: public_form_review
+      parameters:
+        - { name: submission_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [action, reason]
+              properties:
+                action: { type: string, enum: [accept, reject] }
+                note: { type: string, maxLength: 500 }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: Reviewed.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /tasks/{task_id}/comments:
     parameters:
       - $ref: '#/components/parameters/TaskId'
@@ -30492,6 +30695,111 @@ components:
         claimed_by: {type: [object, 'null'], additionalProperties: true}
         claimed_at: {type: [string, 'null']}
         can_triage: {type: boolean}
+    PublicFormDefinition:
+      type: object
+      description: '0.15.4248. What a stranger sees of a public form.'
+      required: [register_key, name, fields]
+      properties:
+        register_key: { type: string }
+        name: { type: string }
+        expires_at: { type: [string, 'null'], format: date-time }
+        max_value_chars: { type: integer }
+        fields:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+            required: [code, label_en, label_ar, field_type, required]
+            properties:
+              code: { type: string }
+              label_en: { type: string }
+              label_ar: { type: string }
+              field_type: { type: string, enum: [text, number, date, list, yes_no] }
+              options: {}
+              required: { type: boolean }
+    PublicFormReceipt:
+      type: object
+      required: [id, status]
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, const: pending }
+    PublicFormsSettings:
+      type: object
+      description: '0.15.4248. The setting `public_forms.config` (migration 4243). Off by default.'
+      required: [enabled, honeypot, per_form_per_hour, per_ip_per_hour, max_pending, max_value_chars, version, can_edit]
+      properties:
+        enabled: { type: boolean }
+        honeypot: { type: boolean }
+        per_form_per_hour: { type: integer, minimum: 1, maximum: 1000 }
+        per_ip_per_hour: { type: integer, minimum: 1, maximum: 1000 }
+        max_pending: { type: integer, minimum: 1, maximum: 10000 }
+        max_value_chars: { type: integer, minimum: 20, maximum: 2000 }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer }
+        can_edit: { type: boolean }
+    PublicFormsSettingsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          additionalProperties: false
+          required: [enabled, honeypot, per_form_per_hour, per_ip_per_hour, max_pending, max_value_chars]
+          properties:
+            reason: { $ref: '#/components/schemas/Reason' }
+            enabled: { type: boolean }
+            honeypot: { type: boolean }
+            per_form_per_hour: { type: integer, minimum: 1, maximum: 1000 }
+            per_ip_per_hour: { type: integer, minimum: 1, maximum: 1000 }
+            max_pending: { type: integer, minimum: 1, maximum: 10000 }
+            max_value_chars: { type: integer, minimum: 20, maximum: 2000 }
+    PublicFormAdmin:
+      type: object
+      additionalProperties: true
+      required: [id, register_key, name, token, fields, required, enabled, pending, total]
+      properties:
+        id: { type: string, format: uuid }
+        register_key: { type: string }
+        name: { type: string }
+        token: { type: string }
+        fields: { type: array, items: { type: string } }
+        required: { type: array, items: { type: string } }
+        site_id: { type: [string, 'null'], format: uuid }
+        enabled: { type: boolean }
+        expires_at: { type: [string, 'null'], format: date-time }
+        max_submissions: { type: [integer, 'null'] }
+        pending: { type: integer }
+        total: { type: integer }
+    PublicFormInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          additionalProperties: false
+          required: [name, fields, required, site_id]
+          properties:
+            reason: { $ref: '#/components/schemas/Reason' }
+            register_key: { type: string, description: 'Create only.' }
+            name: { type: string, minLength: 1, maxLength: 120 }
+            fields: { type: array, minItems: 1, maxItems: 60, items: { type: string } }
+            required: { type: array, maxItems: 60, items: { type: string } }
+            site_id: { type: string, format: uuid }
+            enabled: { type: boolean }
+            expires_at: { type: [string, 'null'], format: date-time }
+            max_submissions: { type: [integer, 'null'], minimum: 1, maximum: 100000 }
+    PublicFormSubmission:
+      type: object
+      additionalProperties: true
+      required: [id, form_id, form_name, register_key, status, data, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        form_id: { type: string, format: uuid }
+        form_name: { type: string }
+        register_key: { type: string }
+        status: { type: string, enum: [pending, accepted, rejected] }
+        data: { type: object, additionalProperties: true }
+        note: { type: [string, 'null'] }
+        record_id: { type: [string, 'null'], format: uuid }
+        created_at: { type: string, format: date-time }
+        reviewed_at: { type: [string, 'null'], format: date-time }
     WithReason:
       type: object
       required: [reason]
