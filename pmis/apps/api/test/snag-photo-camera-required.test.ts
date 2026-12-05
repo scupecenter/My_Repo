@@ -45,9 +45,6 @@ const upload = (id: string, fields: Record<string, string>) => {
   for (const [k, v] of Object.entries(fields)) req = req.field(k, v);
   return req.attach('file', jpegWithExif(null), { filename: 'fix.jpg', contentType: 'image/jpeg' });
 };
-// 0.001 degree of latitude is about 111 m
-const at = (dLat: number) => ({ in_app_camera: 'true', device_lat: String(32.8872 + dLat), device_lon: '13.1913' });
-
 const setSwitch = (on: boolean) => db.query(`INSERT INTO settings (key, value, updated_at) VALUES ('qc.require_in_app_camera', $1::jsonb, now()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [on ? 'true' : 'false']);
 
 describe('MB-04 in-app camera switch', () => {
