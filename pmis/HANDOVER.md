@@ -310,6 +310,7 @@ There is no fixed list here any more. Open work is in the open pull requests and
 
 - 2026-11-29 (Select to Chooser part 7, no migration): Studio add task, milestone, gate and column, task form and lists filter use the one Chooser; Chooser gets a disabled prop. Spec `docs/plans/2026-11-29-select-chooser-part7.md`.
 - 2026-11-29 (Select to Chooser part 8, no migration): register layout options, derive rules, alert rule module use the one Chooser. Spec `docs/plans/2026-11-29-select-chooser-part8.md`.
+
 - 2026-12-04 (PR #1138, feat: select to Chooser rollout part 6; no migration; no contract change; en and ar strings): tests conditionsChooser.test.tsx ; row added in the verification pass because the PR carried no HANDOVER line of its own.
 - 2026-12-04 (PR #1133, feat: select to Chooser rollout part 5; no migration; no contract change; en and ar strings): tests AlertRules.test.tsx TaskSourceRules.test.tsx ; row added in the verification pass because the PR carried no HANDOVER line of its own.
 - 2026-12-04 (PR #1132, feat: select to Chooser rollout part 4; no migration; no contract change; en and ar strings): tests docsRegistersSnags.test.tsx phase3a.test.tsx warehouseLogistics.test.tsx ; row added in the verification pass because the PR carried no HANDOVER line of its own.
