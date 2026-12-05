@@ -9,7 +9,16 @@ import { parse } from '../common/zod';
 import { mapDbError } from '../common/db-errors';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../logs/context';
-import { MasterExportService } from './master-export.service';
+import { MasterExportService, type ExportNotify } from './master-export.service';
+
+const deliverySchema = z.object({
+  emails: z.array(z.string().trim().toLowerCase().max(254)).max(20).optional(),
+  user_ids: z.array(z.string().uuid()).max(20).optional(),
+  push: z.boolean().optional(),
+}).strict();
+
+interface Delivery { emails: string[]; user_ids: string[]; push: boolean }
+type Deliveries = Record<string, Delivery>;
 
 const itemSchema = z.object({
   id: z.string().uuid().optional(),
@@ -85,6 +94,41 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
     }
   }
 
+  /** PUT /exports/schedules/:id/delivery: who else a finished schedule is delivered to (FT-16, migration 4251). Own schedules only. */
+  async saveDelivery(auth: AuthContext, scheduleId: string, raw: unknown): Promise<Record<string, unknown>> {
+    void auth;
+    const u = parse(z.string().uuid(), scheduleId);
+    const b = parse(deliverySchema, raw);
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> | null }[]>(Prisma.sql`
+      SELECT export_schedule_delivery_save(${u}::uuid, ${b.emails ?? []}::text[], ${b.user_ids ?? []}::uuid[], ${b.push ?? false}::boolean) AS j`);
+    return (r[0]?.j ?? { schedule_id: u, emails: [], user_ids: [], push: false }) as Record<string, unknown>;
+  }
+
+  /** GET /exports/schedules/:id/delivery. */
+  async getDelivery(auth: AuthContext, scheduleId: string): Promise<Record<string, unknown>> {
+    void auth;
+    const u = parse(z.string().uuid(), scheduleId);
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> | null }[]>(Prisma.sql`SELECT export_schedule_delivery_get(${u}::uuid) AS j`);
+    return (r[0]?.j ?? { schedule_id: u, emails: [], user_ids: [], push: false }) as Record<string, unknown>;
+  }
+
+  /** The delivery lists of the caller, keyed by schedule id. Empty when the caller has none; never throws. */
+  private async deliveries(): Promise<Deliveries> {
+    try {
+      const r = await this.db.tx.$queryRaw<{ j: Deliveries }[]>(Prisma.sql`SELECT export_schedule_deliveries_json() AS j`);
+      return r[0]?.j ?? {};
+    } catch {
+      return {};
+    }
+  }
+
+  /** The notify of a due schedule: the owner mail when `mail` is on, plus the delivery list when one is set. */
+  private notifyFor(s: { id: string; name: string; mail?: boolean }, all: Deliveries): ExportNotify | undefined {
+    const d = all[s.id];
+    if (!s.mail && !d) return undefined;
+    return { name: s.name, emails: d?.emails ?? [], user_ids: d?.user_ids ?? [], push: d?.push ?? false };
+  }
+
   async list(): Promise<{ items: unknown[] }> {
     return this.one(Prisma.sql`SELECT export_schedules_json() AS r`);
   }
@@ -109,11 +153,12 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
       const lock = await this.db.tx.$queryRaw<{ on: boolean }[]>(Prisma.sql`SELECT security_lock_active('disable_export') AS "on"`);
       if (lock[0]?.on) return;
     } catch { return; }
+    const all = await this.deliveries();
     for (const s of items) {
       const body = bodyOf(s.spec);
       await this.db.tx.$executeRaw`SAVEPOINT export_sched`;
       try {
-        const r = await this.exports.start(auth, body, `sched-${s.id}-${new Date(s.next_due_at).toISOString()}`, onStarted, s.mail ? { name: s.name } : undefined);
+        const r = await this.exports.start(auth, body, `sched-${s.id}-${new Date(s.next_due_at).toISOString()}`, onStarted, this.notifyFor(s, all));
         await this.db.tx.$executeRaw`RELEASE SAVEPOINT export_sched`;
         await this.db.tx.$executeRaw(Prisma.sql`SELECT export_schedule_mark(${s.id}::uuid, ${String(r.id)}::uuid, NULL)`);
       } catch (e) {
@@ -158,7 +203,7 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
             const auth = { user: { id: s.owner_id } } as unknown as AuthContext;
             await this.db.tx.$executeRaw`SAVEPOINT export_sched`;
             try {
-              const r = await this.exports.start(auth, bodyOf(s.spec), `sched-${s.id}-${new Date(s.next_due_at).toISOString()}`, (go) => { gos.push(go); }, s.mail ? { name: s.name } : undefined);
+              const r = await this.exports.start(auth, bodyOf(s.spec), `sched-${s.id}-${new Date(s.next_due_at).toISOString()}`, (go) => { gos.push(go); }, this.notifyFor(s, await this.deliveries()));
               await this.db.tx.$executeRaw`RELEASE SAVEPOINT export_sched`;
               await this.db.tx.$executeRaw(Prisma.sql`SELECT export_schedule_mark(${s.id}::uuid, ${String(r.id)}::uuid, NULL)`);
             } catch (e) {
