@@ -297,7 +297,96 @@ describe('X1 inbox: changes and their audit', () => {
   });
 });
 
-describe('X1 inbox: the follower story end to end', () => {
+describe('X1 inbox: grouped by source record (FT-11, 0.15.4254)', () => {
+  /** Noon in Tripoli (UTC+2, no daylight saving) N days ago: safely inside that Tripoli day whatever the hour. */
+  const tripoliNoon = (daysAgo: number): string => {
+    const t = new Date(Date.now() + 2 * 3_600_000);
+    return new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate() - daysAgo, 10, 0, 0)).toISOString();
+  };
+
+  it('answers 401 without a session and 422 for a bad kind or snoozed value', async () => {
+    expect((await request(app.getHttpServer()).get(`${API}/notifications/grouped`)).status).toBe(401);
+    const me = await reader();
+    for (const q of ['kind=nope', 'snoozed=later', 'limit=0']) {
+      expect((await me.api.call('get', `/notifications/grouped?${q}`)).status, q).toBe(422);
+    }
+  });
+
+  it('groups the notifications of one task into one row, newest first, with counts and the latest title', async () => {
+    const me = await reader();
+    const s = await site();
+    const tid = await makeTask(db, s, 'A1', 'open');
+    const first = await notify(me.user.id, 'first on the task', { taskId: tid, link: `/tasks/${tid}`, at: new Date(Date.now() - 3_600_000).toISOString() });
+    const second = await notify(me.user.id, 'second on the task', { taskId: tid, link: `/tasks/${tid}` });
+    const personal = await notify(me.user.id, 'a system notice', { kind: 'system', at: new Date(Date.now() - 2 * 3_600_000).toISOString() });
+    const res = await me.api.call('get', '/notifications/grouped');
+    expect(res.status).toBe(200);
+    expect(res.body.unread_count).toBe(3);
+    expect(res.body.groups).toHaveLength(2);
+    const task = res.body.groups[0];
+    expect(task).toMatchObject({ key: tid, entity_type: 'task', entity_id: tid, link: `/tasks/${tid}`, title: 'second on the task', count: 2, unread_count: 2, date_bucket: 'today' });
+    expect(task.items.map((i: { id: string }) => i.id)).toEqual([second, first]);
+    expect(res.body.groups[1]).toMatchObject({ key: 'personal', entity_type: null, entity_id: null, link: null, count: 1 });
+    expect(res.body.groups[1].items.map((i: { id: string }) => i.id)).toEqual([personal]);
+    // reading one of the two leaves the count and drops the unread count
+    expect((await me.api.call('post', `/notifications/${first}/read`)).status).toBe(200);
+    const again = await me.api.call('get', '/notifications/grouped');
+    expect(again.body.groups[0]).toMatchObject({ count: 2, unread_count: 1 });
+    expect(again.body.unread_count).toBe(2);
+  });
+
+  it('groups by link when there is no task, and keeps different links apart', async () => {
+    const me = await reader();
+    const link = '/registers/gecol/records/00000000-0000-4000-8000-000000000001';
+    const a = await notify(me.user.id, 'record first', { link });
+    const b = await notify(me.user.id, 'record second', { link });
+    const other = await notify(me.user.id, 'elsewhere', { link: '/approvals', at: new Date(Date.now() - 3_600_000).toISOString() });
+    const res = await me.api.call('get', '/notifications/grouped');
+    expect(res.body.groups).toHaveLength(2);
+    expect(res.body.groups[0]).toMatchObject({ key: link, entity_type: null, count: 2 });
+    expect(res.body.groups[0].items.map((i: { id: string }) => i.id)).toEqual([b, a]);
+    expect(res.body.groups[1]).toMatchObject({ key: '/approvals', count: 1 });
+    expect(res.body.groups[1].items.map((i: { id: string }) => i.id)).toEqual([other]);
+  });
+
+  it('buckets a group by the Tripoli day of its latest item', async () => {
+    const me = await reader();
+    await notify(me.user.id, 'today', { link: '/approvals/today', at: new Date().toISOString() });
+    await notify(me.user.id, 'yesterday', { link: '/approvals/yesterday', at: tripoliNoon(1) });
+    await notify(me.user.id, 'last week', { link: '/approvals/last-week', at: tripoliNoon(3) });
+    await notify(me.user.id, 'older', { link: '/approvals/older', at: tripoliNoon(10) });
+    const res = await me.api.call('get', '/notifications/grouped');
+    expect(res.body.groups.map((g: { date_bucket: string }) => g.date_bucket)).toEqual(['today', 'yesterday', 'last_week', 'older']);
+    expect(res.body.groups.map((g: { title: string }) => g.title)).toEqual(['today', 'yesterday', 'last week', 'older']);
+  });
+
+  it('applies the same kind and unread filters as the flat list, and hides what the caller can no longer read', async () => {
+    const me = await reader([REGION, 1]);
+    const s = await site();
+    const tid = await makeTask(db, s, 'A1', 'open');
+    const mention = await notify(me.user.id, 'you were mentioned', { kind: 'mention', taskId: tid, link: `/tasks/${tid}` });
+    await notify(me.user.id, 'task news', { kind: 'task_assigned', taskId: tid, link: `/tasks/${tid}` });
+    const sys = await notify(me.user.id, 'a system notice', { kind: 'system' });
+    const mentions = await me.api.call('get', '/notifications/grouped?kind=mention');
+    expect(mentions.body.groups).toHaveLength(1);
+    expect(mentions.body.groups[0].items.map((i: { id: string }) => i.id)).toEqual([mention]);
+    expect((await me.api.call('post', `/notifications/${mention}/read`)).status).toBe(200);
+    const unread = await me.api.call('get', '/notifications/grouped?unread_only=true');
+    expect(unread.body.groups.map((g: { key: string }) => g.key).sort()).toEqual([tid, 'personal'].sort());
+    const taskGroup = unread.body.groups.find((g: { key: string }) => g.key === tid);
+    expect(taskGroup).toMatchObject({ count: 1, unread_count: 1 });
+    expect(taskGroup.items).toHaveLength(1);
+    expect(taskGroup.items[0].title).toBe('task news');
+    // the region goes away: the whole task group goes with it, its count and its title
+    await restrictRegions(me.user.id, [1]);
+    const after = await me.api.call('get', '/notifications/grouped');
+    expect(after.body.groups.map((g: { key: string }) => g.key)).toEqual(['personal']);
+    expect(after.body.unread_count).toBe(1);
+    expect(JSON.stringify(after.body)).not.toContain('mentioned');
+    expect(after.body.groups[0].items.map((i: { id: string }) => i.id)).toEqual([sys]);
+  });
+});
+
   it('a follower whose role has no view right on Sites (though the scope fits) gets no followed_change notification; the inbox of the others points at the task', async () => {
     const e: Actor = await actor(app, db, { level: 'entry' });
     const approver = await reader();
