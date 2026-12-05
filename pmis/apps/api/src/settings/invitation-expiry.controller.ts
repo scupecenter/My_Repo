@@ -5,7 +5,7 @@ import { Auth } from "../auth/decorators";
 import { etagHeader } from "../common/etag";
 import { InvitationExpiryService } from "./invitation-expiry.service";
 
-/** How long an invitation link works (contract tag `settings`, 0.15.4151). */
+/** How long an invitation link works (contract tag `settings`, 0.15.5155). */
 @Controller("settings/invitation-expiry")
 export class InvitationExpiryController {
   constructor(private readonly svc: InvitationExpiryService) {}

@@ -6,7 +6,7 @@ import { api, ApiError } from '@/api/client';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
-/** Contract 0.15.4151: how many hours an invitation link works, editable in Settings > Security > Invitation links with its own reason and audit. */
+/** Contract 0.15.5155: how many hours an invitation link works, editable in Settings > Security > Invitation links with its own reason and audit. */
 const open = () => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/security/invites' });
 const errCode = async (p: Promise<unknown>) => p.then(() => null, (e: ApiError) => `${e.status}:${e.code}`);
 

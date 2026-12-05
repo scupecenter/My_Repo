@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type ApiError } from "./client";
 import type { components } from "./schema";
 
-/** 0.15.4151: how long an invitation link works, in hours. Kept in the setting invitations.expiry_hours (1 to 720, default 72). */
+/** 0.15.5155: how long an invitation link works, in hours. Kept in the setting invitations.expiry_hours (1 to 720, default 72). */
 export type InvitationExpiry = components["schemas"]["InvitationExpiry"];
 
 export const useInvitationExpiry = () =>

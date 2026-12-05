@@ -10,7 +10,7 @@ import { useToast } from "@/components/Toast";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
 
 /**
- * Settings, Security, Invitation links (contract 0.15.4151): how many hours an invitation link works after it is sent (setting `invitations.expiry_hours`, a whole
+ * Settings, Security, Invitation links (contract 0.15.5155): how many hours an invitation link works after it is sent (setting `invitations.expiry_hours`, a whole
  * number from 1 to 720, default 72). Own save, reason and audit row. A change applies to invitations sent from then on; an invitation already sent keeps its end time.
  * Only a System Admin, or a delegate of `admin.settings` edit, sees the data (the API answers 403 to anyone else).
  */

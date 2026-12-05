@@ -882,7 +882,7 @@ export const settingsHandlers = [
     snapState = { ...snapState, version: snapState.version + 1, weekday: b.weekday!, updated_at: new Date().toISOString() };
     return HttpResponse.json(snapView(), tag(snapState.version));
   }),
-  // ------------------------------------------------------------------ invitation link lifetime (contract 0.15.4151)
+  // ------------------------------------------------------------------ invitation link lifetime (contract 0.15.5155)
   http.get(`${B}/settings/invitation-expiry`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(invView(), tag(invState.version)); }),
   http.put(`${B}/settings/invitation-expiry`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;

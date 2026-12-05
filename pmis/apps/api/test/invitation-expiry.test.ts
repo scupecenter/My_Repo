@@ -7,7 +7,7 @@ import { team, type Team } from "./reg-helpers";
 import { plainAdmin } from "./wf-helpers";
 
 /**
- * Invitation link lifetime (contract 0.15.4151, migration 4151): GET and PUT /settings/invitation-expiry. Reads and writes need admin.settings (view or edit),
+ * Invitation link lifetime (contract 0.15.5155, migration 5155): GET and PUT /settings/invitation-expiry. Reads and writes need admin.settings (view or edit),
  * the write needs a reason and If-Match and is audited. The database checks the range 1 to 720 again, and inv_hours() (which sets the end time of a new
  * invitation) follows the saved value. Uses its own database (TEST_DB_NAME=invitation_expiry_test, set by the run command).
  */
@@ -26,7 +26,7 @@ afterAll(async () => {
 const codesOf = (body: { errors?: { code: string; path?: string }[] }): string[] =>
   (body.errors ?? []).map((e) => `${e.path}:${e.code}`).sort();
 
-describe("invitation link lifetime (contract 0.15.4151)", () => {
+describe("invitation link lifetime (contract 0.15.5155)", () => {
   it("reads the default 72, admin-only, range and shape rules, audit, and inv_hours() follows the setting", async () => {
     const admin = await plainAdmin(app, db);
     const g: Team = await team(app, db, "gecol", "gecol", 7);

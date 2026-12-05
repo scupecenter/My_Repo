@@ -15,7 +15,7 @@ interface ExpiryJson {
 }
 
 /**
- * Invitation link lifetime (contract 0.15.4151): how many hours an invitation link works (setting invitations.expiry_hours, 1 to 720, default 72).
+ * Invitation link lifetime (contract 0.15.5155): how many hours an invitation link works (setting invitations.expiry_hours, 1 to 720, default 72).
  * Reads and writes need admin.settings (view and edit). The write goes through admin_save_invitation_expiry (reason, If-Match, one audit row with before and after).
  * Invitations already sent keep the end time they were created with.
  */

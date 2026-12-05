@@ -10625,14 +10625,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * How long an invitation link works, in hours (0.15.4151)
-         * @description 0.15.4151. The setting `invitations.expiry_hours`: the hours an invitation link works after it is sent (1 to 720, default 72). `version` is 0 until the first save and moves
+         * How long an invitation link works, in hours (0.15.5155)
+         * @description 0.15.5155. The setting `invitations.expiry_hours`: the hours an invitation link works after it is sent (1 to 720, default 72). `version` is 0 until the first save and moves
          *     on every save (the ETag). Needs `admin.settings` view (403 `action_forbidden` otherwise).
          */
         get: operations["getInvitationExpiry"];
         /**
          * Save how long an invitation link works (reason, If-Match, audited)
-         * @description 0.15.4151. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field error (422 `validation_failed`): `invalid`
+         * @description 0.15.5155. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field error (422 `validation_failed`): `invalid`
          *     (`hours` is a whole number from 1 to 720). One audit row `invitation_expiry_update` with before and after values and the reason. Invitations already sent keep their end time.
          */
         put: operations["setInvitationExpiry"];
@@ -27164,7 +27164,7 @@ export interface components {
             /** @description The hours an invitation link works after it is sent. */
             hours: number;
         };
-        /** @description 0.15.4151. The setting invitations.expiry_hours (default 72). */
+        /** @description 0.15.5155. The setting invitations.expiry_hours (default 72). */
         InvitationExpiry: components["schemas"]["InvitationExpiryInput"] & {
             version: number;
             /** Format: date-time */
