@@ -53,7 +53,7 @@ sequenceDiagram
   A-->>B: answer in the contract format (problem format on errors)
 ```
 
-Rights are not coded in the API. They come from the responsibility matrix (module, screen and action per role, with regions and delegations), resolved in the database by the permission functions. A pull request never widens a permission. See [`pmis/docs/adr/0003-authorization.md`](pmis/docs/adr/0003-authorization.md) and the matrix tables in [`pmis/db/erd.md`](pmis/db/erd.md).
+Rights are not coded in the API. They come from the responsibility matrix (module, screen and action per role, with regions and delegations), resolved in the database by the permission functions. A pull request never widens a permission. See [`pmis/docs/security/0003-authorization.md`](pmis/docs/security/0003-authorization.md) and the matrix tables in [`pmis/db/erd.md`](pmis/db/erd.md).
 
 ## 4. Modules of the API
 
@@ -100,7 +100,7 @@ flowchart TB
 
 ## 6. Cross-cutting parts
 
-- **Sign-in and session.** Microsoft Entra ID (OIDC) and optional local sign-in, with optional two-factor. ADRs [0002](pmis/docs/adr/0002-authentication.md), [0012](pmis/docs/adr/0012-local-sign-in.md), [0014](pmis/docs/adr/0014-two-factor-totp.md).
+- **Sign-in and session.** Microsoft Entra ID (OIDC) and optional local sign-in, with optional two-factor. ADRs [0002](pmis/docs/security/0002-authentication.md), [0012](pmis/docs/adr/0012-local-sign-in.md), [0014](pmis/docs/adr/0014-two-factor-totp.md).
 - **Approvals.** Two levels: L1 Data Entry and L2 Data Reviewer and Approver (owner decision 2026-11-01).
 - **Dates and SLA.** Calendars, gates and suspension windows are calculated in the database. ADR [0015](pmis/docs/adr/0015-gate-date-conditions.md).
 - **Notifications.** A notification policy decides who is told what; each user has personal settings. See [`pmis/docs/ops/notification-policy.md`](pmis/docs/ops/notification-policy.md).
