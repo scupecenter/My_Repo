@@ -41,6 +41,7 @@ info:
 
     ## Versions
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
+    - 0.15.960 (2026-11-29): Daily Plan capacity limits per region and contractor (R2-9; migration 0960, mirror `db/sql/960_daily_plan_capacity.sql`). Additive. New `GET /daily-plans/capacity` (the sites of one day against the limits, with the over-limit flags) and `GET`/`PUT /settings/daily-plan/capacity` (guarded setting `daily_plan.capacity`; empty means no limit; a limit informs and never blocks). No table, grant or permission change.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
     - 0.15.4991 (2026-12-04): Uplink Site Not Ready as an issue cause, automatic for every in-delivery site (no migration; plan `docs/plans/2026-12-04-uplink-not-ready-issues.md`). Additive. `GET /issues/stopped-rows` also returns, for an active site that is not finished and not On-Air, a row when its uplink site (a site code of the file) is not On-Air: `why` `uplink_not_ready`, category `Telecom`, reason `Uplink Site Not Ready`. One row per site: a site that also has a late or blocked task keeps that row and gets `uplink_not_ready` true with `uplink_site_code` and `uplink_site_name`. `IssueStoppedRow.task_code`, `stage_code` and the task name fields can be null on an uplink-only row; `counts.uplink_not_ready` is new. Computed, never stored; no table, setting, route or permission change.
     - 0.15.4990 (2026-12-04): the table text alignment option takes a third value, `end` (migration 4990, mirror `db/sql/4990_table_align_end.sql`; plan `docs/plans/2026-12-04-table-align-end.md`). Additive. `TableDisplay.align` (GET/PUT `/settings/table-display`) and the `display.align` of a saved view accept `start`, `center` or `end`; a stored value reads as before. The option moves the data rows and the column headers together. `admin_set_table_display` is changed in place; no table, no route, no permission change.
@@ -9998,6 +9999,25 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /daily-plans/capacity:
+    get:
+      tags: [daily-plan]
+      operationId: getDailyPlanCapacity
+      summary: The sites of one day against the capacity limits
+      description: |
+        R2-9 (migration 0960). Per region the caller may open on the Daily Plan (the rule of `getDailyPlans`; regions the caller may not open are left out): the number of sites of the plan, the limit that applies (the region's own, else the default; null = no limit), `over_region`, and the contractors with more sites than their limit. Information only: the limit never blocks an entry and never changes a row.
+      x-db-path: dp_capacity_json
+      parameters:
+      - {name: date, in: query, required: true, schema: {type: string, format: date}}
+      - {name: region_id, in: query, required: false, schema: {type: array, items: {type: integer}}, style: form, explode: true}
+      responses:
+        '200':
+          description: The day against the limits.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DailyPlanCapacityDay'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /daily-plans/import:
     post:
       tags: [daily-plan]
@@ -10406,6 +10426,51 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/daily-plan/capacity:
+    get:
+      tags: [settings, daily-plan]
+      operationId: getDailyPlanCapacitySettings
+      summary: Settings > My Work > Daily Plan > capacity limits
+      description: Every signed-in user.
+      x-db-path: dp_capacity_settings_json
+      responses:
+        '200':
+          description: Setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DailyPlanCapacitySettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings, daily-plan]
+      operationId: setDailyPlanCapacitySettings
+      summary: Set the Daily Plan capacity limits
+      description: |
+        R2-9 (migration 0960). System Admin or a delegate of `admin.settings` edit for all regions, a reason and If-Match. Closed body (`unknown_key`): the two defaults are a whole number 1 to 500 or null (`invalid`); `regions` is keyed by region id (`unknown_region`) with `max_sites` and `max_sites_per_contractor`, each a whole number 1 to 500 or null to use the default. Audited (`daily_plan_capacity_update`, before and after).
+      x-db-path: admin_set_daily_plan_capacity
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/DailyPlanCapacitySettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DailyPlanCapacitySettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/scenario-rules:
     get:
       tags: [settings]
@@ -32892,6 +32957,60 @@ components:
           properties:
             procurement: {type: boolean, description: 'Block while the site has procurement records and none is approved (422 procurement_pending).'}
             access: {type: boolean, description: 'Block while the site has no registered access permit or permit request (422 permit_missing).'}
+    DailyPlanCapacityLimit:
+      type: [integer, 'null']
+      minimum: 1
+      maximum: 500
+    DailyPlanCapacitySettingsInput:
+      type: object
+      required: [max_sites_per_region, max_sites_per_contractor, regions]
+      properties:
+        max_sites_per_region: {$ref: '#/components/schemas/DailyPlanCapacityLimit'}
+        max_sites_per_contractor: {$ref: '#/components/schemas/DailyPlanCapacityLimit'}
+        regions:
+          type: object
+          description: 'Per region id: its own limits; null (or a missing key) uses the default.'
+          additionalProperties:
+            type: object
+            properties:
+              max_sites: {$ref: '#/components/schemas/DailyPlanCapacityLimit'}
+              max_sites_per_contractor: {$ref: '#/components/schemas/DailyPlanCapacityLimit'}
+    DailyPlanCapacitySettings:
+      allOf:
+      - {$ref: '#/components/schemas/DailyPlanCapacitySettingsInput'}
+      - type: object
+        required: [version]
+        properties:
+          version: {type: integer}
+          updated_at: {type: string, format: date-time}
+          updated_by: {$ref: '#/components/schemas/UserRef'}
+    DailyPlanCapacityPlan:
+      type: object
+      required: [region_id, plan_date, sites, limit, over_region, contractor_limit, contractors]
+      properties:
+        region_id: {type: integer}
+        plan_date: {type: string, format: date}
+        sites: {type: integer}
+        limit: {$ref: '#/components/schemas/DailyPlanCapacityLimit'}
+        over_region: {type: boolean}
+        contractor_limit: {$ref: '#/components/schemas/DailyPlanCapacityLimit'}
+        contractors:
+          type: array
+          description: Only the contractors over their limit.
+          items:
+            type: object
+            required: [contractor, sites, limit, over]
+            properties:
+              contractor: {type: string}
+              sites: {type: integer}
+              limit: {type: integer}
+              over: {type: boolean}
+    DailyPlanCapacityDay:
+      type: object
+      required: [date, plans]
+      properties:
+        date: {type: string, format: date}
+        plans: {type: array, items: {$ref: '#/components/schemas/DailyPlanCapacityPlan'}}
     DailyPlanSettings:
       allOf:
       - {$ref: '#/components/schemas/DailyPlanSettingsInput'}

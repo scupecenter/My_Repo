@@ -9342,6 +9342,10 @@
     "result_no_backup": "This reset ran without a backup: no backup restores the database to the moment before it. Only the files in the quarantine can be put back."
   },
   "dailyPlan": {
+    "capacity_hint": "Capacity limit (Settings > My Work > Daily Plan). It only informs; nothing is blocked.",
+    "capacity_ok": "{{sites}} of {{limit}} sites",
+    "capacity_over": "Over the limit: {{sites}} of {{limit}} sites",
+    "capacity_contractor_over": "{{contractor}}: {{sites}} sites, limit {{limit}}",
     "template": "Download template (this day)",
     "import": "Import from template",
     "import_apply": "Apply file",
@@ -9432,6 +9436,18 @@
     "open_problems": "Open problems",
     "no_candidates": "No site needs action today.",
     "company_unavailable": "The companies list needs the Procurement, GECOL or HLC view."
+  },
+  "dailyPlanCapacity": {
+    "title": "Daily Plan capacity limits",
+    "note": "How many sites a region, or one contractor, may have in a day. A limit only informs: the plan shows a flag when a day is over it, and nothing is blocked. Leave a box empty for no limit.",
+    "per_region": "Sites per region per day (default)",
+    "per_contractor": "Sites per contractor per day (default)",
+    "no_limit": "No limit",
+    "by_region": "Limits of one region",
+    "by_region_hint": "Columns: sites of the region, sites per contractor in the region. An empty box uses the default above.",
+    "default": "Default",
+    "region_sites": "Sites per day, {{region}}",
+    "region_contractor": "Sites per contractor per day, {{region}}"
   },
   "dailyPlanSettings": {
     "title": "Daily Plan",

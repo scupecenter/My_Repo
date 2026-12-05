@@ -963,6 +963,7 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.805 (migration 0826; apps/api: daily-plan.controller): the Create-plan source list of the sites that need action.
   ['get', '/daily-plans/needs-action'],
   ['get', '/daily-plans/export'],
+  ['get', '/daily-plans/capacity'],
   ['post', '/daily-plans/import'],
   // Contract 0.15.410 (migration 0567): history, claim and triage of a plan day; history of a warehouse item.
   ['get', '/daily-plans/:date/regions/:regionId/history'],
@@ -978,6 +979,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/daily-plans/:date/regions/:regionId/unlock'],
   ['get', '/settings/daily-plan'],
   ['put', '/settings/daily-plan'],
+  ['get', '/settings/daily-plan/capacity'],
+  ['put', '/settings/daily-plan/capacity'],
   ['get', '/absences'],
   ['post', '/absences'],
   ['get', '/absences/:id'],

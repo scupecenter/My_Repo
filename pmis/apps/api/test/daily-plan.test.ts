@@ -351,6 +351,35 @@ describe('settings and the job', () => {
     await expect(viewer.api.call('get', '/settings/daily-plan').then((r) => r.status)).resolves.toBe(200);
   });
 
+  it('capacity limits (R2-9): closed body, rights, If-Match, audit, and the day against the limit (information only)', async () => {
+    const g = await l1.api.call('get', '/settings/daily-plan/capacity');
+    expect(g.status).toBe(200);
+    const tag = String(g.headers.etag);
+    const dayRows = ((await get(l1)).body.rows as J[]).filter((r) => r.region_id === REGION);
+    const n = dayRows.length;
+    const lim = Math.max(1, n - 1);
+    const body = { max_sites_per_region: null, max_sites_per_contractor: 1, regions: { [String(REGION)]: { max_sites: lim, max_sites_per_contractor: null } }, reason: 'Crew limit' };
+    expect((await l1.api.call('put', '/settings/daily-plan/capacity', body, { 'If-Match': tag })).status).toBe(403);
+    const bad = await admin.api.call('put', '/settings/daily-plan/capacity', { ...body, colour: 1, max_sites_per_region: 0, regions: { '999': {} } }, { 'If-Match': tag });
+    expect(bad.status).toBe(422);
+    expect((bad.body.errors as J[]).map((e) => e.code).sort()).toEqual(['invalid', 'unknown_key', 'unknown_region']);
+    const ok = await admin.api.call('put', '/settings/daily-plan/capacity', body, { 'If-Match': tag });
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect((await admin.api.call('put', '/settings/daily-plan/capacity', body, { 'If-Match': tag })).status).toBe(412);
+    const a = await db.query(`SELECT reason FROM audit_log WHERE action = 'daily_plan_capacity_update' ORDER BY id DESC LIMIT 1`);
+    expect(a.rows[0].reason).toBe('Crew limit');
+    const c = await viewer.api.call('get', `/daily-plans/capacity?date=${D}&region_id=${REGION}`);
+    expect(c.status).toBe(200);
+    const plan = (c.body.plans as J[]).find((p) => p.region_id === REGION)!;
+    expect(plan).toMatchObject({ sites: n, limit: lim, over_region: n > lim, contractor_limit: null });
+    // information only: the day still reads and no row changed
+    expect((await get(l1)).status).toBe(200);
+    const out = await outsider.api.call('get', `/daily-plans/capacity?date=${D}&region_id=${REGION}`);
+    expect(out.status).toBe(200);
+    expect(out.body.plans).toEqual([]);
+    await admin.api.call('put', '/settings/daily-plan/capacity', { max_sites_per_region: null, max_sites_per_contractor: null, regions: {}, reason: 'Reset' }, { 'If-Match': String(ok.headers.etag) });
+  });
+
   it('the job locks today after the set time and reminds the L1 holders of an empty next working day (rolled back)', async () => {
     await db.query('BEGIN');
     try {

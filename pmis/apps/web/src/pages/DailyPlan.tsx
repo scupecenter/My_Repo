@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { isAdmin } from '@/lib/perm';
 import { Link, useSearchParams } from 'react-router-dom';
-import { downloadDailyPlanTemplate, exportDailyPlan, useDailyPlan, useImportDailyPlan, useDailyPlanOps, useDailyPlanSettings, useNeedsAction, type DailyPlanDay, type DailyPlanRegion, type DailyPlanRow, type DailyPlanRowInput, type NeedsActionSite } from '@/api/dailyPlan';
+import { downloadDailyPlanTemplate, exportDailyPlan, useDailyPlan, useDailyPlanCapacity, useImportDailyPlan, useDailyPlanOps, useDailyPlanSettings, useNeedsAction, type DailyPlanCapacityPlan, type DailyPlanDay, type DailyPlanRegion, type DailyPlanRow, type DailyPlanRowInput, type NeedsActionSite } from '@/api/dailyPlan';
 import { useListCatalogues } from '@/api/lists';
 import { useContractorCompanies } from '@/api/registers';
 import type { UserPickerItem } from '@/api/types';
@@ -58,6 +58,7 @@ export function DailyPlan() {
   const next = progress.data?.next_working_day;
   const tomorrow = useDailyPlan(next);
   const day = tab === 'progress' ? progress : tomorrow;
+  const capacity = useDailyPlanCapacity(tab === 'progress' ? date : next);
   const ops = useDailyPlanOps();
 
   const cols = (settings.data?.columns?.[tab] as DpColumn[] | undefined) ?? OWNER_COLUMNS[tab];
@@ -181,6 +182,7 @@ export function DailyPlan() {
             <li key={p.region_id} className="card flex items-center gap-2 px-3 py-1.5 text-sm" data-testid={`daily-plan-region-${p.region_id}`}>
               <b>{regionName(p)}</b>
               <span className="text-mute">{t('dailyPlan.count', { count: p.row_count })}</span>
+              <CapacityChips cap={capacity.data?.plans.find((c) => c.region_id === p.region_id)} />
               {p.locked
                 ? <span className="chip bg-lockBg text-lockInk" data-testid={`daily-plan-locked-${p.region_id}`}><Lock size={12} aria-hidden />{t(p.lock_kind === 'auto' ? 'dailyPlan.locked_auto' : 'dailyPlan.locked', { name: p.locked_by?.display_name ?? '' })}</span>
                 : p.reason_missing_count > 0 && <span className="chip bg-lateBg text-lateInk">{t('dailyPlan.reasons_missing', { count: p.reason_missing_count })}</span>}
@@ -492,6 +494,26 @@ function PlanTriageChip({ date, region, name }: { date: string; region: number; 
           busy={ops.decide.isPending} error={ops.decide.isError ? errText(ops.decide.error, t) : null}
           onSubmit={(note) => ops.decide.mutate({ state: deciding, note }, { onSuccess: () => setDeciding(null) })} />
       )}
+    </>
+  );
+}
+
+/** R2-9: the day against the capacity limits. Information only: it never blocks an entry or the lock. */
+function CapacityChips({ cap }: { cap: DailyPlanCapacityPlan | undefined }) {
+  const { t } = useTranslation();
+  if (!cap) return null;
+  return (
+    <>
+      {cap.limit !== null && cap.limit !== undefined && (
+        <span className={`chip ${cap.over_region ? 'bg-lateBg text-lateInk' : ''}`} data-testid={`daily-plan-capacity-${cap.region_id}`} title={t('dailyPlan.capacity_hint')}>
+          {t(cap.over_region ? 'dailyPlan.capacity_over' : 'dailyPlan.capacity_ok', { sites: cap.sites, limit: cap.limit })}
+        </span>
+      )}
+      {cap.contractors.map((c) => (
+        <span key={c.contractor} className="chip bg-lateBg text-lateInk" data-testid={`daily-plan-capacity-contractor-${cap.region_id}`} title={t('dailyPlan.capacity_hint')}>
+          {t('dailyPlan.capacity_contractor_over', { contractor: c.contractor, sites: c.sites, limit: c.limit })}
+        </span>
+      ))}
     </>
   );
 }

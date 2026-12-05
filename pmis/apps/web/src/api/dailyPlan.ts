@@ -11,6 +11,10 @@ export type DailyPlanRowInput = S['DailyPlanRowInput'];
 export type DailyPlanSettings = S['DailyPlanSettings'];
 export type DailyPlanSettingsInput = S['DailyPlanSettingsInput'];
 export type DailyPlanColumn = S['DailyPlanColumn'];
+export type DailyPlanCapacityDay = S['DailyPlanCapacityDay'];
+export type DailyPlanCapacityPlan = S['DailyPlanCapacityPlan'];
+export type DailyPlanCapacitySettings = S['DailyPlanCapacitySettings'];
+export type DailyPlanCapacitySettingsInput = S['DailyPlanCapacitySettingsInput'];
 
 export const useDailyPlan = (date: string | null | undefined) =>
   useQuery({ queryKey: ['daily-plan', date], enabled: !!date, queryFn: () => api.get<DailyPlanDay>('/daily-plans', { query: { date: date ?? undefined } }) });
@@ -64,5 +68,17 @@ export const useSetDailyPlanSettings = () => {
   return useMutation<DailyPlanSettings, ApiError, DailyPlanSettingsInput & { version: number; reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/daily-plan', { version, body }),
     onSettled: () => void qc.invalidateQueries({ queryKey: ['daily-plan-settings'] }),
+  });
+};
+
+/** R2-9: the sites of the day against the capacity limits (information only; refreshed with the plan). */
+export const useDailyPlanCapacity = (date: string | null | undefined) =>
+  useQuery({ queryKey: ['daily-plan', 'capacity', date], enabled: !!date, queryFn: () => api.get<DailyPlanCapacityDay>('/daily-plans/capacity', { query: { date: date ?? undefined } }) });
+export const useDailyPlanCapacitySettings = () => useQuery({ queryKey: ['daily-plan-capacity-settings'], queryFn: () => api.get<DailyPlanCapacitySettings>('/settings/daily-plan/capacity') });
+export const useSetDailyPlanCapacitySettings = () => {
+  const qc = useQueryClient();
+  return useMutation<DailyPlanCapacitySettings, ApiError, DailyPlanCapacitySettingsInput & { version: number; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/daily-plan/capacity', { version, body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['daily-plan-capacity-settings'] }); void qc.invalidateQueries({ queryKey: ['daily-plan'] }); },
   });
 };
