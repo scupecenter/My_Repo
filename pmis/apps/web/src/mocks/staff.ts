@@ -31,7 +31,7 @@ export const STAFF: StaffRow[] = [
   "phone": "+218 90 000 0003",
   "position": "RF Engineer",
   "team": "none",
-  "region": "Tripoli",
+  "region": "Region 1",
   "status": "active"
  },
  {
@@ -42,7 +42,7 @@ export const STAFF: StaffRow[] = [
   "phone": "+218 90 000 0004",
   "position": "MW Engineer",
   "team": "none",
-  "region": "Benghazi",
+  "region": "Region 5",
   "status": "inactive"
  },
  {
@@ -64,7 +64,7 @@ export const STAFF: StaffRow[] = [
   "phone": "+218 90 000 0006",
   "position": "Site Engineer (CW)",
   "team": "cw",
-  "region": "Tripoli",
+  "region": "Region 1",
   "status": "active"
  },
  {
@@ -75,7 +75,7 @@ export const STAFF: StaffRow[] = [
   "phone": "+218 90 000 0007",
   "position": "Site Engineer (CW)",
   "team": "cw",
-  "region": "Middle",
+  "region": "Region 2",
   "status": "active"
  },
  {
@@ -86,7 +86,7 @@ export const STAFF: StaffRow[] = [
   "phone": "+218 90 000 0008",
   "position": "GECOL Power Coordinator",
   "team": "cw",
-  "region": "Zawia",
+  "region": "Region 4",
   "status": "active"
  },
  {
@@ -97,7 +97,7 @@ export const STAFF: StaffRow[] = [
   "phone": "+218 90 000 0009",
   "position": "HLC Fiber Engineer",
   "team": "cw",
-  "region": "Tripoli",
+  "region": "Region 1",
   "status": "active"
  },
  {
@@ -108,7 +108,7 @@ export const STAFF: StaffRow[] = [
   "phone": "+218 90 000 0010",
   "position": "Site Engineer (CW)",
   "team": "cw",
-  "region": "Benghazi",
+  "region": "Region 5",
   "status": "active"
  },
  {
@@ -119,7 +119,7 @@ export const STAFF: StaffRow[] = [
   "phone": "+218 90 000 0011",
   "position": "Site Engineer (CW)",
   "team": "cw",
-  "region": "Sebha",
+  "region": "Region 7",
   "status": "active"
  },
  {
@@ -130,7 +130,7 @@ export const STAFF: StaffRow[] = [
   "phone": "+218 90 000 0012",
   "position": "Site Engineer (CW)",
   "team": "cw",
-  "region": "Middle",
+  "region": "Region 2",
   "status": "active"
  },
  {
@@ -141,7 +141,7 @@ export const STAFF: StaffRow[] = [
   "phone": "+218 90 000 0013",
   "position": "Site Engineer (CW)",
   "team": "cw",
-  "region": "WM",
+  "region": "Region 3",
   "status": "active"
  },
  {
@@ -163,7 +163,7 @@ export const STAFF: StaffRow[] = [
   "phone": "+218 90 000 0015",
   "position": "Site Engineer (TE)",
   "team": "te",
-  "region": "Tripoli",
+  "region": "Region 1",
   "status": "active"
  },
  {
@@ -174,7 +174,7 @@ export const STAFF: StaffRow[] = [
   "phone": "+218 90 000 0016",
   "position": "HOTO Engineer",
   "team": "te",
-  "region": "WM",
+  "region": "Region 3",
   "status": "active"
  },
  {
@@ -185,7 +185,7 @@ export const STAFF: StaffRow[] = [
   "phone": "+218 90 000 0017",
   "position": "Site Engineer (TE)",
   "team": "te",
-  "region": "Zawia",
+  "region": "Region 4",
   "status": "active"
  },
  {
@@ -196,7 +196,7 @@ export const STAFF: StaffRow[] = [
   "phone": "+218 90 000 0018",
   "position": "Site Engineer (TE)",
   "team": "te",
-  "region": "GM",
+  "region": "Region 6",
   "status": "active"
  },
  {
@@ -207,7 +207,7 @@ export const STAFF: StaffRow[] = [
   "phone": "+218 90 000 0019",
   "position": "Site Engineer (TE)",
   "team": "te",
-  "region": "Sebha",
+  "region": "Region 7",
   "status": "active"
  },
  {
@@ -229,7 +229,7 @@ export const STAFF: StaffRow[] = [
   "phone": "+218 90 000 0021",
   "position": "Warehouse Keeper",
   "team": "none",
-  "region": "Benghazi",
+  "region": "Region 5",
   "status": "active"
  },
  {
@@ -251,7 +251,7 @@ export const STAFF: StaffRow[] = [
   "phone": "+218 90 000 0023",
   "position": "Procurement Officer",
   "team": "none",
-  "region": "Tripoli",
+  "region": "Region 1",
   "status": "active"
  },
  {
@@ -262,7 +262,7 @@ export const STAFF: StaffRow[] = [
   "phone": "+218 90 000 0024",
   "position": "Project Coordinator",
   "team": "none",
-  "region": "GM",
+  "region": "Region 6",
   "status": "active"
  },
  {
@@ -273,7 +273,7 @@ export const STAFF: StaffRow[] = [
   "phone": "+218 90 000 0025",
   "position": "Site Engineer (CW)",
   "team": "cw",
-  "region": "Zawia",
+  "region": "Region 4",
   "status": "active"
  }
 ];
