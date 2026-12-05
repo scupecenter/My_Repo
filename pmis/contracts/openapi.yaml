@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: GSDN Workspace API
-  version: 0.15.156
+  version: 0.15.6050
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
@@ -48,6 +48,7 @@ info:
     - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
     - 0.15.1477 (2026-12-01): consistency alert for register links (migration 1477, mirror `db/sql/1477_link_conflict_alert.sql`). Additive, notifications only. New alert rule kind `link_conflict` {register_key?, field_code?, min_rows 1..100000}: once a week, for every declared register link with at least `min_rows` approved current rows whose linked record in the target register is still open (neither approved nor voided), a notification to the audience of the rule; `AlertRuleInput.kind` and `AlertRule.kind` gain `link_conflict`, `GET /settings/alert-rules` lists the kind and a template. No record is changed. No grant, role or permission change.
 
+    - 0.15.6050 (2026-12-04): the upload policy `ask_authorized_uploader` (migration 6050, mirror `db/sql/6050_ask_authorized_uploader.sql`). Additive. `imports.upload_policy` gains the value `ask_authorized_uploader`; `MasterImportApplyRequest` gains the optional `accept_locked_sites`; the apply answers 409 `invalid_transition` with `needs`, `locked_sites`, `count` and `run_id` when the file has workflow-locked sites and the flag is missing.
     - 0.15.1541 (2026-12-01): suppliers per warehouse item (WH-10; migration 1541, mirror `db/sql/1541_wh_item_suppliers.sql`). Additive. `GET /warehouse/items/{item_id}/suppliers` (preferred first) and `PUT /warehouse/items/{item_id}/suppliers/{party_id}` (`state` listed, preferred or removed; System Admin or a delegate of warehouse.items.edit for all regions, a reason, audited; at most one preferred per item). New schema `WarehouseItemSupplier`. New admin function `admin_save_item_supplier` (same door and role as the reorder limit).
 
     - 0.15.1494 (2026-12-01): compare two sites side by side (migration 1494, mirror `db/sql/1494_site_compare.sql`; spec `docs/plans/2026-11-28-spec-compare-sites.md`). Additive, read only, no table. `GET /reports/site-compare?a=&b=` (needs `view` on `sites`, caller's regions; a site outside them answers 404 for the pair, the same site twice is 422). Per site the identity, the task counts that apply, approved, open and overdue with the worst delay in calendar days, and the stages of `getSiteStageTimes` merged by code with the days of each side and the difference (b minus a). No grant, role or permission change.
@@ -125,6 +126,7 @@ info:
     - 0.15.350 (2026-11-27): two admin alerts for operations (production readiness, item 4; migration 0421, mirror `db/sql/420_ops_alerts.sql`). Additive. `SecurityAlertRule` and `AlertSeverityMap` gain `backup_late` (the database backup check found WAL archiving or a backup late; default severity high; one alert per 6 hours) and `job_failed` (a background job run failed; default medium; one alert per job and day). They use the existing alert channel (bell, and mail to the System Admins by `email_min_severity`); the severity of each is set in Settings like the other rules. `mail.notification_kinds` is unchanged. No grant, role or permission change.
     - 0.15.332 (2026-11-27): the generic link declaration (D60, phase 1; migration 0409, mirror `db/sql/408_register_links.sql`). Additive. New table `register_links` (one row per link field), `GET /registers/{key}/links` (`listRegisterLinks`) and `GET /registers/{key}/link-options/{field}` (`listRegisterLinkOptions`); `record_related` also reads the declared links; links flagged `enforce` are checked in entry. Existing links are declared with the check off.
     - 0.15.333 (2026-11-27): the link declaration learns the filters and labels of the hand-coded pickers (D60, phase 2; migration 0410, mirror `db/sql/409_register_links_filters.sql`). Additive, no new path. `GET /registers/{key}/link-options/{field}` applies the link's data filters (for example advances in disbursed or settlement, orders not cancelled) and labels items with the PO / WO No. and the contractor; the web register drawer uses it instead of the hand-coded order and advance pickers. Links stay declared with the check off.
+    - 0.15.1410 (2026-12-01): the third upload policy of the imports, valid rows only (m005; migration 1410, mirror `db/sql/1410_valid_rows_only.sql`; spec `docs/plans/specs/m005-upload-policy-valid-rows-only.md`; spec-gap decisions by Instinct as tech lead 2026-12-01, no permission change). Additive. (1) `imports.upload_policy` gains `valid_rows_only` (`ImportsUploadPolicy.policy` and `policies`); read and change exactly as 0.15.322 (no right, role, grant or lock change). (2) `POST /master-import/runs/{run_id}/apply` under this policy (normal Master upload only, never the historical load): the rows the comparison and the staging already mark invalid are left out of their batch and listed with their reason code in `MasterImportOutcome.skipped_rows` (the run's stored result, kept for the run's lifetime); the valid rows are sent through the unchanged path of `enforce`. A row a trigger refuses at send time still lands in the failed list; it is never silently skipped. (3) The comparison report download (`GET /master-import/runs/{run_id}/export`) gains a Skipped rows sheet with the same list. The sites of the file are NOT opened (that belongs to `accept_incomplete` only).
     - 0.15.322 (2026-11-27): the upload policy of the imports, Enforce or Accept incomplete (owner decision D49 part 3, 2026-11-27; migration 0492, mirror `db/sql/491_upload_policy.sql`). Additive; the default is `enforce`, which is today's behaviour. (1) `GET /settings/imports/upload-policy` (every signed-in user) and `PUT /settings/imports/upload-policy` (a System Admin or an all-regions delegate of `settings` edit, a reason, If-Match, audited `imports_upload_policy_update` with before and after): the setting `imports.upload_policy`, `enforce` or `accept_incomplete`. (2) `POST /master-import/runs/{run_id}/apply` reads it. With `accept_incomplete` (and no historical-load option, which opens its sites itself) the sites of the file are opened first through the same door as `POST /sites/workflow-locks`: the unlock right of each region (403 `action_forbidden` otherwise), a step-up (401 `step_up_required`), an audit row per site; the tasks approved on an open site while a lock would have held them are flagged `lock_bypassed` (Admin override). Sites that a `create_sites` apply creates are not in the file yet and keep their locks. No right, role or grant changes. (3) `SiteImportStatus` (`GET /master-import/runs/{run_id}/sites`, `GET /import-batches/{batch_id}/sites`) gains `data_gap_items`: the items of `site_data_gaps` of each site, the per-row missing-data indicator. The third mode (valid rows only) is not part of this change.
     - 0.15.156 (2026-11-27): Web Push for field engineers (migration 0256; CHANGELOG WebPush). Additive. (1) `GET /me/push` (`getMyPush`): whether push is on for the server (`enabled`, `public_key`) and how many of the caller's browsers are subscribed. (2) `POST /me/push/subscribe` and `POST /me/push/unsubscribe`: own browsers only; subscribe answers 409 while the server has no VAPID keys. (3) `GET /admin/web-push` (`getAdminWebPush`, System Admin): on or off and the counts. The keys come only from the environment (VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT); with any missing push is off. The push carries no title or body, only a fixed notice that opens the inbox. The bell and the e-mail are unchanged.
     - 0.15.861 (2026-11-28): executive weekly pack (migration 0861, mirror `db/sql/861_weekly_pack.sql`; dashboard item 7). Additive. `POST /exports/master` takes `pack: weekly` and `format: xlsx|pdf`; a schedule of `/exports/schedules` takes the same two keys in its `spec`, so the pack runs through the existing scheduled export (owner opens Exports, or unattended while the system switch is ON; mail notice as for any schedule). One file: the dashboard workbook plus S-curve (weekly snapshots, last 26), open risks and the warehouse stock summary (received, issued, remaining); the PDF form carries the same figures. Read with the caller's own rights. No new endpoint.
@@ -12605,7 +12607,7 @@ paths:
       tags: [settings]
       operationId: setImportsUploadPolicy
       summary: Change the upload policy (reason, If-Match, audited)
-      description: '0.15.322. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise). `policy` is `enforce` or `accept_incomplete` (422 `validation_failed`, path `/policy`; an unknown key 422 `unknown_field`), with a reason and If-Match. Saving the value in force is 409 `invalid_transition`. Audited as `imports_upload_policy_update` with before and after.'
+      description: '0.15.322. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise). `policy` is `enforce`, `accept_incomplete` or (0.15.1410) `valid_rows_only` (422 `validation_failed`, path `/policy`; an unknown key 422 `unknown_field`), with a reason and If-Match. Saving the value in force is 409 `invalid_transition`. Audited as `imports_upload_policy_update` with before and after.'
       x-db-path: admin_set_imports_upload_policy
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
@@ -31111,6 +31113,18 @@ components:
               approved: { type: integer, description: '0.15.11: the rows of the batch already approved (with `approve_directly`, every submitted row). A queued batch counts them in its `ImportBatch.progress`.' }
               skipped: { type: integer, description: '0.15.11: rows that change nothing (the register or the task already holds these values).' }
               import_notes: { type: array, items: { $ref: '#/components/schemas/ImportNote' }, description: '0.15.58: the notes of the Master rules of the batch (counts only).' }
+        valid_rows_only: { type: boolean, description: '0.15.1410: the apply ran under the upload policy valid_rows_only (present only when rows were left out).' }
+        skipped_rows:
+          type: array
+          description: '0.15.1410: under valid_rows_only, the rows the comparison and the staging already marked invalid, left out of their batch, each with its reason code. Part of the stored result of the run (kept for its lifetime); also a sheet of the comparison report download.'
+          items:
+            type: object
+            properties:
+              batch_id: { type: string, format: uuid }
+              row_no: { type: integer }
+              key: { type: [string, 'null'], description: 'The human key of the row (the Site ID).' }
+              code: { type: [string, 'null'], description: 'The reason code (for example formula_not_allowed).' }
+              message: { type: [string, 'null'] }
         approve_directly: { type: boolean, description: '0.15.11: the apply approved the submitted rows directly (historical load, admin override).' }
         registers: { type: boolean, description: '0.15.11: the register sheets of the file were loaded.' }
         reapply: { type: boolean, description: '0.15.36: the file was applied again with direct approval (`historical_load.reapply`).' }
@@ -31194,6 +31208,7 @@ components:
           type: boolean
           default: false
           description: '0.15.73 (owner request 2026-11-25): first create the sites of the file that are not in GSDN Workspace (the New sites validation, defaults, applicability, workflow version and audit), then enter their task columns and register sheets. A System Admin, or a person who holds both L1 and L2 of the Matrix row `site_creation` (403 `action_forbidden` otherwise); a step-up. Independent of `historical_load`. An existing Site ID is never touched (skipped with the reason).'
+        accept_locked_sites: { type: boolean, description: '6050: under the upload policy ask_authorized_uploader, the applier confirms that the sites of the file whose sequencing locks are on are opened (the unlock right of each region is checked by the database door, with a reason, a step-up and an audit row per site). Without it the apply answers 409 invalid_transition with needs=accept_locked_sites and the locked site codes; a caller without the unlock right gets 403.' }
     MasterImportDiffResolve:
       type: object
       required: [resolution]
@@ -34254,12 +34269,12 @@ components:
         can_edit: { type: boolean }
     ImportsUploadPolicy:
       type: object
-      description: '0.15.322. The setting `imports.upload_policy`: what the Master import apply does with incomplete data.'
+      description: '0.15.322. The setting `imports.upload_policy`: what the Master import apply does with incomplete data. 0.15.1410 adds `valid_rows_only`.'
       required: [policy, default_policy, policies, version, can_edit]
       properties:
-        policy: { type: string, enum: [enforce, accept_incomplete] }
+        policy: { type: string, enum: [enforce, accept_incomplete, valid_rows_only, ask_authorized_uploader] }
         default_policy: { type: string, enum: [enforce] }
-        policies: { type: array, items: { type: string, enum: [enforce, accept_incomplete] } }
+        policies: { type: array, items: { type: string, enum: [enforce, accept_incomplete, valid_rows_only, ask_authorized_uploader] } }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         version: { type: integer, description: The ETag value. }

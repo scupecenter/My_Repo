@@ -28,10 +28,10 @@ interface MatchJson {
   can_edit: boolean;
 }
 
-const policySchema = z.object({ reason: z.string().trim().min(3).max(1000), policy: z.enum(['enforce', 'accept_incomplete']) }).strict();
+const policySchema = z.object({ reason: z.string().trim().min(3).max(1000), policy: z.enum(['enforce', 'accept_incomplete', 'valid_rows_only', 'ask_authorized_uploader']) }).strict();
 
 interface PolicyJson {
-  policy: 'enforce' | 'accept_incomplete';
+  policy: 'enforce' | 'accept_incomplete' | 'valid_rows_only' | 'ask_authorized_uploader';
   default_policy: string;
   policies: string[];
   updated_at: string | null;
