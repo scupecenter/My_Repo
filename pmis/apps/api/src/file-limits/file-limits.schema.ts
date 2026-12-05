@@ -11,5 +11,6 @@ export const fileLimitsPutSchema = z
     media_export_max_items: n('media_export_max_items'),
     presence_minutes: n('presence_minutes'),
     finance_scan_max_rows: n('finance_scan_max_rows'),
+    branding_image_max_kb: n('branding_image_max_kb'),
   })
   .strict();
