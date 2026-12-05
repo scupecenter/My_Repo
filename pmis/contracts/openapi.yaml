@@ -37743,6 +37743,7 @@ components:
         distance_m: { type: [number, 'null'] }
         geofence_ok: { type: [boolean, 'null'], description: 'MB-03: inside the geofence, outside (flag for the reviewer), or null when the photo or the site has no point.' }
         geofence_radius_m: { type: integer, description: 'The radius in force when the photo was uploaded.' }
+        outside_geofence: { type: boolean, description: 'MB-03: true when the device point of the photo is farther from the site than the radius in force (geofence_ok false). The photo is accepted; the flag is for the reviewer.' }
         uploaded_by: { $ref: '#/components/schemas/UserRef' }
         uploaded_at: { type: string, format: date-time }
     Snag:
