@@ -538,7 +538,7 @@ export class SnagsService {
       const burned = await burnStamp(file.buffer, sn.mime, trusted);
       const usable = burned !== null && burned.length <= rules.max_size_mb * 1024 * 1024;
       if (usable) bytes = burned;
-      stampMeta = { ...trusted, burned_in: usable };
+      stampMeta = { ...trusted, burned_in: usable, received_at: new Date().toISOString() };
     }
     const shot = typeof body?.shot_type === 'string' && body.shot_type.trim() !== '' ? body.shot_type.trim() : null;
     const num = (v: unknown): number | null => (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : null);

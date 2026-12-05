@@ -40,3 +40,4 @@ Source: owner-answers-2026-11-04.md, "Mobile app". These stories set API and dat
 
 ## MB-06 Deferred features
 - HSE incidents and clock-in are deferred to the mobile app. No v1 screens are built for them (owner-answers-2026-11-04.md).
+- **MB-04 audit note:** the server always writes the site fields and the engineer from the database (the client's values are dropped), and stores `received_at` (server time) beside the client's `captured_at`, so a late upload shows both. `qc.web_upload_allowed` is read through `calc_setting` with a default of true and saved only by `admin_save_documents_qc`; like `qc.geofence_radius_m` it is not a guarded settings key and needs no seed.
