@@ -92,6 +92,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/sites/:id'],
   ['get', '/sites/:id/tasks'],
   ['get', '/sites/:id/weekly-status-draft'],
+  // Migration 1591 (SC-1): the warning data for a cancellation and the change-Site-ID door.
+  ['get', '/sites/:id/cancel-impact'],
+  ['post', '/sites/:id/change-code'],
   ['get', '/tasks/:id'],
   ['patch', '/tasks/:id'],
   ['post', '/tasks/:id/start'],

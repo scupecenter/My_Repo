@@ -223,10 +223,13 @@ describe('manual entry: draft, L1 submit, L2 approve', () => {
 });
 
 describe('validation (field errors in the usual problem format)', () => {
-  it('refuses a duplicate Site ID: a site (a cancelled one too, in any letter case) and a draft that waits', async () => {
+  it('refuses a duplicate Site ID of an active site (any letter case) and a draft that waits; a cancelled site only warns (1591)', async () => {
     const first = await createSite({ overall_status: 'Cancelled' });
     const site = await siteIn(first.code);
     expect(site!.overall_status).toBe('cancelled');
+    const again = await l1.api.call('post', '/sites', input({ site_code: first.code.toLowerCase() }));
+    expect(again.status).toBe(201);
+    expect(again.body.warnings).toEqual(expect.arrayContaining([expect.objectContaining({ field: 'site_code', code: 'duplicate_cancelled' })]));
     for (const variant of [first.code, first.code.toLowerCase(), `  ${first.code}  `]) {
       const res = await l1.api.call('post', '/sites', input({ site_code: variant }));
       expect(res.status).toBe(422);

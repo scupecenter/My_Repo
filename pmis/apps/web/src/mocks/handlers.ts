@@ -121,9 +121,10 @@ export const handlers = [
     const u = new URL(request.url).searchParams, bucket = u.get('bucket');
     const keep = timingFilter(u); // F2 (0.15.30): sla_colour and stale
     const s = siteSearch(u); if (s instanceof Response) return s;
-    const all = bucket === 'late' ? (v.key === 'pm' ? db().extra.filter((t) => t.sla?.colour === 'red').map(toSummary) : [])
+    let all = bucket === 'late' ? (v.key === 'pm' ? db().extra.filter((t) => t.sla?.colour === 'red').map(toSummary) : [])
       : bucket === 'do_now' ? approvalsFor().map(toSummary)
       : db().tasks.filter((t) => (t.state === 'in_review' || t.state === 'in_approval') && t.submitted_by === v.employee_id && !canAct(t.level_kind)).map(toSummary);
+    all = all.filter((x) => !x.site_cancelled); // SC-2 (0.15.4070): tasks of a cancelled site drop out of My Work
     return counted(all, all.filter(keep).filter((x) => s.keep(x)), s.search);
   }),
 
@@ -137,7 +138,7 @@ export const handlers = [
     const g = guard(); if (g) return g;
     const v = viewer()!;
     const md = (db().cfg.uiFeatures?.sections as Record<string, { enabled?: boolean; change_days?: number }> | undefined)?.my_day ?? {};
-    const late = v.key === 'pm' ? db().extra.filter((t) => t.sla?.colour === 'red').length : 0;
+    const late = v.key === 'pm' ? db().extra.filter((t) => t.sla?.colour === 'red' && !t.site_cancelled).length : 0; // SC-2 (0.15.4070)
     return HttpResponse.json({ enabled: md.enabled !== false, late, due_today: 0, awaiting_my_approval: approvalsFor().length, followed_changed: 0, change_days: md.change_days ?? 3 });
   }),
 
