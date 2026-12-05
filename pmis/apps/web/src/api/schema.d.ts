@@ -25620,6 +25620,8 @@ export interface components {
             /** @enum {string} */
             format: "webp" | "jpeg";
             max_source_mb: number;
+            /** @description Optional (migration 8073). Thumbnails one person may make per minute in this gallery. 0 (default, also when absent): the system limit media.thumbnails_per_minute applies; 1 to 2000 replaces it. */
+            rate_per_min?: number;
         };
         /** @description 0.15.538. Setting `data_quality.report` (migration 0476). */
         DataQualitySettings: {
