@@ -87,7 +87,7 @@ BEGIN
   -- 3991 (U-18): the typed tables are retired; an approved record keeps its data in register_records only.
 END $$;
 
--- p4a_feed_rf (latest 071): the rf_design_records INSERT goes; the site identity update (Master C:Q, Q476) is unchanged.
+-- p4a_feed_rf (latest 0072): the rf_design_records INSERT goes; the site identity update (Master C:Q) and the Q476 coordinate fill/keep audits are unchanged.
 CREATE OR REPLACE FUNCTION p4a_feed_rf(p_record uuid) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
@@ -116,6 +116,16 @@ BEGIN
                            'tower_type', 'tower_height_m', 'rf_survey_date'] LOOP
     IF (to_jsonb(s) -> c) IS DISTINCT FROM (to_jsonb(s2) -> c) THEN changed := changed || jsonb_build_object(c, jsonb_build_object('before', to_jsonb(s) -> c, 'after', to_jsonb(s2) -> c)); END IF;
   END LOOP;
+  IF fill THEN
+    PERFORM public.p4a_audit('site_coordinates_fed', 'site', r.site_id::text, jsonb_build_object('latitude', NULL, 'longitude', NULL),
+      jsonb_build_object('latitude', s2.latitude, 'longitude', s2.longitude, 'record_id', r.id),
+      'approved RF & Design record version ' || r.version_no || ': the site had no coordinates (Q476)', r.site_id, r.region_id);
+  ELSIF new_lat IS NOT NULL AND new_lon IS NOT NULL AND s.latitude IS NOT NULL AND s.longitude IS NOT NULL
+        AND (round(new_lat, 6), round(new_lon, 6)) IS DISTINCT FROM (s.latitude, s.longitude) THEN
+    PERFORM public.p4a_audit('site_coordinates_kept', 'site', r.site_id::text, jsonb_build_object('latitude', s.latitude, 'longitude', s.longitude),
+      jsonb_build_object('latitude', new_lat, 'longitude', new_lon, 'record_id', r.id, 'applied', false),
+      'approved RF & Design record version ' || r.version_no || ': the site already has coordinates; they change only through a Change Control proposal (Q476)', r.site_id, r.region_id);
+  END IF;
   IF changed <> '{}'::jsonb THEN
     UPDATE public.sites SET updated_at = clock_timestamp() WHERE id = r.site_id;
     PERFORM public.p4a_audit('site_identity_fed', 'site', r.site_id::text, NULL, jsonb_build_object('changes', changed, 'record_id', r.id),
