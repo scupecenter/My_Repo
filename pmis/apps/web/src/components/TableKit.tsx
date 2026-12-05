@@ -1,4 +1,5 @@
 import * as Popover from "@radix-ui/react-popover";
+import { DndRoot, DragItem, DropZone } from "@/components/dnd/Dnd";
 import {
   ArrowLeft,
   ArrowRight,
@@ -344,8 +345,6 @@ export function HeaderRow({
   colMenu?: (id: string) => HeaderMenuItem[];
 }) {
   const { t } = useTranslation();
-  const [drag, setDrag] = useState<string | null>(null);
-  const [over, setOver] = useState<string | null>(null);
   const sel = !!select;
   const start = (e: RPointerEvent, id: string, w0: number) => {
     e.preventDefault();
@@ -361,7 +360,13 @@ export function HeaderRow({
     window.addEventListener("pointermove", mv);
     window.addEventListener("pointerup", up);
   };
+  const dropCol = (id: string, zone: string) => {
+    const from = id.replace(/^col:/, ""), onto = zone.replace(/^col:/, "");
+    const target = api.cols.find((x) => x.id === onto);
+    if (from !== onto && target && !target.pinned) api.drop(from, onto);
+  };
   return (
+    <DndRoot onDrop={dropCol}>
     <div
       role="row"
       data-testid={testid}
@@ -383,38 +388,20 @@ export function HeaderRow({
       {api.cols.map((c) => {
         const p = pin(c, sel, api.cols);
         return (
-          <div
+          <DropZone
             key={c.id}
+            id={`col:${c.id}`}
+            label={label(c.id)}
             role="columnheader"
             data-col={c.id}
             data-testid={colTestId?.(c.id)}
-            draggable={!c.pinned}
             title={hint?.(c.id)}
-            onDragStart={(e) => {
-              setDrag(c.id);
-              e.dataTransfer.setData("text/plain", c.id);
-              e.dataTransfer.effectAllowed = "move";
-            }}
-            onDragOver={(e) => {
-              if (drag && !c.pinned && drag !== c.id) {
-                e.preventDefault();
-                setOver(c.id);
-              }
-            }}
-            onDrop={(e) => {
-              e.preventDefault();
-              if (drag) api.drop(drag, c.id);
-              setDrag(null);
-              setOver(null);
-            }}
-            onDragEnd={() => {
-              setDrag(null);
-              setOver(null);
-            }}
-            className={`relative truncate py-2 ps-2 ${colMenu ? "pe-7" : "pe-2"} ${over === c.id ? "bg-accentSoft" : "bg-inherit"} ${p.className}`}
+            className={`relative truncate py-2 ps-2 ${colMenu ? "pe-7" : "pe-2"} data-[over=true]:bg-accentSoft bg-inherit ${p.className}`}
             style={p.style}
           >
-            <Trunc text={label(c.id)} />
+            <DragItem as="span" id={`col:${c.id}`} label={label(c.id)} disabled={!!c.pinned} preview={<span className="bg-card px-2 py-1">{label(c.id)}</span>} className="block truncate" data-testid={`col-grip-${c.id}`}>
+              <Trunc text={label(c.id)} />
+            </DragItem>
             {colMenu && (
               <HeaderMenu col={c.id} name={label(c.id)} items={colMenu(c.id)} />
             )}
@@ -442,10 +429,11 @@ export function HeaderRow({
                 }
               }}
             />
-          </div>
+          </DropZone>
         );
       })}
     </div>
+    </DndRoot>
   );
 }
 

@@ -110,7 +110,7 @@ export function SitesBoard({ query, swimlane, size = 'md' }: { query: Record<str
         </div>
       )}
       {b && (
-        <BoardGrid onDropTo={onDropTo} dragId={(x) => x.id} size={size} testid="sites-board-scroll" emptyTestid="sites-board-empty" empty={t('board.empty')} total={b.total} showLanes={swimlane !== 'none'}
+        <BoardGrid onDropTo={onDropTo} size={size} testid="sites-board-scroll" emptyTestid="sites-board-empty" empty={t('board.empty')} total={b.total} showLanes={swimlane !== 'none'}
           columns={b.columns.map((c) => ({ key: c.key, name: colName(c), count: c.count, wip: c.wip_limit !== null ? { limit: c.wip_limit, over: !!c.over_wip, text: c.over_wip ? t('board.wip_over', { count: c.count, limit: c.wip_limit }) : t('board.wip_limit', { limit: c.wip_limit }) } : null }))}
           lanes={b.lanes.map((l) => ({ key: l.key, name: laneName(l), count: l.count }))}
           label={(c, l) => `${c.name} · ${l.name}`}
@@ -118,7 +118,7 @@ export function SitesBoard({ query, swimlane, size = 'md' }: { query: Record<str
             const x = b.cells.find((y) => y.column === col && y.lane === lane);
             return x ? { cards: x.cards, more: x.more ? <Link className="mt-1 block text-xs text-accentText underline" to={moreLink(col)} data-testid={`board-more-${col}-${lane}`}>{t('board.more', { count: x.count - x.cards.length })}</Link> : undefined } : undefined;
           }}
-          cardKey={(x) => x.id} card={(x) => { const col = b.cells.find((y) => y.cards.some((z) => z.id === x.id))?.column ?? ''; return <Card c={x} region={rname(x.region_id)} column={col} size={size} onOpenAction={(cc, from) => void moveCard(cc.id, cc.site_code, from, nextOf(from))} />; }} />
+          dragId={(x) => x.id} cardKey={(x) => x.id} card={(x) => { const col = b.cells.find((y) => y.cards.some((z) => z.id === x.id))?.column ?? ''; return <Card c={x} region={rname(x.region_id)} column={col} size={size} onOpenAction={(cc, from) => void moveCard(cc.id, cc.site_code, from, nextOf(from))} />; }} />
       )}
       <TaskDrawer taskId={open?.id ?? null} intent={open?.intent} onClose={() => { setOpen(null); void qc.invalidateQueries({ queryKey: ['boards', 'sites'] }); }} />
     </section>

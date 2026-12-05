@@ -1,7 +1,8 @@
-import { useState, type DragEvent, type KeyboardEvent } from 'react';
+import { useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { RegisterDefinition, RegisterField, RegisterRecord } from '@/api/types';
 import { BAND_TONE, riskBandOf } from '@/lib/riskBands';
+import { DndRoot, DragItem, DropZone } from '@/components/dnd/Dnd';
 
 /**
  * N-077: the editable risk matrix of a register that has a probability and an impact (the Risks register). One view of the same records as the list:
@@ -49,11 +50,11 @@ export function RegisterRiskMatrix({ def, records, onOpen, onMove, onRefused, pa
     onMove?.(r, p, i);
   };
   const dragging = dragId ? records.find((x) => x.id === dragId) : undefined;
-  const onDrop = (p: number, i: number) => (e: DragEvent) => {
-    e.preventDefault();
-    const r = records.find((x) => x.id === (e.dataTransfer.getData('text/plain') || dragId));
-    setDragId(null);
-    if (r) move(r, p, i);
+  /** MO-4: the shared drag layer reports item and zone ("risk-cell-P-I"); the refusal rules above stay this screen's own */
+  const onDrop = (id: string, zone: string) => {
+    const m = /^risk-cell-(\d)-(\d)$/.exec(zone);
+    const r = records.find((x) => x.id === id);
+    if (m && r) move(r, Number(m[1]), Number(m[2]));
   };
   const onKey = (r: RegisterRecord) => (e: KeyboardEvent) => {
     if (!e.altKey || !onMove) return;
@@ -71,12 +72,11 @@ export function RegisterRiskMatrix({ def, records, onOpen, onMove, onRefused, pa
     const band = riskBandOf(r.data.probability, r.data.impact);
     const label = [r.data.risk_id, title(r)].filter((x) => x !== undefined && x !== '').join(' ');
     return (
-      <button key={r.id} type="button" onClick={() => onOpen(r.id)} onKeyDown={onKey(r)} data-testid={`risk-chip-${r.id}`} data-band={band ?? ''}
-        {...(onMove ? { draggable: true, onDragStart: (e: DragEvent) => { e.dataTransfer.setData('text/plain', r.id); e.dataTransfer.effectAllowed = 'move'; setDragId(r.id); }, onDragEnd: () => setDragId(null) } : {})}
+      <DragItem as="button" key={r.id} id={r.id} label={label || r.id.slice(0, 8)} disabled={!onMove} type="button" onClick={() => onOpen(r.id)} onKeyDown={onKey(r)} data-testid={`risk-chip-${r.id}`} data-band={band ?? ''}
         className="block w-full truncate rounded border border-line bg-card px-1 py-0.5 text-start text-xs hover:bg-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
         aria-label={t('riskmx.chip', { label })} title={label}>
         {label || r.id.slice(0, 8)}
-      </button>
+      </DragItem>
     );
   };
   const hint = (p: number, i: number): string => {
@@ -84,6 +84,7 @@ export function RegisterRiskMatrix({ def, records, onOpen, onMove, onRefused, pa
     return refusal(dragging, p, i) ? 'opacity-50' : 'outline outline-2 outline-accent';
   };
   return (
+    <DndRoot onDrop={onDrop} onActive={setDragId}>
     <section className="space-y-2" data-testid="risk-matrix" aria-label={t('riskmx.label', { name: (i18n.language === 'ar' && def.name_ar) || def.name_en })}>
       <div className="flex flex-wrap items-center gap-2">
         {partial && <span className="chip bg-waitBg text-waitInk" role="note" data-testid="risk-matrix-partial">{t('regviews.partial', { shown: partial.shown, total: partial.total })}</span>}
@@ -105,11 +106,10 @@ export function RegisterRiskMatrix({ def, records, onOpen, onMove, onRefused, pa
                   const band = riskBandOf(p, i) ?? 'low';
                   const list = inCell(p, i);
                   return (
-                    <td key={i} data-testid={`risk-cell-${p}-${i}`} data-band={band} data-count={list.length} title={`${p} x ${i} = ${p * i}`}
-                      className={`h-20 rounded-sm align-top p-1 ${BAND_TONE[band]} ${hint(p, i)}`}
-                      {...(onMove ? { onDragOver: (e: DragEvent) => e.preventDefault(), onDrop: onDrop(p, i) } : {})}>
+                    <DropZone as="td" key={i} id={`risk-cell-${p}-${i}`} label={`${p} x ${i}`} data-testid={`risk-cell-${p}-${i}`} data-band={band} data-count={list.length} title={`${p} x ${i} = ${p * i}`}
+                      className={`h-20 rounded-sm align-top p-1 ${BAND_TONE[band]} ${hint(p, i)}`}>
                       <div className="space-y-0.5">{list.map(chip)}</div>
-                    </td>
+                    </DropZone>
                   );
                 })}
               </tr>
@@ -124,5 +124,6 @@ export function RegisterRiskMatrix({ def, records, onOpen, onMove, onRefused, pa
         </div>
       )}
     </section>
+    </DndRoot>
   );
 }
