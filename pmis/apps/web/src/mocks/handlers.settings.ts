@@ -2615,7 +2615,7 @@ export const settingsHandlers = [
     return HttpResponse.json({ task_code: row.task_code, is_none: !!b.no_sla });
   }),
   http.get(`${B}/reports/gecol-hlc-counts`, () => { const g = guard(); if (g) return g; return HttpResponse.json(GECOL_HLC_COUNTS); }),
-  http.get(`${B}/reports/contractor-performance`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ as_of: '2026-11-26T12:00:00.000Z', thresholds: perf.thresholds, items: PERF_ROWS }); }),
+  http.get(`${B}/reports/contractor-performance`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ as_of: '2026-11-26T12:00:00.000Z', thresholds: perf.thresholds, items: PERF_ROWS.map((r) => ({ ...r, delay_damages: (perf.thresholds as { delay_damage_per_day?: number }).delay_damage_per_day ? Math.round(r.delay_days * (perf.thresholds as { delay_damage_per_day?: number }).delay_damage_per_day! * 100) / 100 : null })) }); }),
   http.get(`${B}/settings/contractor-performance`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ thresholds: perf.thresholds, version: perf.version, can_edit: true, updated_at: null, updated_by: null }, tag(perf.version)); }),
   http.put(`${B}/settings/contractor-performance`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;

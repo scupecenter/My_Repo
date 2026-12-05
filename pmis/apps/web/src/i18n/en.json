@@ -6625,6 +6625,11 @@
   },
   "contractorPerf": {
     "none_hint": "Performance rows appear once contractors have contracts and activity.",
+    "damage_pct": "Delay damages: % of the contract price per delayed day",
+    "damage_cap": "Delay damages cap (% of the contract price, 0 = no cap)",
+    "damage_rate": "Flat rate per delayed day (LYD, used only when no percent is set)",
+    "damage_rate_note": "Delay days x the percent of the contractor's contract price (Contract Quantities register), capped, gives the delay damages column of the report. Without a percent the flat rate is used. Leave all empty or 0 to switch the column off. Nothing is charged or stored.",
+    "delay_damages": "Delay damages (LYD)",
     "title": "Contractor performance",
     "note": "Worked out automatically from the delay days of the issues, the snags, the quality results, the Procurement orders and the contract end. Nothing is typed. The thresholds are set in Settings, Registers, Contractors.",
     "none": "No contractor to show.",

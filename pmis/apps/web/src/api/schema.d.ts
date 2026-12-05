@@ -22739,6 +22739,12 @@ export interface components {
             snag_return_pct: components["schemas"]["PerfPair"];
             quality_fail_pct: components["schemas"]["PerfPair"];
             contract_expiry_days: components["schemas"]["PerfPair"];
+            /** @description 0.15.1063 (G-7): a flat rate per day of delay, used when no percent is set; absent or 0 = off. */
+            delay_damage_per_day?: number;
+            /** @description 0.15.1063 (G-7): percent of the contract price (Contract Quantities of the contractor) per delayed day; absent or 0 = off. */
+            delay_damage_pct_per_day?: number;
+            /** @description 0.15.1063 (G-7): cap of the damages as a percent of the contract price; absent or 0 = no cap. */
+            delay_damage_cap_pct?: number;
         };
         FinanceBudgetLine: {
             /** @enum {string} */
@@ -22819,6 +22825,8 @@ export interface components {
             name: string;
             type: string;
             delay_days: number;
+            /** @description 0.15.1063 (G-7): delay_days x pct of the contract price per day (capped), else delay_days x the flat rate; null while nothing is set or the contract price is unknown. Derived, never typed. */
+            delay_damages?: number | null;
             issues_total: number;
             issues_open: number;
             snags: {

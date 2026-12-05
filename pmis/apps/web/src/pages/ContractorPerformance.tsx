@@ -20,6 +20,7 @@ export function ContractorPerformance() {
   const { t } = useTranslation();
   const q = useContractorPerformance();
   if (q.error instanceof ApiError && q.error.status === 403) return null;
+  const showDamages = !!q.data?.items.some((r) => r.delay_damages != null);
   const days = (c: ContractorPerformanceRow['contract']) =>
     c.days_left === null ? t('contractorPerf.no_contract') : c.days_left < 0 ? t('contractorPerf.expired', { n: -c.days_left }) : t('contractorPerf.days_left', { n: c.days_left });
   return (
@@ -33,7 +34,7 @@ export function ContractorPerformance() {
           <table className="w-full text-sm">
             <thead className="text-mute"><tr>
               <th className="p-2 text-start">{t('contractorPerf.contractor')}</th><th className="p-2 text-start">{t('contractorPerf.overall')}</th>
-              <th className="p-2 text-start">{t('contractorPerf.delay_days')}</th><th className="p-2 text-start">{t('contractorPerf.overdue')}</th>
+              <th className="p-2 text-start">{t('contractorPerf.delay_days')}</th>{showDamages && <th className="p-2 text-start">{t('contractorPerf.delay_damages')}</th>}<th className="p-2 text-start">{t('contractorPerf.overdue')}</th>
               <th className="p-2 text-start">{t('contractorPerf.returned')}</th><th className="p-2 text-start">{t('contractorPerf.quality')}</th>
               <th className="p-2 text-start">{t('contractorPerf.orders')}</th><th className="p-2 text-start">{t('contractorPerf.contract')}</th>
             </tr></thead>
@@ -43,6 +44,7 @@ export function ContractorPerformance() {
                   <td className="p-2 font-semibold"><Link className="underline" to={`/companies/${r.party_id}`}>{r.name}</Link></td>
                   <td className="p-2"><Chip level={r.level} label={t(`contractorPerf.level_${r.level}`)} testid={`perf-level-${r.name}`} /></td>
                   <td className="p-2">{r.delay_days}<span className="block text-xs text-mute">{t('contractorPerf.open_note', { open: r.issues_open, total: r.issues_total })}</span></td>
+                  {showDamages && <td className="p-2" data-testid={`perf-damages-${r.name}`}>{r.delay_damages != null ? r.delay_damages.toLocaleString() : '—'}</td>}
                   <td className="p-2"><Chip level={r.snags.overdue_level} label={pctText(r.snags.overdue_pct)} /><span className="block text-xs text-mute">{t('contractorPerf.open_note', { open: r.snags.open, total: r.snags.total })}</span></td>
                   <td className="p-2"><Chip level={r.snags.returned_level} label={pctText(r.snags.returned_pct)} /></td>
                   <td className="p-2"><Chip level={r.quality.fail_level} label={pctText(r.quality.fail_pct)} /><span className="block text-xs text-mute">{r.quality.failed} / {r.quality.total}</span></td>

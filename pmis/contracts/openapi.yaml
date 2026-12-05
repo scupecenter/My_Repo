@@ -70,6 +70,7 @@ info:
     - 0.15.1074 (2026-11-30): DB-P10, dashboard compare with, one period (migration 1074, mirror `db/sql/1074_dash_compare_all.sql`). Additive. The interface features setting gains the section `dash_compare_all`. No other operation changes.
     - 0.15.1077 (2026-11-30): the field-trip request prerequisites as switches (decision decX10; migration 1077, mirror `db/sql/1077_request_gate.sql`; spec `docs/spec/site-requests-gate.md`). Additive. A site with no approved procurement or no access request stays visible in the Plan page and the Create plan list with a warning that says why; only the field-trip request is blocked, as before. `GET /settings/daily-plan` and `PUT /settings/daily-plan` gain `request_gate` {procurement, access} (both true by default; optional in the PUT body, absent keeps the stored value), set in the existing Settings > My Work > Daily Plan. `GET /field-trips/status` gains `blockers` and the sites of `GET /daily-plans/needs-action` gain `blockers` (`FieldTripBlockers`). `POST /field-trips` honours the two switches; with both on the 422 `procurement_pending` and `permit_missing` answers are unchanged. No table, no permission change.
     - 0.15.1220 (2026-11-30): the CW and TE dashboard tabs count only the Project Status activities listed in Settings > Dashboard (migration 1220, mirror `db/sql/1219_dash_tab_activities.sql`). Additive. `GET /settings/dashboard/tab-activities` (`getTabActivities`, needs `dashboard.view`) and `PUT /settings/dashboard/tab-activities` (`setTabActivities`, `admin.settings` edit for all regions, reason, If-Match, audited as `dash_tab_activities_update`): the setting `dashboard.tab_activities`, `cw` (default A2, A4) and `te` (default A5, A6, A7), one to 30 different activity codes each. `GET /dashboard` with `view` CW or TE returns `headline.project_status` over the listed activities only: `progress_pct` is the weighted mean of the listed activities that could be measured, with their own weights; the plan figures (`planned_pct`, `progress_vs_plan_index`, `spi`, `partial_index`) are null and `plan_coverage_pct` is 0 for a tab; `tab_activities` lists the codes. PMO (no view, or OM) is unchanged. Saved snapshots are not rewritten. No new table.
+    - 0.15.1063 (2026-11-29): G-7, delay damages in the contractor performance report (migration 1063, mirror `db/sql/1063_delay_damages_rate.sql`). Additive: `GET /reports/contractor-performance` rows gain `delay_damages` (delay days x a percent of the contract price per day, optionally capped, else a flat rate per day; null while nothing is set) and `contractors.performance` gains the optional `delay_damage_pct_per_day`, `delay_damage_cap_pct` and `delay_damage_per_day`. No table, no permission change; not a payments register.
 
     - 0.15.1073 (2026-11-30): DB-P9, dashboard default filter (migration 1073, mirror `db/sql/1073_dash_default_filter.sql`). Additive. The interface features setting gains the section `dash_default_filter`. No other operation changes.
 
@@ -31772,6 +31773,9 @@ components:
         snag_return_pct: {$ref: '#/components/schemas/PerfPair'}
         quality_fail_pct: {$ref: '#/components/schemas/PerfPair'}
         contract_expiry_days: {$ref: '#/components/schemas/PerfPair'}
+        delay_damage_per_day: { type: number, minimum: 0, maximum: 1000000000, description: '0.15.1063 (G-7): a flat rate per day of delay, used when no percent is set; absent or 0 = off.' }
+        delay_damage_pct_per_day: { type: number, minimum: 0, maximum: 100, description: '0.15.1063 (G-7): percent of the contract price (Contract Quantities of the contractor) per delayed day; absent or 0 = off.' }
+        delay_damage_cap_pct: { type: number, minimum: 0, maximum: 100, description: '0.15.1063 (G-7): cap of the damages as a percent of the contract price; absent or 0 = no cap.' }
     FinanceBudgetLine:
       type: object
       required: [scope, ref, planned]
@@ -31858,6 +31862,7 @@ components:
         name: { type: string }
         type: { type: string }
         delay_days: { type: integer }
+        delay_damages: { type: [number, 'null'], description: '0.15.1063 (G-7): delay_days x pct of the contract price per day (capped), else delay_days x the flat rate; null while nothing is set or the contract price is unknown. Derived, never typed.' }
         issues_total: { type: integer }
         issues_open: { type: integer }
         snags:
