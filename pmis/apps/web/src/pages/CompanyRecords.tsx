@@ -26,10 +26,6 @@ export function CompanyRecords() {
   return (
     <main className="space-y-4 p-4" data-testid="page-company-records">
       <h1 className="flex items-center gap-3 text-xl font-bold">{name}<CompanyComplianceChip party={id} /><EntityQrButton testid="company-qr" labels={[{ url: entityLink('company', { id }), code: name }]} /></h1>
-      <CompanyContactsDocuments party={id} canEdit />
-      <CompanyOnboarding party={id} canEdit />
-      <EntityRelated kind="company" id={id} />
-      <h1 className="flex items-center gap-3 text-xl font-bold">{name}<CompanyComplianceChip party={id} /></h1>
       <CompanyRecordsBody id={id} />
     </main>
   );
