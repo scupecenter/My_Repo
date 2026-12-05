@@ -65,6 +65,14 @@ export class ExportsController {
     return this.schedules.remove(id);
   }
 
+  /** The skip notices switch (1514, WH-29): while ON, a skipped scheduled export (lock, failed or empty start) notifies the owner and the System Admins. */
+  @Put('skip-notify')
+  async setSkipNotify(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.schedules.setSkipNotify(ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.notify_version));
+    return r;
+  }
+
   @ExportAction()
   @Get('master/:id/download')
   async download(@Auth() auth: AuthContext, @Param('id') id: string, @Res({ passthrough: true }) res: Response) {

@@ -28,3 +28,11 @@ export const useSetExportUnattended = () => {
     mutationFn: ({ version, ...body }) => api.put('/exports/unattended', { version, body }), onSettled: () => void qc.invalidateQueries({ queryKey: ['exportUnattended'] }),
   });
 };
+
+/** 0.15.1514 (WH-29): the skip-notices switch (default OFF; System Admin, reason, If-Match on notify_version). */
+export const useSetExportSkipNotify = () => {
+  const qc = useQueryClient();
+  return useMutation<ExportUnattended, ApiError, { version: number; enabled: boolean; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/exports/skip-notify', { version, body }), onSettled: () => void qc.invalidateQueries({ queryKey: ['exportUnattended'] }),
+  });
+};

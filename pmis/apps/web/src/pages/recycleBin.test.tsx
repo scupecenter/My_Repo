@@ -32,3 +32,14 @@ describe('Settings, Recycle bin', () => {
     await waitFor(() => expect(screen.getByTestId('settings-section-registers-recycle')).toHaveTextContent(ar.settings.section_registers_recycle));
   });
 });
+
+describe('Settings, Recycle bin, Recently removed (0.15.1515)', () => {
+  it('shows the read-only Recently removed index', async () => {
+    await signIn('pm');
+    page();
+    expect(await screen.findByTestId('rr-table')).toBeInTheDocument();
+    expect(screen.getByTestId('rr-row-0')).toHaveTextContent('User');
+    expect(screen.getByTestId('rr-row-0')).toHaveTextContent('Former Site Engineer');
+    expect(screen.getByTestId('rr-row-2')).toHaveTextContent('Alert rule');
+  });
+});
