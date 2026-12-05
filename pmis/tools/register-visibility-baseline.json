@@ -1,4 +1,6 @@
 [
+  "contractors/company-score.service.ts#flows",
+  "contractors/contractor-performance.service.ts#reportData",
   "contractors/contractors.service.ts#gecolHlcCounts",
   "custom-registers/custom-registers.service.ts#read",
   "dashboard/dashboard-extras.service.ts#counterSources",

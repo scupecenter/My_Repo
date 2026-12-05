@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { dbDate, newSite, q, taskRow, wd } from './calc-helpers';
 import { startApp, superDb } from './helpers';
 import { makeTask, plainAdmin } from './wf-helpers';
+import { regRow } from './legacy-rows';
 
 /**
  * Migration 0017, part 1 and 2: the working-day calendar (NETWORKDAYS.INTL code 7 plus the holidays table) and the SLA clock of a task
@@ -153,7 +154,7 @@ describe('SLA colour: green until min, amber until max, red after max', () => {
 });
 
 describe('the SLA clock of a task', () => {
-  it('starts D-1 from the Site RFI milestone, with target = start + min and due = start + max (CLAUDE.md business rules)', async () => {
+  it('starts D-1 from the Site RFI milestone, with target = start + min and due = start + max (owner-answers-2026-11-04.md business rules)', async () => {
     const site = await newSite(db);
     const ms4 = await wd(db, -1);
     await makeTask(db, site, 'MS4', 'approved', { actualDate: ms4 });
@@ -235,7 +236,7 @@ describe('the SLA clock of a task', () => {
     expect((await taskRow(db, site, 'C2')).sla_start_date).toBe(await wd(db, -12));
     const finish = await wd(db, -6);
     const powerOn = await wd(db, -2);
-    await db.query('INSERT INTO gecol_records (site_id, region_id, installation_finish, power_on_date) VALUES ($1, $2, $3, $4)', [site.id, site.region, finish, powerOn]);
+    await regRow(db, 'gecol', site.id, site.region, { installation_finish: finish, power_on_date: powerOn });
     await db.query(`UPDATE task_instances SET state = 'approved', actual_date = $2, approved_date = $2 WHERE id = $1`, [c2, powerOn]);
     const t = await taskRow(db, site, 'C2');
     expect(t.sla_end_date).toBe(finish);                          // the SLA end event stays as in the Master (installation finish)

@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
 import { Query } from "../common/query";
@@ -414,7 +414,7 @@ export class DashboardExtrasService {
       JOIN sites s ON s.id = pac.site_id
       LEFT JOIN clusters c ON c.id = s.cluster_id
       LEFT JOIN (
-        SELECT r.site_id, public.p4a_date(r.data ->> 'as_built_date') AS te_submitted_date
+        SELECT r.site_id, CASE WHEN r.data ->> 'as_built_date' ~ '^\\d{4}-\\d{2}-\\d{2}$' THEN (r.data ->> 'as_built_date')::date END AS te_submitted_date
         FROM register_records r WHERE r.register_key = 'as_built' AND r.record_type = 'te_part' AND r.is_current
       ) ab ON ab.site_id = s.id
       WHERE s.is_active AND s.overall_status <> 'cancelled' ${siteWhere}`)
