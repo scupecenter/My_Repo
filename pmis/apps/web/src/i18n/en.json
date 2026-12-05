@@ -1265,6 +1265,8 @@
     "tab_active": "Users",
     "tab_invitations": "Invitations",
     "count": "{{count}} users",
+    "count_of": "{{count}} of {{total}} users shown",
+    "load_more": "Show more",
     "tab_more": "More",
     "tab_deleted": "Deleted",
     "deactivate": "Deactivate",
