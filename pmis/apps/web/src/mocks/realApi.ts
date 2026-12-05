@@ -889,7 +889,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/registers/car_dispatcher/records/:id/extend'],
   ['post', '/registers/financial_advances/records/:id/top-up'],
   ['get', '/fleet/availability'],
-  // Contract 0.15.803 (migration 0824; apps/api: fleet.controller): field trip requests - open items, status dot, open and escalate.
+  // Contract 0.15.803 (migration 8015; apps/api: fleet.controller): field trip requests - open items, status dot, open and escalate.
   ['post', '/field-trips'],
   ['get', '/field-trips/open'],
   ['get', '/field-trips/status'],

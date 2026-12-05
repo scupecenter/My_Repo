@@ -32,7 +32,7 @@ export const useTopUp = (id: string) => {
   });
 };
 
-/** 0.15.803 (migration 0824): the field trip request - a vehicle and/or an advance from any plan step or visit. */
+/** 0.15.803 (migration 8015): the field trip request - a vehicle and/or an advance from any plan step or visit. */
 export type TripRequest = {
   site_id: string;
   task_id?: string | null;

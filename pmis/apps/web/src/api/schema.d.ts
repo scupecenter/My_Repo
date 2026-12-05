@@ -10069,7 +10069,7 @@ export interface paths {
         put?: never;
         /**
          * Request a vehicle, an advance and/or an assignment letter from any plan step or visit
-         * @description 0.15.803 (migration 0824). Wherever a site and an engineer are known - the Daily Plan row (primary), a task
+         * @description 0.15.803 (migration 8015). Wherever a site and an engineer are known - the Daily Plan row (primary), a task
          *     data-entry form, the site page (ad-hoc) - one action opens, in one transaction and once only per open record, one draft booking in the Car
          *     Dispatcher and/or one draft individual advance per engineer in Financial Advances (the drafts are the request; the registers' normal
          *     two-level approvals still gate everything). Who may request: the matrix decides; a task origin needs its data-entry holder, a plan or site

@@ -25,7 +25,7 @@ export class FleetController {
     return this.fleet.availability(auth, q);
   }
 
-  /** A vehicle and/or advance request from any plan step or visit (0.15.803, migration 0824). */
+  /** A vehicle and/or advance request from any plan step or visit (0.15.803, migration 8015). */
   @Post('field-trips')
   @HttpCode(201)
   requestTrip(@Auth() auth: AuthContext, @Body() body: unknown) {
