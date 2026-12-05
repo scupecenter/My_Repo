@@ -2092,6 +2092,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/assignments/unknown-modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Module keys of current assignments that name no module (read only)
+         * @description Gap 33. Lists each module key held by a current assignment that is neither a built-in module nor a custom register (matched on the part before the first dot, like the database), with the number
+         *     of assignments and people holding it. Such a key grants nothing. Needs `admin.users` view. Nothing is changed. Writes refuse the same keys with 422 `unknown_module` (bulk-assign, bulk-update, copy).
+         */
+        get: operations["listUnknownAssignmentModules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/assignments/bulk-assign": {
         parameters: {
             query?: never;
@@ -5355,7 +5376,7 @@ export interface paths {
         /**
          * Derived "stopped at" issue rows (computed, never stored)
          * @description 0.15.87. One row per stopped site: the site is not finished (not completed or cancelled, On-Air milestone MS6 not approved) and has an open task that is late
-         *     (SLA colour red) or blocked (rejected or suspended). The row shows the LATEST such task in workflow order. `category` and `blocker_reason` come from the map
+         *     (SLA colour red) or blocked (rejected or suspended). The row shows the LATEST such task in workflow order. 0.15.4153: a site whose uplink site (a site code of the file) is not On-Air is stopped by that cause too, category `Telecom`, reason `Uplink Site Not Ready`, `why` `uplink_not_ready`; still one row per site (a site that also has a late or blocked task keeps that row and gets `uplink_not_ready` true). `category` and `blocker_reason` come from the map
          *     `/settings/issue-task-map`; a task without a map row shows `Other` and `not_classified` true. Read only; the caller's regions of `issues` apply.
          */
         get: operations["listIssueStoppedRows"];
@@ -10678,6 +10699,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/system-values/{group}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The system values of one group (0.15.2785)
+         * @description 0.15.2785. Every key of the group with its current value, default, limits and whether an admin set it. Needs `admin.settings` view (403 `action_forbidden`). 404 `not_found` for an unknown group. `version` is 0 until the first save and moves on every save (the ETag).
+         */
+        get: operations["getSystemValues"];
+        /**
+         * Save system values (reason, If-Match, audited)
+         * @description 0.15.2785. System Admin, or a delegation of `admin.settings` edit for all regions. Only the keys sent change. Field errors (422 `validation_failed`): `/values/<key>` with `unknown_key` or `invalid` (outside the limits of the key). One audit row `system_values_update` with the changed keys before and after, and the reason.
+         */
+        put: operations["setSystemValues"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/weather": {
         parameters: {
             query?: never;
@@ -13922,7 +13969,10 @@ export interface paths {
         };
         /** Where the CW PAC form takes its quantities (RG-ASB, migration 2912) */
         get: operations["getWarehousePacSettings"];
-        /** Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions) */
+        /**
+         * Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions)
+         * @description `If-Match` is optional; when it is sent, a stale version answers 412. A reason is required; the change is audited (`pac_qty_source_update`) with before and after.
+         */
         put: operations["putWarehousePacSettings"];
         post?: never;
         delete?: never;
@@ -18094,11 +18144,6 @@ export interface components {
             followed_changed: number;
             /** @description The window of followed_changed (ui.features section my_day; 1 to 30). */
             change_days: number;
-        };
-        /** @description 0.15.1068: 0.15.1068: hover quick actions on a list row and key C for a new row (Settings > Screens > Interface). */
-        UiRowQuick: {
-            hover_actions?: boolean;
-            add_key?: boolean;
         };
         /** @description 0.15.1461: item 14: dates a form can work out from other dates, and template tokens (Settings > Interface). Off by default; the person can always override. */
         UiDerivedDates: {
@@ -23085,6 +23130,11 @@ export interface components {
             width: "narrow" | "medium" | "wide";
             show_tabs: boolean;
         };
+        /** @description 0.15.1068: 0.15.1068: hover quick actions on a list row and key C for a new row (Settings > Screens > Interface). */
+        UiRowQuick: {
+            hover_actions?: boolean;
+            add_key?: boolean;
+        };
         /** @description 0.15.1071: DB-P12: one number format on the dashboard (Settings > Screens > Dashboard). */
         UiDashNumberFormat: {
             grouping?: boolean;
@@ -27193,6 +27243,32 @@ export interface components {
                 fetched_at: string;
                 days: components["schemas"]["WeatherDay"][];
             }[];
+        };
+        SystemValuesInput: {
+            values: {
+                [key: string]: number | boolean | (number | string)[];
+            };
+        };
+        SystemValueItem: {
+            key: string;
+            /** @enum {string} */
+            kind: "int" | "int_list" | "bool" | "text_list";
+            min?: number;
+            max?: number;
+            min_items?: number;
+            max_items?: number;
+            default: unknown;
+            value: unknown;
+            is_set: boolean;
+        };
+        /** @description 0.15.2785. The keys of one group of the System values screen. */
+        SystemValues: {
+            group: string;
+            version: number;
+            items: components["schemas"]["SystemValueItem"][];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
         };
         WarrantyDefaultMonthsInput: {
             rows: {
@@ -34852,6 +34928,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PageEnvelope"] & {
                         items?: components["schemas"]["Assignment"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listUnknownAssignmentModules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The keys, possibly none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            module_key: string;
+                            assignments: number;
+                            users: number;
+                        }[];
+                        total: number;
                     };
                 };
             };
@@ -50366,6 +50471,68 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getSystemValues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The group. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemValues"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setSystemValues: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                group: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SystemValuesInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemValues"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getWeatherConfig: {
         parameters: {
             query?: never;
@@ -56496,6 +56663,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
                         qty_source: "as_built" | "net";
                         version: number;
                         /** Format: date-time */
@@ -56521,6 +56689,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["WithReason"] & {
+                    /** @enum {string} */
                     qty_source: "as_built" | "net";
                 };
             };
@@ -56534,6 +56703,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
                         qty_source: "as_built" | "net";
                         version: number;
                         /** Format: date-time */
