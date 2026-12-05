@@ -93,6 +93,32 @@ describe("Settings, lists: reorder the values in place", () => {
   });
 });
 
+describe("Settings, lists: drag a value to another place (R3-13)", () => {
+  it("dropping a value on another writes the new positions, with a reason, and Alt + arrow on the grip does the same", async () => {
+    await signIn("pm");
+    const sent: { id: string; body: { sort_order?: number; reason?: string } }[] = [];
+    server.use(http.patch(`${API_BASE}/list-catalogues/:code/values/:id`, async ({ params, request }) => {
+      sent.push({ id: String(params.id), body: (await request.json()) as never });
+      return HttpResponse.json({ ok: true });
+    }));
+    const u = userEvent.setup();
+    settings();
+    const rows = await screen.findAllByTestId(/^lists-row-/);
+    await u.click(rows[0]!);
+    const grips = await screen.findAllByTestId(/^lists-grip-/);
+    expect(grips.length).toBeGreaterThan(1);
+    const second = screen.getAllByTestId(/^lists-value-/).find((r) => r.tagName === "TR" && r !== grips[0]!.closest("tr"))!;
+    const { dragTo } = await import("@/test/dnd");
+    await dragTo(grips[0]!, second);
+    await waitFor(() => expect(sent.length).toBeGreaterThan(0));
+    expect(sent.every((x) => typeof x.body.sort_order === "number" && (x.body.reason ?? "").length >= 3)).toBe(true);
+    const n = sent.length;
+    const { fireEvent } = await import("@testing-library/react");
+    fireEvent.keyDown((await screen.findAllByTestId(/^lists-grip-/))[0]!, { key: "ArrowDown", altKey: true });
+    await waitFor(() => expect(sent.length).toBeGreaterThan(n));
+  });
+});
+
 describe("Settings, lists: quick rename and hide in the row", () => {
   it("renames and hides a value in the row; Save needs a reason of 3 characters and sends the same PATCH as the full edit", async () => {
     await signIn("pm");
