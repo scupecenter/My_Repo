@@ -21,7 +21,7 @@ import {
   FileSpreadsheet,
 } from "lucide-react";
 import { RegisterRiskMatrix } from "@/components/RegisterRiskMatrix";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Link,
@@ -41,13 +41,19 @@ import {
   useRegisterDefs,
   useRegisterRecord,
   useRegisterRecords,
+  useRegisterTotals,
   useTemplates,
   useUpdateRecord,
   type RecordFilters,
 } from "@/api/registers";
-import { decodeFilter, encodeFilter, type FilterTree } from "@/api/views";
+import { decodeFilter, encodeFilter, useFilterFields, type FilterTree } from "@/api/views";
+import { checklistSelOf, withChecklist, withoutField } from "@/lib/registerChecklist";
+import { ColumnChecklist } from "@/components/ColumnChecklist";
+import { RegisterTotalsRow } from "@/components/RegisterTotalsRow";
+import { RegisterTotalsBar } from "@/components/RegisterTotalsBar";
+import { useGridNumFmt } from "@/api/dashNumberFormat";
 import { PIVOT_NONE } from "@/lib/pivot";
-import { cellRule, rowRule, TONE_STYLE, type RuleKind } from "@/lib/condFormat";
+import { cellRule, colRange, databarColor, rangeShare, rowRule, scaleBackground, TONE_STYLE, visualRule, type FormatRule, type RuleKind } from "@/lib/condFormat";
 import { FormDialog } from "@/components/FormDialog";
 import { ruleText, type FormatCol } from "@/components/FormatRulesEditor";
 import { useRegions } from "@/api/sites";
@@ -127,6 +133,9 @@ import {
   useTablePrefs,
 } from "@/components/TableKit";
 import type { ColDef, FitSample } from "@/lib/tablePrefs";
+import { applyRegSort, formatSort, parseSort, sortKeyOf, sortRankOf } from "@/lib/registerSort";
+import { useUiFeatures } from "@/api/uiFeatures";
+import type { HeaderMenuItem } from "@/components/TableKit";
 import {
   EmptyState,
   ErrorState,
@@ -212,6 +221,13 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     triage: sp.get("triage") ?? "",
   };
   // F3 (0.15.31): the AND/OR filter tree lives in the URL as JSON (adv) and goes to the server as `filter`, which compiles it
+  // 0.15.3014 (grid Excel features, batch 1): the multi-column sort lives in the URL beside the filters and goes to the server.
+  const sortParam = sp.get("sort") ?? "";
+  const sortKeys = parseSort(sortParam);
+  const menus = useUiFeatures().grid_menus;
+  // 0.15.3015 (batch 2): the filter whitelist gates which columns offer the value checklist (a condition on a field the
+  // caller may not filter would 422).
+  const filterFields = useFilterFields(`register-${key}`);
   const adv = sp.get("adv") ?? "";
   const advTree = decodeFilter(adv);
   const activeFilters =
@@ -230,7 +246,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     );
   const set = (k: keyof RecordFilters) => (v: string) => setParams({ [k]: v });
   const clearAll = () =>
-    setParams({ ...Object.fromEntries(RF_KEYS.map((k) => [k, ""])), adv: "" });
+    setParams({ ...Object.fromEntries(RF_KEYS.map((k) => [k, ""])), adv: "", sort: "" });
   // The list ("vertical") is the only visible view (owner request 2026-11-22): the Excel-like Grid has no button any more and opens only when
   // `?view=grid` is in the URL (hidden).
   const view: "vertical" | "grid" = sp.get("view") === "grid" ? "grid" : "vertical";
@@ -286,6 +302,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   const list = useRegisterRecords(key, {
     ...f,
     record_type: tab,
+    ...(menus?.sort !== false && sortParam ? { sort: sortParam } : {}),
     ...(adv ? { filter: adv } : {}),
   });
   const save = useUpdateRecord(key);
@@ -349,7 +366,73 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     { id: "ball", w: 180, min: 90, max: 320 },
   ];
   const tbl = useTablePrefs(`register-${key}`, defs);
+  // grid Excel b3: the totals row (the endpoint is registerRecordTotals of #1699, called only). Number columns shown in the grid, only while the switch is on and the person turned the row on (this device).
+  const totalsCols = menus?.totals === false || (layout !== "list" && layout !== "wide") || view !== "vertical" ? [] : fieldCols
+    .filter((x) => x.type === "number" && !tbl.prefs.hidden.includes(`f:${x.code}`))
+    .slice(0, 20)
+    .map((x) => ({ id: x.code, label: fieldLabel(x, i18n.language) }));
+  const totalsOn = !!tbl.display.totals && totalsCols.length > 0;
+  const totalsQ = useRegisterTotals(key, totalsCols.map((x) => x.id), { ...f, record_type: tab, ...(adv ? { filter: adv } : {}) }, totalsOn);
+  const gridNum = useGridNumFmt(); // grid Excel b3 (survey item 8): the one number format of the grid cells
   const grid = useGridColumnMenu(key, tbl); // header menu: hide and personal order for all, add, rename, delete and global order for the admin
+  // 0.15.3014: the sort entries of the header menu, ahead of the column entries (the server sorts; blanks last, the fixed order breaks ties).
+  const sortMenu = (id: string): HeaderMenuItem[] => {
+    if (menus?.sort === false) return [];
+    const fld = id.startsWith("f:") ? def.fields.find((x) => x.code === id.slice(2)) : undefined;
+    const sk = sortKeyOf(id, fld?.type);
+    if (!sk) return [];
+    const rank = sortRankOf(sortKeys, sk);
+    const cur = sortKeys.find((k) => k.col === sk);
+    const mark = (d: "asc" | "desc") => (cur && cur.dir === d ? ` (${rank})` : "");
+    const go = (dir: "asc" | "desc", add: boolean) => () => setParams({ sort: formatSort(applyRegSort(sortKeys, sk, dir, add)) });
+    const items: HeaderMenuItem[] = [
+      { id: "sort-asc", label: t("registers.sort_asc_col") + mark("asc"), testid: `sort-asc-${id}`, onSelect: go("asc", false) },
+      { id: "sort-desc", label: t("registers.sort_desc_col") + mark("desc"), testid: `sort-desc-${id}`, onSelect: go("desc", false) },
+    ];
+    if (sortKeys.length && sortKeys.length < 4) {
+      items.push(
+        { id: "sort-then-asc", label: t("registers.sort_then_asc"), testid: `sort-then-asc-${id}`, onSelect: go("asc", true) },
+        { id: "sort-then-desc", label: t("registers.sort_then_desc"), testid: `sort-then-desc-${id}`, onSelect: go("desc", true) },
+      );
+    }
+    if (sortKeys.length) items.push({ id: "sort-clear", label: t("registers.sort_clear"), testid: `sort-clear-${id}`, onSelect: () => setParams({ sort: "" }) });
+    return items;
+  };
+  const colMenuWithSort = (id: string): HeaderMenuItem[] => [...sortMenu(id), ...grid.colMenu(id)];
+
+  // 0.15.3015 (batch 2): the value checklist of a column, below the menu entries. The grid column id maps onto the sort
+  // whitelist key (the endpoint) and the filter-tree field; the query for the values carries every current filter except
+  // the condition of this column, so the list does not narrow itself away.
+  const colChecklist = (id: string): { col: string; field: string } | null => {
+    if (menus?.filter === false) return null;
+    const fld = id.startsWith("f:") ? def.fields.find((x) => x.code === id.slice(2)) : undefined;
+    const sk = sortKeyOf(id, fld?.type);
+    if (!sk) return null;
+    const field = id.startsWith("f:") ? id : sk;
+    if (!(filterFields.data?.items ?? []).some((x) => x.key === field)) return null;
+    return { col: sk, field };
+  };
+  const colExtra = (id: string, close: () => void): ReactNode => {
+    const cc = colChecklist(id);
+    if (!cc) return undefined;
+    const sel = checklistSelOf(advTree, cc.field);
+    // a condition of another kind on the same field (contains, ...) is the advanced builder's own; applying the checklist
+    // replaces it, like the AutoFilter of Excel replaces another filter of the column.
+    const hasCond = sel.values.length > 0 || sel.blanks;
+    return (
+      <ColumnChecklist
+        id={id}
+        regKey={key}
+        col={cc.col}
+        filters={{ ...f, filter: encodeFilter(withoutField(advTree, cc.field)) }}
+        sel={hasCond ? sel : null}
+        onApply={(next) => {
+          setParams({ adv: encodeFilter(withChecklist(advTree, cc.field, next)) });
+          close();
+        }}
+      />
+    );
+  };
 
   // contract 0.7.0: every register has its own approved template (Template.register_key)
   const tpl = templates.data?.find((x) => x.register_key === key);
@@ -740,12 +823,33 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     return cellRule(liveRules, id, x.v, fmtNow, x.shown);
   };
   const rowFmt = (r: (typeof items)[number]) => rowRule(liveRules, (col) => fmtOf(r, col), fmtNow);
+  // grid Excel b4: the color scales and data bars of the person's rules; the range is the loaded rows' (display only, per column)
+  const fmtRanges: Record<string, { min: number; max: number }> = {};
+  for (const rule of liveRules ?? []) {
+    if ((rule.op === "scale" || rule.op === "databar") && !fmtRanges[rule.col]) {
+      const range = colRange(items.map((r) => fmtOf(r, rule.col).v));
+      if (range) fmtRanges[rule.col] = range;
+    }
+  }
+  const cellVisual = (id: string, r: (typeof items)[number], matched: FormatRule | undefined) => {
+    const v = fmtOf(r, id).v;
+    const range = fmtRanges[id];
+    if (!range) return {};
+    const bar = visualRule(liveRules, id, "databar");
+    const barShare = bar ? rangeShare(v, range) : undefined;
+    const scale = !matched ? visualRule(liveRules, id, "scale") : undefined; // an explicit condition wins over the gradient
+    const scaleShare = scale ? rangeShare(v, range) : undefined;
+    return {
+      ...(bar && barShare !== undefined ? { bar, barShare } : {}),
+      ...(scale && scaleShare !== undefined ? { scale, scaleShare } : {}),
+    };
+  };
   const cell = (id: string, r: (typeof items)[number]) => {
     if (id.startsWith("f:")) {
       const c = fieldCols.find((x) => `f:${x.code}` === id);
       if (!c) return <Empty />;
       const txt = showValue(c, r.data[c.code], i18n.language, t);
-      return txt === "-" ? <Empty /> : <FieldValue f={c} v={r.data[c.code]} colors={tbl.display.colors} testid={`reg-cell-${r.id}-${c.code}`} />;
+      return txt === "-" ? <Empty /> : <FieldValue f={c} v={r.data[c.code]} colors={tbl.display.colors} numfmt={gridNum} testid={`reg-cell-${r.id}-${c.code}`} />;
     }
     switch (id) {
       case "site":
@@ -989,6 +1093,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             ) : undefined}
             cards={view === "vertical" && layout === "board" ? { value: tbl.display.card, onChange: (v) => tbl.setDisplay({ card: v }) } : undefined}
             table={view === "vertical" && (layout === "list" || layout === "wide") ? tbl : undefined}
+            totals={totalsCols.length > 0}
             formatCols={layout === "list" ? formatCols : undefined}
           />
         }
@@ -1342,7 +1447,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
               <HeaderRow
                 api={tbl}
                 label={label}
-                colMenu={grid.colMenu}
+                colMenu={colMenuWithSort}
+                colExtra={colExtra}
                 select={{
                   checked: allPicked,
                   indeterminate: picked.size > 0,
@@ -1410,15 +1516,19 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                       </div>
                       {tbl.cols.map((c) => {
                         const p = pin(c, true, tbl.cols);
+                        const matched = c.id.startsWith("f:") ? cellFmt(c.id, r) : undefined;
+                        const vis = c.id.startsWith("f:") ? cellVisual(c.id, r, matched) : {};
                         return (
                           <div
                             key={c.id}
                             data-col={c.id}
-                            className={`min-w-0 px-2 ${p.className}`}
-                            data-fmt={c.id.startsWith("f:") ? cellFmt(c.id, r)?.tone : undefined}
-                            title={c.id.startsWith("f:") && cellFmt(c.id, r) ? t("fmt.rule_hint", { rule: ruleText(cellFmt(c.id, r)!, formatCols, t) }) : undefined}
-                            style={{ ...p.style, ...(c.id.startsWith("f:") && cellFmt(c.id, r) ? { ...TONE_STYLE[cellFmt(c.id, r)!.tone], borderInlineStart: "3px solid currentColor" } : {}) }}
+                            className={`min-w-0 px-2 ${p.className} ${vis.bar ? "relative" : ""}`}
+                            data-fmt={matched?.tone}
+                            data-scale={vis.scale?.id}
+                            title={matched ? t("fmt.rule_hint", { rule: ruleText(matched, formatCols, t) }) : undefined}
+                            style={{ ...p.style, ...(matched ? { ...TONE_STYLE[matched.tone], borderInlineStart: "3px solid currentColor" } : vis.scale ? { background: scaleBackground(vis.scale, vis.scaleShare!) } : {}) }}
                           >
+                            {vis.bar && <span data-databar={vis.bar.id} aria-hidden className="absolute inset-y-1 rounded-sm" style={{ insetInlineStart: 0, width: `${Math.round(vis.barShare! * 100)}%`, background: databarColor(vis.bar) }} />}
                             {c.id === "rowno" ? <span data-testid="reg-row-no"><RowNo n={i + 1} /></span> : cell(c.id, r)}
                           </div>
                         );
@@ -1441,6 +1551,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                   <ErrorState onRetry={() => void list.refetch()} />
                 )}
               </div>
+              {totalsOn && <RegisterTotalsBar cols={tbl.cols} data={totalsQ.data} loading={totalsQ.isFetching} count={total} width={W} />}
             </div>
           </div>
           )}
@@ -1579,6 +1690,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
           />
         </>
       )}
+      {totalsOn && layout !== "list" && <RegisterTotalsRow cols={totalsCols} data={totalsQ.data} loading={totalsQ.isFetching} />}
       <ShownFooter shown={real.length} filtered={total} />
       {list.hasNextPage && (
         <button

@@ -5,7 +5,7 @@ import { AccessService, DbAction } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
 import { decodeCursor, decodeTypedCursor, encodeCursor, likePattern, parseLimit } from '../common/cursor';
-import { parseSiteSearch, pastedSearchResult, siteScope, type PastedSearchDto } from '../common/site-search';
+import { parseSiteSearch, pastedSearchResult, siteScope, type PastedSearchDto, type SiteSearch } from '../common/site-search';
 import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
 import { ProblemException, problems } from '../common/problem';
@@ -184,6 +184,49 @@ interface CatalogueInfo {
   options: { value: string; label_en: string; label_ar: string | null; groups?: string[]; colour?: string | null }[];
   all: Set<string>;
 }
+/**
+ * Grid Excel b1 (0.15.3014, spec docs/plans/specs/grid-excel-features.md): the sortable columns of a register list - the system columns
+ * plus the register's own single-value fields (a multi-value list has no order). The value expression is the filter catalog's own:
+ * the versioned data accessor with the try-casts, so a bad stored value is NULL and sorts last, never an error.
+ */
+const SORT_SYSTEM: Record<string, Prisma.Sql> = {
+  site_code: Prisma.sql`s.site_code`,
+  state: Prisma.sql`r.state`,
+  record_type: Prisma.sql`r.record_type`,
+  created_at: Prisma.sql`r.created_at`,
+  updated_at: Prisma.sql`r.updated_at`,
+};
+const SORT_TYPES = new Set(['text', 'number', 'date', 'list', 'list_code']);
+
+/** One sortable/checklist column to its SQL value expression, typed by the field type (the filter catalog's accessor with the
+ * try-casts, so a bad stored value is NULL, never an error); throws 422 at `path` for anything outside the whitelist. */
+function columnValueSql(col: string, fields: { code: string; field_type: string; options: unknown }[], path: string): Prisma.Sql {
+  const sys = SORT_SYSTEM[col];
+  if (sys) return sys;
+  const byCode = new Map(
+    fields
+      .filter((f) => SORT_TYPES.has(f.field_type) && !(f.field_type === 'list_code' && (f.options as { multiple?: boolean } | null)?.multiple === true))
+      .map((f) => [f.code, f.field_type] as const),
+  );
+  const t = byCode.get(col);
+  if (!t)
+    throw problems.validation([{ path, code: 'invalid', message: `The column must be one of ${[...Object.keys(SORT_SYSTEM)].join(', ')} or an active single-value text, number, date or list field of the register.` }]);
+  const expr = Prisma.sql`(reg_data_for(r.id, r.register_key, r.record_type, r.entity_id, r.data) ->> ${col})`;
+  return t === 'number' ? Prisma.sql`sv_try_numeric(${expr})` : t === 'date' ? Prisma.sql`sv_try_date(${expr})` : expr;
+}
+
+function sortKeys(param: string, fields: { code: string; field_type: string; options: unknown }[]): Prisma.Sql[] {
+  const parts = param.split(',').map((x) => x.trim());
+  if (!parts.length || parts.length > 4)
+    throw problems.validation([{ path: '/sort', code: 'invalid', message: 'sort is up to 4 keys, each <column>.asc or <column>.desc.' }]);
+  return parts.map((part) => {
+    const m = /^([a-z0-9_]{1,60})\.(asc|desc)$/.exec(part);
+    if (!m) throw problems.validation([{ path: '/sort', code: 'invalid', message: 'sort is up to 4 keys, each <column>.asc or <column>.desc.' }]);
+    const dir = m[2] === 'desc' ? Prisma.sql`DESC` : Prisma.sql`ASC`;
+    return Prisma.sql`${columnValueSql(m[1]!, fields, '/sort')} ${dir} NULLS LAST`;
+  });
+}
+
 const childColumns = (f: { field_type: string; options: unknown }): ChildColumn[] =>
   f.field_type === 'child_list' && f.options && typeof f.options === 'object' && Array.isArray((f.options as { columns?: unknown }).columns)
     ? ((f.options as { columns: ChildColumn[] }).columns)
@@ -447,11 +490,9 @@ export class RegistersService {
     return { row, def };
   }
 
-  async listRecords(auth: AuthContext, key: string, q: Record<string, unknown>): Promise<{ items: unknown[]; page: { limit: number; next_cursor: string | null }; counts: { total: number; filtered: number }; search?: PastedSearchDto }> {
-    const def = await this.definition(key);
-    const regs = await this.access.requireRegions(def.module_key, 'view');
-    const limit = parseLimit(oneParam(q, 'limit'));
-    const cursor = decodeCursor(oneParam(q, 'cursor'), 2);
+  /** The WHERE conditions of the register list (0.15.3015 factored out of listRecords for the column-values endpoint): the register and
+   * the caller's visibility, the quick filters, the search, the latest-version rule and the saved-view filter. Same rules, same order. */
+  private async listConds(key: string, regs: number[] | null, q: Record<string, unknown>): Promise<{ conds: Prisma.Sql[]; scope: Prisma.Sql[]; search: SiteSearch }> {
     const conds: Prisma.Sql[] = [Prisma.sql`r.register_key = ${key}`, this.visibility(regs)];
     const site = oneParam(q, 'site_id');
     if (site !== undefined) {
@@ -494,6 +535,27 @@ export class RegistersService {
     // F3 (0.15.31): the AND/OR filter of a saved view, compiled on the server against the register's whitelist; the visibility above stays
     const adv = await this.filters.fromQuery(`register-${key}`, q);
     if (adv) conds.push(adv);
+    return { conds, scope, search };
+  }
+
+  async listRecords(auth: AuthContext, key: string, q: Record<string, unknown>): Promise<{ items: unknown[]; page: { limit: number; next_cursor: string | null }; counts: { total: number; filtered: number }; search?: PastedSearchDto }> {
+    const def = await this.definition(key);
+    const regs = await this.access.requireRegions(def.module_key, 'view');
+    const limit = parseLimit(oneParam(q, 'limit'));
+    const cursor = decodeCursor(oneParam(q, 'cursor'), 2);
+    const sortParam = oneParam(q, 'sort');
+    let orderBy = Prisma.sql`r.created_at DESC, r.id DESC`;
+    let offset = 0;
+    if (sortParam !== undefined) {
+      const fields = await this.db.tx.$queryRaw<{ code: string; field_type: string; options: unknown }[]>`
+        SELECT code, field_type, options FROM register_fields WHERE register_key = ${key} AND is_active`;
+      orderBy = Prisma.join([...sortKeys(sortParam, fields), Prisma.sql`r.created_at DESC`, Prisma.sql`r.id DESC`], ', ');
+    }
+    if (sortParam !== undefined && cursor && cursor[0] === 'off') {
+      offset = Number(cursor[1]);
+      if (!Number.isInteger(offset) || offset < 0) throw problems.validation([{ path: '/cursor', code: 'invalid', message: 'The cursor is not valid.' }]);
+    }
+    const { conds, scope, search } = await this.listConds(key, regs, q);
     // W8 item 6 (0.15.68): the counts, read with the caller's rights (the visibility above and row security), before the cursor narrows the rows.
     // D62: one pass over the register for both numbers (it used to be two full count(*) queries)
     const JOINS = Prisma.sql`FROM register_records r LEFT JOIN sites s ON s.id = r.site_id LEFT JOIN task_instances ti ON ti.id = r.task_id LEFT JOIN task_definitions td ON td.id = ti.task_def_id`;
@@ -503,17 +565,38 @@ export class RegistersService {
     const counts = { total: Number(cn?.total ?? 0), filtered: Number(cn?.filtered ?? 0) };
     // found / not found: sites in the register's regions AND in the caller's Sites view regions (never a region where the caller cannot see sites)
     const pasted = search.kind === 'list' ? await pastedSearchResult(this.db.tx, search, siteScope(regs, await this.access.regions('sites', 'view'))) : undefined;
-    if (cursor) conds.push(Prisma.sql`(r.created_at, r.id) < (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)`);
+    if (cursor && cursor[0] !== 'off') conds.push(Prisma.sql`(r.created_at, r.id) < (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)`);
     // D62: choose the page first (ids only, same filter, same sort), then compute the per-row workflow functions for those rows alone (the same pattern as GET /users, #408)
     const ids = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
-      SELECT r.id::text AS id ${JOINS} WHERE ${Prisma.join(conds, ' AND ')} ORDER BY r.created_at DESC, r.id DESC LIMIT ${limit + 1}`);
+      SELECT r.id::text AS id ${JOINS} WHERE ${Prisma.join(conds, ' AND ')} ORDER BY ${orderBy} LIMIT ${limit + 1} OFFSET ${offset}`);
     const rows = ids.length
       ? await this.db.tx.$queryRaw<RecordRow[]>(
-        this.baseSelect(auth, Prisma.sql`r.id = ANY(${ids.map((x) => x.id)}::uuid[])`, Prisma.sql`ORDER BY r.created_at DESC, r.id DESC`))
+        this.baseSelect(auth, Prisma.sql`r.id = ANY(${ids.map((x) => x.id)}::uuid[])`, Prisma.sql`ORDER BY ${orderBy}`))
       : [];
     const page = rows.slice(0, limit);
     const last = page[page.length - 1];
-    return { items: await this.dtos(auth, page), page: { limit, next_cursor: rows.length > limit && last ? encodeCursor([last.ts, last.id]) : null }, counts, ...(pasted ? { search: pasted } : {}) };
+    const nextCursor = rows.length > limit && last ? (sortParam !== undefined ? encodeCursor(['off', String(offset + limit)]) : encodeCursor([last.ts, last.id])) : null;
+    return { items: await this.dtos(auth, page), page: { limit, next_cursor: nextCursor }, counts, ...(pasted ? { search: pasted } : {}) };
+  }
+
+  /** Grid Excel b2 (0.15.3015, spec docs/plans/specs/grid-excel-features.md S2): the distinct values of one column within the permitted +
+   * filtered rows (the same conditions as the list), top 50 by count with their counts and a `more` flag; null = the blanks. The whitelist
+   * is the sort whitelist; the values reorder nothing and expose nothing beyond the rows the caller may already read. */
+  async columnValues(auth: AuthContext, key: string, col: string, q: Record<string, unknown>): Promise<{ values: { value: string | null; count: number }[]; more: boolean }> {
+    const def = await this.definition(key);
+    const regs = await this.access.requireRegions(def.module_key, 'view');
+    if (!/^[a-z0-9_]{1,60}$/.test(col)) throw problems.validation([{ path: '/col', code: 'invalid', message: 'The column is not valid.' }]);
+    const fields = await this.db.tx.$queryRaw<{ code: string; field_type: string; options: unknown }[]>`
+      SELECT code, field_type, options FROM register_fields WHERE register_key = ${key} AND is_active`;
+    const expr = columnValueSql(col, fields, '/col');
+    const { conds } = await this.listConds(key, regs, q);
+    const rows = await this.db.tx.$queryRaw<{ value: string | null; count: bigint }[]>(Prisma.sql`
+      SELECT NULLIF((${expr})::text, '') AS value, count(*) AS count
+      FROM register_records r LEFT JOIN sites s ON s.id = r.site_id LEFT JOIN task_instances ti ON ti.id = r.task_id LEFT JOIN task_definitions td ON td.id = ti.task_def_id
+      WHERE ${Prisma.join(conds, ' AND ')}
+      GROUP BY 1 ORDER BY count(*) DESC, 1 ASC NULLS LAST LIMIT 51`);
+    const top = rows.slice(0, 50).map((x) => ({ value: x.value, count: Number(x.count) }));
+    return { values: top, more: rows.length > 50 };
   }
 
   async get(auth: AuthContext, key: string, id: string, info?: TransitionInfo): Promise<Record<string, unknown>> {
