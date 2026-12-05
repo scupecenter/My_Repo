@@ -417,7 +417,8 @@ GuestAccessController,
       DataHubController, // 0.15.311 (0400): Data hub landing page
       FinanceHubController, // 0.15.361 (0406): Finance hub landing page
       FinanceBudgetController, // 0.15.673 (0673): budget and cost tracking
-    ],
+    
+      RegistersCopySettingsController, ],
     providers: [
       CustomWidgetsService, // 0.15.594 (own line)
       CustomRegistersService,
@@ -492,7 +493,8 @@ GuestAccessService,
       { provide: APP_INTERCEPTOR, useClass: TxInterceptor },
       { provide: APP_INTERCEPTOR, useClass: ExportLockInterceptor }, // 0.15.190 (0290): after TxInterceptor, so the lock is read inside the request transaction
       { provide: APP_FILTER, useClass: ProblemFilter },
-    ],
+    
+      RegistersCopySettingsService, ],
   })
   class AppModule {}
   return AppModule;

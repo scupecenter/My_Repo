@@ -2684,6 +2684,8 @@
   },
   "registers": {
     "duplicate_number": "Another record of this register already has this number ({{count}}). You can still save.",
+    "copy_sites": "Copy to sites",
+    "copy_sites_hint": "Make a new record at other sites from this one.",
     "duplicate": "Duplicate",
     "duplicate_hint": "Start a new record filled from this one. Nothing is saved until you save or submit.",
     "link_banner": "Opened from {{label}}: the link to that record is filled in. Nothing is saved yet. Check the form, then save or submit.",
@@ -10331,7 +10333,31 @@
     "hint_records": "Pick up to {{max}} date fields. Read only: dates change through their records.",
     "note_records": "{{shown}} of {{total}} loaded records have a date in the chosen fields."
   },
+  "copySites": {
+    "title": "Copy to sites: {{code}}",
+    "hint": "Each site gets its own new record, in Data Entry, filled from this one. The usual rights, locks and checks of each site apply, and the source record does not change. Nothing is kept in sync afterwards.",
+    "sites": "Sites to copy to",
+    "count": "{{n}} of {{max}} sites (the limit is set in Settings)",
+    "fields": "Fields to copy",
+    "fields_hint": "Numbers that are checked for duplicates (such as PR No.) start unticked. Documents, status and approvals are never copied.",
+    "reason_label": "Reason (kept in the audit log)",
+    "submit": "Copy to {{n}} sites",
+    "done": "Copied: {{copied}}. Skipped: {{skipped}}.",
+    "copied": "Open the new record",
+    "skipped": "Skipped",
+    "warning": "Warning on the new record",
+    "reason": {
+      "same_site": "this is the site of the source record",
+      "not_found": "the site is not visible to you",
+      "action_forbidden": "you may not create records here",
+      "not_eligible_holder": "you are not a Data Entry holder for this register",
+      "register_locked": "a column or the record is locked",
+      "duplicate": "this site already has a record of this register",
+      "validation_failed": "the site does not accept these values"
+    }
+  },
   "rowActions": {
+    "copy_sites": "Copy to sites",
     "duplicate": "Duplicate record",
     "label": "Row actions",
     "open": "Open",

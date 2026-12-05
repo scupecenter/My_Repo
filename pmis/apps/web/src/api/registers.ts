@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError, downloadFile } from './client';
+import type { components } from './schema';
 import type { ImportBatch, Job, ImportBatchResult, ImportDecisionRequest, ImportRow, Page, RegisterDefinition, RegisterRecord, RegisterRecordInput, RegisterRecordPatch, RegisterRecordState, RegisterRecordStep, Template, UploadedBatch, UserRef } from './types';
 
 export type RecordFilters = { q: string; region_id: string; state: string; record_type: string; site_id?: string; /** 0.15.240: intake-triage state (triage-enabled registers) */ triage?: string; /** 0.15.31 (F3): the AND/OR filter tree as JSON */ filter?: string };
@@ -47,6 +48,22 @@ export function useCreateRecord(key: string) {
     onError: (_e, _v, ctx) => ctx?.rollback(),
     onSettled: () => settle(qc, key),
   });
+}
+
+/** m124: copy one record to other sites (partial success: the answer lists the sites copied and skipped). */
+export type CopyToSitesBody = { site_ids: string[]; fields?: string[]; reason: string; request_id?: string };
+export type CopyToSitesResult = components['schemas']['RegisterCopyToSitesResult'];
+export function useCopyToSites(key: string) {
+  const qc = useQueryClient();
+  return useMutation<CopyToSitesResult, ApiError, { id: string; body: CopyToSitesBody }>({
+    mutationFn: ({ id, body }) => api.post<CopyToSitesResult>(`/registers/${key}/records/${id}/copy-to-sites`, { body }),
+    onSettled: () => settle(qc, key),
+  });
+}
+
+/** m124: the most sites one copy request may name (Settings, Registers). */
+export function useCopyToSitesLimit() {
+  return useQuery({ queryKey: ['registers-copy-limit'], queryFn: () => api.get<components['schemas']['RegistersCopySettings']>('/settings/registers/copy'), staleTime: 60_000 });
 }
 
 export function useUpdateRecord(key: string) {
@@ -164,7 +181,6 @@ export function useNewVersion(key: string) {
 
 // ---- template entry (contract 0.7.0: /templates, /import-batches)
 /** P3 (0.15.203): what changed between two versions of a template (default: the current one and the one before). */
-import type { components } from './schema';
 export type TemplateChanges = components['schemas']['TemplateChanges'];
 export const useTemplateChanges = (templateId: string, enabled = true) =>
   useQuery({ queryKey: ['template-changes', templateId], enabled, staleTime: 60_000, queryFn: () => api.get<TemplateChanges>(`/templates/${templateId}/changes`) });

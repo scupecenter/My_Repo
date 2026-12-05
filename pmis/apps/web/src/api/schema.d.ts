@@ -2099,7 +2099,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Module keys of current assignments that name no module (read only) */
+        /**
+         * Module keys of current assignments that name no module (read only)
+         * @description Gap 33. Lists each module key held by a current assignment that is neither a built-in module nor a custom register (matched on the part before the first dot, like the database), with the number
+         *     of assignments and people holding it. Such a key grants nothing. Needs `admin.users` view. Nothing is changed. Writes refuse the same keys with 422 `unknown_module` (bulk-assign, bulk-update, copy).
+         */
         get: operations["listUnknownAssignmentModules"];
         put?: never;
         post?: never;
@@ -5372,7 +5376,7 @@ export interface paths {
         /**
          * Derived "stopped at" issue rows (computed, never stored)
          * @description 0.15.87. One row per stopped site: the site is not finished (not completed or cancelled, On-Air milestone MS6 not approved) and has an open task that is late
-         *     (SLA colour red) or blocked (rejected or suspended). The row shows the LATEST such task in workflow order. `category` and `blocker_reason` come from the map
+         *     (SLA colour red) or blocked (rejected or suspended). The row shows the LATEST such task in workflow order. 0.15.4153: a site whose uplink site (a site code of the file) is not On-Air is stopped by that cause too, category `Telecom`, reason `Uplink Site Not Ready`, `why` `uplink_not_ready`; still one row per site (a site that also has a late or blocked task keeps that row and gets `uplink_not_ready` true). `category` and `blocker_reason` come from the map
          *     `/settings/issue-task-map`; a task without a map row shows `Other` and `not_classified` true. Read only; the caller's regions of `issues` apply.
          */
         get: operations["listIssueStoppedRows"];
@@ -8003,6 +8007,30 @@ export interface paths {
          * @description 0.15.203. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden`). `days` 1 to 365 (422 `validation_failed`, path `/days`), a reason and If-Match. Saving the values in force is 409 `invalid_transition`. Audited as `template_change_notice_update` with the values before and after.
          */
         put: operations["setTemplateChangeNotice"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/registers/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The most sites one Copy to sites request may name
+         * @description m124, migration 1415. Every signed-in user may read it. Default 25, range 1 to 100. Decision by Instinct as tech lead (spec PR 1471).
+         */
+        get: operations["getRegistersCopySettings"];
+        /**
+         * Change the most sites of one Copy to sites request (reason, If-Match, audited)
+         * @description m124. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise). `max_sites` 1 to 100 (422 `validation_failed`), a reason and If-Match. Saving the value in force is 409 `invalid_transition`. Audited as `registers_copy_cap_update` with before and after.
+         */
+        put: operations["setRegistersCopySettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -11798,6 +11826,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/{register_key}/records/{record_id}/copy-to-sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy a record to other sites (partial success)
+         * @description m124 (migrations 1415, 1416; decisions by Instinct as tech lead, spec PR 1471). Each target site goes through the register's own create path as the caller
+         *     (`reg_save_record`): rights per site, the entry-holder rule, locks, scope, duplicate checks and the create audit all apply per copy. A site that refuses
+         *     is listed as `skipped` with the error code as `reason` (never copied); the others are kept, so the answer is 200 with both lists. The copy starts in
+         *     `entry` with `data.copied_from` (source id, request id). Fields: the active, non-derived ones, without the duplicate-warned numbers (PR No., PO / WO No.)
+         *     unless listed in `fields`; `fields` narrows the list (422 `not_copyable` for an unknown code). Document slots are not copied; non-site dates are.
+         *     `site_ids` at most the Settings limit `registers.copy_max_sites` (default 25; 422 `too_many`). Registers without a site: 422 `not_site_scoped`.
+         *     The same `request_id` again returns the copies already made (`already: true`). The source is never changed. No sync after creation.
+         *     Audit: `register_record_create` and `register_record_copy` per copy, `register_record_copy_request` for the request. Needs `view` on the source.
+         */
+        post: operations["copyRegisterRecordToSites"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/{register_key}/records/{record_id}": {
         parameters: {
             query?: never;
@@ -14105,7 +14165,10 @@ export interface paths {
         };
         /** Where the CW PAC form takes its quantities (RG-ASB, migration 2912) */
         get: operations["getWarehousePacSettings"];
-        /** Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions) */
+        /**
+         * Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions)
+         * @description `If-Match` is optional; when it is sent, a stale version answers 412. A reason is required; the change is audited (`pac_qty_source_update`) with before and after.
+         */
         put: operations["putWarehousePacSettings"];
         post?: never;
         delete?: never;
@@ -25248,6 +25311,63 @@ export interface components {
             version: number;
             can_edit: boolean;
         };
+        /** @description m124. The setting `registers.copy_max_sites`: the most sites one Copy to sites request may name. */
+        RegistersCopySettings: {
+            max_sites: number;
+            /** @description The default (25). */
+            default_max_sites: number;
+            /** @description 1 */
+            min: number;
+            /** @description 100 */
+            max: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        RegisterCopyToSitesInput: {
+            /** @description Duplicates are ignored; at most the Settings limit. */
+            site_ids: string[];
+            /** @description Narrow the copied fields (codes of the register). */
+            fields?: string[];
+            reason: string;
+            /**
+             * Format: uuid
+             * @description Optional: repeat it to retry without copying twice.
+             */
+            request_id?: string;
+        };
+        RegisterCopyToSitesResult: {
+            /** Format: uuid */
+            source_id: string;
+            /** Format: uuid */
+            request_id: string;
+            requested: number;
+            copied: number;
+            skipped: number;
+            items: {
+                /** Format: uuid */
+                site_id: string;
+                site_code?: string | null;
+                /** @enum {string} */
+                status: "copied" | "skipped";
+                /**
+                 * Format: uuid
+                 * @description The new record (copied).
+                 */
+                record_id?: string;
+                /** @description The same request id had copied it before. */
+                already?: boolean;
+                /** @description The error code of the refusal (skipped), or same_site. */
+                reason?: string;
+                message?: string;
+                warnings?: {
+                    [key: string]: unknown;
+                }[];
+            }[];
+        };
         /** @description 0.15.322. The setting `imports.upload_policy`: what the Master import apply does with incomplete data. */
         ImportsUploadPolicy: {
             /** @enum {string} */
@@ -26450,6 +26570,9 @@ export interface components {
         };
         ImportsSettingsInput: components["schemas"]["WithReason"] & {
             async_rows: number;
+        };
+        RegistersCopySettingsInput: components["schemas"]["WithReason"] & {
+            max_sites: number;
         };
         CalendarConfirmationInput: components["schemas"]["WithReason"] & {
             /** @description true confirms the official calendar, false withdraws the confirmation. */
@@ -35040,35 +35163,6 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
-    listUnknownAssignmentModules: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The keys, possibly none. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: {
-                            module_key: string;
-                            assignments: number;
-                            users: number;
-                        }[];
-                        total: number;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     listAssignments: {
         parameters: {
             query?: {
@@ -35096,6 +35190,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PageEnvelope"] & {
                         items?: components["schemas"]["Assignment"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listUnknownAssignmentModules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The keys, possibly none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            module_key: string;
+                            assignments: number;
+                            users: number;
+                        }[];
+                        total: number;
                     };
                 };
             };
@@ -46010,6 +46133,62 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getRegistersCopySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistersCopySettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setRegistersCopySettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegistersCopySettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistersCopySettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getImportsUploadPolicy: {
         parameters: {
             query?: never;
@@ -52646,6 +52825,39 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    copyRegisterRecordToSites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterCopyToSitesInput"];
+            };
+        };
+        responses: {
+            /** @description The result per site. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterCopyToSitesResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getRegisterRecord: {
         parameters: {
             query?: never;
@@ -57025,6 +57237,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
                         qty_source: "as_built" | "net";
                         version: number;
                         /** Format: date-time */
@@ -57050,6 +57263,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["WithReason"] & {
+                    /** @enum {string} */
                     qty_source: "as_built" | "net";
                 };
             };
@@ -57063,6 +57277,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
                         qty_source: "as_built" | "net";
                         version: number;
                         /** Format: date-time */

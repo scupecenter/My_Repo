@@ -29,6 +29,7 @@ import { DrawerFrame, DrawerTabs, panelProps, useDrawerSettled, useReportDirty }
 import { DraftBar, useDraft } from './DraftBar';
 import { FollowButton } from './FollowButton';
 import { DocumentsPanel } from './RecordTools';
+import { CopyToSitesDialog } from './CopyToSitesDialog';
 import { RelatedRecords } from './RelatedRecords';
 import { AcquisitionSiteLocation } from './AcquisitionSiteLocation';
 import { SiteTaskField } from './SiteTaskField';
@@ -148,6 +149,7 @@ function TriageDialog({ open, op, registerKey, selfId, onClose, onSend }: { open
 export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = null }: { def: RegisterDefinition; record: RegisterRecord | null; onCreated: (id: string) => void; /** a new record opened as a copy of this one */ copyOf?: RegisterRecord | null }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
+  const [copySites, setCopySites] = useState(false);
   const key = rawDef.register_key;
   const lang = i18n.language;
   const rk = key;
@@ -583,6 +585,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
           </div>
         )}
         <div className="flex flex-wrap gap-2">
+          {record && def.site_scoped && <button className="btn" data-testid="reg-copy-sites" title={t('registers.copy_sites_hint')} disabled={busy} onClick={() => setCopySites(true)}><Copy size={16} />{t('registers.copy_sites')}</button>}
           {record && <button className="btn" data-testid="reg-duplicate" title={t('registers.duplicate_hint')} disabled={busy} onClick={duplicate}><Copy size={16} />{t('registers.duplicate')}</button>}
           {record && act('new_version') && <button className="btn" data-testid="reg-new-version" disabled={busy} onClick={() => newVersion.mutate(record, { onSuccess: (r) => { toast(t('registers.version_created')); onCreated(r.id); }, onError: fail })}><FilePlus2 size={16} />{t('registers.new_version')}</button>}
           {record && act('transfer') && <button className="btn" data-testid="reg-transfer" disabled={busy} onClick={() => transfer.mutate({ record }, { onSuccess: () => toast(t('registers.transferred')), onError: fail })}><ArrowRightLeft size={16} />{t('registers.transfer')}</button>}
@@ -597,6 +600,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
           {record && act('approve') && <button className="btn btn-primary ms-auto" data-testid="reg-approve" disabled={busy} onClick={() => run('approve', record)}><Check size={16} />{t('approvals.approve')}</button>}
         </div>
       </footer>
+      {record && def.site_scoped && copySites && <CopyToSitesDialog def={def} record={record} open onClose={() => setCopySites(false)} />}
       {record && <RejectDialog open={rejecting} title={t('approvals.reject_title', { site: record.site_code ?? name })} onClose={() => setRejecting(false)} onSend={(note) => run('reject', record, note)} />}
       {record && <TriageDialog open={!!triaging} op={triaging} registerKey={key} selfId={record.id} onClose={() => setTriaging(null)} onSend={(note, dup) => triaging && triageRun(triaging, note, dup)} />}
       {record && <RejectDialog open={voiding} title={t('registers.void_title')} onClose={() => setVoiding(false)} onSend={(note) => run('void', record, note)} />}
