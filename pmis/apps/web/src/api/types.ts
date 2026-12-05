@@ -18,6 +18,7 @@ export type ApprovalItem = S['ApprovalItem'];
 export type BulkResult = S['BulkResult'];
 export type StaffCard = S['StaffCard'];
 export type Notification = S['Notification'];
+export type NotificationGroup = S['NotificationGroup'];
 export type Follow = S['Follow'];
 export type TaskTimeInState = S['TaskTimeInState'];
 export type TimeInStateReport = S['TimeInStateReport'];
