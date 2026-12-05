@@ -4,6 +4,7 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.4838 (2026-12-03): U-17, snag types as record types of the register `snags` and their photo rules as photo slots (migration 4838, mirror `db/sql/4838_snag_types_record_types.sql`; spec `docs/plans/specs/u17-snags-register.md` step 5). Database only, no path or schema change.
     - 0.15.4827 (2026-12-03): U-17 step 4 (migration 4827, mirror `db/sql/4827_snags_register_copy.sql`). SQL only.
     - 0.15.4826 (2026-12-03): U-17 step 3 (migration 4826, mirror `db/sql/4826_snags_matrix_cells.sql`). SQL only; the register stays off.
     - 0.15.4821 (2026-12-03): U-17 step 2 (migration 4821, mirror `db/sql/4821_snags_register_row.sql`). Additive, database only: register definition `snags` and its fields, switched off, module quality. No route or key.
