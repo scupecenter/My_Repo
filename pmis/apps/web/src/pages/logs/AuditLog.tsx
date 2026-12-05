@@ -49,7 +49,7 @@ export function Diff({ before, after }: { before?: Record<string, unknown> | nul
   ];
   return (
     <StandardTable
-      screen="audit-diff"
+      screen="audit-diff" exportName="audit-diff"
       testid="audit-diff"
       cols={cols}
       rows={rows}

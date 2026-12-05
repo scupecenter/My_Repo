@@ -123,7 +123,7 @@ export function OpsScorecardCard({ ops }: { ops: Ops }) {
           </div>
           {s.worst && s.worst.length > 0 && (
             <StandardTable
-              screen="dashboard-scorecard"
+              screen="dashboard-scorecard" exportName="dashboard-scorecard"
               testid="dash-scorecard-worst"
               cols={worstCols}
               rows={s.worst}
