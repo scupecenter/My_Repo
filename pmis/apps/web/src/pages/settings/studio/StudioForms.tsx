@@ -16,6 +16,7 @@ import { masterCol, nextMilestone } from './studioModel';
 import { ClosingToggle } from './StudioClosing';
 import type { Ctx } from './studioCtx';
 import { TaskColumnsCard } from './StudioColumns';
+import { TaskRegisterSourcesCard } from './StudioSources';
 
 /** A calm card: white, 12px radius, 1px border, 16 to 18px padding. */
 export function StudioCard({ title, children, testid, aside }: { title: string; children: ReactNode; testid: string; aside?: ReactNode }) {
@@ -157,6 +158,8 @@ export function TaskForm({ c, code }: { c: Ctx; code: string }) {
         <p className="text-sm">{t('studio.has_documents')}: <b data-testid="studio-has-docs">{task.has_documents ? t('common.yes') : t('common.no')}</b></p>
         <Link className="inline-flex min-h-11 items-center text-sm text-link underline" to="/admin/settings/documents/types" data-testid="studio-docs-link">{t('studio.open_library')}</Link>
       </StudioCard>
+
+      <TaskRegisterSourcesCard code={code} />
 
       <TaskColumnsCard c={c} code={code} />
 
