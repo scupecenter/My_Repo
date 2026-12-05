@@ -27,7 +27,7 @@ const inputSchema = z.object({
   name_ar: z.string().trim().max(200).optional(),
   description_en: z.string().max(2000).optional(),
   description_ar: z.string().max(2000).optional(),
-  // Deprecated (owner decision 2026-10-29: roles are flat). Still accepted so an old client keeps working, but only as null.
+  // Deprecated (recorded decision 2026-10-29: roles are flat). Still accepted so an old client keeps working, but only as null.
   parent_role_id: z.guid().nullable().optional(),
   default_profile_id: z.guid().nullable().optional(),
   default_region_ids: regionScope.optional(),

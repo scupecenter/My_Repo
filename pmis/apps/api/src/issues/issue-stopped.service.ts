@@ -16,7 +16,7 @@ const mapSchema = z.object({ category: z.string().trim().min(1).max(80), reason:
 /**
  * 0171 (contract 0.15.87): the "stopped at" issue rows are COMPUTED, never stored. A site is stopped when it is not finished (not completed or cancelled,
  * On-Air milestone not approved) and has at least one open task that is late (the SLA colour red, the same rule as the My Work "late" bucket) or blocked
- * (rejected or suspended). The row shows the LATEST such task in workflow order (stage sequence, then task order), owner decision 20:18.
+ * (rejected or suspended). The row shows the LATEST such task in workflow order (stage sequence, then task order), recorded decision 20:18.
  * 0.15.4153: an in-delivery site whose uplink site (Master L, a site code of the file) is not On-Air is stopped by that cause as well, category Telecom, reason
  * Uplink Site Not Ready; still one row per site. Category and reason of a task come from the editable map issue_task_map (Settings), never from a hidden rule. A row closes by itself when the cause is gone.
  */

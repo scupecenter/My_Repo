@@ -72,13 +72,13 @@ From how the team used the Master sheet:
 9. Download the current view to Excel with the same headers, colours and frozen panes.
 10. Selection totals (count, sum, min, max) in the status bar.
 
-## Settings placement rule (owner decision 2026-11-15)
+## Settings placement rule (recorded decision 2026-11-15)
 
 - **Global settings live in one place: Administration > Settings**, as tabs. Anything that applies across the system goes there: work calendar, SLA rules (with the F14 bulk SLA admin inside the existing "SLA rules" tab, not a new tab), weight sets, lists (F17 extends the existing "Lists" tab), register columns, Site Master column-to-menu mapping (F15, new tab "Site Master columns"), workflow, document library, notification policy and the rest.
 - **Local settings stay inside their module** (a toolbar "settings" button or panel on that page): per-view items such as saved views, frozen columns, column width and order for the user, a register's own record options. They never duplicate a global setting; when a local screen needs a global one, it links to the Settings tab.
 - No setting exists in two places. A new feature first checks for an existing Settings tab and extends it.
 
-## F19 Settings tabs regrouped (owner decision 2026-11-15)
+## F19 Settings tabs regrouped (recorded decision 2026-11-15)
 
 One-word tab names, related items grouped, no duplicates (18 tabs become 11):
 

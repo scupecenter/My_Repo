@@ -11,7 +11,7 @@ import { SITE_APPROVE_GRANTS } from './tpl-stream-helpers';
 import { Actor, Site, actor, makeSite, makeTask, plainAdmin, setCell } from './wf-helpers';
 
 /**
- * Migration 0122 (owner decision 2026-11-17, "Re-apply the file with direct approval"): a System Admin applies again a historical Master file that another run
+ * Migration 0122 (recorded decision 2026-11-17, "Re-apply the file with direct approval"): a System Admin applies again a historical Master file that another run
  * already applied, with the direct approval; the open Master batches of the earlier loads are discarded first (audited), nothing is approved twice. And the
  * overall status of a site follows its milestones (the dashboard rule). Its own database (TEST_DATABASE_URL_HRAP): the re-apply discards every open historical
  * Master batch of the database. Synthetic data only. Region 6.

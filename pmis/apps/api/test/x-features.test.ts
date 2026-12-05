@@ -547,7 +547,7 @@ describe('DD6 via', () => {
   });
 
   it('marks the bulk approval rows with bulk by default', async () => {
-    // two fixed levels (owner decision 2026-11-01): the bulk action of the L2 holder is the approval; the middle "pass" exists only for 3-level snapshots
+    // two fixed levels (recorded decision 2026-11-01): the bulk action of the L2 holder is the approval; the middle "pass" exists only for 3-level snapshots
     const e = await actor(app, db, { level: 'entry' });
     const a = await actor(app, db, { level: 'approve' });
     const s = await site();

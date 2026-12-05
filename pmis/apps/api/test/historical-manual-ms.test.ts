@@ -10,7 +10,7 @@ import { SITE_ENTRY_GRANTS } from './tpl-stream-helpers';
 import { Actor, Site, actor, makeSite, makeTask, plainAdmin } from './wf-helpers';
 
 /**
- * Migration 0129 (owner decision "Option 2", 2026-11-19): on a site of a historical Master load approved directly, a manual milestone (Site RFI, MS4) that the
+ * Migration 0129 (recorded decision "Option 2", 2026-11-19): on a site of a historical Master load approved directly, a manual milestone (Site RFI, MS4) that the
  * site moved past (a later task approved with an actual date) is approved directly with its pre-filled date, or with none, with the date of the earliest
  * later task approved (inferred), as an admin override of kind historical_manual_ms_approved; it runs in the settle loop of 0127, in the catch-up and at the
  * end of every historical load approved directly; the revert door takes it back (open with its pre-filled date) and it is never applied again; a live site, a

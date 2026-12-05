@@ -40,7 +40,7 @@ const proposalSchema = z.object({
   reason: z.string().trim().min(1).max(2000),
 }).strict().refine((b) => b.custom !== undefined || b.identity !== undefined, { message: 'send custom or identity', path: ['custom'] });
 
-/** Migration 0088 (owner decision 2026-11-12 (2)): the direct edit of a System Admin. The values are checked by the database, which answers the field errors; here only the shape is. */
+/** Migration 0088 (recorded decision 2026-11-12 (2)): the direct edit of a System Admin. The values are checked by the database, which answers the field errors; here only the shape is. */
 const adminEditSchema = z.object({
   reason: z.string().trim().min(3).max(2000),
   identity: z.record(z.string(), z.unknown()).optional(),
