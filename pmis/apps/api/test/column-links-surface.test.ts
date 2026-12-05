@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { startApp, superDb } from './helpers';
 import { type Actor, makeSite, plainAdmin, type Site } from './wf-helpers';
 
-/** Migration 4152 (records review 2026-12-05, G-B17): contract_boq.warehouse_item_id is a declared link, and the Related
+/** Migration 4156 (records review 2026-12-05, G-B17): contract_boq.warehouse_item_id is a declared link, and the Related
  * panel shows the company a record names (record column external_party_id or a supplier_party_id field) with a link to the company page. */
 let app: NestExpressApplication;
 let db: PgClient;
@@ -28,7 +28,7 @@ afterAll(async () => {
   await app.close();
 });
 
-describe('column and party links on the link surface (4152)', () => {
+describe('column and party links on the link surface (4156)', () => {
   it('declares contract_boq.warehouse_item_id -> warehouse (enforce off)', async () => {
     const l = await db.query(`SELECT target_register, enforce FROM register_links WHERE register_key = 'contract_boq' AND field_code = 'warehouse_item_id'`);
     expect(l.rows.length).toBe(1);

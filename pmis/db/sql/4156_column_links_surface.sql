@@ -3,7 +3,7 @@
 -- (record column external_party_id, or a supplier_party_id data field) with a link to the company page. The party groups are read in the
 -- definer door (the app role does not read external_parties everywhere); visible only with the Contractors or Procurement view, as the
 -- company page itself. Stacked on 4147 (record_related_table_links gains the party phase and the record's party column).
--- Mirror: apps/api/prisma/migrations/4152_column_links_surface/migration.sql (byte-identical).
+-- Mirror: apps/api/prisma/migrations/4156_column_links_surface/migration.sql (byte-identical).
 SELECT set_config('app.region_ids', '*', true);
 
 -- G-B17(a): the warehouse link of a BOQ line is declared, so the picker, the orphan report and the Related panel all see it
