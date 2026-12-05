@@ -44,6 +44,8 @@
 | [site-acceptance-pack.md](site-acceptance-pack.md) | One archive of the approved PAC, FAC and HOTO files of a site |
 | [gantt-critical-path.md](gantt-critical-path.md) | Critical path and finish date on the site timeline |
 
+| [gantt-critical-path.md](gantt-critical-path.md) | Critical path and finish date on the site timeline |
+
 | [gantt-what-if.md](gantt-what-if.md) | What-if date move on the site timeline (not saved) |
 | [comment-threads.md](comment-threads.md) | Reply under a comment and comment about one field |
 | [range-edit.md](range-edit.md) | Copy, paste and fill down a range of cells on the Site Master grid |
@@ -60,6 +62,7 @@
 | [dash_compare_all.md](dash_compare_all.md) | One Compare with period for the dashboard |
 | [dash_keyboard.md](dash_keyboard.md) | Keyboard and still dashboard |
 | [dash_print.md](dash_print.md) | Print and export of the dashboard |
+| [contractor-hub.md](contractor-hub.md) | See a contractor's orders, teams, score, documents, snags and issues on its company page |
 | [dash_screen.md](dash_screen.md) | Dashboard screen settings, preview and reset |
 | [phone-layout.md](phone-layout.md) | Bottom tab bar, pull to refresh and one-hand shortcuts on a phone |
 | [pinned-rows.md](pinned-rows.md) | Pinned tasks and sites on My Work and the Daily Plan |

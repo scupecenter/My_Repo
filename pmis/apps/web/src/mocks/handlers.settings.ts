@@ -2318,6 +2318,7 @@ export const settingsHandlers = [
   http.put(`${B}/settings/ui-features`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const p = ver(request, UF().version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
     const b = await body<{ sections?: Record<string, Record<string, unknown>>; reason?: string } & Record<string, unknown>>(request);
     const errs: { path: string; code: string }[] = [];
     for (const k of Object.keys(b)) if (k !== 'sections' && k !== 'reason') errs.push({ path: `/${k}`, code: 'unknown_key' });
@@ -2450,6 +2451,19 @@ export const settingsHandlers = [
         for (const k of Object.keys(o)) if (!['enabled', 'change_days'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         if (o.enabled !== undefined && typeof o.enabled !== 'boolean') errs.push({ path: `${path}/enabled`, code: 'invalid' });
         if (o.change_days !== undefined && (!Number.isInteger(o.change_days) || (o.change_days as number) < 1 || (o.change_days as number) > 30)) errs.push({ path: `${path}/change_days`, code: 'out_of_range' });
+      } else if (name === 'contractor_hub') {
+        for (const k of Object.keys(o)) if (!['widgets', 'keys'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        const w = o.widgets as Record<string, unknown> | undefined;
+        if (w !== undefined) for (const k of Object.keys(w)) {
+          if (!['orders', 'teams', 'score', 'docs', 'snags', 'issues', 'ncr', 'delay'].includes(k)) errs.push({ path: `${path}/widgets/${k}`, code: 'unknown_key' });
+          else if (typeof w[k] !== 'boolean') errs.push({ path: `${path}/widgets/${k}`, code: 'invalid' });
+        }
+        const ks = o.keys as Record<string, unknown> | undefined;
+        if (ks !== undefined) for (const k of Object.keys(ks)) {
+          const a = ks[k];
+          if (!['orders', 'issues', 'ncr', 'delay'].includes(k)) errs.push({ path: `${path}/keys/${k}`, code: 'unknown_key' });
+          else if (!Array.isArray(a) || a.length > 10 || a.some((x) => typeof x !== 'string' || !/^[a-z0-9_]{2,40}$/.test(x))) errs.push({ path: `${path}/keys/${k}`, code: 'invalid' });
+        }
       } else if (name === 'finance_hub') {
         for (const k of Object.keys(o)) if (!['widgets', 'settle_warn_days', 'aging_days', 'match_tolerance_pct', 'block_payment'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         if (o.match_tolerance_pct !== undefined && (typeof o.match_tolerance_pct !== 'number' || o.match_tolerance_pct < 0 || o.match_tolerance_pct > 100)) errs.push({ path: `${path}/match_tolerance_pct`, code: 'invalid' });
@@ -2615,6 +2629,7 @@ export const settingsHandlers = [
     return HttpResponse.json({ task_code: row.task_code, is_none: !!b.no_sla });
   }),
   http.get(`${B}/reports/gecol-hlc-counts`, () => { const g = guard(); if (g) return g; return HttpResponse.json(GECOL_HLC_COUNTS); }),
+  http.get(`${B}/entities/:kind/:id/related`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ kind: 'company', groups: [{ group: 'register', register_key: 'procurement', count: 2, truncated: false, items: [] }, { group: 'register', register_key: 'issues', count: 1, truncated: false, items: [] }, { group: 'task', register_key: null, count: 4, truncated: false, items: [] }] }); }),
   http.get(`${B}/reports/contractor-performance`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ as_of: '2026-11-26T12:00:00.000Z', thresholds: perf.thresholds, items: PERF_ROWS }); }),
   http.get(`${B}/settings/contractor-performance`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ thresholds: perf.thresholds, version: perf.version, can_edit: true, updated_at: null, updated_by: null }, tag(perf.version)); }),
   http.put(`${B}/settings/contractor-performance`, async ({ request }) => {
