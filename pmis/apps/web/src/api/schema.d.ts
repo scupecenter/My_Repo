@@ -9357,14 +9357,14 @@ export interface paths {
         };
         /**
          * The files and exports limits (0.15.2771)
-         * @description 0.15.2771. The setting `files.limits`: `company_file_max_mb` (1 to 200, default 25), `media_export_max_items` (10 to 5000, default 1000), `presence_minutes` (1 to 60, default 5) and
-         *     `finance_scan_max_rows` (50 to 5000, default 200). `ranges` repeats the default and range of each key. `environment` lists the import limits the server reads from its environment
+         * @description 0.15.2771. The setting `files.limits`: `company_file_max_mb` (1 to 200, default 25), `media_export_max_items` (10 to 5000, default 1000), `presence_minutes` (1 to 60, default 5),
+         *     `finance_scan_max_rows` (50 to 5000, default 200) and `branding_image_max_kb` (16 to 2048, default 256; 0.15.4875). `ranges` repeats the default and range of each key. `environment` lists the import limits the server reads from its environment
          *     (numbers only, read-only: a change needs the installer and a restart). `version` is 0 until the first save and moves on every save (the ETag). Reads need `admin.settings` view.
          */
         get: operations["getFileLimits"];
         /**
          * Save the files and exports limits (reason, If-Match, audited)
-         * @description 0.15.2771. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). All four numbers are sent. Field errors (422 `validation_failed`,
+         * @description 0.15.2771. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). All five numbers are sent. Field errors (422 `validation_failed`,
          *     code `invalid` or `unknown_key`) name the path. One audit row `file_limits_update` with before and after values and the reason. A saved value applies within 30 seconds.
          */
         put: operations["setFileLimits"];
@@ -26391,6 +26391,7 @@ export interface components {
             media_export_max_items: number;
             presence_minutes: number;
             finance_scan_max_rows: number;
+            branding_image_max_kb: number;
         };
         FileLimitRange: {
             default: number;
@@ -26413,6 +26414,7 @@ export interface components {
                 media_export_max_items: components["schemas"]["FileLimitRange"];
                 presence_minutes: components["schemas"]["FileLimitRange"];
                 finance_scan_max_rows: components["schemas"]["FileLimitRange"];
+                branding_image_max_kb: components["schemas"]["FileLimitRange"];
             };
             environment: components["schemas"]["FileLimitEnvironment"][];
         };
