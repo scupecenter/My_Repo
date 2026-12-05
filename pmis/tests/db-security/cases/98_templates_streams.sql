@@ -234,7 +234,7 @@ SELECT imp_stage_master('TPL-CIVIL', 1, 'x.xlsx', 'x', '[]'::jsonb);
 -- @end
 
 -- @case TS-26
--- @title Alice sends the Benghazi stream batch (outside her region): it does not exist for her
+-- @title Alice sends the City B stream batch (outside her region): it does not exist for her
 -- @category templates-streams
 -- @actor ALICE
 -- @region 1
@@ -243,7 +243,7 @@ SELECT imp_submit_batch('{{BATCH_STREAM_BEN}}', NULL, false);
 -- @end
 
 -- @case TS-27
--- @title Alice decides the task rows of the Benghazi stream batch
+-- @title Alice decides the task rows of the City B stream batch
 -- @category templates-streams
 -- @actor ALICE
 -- @region 1
@@ -252,7 +252,7 @@ SELECT imp_decide_batch('{{BATCH_STREAM_BEN}}', NULL, 'approve', 'all', NULL, NU
 -- @end
 
 -- @case TS-28
--- @title Alice sends a stream batch that Carol uploaded (Tripoli, visible to her)
+-- @title Alice sends a stream batch that Carol uploaded (City A, visible to her)
 -- @category templates-streams
 -- @actor ALICE
 -- @region 1
@@ -270,7 +270,7 @@ SELECT imp_decide_batch('{{BATCH_STREAM_TRI}}', NULL, 'discard', 'all', NULL, NU
 -- @end
 
 -- @case TS-30
--- @title A Tripoli session does not see the Benghazi stream batch
+-- @title A City A session does not see the City B stream batch
 -- @category templates-streams
 -- @actor ALICE
 -- @region 1
@@ -279,7 +279,7 @@ SELECT count(*) FROM import_batches WHERE file_name = 'sec-stream-ben.xlsx';
 -- @end
 
 -- @case TS-31
--- @title A Tripoli session does not read the task rows of the Benghazi stream batch
+-- @title A City A session does not read the task rows of the City B stream batch
 -- @category templates-streams
 -- @actor ALICE
 -- @region 1
@@ -288,7 +288,7 @@ SELECT count(*) FROM v_import_rows WHERE batch_id = '{{BATCH_STREAM_BEN}}';
 -- @end
 
 -- @case TS-32
--- @title Bob, who uploaded the Benghazi stream batch, sees the batch from a Tripoli session but not its Benghazi task row
+-- @title Bob, who uploaded the City B stream batch, sees the batch from a City A session but not its City B task row
 -- @category templates-streams
 -- @actor BOB
 -- @region 1

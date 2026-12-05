@@ -53,13 +53,13 @@ describe('System Log: the side menu entry', () => {
 });
 
 describe('System Log: the page', () => {
-  it('lists the rows newest first with time (Tripoli), level, source, message, user with employee ID and request ID', async () => {
+  it('lists the rows newest first with time (City A), level, source, message, user with employee ID and request ID', async () => {
     await signIn('pm');
     renderApp(<SystemLog />);
     await waitFor(() => expect(rows().length).toBe(6));
     const first = rows()[0]!;
     expect(first).toHaveAttribute('data-testid', 'syslog-table-row-81');
-    expect(first).toHaveTextContent('2026-11-09 10:12:44'); // 08:12:44Z on the Tripoli clock (UTC+2)
+    expect(first).toHaveTextContent('2026-11-09 10:12:44'); // 08:12:44Z on the City A clock (UTC+2)
     expect(within(first).getByTestId('syslog-level-81')).toHaveTextContent('Warning');
     expect(first).toHaveTextContent('template-check');
     expect(first).toHaveTextContent('template upload rejected: not_xlsx');
@@ -148,7 +148,7 @@ describe('System Log: the page', () => {
 });
 
 describe('System Log: helpers', () => {
-  it('sends Tripoli calendar days: from the start of the day, to the start of the next day (exclusive)', () => {
+  it('sends City A calendar days: from the start of the day, to the start of the next day (exclusive)', () => {
     expect(sysQuery({ ...EMPTY_SYS_FILTER, from: '2026-11-09', to: '2026-11-09', source: ' mail ', q: ' x ' }))
       .toEqual({ level: '', source: 'mail', q: 'x', from: '2026-11-09T00:00:00+02:00', to: '2026-11-10T00:00:00+02:00' });
     expect(sysQuery({ ...EMPTY_SYS_FILTER, to: '2026-12-31' }).to).toBe('2027-01-01T00:00:00+02:00');

@@ -304,7 +304,7 @@ describe('SLA rule sets: versions, publishing and applying to open tasks', () =>
     expect((await plain.api.call('patch', `/settings/sla-rule-sets/${draftId}`, { reason: 'try', rules: [rule()] }, { 'If-Match': draftTag })).status).toBe(403);
   });
 
-  it('changes D-1 to 4 to 6 working days (2 to 3 in Tripoli) in the draft and previews the effect on open tasks', async () => {
+  it('changes D-1 to 4 to 6 working days (2 to 3 in City A) in the draft and previews the effect on open tasks', async () => {
     const patch = await admin.api.call('patch', `/settings/sla-rule-sets/${draftId}`, { reason: 'D-1 is tighter in Tripoli, looser elsewhere', rules: [
       rule({ overrides: [{ region_id: 1, min_working_days: 2, max_working_days: 3 }] }),
     ] }, { 'If-Match': draftTag });
@@ -351,7 +351,7 @@ describe('SLA rule sets: versions, publishing and applying to open tasks', () =>
     expect((await admin.api.call('get', '/settings/sla-rule-sets')).body.items.map((s: { version: number }) => s.version)).toEqual([2, 1]);
     // history: the old row is closed at the effective date, the new one starts on it
     const hist = await admin.api.call('get', `/settings/sla-rules?task_code=D1&include_history=true&active_on=${today}`);
-    expect(hist.body.items).toHaveLength(2);                                   // the base rule and the Tripoli override
+    expect(hist.body.items).toHaveLength(2);                                   // the base rule and the City A override
     expect(hist.body.items.find((r: { region_id: number | null }) => r.region_id === null)).toMatchObject({ min_working_days: 4, max_working_days: 6, effective_from: today, set_version: 2 });
     expect(hist.body.items.find((r: { region_id: number | null }) => r.region_id === 1)).toMatchObject({ min_working_days: 2, max_working_days: 3 });
     // the seed carries two task_definitions with code D1 (two workflow versions); the publish closes the rules of the draft's
@@ -362,7 +362,7 @@ describe('SLA rule sets: versions, publishing and applying to open tasks', () =>
     // the task opened before keeps version 1
     const grid = async (site: Site) => (await admin.api.call('get', `/sites/${site.id}/tasks`)).body.stages.flatMap((s: { tasks: unknown[] }) => s.tasks).find((t: { task_code: string }) => t.task_code === 'D1');
     expect((await grid(openBefore.site)).sla).toMatchObject({ min_wd: 3, max_wd: 5, rule_set_version: 1 });
-    // a task that opens now uses version 2, and the Tripoli override (2 to 3)
+    // a task that opens now uses version 2, and the City A override (2 to 3)
     const fresh = await openD1(0);
     expect((await grid(fresh.site)).sla).toMatchObject({ min_wd: 4, max_wd: 6, rule_set_version: 2 });
     const tripoli = await openD1(0, 1);
