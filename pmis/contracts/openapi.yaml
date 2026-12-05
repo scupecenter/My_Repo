@@ -9,6 +9,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.1540 (2026-12-01): warehouse stores, part 1 (WH-10; migration 1540, mirror `db/sql/1540_wh_stores.sql`). Additive. `GET /warehouse/stores` (optional `include_inactive=true`), `POST /warehouse/stores` and `PUT /warehouse/stores/{store_id}` (System Admin or a delegate of warehouse.items.edit for all regions, a reason, If-Match optional on PUT, audited). New schema `WarehouseStore`. Configuration only: no stock moves through a store yet. New admin function `admin_save_store` (same door and role as the reorder limit).
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
@@ -20720,6 +20721,71 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/stores:
+    get:
+      tags: [warehouse]
+      operationId: listWarehouseStores
+      summary: Stores of the regions the caller may read (contract 0.15.1540)
+      parameters:
+      - {name: include_inactive, in: query, required: false, schema: {type: boolean}}
+      responses:
+        '200':
+          description: The stores, by code.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/WarehouseStore'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [warehouse]
+      operationId: createWarehouseStore
+      summary: Create a store (System Admin or a delegate of warehouse.items.edit for all regions)
+      x-db-path: admin_save_store
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WarehouseStoreInput'}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WarehouseStore'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/stores/{store_id}:
+    put:
+      tags: [warehouse]
+      operationId: putWarehouseStore
+      summary: Change or switch off a store (a store is never deleted)
+      x-db-path: admin_save_store
+      parameters:
+      - {name: store_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: If-Match, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WarehouseStoreInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WarehouseStore'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /warehouse/reorder-limits:
     get:
       tags: [warehouse]
@@ -37437,6 +37503,29 @@ components:
         short_lines: { type: integer }
         pending_lines: { type: integer }
         lines: { type: array, items: { $ref: '#/components/schemas/SiteDispatchLine' }, description: 'Only on GET /warehouse/dispatch-status/{site_id}.' }
+    WarehouseStore:
+      type: object
+      description: '0.15.1540. A store of a region. Configuration; never deleted, only switched off.'
+      required: [id, code, name_en, region_id, is_active, version]
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: string}
+        name_en: {type: string}
+        name_ar: {type: [string, 'null']}
+        region_id: {type: integer}
+        is_active: {type: boolean}
+        version: {type: integer}
+    WarehouseStoreInput:
+      allOf:
+      - {$ref: '#/components/schemas/WithReason'}
+      - type: object
+        required: [code, name_en, region_id]
+        properties:
+          code: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9_-]{0,29}$'}
+          name_en: {type: string, minLength: 1, maxLength: 120}
+          name_ar: {type: [string, 'null'], minLength: 1, maxLength: 120}
+          region_id: {type: integer}
+          is_active: {type: boolean}
     WarehouseItemSupplier:
       type: object
       description: '0.15.1541. A supplier of a warehouse item.'
