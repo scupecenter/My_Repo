@@ -1,5 +1,6 @@
+import { fileLimit } from '../file-limits/file-limits';
 import { Injectable, Logger, StreamableFile } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { isIP } from 'node:net';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
@@ -28,6 +29,7 @@ const SEC_EVENTS = ['sign_in_started', 'sign_in_succeeded', 'callback_account_mi
   'session_expired', 'session_ended', 'session_revoked_by_admin', 'mfa_exemption_granted', 'mfa_exemption_revoked', 'step_up_passed', 'step_up_failed',
   'break_glass_used', 'two_factor_passed', 'two_factor_failed', 'recovery_code_used', 'two_factor_enrolled', 'password_changed', 'password_reset', 'project_data_reset'];
 /** "Online" = real activity inside this window (contract ActiveSession.status). */
+/** Default minutes a person counts as online; the limit an admin sets (Settings > Data > Files and exports limits) is read through fileLimit('presence_minutes'). */
 export const PRESENCE_MINUTES = 5;
 /** Rows per log export file (owner answer Q170): a larger export is refused with 422 `too_many_rows`, never cut. */
 const SEVERITIES = ['info', 'low', 'medium', 'high', 'critical'] as const;
@@ -428,14 +430,14 @@ export class LogsService {
     if (status && !['online', 'idle'].includes(status)) throw fieldError('/status', 'status is online or idle.');
     const text = oneParam(q, 'q');
     const conds: Prisma.Sql[] = [Prisma.sql`s.revoked_at IS NULL`, Prisma.sql`s.expires_at > now()`, Prisma.sql`s.last_activity_at > now() - interval '8 hours'`];
-    if (status === 'online') conds.push(Prisma.sql`s.last_activity_at > now() - make_interval(mins => ${PRESENCE_MINUTES}::int)`);
-    if (status === 'idle') conds.push(Prisma.sql`s.last_activity_at <= now() - make_interval(mins => ${PRESENCE_MINUTES}::int)`);
+    if (status === 'online') conds.push(Prisma.sql`s.last_activity_at > now() - make_interval(mins => ${fileLimit('presence_minutes')}::int)`);
+    if (status === 'idle') conds.push(Prisma.sql`s.last_activity_at <= now() - make_interval(mins => ${fileLimit('presence_minutes')}::int)`);
     if (text) conds.push(Prisma.sql`(u.display_name ILIKE ${'%' + text.replace(/[\\%_]/g, (x) => '\\' + x) + '%'} OR trim(u.employee_id) = ${text})`);
     return this.db.tx.$queryRaw<{ id: string; user_id: string; display_name: string; employee_id: string | null; created_at: Date; last_activity_at: Date; current_screen: string | null;
       auth_method: string; ip: string | null; user_agent: string | null; two_factor: boolean; online: boolean }[]>(Prisma.sql`
       SELECT s.id::text AS id, s.user_id::text AS user_id, u.display_name, nullif(trim(u.employee_id), '') AS employee_id, s.created_at, s.last_activity_at, s.current_screen,
              s.auth_method::text AS auth_method, host(s.ip) AS ip, s.user_agent, s.two_factor,
-             s.last_activity_at > now() - make_interval(mins => ${PRESENCE_MINUTES}::int) AS online
+             s.last_activity_at > now() - make_interval(mins => ${fileLimit('presence_minutes')}::int) AS online
       FROM user_sessions s JOIN users u ON u.id = s.user_id
       WHERE ${Prisma.join(conds, ' AND ')} ORDER BY s.last_activity_at DESC, s.id LIMIT 500`);
   }
