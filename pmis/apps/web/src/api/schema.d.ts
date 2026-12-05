@@ -24667,7 +24667,7 @@ export interface components {
         /** @enum {string} */
         RegisterRecordState: "entry" | "in_review" | "in_approval" | "approved" | "voided";
         RegisterRecord: {
-            /** @description 0.15.260. Values this record shows from another register by the rules of `derive.rules`, keyed by the rule output. Only the configured value, never the source record. */
+            /** @description 0.15.260. Values this record shows from another register by the rules of `derive.rules`, keyed by the rule output. Only the configured value, never the source record. 5134 (D30): an RF & Design record also carries `uplink_site` (its MW Far-end Site) and `los_result` (the MW LOS Check of the Selected Acquisition candidate), and an As-Built record `uplink_site` (from the approved RF & Design of the site); each is null while unavailable. */
             derived?: {
                 [key: string]: unknown;
             };
