@@ -398,6 +398,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/scenario-rules'],
   ['put', '/settings/scenario-rules'],
   ['get', '/settings/sla-master-columns'],
+  ['get', '/settings/sla-e2e-bounds'],
+  ['put', '/settings/sla-e2e-bounds'],
+  ['get', '/sites/:id/sla-e2e'],
   // Contract 0.12.1: work package P7 (apps/api: warehouse; migration 0053). The TE dispatch of the sites (D6), the region WL vendors (D58), the owner data still
   // missing (Q107) and the numbering service (Q106).
   ['get', '/warehouse/dispatch-status'],

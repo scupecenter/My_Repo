@@ -10032,6 +10032,19 @@
     "sites_hlc": "Sites with the HLC scope",
     "empty": "No records"
   },
+  "slaE2e": {
+    "title": "End-to-end CW bounds (D40)",
+    "note": "Fixed for every site, in working days. The bound is the same with or without an analysis: no B-5 (STA / ST) share is added.",
+    "code": "Bound",
+    "applies": "Applies when",
+    "from_to": "Counted",
+    "min": "Minimum",
+    "max": "Maximum",
+    "reason": "Reason for the change",
+    "save": "Save",
+    "saved": "Saved",
+    "no_edit": "Only a System Admin or a delegate can change the bounds."
+  },
   "slaTasks": {
     "title": "Tasks and their SLA",
     "note": "Every active task of the workflow in force and of the open draft is listed here. A task has an SLA, or it was explicitly marked as having none, or it is not decided yet. Nothing is decided for you.",
