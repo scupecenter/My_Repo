@@ -608,6 +608,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/dashboard-target-policy'],
   ['get', '/settings/security-locks'],
   ['put', '/settings/security-locks'],
+  ['get', '/settings/maintenance-window'],
+  ['put', '/settings/maintenance-window'],
   ['get', '/settings/access-explanation'],
   ['get', '/settings/access-review'],
   ['get', '/settings/view-log-settings'],

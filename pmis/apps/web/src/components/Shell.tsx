@@ -5,7 +5,7 @@ import { AutoHints } from './AutoHints';
 import { PageTitle } from './PageTitle';
 import { useQueryClient } from '@tanstack/react-query';
 import { WhatsNewDot } from '@/pages/WhatsNew';
-import { BookOpen, Download, GraduationCap, Palette, Sparkles, Plus, Menu, Moon, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Search, Sun, LogOut, Lock, UserRound, X } from 'lucide-react';
+import { BookOpen, Download, GraduationCap, Palette, Sparkles, Plus, Menu, Moon, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Search, Sun, LogOut, Lock, UserRound, Wrench, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -14,7 +14,8 @@ import { useLogout, useMe, useNotifications, useSession } from '@/api/hooks';
 import { useMenuCounts, useUnreadTotal } from '@/api/msg';
 import { useUiFeatures } from '@/api/uiFeatures';
 import { setRecentRecordsMax } from '@/lib/recordMemory';
-import { useTrainingMode, useUiIdentity } from '@/api/settings';
+import { useMaintenanceWindow, useTrainingMode, useUiIdentity } from '@/api/settings';
+import { fmtDateTime } from '@/lib/time';
 import { useOpenAlertCount } from '@/api/logs';
 import { useTimeTrackingSettings } from '@/api/timeTracking';
 import { useFieldPwaSettings } from '@/api/fieldPwa';
@@ -278,6 +279,7 @@ function ShellFrame() {
       )}
       <div className="min-w-0 flex-1">
         <TrainingBanner />
+        <MaintenanceBanner />
         {!focus && <header className="sticky top-0 z-30 flex flex-wrap items-center gap-2 border-b border-line bg-card px-4 py-2">
           <button className="btn min-h-11 min-w-11 md:hidden" data-testid="topbar-menu" aria-label={t('nav.open_menu')} aria-expanded={drawer} onClick={() => setDrawer(true)}><Menu size={16} aria-hidden /></button>
           <button className="btn hidden md:inline-flex" data-testid="topbar-collapse" aria-label={t(compact ? 'nav.full_menu' : 'nav.icons_only')} title={t(compact ? 'nav.full_menu' : 'nav.icons_only')} aria-pressed={compact} onClick={toggleCompact}>{compact ? <PanelLeftOpen size={16} aria-hidden className="rtl:-scale-x-100" /> : <PanelLeftClose size={16} aria-hidden className="rtl:-scale-x-100" />}</button>
@@ -370,6 +372,20 @@ function QuickCreate({ me, allowed }: { me: ReturnType<typeof useMe>['data']; al
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
+  );
+}
+
+/** N-108 (0894): while a maintenance window is set and has not passed, a calm line at the top of every screen says when the workspace is down. It changes nothing else; no sign-in is blocked. Shown to every signed-in user, in their language. */
+function MaintenanceBanner() {
+  const { t, i18n } = useTranslation();
+  const q = useMaintenanceWindow();
+  if (!q.data?.show) return null;
+  const lang = i18n.language === 'ar' ? 'ar' : 'en';
+  const text = (lang === 'ar' ? q.data.text_ar : q.data.text_en) || t('maint.default');
+  return (
+    <div role="status" data-testid="maintenance-banner" className="flex items-center justify-center gap-2 bg-warnSoft px-4 py-1 text-center text-sm font-semibold text-warnText">
+      <Wrench size={15} aria-hidden />{t('maint.label')}: {text} ({fmtDateTime(q.data.starts_at, lang)} – {fmtDateTime(q.data.ends_at, lang)})
+    </div>
   );
 }
 

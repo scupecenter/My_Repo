@@ -8898,6 +8898,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/maintenance-window": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The scheduled maintenance window (0.15.894)
+         * @description Every signed-in user may read it (the banner on every screen shows while `show` is true). `can_edit` is true for a System Admin only. Both times are null until a window is set. N-108, announce part (migration 0894).
+         */
+        get: operations["getMaintenanceWindow"];
+        /**
+         * Set or clear the maintenance window, optionally announcing it to everyone (System Admin, reason, step-up, If-Match, audited) (0.15.894)
+         * @description System Admin only (403 `action_forbidden` otherwise). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required.
+         *     Both times null clears the window; otherwise the end is after the start (422 `invalid_order`). Texts are 200 characters at most. Saving the window already in
+         *     force is 409 `invalid_transition`. Audited `maintenance_window_update` with before and after. With `announce` true and a window set, one announcement to all users
+         *     goes through the existing `ann_send`. No sign-in is blocked: blocking is a separate change with its own switch.
+         */
+        put: operations["setMaintenanceWindow"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/support-access": {
         parameters: {
             query?: never;
@@ -26086,6 +26113,34 @@ export interface components {
             templates: boolean;
             uploaded_files: boolean;
             generated_documents: boolean;
+        };
+        /** @description 0.15.894. The scheduled maintenance window (setting `ops.maintenance_window`, migration 0894). */
+        MaintenanceWindow: {
+            /** Format: date-time */
+            starts_at: string | null;
+            /** Format: date-time */
+            ends_at: string | null;
+            text_en: string;
+            text_ar: string;
+            /** @description true from the save until ends_at has passed; the web shows the banner while true. */
+            show: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            /** @description A System Admin only. */
+            can_edit: boolean;
+        };
+        MaintenanceWindowInput: components["schemas"]["WithReason"] & {
+            /** Format: date-time */
+            starts_at: string | null;
+            /** Format: date-time */
+            ends_at: string | null;
+            text_en: string;
+            text_ar: string;
+            /** @description true: one announcement to all users through ann_send. */
+            announce: boolean;
         };
         /** @description 0.15.893. May the caller open the security settings pages (N-050, migration 0893). */
         SecurityPagesAccess: {
@@ -47579,6 +47634,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SecurityRoleAccess"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getMaintenanceWindow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The window. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceWindow"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setMaintenanceWindow: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MaintenanceWindowInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceWindow"];
                 };
             };
             401: components["responses"]["Unauthorized"];

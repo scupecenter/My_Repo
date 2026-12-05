@@ -1670,6 +1670,7 @@
     "tab_data": "Data",
     "tab_alerts": "Notifications",
     "tab_security": "Security",
+    "section_data_maintenance": "Maintenance window",
     "section_security_explain": "Access explanation",
     "section_security_review": "Access review",
     "section_security_viewlog": "Who-viewed log",
@@ -8354,6 +8355,20 @@
     "confirm": "Block public sharing: {{sharing}}. Disable export: {{exporting}}. Your password is asked again and the change is written to the audit log.",
     "on": "on",
     "off": "off"
+  },
+  "maint": {
+    "title": "Maintenance window",
+    "note": "Tell everyone early that the workspace is down for maintenance. From the save until the end has passed, a calm line at the top of every screen says when. It blocks nothing and no sign-in changes. Only a System Admin sets the window, with a reason; the change is audited.",
+    "starts": "Starts",
+    "ends": "Ends",
+    "text_en": "Banner text (English)",
+    "text_ar": "Banner text (Arabic)",
+    "announce": "Also send an announcement to everyone",
+    "announce_note": "One announcement through the usual Announcements path, with the text and the window, in both languages.",
+    "never": "Never set: no maintenance is announced.",
+    "label": "Maintenance",
+    "default": "The workspace is down for maintenance",
+    "confirm": "Send announcement to everyone: {{announce}}. Your password is asked again and the change is written to the audit log."
   },
   "accex": {
     "title": "Access explanation",

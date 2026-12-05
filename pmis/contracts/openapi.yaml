@@ -242,6 +242,7 @@ info:
     - 0.15.869 (2026-11-28): the Issues card gains a Pareto view and a weekly trend (migration 0869, mirror `db/sql/868_issues_trend.sql`). Additive. `GET /dashboard/issues-trend` (`getIssuesTrend`, `dashboard.view`, the caller's issues regions): per ISO week opened, closed and open at week end, 4 to 52 weeks (default 12). The Pareto line (cumulative share with an 80 % marker) is computed in the web app from the existing `by_category` and `by_reason` lists. No table, setting or grant.
     - 0.15.899 (2026-11-29): access transparency, the read-only part of N-092 (part of the security section; migration 0899, mirror `db/sql/899_access_transparency.sql`). `GET /settings/access-explanation` (`getAccessExplanation`, self or System Admin): the sources that grant (module, action) to a user. `GET /settings/access-review` (`getAccessReview`, System Admin only): the active users with at least one action in a module. `GET /settings/view-log-settings` + `PUT /settings/view-log-settings` (`getViewLogSettings` / `setViewLogSettings`, System Admin only, reason, step-up, If-Match, audited `security_view_log_update`): which sensitive reads the who-viewed log records (staff, site, audit; empty by default). `GET /settings/view-log` (`getViewLog`, System Admin only): the recent `record_view` rows. View-as is a separate change with its own switch. No new table.
     - 0.15.871 (2026-11-29): performance of the 0593 site-complexity weighting (review item after the 0593 merge; migration 0871, mirror `db/sql/871_dscf_once.sql`). The per-site complexity coefficient map `_dscf` is built once per transaction and key instead of once per dash_core call (the weekly snapshot build rebuilt it per region), the `dashboard.site_complexity_weighting` setting is read once per call instead of per site row, and the applicability scan is one pass over task_instances. No endpoint, shape, permission or figure changes.
+    - 0.15.894 (2026-11-29): the scheduled maintenance window, banner and announcement (N-108, announce part, part of the security section; migration 0894, mirror `db/sql/894_maintenance_window.sql`). `GET /settings/maintenance-window` (`getMaintenanceWindow`, every signed-in user): the window, `show` (true from the save until the end has passed) and `can_edit`. `PUT /settings/maintenance-window` (`setMaintenanceWindow`, System Admin only, reason, step-up, If-Match, audited `maintenance_window_update`): both times null clears the window, otherwise the end is after the start (422 `invalid_order`); with `announce` true one announcement to all users goes through `ann_send`. No sign-in is blocked; blocking is a separate change with its own switch. No new table.
     - 0.15.893 (2026-11-29): the security settings pages are hidden from view-only roles (N-050, part of the security section; migration 0893, mirror `db/sql/893_security_settings_role_access.sql`). `GET /settings/security-pages-access` (`getSecurityPagesAccess`, every signed-in user) answers `may_view`: true for a System Admin, a delegate of `settings` edit, or a holder of an allowed role. `GET /settings/security-role-access` (`getSecurityRoleAccess`, System Admin or `settings` edit) and `PUT /settings/security-role-access` (`setSecurityRoleAccess`, System Admin only, reason, step-up, If-Match, audited `security_settings_roles_update`) manage the allowlist `security.settings_roles` (empty by default = hidden from every view-only role). The reads of the security settings pages (`/settings/dlp`, `/settings/log-retention`, `/settings/security-alerts`, `/staff-registry/visibility`, `/settings/ops-limits`, `/settings/support-access`, `/settings/new-device-code`, `/settings/passkeys`) answer 403 `module_forbidden` for a caller without `may_view`; `GET /settings/security-locks` stays readable by every signed-in user because the share and export UI of every screen reads the two lock booleans (0290). Writes keep their existing stricter checks. No new table; no existing permission logic altered.
     - 0.15.879 (2026-11-29): the 0593 site-complexity coefficients derive from the request's own applicability aggregation `_dic` instead of a separate pass over task_instances / site_snapshots (Package 2; migration 0879, mirror `db/sql/879_dscf_from_dic.sql`). Unfiltered views are exactly unchanged. Filtered and regional views, live and snapshot, average the coefficient denominator over their in-scope sites and follow the view's exclude-overrides flag, so their weighted figures shift slightly (the weekly snapshot stores the region-local figures from now on; stored per-site rows are unchanged). No endpoint, shape or permission change.
     - 0.15.430 (2026-11-28): the weekday of the weekly dashboard snapshot is editable (Settings review gap 3; migration 0570, mirror `db/sql/569_snapshot_weekday.sql`). Additive. `GET /settings/dashboard/snapshot-schedule` (`getSnapshotSchedule`, needs `dashboard.view`) and `PUT /settings/dashboard/snapshot-schedule` (`setSnapshotSchedule`, `admin.settings` edit for all regions, reason, If-Match, audited as `snapshot_weekday_update` with before and after): the existing setting `dashboard.snapshot_weekday` (0 = Sunday to 6 = Saturday, Africa/Tripoli dates, default 4 = Thursday). The nightly job reads the same setting as before. `dashboard.snapshot_every_days` is NOT exposed: it has been unused since migration 0046 (only the weekday drives the weekly snapshot, and a month-end snapshot is taken on the last day of each month), so a field for it would change nothing. A change applies from the next snapshot; stored snapshots are never moved or rewritten. No new table.
@@ -13914,6 +13915,54 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/SecurityRoleAccess'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/maintenance-window:
+    get:
+      tags: [settings]
+      operationId: getMaintenanceWindow
+      summary: The scheduled maintenance window (0.15.894)
+      description: Every signed-in user may read it (the banner on every screen shows while `show` is true). `can_edit` is true for a System Admin only. Both times are null until a window is set. N-108, announce part (migration 0894).
+      x-db-path: maintenance_window_state
+      responses:
+        '200':
+          description: The window.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MaintenanceWindow'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setMaintenanceWindow
+      summary: Set or clear the maintenance window, optionally announcing it to everyone (System Admin, reason, step-up, If-Match, audited) (0.15.894)
+      description: |
+        System Admin only (403 `action_forbidden` otherwise). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required.
+        Both times null clears the window; otherwise the end is after the start (422 `invalid_order`). Texts are 200 characters at most. Saving the window already in
+        force is 409 `invalid_transition`. Audited `maintenance_window_update` with before and after. With `announce` true and a window set, one announcement to all users
+        goes through the existing `ann_send`. No sign-in is blocked: blocking is a separate change with its own switch.
+      x-step-up: true
+      x-db-path: admin_set_maintenance_window
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MaintenanceWindowInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MaintenanceWindow'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
@@ -35104,6 +35153,31 @@ components:
             templates: { type: boolean }
             uploaded_files: { type: boolean }
             generated_documents: { type: boolean }
+    MaintenanceWindow:
+      type: object
+      description: '0.15.894. The scheduled maintenance window (setting `ops.maintenance_window`, migration 0894).'
+      required: [starts_at, ends_at, text_en, text_ar, show, version, can_edit]
+      properties:
+        starts_at: { type: [string, 'null'], format: date-time }
+        ends_at: { type: [string, 'null'], format: date-time }
+        text_en: { type: string, maxLength: 200 }
+        text_ar: { type: string, maxLength: 200 }
+        show: { type: boolean, description: 'true from the save until ends_at has passed; the web shows the banner while true.' }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean, description: A System Admin only. }
+    MaintenanceWindowInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [starts_at, ends_at, text_en, text_ar, announce]
+          properties:
+            starts_at: { type: [string, 'null'], format: date-time }
+            ends_at: { type: [string, 'null'], format: date-time }
+            text_en: { type: string, maxLength: 200 }
+            text_ar: { type: string, maxLength: 200 }
+            announce: { type: boolean, description: 'true: one announcement to all users through ann_send.' }
     SecurityPagesAccess:
       type: object
       description: '0.15.893. May the caller open the security settings pages (N-050, migration 0893).'
