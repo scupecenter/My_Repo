@@ -94,6 +94,27 @@ describe('Report Center', () => {
     await waitFor(() => expect(screen.queryByTestId('rc-sched-list')).toBeNull());
   });
 
+  it('adds a calculated column and a colour rule, sends them with the run and paints the cells', async () => {
+    await signIn('pm');
+    page();
+    await screen.findByTestId('rc-report');
+    await waitFor(() => expect((screen.getByTestId('rc-report') as HTMLSelectElement).value).not.toBe(''));
+    fireEvent.click(await screen.findByTestId('rc-view'));
+    await screen.findByTestId('rc-layout');
+    fireEvent.change(screen.getByTestId('rc-calc-label'), { target: { value: 'Done %' } });
+    fireEvent.click(screen.getByTestId('rc-calc-add'));
+    expect(screen.getByTestId('rc-calc-list')).toHaveTextContent('Done %');
+    fireEvent.click(screen.getByTestId('rc-rule-add'));
+    expect(screen.getByTestId('rc-rule-list').querySelectorAll('li')).toHaveLength(1);
+    fireEvent.click(screen.getByTestId('rc-view'));
+    fireEvent.click(await screen.findByTestId('rc-mode-table'));
+    await waitFor(() => expect(screen.getByTestId('rc-table').querySelector('[data-colour="red"]')).not.toBeNull());
+    expect(screen.getByTestId('rc-table')).toHaveTextContent('Done %');
+    fireEvent.click(screen.getByTestId('rc-rule-remove-0'));
+    expect(screen.getByTestId('rc-rule-list').querySelectorAll('li')).toHaveLength(0);
+    localStorage.clear();
+  });
+
   it('the CSV starts with the as-of line and quotes cells', () => {
     const csv = reportCsv({ as_of: '2026-11-28T10:00:00.000Z', columns: [{ code: 'a', label_en: 'A', label_ar: 'أ', kind: 'text' }], rows: [{ a: 'x"y' }] } as never, 'en');
     expect(csv).toContain('"as of 2026-11-28T10:00:00.000Z"');
