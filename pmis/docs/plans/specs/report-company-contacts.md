@@ -17,6 +17,7 @@ Contract 0.15.1873, migration 1873.
 ## Part 3: weekly pack (migration 1875)
 - `weekly_pack` joins the report catalogue. Off by default: it is allowed only when a System Admin lists it in Settings.
 - Forms: text (headline figures), PDF and xlsx (the same file as the export). Sender upload works as for any report.
+- Wired to external contacts, default off, with PDF and xlsx forms.
 - Needs the Contractors view and edit rights as before, plus the dashboard export right (the pack is built with the sender's own rights).
 - The pack is project-wide, not specific to the company; the Settings label says so.
 - Send button next to the company score send button on the company score card.
