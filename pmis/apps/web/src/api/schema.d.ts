@@ -10643,6 +10643,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/dashboard/site-complexity-weighting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The site-complexity weighting switch (0.15.4682)
+         * @description 0.15.4682. The setting `dashboard.site_complexity_weighting`: whether the cross-site progress figures weigh each site by its derived complexity coefficient (0.15.593). Default on.
+         *     `version` is 0 until the first save and moves on every save (the ETag). Reads need `dashboard.view` (403 `module_forbidden` otherwise).
+         */
+        get: operations["getSiteComplexityWeighting"];
+        /**
+         * Switch the site-complexity weighting on or off (reason, If-Match, audited)
+         * @description 0.15.4682. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field error (422 `validation_failed`): `required`
+         *     on `/enabled`. One audit row with before and after values and the reason. The figures follow from the next read of the dashboard; saved snapshots are not rewritten.
+         */
+        put: operations["setSiteComplexityWeighting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/dashboard/forecast-window": {
         parameters: {
             query?: never;
@@ -27280,6 +27306,17 @@ export interface components {
                 state: string;
                 count: number;
             }[];
+        };
+        SiteComplexityWeightingInput: {
+            /** @description True: the cross-site figures weigh each site by its derived complexity coefficient (0.15.593). False: every coefficient is 1, exactly the previous behaviour. */
+            enabled: boolean;
+        };
+        /** @description 0.15.4682. The setting dashboard.site_complexity_weighting (default on). */
+        SiteComplexityWeighting: components["schemas"]["SiteComplexityWeightingInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
         };
         TabActivitiesInput: {
             /** @description Activity codes the CW tab counts. */
@@ -50489,6 +50526,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TabActivities"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getSiteComplexityWeighting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switch. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteComplexityWeighting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setSiteComplexityWeighting: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SiteComplexityWeightingInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteComplexityWeighting"];
                 };
             };
             401: components["responses"]["Unauthorized"];

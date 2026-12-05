@@ -829,6 +829,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/dashboard/tab-activities'],
   ['get', '/settings/dashboard/progress-rag'],
   ['put', '/settings/dashboard/progress-rag'],
+  ['get', '/settings/dashboard/site-complexity-weighting'],
+  ['put', '/settings/dashboard/site-complexity-weighting'],
   ['get', '/settings/integrations/outbound'],
   ['put', '/settings/integrations/outbound/enabled'],
   ['post', '/settings/integrations/outbound/destinations'],

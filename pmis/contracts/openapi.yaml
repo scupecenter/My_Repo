@@ -70,6 +70,7 @@ info:
     - 0.15.1074 (2026-11-30): DB-P10, dashboard compare with, one period (migration 1074, mirror `db/sql/1074_dash_compare_all.sql`). Additive. The interface features setting gains the section `dash_compare_all`. No other operation changes.
     - 0.15.1077 (2026-11-30): the field-trip request prerequisites as switches (decision decX10; migration 1077, mirror `db/sql/1077_request_gate.sql`; spec `docs/spec/site-requests-gate.md`). Additive. A site with no approved procurement or no access request stays visible in the Plan page and the Create plan list with a warning that says why; only the field-trip request is blocked, as before. `GET /settings/daily-plan` and `PUT /settings/daily-plan` gain `request_gate` {procurement, access} (both true by default; optional in the PUT body, absent keeps the stored value), set in the existing Settings > My Work > Daily Plan. `GET /field-trips/status` gains `blockers` and the sites of `GET /daily-plans/needs-action` gain `blockers` (`FieldTripBlockers`). `POST /field-trips` honours the two switches; with both on the 422 `procurement_pending` and `permit_missing` answers are unchanged. No table, no permission change.
     - 0.15.1220 (2026-11-30): the CW and TE dashboard tabs count only the Project Status activities listed in Settings > Dashboard (migration 1220, mirror `db/sql/1219_dash_tab_activities.sql`). Additive. `GET /settings/dashboard/tab-activities` (`getTabActivities`, needs `dashboard.view`) and `PUT /settings/dashboard/tab-activities` (`setTabActivities`, `admin.settings` edit for all regions, reason, If-Match, audited as `dash_tab_activities_update`): the setting `dashboard.tab_activities`, `cw` (default A2, A4) and `te` (default A5, A6, A7), one to 30 different activity codes each. `GET /dashboard` with `view` CW or TE returns `headline.project_status` over the listed activities only: `progress_pct` is the weighted mean of the listed activities that could be measured, with their own weights; the plan figures (`planned_pct`, `progress_vs_plan_index`, `spi`, `partial_index`) are null and `plan_coverage_pct` is 0 for a tab; `tab_activities` lists the codes. PMO (no view, or OM) is unchanged. Saved snapshots are not rewritten. No new table.
+    - 0.15.4682 (2026-12-03): the Settings switch of the site-complexity weighting (DAY1-16; migration 4682, mirror `db/sql/4682_dash_site_complexity_switch.sql`). Additive. The setting `dashboard.site_complexity_weighting` exists since 0.15.593 (default true; false pins every derived site coefficient to 1, exactly the previous behaviour) but only SQL could write it. `GET /settings/dashboard/site-complexity-weighting` (`getSiteComplexityWeighting`, needs `dashboard.view`) and `PUT /settings/dashboard/site-complexity-weighting` (`setSiteComplexityWeighting`, `admin.settings` edit for all regions, reason, If-Match, audited as `dash_site_complexity_weighting_update`) read and set it. The calculation itself is unchanged. No new key, no table.
 
     - 0.15.1073 (2026-11-30): DB-P9, dashboard default filter (migration 1073, mirror `db/sql/1073_dash_default_filter.sql`). Additive. The interface features setting gains the section `dash_default_filter`. No other operation changes.
 
@@ -16473,6 +16474,55 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/TabActivities'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/dashboard/site-complexity-weighting:
+    get:
+      tags: [settings]
+      operationId: getSiteComplexityWeighting
+      summary: The site-complexity weighting switch (0.15.4682)
+      description: |
+        0.15.4682. The setting `dashboard.site_complexity_weighting`: whether the cross-site progress figures weigh each site by its derived complexity coefficient (0.15.593). Default on.
+        `version` is 0 until the first save and moves on every save (the ETag). Reads need `dashboard.view` (403 `module_forbidden` otherwise).
+      responses:
+        '200':
+          description: The switch.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteComplexityWeighting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setSiteComplexityWeighting
+      summary: Switch the site-complexity weighting on or off (reason, If-Match, audited)
+      description: |
+        0.15.4682. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field error (422 `validation_failed`): `required`
+        on `/enabled`. One audit row with before and after values and the reason. The figures follow from the next read of the dashboard; saved snapshots are not rewritten.
+      x-db-path: admin_save_dash_site_complexity_weighting
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/SiteComplexityWeightingInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteComplexityWeighting'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
@@ -36484,6 +36534,22 @@ components:
         matching: { type: integer }
         total: { type: integer }
         by_state: { type: array, items: { type: object, required: [state, count], properties: { state: { type: string }, count: { type: integer } } } }
+    SiteComplexityWeightingInput:
+      type: object
+      required: [enabled]
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean, description: 'True: the cross-site figures weigh each site by its derived complexity coefficient (0.15.593). False: every coefficient is 1, exactly the previous behaviour.' }
+    SiteComplexityWeighting:
+      description: '0.15.4682. The setting dashboard.site_complexity_weighting (default on).'
+      allOf:
+      - $ref: '#/components/schemas/SiteComplexityWeightingInput'
+      - type: object
+        required: [version]
+        properties:
+          version: { type: integer, minimum: 0 }
+          updated_at: { type: [string, 'null'], format: date-time }
+          updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
     TabActivitiesInput:
       type: object
       required: [cw, te]
