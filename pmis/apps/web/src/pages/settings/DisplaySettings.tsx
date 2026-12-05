@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { QueryFallback } from '@/components/States';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
 import { useSaveTableDisplay, useTableDisplaySetting } from '@/api/display';
@@ -35,7 +36,7 @@ export function DisplaySettings() {
     </fieldset>
   );
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="display-settings-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
+  if (!q.data) return <QueryFallback queries={[q]} />;
   return (
     <section className="card space-y-4 p-4" data-testid="page-display-settings">
       <div>

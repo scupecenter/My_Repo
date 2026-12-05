@@ -10,6 +10,7 @@ import { parseIfMatch } from '../common/etag';
 import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
+import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
 import {
   authenticationOptions, finishAuthentication, finishRegistration, publicKeyFromText, publicKeyToText, registrationOptions, type RpConfig,
@@ -46,6 +47,7 @@ export class PasskeyService {
   constructor(
     private readonly db: DbService,
     private readonly stepUp: StepUpService,
+    private readonly access: AccessService,
     private readonly limiter: RateLimiter,
     private readonly twoFactor: TwoFactorService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
@@ -70,7 +72,9 @@ export class PasskeyService {
   }
 
   // ------------------------------------------------------------------ admin side
+  /** GET /settings/passkeys (a security settings page: admins and allowed roles only, N-050) */
   async getSetting(): Promise<PasskeySettingDto> {
+    await this.access.requireSecuritySettingsView();
     const rows = await this.db.tx.$queryRaw<{ r: Omit<PasskeySettingDto, 'ready'> }[]>(Prisma.sql`SELECT passkey_state() AS r`);
     return { ...rows[0]!.r, ready: this.rp() !== null };
   }
