@@ -7,6 +7,7 @@
 --     Choice: if(test, a, b) (a and b of one type). A missing value gives no result; a division by zero gives no result; if evaluates only the branch it needs.
 --   * Chaining: a field part may be another computed column of the register. Saving a column checks for a loop (a column that reads itself through others) and refuses it
 --     (`cycle`); the chain is at most 5 columns deep. Columns are computed in the order of their depth, so a column always sees the fresh value of the ones it reads.
+--   * Aliases (from #3133): length = len, date_add = add_days, date_diff(a, b) = a minus b in days (days_between(from, to) is to minus from).
 --   * Text and date breadth (ported from #3133): upper, trim, left(text, n), right(text, n), substr(text, from, count); today() (the date today); year, month, day (a date's part, as the number).
 --   * Cross-register inputs (ported from #3133): a part {"link": {"field": <declared link field of this register>, "source": <field of the linked register>}} reads that field of the linked record the caller's
 --     regions may read; no link, or a record the caller may not read, gives no result. The value is read when the record is saved (it is not recalculated when the linked record changes). The loop check follows
@@ -55,12 +56,12 @@ BEGIN
     RETURN 'date';
   ELSIF p_node ? 'op' THEN
     op := p_node ->> 'op';
-    IF op NOT IN ('add', 'sub', 'mul', 'div', 'min', 'max', 'round', 'abs', 'days_between', 'date_part', 'len', 'add_days', 'concat', 'lower', 'upper', 'trim', 'left', 'right', 'substr', 'today', 'year', 'month', 'day', 'eq', 'ne', 'gt', 'ge', 'lt', 'le', 'and', 'or', 'not', 'if')
+    IF op NOT IN ('add', 'sub', 'mul', 'div', 'min', 'max', 'round', 'abs', 'days_between', 'date_part', 'len', 'add_days', 'concat', 'lower', 'upper', 'trim', 'left', 'right', 'substr', 'today', 'year', 'month', 'day', 'length', 'date_add', 'date_diff', 'eq', 'ne', 'gt', 'ge', 'lt', 'le', 'and', 'or', 'not', 'if')
        OR jsonb_typeof(p_node -> 'args') <> 'array' THEN
       PERFORM public.rcol_err(p_path, 'invalid', 'Unknown operation or no args.');
     END IF;
     cnt := jsonb_array_length(p_node -> 'args');
-    IF (op IN ('sub', 'div', 'days_between', 'add_days', 'eq', 'ne', 'gt', 'ge', 'lt', 'le') AND cnt <> 2) OR (op IN ('round', 'abs', 'date_part', 'len', 'lower', 'upper', 'trim', 'year', 'month', 'day', 'not') AND cnt <> 1) OR (op IN ('left', 'right') AND cnt <> 2) OR (op = 'substr' AND cnt <> 3) OR (op = 'today' AND cnt <> 0)
+    IF (op IN ('sub', 'div', 'days_between', 'date_diff', 'date_add', 'add_days', 'eq', 'ne', 'gt', 'ge', 'lt', 'le') AND cnt <> 2) OR (op IN ('round', 'abs', 'date_part', 'len', 'length', 'lower', 'upper', 'trim', 'year', 'month', 'day', 'not') AND cnt <> 1) OR (op IN ('left', 'right') AND cnt <> 2) OR (op = 'substr' AND cnt <> 3) OR (op = 'today' AND cnt <> 0)
        OR (op IN ('add', 'mul', 'min', 'max', 'concat', 'and', 'or') AND cnt NOT BETWEEN 2 AND 8) OR (op = 'if' AND cnt <> 3) THEN
       PERFORM public.rcol_err(p_path || '/args', 'invalid', 'Wrong number of arguments for ' || op || '.');
     END IF;
@@ -77,17 +78,17 @@ BEGIN
     IF op IN ('add', 'sub', 'mul', 'div', 'min', 'max', 'round', 'abs') THEN
       IF EXISTS (SELECT 1 FROM unnest(ts) u WHERE u <> 'number') THEN PERFORM public.rcol_err(p_path || '/args', 'type_mismatch', op || ' takes numbers.'); END IF;
       RETURN 'number';
-    ELSIF op = 'days_between' THEN
-      IF ts <> ARRAY['date', 'date'] THEN PERFORM public.rcol_err(p_path || '/args', 'type_mismatch', 'days_between takes two dates.'); END IF;
+    ELSIF op IN ('days_between', 'date_diff') THEN
+      IF ts <> ARRAY['date', 'date'] THEN PERFORM public.rcol_err(p_path || '/args', 'type_mismatch', op || ' takes two dates.'); END IF;
       RETURN 'number';
     ELSIF op = 'date_part' THEN
       IF ts <> ARRAY['date'] THEN PERFORM public.rcol_err(p_path || '/args', 'type_mismatch', 'date_part takes a date.'); END IF;
       RETURN 'number';
-    ELSIF op = 'len' THEN
-      IF ts <> ARRAY['text'] THEN PERFORM public.rcol_err(p_path || '/args', 'type_mismatch', 'len takes a text.'); END IF;
+    ELSIF op IN ('len', 'length') THEN
+      IF ts <> ARRAY['text'] THEN PERFORM public.rcol_err(p_path || '/args', 'type_mismatch', op || ' takes a text.'); END IF;
       RETURN 'number';
-    ELSIF op = 'add_days' THEN
-      IF ts <> ARRAY['date', 'number'] THEN PERFORM public.rcol_err(p_path || '/args', 'type_mismatch', 'add_days takes a date and a number.'); END IF;
+    ELSIF op IN ('add_days', 'date_add') THEN
+      IF ts <> ARRAY['date', 'number'] THEN PERFORM public.rcol_err(p_path || '/args', 'type_mismatch', op || ' takes a date and a number.'); END IF;
       RETURN 'date';
     ELSIF op IN ('concat', 'lower', 'upper', 'trim') THEN
       IF EXISTS (SELECT 1 FROM unnest(ts) u WHERE u <> 'text') THEN PERFORM public.rcol_err(p_path || '/args', 'type_mismatch', op || ' takes texts.'); END IF;
@@ -176,12 +177,13 @@ BEGIN
     RETURN to_jsonb(r);
   END IF;
   IF op = 'days_between' THEN RETURN to_jsonb((vals[2] #>> '{}')::date - (vals[1] #>> '{}')::date); END IF;
+  IF op = 'date_diff' THEN RETURN to_jsonb((vals[1] #>> '{}')::date - (vals[2] #>> '{}')::date); END IF; -- (a - b): the other way round from days_between(from, to)
   IF op = 'date_part' THEN
     d := (vals[1] #>> '{}')::date;
     RETURN to_jsonb(CASE p_node ->> 'part' WHEN 'year' THEN extract(year FROM d) WHEN 'month' THEN extract(month FROM d) WHEN 'day' THEN extract(day FROM d) ELSE extract(dow FROM d) END::numeric);
   END IF;
-  IF op = 'len' THEN RETURN to_jsonb(length(vals[1] #>> '{}')::numeric); END IF;
-  IF op = 'add_days' THEN RETURN to_jsonb(((vals[1] #>> '{}')::date + ((vals[2] #>> '{}')::numeric)::int)::text); END IF;
+  IF op IN ('len', 'length') THEN RETURN to_jsonb(length(vals[1] #>> '{}')::numeric); END IF;
+  IF op IN ('add_days', 'date_add') THEN RETURN to_jsonb(((vals[1] #>> '{}')::date + ((vals[2] #>> '{}')::numeric)::int)::text); END IF;
   IF op = 'lower' THEN RETURN to_jsonb(lower(vals[1] #>> '{}')); END IF;
   IF op = 'upper' THEN RETURN to_jsonb(upper(vals[1] #>> '{}')); END IF;
   IF op = 'trim' THEN RETURN to_jsonb(btrim(vals[1] #>> '{}')); END IF;

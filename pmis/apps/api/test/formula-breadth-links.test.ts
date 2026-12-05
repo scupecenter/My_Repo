@@ -41,6 +41,11 @@ describe('text and date breadth', () => {
     const today = (await db.query(`SELECT to_char(current_date, 'YYYY-MM-DD') AS d`)).rows[0].d as string;
     expect(await val({ op: 'today', args: [] })).toBe(today);
     expect(await val({ op: 'days_between', args: [{ date: today }, { op: 'today', args: [] }] })).toBe(0);
+    // the aliases of #3133
+    expect(await val({ op: 'length', args: [T('abcd')] })).toBe(4);
+    expect(await val({ op: 'date_add', args: [{ date: '2026-12-30' }, N(3)] })).toBe('2027-01-02');
+    expect(await val({ op: 'date_diff', args: [{ date: '2026-12-10' }, { date: '2026-12-05' }] })).toBe(5);
+    expect(await val({ op: 'days_between', args: [{ date: '2026-12-10' }, { date: '2026-12-05' }] })).toBe(-5);
   });
   it('validates arity and types of the new operations', async () => {
     const reg = pair?.register_key ?? 'none';
@@ -56,6 +61,10 @@ describe('text and date breadth', () => {
     expect(await type({ op: 'substr', args: [T('a'), N(1), N(1)] })).toBe('text');
     expect(await type({ op: 'today', args: [] })).toBe('date');
     expect(await type({ op: 'year', args: [{ date: '2026-01-01' }] })).toBe('number');
+    expect(await type({ op: 'length', args: [T('a')] })).toBe('number');
+    expect(await type({ op: 'date_add', args: [{ date: '2026-01-01' }, N(1)] })).toBe('date');
+    expect(await type({ op: 'date_diff', args: [{ date: '2026-01-01' }, { date: '2026-01-02' }] })).toBe('number');
+    expect(await type({ op: 'date_diff', args: [{ date: '2026-01-01' }] })).toMatch(/^error:/);
     expect(await type({ op: 'substr', args: [T('a'), N(1)] })).toMatch(/^error:/);
     expect(await type({ op: 'left', args: [N(1), N(1)] })).toMatch(/^error:/);
     expect(await type({ op: 'today', args: [N(1)] })).toMatch(/^error:/);

@@ -2,9 +2,10 @@
 // Operators: + - * / and parentheses. Functions: min(a,b,...), max(a,b,...), round(x) or round(x, digits). Names are column codes. Limits match the database: 40 parts, 6 levels.
 // Wider formulas (4219): text "abc" and dates date("2026-12-01") are values too; tests are = != > >= < <= and and(), or(), not(); if(test, a, b) chooses; functions abs(x), len(t), lower(t),
 // concat(t, ...), add_days(d, n), days_between(from, to), year(d), month(d), day(d), dow(d). Types come from the columns; the result of the whole formula must be a number.
+// Aliases (from #3133): length(t) = len(t), date_add(d, n) = add_days(d, n), date_diff(a, b) = a minus b in days.
 // More text and date (ported from #3133): upper(t), trim(t), left(t, n), right(t, n), substr(t, from, count), today(). A linked record's field: link(link_field, source_field), typed from the linked register.
 export type VType = 'number' | 'text' | 'date';
-export type Op = 'add' | 'sub' | 'mul' | 'div' | 'min' | 'max' | 'round' | 'abs' | 'days_between' | 'date_part' | 'len' | 'add_days' | 'concat' | 'lower' | 'upper' | 'trim' | 'left' | 'right' | 'substr' | 'today' | 'eq' | 'ne' | 'gt' | 'ge' | 'lt' | 'le' | 'and' | 'or' | 'not' | 'if';
+export type Op = 'add' | 'sub' | 'mul' | 'div' | 'min' | 'max' | 'round' | 'abs' | 'days_between' | 'date_part' | 'len' | 'add_days' | 'concat' | 'lower' | 'length' | 'date_add' | 'date_diff' | 'upper' | 'trim' | 'left' | 'right' | 'substr' | 'today' | 'eq' | 'ne' | 'gt' | 'ge' | 'lt' | 'le' | 'and' | 'or' | 'not' | 'if';
 export type ExprNode = { field: string } | { const: number | string } | { date: string } | { link: { field: string; source: string } } | { op: Op; args: ExprNode[]; digits?: number; part?: 'year' | 'month' | 'day' | 'dow'; as?: VType };
 export type ParseResult = { ok: true; expr: ExprNode } | { ok: false; error: 'empty' | 'syntax' | 'unknown_column' | 'too_big' | 'type'; detail?: string };
 
@@ -29,7 +30,7 @@ export function size(n: ExprNode): number { return 1 + ('args' in n ? n.args.red
 export function depth(n: ExprNode): number { return 1 + ('args' in n ? Math.max(0, ...n.args.map(depth)) : 0); }
 
 const NUM_FN: Record<string, Op> = { abs: 'abs', min: 'min', max: 'max' };
-const ARITY: Record<string, [number, number]> = { abs: [1, 1], min: [2, 8], max: [2, 8], len: [1, 1], lower: [1, 1], upper: [1, 1], trim: [1, 1], left: [2, 2], right: [2, 2], substr: [3, 3], today: [0, 0], concat: [2, 8], add_days: [2, 2], days_between: [2, 2], year: [1, 1], month: [1, 1], day: [1, 1], dow: [1, 1], and: [2, 8], or: [2, 8], not: [1, 1], if: [3, 3], date: [1, 1], round: [1, 2] };
+const ARITY: Record<string, [number, number]> = { abs: [1, 1], min: [2, 8], max: [2, 8], len: [1, 1], length: [1, 1], date_add: [2, 2], date_diff: [2, 2], lower: [1, 1], upper: [1, 1], trim: [1, 1], left: [2, 2], right: [2, 2], substr: [3, 3], today: [0, 0], concat: [2, 8], add_days: [2, 2], days_between: [2, 2], year: [1, 1], month: [1, 1], day: [1, 1], dow: [1, 1], and: [2, 8], or: [2, 8], not: [1, 1], if: [3, 3], date: [1, 1], round: [1, 2] };
 const CMP: Record<string, Op> = { '=': 'eq', '!=': 'ne', '>': 'gt', '>=': 'ge', '<': 'lt', '<=': 'le' };
 
 /** The type of a part (bool for a test), or null when the parts do not fit. */
@@ -43,10 +44,10 @@ export function typeOf(n: ExprNode, types: Record<string, VType>): VType | 'bool
   const all = (k: string) => t.every((x) => x === k);
   switch (n.op) {
     case 'add': case 'sub': case 'mul': case 'div': case 'min': case 'max': case 'round': case 'abs': return all('number') ? 'number' : null;
-    case 'days_between': return t[0] === 'date' && t[1] === 'date' ? 'number' : null;
+    case 'days_between': case 'date_diff': return t[0] === 'date' && t[1] === 'date' ? 'number' : null;
     case 'date_part': return t[0] === 'date' ? 'number' : null;
-    case 'len': return t[0] === 'text' ? 'number' : null;
-    case 'add_days': return t[0] === 'date' && t[1] === 'number' ? 'date' : null;
+    case 'len': case 'length': return t[0] === 'text' ? 'number' : null;
+    case 'add_days': case 'date_add': return t[0] === 'date' && t[1] === 'number' ? 'date' : null;
     case 'concat': case 'lower': case 'upper': case 'trim': return all('text') ? 'text' : null;
     case 'left': case 'right': return t[0] === 'text' && t[1] === 'number' ? 'text' : null;
     case 'substr': return t[0] === 'text' && t[1] === 'number' && t[2] === 'number' ? 'text' : null;

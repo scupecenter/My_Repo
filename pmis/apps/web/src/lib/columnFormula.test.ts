@@ -64,4 +64,13 @@ describe('parseFormula', () => {
     expect(parseFormula('left(qty, 2)', cs, types)).toMatchObject({ ok: false, error: 'type' });
     expect(parseFormula('today()', cs, types)).toMatchObject({ ok: false, error: 'type' });
   });
+  it('accepts the aliases length, date_add and date_diff', () => {
+    const types = { title: 'text', due: 'date', done: 'date' } as const;
+    const cs = Object.keys(types);
+    expect(parseFormula('length(title)', cs, types)).toEqual({ ok: true, expr: { op: 'length', args: [{ field: 'title' }] } });
+    expect(parseFormula('days_between(due, date_add(done, 2))', cs, types).ok).toBe(true);
+    expect(parseFormula('date_diff(done, due)', cs, types)).toEqual({ ok: true, expr: { op: 'date_diff', args: [{ field: 'done' }, { field: 'due' }] } });
+    expect(parseFormula('date_diff(done, 3)', cs, types)).toMatchObject({ ok: false, error: 'type' });
+    expect(parseFormula('length(due)', cs, types)).toMatchObject({ ok: false, error: 'type' });
+  });
 });
