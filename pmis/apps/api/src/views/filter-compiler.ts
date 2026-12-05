@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { likePattern } from '../common/cursor';
 import type { FieldError } from '../common/problem';
