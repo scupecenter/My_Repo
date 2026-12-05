@@ -63,7 +63,7 @@ export function ExportSchedulesScreen() {
               <tr key={s.id} data-testid={`es-row-${s.id}`}>
                 <td>{s.name}{!s.enabled && <span className="ms-1 text-mute">({t('exportSchedules.paused')})</span>}</td>
                 <td>{when(s)}</td>
-                <td>{s.spec.pack === 'expiry' ? t('exportSchedules.expiry_xlsx') : s.spec.pack === 'weekly' ? t(s.spec.format === 'pdf' ? 'exportSchedules.pack_pdf' : 'exportSchedules.pack_xlsx') : s.spec.view ? t('exportSchedules.one_view') : s.spec.parts?.length ? s.spec.parts.map(partName).join(', ') : t('exportSchedules.whole')}{s.unattended && <span className="ms-1 text-mute" data-testid={`es-unattended-${s.id}`}>({t('exportSchedules.unattended_tag')})</span>}{s.mail && <span className="ms-1 text-mute">({t('exportSchedules.mail_tag')})</span>}</td>
+                <td>{s.spec.pack === 'expiry' ? t('exportSchedules.expiry_xlsx') : s.spec.pack === 'overdue' ? t('exportSchedules.overdue_xlsx') : s.spec.pack === 'sla' ? t('exportSchedules.sla_xlsx') : s.spec.pack === 'weekly' ? t(s.spec.format === 'pdf' ? 'exportSchedules.pack_pdf' : 'exportSchedules.pack_xlsx') : s.spec.view ? t('exportSchedules.one_view') : s.spec.parts?.length ? s.spec.parts.map(partName).join(', ') : t('exportSchedules.whole')}{s.unattended && <span className="ms-1 text-mute" data-testid={`es-unattended-${s.id}`}>({t('exportSchedules.unattended_tag')})</span>}{s.mail && <span className="ms-1 text-mute">({t('exportSchedules.mail_tag')})</span>}</td>
                 <td>{s.due ? <span className="text-warn" data-testid={`es-due-${s.id}`}>{t('exportSchedules.due')}</span> : new Date(s.next_due_at).toLocaleDateString()}</td>
                 <td>{s.last_error ? <span className="text-bad" data-testid={`es-error-${s.id}`}>{s.last_error}</span> : s.last_started_at ? new Date(s.last_started_at).toLocaleDateString() : '-'}</td>
                 <td className="text-end">
@@ -93,6 +93,14 @@ export function ExportSchedulesScreen() {
           <label className="flex items-center gap-2" title={t('exportSchedules.expiry_hint')}>
             <input type="checkbox" checked={f.spec?.pack === 'expiry'} data-testid="es-expiry"
               onChange={(e) => setF({ ...f, spec: e.target.checked ? { pack: 'expiry', format: 'xlsx' } : {} })} />{t('exportSchedules.expiry_pack')}
+          </label>
+          <label className="flex items-center gap-2" title={t('exportSchedules.overdue_hint')}>
+            <input type="checkbox" checked={f.spec?.pack === 'overdue'} data-testid="es-overdue"
+              onChange={(e) => setF({ ...f, spec: e.target.checked ? { pack: 'overdue', format: 'xlsx' } : {} })} />{t('exportSchedules.overdue_pack')}
+          </label>
+          <label className="flex items-center gap-2" title={t('exportSchedules.sla_hint')}>
+            <input type="checkbox" checked={f.spec?.pack === 'sla'} data-testid="es-sla"
+              onChange={(e) => setF({ ...f, spec: e.target.checked ? { pack: 'sla', format: 'xlsx' } : {} })} />{t('exportSchedules.sla_pack')}
           </label>
           {f.spec?.pack === 'weekly' && (
             <label className="flex items-center gap-2" title={t('exportSchedules.pack_format_hint')}>{t('exportSchedules.pack_format')}
