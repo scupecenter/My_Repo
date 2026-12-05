@@ -2,6 +2,9 @@
 
 Status: built, draft. Contract 0.15.613, db/sql 907 (prisma 1871). Depends on the company contacts (K3) and the Report Center chain.
 
+## Decision
+Reports may reach company contacts, but nothing external is sent unless the switch is on. The switch is OFF by default.
+
 ## Behaviour
 Reports can also reach saved company contacts. Nothing external is sent unless the switch is on. The switch is OFF by default.
 
