@@ -267,7 +267,7 @@ describe('the other register feeds (Q103)', () => {
     const signed = await daysAgo(3);
     const cand = await create(a, 'acquisition', { candidate: 'A', selected: 'Yes', selection_date: await daysAgo(10), contract_signoff_date: signed, owner_landlord: 'Owner One' });
     await approveFlex(a, cand.id, cand.version);
-    expect((await q<Record<string, unknown>>(db, "SELECT data ->> 'selected' AS sel, data ->> 'contract_signoff_date' AS d, data ->> 'owner_name' AS o FROM register_records WHERE id = $1 AND state = 'approved' AND is_current", [cand.id]))[0])
+    expect((await q<Record<string, unknown>>(db, "SELECT data ->> 'selected' AS sel, data ->> 'contract_signoff_date' AS d, data ->> 'owner_landlord' AS o FROM register_records WHERE id = $1 AND state = 'approved' AND is_current", [cand.id]))[0])
       .toMatchObject({ sel: 'Yes', d: signed, o: 'Owner One' });
     expect((await q<{ d: string }>(db, 'SELECT acquisition_date::text AS d FROM sites WHERE id = $1', [a.site.id]))[0]!.d).toBe(signed);
     expect((await q(db, `SELECT 1 FROM register_task_sources WHERE register_key = 'acquisition' AND task_code = 'A3'`)).length).toBe(1);
