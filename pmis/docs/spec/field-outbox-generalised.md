@@ -19,3 +19,8 @@ No migration, no API change, web only. The Field queue (0.15.340) was keyed by s
 - Both comment POSTs (task, register record) accept `Idempotency-Key`: the same key and body returns the first comment, the same key with another body is 422.
 - The Field task list shows a comment button only while `field_pwa.comments_outbox` is true (Settings > Screens > Field mode, default false). The queue list shows the kind as "Comment".
 - Not in this step: comments on register records from the Field screen (the endpoint is ready for it), mentions, replies.
+
+## Step 2: receiving against a PO (migration 1596, contract 0.15.1596)
+- Kind `po_receipt`, group `po-{orderId}`. Payload `{ orderId, docNo?, remark?, lines: [{ item_id, qty, item_label? }] }`. Sent as a `pl` document: `POST /warehouse/movements` with `procurement_order_id`, the action id as `Idempotency-Key` (the endpoint accepts it: same key and body returns the first document, same key with another body is 422).
+- The Field screen shows a Receive tab only while `field_pwa.receiving_outbox` is true (default false). Orders come from `GET /registers/warehouse/order-options`, items from `GET /warehouse/items`, both kept on the device like the other lists.
+- The document waits for the normal Warehouse approval; stock posts only then. Serials, quarantine condition and partial approval stay in the Warehouse screen.
