@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { likePattern } from '../common/cursor';
 import type { FieldError } from '../common/problem';
 import { problems } from '../common/problem';
+import { limit as opsLimit } from '../ops/ops-limits';
 
 /**
  * F3 (contract 0.15.31, migration 0117): the AND/OR filter builder of saved views, compiled on the server.
@@ -100,7 +101,7 @@ export function parseFilterTree(raw: unknown, base = '/filter'): FilterGroup {
   }
   const r = filterTreeSchema.safeParse(raw);
   if (!r.success) {
-    const errors: FieldError[] = r.error.issues.slice(0, 10).map((i) => ({
+    const errors: FieldError[] = r.error.issues.slice(0, opsLimit('views.filter_issues_max')).map((i) => ({
       path: `${base}${i.path.length ? '/' + i.path.join('/') : ''}`,
       code: i.code === 'too_big' ? 'too_many' : 'invalid',
       message: i.message,
