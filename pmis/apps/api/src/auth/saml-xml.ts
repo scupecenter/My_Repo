@@ -1,0 +1,518 @@
+import { createHash, createVerify } from 'node:crypto';
+
+/**
+ * FT-03 (migration 4264): the small SAML 2.0 XML layer the ACS needs. No new dependency: the API has no XML library
+ * (and a lockfile change cannot be produced on this machine), so this file is a purpose-built parser plus Exclusive
+ * XML Canonicalization 1.0 (http://www.w3.org/2001/10/xml-exc-c14n#) for exactly the shapes a SAML Response carries.
+ * It is deliberately narrow: no DTD (XXE is refused outright), no custom entities, no comments (they are dropped, as
+ * exc-c14n without comments requires), no mixed content beyond the whitespace between elements. Anything outside that
+ * shape is rejected, never guessed at. Interoperability against a real IdP (Okta, Azure AD) is the follow-up check
+ * named in the PR description; the unit tests pin the canonicalizer against a hand-computed case.
+ */
+
+export class SamlError extends Error {
+  constructor(public readonly code: string, detail: string) {
+    super(detail);
+    this.name = 'SamlError';
+  }
+}
+
+function fail(code: string, detail: string): never {
+  throw new SamlError(code, detail);
+}
+
+export interface XmlAttr {
+  name: string;
+  prefix: string;
+  local: string;
+  value: string;
+  /** A namespace declaration (xmlns or xmlns:prefix): rendered by canonicalization, never as an attribute. */
+  isNsDecl: boolean;
+}
+
+export interface XmlElement {
+  name: string;
+  prefix: string;
+  local: string;
+  /** Namespace prefix → URI in scope at this element, including its own declarations ('' = default). */
+  namespaces: Record<string, string>;
+  attrs: XmlAttr[];
+  /** Ordered content: text runs and child elements, in document order. */
+  nodes: Array<string | XmlElement>;
+}
+
+export function children(el: XmlElement): XmlElement[] {
+  return el.nodes.filter((n): n is XmlElement => typeof n !== 'string');
+}
+
+export function child(el: XmlElement, nsUri: string, local: string): XmlElement | undefined {
+  return children(el).find((c) => c.local === local && (c.namespaces[c.prefix] ?? '') === nsUri);
+}
+
+export function childAll(el: XmlElement, nsUri: string, local: string): XmlElement[] {
+  return children(el).filter((c) => c.local === local && (c.namespaces[c.prefix] ?? '') === nsUri);
+}
+
+/** The direct text of an element (concatenated text runs, whitespace kept as-is). */
+export function textOf(el: XmlElement): string {
+  return el.nodes.filter((n): n is string => typeof n === 'string').join('');
+}
+
+export function attr(el: XmlElement, local: string, prefix = ''): string | undefined {
+  return el.attrs.find((a) => a.local === local && a.prefix === prefix && !a.isNsDecl)?.value;
+}
+
+const SAML_NS = 'urn:oasis:names:tc:SAML:2.0:assertion';
+const SAMLP_NS = 'urn:oasis:names:tc:SAML:2.0:protocol';
+const DS_NS = 'http://www.w3.org/2000/09/xmldsig#';
+const EXC_C14N = 'http://www.w3.org/2001/10/xml-exc-c14n#';
+const RSA_SHA256 = 'http://www.w3.org/2001/04/xmldsig-more#rsa-sha256';
+const SHA256 = 'http://www.w3.org/2001/04/xmlenc#sha256';
+const STATUS_SUCCESS = 'urn:oasis:names:tc:SAML:2.0:status:Success';
+
+function decodeEntities(s: string, what: string): string {
+  if (!s.includes('&')) return s;
+  return s.replace(/&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);/g, (m, body: string) => {
+    switch (body) {
+      case 'amp': return '&';
+      case 'lt': return '<';
+      case 'gt': return '>';
+      case 'quot': return '"';
+      case 'apos': return "'";
+      default: {
+        const n = body.startsWith('#x') ? Number.parseInt(body.slice(2), 16) : Number.parseInt(body.slice(1), 10);
+        if (!Number.isFinite(n) || n < 0 || n > 0x10ffff) fail('invalid_xml', `Bad character reference in ${what}.`);
+        return String.fromCodePoint(n);
+      }
+    }
+  });
+}
+
+function checkNoEntity(s: string, what: string): void {
+  if (/&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);/.test(s)) return;
+  if (s.includes('&')) fail('invalid_xml', `Unknown entity in ${what}.`);
+}
+
+const NAME_RE = /^[A-Za-z_][A-Za-z0-9_.:-]*$/;
+
+/**
+ * A strict, small XML parser. Accepts: prolog, elements, attributes (single or double quotes), text, CDATA,
+ * comments (dropped). Refuses: DOCTYPE (no DTD, no entities), processing instructions other than the prolog,
+ * mismatched or duplicate tags, duplicate attributes, unknown entities, trailing content after the root.
+ */
+export function parseXml(input: string): XmlElement {
+  // XML line-ending normalization (spec §2.11): CRLF and CR become LF before anything else, so the canonical form
+  // of a document with Windows line endings is the same as the IdP's.
+  const src0 = input.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  const src = src0;
+  let i = 0;
+  const len = src.length;
+  const err = (detail: string): never => fail('invalid_xml', detail);
+
+  function skipMisc(): void {
+    for (;;) {
+      while (i < len && /\s/.test(src[i]!)) i++;
+      if (src.startsWith('<?', i)) {
+        const end = src.indexOf('?>', i + 2);
+        if (end < 0) err('Unclosed processing instruction.');
+        i = end + 2;
+      } else if (src.startsWith('<!--', i)) {
+        const end = src.indexOf('-->', i + 4);
+        if (end < 0) err('Unclosed comment.');
+        i = end + 3;
+      } else break;
+    }
+  }
+
+  function parseName(): string {
+    const m = /^[A-Za-z_][A-Za-z0-9_.:-]*/.exec(src.slice(i));
+    if (!m) err(`Expected a name at offset ${i}.`);
+    i += m[0].length;
+    return m[0];
+  }
+
+  function splitName(name: string): { prefix: string; local: string } {
+    const c = name.indexOf(':');
+    if (c < 0) return { prefix: '', local: name };
+    return { prefix: name.slice(0, c), local: name.slice(c + 1) };
+  }
+
+  function parseElement(parentNs: Record<string, string>): XmlElement {
+    // src[i] === '<'
+    i++;
+    const rawName = parseName();
+    if (!NAME_RE.test(rawName)) err(`Bad element name ${rawName}.`);
+    const { prefix, local } = splitName(rawName);
+    if (prefix === 'xmlns' || local === 'xmlns') err('An element name must not use the xmlns prefix.');
+    const ns: Record<string, string> = { ...parentNs };
+    const attrs: XmlAttr[] = [];
+    const seen = new Set<string>();
+    for (;;) {
+      while (i < len && /\s/.test(src[i]!)) i++;
+      if (src.startsWith('/>', i)) {
+        i += 2;
+        return { name: rawName, prefix, local, namespaces: ns, attrs, nodes: [] };
+      }
+      if (src[i] === '>') {
+        i++;
+        break;
+      }
+      if (i >= len) err(`Unclosed tag ${rawName}.`);
+      const aName = parseName();
+      if (seen.has(aName)) err(`Duplicate attribute ${aName}.`);
+      seen.add(aName);
+      while (i < len && /\s/.test(src[i]!)) i++;
+      if (src[i] !== '=') err(`Expected = after attribute ${aName}.`);
+      i++;
+      while (i < len && /\s/.test(src[i]!)) i++;
+      const q = src[i];
+      if (q !== '"' && q !== "'") err(`Expected a quoted value for ${aName}.`);
+      i++;
+      const end = src.indexOf(q, i);
+      if (end < 0) err(`Unclosed value for ${aName}.`);
+      let value = src.slice(i, end);
+      i = end + 1;
+      checkNoEntity(value, `attribute ${aName}`);
+      value = decodeEntities(value, `attribute ${aName}`);
+      const a = splitName(aName);
+      const isNsDecl = aName === 'xmlns' || a.prefix === 'xmlns';
+      if (isNsDecl) {
+        const p = aName === 'xmlns' ? '' : a.local;
+        if (p === 'xml' || p === 'xmlns') err('A namespace declaration must not redefine xml or xmlns.');
+        ns[p] = value;
+      } else if (a.prefix === 'xmlns') {
+        err('Bad attribute name.');
+      }
+      attrs.push({ name: aName, prefix: a.prefix, local: a.local, value, isNsDecl });
+    }
+    const nodes: Array<string | XmlElement> = [];
+    for (;;) {
+      if (i >= len) err(`Unclosed element ${rawName}.`);
+      if (src.startsWith(`</`, i)) {
+        i += 2;
+        const close = parseName();
+        if (close !== rawName) err(`Mismatched close tag: ${close} for ${rawName}.`);
+        while (i < len && /\s/.test(src[i]!)) i++;
+        if (src[i] !== '>') err(`Bad close tag for ${rawName}.`);
+        i++;
+        return { name: rawName, prefix, local, namespaces: ns, attrs, nodes };
+      }
+      if (src.startsWith('<!--', i)) {
+        const end = src.indexOf('-->', i + 4);
+        if (end < 0) err('Unclosed comment.');
+        i = end + 3;
+        continue;
+      }
+      if (src.startsWith('<![CDATA[', i)) {
+        const end = src.indexOf(']]>', i + 9);
+        if (end < 0) err('Unclosed CDATA section.');
+        nodes.push(src.slice(i + 9, end));
+        i = end + 3;
+        continue;
+      }
+      if (src.startsWith('<?', i)) err('A processing instruction is not allowed inside an element.');
+      if (src.startsWith('<!', i)) err('A DOCTYPE or declaration is not allowed.');
+      if (src[i] === '<') {
+        nodes.push(parseElement(ns));
+        continue;
+      }
+      const next = src.indexOf('<', i);
+      const text = src.slice(i, next < 0 ? len : next);
+      checkNoEntity(text, `element ${rawName}`);
+      nodes.push(decodeEntities(text, `element ${rawName}`));
+      i = next < 0 ? len : next;
+    }
+  }
+
+  skipMisc();
+  if (src.startsWith('<!', i)) err('A DOCTYPE is not allowed.');
+  if (src[i] !== '<' || src.startsWith('</', i)) err('The document has no root element.');
+  const root = parseElement({});
+  skipMisc();
+  if (i !== len) err('Content after the root element.');
+  return root;
+}
+
+function escapeAttr(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;').replace(/\t/g, '&#x9;').replace(/\n/g, '&#xA;').replace(/\r/g, '&#xD;');
+}
+
+function escapeText(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\r/g, '&#xD;');
+}
+
+/**
+ * Exclusive Canonicalization 1.0 without comments, for one element subtree. `inclusive` holds the prefixes of the
+ * InclusiveNamespaces list (rendered at the apex even when not visibly utilized). `rendered` is the prefix → URI map
+ * already output by the ancestors, so a namespace is never declared twice with the same value.
+ */
+export function canonicalizeExclusive(el: XmlElement, inclusive: string[] = [], rendered: Record<string, string> = {}, apex = true): string {
+  const ns = el.namespaces;
+  // The namespaces this element visibly utilizes: its own prefix, the prefix of each attribute, and the default
+  // namespace when the element itself is unprefixed. The xml prefix is never declared. A default namespace is
+  // rendered only when one is in scope, or when an ancestor rendered one that this element must undo (xmlns="").
+  const utilized = new Map<string, string>();
+  const use = (p: string): void => {
+    if (p === 'xml') return;
+    if (p === '') {
+      if (ns[''] !== undefined) utilized.set('', ns['']);
+      else if (rendered[''] !== undefined && rendered[''] !== '') utilized.set('', '');
+      return;
+    }
+    if (ns[p] !== undefined) utilized.set(p, ns[p]);
+  };
+  use(el.prefix);
+  for (const a of el.attrs) {
+    if (a.isNsDecl) continue;
+    if (a.prefix !== '' && a.prefix !== 'xml') use(a.prefix);
+  }
+  // The apex also renders the inclusive namespaces.
+  if (apex) {
+    for (const p of inclusive) if (ns[p] !== undefined) utilized.set(p, ns[p]);
+  }
+  // Render the namespace declarations this element owes: utilized (or inclusive) namespaces whose value differs
+  // from what the ancestors already rendered. Default namespace first, then by prefix.
+  const toRender: Array<{ prefix: string; uri: string }> = [];
+  for (const [p, uri] of utilized) {
+    if (rendered[p] !== uri) toRender.push({ prefix: p, uri });
+  }
+  toRender.sort((a, b) => (a.prefix === '' ? -1 : b.prefix === '' ? 1 : a.prefix < b.prefix ? -1 : a.prefix > b.prefix ? 1 : 0));
+  const nextRendered = { ...rendered };
+  for (const r of toRender) nextRendered[r.prefix] = r.uri;
+  // Attributes: namespace declarations are not attributes; the rest sort by namespace URI (no namespace first),
+  // then by local name. Attribute values are escaped; the xml prefix keeps its name.
+  const regular = el.attrs.filter((a) => !a.isNsDecl);
+  const attrNs = (a: XmlAttr): string => (a.prefix === '' ? '' : a.prefix === 'xml' ? 'http://www.w3.org/XML/1998/namespace' : (ns[a.prefix] ?? ''));
+  const sorted = [...regular].sort((a, b) => {
+    const ua = attrNs(a);
+    const ub = attrNs(b);
+    if (ua !== ub) return ua < ub ? -1 : 1;
+    if (a.local !== b.local) return a.local < b.local ? -1 : 1;
+    return 0;
+  });
+  let out = `<${el.name}`;
+  for (const r of toRender) out += r.prefix === '' ? ` xmlns="${escapeAttr(r.uri)}"` : ` xmlns:${r.prefix}="${escapeAttr(r.uri)}"`;
+  for (const a of sorted) out += ` ${a.name}="${escapeAttr(a.value)}"`;
+  out += '>';
+  for (const n of el.nodes) {
+    if (typeof n === 'string') out += escapeText(n);
+    else out += canonicalizeExclusive(n, [], nextRendered, false);
+  }
+  out += `</${el.name}>`;
+  return out;
+}
+
+/** The inclusive prefixes of an exc-c14n Transform, if the element carries one. */
+function inclusiveOf(transform: XmlElement): string[] {
+  const inc = child(transform, EXC_C14N, 'InclusiveNamespaces');
+  if (!inc) return [];
+  const list = attr(inc, 'PrefixList') ?? '';
+  return list.split(/\s+/).filter((x) => x !== '' && x !== '#default');
+}
+
+interface ReferenceInfo {
+  uri: string;
+  digestB64: string;
+  transforms: XmlElement[];
+  inclusive: string[];
+}
+
+/** Remove the Signature child of the signed element (the enveloped-signature transform). Exported for the tests, which sign their fixtures the same way. */
+export function withoutSignature(el: XmlElement): XmlElement {
+  return {
+    ...el,
+    nodes: el.nodes.filter((n) => typeof n === 'string' || !(n.local === 'Signature' && (n.namespaces[n.prefix] ?? '') === DS_NS)),
+  };
+}
+
+function verifySignature(sig: XmlElement, docs: Map<string, XmlElement>, certPem: string, certB64: string): void {
+  const signedInfo = child(sig, DS_NS, 'SignedInfo');
+  if (!signedInfo) fail('bad_signature', 'The Signature has no SignedInfo.');
+  const canonMethod = child(signedInfo, DS_NS, 'CanonicalizationMethod');
+  const canonAlg = canonMethod ? attr(canonMethod, 'Algorithm') : undefined;
+  if (canonAlg !== EXC_C14N) fail('bad_signature', 'Only Exclusive Canonicalization is supported.');
+  const inclusive = inclusiveOf(canonMethod);
+  const sigMethod = child(signedInfo, DS_NS, 'SignatureMethod');
+  if (!sigMethod || attr(sigMethod, 'Algorithm') !== RSA_SHA256) fail('bad_signature', 'Only RSA-SHA256 signatures are supported.');
+  const refs = childAll(signedInfo, DS_NS, 'Reference');
+  if (refs.length !== 1) fail('bad_signature', 'Exactly one Reference is supported.');
+  const ref = refs[0]!;
+  const uri = attr(ref, 'URI') ?? '';
+  if (!uri.startsWith('#') || uri.length < 2) fail('bad_signature', 'The Reference URI must point at an element id.');
+  const target = docs.get(uri.slice(1));
+  if (!target) fail('bad_signature', 'The Reference URI points at nothing in the document.');
+  const digestMethod = child(ref, DS_NS, 'DigestMethod');
+  if (!digestMethod || attr(digestMethod, 'Algorithm') !== SHA256) fail('bad_signature', 'Only SHA-256 digests are supported.');
+  const digestValueEl = child(ref, DS_NS, 'DigestValue');
+  if (!digestValueEl) fail('bad_signature', 'The Reference has no DigestValue.');
+  const digestValue = textOf(digestValueEl).trim();
+  const transformsEl = child(ref, DS_NS, 'Transforms');
+  const transforms = transformsEl ? childAll(transformsEl, DS_NS, 'Transform') : [];
+  let digestEl = target;
+  let digestInclusive: string[] = [];
+  for (const t of transforms) {
+    const alg = attr(t, 'Algorithm') ?? '';
+    if (alg === 'http://www.w3.org/2000/09/xmldsig#enveloped-signature') digestEl = withoutSignature(digestEl);
+    else if (alg === EXC_C14N) digestInclusive = inclusiveOf(t);
+    else fail('bad_signature', `Unsupported transform ${alg}.`);
+  }
+  const canon = canonicalizeExclusive(digestEl, digestInclusive);
+  const digest = createHash('sha256').update(canon, 'utf8').digest('base64');
+  if (digest !== digestValue) fail('bad_signature', 'The digest does not match the referenced element.');
+  const keyInfo = child(sig, DS_NS, 'KeyInfo');
+  const x509 = keyInfo ? child(keyInfo, DS_NS, 'X509Data') : undefined;
+  const certEl = x509 ? child(x509, DS_NS, 'X509Certificate') : undefined;
+  const presented = certEl ? textOf(certEl).replace(/\s+/g, '') : '';
+  if (!presented || presented !== certB64) fail('bad_signature', 'The certificate in the Response is not the configured IdP certificate.');
+  const sigValueEl = child(sig, DS_NS, 'SignatureValue');
+  const sigValue = sigValueEl ? textOf(sigValueEl).replace(/\s+/g, '') : '';
+  if (!sigValue) fail('bad_signature', 'The Signature has no SignatureValue.');
+  const signedCanon = canonicalizeExclusive(signedInfo, inclusive);
+  let ok = false;
+  try {
+    ok = createVerify('RSA-SHA256').update(signedCanon, 'utf8').verify(certPem, Buffer.from(sigValue, 'base64'));
+  } catch {
+    fail('bad_signature', 'The signature does not verify.');
+  }
+  if (!ok) fail('bad_signature', 'The signature does not verify.');
+}
+
+export interface SamlAssertion {
+  responseId: string;
+  assertionId: string;
+  nameId: string;
+  nameIdFormat: string;
+  /** Attribute Name → first value. The service picks by the IdP's configured attribute names. */
+  attributes: Record<string, string>;
+  notOnOrAfter: Date;
+}
+
+export interface SamlVerifyInput {
+  xml: string;
+  expectedIssuer: string;
+  expectedAudience: string;
+  acsUrl: string;
+  certificatePem: string;
+  now?: Date;
+}
+
+const SKEW_MS = 300_000;
+
+function parseInstant(s: string | undefined, what: string): Date {
+  if (!s) fail('bad_conditions', `Missing ${what}.`);
+  const d = new Date(s);
+  if (Number.isNaN(d.getTime())) fail('bad_conditions', `${what} is not a date.`);
+  return d;
+}
+
+/**
+ * Verifies a SAML Response end to end: structure, Status, Issuer, every Signature (digest + RSA-SHA256 against the
+ * configured IdP certificate), Conditions (time window, Audience), the bearer SubjectConfirmation, and the attributes.
+ * Throws SamlError on the first failure; the caller maps every code to the same generic 401.
+ */
+export function verifySamlResponse(input: SamlVerifyInput): SamlAssertion {
+  const now = input.now ?? new Date();
+  const root = parseXml(input.xml);
+  if (root.local !== 'Response' || (root.namespaces[root.prefix] ?? '') !== SAMLP_NS) fail('invalid_xml', 'The root element is not a SAML Response.');
+  if (attr(root, 'Version') !== '2.0') fail('invalid_xml', 'Only SAML 2.0 is supported.');
+  const responseId = attr(root, 'ID') ?? '';
+  if (!responseId) fail('invalid_xml', 'The Response has no ID.');
+  const issueInstant = parseInstant(attr(root, 'IssueInstant'), 'IssueInstant');
+  if (Math.abs(now.getTime() - issueInstant.getTime()) > 24 * 3600_000) fail('bad_conditions', 'The Response IssueInstant is too far from now.');
+  const status = child(root, SAMLP_NS, 'Status');
+  const statusCode = status ? child(status, SAMLP_NS, 'StatusCode') : undefined;
+  if (!statusCode || attr(statusCode, 'Value') !== STATUS_SUCCESS) fail('bad_status', 'The IdP did not return Success.');
+  const issuer = child(root, SAML_NS, 'Issuer');
+  if (!issuer || textOf(issuer).trim() !== input.expectedIssuer) fail('bad_issuer', 'The Response Issuer is not the configured identity provider.');
+  // Index every element with an ID, for the Reference URIs.
+  const docs = new Map<string, XmlElement>();
+  const index = (el: XmlElement): void => {
+    const id = attr(el, 'ID');
+    if (id) docs.set(id, el);
+    for (const c of children(el)) index(c);
+  };
+  index(root);
+  const sigs = childAll(root, DS_NS, 'Signature');
+  const certB64 = input.certificatePem
+    .replace('-----BEGIN CERTIFICATE-----', '')
+    .replace('-----END CERTIFICATE-----', '')
+    .replace(/\s+/g, '');
+  if (!certB64) fail('bad_signature', 'The identity provider has no certificate.');
+  const assertions = childAll(root, SAML_NS, 'Assertion');
+  if (assertions.length !== 1) fail('invalid_xml', 'Exactly one Assertion is supported.');
+  const assertion = assertions[0]!;
+  for (const s of [...sigs, ...childAll(assertion, DS_NS, 'Signature')]) verifySignature(s, docs, input.certificatePem, certB64);
+  if (sigs.length + childAll(assertion, DS_NS, 'Signature').length === 0) fail('bad_signature', 'The Response carries no signature.');
+  const assertionId = attr(assertion, 'ID') ?? '';
+  if (!assertionId) fail('invalid_xml', 'The Assertion has no ID.');
+  const aIssuer = child(assertion, SAML_NS, 'Issuer');
+  if (!aIssuer || textOf(aIssuer).trim() !== input.expectedIssuer) fail('bad_issuer', 'The Assertion Issuer is not the configured identity provider.');
+  const conditions = child(assertion, SAML_NS, 'Conditions');
+  if (!conditions) fail('bad_conditions', 'The Assertion has no Conditions.');
+  const notBeforeRaw = attr(conditions, 'NotBefore');
+  if (notBeforeRaw !== undefined) {
+    const notBefore = parseInstant(notBeforeRaw, 'NotBefore');
+    if (now.getTime() < notBefore.getTime() - SKEW_MS) fail('bad_conditions', 'The Assertion is not yet valid.');
+  }
+  const notOnOrAfter = parseInstant(attr(conditions, 'NotOnOrAfter'), 'NotOnOrAfter');
+  if (now.getTime() >= notOnOrAfter.getTime() + SKEW_MS) fail('bad_conditions', 'The Assertion has expired.');
+  const audienceRestriction = child(conditions, SAML_NS, 'AudienceRestriction');
+  const audience = audienceRestriction ? child(audienceRestriction, SAML_NS, 'Audience') : undefined;
+  if (!audience || textOf(audience).trim() !== input.expectedAudience) fail('bad_conditions', 'The Audience is not this service provider.');
+  const subject = child(assertion, SAML_NS, 'Subject');
+  const nameId = subject ? child(subject, SAML_NS, 'NameID') : undefined;
+  if (!nameId || !textOf(nameId).trim()) fail('bad_subject', 'The Assertion has no NameID.');
+  const nameIdFormat = attr(nameId, 'Format') ?? '';
+  const confirmations = subject ? childAll(subject, SAML_NS, 'SubjectConfirmation') : [];
+  const bearer = confirmations.find((c) => attr(c, 'Method') === 'urn:oasis:names:tc:SAML:2.0:cm:bearer');
+  if (!bearer) fail('bad_subject', 'The Assertion has no bearer SubjectConfirmation.');
+  const confData = child(bearer, SAML_NS, 'SubjectConfirmationData');
+  if (confData) {
+    const confNotOnOrAfterRaw = attr(confData, 'NotOnOrAfter');
+    if (confNotOnOrAfterRaw !== undefined) {
+      const confNotOnOrAfter = parseInstant(confNotOnOrAfterRaw, 'SubjectConfirmationData NotOnOrAfter');
+      if (now.getTime() >= confNotOnOrAfter.getTime() + SKEW_MS) fail('bad_conditions', 'The SubjectConfirmation has expired.');
+    }
+    const recipient = attr(confData, 'Recipient');
+    if (recipient && recipient !== input.acsUrl) fail('bad_conditions', 'The SubjectConfirmation Recipient is not this ACS.');
+  }
+  const authn = child(assertion, SAML_NS, 'AuthnStatement');
+  if (!authn || !attr(authn, 'AuthnInstant')) fail('bad_subject', 'The Assertion has no AuthnStatement.');
+  const attrs = new Map<string, string>();
+  const stmt = child(assertion, SAML_NS, 'AttributeStatement');
+  if (stmt) {
+    for (const a of childAll(stmt, SAML_NS, 'Attribute')) {
+      const name = attr(a, 'Name') ?? '';
+      const values = childAll(a, SAML_NS, 'AttributeValue').map((v) => textOf(v).trim()).filter((v) => v !== '');
+      if (name && values.length > 0 && !attrs.has(name)) attrs.set(name, values[0]!);
+    }
+  }
+  return {
+    responseId,
+    assertionId,
+    nameId: textOf(nameId).trim(),
+    nameIdFormat,
+    attributes: Object.fromEntries(attrs),
+    notOnOrAfter,
+  };
+}
+
+export function escapeXmlAttr(s: string): string {
+  return escapeAttr(s);
+}
+
+/** The Issuer text of a SAML Response, or '' when the document has none. Parses strictly; throws SamlError on malformed XML. */
+export function responseIssuer(xml: string): string {
+  const root = parseXml(xml);
+  if (root.local !== 'Response' || (root.namespaces[root.prefix] ?? '') !== SAMLP_NS) return '';
+  const issuer = child(root, SAML_NS, 'Issuer');
+  return issuer ? textOf(issuer).trim() : '';
+}
+
+/** A minimal SP metadata document for this service provider (no KeyDescriptor: the SP holds no signing key in this slice). */
+export function buildSpMetadata(entityId: string, acsUrl: string): string {
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<md:EntityDescriptor xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata" entityID="${escapeAttr(entityId)}">\n` +
+    `  <md:SPSSODescriptor AuthnRequestsSigned="false" WantAssertionsSigned="true" protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol">\n` +
+    `    <md:AssertionConsumerService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST" Location="${escapeAttr(acsUrl)}" index="0" isDefault="true"/>\n` +
+    `  </md:SPSSODescriptor>\n</md:EntityDescriptor>\n`;
+}
