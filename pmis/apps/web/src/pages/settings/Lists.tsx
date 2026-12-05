@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Download, GripVertical, Pencil, Plus, Trash2, Type } from "lucide-react";
+import { ArrowDown, ArrowUp, Copy, Download, GripVertical, Pencil, Plus, Trash2, Type } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -62,6 +62,19 @@ export function Lists() {
   const reorderValue = useUpdateListValue();
   /** Quick edit in the row: rename and show/hide without opening the panel. Same reason rule and same PATCH as the full edit. */
   const [rowEd, setRowEd] = useState<{ id: string; label_en: string; label_ar: string; is_active: boolean; reason: string } | null>(null);
+  const renameList = useUpdateList();
+  /** In-place rename of the list itself (name EN/AR), the same PATCH as the full edit; the reason is optional for a rename (a default goes when empty). */
+  const [renaming, setRenaming] = useState<{ code: string; name_en: string; name_ar: string; reason: string } | null>(null);
+  const saveRename = async (c: ListCatalogue) => {
+    if (!renaming || renaming.name_en.trim().length < 2) return;
+    try {
+      await renameList.mutateAsync({ code: c.code, version: c.version, body: { name_en: renaming.name_en.trim(), name_ar: renaming.name_ar.trim() || null, reason: renaming.reason.trim() || t("lists.rename_reason_default") } });
+      setRenaming(null);
+      toast(t("settings.audited"));
+    } catch (e) { toast(errText(e, t), "err"); }
+  };
+  /** Private copy of a list: the dialog under the table. */
+  const [copySrc, setCopySrc] = useState<ListCatalogue | null>(null);
   const saveRow = async (v: ListCatalogue["values"][number]) => {
     if (!cur || !rowEd) return;
     try {
@@ -100,6 +113,29 @@ export function Lists() {
       ? (all.find((x) => x.code === c.parent_catalogue) ?? null)
       : null;
 
+  /** The library as a tree: a dependent list sits under its parent, indented; typing in the filter returns to the flat list. */
+  const treeRows = (() => {
+    const kids = new Map<string, ListCatalogue[]>();
+    for (const c of items) {
+      if (!c.parent_catalogue) continue;
+      const arr = kids.get(c.parent_catalogue) ?? [];
+      arr.push(c);
+      kids.set(c.parent_catalogue, arr);
+    }
+    const out: { c: ListCatalogue; depth: number }[] = [];
+    const seen = new Set<string>();
+    const walk = (c: ListCatalogue, depth: number) => {
+      if (seen.has(c.code)) return;
+      seen.add(c.code);
+      out.push({ c, depth });
+      for (const k of kids.get(c.code) ?? []) walk(k, depth + 1);
+    };
+    for (const c of items) if (!c.parent_catalogue || !items.some((x) => x.code === c.parent_catalogue)) walk(c, 0);
+    for (const c of items) walk(c, 0);
+    return out;
+  })();
+  const rows = filter.trim() ? items.map((c) => ({ c, depth: 0 })) : treeRows;
+
   return (
     <section className="space-y-3" data-testid="page-lists">
       <div className="card space-y-3 p-4">
@@ -137,7 +173,7 @@ export function Lists() {
               </tr>
             </thead>
             <tbody>
-              {items.map((c) => (
+              {rows.map(({ c, depth }) => (
                 <tr
                   key={c.code}
                   className={`cursor-pointer border-t border-line hover:bg-hover ${sel === c.code ? "bg-accentSoft" : ""} ${c.is_active ? "" : "opacity-60"}`}
@@ -145,7 +181,32 @@ export function Lists() {
                   onClick={() => setSel(c.code)}
                 >
                   <td className="p-2 mono">{c.code}</td>
-                  <td className="p-2">{nameOf(c, lang)}</td>
+                  <td className="p-2">
+                    <span className="inline-flex flex-wrap items-center gap-1" style={{ paddingInlineStart: depth * 20 }}>
+                      {depth > 0 && <span className="text-mute" aria-hidden data-testid={`lists-child-${c.code}`}>↳</span>}
+                      {renaming?.code === c.code ? (
+                        <span className="inline-flex flex-wrap items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                          <input className="input w-36" data-testid={`lists-rename-en-${c.code}`} aria-label={t("lists.name_en")} value={renaming.name_en} onChange={(e) => setRenaming({ ...renaming, name_en: e.target.value })} />
+                          <input className="input w-32" dir="rtl" data-testid={`lists-rename-ar-${c.code}`} aria-label={t("lists.name_ar")} value={renaming.name_ar} onChange={(e) => setRenaming({ ...renaming, name_ar: e.target.value })} />
+                          <input className="input w-40" data-testid={`lists-rename-reason-${c.code}`} aria-label={t("lists.rename_reason")} placeholder={t("lists.rename_reason")} value={renaming.reason} onChange={(e) => setRenaming({ ...renaming, reason: e.target.value })} />
+                          <button type="button" className="btn btn-primary px-2 py-1 text-xs" data-testid={`lists-rename-save-${c.code}`} disabled={renaming.name_en.trim().length < 2 || renameList.isPending} onClick={() => void saveRename(c)}>{t("common.save")}</button>
+                          <button type="button" className="btn btn-ghost px-2 py-1 text-xs" data-testid={`lists-rename-cancel-${c.code}`} onClick={() => setRenaming(null)}>{t("common.cancel")}</button>
+                        </span>
+                      ) : (
+                        <>
+                          {nameOf(c, lang)}
+                          <button type="button" className="btn btn-ghost p-1" data-testid={`lists-rename-${c.code}`} aria-label={t("lists.rename", { code: c.code })} title={t("lists.rename", { code: c.code })}
+                            onClick={(e) => { e.stopPropagation(); setRenaming({ code: c.code, name_en: c.name_en, name_ar: c.name_ar ?? "", reason: "" }); }}>
+                            <Pencil size={12} />
+                          </button>
+                          <button type="button" className="btn btn-ghost p-1" data-testid={`lists-copy-${c.code}`} aria-label={t("lists.copy", { code: c.code })} title={t("lists.copy", { code: c.code })}
+                            onClick={(e) => { e.stopPropagation(); setCopySrc(c); }}>
+                            <Copy size={12} />
+                          </button>
+                        </>
+                      )}
+                    </span>
+                  </td>
                   <td className="p-2">
                     <span
                       className={`chip ${c.status === "confirmed" ? "bg-doneBg text-doneInk" : "bg-waitBg text-waitInk"}`}
@@ -421,6 +482,7 @@ export function Lists() {
       )}
       {cur && !mirrored(cur) && <ImportValues list={cur} />}
       {cur && !mirrored(cur) && <BindColumn list={cur} />}
+      {copySrc && <CopyListDialog list={copySrc} onClose={() => setCopySrc(null)} />}
       {dlg && (
         <ListDialog
           dlg={dlg}
@@ -546,6 +608,55 @@ function BindColumn({ list }: { list: ListCatalogue }) {
       </div>
       {bind.isError && <p role="alert" className="text-xs text-lateInk" data-testid="lists-bind-error">{errText(bind.error, t)}</p>}
     </div>
+  );
+}
+
+/** Private copy of a list: a new draft list (the owner's review queue, `pending`) carrying every value of the source, bound to no column yet.
+ *  The name and the code can change before the copy is made; the reason is optional (a default goes when empty). */
+function CopyListDialog({ list, onClose }: { list: ListCatalogue; onClose: () => void }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const createList = useCreateList();
+  const addValue = useAddListValue();
+  const [code, setCode] = useState(`${list.code}Copy`.slice(0, 41));
+  const [nameEn, setNameEn] = useState(`${list.name_en} (${t("lists.copy_suffix")})`);
+  const [nameAr, setNameAr] = useState(list.name_ar ? `${list.name_ar} (${t("lists.copy_suffix")})` : "");
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const valid = /^[A-Z][A-Za-z0-9]{1,40}$/.test(code.trim()) && nameEn.trim().length >= 2;
+  const submit = async (reason: string) => {
+    const why = reason.trim() || t("lists.copy_reason_default", { code: list.code });
+    setErr(null);
+    setBusy(true);
+    try {
+      await createList.mutateAsync({ code: code.trim(), name_en: nameEn.trim(), name_ar: nameAr.trim() || null, description: list.description, critical: false, allow_other: list.allow_other, value_type: list.value_type ?? "text", multi_select: list.multi_select, parent_catalogue: list.parent_catalogue, reason: why });
+      for (const v of list.values) {
+        await addValue.mutateAsync({ code: code.trim(), body: { code: v.code, label_en: v.label_en, label_ar: v.label_ar, aliases: v.aliases, groups: v.groups, sort_order: v.sort_order, is_active: v.is_active, colour: v.colour ?? null, reason: why } });
+      }
+      toast(t("lists.copy_done", { count: list.values.length }));
+      onClose();
+    } catch (e) {
+      setErr(errText(e, t));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <FormDialog inline open onClose={onClose} testid="lists-copy-dialog" title={t("lists.copy_title", { code: list.code })} error={err} busy={busy} disabled={!valid} withReason={false}
+      description={t("lists.copy_hint")} onSubmit={(reason) => void submit(reason)}>
+      <div className="grid gap-2 sm:grid-cols-3">
+        <label className="text-sm font-semibold">{t("lists.code")}
+          <input className="input mt-1" data-testid="lists-copy-code" value={code} onChange={(e) => setCode(e.target.value)} />
+        </label>
+        <label className="text-sm font-semibold">{t("lists.name_en")}
+          <input className="input mt-1" data-testid="lists-copy-name-en" value={nameEn} onChange={(e) => setNameEn(e.target.value)} />
+        </label>
+        <label className="text-sm font-semibold">{t("lists.name_ar")}
+          <input className="input mt-1" dir="rtl" data-testid="lists-copy-name-ar" value={nameAr} onChange={(e) => setNameAr(e.target.value)} />
+        </label>
+      </div>
+      <p className="text-xs text-mute" data-testid="lists-copy-count">{t("lists.copy_count", { count: list.values.length })}</p>
+    </FormDialog>
   );
 }
 
