@@ -3,6 +3,20 @@
 -- Mirror: apps/api/prisma/migrations/4144_commercial_p1_fields/migration.sql (byte-identical).
 SELECT set_config('app.region_ids', '*', true);
 
+-- Closed lists as Settings catalogues (every list field reads a catalogue: field-types.test.ts).
+INSERT INTO list_catalogues (code, name_en, name_ar, critical, status, allow_other, description) VALUES
+  ('Currency', 'Currency', 'العملة', false, 'confirmed', false, 'ISO currency of an amount (LYD, USD, EUR); editable in Settings.'),
+  ('PaymentMethod', 'Payment method', 'طريقة الدفع', false, 'pending', true, 'How an invoice is paid; open until the owner fixes the values in Settings.')
+ON CONFLICT (code) DO NOTHING;
+INSERT INTO list_values (catalogue_code, code, label_en, label_ar, sort_order) VALUES
+  ('Currency', 'LYD', 'LYD', 'دينار ليبي', 10),
+  ('Currency', 'USD', 'USD', 'دولار أمريكي', 20),
+  ('Currency', 'EUR', 'EUR', 'يورو', 30),
+  ('PaymentMethod', 'Bank transfer', 'Bank transfer', 'تحويل مصرفي', 10),
+  ('PaymentMethod', 'Cheque', 'Cheque', 'شيك', 20),
+  ('PaymentMethod', 'Cash', 'Cash', 'نقدا', 30)
+ON CONFLICT (catalogue_code, code) DO NOTHING;
+
 INSERT INTO list_catalogues (code, name_en, name_ar, critical, status, allow_other, description) VALUES
   ('BoqLineStatus', 'BOQ line status', 'حالة بند المقايسة', false, 'pending', true, 'Contract BOQ line status (records review P1); open until the owner fixes the values in Settings (Q95).')
 ON CONFLICT (code) DO NOTHING;
@@ -15,14 +29,14 @@ INSERT INTO list_values (catalogue_code, code, label_en, label_ar, sort_order) V
 ON CONFLICT (catalogue_code, code) DO NOTHING;
 
 INSERT INTO register_fields (register_key, code, label_en, label_ar, field_type, required, is_actual, derived, options, in_list, section, sort_order, list_catalogue) VALUES
-  ('invoices', 'currency',        'Currency',           'العملة',             'list',   false, false, false, '["LYD", "USD", "EUR"]'::jsonb, false, 'Amount', 82, NULL),
+  ('invoices', 'currency',        'Currency',           'العملة',             'list',   false, false, false, NULL, false, 'Amount', 82, 'Currency'),
   ('invoices', 'vat_amount',      'VAT / Tax Amount',   'قيمة الضريبة',       'number', false, false, false, NULL, false, 'Amount', 84, NULL),
   ('invoices', 'vat_rate',        'VAT / Tax Rate (%)', 'نسبة الضريبة (%)',   'number', false, false, false, NULL, false, 'Amount', 86, NULL),
-  ('invoices', 'payment_method',  'Payment Method',     'طريقة الدفع',        'list',   false, false, false, '["Bank transfer", "Cheque", "Cash"]'::jsonb, false, 'Payment', 112, NULL),
+  ('invoices', 'payment_method',  'Payment Method',     'طريقة الدفع',        'list',   false, false, false, NULL, false, 'Payment', 112, 'PaymentMethod'),
   ('invoices', 'paid_amount',     'Paid Amount',        'المبلغ المدفوع',     'number', false, false, false, NULL, false, 'Payment', 114, NULL),
   ('invoices', 'approver',        'Approved By',        'المعتمد',            'user',   false, false, false, NULL, false, 'Payment', 116, NULL),
   ('invoices', 'approval_date',   'Approval Date',      'تاريخ الاعتماد',     'date',   false, true,  false, NULL, false, 'Payment', 118, NULL),
-  ('contract_boq', 'currency',        'Currency',          'العملة',           'list',      false, false, false, '["LYD", "USD", "EUR"]'::jsonb, false, 'Contract', 62, NULL),
+  ('contract_boq', 'currency',        'Currency',          'العملة',           'list',      false, false, false, NULL, false, 'Contract', 62, 'Currency'),
   ('contract_boq', 'effective_date',  'Effective Date',    'تاريخ السريان',    'date',      false, true,  false, NULL, false, 'Contract', 64, NULL),
   ('contract_boq', 'revision_no',     'Revision No.',      'رقم المراجعة',     'text',      false, false, false, NULL, false, 'Line', 25, NULL),
   ('contract_boq', 'line_status',     'Line Status',       'حالة البند',       'list_code', false, false, false, NULL, true,  'Line', 26, 'BoqLineStatus'),
@@ -31,7 +45,7 @@ INSERT INTO register_fields (register_key, code, label_en, label_ar, field_type,
   ('warranty_dlp', 'dlp_start_date',        'DLP Start',            'بداية فترة العيوب',  'date',   false, true,  false, NULL, false, 'Period', 45, NULL),
   ('warranty_dlp', 'dlp_end_date',          'DLP End',              'نهاية فترة العيوب',  'date',   false, false, false, NULL, false, 'Period', 47, NULL),
   ('warranty_dlp', 'claim_amount',          'Claim Amount',         'قيمة المطالبة',      'number', false, false, false, NULL, false, 'Claim', 92, NULL),
-  ('warranty_dlp', 'claim_currency',        'Claim Currency',       'عملة المطالبة',      'list',   false, false, false, '["LYD", "USD", "EUR"]'::jsonb, false, 'Claim', 94, NULL),
+  ('warranty_dlp', 'claim_currency',        'Claim Currency',       'عملة المطالبة',      'list',   false, false, false, NULL, false, 'Claim', 94, 'Currency'),
   ('warranty_dlp', 'retention_amount',      'Retention Amount',     'قيمة المحتجز',       'number', false, false, false, NULL, false, 'Claim', 102, NULL),
   ('warranty_dlp', 'retention_release_date','Retention Release Date','تاريخ إفراج المحتجز','date',  false, false, false, NULL, false, 'Claim', 104, NULL),
   ('warranty_dlp', 'reminder_date',         'Reminder Date',        'تاريخ التذكير',      'date',   false, false, false, NULL, false, 'Claim', 106, NULL),
