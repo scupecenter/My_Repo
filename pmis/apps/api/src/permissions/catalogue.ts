@@ -56,6 +56,7 @@ export const MODULES: ModuleDef[] = [
   { key: 'tools_equipment', name_en: 'Tools & Equipment', actions: OPERATIONAL },
   { key: 'contract_boq', name_en: 'Contract Quantities (BOQ)', actions: OPERATIONAL },
   { key: 'warranty_dlp', name_en: 'Warranty / DLP Tracker', actions: OPERATIONAL },
+  { key: 'fleet_compliance', name_en: 'Fleet Compliance & Trips', actions: OPERATIONAL },
   { key: 'absence', name_en: 'Absence', actions: ['view', 'create', 'edit', 'delete'] },
   { key: 'messages', name_en: 'Messages', actions: ['view', 'create'] },
   { key: 'announcements', name_en: 'Announcements', actions: ['view', 'create'] },

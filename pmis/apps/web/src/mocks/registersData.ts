@@ -248,6 +248,26 @@ export const warrantyDlp: RegisterDefinition = {
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
   ],
 };
+
+// GR-6 (migration 1138): Fleet Compliance & Trips.
+export const fleetCompliance: RegisterDefinition = {
+  register_key: 'fleet_compliance', name_en: 'Fleet Compliance & Trips', name_ar: 'امتثال الأسطول والرحلات', module_key: 'fleet_compliance', site_scoped: false, multiple_per_site: true, approval_levels: 2,
+  fields: [
+    F('row_kind', 'Kind', 'النوع', 'list', 'Row', { required: true, in_list: true, options: ['Compliance', 'Trip'] }),
+    F('vehicle_record_id', 'Vehicle / Booking', 'المركبة / الحجز', 'text', 'Row', { in_list: true }),
+    F('driver', 'Driver', 'السائق', 'user', 'Row', { in_list: true }),
+    F('doc_kind', 'Document', 'الوثيقة', 'list', 'Compliance', { in_list: true, options: ['Maintenance', 'Registration', 'DriverLicense'] }),
+    F('doc_no', 'Document No.', 'رقم الوثيقة', 'text', 'Compliance'),
+    F('expiry_date', 'Expires', 'تاريخ الانتهاء', 'date', 'Compliance', { in_list: true }),
+    F('trip_date', 'Trip Date', 'تاريخ الرحلة', 'date', 'Trip', { in_list: true }),
+    F('distance_km', 'Distance (km)', 'المسافة (كم)', 'number', 'Trip', { in_list: true }),
+    F('fuel_l', 'Fuel (l)', 'الوقود (لتر)', 'number', 'Trip'),
+    F('advance_record_id', 'Fuel Advance', 'سلفة الوقود', 'text', 'Links'),
+    F('trip_site_code', 'Site Code', 'رمز الموقع', 'text', 'Links'),
+    F('incident_record_id', 'Incident', 'الحادث', 'text', 'Links'),
+    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
+  ],
+};
 // Owner approval 2026-11-26 (migration 0183): Incidents & Security, one register for safety incidents, near-misses and security events.
 export const incidents: RegisterDefinition = {
   register_key: 'incidents', name_en: 'Incidents & Security', name_ar: 'الحوادث والأمن', module_key: 'incidents', site_scoped: true, multiple_per_site: true, approval_levels: 2,
@@ -306,7 +326,7 @@ export const REGISTER_DEFS: RegisterDefinition[] = [
   more('quality', 'Quality', 'الجودة', 'quality', true, ['qc', 'snag', 'itp', 'ncr']), more('issues', 'Issue Log', 'سجل المشاكل', 'issues', true), more('risks', 'Risk Register', 'سجل المخاطر', 'risks', false),
   more('change_control', 'Change Control', 'ضبط التغيير', 'change_control', true), more('readiness_handover', 'Readiness & Handover', 'الجاهزية والتسليم', 'readiness', true),
   more('as_built', 'As-Built', 'كما نُفّذ', 'as_built', true, ['cw_part', 'te_part']), meetings,
-  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, contractBoq, warrantyDlp, invoices, deliverables, toolsEquipment,
+  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, contractBoq, warrantyDlp, fleetCompliance, invoices, deliverables, toolsEquipment,
 ];
 /** The template of each register (contract 0.7.0: one `TPL-*` per register, issued by the database). Only these four have a sample upload in the mock. */
 // 0.15.240: intake triage on the Issue Log and the Change Control Log (RegisterDefinition.triage_enabled)
@@ -322,6 +342,7 @@ export const TEMPLATE_OF_REGISTER: Record<string, string> = {
   deliverables: 'TPL-DELIVERABLES',
   incidents: 'TPL-INCIDENTS',
   tools_equipment: 'TPL-TOOLS-EQUIPMENT',
+  fleet_compliance: 'TPL-FLEET-COMPLIANCE',
   contract_boq: 'TPL-CONTRACT-BOQ',
   warranty_dlp: 'TPL-WARRANTY-DLP',
 };
