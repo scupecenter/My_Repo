@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useDocumentSearchIndex, useSaveDocumentOcrOptions, useSetDocumentSearchOcr } from '@/api/documentSearchIndex';
+import { useDocumentSearchIndex, useSetDocumentSearchOcr } from '@/api/documentSearchIndex';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -28,23 +28,17 @@ export function DocumentSearchIndex() {
           </div>))}
       </dl>
       <p className="text-sm text-mute" data-testid="dsi-last">{d.last_extracted_at ? t('dsi.last', { at: new Date(d.last_extracted_at).toLocaleString(i18n.language) }) : t('dsi.never')}</p>
-      <OcrCard enabled={d.ocr_enabled} version={d.ocr_version} done={d.ocr_done} pending={d.ocr_pending} options={d.ocr_options} optionsVersion={d.ocr_options_version ?? 0} />
+      <OcrCard enabled={d.ocr_enabled} version={d.ocr_version} done={d.ocr_done} pending={d.ocr_pending} />
     </div>
   );
 }
 
 /** 0.15.892: the OCR switch and its counts (off by default; the change is audited with a reason). */
-function OcrCard({ enabled, version, done, pending, options, optionsVersion }: { enabled: boolean; version: number; done: number; pending: number; options?: { langs: string; max_pages: number; max_mb: number; batch: number }; optionsVersion: number }) {
+function OcrCard({ enabled, version, done, pending }: { enabled: boolean; version: number; done: number; pending: number }) {
   const { t } = useTranslation();
   const toast = useToast();
   const set = useSetDocumentSearchOcr();
   const [open, setOpen] = useState(false);
-  const save = useSaveDocumentOcrOptions();
-  const [limits, setLimits] = useState(false);
-  const [langs, setLangs] = useState(options?.langs ?? 'ara+eng');
-  const [pages, setPages] = useState(String(options?.max_pages ?? 20));
-  const [mb, setMb] = useState(String(options?.max_mb ?? 15));
-  const [batch, setBatch] = useState(String(options?.batch ?? 20));
   return (
     <section className="card max-w-xl space-y-2 p-4" data-testid="dsi-ocr-card">
       <h3 className="font-bold">{t('dsi.ocr_title')}</h3>
@@ -60,22 +54,9 @@ function OcrCard({ enabled, version, done, pending, options, optionsVersion }: {
           <dd className="text-xl font-bold">{pending}</dd>
         </div>
       </dl>
-      {options && <p className="text-sm text-mute" data-testid="dsi-ocr-limits">{t('dsi.ocr_limits', { langs: options.langs, pages: options.max_pages, mb: options.max_mb, batch: options.batch })}</p>}
-      <div className="flex gap-2">
-        <button className="btn" data-testid="dsi-ocr-change" onClick={() => setOpen(true)}>
-          {enabled ? t('dsi.ocr_turn_off') : t('dsi.ocr_turn_on')}
-        </button>
-        <button className="btn" data-testid="ocr-edit" onClick={() => setLimits(true)}>{t('dsi.ocr_edit')}</button>
-      </div>
-      {limits && (
-        <FormDialog open onClose={() => setLimits(false)} testid="ocr-edit-dialog" title={t('dsi.ocr_edit')} busy={save.isPending} error={save.isError ? errText(save.error, t) : null}
-          onSubmit={(reason) => save.mutate({ version: optionsVersion, body: { langs, max_pages: Number(pages), max_mb: Number(mb), batch: Number(batch), reason } }, { onSuccess: () => { toast(t('settings.audited')); setLimits(false); } })}>
-          <label className="block text-sm">{t('dsi.ocr_langs')}<input className="input" dir="ltr" data-testid="ocr-langs" value={langs} onChange={(e) => setLangs(e.target.value)} /></label>
-          <label className="block text-sm">{t('dsi.ocr_pages')}<input className="input" type="number" min={1} max={100} data-testid="ocr-pages" value={pages} onChange={(e) => setPages(e.target.value)} /></label>
-          <label className="block text-sm">{t('dsi.ocr_mb')}<input className="input" type="number" min={1} max={100} data-testid="ocr-mb" value={mb} onChange={(e) => setMb(e.target.value)} /></label>
-          <label className="block text-sm">{t('dsi.ocr_batch')}<input className="input" type="number" min={1} max={20} data-testid="ocr-batch" value={batch} onChange={(e) => setBatch(e.target.value)} /></label>
-        </FormDialog>
-      )}
+      <button className="btn" data-testid="dsi-ocr-change" onClick={() => setOpen(true)}>
+        {enabled ? t('dsi.ocr_turn_off') : t('dsi.ocr_turn_on')}
+      </button>
       {open && (
         <FormDialog
           open
