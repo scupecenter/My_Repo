@@ -63,7 +63,7 @@ function FilterChip({ id, label, options, value, onChange }: { id: string; label
         {on && <button type="button" aria-label={t('table.remove_filter', { label })} data-testid={`map-filter-${id}-clear`} onClick={() => onChange([])}><X size={12} /></button>}
       </span>
       <Popover.Portal>
-        <Popover.Content sideOffset={6} align="start" className="card z-[70] max-h-80 w-64 overflow-auto p-2 text-sm" data-testid={`map-filter-${id}-menu`}>
+        <Popover.Content sideOffset={6} align="start" className="mo-popover card z-[70] max-h-80 w-64 overflow-auto p-2 text-sm" data-testid={`map-filter-${id}-menu`}>
           {shown.length === 0 && <p className="p-2 text-mute">{t('siteMap.no_options')}</p>}
           {shown.map((o) => (
             <label key={o.v} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 hover:bg-hover">

@@ -142,8 +142,8 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-scrim/60" />
-        <Dialog.Content data-testid="palette" className="card fixed inset-x-0 top-24 z-50 mx-auto max-h-[70vh] w-[min(560px,92vw)] overflow-y-auto p-3">
+        <Dialog.Overlay className="mo-overlay fixed inset-0 z-50 bg-scrim/60" />
+        <Dialog.Content data-testid="palette" className="mo-dialog card fixed inset-x-0 top-24 z-50 mx-auto max-h-[70vh] w-[min(560px,92vw)] overflow-y-auto p-3">
           <Dialog.Title className="sr-only">{t('palette.title')}</Dialog.Title>
           <Dialog.Description className="sr-only">{t('palette.placeholder')}</Dialog.Description>
           <input autoFocus role="combobox" aria-expanded={flat.length > 0} aria-controls={listId} aria-autocomplete="list"
