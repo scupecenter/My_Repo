@@ -304,6 +304,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/document-search-index/ocr-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save the OCR options of scanned documents (System Admin)
+         * @description 0.15.1471 (migration 1471, `admin_save_document_ocr_options`): languages, pages per PDF, largest file and files per run of the OCR pass. System Admin only, a reason and If-Match (`ocr_options_version` of the status answer), audited. The switch stays with `ocr-enabled`.
+         */
+        put: operations["setDocumentSearchOcrOptions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/login": {
         parameters: {
             query?: never;
@@ -18039,8 +18059,36 @@ export interface components {
             ocr_version: number;
             /** @description 0.15.892: files whose text came from OCR. */
             ocr_done: number;
-            /** @description 0.15.892: clean-scan image files and text-less scanned PDF files still to OCR (switch on or off). */
+            /** @description 0.15.892: clean-scan image files and text-less scanned PDF files still to OCR (switch on or off). 0.15.1471: within the largest-file option. */
             ocr_pending: number;
+            ocr_options?: components["schemas"]["DocumentSearchOcrOptionValues"];
+            /** @description 0.15.1471: the version of the OCR options, sent as If-Match to `PUT /admin/document-search-index/ocr-options`. */
+            ocr_options_version?: number;
+        };
+        DocumentSearchOcrOptionValues: {
+            /**
+             * @description 0.15.1471: the OCR languages (default ara+eng).
+             * @enum {string}
+             */
+            langs: "ara" | "eng" | "ara+eng" | "eng+ara";
+            /** @description Pages read per scanned PDF (default 20). */
+            max_pages: number;
+            /** @description Largest file read, in MB (default 15). */
+            max_mb: number;
+            /** @description Files read per run (default 20). */
+            batch: number;
+        };
+        DocumentSearchOcrOptions: {
+            /** @enum {string} */
+            langs: "ara" | "eng" | "ara+eng" | "eng+ara";
+            max_pages: number;
+            max_mb: number;
+            batch: number;
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            /** Format: uuid */
+            updated_by: string | null;
         };
         DocumentSearchOcrSettings: {
             enabled: boolean;
@@ -32353,6 +32401,47 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    setDocumentSearchOcrOptions: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    langs?: "ara" | "eng" | "ara+eng" | "eng+ara";
+                    max_pages?: number;
+                    max_mb?: number;
+                    batch?: number;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentSearchOcrOptions"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     setDocumentSearchOcrEnabled: {
