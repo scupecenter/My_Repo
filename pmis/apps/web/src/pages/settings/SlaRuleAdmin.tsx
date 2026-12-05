@@ -168,7 +168,7 @@ export function SlaBulkAdmin() {
         },
       });
     } catch (e) {
-      throw new Error(errText(e, t));
+      throw new Error(errText(e, t), { cause: e });
     }
     setMsg(t("sla_admin.inline_saved", { task: r.task_code }));
     await qc.invalidateQueries({ queryKey: ["sla-admin-rules"] });
@@ -237,7 +237,7 @@ export function SlaBulkAdmin() {
         </label>
         <p className="text-xs text-mute">{t(draft ? "sla_admin.inline_hint" : "sla_admin.no_draft")}</p>
       </div>
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto" tabIndex={0} aria-label={t("sla_admin.title")}>
         <table className="w-full text-sm" data-testid="sla-admin-table">
           <thead>
             <tr>

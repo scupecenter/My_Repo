@@ -1,3 +1,4 @@
+import { diffLeaves, type Change } from '@/lib/changeDiff';
 import type { Problem } from './types';
 
 export const API_BASE: string = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
@@ -38,6 +39,11 @@ export const setCsrfToken = (t: string) => { csrf = t; };
 export const setPasswordChangeHandler = (h: (() => void) | null) => { passwordChangeHandler = h; };
 export const setStepUpHandler = (h: StepUpHandler | null) => { stepUpHandler = h; };
 
+/** Settings change preview: resolves true to go on with the save, false = the person went back. Not set = no preview (tests, public pages). */
+export type ChangePreviewHandler = (preview: { path: string; changes: Change[] }) => Promise<boolean>;
+let changePreviewHandler: ChangePreviewHandler | null = null;
+export const setChangePreviewHandler = (h: ChangePreviewHandler | null) => { changePreviewHandler = h; };
+
 // IDs from the URL or the server are interpolated into paths: refuse anything that could walk to another endpoint.
 const SAFE_SEGMENT = /^[A-Za-z0-9_~-][A-Za-z0-9._~-]*$/;
 export function assertSafePath(path: string) {
@@ -68,6 +74,15 @@ async function toProblem(res: Response): Promise<Problem> {
 }
 
 export async function request<T>(method: string, path: string, opts: RequestOptions = {}, retried = false): Promise<T> {
+  // Settings change preview: a save of a setting first shows what changes (the saved value against the new one) and waits for the person to confirm.
+  if (method === 'PUT' && !retried && changePreviewHandler && path.startsWith('/settings/') && opts.body && typeof opts.body === 'object') {
+    let before: unknown;
+    try { before = await request<unknown>('GET', path); } catch { before = undefined; }
+    const changes = before === undefined ? [] : diffLeaves(before, opts.body);
+    if (changes.length && !(await changePreviewHandler({ path, changes }))) {
+      throw new ApiError(499, { type: 'about:blank', title: 'Not saved', status: 499, code: 'cancelled' } as unknown as Problem);
+    }
+  }
   const headers: Record<string, string> = { Accept: 'application/json' };
   const isForm = typeof FormData !== 'undefined' && opts.body instanceof FormData; // browser sets the multipart boundary
   if (opts.body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
@@ -138,6 +153,20 @@ export async function fetchBlob(path: string, query?: RequestOptions['query']): 
 }
 
 /** Fetch a file with the session cookie and hand it to the browser as a download. Returns the file name. */
+/** Types the browser may show in a tab without running anything of the file: PDF and raster images. Everything else is downloaded. */
+const VIEWABLE_MIME = /^(application\/pdf|image\/(png|jpe?g|gif|webp))$/;
+
+/** Opens a stored file in a new tab when its type is safe to show (the blob is typed from the stored type, never from the file); otherwise downloads it. */
+export async function viewFile(path: string, mime: string | null | undefined): Promise<string> {
+  if (!mime || !VIEWABLE_MIME.test(mime) || typeof URL.createObjectURL !== 'function') return downloadFile(path);
+  const res = await fetch(buildUrl(path, undefined), { credentials: 'include' });
+  if (!res.ok) throw new ApiError(res.status, await toProblem(res));
+  const url = URL.createObjectURL(new Blob([await res.blob()], { type: mime }));
+  window.open(url, '_blank', 'noopener');
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  return parseFilename(res.headers.get('Content-Disposition'));
+}
+
 export async function downloadFile(path: string, query?: RequestOptions['query'], retried = false): Promise<string> {
   const res = await fetch(buildUrl(path, query), { credentials: 'include' });
   if (!res.ok) {

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import ExcelJS from 'exceljs';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
@@ -85,6 +85,14 @@ export class DailyPlanService {
     const d = oneParam(q, 'date');
     if (d === undefined) throw problems.validation([{ path: '/date', code: 'required', message: 'A date YYYY-MM-DD is required.' }]);
     return this.one(Prisma.sql`SELECT daily_plan_json(${date(d)}::date, ${regions(q)}::integer[]) AS j`);
+  }
+
+  /** GET /daily-plans/needs-action?region_id= : the Create-plan candidates (0.15.805, migration 0826). The closed rule - completed by the
+      workflow's final milestone and no open problem - is computed live in dp_needs_action; the discipline default is a view, not a permission. */
+  needsAction(q: Query): Promise<J> {
+    const r = oneParam(q, 'region_id');
+    if (r === undefined) throw problems.validation([{ path: '/region_id', code: 'required', message: 'A region id is required.' }]);
+    return this.one(Prisma.sql`SELECT dp_needs_action(${region(r)}::integer) AS j`);
   }
 
   /** PATCH /daily-plans/{date}/regions/{region_id}/sites/{site_id} */

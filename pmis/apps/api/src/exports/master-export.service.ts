@@ -1,15 +1,17 @@
 import { Injectable, Logger, StreamableFile } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { createReadStream, promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { zipSync } from 'fflate';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
+import { RateLimiter } from '../auth/rate-limiter';
 import type { AuthContext } from '../auth/auth.types';
 import { SyslogService } from '../auth/syslog.service';
 import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
 import { IdempotencyService } from '../common/idempotency.service';
+import { limit } from '../ops/ops-limits';
 import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { ProjectStatusService } from '../dashboard/project-status.service';
@@ -17,9 +19,11 @@ import { DbService } from '../db/db.service';
 import { attachmentHeader } from '../documents/naming';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 import { applyContext, jobContext } from '../logs/context';
+import { MailService } from '../mail/mail.service';
 import { loadRegisterMaps, type RegisterMap } from '../master-import/register-sheets';
 import { RegistersService } from '../registers/registers.service';
 import { SitesService } from '../sites/sites.service';
+import { WeeklyPackService, type PackFormat } from './weekly-pack.service';
 import {
   BLANK_MASTER_OWNER, MASTER_FIRST_DATA_ROW, MASTER_SHEET, MASTER_SHEET_PARTS, NON_REGISTER, PART_KEYS, PART_LABELS, columnPart, masterHeaderRows, padMasterColumns, partSheet,
   registerLayout, SheetWriter, workbookWriter, type MasterColumn, type PartKey, type RegisterSheetColumn, type TplCol,
@@ -35,10 +39,13 @@ const viewSchema = z.object({
 const bodySchema = z.object({
   parts: z.array(z.enum(PART_KEYS)).max(PART_KEYS.length).optional(),
   view: viewSchema.optional(),
-  regions: z.array(z.number().int().min(1).max(99)).min(1).max(7).optional(),
+  regions: z.array(z.number().int().min(1).max(99)).min(1).optional(),
   as_of: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   /** D5 (0.15.461): the site pack of one site: one workbook per part in a zip, only what the caller may export and read. */
   site_pack: z.object({ site_id: uuidSchema, parts: z.array(z.enum(PART_KEYS)).min(1).max(PART_KEYS.length).optional() }).strict().optional(),
+  // dashboard item 7 (0.15.861): the executive weekly pack, one file (xlsx or pdf); exclusive with parts and view
+  pack: z.literal('weekly').optional(),
+  format: z.enum(['xlsx', 'pdf']).optional(),
 }).strict();
 type Body = z.infer<typeof bodySchema>;
 type View = z.infer<typeof viewSchema>;
@@ -64,7 +71,7 @@ interface JobRow {
 /** What the job does, as stored in document_export_jobs.scope. */
 interface Scope {
   kind: 'master_export';
-  export_kind: 'full' | 'partial' | 'view' | 'site_pack';
+  export_kind: 'full' | 'partial' | 'view' | 'site_pack' | 'pack';
   parts: PartKey[];
   view: View | null;
   regions: number[] | null;
@@ -72,6 +79,8 @@ interface Scope {
   /** site_pack: the site and its code (for the file name). */
   site_id?: string;
   site_code?: string;
+  /** export_kind pack: the file form. */
+  pack_format?: PackFormat;
 }
 
 interface PartInfo { key: PartKey; label_en: string; label_ar: string; module: string; register: string | null; site_scoped: boolean; map: RegisterMap | undefined }
@@ -104,7 +113,7 @@ const ymd = (d: Date) => d.toISOString().slice(0, 10).replace(/-/g, '');
 const letterCode = (letter: string) => `m_${letter.toLowerCase()}`;
 
 /**
- * Master-format export (contract 0.2.2, 0.2.3, 0.2.5, 0.15.34; CLAUDE.md "Full project export to a Master file, on demand"). The request checks the `export`
+ * Master-format export (contract 0.2.2, 0.2.3, 0.2.5, 0.15.34; owner-answers-2026-11-04.md "Full project export to a Master file, on demand"). The request checks the `export`
  * grant per part (B3) and records a job; the workbook is written after the response, outside the request transaction, by a worker that runs with the
  * requester's own verified context (so row-level security and the read paths limit the content exactly as they limit the screens), streams the file to a
  * temporary file with the exceljs streaming writer and stores it in object storage, encrypted. The caller downloads it for 7 days. Start, completion and
@@ -122,9 +131,12 @@ export class MasterExportService {
     private readonly storage: StorageService,
     private readonly idem: IdempotencyService,
     private readonly syslog: SyslogService,
+    private readonly limiter: RateLimiter,
     private readonly sites: SitesService,
     private readonly registers: RegistersService,
     private readonly projectStatus: ProjectStatusService,
+    private readonly mail: MailService,
+    private readonly pack: WeeklyPackService,
   ) {}
 
   /** Waits for the jobs started by this process (tests, shutdown). */
@@ -260,12 +272,25 @@ export class MasterExportService {
   }
 
   // ------------------------------------------------------------------ start
-  async start(auth: AuthContext, raw: unknown, idemKey: string | undefined, onStarted: (go: () => void) => void): Promise<Record<string, unknown>> {
+  /** `notify` (0659): the owner gets a mail (kind export_ready) when this export is done or failed; set only by a scheduled export whose `mail` flag is on. */
+  async start(auth: AuthContext, raw: unknown, idemKey: string | undefined, onStarted: (go: () => void) => void, notify?: { name: string }): Promise<Record<string, unknown>> {
+    const perMinute = limit('rate.export_per_minute'); // 0913 (S-3)
+    if (perMinute > 0) {
+      const wait = await this.limiter.hit(`export:${auth.user.id}`, perMinute);
+      if (wait > 0) {
+        await this.syslog.write('warn', 'export_rate_limited', { limit: perMinute }, auth.user.id);
+        throw new ProblemException(429, 'rate_limited', { detail: 'Too many exports were started in the last minute. Try again later.', headers: { 'Retry-After': String(wait) }, commit: true });
+      }
+    }
     const body: Body = parse(bodySchema, raw ?? {});
     if (body.site_pack && (body.parts?.length || body.view || body.regions)) {
       throw problems.validation([{ path: '/site_pack', code: 'site_pack_exclusive', message: 'Send the site pack alone: not with parts, view or regions.' }]);
     }
     if (body.site_pack?.parts && new Set(body.site_pack.parts).size !== body.site_pack.parts.length) throw problems.validation([{ path: '/site_pack/parts', code: 'duplicate', message: 'A part is listed twice.' }]);
+    if (body.format && !body.pack) throw problems.validation([{ path: '/format', code: 'pack_required', message: 'format belongs to the weekly pack: send pack too.' }]);
+    if (body.pack && (body.parts?.length || body.view || body.regions)) {
+      throw problems.validation([{ path: '/pack', code: 'pack_exclusive', message: 'The weekly pack is sent alone: no parts, view or regions.' }]);
+    }
     if (body.parts?.length && body.view) {
       throw problems.validation([{ path: '/view', code: 'parts_and_view_exclusive', message: 'Send parts or view, not both.' }]);
     }
@@ -278,6 +303,18 @@ export class MasterExportService {
       throw problems.validation([{ path: '/as_of', code: 'as_of_unsupported', message: 'Only today can be exported: past values are not kept.' }]);
     }
 
+    if (body.pack) {
+      const format: PackFormat = body.format ?? 'xlsx';
+      await this.pack.precheck(auth, format);
+      const packScope: Scope = { kind: 'master_export', export_kind: 'pack', parts: [], view: null, regions: null, as_of: today, pack_format: format };
+      return this.idem.run(auth.user.id, 'startMasterExport', idemKey, body, async () => {
+        const r = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT doc_job_create(${JSON.stringify(packScope)}::jsonb)::text AS id`);
+        const id = (r[0] as { id: string }).id;
+        await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('master_export.start', 'master_export', ${id}::text, NULL, ${JSON.stringify({ kind: 'pack', pack: 'weekly', format, as_of: today })}::jsonb, NULL)`);
+        onStarted(() => this.schedule(id, auth, packScope, notify));
+        return { id, kind: 'master_export', status: 'queued', progress: 0, result_file_id: null, created_at: new Date(), finished_at: null };
+      });
+    }
     const cat = await this.catalogue();
     const info = new Map(cat.map((p) => [p.key, p]));
     const regionsOf = new Map<PartKey, number[] | null>();
@@ -339,7 +376,7 @@ export class MasterExportService {
       const id = (r[0] as { id: string }).id;
       await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('master_export.start', 'master_export', ${id}::text, NULL,
         ${JSON.stringify({ kind: exportKind, parts, view, regions: scope.regions, as_of: scope.as_of, site_id: scope.site_id ?? null })}::jsonb, NULL)`);
-      onStarted(() => this.schedule(id, auth, scope));
+      onStarted(() => this.schedule(id, auth, scope, notify));
       return { id, kind: 'master_export', status: 'queued', progress: 0, result_file_id: null, created_at: new Date(), finished_at: null };
     });
   }
@@ -383,6 +420,7 @@ export class MasterExportService {
   /** The file name: the full Master, one part, or several parts. */
   private fileName(s: Scope, at: Date): string {
     if (s.export_kind === 'site_pack') return `GSDN_SitePack_${(s.site_code ?? 'site').replace(/[^A-Za-z0-9_-]/g, '_')}_${ymd(at)}.zip`;
+    if (s.export_kind === 'pack') return `GSDN_Weekly_Pack_${ymd(at)}.${s.pack_format === 'pdf' ? 'pdf' : 'xlsx'}`;
     if (s.export_kind === 'full') return `GSDN_Site_Master_${ymd(at)}.xlsx`;
     const parts = s.export_kind === 'view' && s.view ? [s.view.source] : s.parts;
     const tag = parts.length === 1 ? (parts[0] as string).split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join('') : 'Parts';
@@ -405,22 +443,22 @@ export class MasterExportService {
         row_count: j.file_count, size_bytes: j.size_bytes === null ? null : Number(j.size_bytes) })}::jsonb, NULL)`);
     return {
       file: new StreamableFile(await this.storage.store.get(j.storage_key), {
-        type: j.scope.export_kind === 'site_pack' ? 'application/zip' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', disposition: attachmentHeader(name), length: Number(j.size_bytes),
+        type: j.scope.export_kind === 'site_pack' ? 'application/zip' : j.scope.export_kind === 'pack' && j.scope.pack_format === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', disposition: attachmentHeader(name), length: Number(j.size_bytes),
       }),
       headers: { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' },
     };
   }
 
   // ------------------------------------------------------------------ the worker
-  private schedule(id: string, auth: AuthContext, scope: Scope): void {
-    const p = this.work(id, auth, scope).catch((e) => this.log.warn(`master export ${id}: ${e instanceof Error ? e.message : String(e)}`)).finally(() => this.running.delete(p));
+  private schedule(id: string, auth: AuthContext, scope: Scope, notify?: { name: string }): void {
+    const p = this.work(id, auth, scope, notify).catch((e) => this.log.warn(`master export ${id}: ${e instanceof Error ? e.message : String(e)}`)).finally(() => this.running.delete(p));
     this.running.add(p);
   }
 
   /** A transaction that carries the requester's verified context, exactly like a request (via = job). */
   private inContext<T>(auth: AuthContext, fn: () => Promise<T>, timeout = 30_000): Promise<T> {
     return this.db.client.$transaction(async (tx) => {
-      await applyContext(tx, { ...jobContext('master_export'), userId: auth.user.id, sessionId: auth.session.id });
+      await applyContext(tx, { ...jobContext('master_export'), userId: auth.user.id, sessionId: auth.session?.id });
       return this.db.runIn(tx, fn);
     }, { maxWait: 10_000, timeout });
   }
@@ -428,12 +466,12 @@ export class MasterExportService {
   /** Progress in its own short transaction, so the dialog sees it while the long read runs. */
   private async progress(id: string, auth: AuthContext, value: number): Promise<void> {
     await this.db.client.$transaction(async (tx) => {
-      await applyContext(tx, { ...jobContext('master_export'), userId: auth.user.id, sessionId: auth.session.id });
+      await applyContext(tx, { ...jobContext('master_export'), userId: auth.user.id, sessionId: auth.session?.id });
       await tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${id}::uuid, 'running', ${Math.min(0.99, value)}::numeric, NULL, NULL, NULL, NULL)`);
     }, { maxWait: 10_000, timeout: 10_000 }).catch(() => undefined);
   }
 
-  private async work(id: string, auth: AuthContext, scope: Scope): Promise<void> {
+  private async work(id: string, auth: AuthContext, scope: Scope, notify?: { name: string }): Promise<void> {
     await new Promise((r) => setTimeout(r, 25)); // the request transaction that created the job commits first
     const pack = scope.export_kind === 'site_pack';
     const tmp = join(tmpdir(), `pmis-master-${id}.${pack ? 'zip' : 'xlsx'}`);
@@ -442,8 +480,14 @@ export class MasterExportService {
       await this.inContext(auth, () => this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${id}::uuid, 'running', 0, NULL, NULL, NULL, NULL)`));
       await this.inContext(auth, async () => {
         let counts: SheetCount[];
-        if (pack) counts = await this.writePack(tmp, id, auth, scope);
-        else {
+        if (scope.export_kind === 'pack') {
+          // dashboard item 7: the weekly pack is built in memory by WeeklyPackService (the dashboard figures with the caller's own rights) and stored like any export
+          const pk = await this.pack.build(auth, scope.pack_format ?? 'xlsx');
+          await fs.writeFile(tmp, pk.buffer);
+          counts = [{ sheet: pk.sheets.join(', '), part: 'weekly_pack', rows: pk.rows }];
+        } else if (pack) {
+          counts = await this.writePack(tmp, id, auth, scope);
+        } else {
           const wb = workbookWriter(tmp);
           counts = await this.writeBook(wb, id, auth, scope);
           await wb.commit();
@@ -457,14 +501,33 @@ export class MasterExportService {
         await this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${id}::uuid, 'done', 1, ${rowCount}::int, ${size}::bigint, ${key}::text, NULL)`);
         await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('master_export.done', 'master_export', ${id}::text, NULL,
           ${JSON.stringify({ kind: scope.export_kind, parts: scope.parts, view: scope.view, regions: scope.regions, site_id: scope.site_id ?? null, row_count: rowCount, sheets: counts, size_bytes: size })}::jsonb, NULL)`);
+        if (notify) await this.notifyOwner(auth, id, notify.name, true, rowCount, null);
       }, 600_000);
     } catch (e) {
       const msg = e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed';
       if (key) await this.storage.store.remove(key).catch(() => undefined);
       await this.inContext(auth, () => this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${id}::uuid, 'failed', NULL, NULL, NULL, NULL, ${msg.slice(0, 300)}::text)`)).catch(() => undefined);
+      if (notify) await this.inContext(auth, () => this.notifyOwner(auth, id, notify.name, false, 0, msg)).catch(() => undefined);
       await this.syslog.write('error', 'master export failed', { job_id: id, error: msg });
     } finally {
       await fs.rm(tmp, { force: true }).catch(() => undefined);
+    }
+  }
+
+  /**
+   * The mail of a scheduled export (0659): plain text, English and Arabic, no file attached and no data in it, only the schedule name, the outcome and the link to
+   * Exports (the file stays behind the owner's sign-in). Queued in the worker transaction, so a failed export does not claim success. Never throws.
+   */
+  private async notifyOwner(auth: AuthContext, id: string, name: string, ok: boolean, rows: number, error: string | null): Promise<void> {
+    await this.db.tx.$executeRaw`SAVEPOINT pmis_export_mail`;
+    try {
+      const nm = name.replace(/[\r\n]+/g, ' ').slice(0, 80);
+      const en = ok ? `Your scheduled export "${nm}" is ready (${rows} rows). Open Exports to download it: {{app_url}}/templates?tab=exports` : `Your scheduled export "${nm}" failed: ${error ?? 'unknown error'}. Open Exports to see it: {{app_url}}/templates?tab=exports`;
+      const ar = ok ? `التصدير المجدول "${nm}" جاهز (${rows} صفًا). افتح التصدير لتنزيله: {{app_url}}/templates?tab=exports` : `فشل التصدير المجدول "${nm}": ${error ?? 'خطأ غير معروف'}. افتح التصدير للاطلاع عليه: {{app_url}}/templates?tab=exports`;
+      await this.mail.sendToUser(auth.user.id, { kind: 'export_ready', subject: ok ? `GSDN Workspace: export ready, ${nm}` : `GSDN Workspace: export failed, ${nm}`, text: `${en}\n\n${ar}`, dedupKey: `export_ready:${id}` });
+      await this.db.tx.$executeRaw`RELEASE SAVEPOINT pmis_export_mail`;
+    } catch {
+      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT pmis_export_mail`;
     }
   }
 

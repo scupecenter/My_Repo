@@ -76,6 +76,41 @@ export class DocumentsController {
     return this.docs.withdrawRecord(auth, key, id, slotId, fileId);
   }
 
+  // photo fields of the Daily Plan and of Status Updates (0473)
+  @Get('photo-slots/daily-plan')
+  dailyPlanPhotos(@Query('region_id') region: string, @Query('date') date: string) {
+    return this.docs.dailyPlanPhotos(region, date);
+  }
+
+  @Post('photo-slots/daily-plan/files')
+  @HttpCode(201)
+  @UseInterceptors(upload())
+  uploadDailyPlanPhoto(@UploadedFile() file: Uploaded, @Body() body: Record<string, unknown> | undefined) {
+    return this.docs.uploadDailyPlanPhoto(file, body);
+  }
+
+  @Delete('photo-slots/daily-plan/:slotId/files/:fileId')
+  withdrawDailyPlanPhoto(@Param('slotId') slotId: string, @Param('fileId') fileId: string) {
+    return this.docs.withdrawPhoto('daily_plan', slotId, fileId);
+  }
+
+  @Get('photo-slots/status-update')
+  statusUpdatePhotos(@Query('update_id') id: string) {
+    return this.docs.statusUpdatePhotos(id);
+  }
+
+  @Post('photo-slots/status-update/files')
+  @HttpCode(201)
+  @UseInterceptors(upload())
+  uploadStatusUpdatePhoto(@UploadedFile() file: Uploaded, @Body() body: Record<string, unknown> | undefined) {
+    return this.docs.uploadStatusUpdatePhoto(file, body);
+  }
+
+  @Delete('photo-slots/status-update/:slotId/files/:fileId')
+  withdrawStatusUpdatePhoto(@Param('slotId') slotId: string, @Param('fileId') fileId: string) {
+    return this.docs.withdrawPhoto('status_update', slotId, fileId);
+  }
+
   @Get('documents')
   list(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
     return this.docs.list(auth, q);
@@ -108,8 +143,8 @@ export class DocumentsController {
   }
 
   @Get('jobs/:id')
-  job(@Param('id') id: string) {
-    return this.zip.job(id);
+  job(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.zip.job(auth, id);
   }
 }
 
@@ -161,6 +196,7 @@ export class LibraryController {
   @Get(':id/blank-form')
   async blank(@Auth() auth: AuthContext, @Param('id') id: string, @Res({ passthrough: true }) res: Response) {
     await this.lib.get(auth, id).catch(() => undefined);
+    await this.docs.downloadRegions(); // explicit second layer: the download right on Documents, before the id is looked up
     const fileId = await this.docs.blankFormId(id);
     const r = await this.docs.download(auth, fileId);
     for (const [k, v] of Object.entries(r.headers)) res.setHeader(k, v);
