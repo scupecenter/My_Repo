@@ -1,5 +1,5 @@
--- 3992_retire_issue_risk_projections: U-18 part 2 - the Issues and Risks registers lose their typed projection tables.
--- Mirror: db/sql/3992_retire_issue_risk_projections.sql (kept identical to prisma/migrations/3992_retire_issue_risk_projections/migration.sql).
+-- 4924_retire_issue_risk_projections: U-18 part 2 - the Issues and Risks registers lose their typed projection tables.
+-- Mirror: db/sql/4924_retire_issue_risk_projections.sql (kept identical to prisma/migrations/4924_retire_issue_risk_projections/migration.sql).
 --
 --   Part 1 (3991) retired the eleven other projections and built the no-loss guard. This migration retires the last two:
 --   every reader of issues/risks reads the approved register_records rows directly (the typed id was the register entity_id,
