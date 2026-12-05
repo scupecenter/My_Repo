@@ -16977,6 +16977,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/baselines/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One baseline version with its entries
+         * @description 0.15.8061. System Admin or a `baseline` delegate (403 `action_forbidden`). Entries are ordered by site code and milestone sequence.
+         */
+        get: operations["getBaseline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/baselines/{id}/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save the baseline date of one milestone of one site in a draft (reason, audited)
+         * @description 0.15.8061. Drafts only (409 `conflict` otherwise). A milestone baseline follows the baseline of the previous milestone of the site: 422 `before_previous_milestone` or `after_next_milestone` (mapping.csv line 22). A delegation limited to regions writes only the sites of its regions. Audited as `baseline_entry_save`.
+         */
+        put: operations["saveBaselineEntry"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/baselines/{id}/approve": {
         parameters: {
             query?: never;
@@ -62127,6 +62167,103 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getBaseline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id?: string;
+                        version?: number;
+                        label?: string | null;
+                        /** @enum {string} */
+                        status?: "draft" | "approved" | "superseded";
+                        approved_by?: string | null;
+                        /** Format: date-time */
+                        approved_at?: string | null;
+                        /** Format: date-time */
+                        created_at?: string;
+                        entries?: {
+                            /** Format: uuid */
+                            site_id?: string;
+                            site_code?: string;
+                            region_id?: number;
+                            milestone_code?: string;
+                            /** Format: date */
+                            baseline_date?: string | null;
+                            /** Format: date */
+                            planned_start?: string | null;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    saveBaselineEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    site_id: string;
+                    milestone_code: string;
+                    /** Format: date */
+                    baseline_date: string | null;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved entry. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id?: string;
+                        /** Format: uuid */
+                        version_id?: string;
+                        /** Format: uuid */
+                        site_id?: string;
+                        region_id?: number;
+                        milestone_code?: string;
+                        /** Format: date */
+                        baseline_date?: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
         };
     };

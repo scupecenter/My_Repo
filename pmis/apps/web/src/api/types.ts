@@ -1,4 +1,4 @@
-import type { components } from './schema';
+import type { components, operations } from './schema';
 
 type S = components['schemas'];
 export type Problem = S['Problem'];
@@ -148,6 +148,10 @@ export type WeekendDaysResult = S['WeekendDaysResult'];
 export type SlaRule = S['SlaRule'];
 export type WeightSet = S['WeightSet'];
 export type StructuralFreeze = S['StructuralFreeze'];
+type BaselineList = operations['listBaselines']['responses'][200]['content']['application/json'];
+export type BaselineVersionSummary = NonNullable<BaselineList['versions']>[number];
+export type BaselineVersion = operations['getBaseline']['responses'][200]['content']['application/json'];
+export type BaselineEntry = NonNullable<BaselineVersion['entries']>[number];
 export type DlpSettings = S['DlpSettings'];
 export type DlpVersion = S['DlpVersion'];
 export type DlpVersionInput = S['DlpVersionInput'];

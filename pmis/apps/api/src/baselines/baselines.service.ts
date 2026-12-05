@@ -9,6 +9,12 @@ const createSchema = z.object({
   reason: z.string().trim().min(3).max(1000),
   label: z.string().trim().max(200).nullish(),
 }).strict();
+const entrySchema = z.object({
+  site_id: z.string().uuid(),
+  milestone_code: z.string().trim().min(1).max(40),
+  baseline_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'A date as YYYY-MM-DD.').nullable(),
+  reason: z.string().trim().min(3).max(1000),
+}).strict();
 const approveSchema = z.object({ reason: z.string().trim().min(3).max(1000) }).strict();
 
 /**
@@ -31,6 +37,21 @@ export class BaselinesService {
     await this.access.requireAdmin('baseline', 'edit');
     const b = parse(createSchema, raw);
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT baseline_create_draft(${b.label ?? null}::text, ${b.reason}::text) AS j`);
+    return r[0]!.j;
+  }
+
+  /** GET /baselines/:id (migration 8061): one version with its entries */
+  async one(id: string) {
+    await this.access.requireAdmin('baseline', 'view');
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT baseline_version_json(${id}::uuid) AS j`);
+    return r[0]!.j;
+  }
+
+  /** PUT /baselines/:id/entries (migration 8061): the date of one milestone of one site in a DRAFT; the milestone order rules are the database's */
+  async saveEntry(id: string, raw: unknown) {
+    await this.access.requireAdmin('baseline', 'edit');
+    const b = parse(entrySchema, raw);
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT baseline_entry_save(${id}::uuid, ${b.site_id}::uuid, ${b.milestone_code}::text, ${b.baseline_date}::date, ${b.reason}::text) AS j`);
     return r[0]!.j;
   }
 
