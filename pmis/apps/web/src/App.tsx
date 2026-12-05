@@ -19,6 +19,9 @@ import { ForgotPassword } from '@/pages/ForgotPassword';
 import { ResetPassword } from '@/pages/ResetPassword';
 import { MockM365, MockStepUp, StepUpDone } from '@/pages/MockM365';
 
+import { Timesheet } from '@/pages/Timesheet';
+import { RegisterPage, RegisterRecordPage } from '@/pages/Register';
+import { ArchiveList, LibraryArchive } from '@/pages/library/Archive';
 import { Pending } from '@/pages/Pending';
 import { FaviconSync } from '@/components/PublicLogo';
 
@@ -156,6 +159,7 @@ function staffRoutes() {
         <Route path="guide" element={<Guide />} />
         <Route path="my-work" element={<MyWork />} />
         <Route path="my-work/daily-plan" element={<DailyPlan />} />
+        <Route path="my-work/timesheet" element={<Timesheet />} />
         <Route path="approvals" element={<Approvals />} />
         <Route path="inbox" element={<Inbox />} />
         <Route path="link-proposals" element={<LinkProposals />} />
