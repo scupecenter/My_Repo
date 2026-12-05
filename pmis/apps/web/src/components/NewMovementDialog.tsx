@@ -53,7 +53,7 @@ export function NewMovementDialog({ onClose }: { onClose: () => void }) {
         <div className="mt-1 font-normal"><SitePicker value={site} onChange={(s) => setSite(s ? { id: s.id, code: s.code } : null)} /></div>
       </div>
       <label className="block text-sm font-semibold">{t('wh.mv_doc_date')}
-        <DateInput className="input mt-1 font-normal" data-testid="wh-newmv-date" value={date} onChange={setDate} />
+        <DateInput className="input mt-1 font-normal" data-testid="wh-newmv-date" value={date} onChange={(e) => setDate(e.target.value)} />
       </label>
       <fieldset className="space-y-2" data-testid="wh-newmv-lines">
         <legend className="text-sm font-semibold">{t('wh.mv_new_lines')}</legend>
