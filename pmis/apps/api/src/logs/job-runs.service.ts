@@ -33,11 +33,6 @@ export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
     bk.unref();
     this.timers.push(bk);
     setTimeout(() => void this.backupMissingCheck(), 120_000).unref();
-    // 6207 (ML-04): the cached forecast raises one in-app weather alert per region and plan date for the entry holders (once a day; later runs are no-ops)
-    const wr = setInterval(() => void this.weatherRiskAlert(), BACKUP_CHECK_EVERY_MS);
-    wr.unref();
-    this.timers.push(wr);
-    setTimeout(() => void this.weatherRiskAlert(), 240_000).unref();
     dp.unref();
     this.timers.push(dp);
     a.unref();
