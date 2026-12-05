@@ -7,6 +7,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
   Res,
 } from "@nestjs/common";
@@ -60,6 +61,19 @@ export class CustomFieldsController {
   ) {
     const r = await this.svc.update(auth, id, ifMatch, body);
     res.setHeader("ETag", etagHeader(r.version));
+    return r;
+  }
+
+  @Put(":id/show-if")
+  @HttpCode(200)
+  async setShowIf(
+    @Param("id") id: string,
+    @Headers("if-match") ifMatch: string | undefined,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const r = await this.svc.setShowIf(id, ifMatch, body);
+    res.setHeader("ETag", etagHeader(Number(r.version)));
     return r;
   }
 }
