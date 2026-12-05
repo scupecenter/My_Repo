@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -145,21 +145,21 @@ export class UiIdentityService {
     return this.asset(Prisma.sql`SELECT admin_set_ui_asset_display('logo', ${b.show_on_login}::boolean, ${b.use_as_favicon}::boolean, ${b.reason}::text, ${etag}::int) AS r`);
   }
 
-  private hitPublic(ip: string | null): void {
-    const wait = this.limiter.hit(`ui-public:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT_PER_IP, PUBLIC_WINDOW_MS);
+  private async hitPublic(ip: string | null): Promise<void> {
+    const wait = await this.limiter.hit(`ui-public:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT_PER_IP, PUBLIC_WINDOW_MS);
     if (wait) throw problems.rateLimited(wait);
   }
 
   /** GET /ui/public/identity (no session): only which public places show the logo. */
   async publicIdentity(ip: string | null): Promise<UiPublicIdentityDto> {
-    this.hitPublic(ip);
+    await this.hitPublic(ip);
     const rows = await this.db.tx.$queryRaw<{ r: UiPublicIdentityDto }[]>(Prisma.sql`SELECT ui_asset_public_state() AS r`);
     return rows[0]!.r;
   }
 
   /** GET /ui/public/logo/:purpose (no session): the logo bytes for the sign-in page or the tab icon, only while switched on. */
   async publicLogo(purpose: string, ip: string | null): Promise<{ mime: string; bytes: Buffer; version: number }> {
-    this.hitPublic(ip);
+    await this.hitPublic(ip);
     if (!(UI_PUBLIC_PURPOSES as readonly string[]).includes(purpose)) throw problems.notFound();
     const rows = await this.db.tx.$queryRaw<{ mime: string; bytes: Buffer; version: number }[]>`SELECT mime, bytes, version FROM ui_asset_public(${purpose}::text)`;
     if (!rows[0]) throw problems.notFound();
