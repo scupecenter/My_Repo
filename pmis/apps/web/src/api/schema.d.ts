@@ -17890,7 +17890,7 @@ export interface components {
          *     the task inputs (`template_task_fields.field_type`).
          * @enum {string}
          */
-        SiteMasterColumnType: "text" | "number" | "date" | "list" | "yes_no";
+        SiteMasterColumnType: "text" | "number" | "date" | "list" | "yes_no" | "note";
         /** @description 0.15.43. Where the values of a column come from. */
         SiteMasterColumnSource: {
             kind: components["schemas"]["SiteMasterSourceKind"];
@@ -19689,6 +19689,8 @@ export interface components {
             label_ar?: string | null;
             /** @enum {string} */
             type: "text" | "number" | "date" | "list" | "yes_no" | "user" | "party";
+            /** @description 0.15.1110. `note` for a register note field (text with @mentions). */
+            format?: "note";
             options?: {
                 value: string;
                 label_en: string;

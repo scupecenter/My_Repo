@@ -107,6 +107,11 @@ function FieldDialog({ field, onClose }: { field: Partial<TemplateTaskField>; on
             <label className="text-sm">{t('tmap.col_field')}<input className="input mt-1 w-full" data-testid="tmap-key" disabled={!isNew} value={v.field_key} onChange={(e) => setV({ ...v, field_key: e.target.value })} /></label>
             <label className="text-sm">{t('tmap.col_label')}<input className="input mt-1 w-full" data-testid="tmap-label" value={v.label} onChange={(e) => setV({ ...v, label: e.target.value })} /></label>
             <label className="text-sm">{t('tmap.col_master')}<input className="input mt-1 w-full" data-testid="tmap-master" value={v.master_col} onChange={(e) => setV({ ...v, master_col: e.target.value.toUpperCase() })} /></label>
+            <label className="text-sm">{t('tmap.col_type')}
+              <select className="input mt-1 w-full" data-testid="tmap-type" value={v.field_type === 'note' ? 'note' : v.field_type === 'text' ? 'text' : v.field_type} onChange={(e) => setV({ ...v, field_type: e.target.value })}>
+                {['text', 'note', 'number', 'date', 'list', 'yes_no'].map((x) => <option key={x} value={x} disabled={x === 'list' && v.field_type !== 'list'}>{t(`tmap.type_${x}`)}</option>)}
+              </select>
+            </label>
             <label className="text-sm">{t('tmap.col_projection')}
               <select className="input mt-1 w-full" data-testid="tmap-projection" value={v.projection} onChange={(e) => setV({ ...v, projection: e.target.value })}>
                 <option value="">—</option><option value="earliest">{t('tmap.proj_earliest')}</option><option value="latest">{t('tmap.proj_latest')}</option>

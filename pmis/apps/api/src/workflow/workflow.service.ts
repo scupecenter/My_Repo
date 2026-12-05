@@ -259,6 +259,7 @@ export class WorkflowService {
     await this.visible(auth, taskId);
     const { custom: _custom, ...patch } = body;
     void _custom;
+    const noteFields = await this.noteFields(taskId, patch.values);
     try {
       await this.db.tx.$executeRaw(Prisma.sql`SELECT wf_save_entry(${taskId}::uuid, ${version}::int, ${JSON.stringify(patch)}::jsonb)`);
     } catch (e) {
@@ -268,7 +269,29 @@ export class WorkflowService {
     }
     // after the save, so the rights, the state and the version are decided first; a refusal rolls the whole request back (the transaction of the request)
     await assertListParents(this.db, taskId, patch.values);
+    await this.notifyNotes(taskId, noteFields, patch.values);
     return this.detail.get(auth, taskId);
+  }
+
+  /** E12: the note-type inputs (field_type `note`) of this task that the save carries, with the value they held before. */
+  private async noteFields(taskId: string, values: Record<string, unknown> | undefined): Promise<{ key: string; label: string; before: unknown }[]> {
+    if (!values) return [];
+    return this.db.tx.$queryRaw<{ key: string; label: string; before: unknown }[]>(Prisma.sql`
+      SELECT replace(tf.field_key, 'v:', '') AS key, tf.label, ti.values -> replace(tf.field_key, 'v:', '') AS before
+      FROM task_instances ti JOIN sites s ON s.id = ti.site_id
+      JOIN task_definitions td ON td.id = ti.task_def_id AND td.workflow_id = s.workflow_version_id
+      JOIN template_task_fields tf ON tf.task_code = td.code AND tf.is_active AND tf.field_type = 'note' AND tf.field_key LIKE 'v:%'
+      WHERE ti.id = ${taskId}::uuid AND replace(tf.field_key, 'v:', '') = ANY(${Object.keys(values)}::text[])`);
+  }
+
+  /** E12: the people a changed note input names (`@1234`) are notified, only if they can read the site (the check of a task comment mention). */
+  private async notifyNotes(taskId: string, fields: { key: string; label: string; before: unknown }[], values: Record<string, unknown> | undefined): Promise<void> {
+    for (const f of fields) {
+      const v = values?.[f.key];
+      if (typeof v !== 'string' || v === f.before || !/@\d{4}\b/.test(v)) continue;
+      const mentions = await resolveMentions(this.db.tx, v, undefined);
+      if (mentions.length > 0) await this.db.tx.$queryRaw(Prisma.sql`SELECT wf_note_mentions(${taskId}::uuid, ${f.label}::text, ${v}::text, ${mentions}::uuid[])`);
+    }
   }
 
   // ------------------------------------------------------------------ history and comments

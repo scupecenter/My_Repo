@@ -42,7 +42,7 @@ function UserField({ id, value, onChange, disabled }: { id: string; value: Perso
 
 
 /** E12: a note field is long text where typing `@` offers colleagues; the chosen one becomes the `@1234` token the server notifies. */
-function NoteInput({ id, value, onChange, disabled, invalid, label }: { id: string; value: string; onChange: (v: string) => void; disabled?: boolean; invalid?: boolean; label: string }) {
+export function NoteInput({ id, value, onChange, disabled, invalid, label }: { id: string; value: string; onChange: (v: string) => void; disabled?: boolean; invalid?: boolean; label: string }) {
   const { t } = useTranslation();
   const q = mentionQuery(value);
   const found = usePicker(q ?? '');

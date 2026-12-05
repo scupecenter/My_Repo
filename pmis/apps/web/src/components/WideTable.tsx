@@ -11,9 +11,10 @@ import { loadPref, savePref } from '@/lib/localPref';
 import { useExtra } from '@/lib/uiExtras';
 import type { Display } from '@/lib/tablePrefs';
 import { DateInput } from '@/components/DateInput';
+import { NoteInput } from '@/components/RegisterFields';
 
 /** The editor of one cell of the wide table. */
-export type WideInput = 'date' | 'number' | 'list' | 'text' | 'boolean';
+export type WideInput = 'date' | 'number' | 'list' | 'text' | 'boolean' | 'note';
 
 /** A column of the wide table: its key, its name, and the section (header row 1) and group (header row 2) it sits under. */
 export interface WideColumn { key: string; header: string; top?: string | null; mid?: string | null; title?: string; minWidth?: number }
@@ -215,6 +216,9 @@ export function WideTable<R extends WideTableRow>({
                                   {x.edit.hint && <span className="text-xs text-mute" data-testid={`wide-parent-hint-${k}-${c.key}`}>{x.edit.hint}</span>}
                                   </>
                                 );
+                              }
+                              if (kind === 'note') {
+                                return <NoteInput id={`wide-note-${k}-${c.key}`} label={c.header} value={editing.draft} onChange={(d) => setEditing({ ...editing, draft: d, error: null })} disabled={editing.pending} invalid={!!editing.error} />;
                               }
                               if (kind === 'boolean') {
                                 return <input {...common} type="checkbox" className="h-4 w-4" checked={editing.draft === 'true'} onChange={(e) => setEditing({ ...editing, draft: e.target.checked ? 'true' : 'false', error: null })} onKeyDown={keys} />;

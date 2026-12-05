@@ -8,7 +8,7 @@ import { guard, problem, stepUp } from './handlers';
  * original columns (some protected, some filled by a task input), and added columns after GE (never held a value, holds values, deactivated).
  * Only the System Admin (account `pm`) writes; every write checks the reason, the column's version (If-Match) and the step-up, in that order.
  */
-type Type = 'text' | 'number' | 'date' | 'list' | 'yes_no';
+type Type = 'text' | 'number' | 'date' | 'list' | 'yes_no' | 'note';
 interface Col {
   ord: number; display_order: number; group_top: string | null; group_mid: string | null; name_en: string | null; name_ar: string | null; value_type: Type; list_catalogue: string | null;
   source: { kind: string; note: string | null; task_code?: string; field_key?: string; input_label?: string; input_read_only?: boolean; site_field_id?: string; site_field_code?: string; site_field_label?: string };
@@ -97,7 +97,7 @@ export const siteColumnHandlers = [
       if (!b) { b = { name: c.group_top, groups: [] }; bands.push(b); }
       if (!b.groups.includes(c.group_mid)) b.groups.push(c.group_mid);
     }
-    return HttpResponse.json({ items: items.map(admin), bands, types: ['text', 'number', 'date', 'list', 'yes_no'] });
+    return HttpResponse.json({ items: items.map(admin), bands, types: ['text', 'number', 'date', 'list', 'yes_no', 'note'] });
   }),
   http.post(`${B}/site-master/columns`, async ({ request }) => {
     const g = guard(); if (g) return g;
