@@ -1,5 +1,7 @@
 # Default view per screen (built)
 
+Status (checked against main 2026-12-04): appears built, 7 of 7 identifiers and paths it names exist in the code.
+
 Each person can make one saved view their default for a screen. Chosen on the screen with the star next to the views (aria-label and tip); the screen then opens on it by itself, once per visit, when the link names no filter or view of its own (a dashboard pin or a typed filter wins). The star again clears it.
 
 Settings: My profile > Default views lists every screen with a default, the view's name and a Reset (the screen then opens on its built-in view). A deactivated or unreadable view drops out; views are never deleted.
