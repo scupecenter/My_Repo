@@ -1,6 +1,6 @@
 # ADR 0018: Delivery process
 
-- Status: Accepted, 2026-11-28. It collects the rules already written in `CONTRIBUTING.md`, `SECURITY.md`, `pmis/CLAUDE.md`, `pmis/infra/README.md` and `docs/ops/deploy-and-migrations.md`; it adds no new rule.
+- Status: Accepted, 2026-11-28. It collects the rules already written in `CONTRIBUTING.md`, `SECURITY.md`, `pmis/owner-answers-2026-11-04.md`, `pmis/infra/README.md` and `docs/ops/deploy-and-migrations.md`; it adds no new rule.
 
 ## Context
 Many people change the same repository, and the result runs on the owner's server. A wrong migration order or a skipped check can break that server.
