@@ -6137,6 +6137,8 @@
     "type_number": "Number",
     "type_currency": "Currency",
     "type_percentage": "Percentage",
+    "type_rating": "Rating (1–10)",
+    "type_duration": "Duration (h:mm:ss)",
     "type_date": "Date",
     "type_datetime": "Date and time",
     "type_yes_no": "Yes / no",
@@ -6299,6 +6301,9 @@
     "no_rows": "No row yet.",
     "add_row": "Add a row",
     "item_code": "Warehouse item code",
+    "rating": "Rating",
+    "rating_star": "{{n}} of 10",
+    "duration_hint": "h:mm:ss",
     "rows_one": "{{count}} row",
     "rows_other": "{{count}} rows"
   },
