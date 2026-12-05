@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useHealth } from '@/api/health';
 import { useAlerts, useDeployments, useJobRuns, useMailStatus, type JobRun } from '@/api/logs';
 import { QueryFallback } from '@/components/States';
+import { Button } from '@/components/ui';
 import { Tip } from '@/components/Tip';
 import { fmtDateTime } from '@/lib/time';
 
@@ -32,7 +33,7 @@ export function SystemHealth() {
           <p className="text-sm text-mute">{t('health.note')}</p>
         </div>
         <Tip text={t('health.refresh')}>
-          <button type="button" className="btn gap-1" data-testid="health-refresh" aria-label={t('health.refresh')} onClick={refresh}><RefreshCw size={15} aria-hidden />{t('health.refresh')}</button>
+          <Button className="gap-1" data-testid="health-refresh" aria-label={t('health.refresh')} onClick={refresh}><RefreshCw size={15} aria-hidden />{t('health.refresh')}</Button>
         </Tip>
       </div>
 
