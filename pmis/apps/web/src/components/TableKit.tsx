@@ -39,6 +39,7 @@ import {
   type DisplayOpts,
   type Prefs,
   cleanDisplay,
+  cleanGroup,
   isDensity,
 } from "@/lib/tablePrefs";
 import { cleanRules, type FormatRule } from "@/lib/condFormat";
@@ -104,12 +105,15 @@ export function useTablePrefs(screen: string, defs: ColDef[]) {
     setDensity: (d: Density) => set((p) => ({ ...p, density: d })),
     setDisplay: (d: Partial<DisplayOpts>) => set((p) => ({ ...p, display: { ...p.display, ...d } })),
     /** Back to the defaults of Settings > Display (the columns keep their order and widths) */
-    resetDisplay: () => set((p) => ({ order: p.order, hidden: p.hidden, width: p.width, ...(p.unpinned ? { unpinned: true } : {}), ...(p.rules ? { rules: p.rules } : {}) })),
+    resetDisplay: () => set((p) => ({ order: p.order, hidden: p.hidden, width: p.width, ...(p.unpinned ? { unpinned: true } : {}), ...(p.rules ? { rules: p.rules } : {}), ...(p.group ? { group: p.group } : {}) })),
     /** the person's conditional formatting rules (Layout panel); an empty list removes them */
     rules: prefs.rules,
+    /** Group by, outer level first (up to 3); saved with a view */
+    group: prefs.group ?? NO_GROUP,
+    setGroup: (ids: string[]) => set((p) => { const rest: Prefs = { ...p }; delete rest.group; const g = cleanGroup(ids); return g ? { ...rest, group: g } : rest; }),
     setRules: (rules: FormatRule[]) => set((p) => { const rest: Prefs = { ...p }; delete rest.rules; return rules.length ? { ...rest, rules } : rest; }),
     reset: () =>
-      set((p) => ({ order: [], hidden: [], width: {}, ...(p.rules ? { rules: p.rules } : {}) })),
+      set((p) => ({ order: [], hidden: [], width: {}, ...(p.rules ? { rules: p.rules } : {}), ...(p.group ? { group: p.group } : {}) })),
     /** Applies the columns of a saved view (P10): unknown or forbidden columns are dropped by reconcile. */
     apply: (c: Partial<Prefs>) =>
       set(() => ({
@@ -119,11 +123,13 @@ export function useTablePrefs(screen: string, defs: ColDef[]) {
         ...(isDensity(c.density) ? { density: c.density } : {}),
         ...(cleanDisplay(c.display) ? { display: cleanDisplay(c.display) } : {}),
         ...(cleanRules(c.rules) ? { rules: cleanRules(c.rules) } : {}),
+        ...(cleanGroup(c.group) ? { group: cleanGroup(c.group) } : {}),
       })),
   };
 }
 export type TableApi = ReturnType<typeof useTablePrefs>;
 const NO_AUTO: Record<string, number> = {};
+const NO_GROUP: string[] = [];
 
 type Measure = (text: string) => number;
 let measureCache: Measure | null = null;
@@ -655,6 +661,8 @@ export function BulkBar({
   loaded,
   total,
   onClear,
+  onSelectAll,
+  selectAllBusy,
   children,
   testid,
 }: {
@@ -662,6 +670,9 @@ export function BulkBar({
   loaded: number;
   total: number;
   onClear: () => void;
+  /** N-059: take every row of the filters (not only the loaded ones); offered when every loaded row is picked and more match */
+  onSelectAll?: () => void;
+  selectAllBusy?: boolean;
   children?: ReactNode;
   testid: string;
 }) {
@@ -679,6 +690,17 @@ export function BulkBar({
       <span className="text-mute" data-testid={`${testid}-scope`}>
         {t("table.scope", { loaded, total })}
       </span>
+      {onSelectAll && count >= loaded && total > count && (
+        <button
+          type="button"
+          className="btn"
+          data-testid={`${testid}-select-all`}
+          disabled={selectAllBusy}
+          onClick={onSelectAll}
+        >
+          {t("table.select_all_matching", { total })}
+        </button>
+      )}
       <span className="ms-auto flex flex-wrap items-center gap-2">
         {children}
         <button

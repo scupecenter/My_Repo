@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Route, Routes } from 'react-router-dom';
 import { siteIdOf, taskIdOf } from '@/mocks/sites';
-import { dropCol, moveCol, reconcile, resizeCol, toggleCol, visibleCols, EMPTY_PREFS, type ColDef } from '@/lib/tablePrefs';
+import { cleanGroup, dropCol, moveCol, reconcile, resizeCol, toggleCol, visibleCols, EMPTY_PREFS, type ColDef } from '@/lib/tablePrefs';
 import { pickFilterField, renderApp, signIn } from '@/test/utils';
 import { MyWork } from './MyWork';
 import { Site } from './Site';
@@ -18,6 +18,13 @@ const DEFS: ColDef[] = [{ id: 'code', w: 80, pinned: true }, { id: 'a', w: 100 }
 beforeEach(() => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('pmis.site.layout', '"list"'); });
 
 describe('column prefs (pure)', () => {
+  it('keeps up to three distinct group levels, and drops the ones that are not columns of the table', () => {
+    expect(cleanGroup(['a', 'b', 'a', 'c', 'x'])).toEqual(['a', 'b', 'c']);
+    expect(cleanGroup([])).toBeUndefined();
+    expect(cleanGroup('a')).toBeUndefined();
+    expect(reconcile({ ...EMPTY_PREFS, group: ['a', 'gone', 'sec', 'b'] }, DEFS).group).toEqual(['a', 'b']);
+    expect(reconcile({ ...EMPTY_PREFS, group: ['gone'] }, DEFS).group).toBeUndefined();
+  });
   it('keeps the pinned column first, drops forbidden and unknown ids, and appends new columns', () => {
     const p = reconcile({ ...EMPTY_PREFS, order: ['b', 'gone', 'sec', 'a'], hidden: ['sec', 'gone'] }, DEFS);
     expect(p.order).toEqual(['b', 'a', 'code', 'c']);
