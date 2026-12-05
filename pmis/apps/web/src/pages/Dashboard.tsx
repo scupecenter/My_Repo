@@ -19,7 +19,7 @@ import { QuickSiteFilters } from "./dashboardQuickFilters";
 import { SavedViews } from "@/components/SavedViews";
 import { UnifiedFilter } from "@/components/UnifiedFilter";
 import { encodeFilter, type FilterTree } from "@/api/views";
-import { DASH_TABS, tabView } from "./dashboardTabs";
+import { tabView } from "./dashboardTabs";
 import { DateInput } from "@/components/DateInput";
 import { DASH_VIEW_EMPTY } from "./dashboardShared";
 import { dashboardCards } from "./dashboardCards";
@@ -28,7 +28,7 @@ import { useDashCtx } from "./dashboardCtx";
 export function Dashboard() {
   const ctx = useDashCtx();
   if (ctx.errorView) return ctx.errorView;
-  const { shownTabs, tabRefs, onTabsKeyDown, setCollapsedSaved, isCollapsed, toggleBlock, blockLabel, gate, t, i18n, ar, sp, today, tabsAllowed, tab, dashSettings, q, advTree, refDate, dash, d, exporting, linkCopied, setLinkCopied, format, setFormat, shareOpen, setShareOpen, canExport, setParam, selectTab, activeFilters, name, doExport, basis , barSticky, cmp, cmpAll, defFilter, emptyCfg, myLayouts, setBarSticky, userId, dashPrint, dashPrefs, printFilter} = ctx;
+  const { shownTabs, tabRefs, onTabsKeyDown, setCollapsedSaved, isCollapsed, toggleBlock, blockLabel, gate, t, i18n, ar, sp, today, tab, dashSettings, q, advTree, refDate, dash, d, exporting, linkCopied, setLinkCopied, format, setFormat, shareOpen, setShareOpen, canExport, setParam, selectTab, activeFilters, name, doExport, basis , barSticky, cmp, cmpAll, defFilter, emptyCfg, myLayouts, setBarSticky, userId, dashPrint, dashPrefs, printFilter} = ctx;
 
   return (
     <div className="space-y-4" data-testid="page-dashboard" data-dash-density={dashPrefs.density}>
