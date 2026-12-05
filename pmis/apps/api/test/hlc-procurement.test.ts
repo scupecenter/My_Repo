@@ -374,3 +374,51 @@ describe('0174: the HLC entry holders are told when a scope-HLC Procurement reco
     expect(approver.length).toBe(0);
   });
 });
+
+describe('5131 (F6): the other procurement-linked registers are told when the first Procurement record of the site is approved', () => {
+  it('notifies the warehouse entry holders (register_assigned, linked to the order), not the approver, not grid power, and nobody once the register has a record of the site', async () => {
+    const proc = await team(app, db, 'procurement', 'procurement', R);
+    const whEntry = await actor(app, db, { level: 'entry', grants: G('warehouse', 'view', 'create', 'edit'), regions: [R], modules: null });
+    await regCell(db, 'warehouse', R, 'entry', { user: [whEntry.user.id] });
+    const issEntry = await actor(app, db, { level: 'entry', grants: G('issues', 'view', 'create', 'edit'), regions: [R], modules: null });
+    await regCell(db, 'issues', R, 'entry', { user: [issEntry.user.id] });
+    const quaEntry = await actor(app, db, { level: 'entry', grants: G('quality', 'view', 'create', 'edit'), regions: [R], modules: null });
+    await regCell(db, 'quality', R, 'entry', { user: [quaEntry.user.id] });
+    const disEntry = await actor(app, db, { level: 'entry', grants: G('dismantle', 'view', 'create', 'edit'), regions: [R], modules: null });
+    await regCell(db, 'dismantle', R, 'entry', { user: [disEntry.user.id] });
+    const gecolEntry = await actor(app, db, { level: 'entry', grants: G('gecol', 'view', 'create', 'edit'), regions: [R], modules: null });
+    await regCell(db, 'gecol', R, 'entry', { user: [gecolEntry.user.id] });
+
+    const rec = await createRec(proc, PROC); // scope CW: not the HLC-only signal of 0174
+    const ok = await pass('procurement', proc.entry, proc.approve, rec.id, rec.version);
+    expect(ok.state).toBe('approved');
+    const mine = await q<{ kind: string; title: string; link: string }>(db, `SELECT kind, title, link FROM notifications WHERE user_id = $1 AND kind = 'register_assigned' AND link LIKE $2`, [whEntry.user.id, `%${rec.id}`]);
+    expect(mine.length).toBe(1);
+    expect(mine[0]?.title).toBe('Procurement approved: warehouse receipts can be entered');
+    // the per-register text of #2981, ported: issues, quality and dismantle holders get their own wording
+    const perReg = async (userId: string) =>
+      q<{ title: string }>(db, `SELECT title FROM notifications WHERE user_id = $1 AND kind = 'register_assigned' AND link LIKE $2`, [userId, `%${rec.id}`]);
+    expect((await perReg(issEntry.user.id)).map((x) => x.title)).toEqual(['Procurement approved: issues can be entered']);
+    expect((await perReg(quaEntry.user.id)).map((x) => x.title)).toEqual(['Procurement approved: quality inspections can be entered']);
+    expect((await perReg(disEntry.user.id)).map((x) => x.title)).toEqual(['Procurement approved: dismantle work can be entered']);
+    expect(mine[0]?.link).toContain('/registers/procurement/records/');
+    const approver = await q(db, `SELECT 1 FROM notifications WHERE user_id = $1 AND link LIKE $2 AND title LIKE 'Procurement approved%'`, [proc.approve.user.id, `%${rec.id}`]);
+    expect(approver.length).toBe(0);
+    // grid power stays parked (Q56): no ready-notify names the gecol register
+    const gp = await q(db, `SELECT 1 FROM notifications WHERE user_id = $1 AND kind = 'register_assigned' AND link LIKE $2`, [gecolEntry.user.id, `%${rec.id}`]);
+    expect(gp.length).toBe(0);
+
+    // once the register has a current record of the site, a second approved order notifies nobody again
+    await db.query(
+      `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data)
+       VALUES (gen_random_uuid(), 'warehouse', $1, $2, false, true, 'entry', 1, 3, 0, $3, '{}'::jsonb)`,
+      [proc.site.id, R, whEntry.user.id],
+    );
+    const proc2 = await team(app, db, 'procurement', 'procurement', R);
+    const rec2 = await createRec({ ...proc2, site: proc.site }, PROC);
+    const ok2 = await pass('procurement', proc2.entry, proc2.approve, rec2.id, rec2.version);
+    expect(ok2.state).toBe('approved');
+    const again = await q(db, `SELECT 1 FROM notifications WHERE user_id = $1 AND kind = 'register_assigned' AND link LIKE $2`, [whEntry.user.id, `%${rec2.id}`]);
+    expect(again.length).toBe(0);
+  });
+});
