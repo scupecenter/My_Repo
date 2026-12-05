@@ -43,10 +43,13 @@ exist. This change adds the writer.
 
 ## 4. Integration note for PR #950 (variance capture)
 
-#950's capture trigger (migration 1440) fires on the `baseline_versions` status change to `approved`, which `baseline_version_approve`
-performs as `pmis_definer`. The capture inserts into `baseline_variance_snapshots`, whose grant (1440) is `SELECT, INSERT` to `pmis_app`
-only. **After #950 lands, `pmis_definer` needs INSERT on `baseline_variance_snapshots`** (or the approve breaks); flag on the #950 review.
-Capture rows appear only for approvals made after #950 merges; nothing is backfilled.
+#950's capture trigger (migration 1440) is INVOKER and fires on the `baseline_versions` status change to `approved`, which
+`baseline_version_approve` performs as `pmis_definer`; the snapshot rows are therefore inserted by `pmis_definer`. Migration 4126 carries a
+guarded grant (`IF to_regclass('public.baseline_variance_snapshots') IS NOT NULL THEN GRANT SELECT, INSERT ... TO pmis_definer`), so when
+#950 lands first the approve works at once; when 4126 lands first, **#950 must carry the same grant** (flagged on its review). The row
+policy `baseline_variance_snapshot_region` passes for `pmis_definer` because the role is BYPASSRLS (`db/sql/002_region_rls.sql`), and the
+guard trigger admits the capture insert (`pg_trigger_depth() >= 2`). Capture rows appear only for approvals made after #950 merges; nothing
+is backfilled.
 
 ## 5. Tests
 

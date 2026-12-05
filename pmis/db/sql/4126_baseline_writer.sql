@@ -209,6 +209,13 @@ BEGIN
     GRANT EXECUTE ON FUNCTION baseline_version_create(text,text), baseline_entry_save(uuid,uuid,text,date,text),
       baseline_version_approve(uuid,text), baseline_versions_json(), baseline_version_json(uuid) TO pmis_app;
   END IF;
+  -- PR #950 (migration 1440): the variance capture is an INVOKER trigger, so an approval through baseline_version_approve inserts the
+  -- snapshot rows as pmis_definer. Grant here when the table already exists (either merge order works); when 4126 lands first, #950
+  -- carries the same grant (flagged on its review). The row policy baseline_variance_snapshot_region passes for pmis_definer because
+  -- the role is BYPASSRLS (db/sql/002_region_rls.sql).
+  IF to_regclass('public.baseline_variance_snapshots') IS NOT NULL THEN
+    GRANT SELECT, INSERT ON public.baseline_variance_snapshots TO pmis_definer;
+  END IF;
 END $$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
