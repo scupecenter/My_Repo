@@ -138,6 +138,23 @@ export class FinanceControlsService {
   }
 
   /**
+   * I2 (rule over_receipt_block of the Invoices register, Settings > Register rules, OFF by default): refuses approving an invoice whose invoice-receipt match says over_billed beyond the tolerance.
+   * Switch OFF: nothing is refused. A part the approver may not view makes the match a "not visible" state, which never refuses.
+   */
+  async assertApprovalAllowed(entityId: string, overrideReason?: string): Promise<void> {
+    const on = (await this.db.tx.$queryRaw<{ b: boolean }[]>(Prisma.sql`SELECT coalesce((rules ->> 'over_receipt_block')::boolean, false) AS b FROM register_definitions WHERE register_key = 'invoices'`))[0]?.b === true;
+    if (!on) return;
+    const m = await this.invoiceMatch(entityId);
+    if (m.state !== 'over_billed') return;
+    if (overrideReason && overrideReason.trim() !== '') {
+      // Q7: a manual override is kept, with its reason, in the audit log; the database refuses a caller who is not a System Admin or settings delegate
+      await this.db.tx.$queryRaw(Prisma.sql`SELECT invoice_match_override_log(${entityId}::uuid, ${overrideReason}::text)`);
+      return;
+    }
+    throw problems.validation([{ path: '/note', code: 'approval_blocked', message: `The total billed for this order is above what was received by ${m.over_billed_by ?? ''} (tolerance ${m.tolerance_pct}%). Fix the invoice, or a System Admin can approve with an override reason.` }]);
+  }
+
+  /**
    * I1: the invoice-receipt (3-way) match of ONE invoice, derived on read and never stored. It reuses the order figures of the controls above (order from its
    * Contract Quantities lines, received from posted warehouse receipts, invoiced from the invoices register), splits the invoiced amount into the other invoices of
    * the order and this one, and says whether the total billed is more than was received beyond the tolerance. The approver reads it inside the invoice form.
