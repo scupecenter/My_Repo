@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { hiddenCustomCodes } from '../registers/hidden-custom';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import ExcelJS from 'exceljs';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
