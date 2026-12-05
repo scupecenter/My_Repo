@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { useAiDraftText, useAiSearch, useAiState, useAiSummarize, type AiAnswer } from '@/api/ai';
+import { useAiDataQuality, useAiDraftText, useAiSearch, useAiState, useAiSummarize, type AiAnswer } from '@/api/ai';
 import { useSites } from '@/api/sites';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 
 const EMPTY_FILTERS = { q: '', region_id: '', scenario: '', overall_status: '', stage_code: '' };
-const TABS = ['draft', 'summarize', 'search'] as const;
+const TABS = ['draft', 'summarize', 'search', 'quality'] as const;
 type Tab = (typeof TABS)[number];
 
 /**
@@ -32,6 +32,7 @@ export function AiPage() {
       {state.data?.enabled && tab === 'draft' && <DraftTab />}
       {state.data?.enabled && tab === 'summarize' && <SummarizeTab />}
       {state.data?.enabled && tab === 'search' && <SearchTab />}
+      {state.data?.enabled && tab === 'quality' && <QualityTab />}
     </main>
   );
 }
@@ -137,6 +138,25 @@ function SearchTab() {
           onError: (e) => toast(e.problem.detail ?? e.problem.title, 'error'),
         })}>{t('ai.search.run')}</button>
       {answer && <AnswerCard answer={answer} testid="ai-search-answer" />}
+    </section>
+  );
+}
+
+/** Data quality: one click reviews the visible sites for duplicates and missing fields; the findings cite the sites. */
+function QualityTab() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const [answer, setAnswer] = useState<AiAnswer | null>(null);
+  const run = useAiDataQuality();
+  return (
+    <section className="card space-y-3 p-3" data-testid="ai-quality">
+      <p className="text-sm text-mute">{t('ai.quality.note')}</p>
+      <button className="btn" data-testid="ai-quality-run" disabled={run.isPending}
+        onClick={() => run.mutate({ scope: 'sites' }, {
+          onSuccess: setAnswer,
+          onError: (e) => toast(e.problem.detail ?? e.problem.title, 'error'),
+        })}>{t('ai.quality.run')}</button>
+      {answer && <AnswerCard answer={answer} testid="ai-quality-answer" />}
     </section>
   );
 }

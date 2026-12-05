@@ -31,7 +31,7 @@ beforeAll(async () => {
   });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
-  const cfg = { ...OFF_CFG, access: 'read', features: { ...OFF_CFG.features, draft_text: true, summarize: true, nl_search: true }, providers: { ...OFF_CFG.providers, local: { endpoint_url: url, models: ['test-model'], default_model: 'test-model', timeout_ms: 30000 } } };
+  const cfg = { ...OFF_CFG, access: 'read', features: { ...OFF_CFG.features, draft_text: true, summarize: true, nl_search: true, data_quality: true }, providers: { ...OFF_CFG.providers, local: { endpoint_url: url, models: ['test-model'], default_model: 'test-model', timeout_ms: 30000 } } };
   await db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'ai.config'`, [JSON.stringify(cfg)]);
   const rows = await q<{ id: string; site_code: string; name: string }>(db, `SELECT id, site_code, name FROM sites WHERE region_id = 5 ORDER BY site_code LIMIT 1`);
   site = rows[0]!;
@@ -100,5 +100,19 @@ describe('POST /ai/search', () => {
     expect(noRight.status).toBe(403);
     const empty = await aiUser.api.call('post', '/ai/search', { question: '  ' });
     expect(empty.status).toBe(400);
+  });
+});
+
+describe('POST /ai/data-quality', () => {
+  it('answers with findings or a clean bill, cites only sites, refuses a user without the ai right', async () => {
+    const r = await aiUser.api.call('post', '/ai/data-quality', { scope: 'sites' });
+    expect(r.status).toBe(200);
+    const b = r.body as { text: string; sources: { entity: string }[] };
+    expect(b.text).toBeTruthy();
+    for (const src of b.sources) expect(src.entity).toBe('site');
+    const noRight = await viewer.api.call('post', '/ai/data-quality', { scope: 'sites' });
+    expect(noRight.status).toBe(403);
+    const badScope = await aiUser.api.call('post', '/ai/data-quality', { scope: 'tasks' });
+    expect(badScope.status).toBe(400);
   });
 });
