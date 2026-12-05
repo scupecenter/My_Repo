@@ -34,6 +34,8 @@
     "per_user_daily": "Calls per person per day",
     "global_daily": "Calls per day (everyone)",
     "keep_text": "Keep prompt and answer text in the audit",
+    "retention": "Keep the audit for (days)",
+    "retention_tip": "The daily sweep deletes audit rows older than this (7 to 3650 days).",
     "keep_text_tip": "Off: the audit keeps only who, when, the feature and the byte counts.",
     "redact": "Never send these texts (one per line)",
     "usage": "{{today}} of {{limit}} calls today.",

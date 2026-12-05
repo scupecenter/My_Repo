@@ -40,6 +40,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.1662 (2026-12-02): AI audit retention (migration 1662, mirror `db/sql/1662_ai_retention.sql`). `AiConfig` gains `retention_days` (7..3650, default 365 while unconfigured); the daily scheduler sweep `ai_retention` (job_registry, switched off in Settings like every tick) deletes `ai_calls` rows older than that. Additive, no new table, no permission change.
     - 0.15.1661 (2026-12-02): AI integration foundation (migration 1661, mirror `db/sql/1661_ai_foundation.sql`). Access mode off/read/read_write, off by default (no read, no write), admin-only, every mode change audited. Provider abstraction: a local model server on the internal network (Ollama or any OpenAI-compatible endpoint) or an external provider, each with its own endpoint, model list, default model and timeout; a failed call may fall back to the other provider; nothing leaves the network while `external_allowed` is off. Provider keys are write-only and stored encrypted; per-feature switches, daily limits and a per-use audit. Additive: `GET`/`PUT /settings/ai`, `PUT /settings/ai/key`, `GET /settings/ai/calls`.
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
@@ -28278,7 +28279,7 @@ components:
         timeout_ms: { type: integer, minimum: 3000, maximum: 120000 }
     AiConfig:
       type: object
-      required: [access, provider, providers, external_allowed, fallback, features, per_user_daily, global_daily, keep_text, redact]
+      required: [access, provider, providers, external_allowed, fallback, features, per_user_daily, global_daily, keep_text, redact, retention_days]
       properties:
         access: { type: string, enum: [off, read, read_write], description: 'The mode: off (no read, no write; the default and the instant kill switch), read only, or read and write (write needs read).' }
         provider: { type: string, enum: [local, external], description: 'The active provider.' }
@@ -28302,6 +28303,7 @@ components:
         global_daily: { type: integer, minimum: 1, maximum: 100000 }
         keep_text: { type: boolean, description: 'On: prompt and answer text are kept in ai_calls; off: only who, when, feature and byte counts.' }
         redact: { type: array, maxItems: 50, items: { type: string, minLength: 1, maxLength: 100 }, description: 'Literal texts never sent to the model.' }
+        retention_days: { type: integer, minimum: 7, maximum: 3650, description: 'How long an ai_calls audit row is kept; the daily sweep deletes older rows (0.15.1662).' }
     AiState:
       allOf:
         - $ref: '#/components/schemas/AiConfig'
