@@ -9,6 +9,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.4386 (2026-12-03): U-20, one "who holds it now, and who acts for them" answer (migration 4386, mirror `db/sql/4386_holder_of.sql`). Additive. `GET /holders/{kind}/{ref}` (`getHolder`) for a task, a register record or a daily plan: the holder, whether they are available today (absence or inactive account), and the person of their oldest effective delegation as cover. Read only. No new table or key.
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
@@ -17637,6 +17638,26 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /holders/{kind}/{ref}:
+    get:
+      tags: [workflow]
+      operationId: getHolder
+      summary: Who holds it now, and who covers for them (0.15.4386)
+      description: |
+        0.15.4386. `kind` is `task`, `register_record` or `daily_plan`. `state` is `claimed` (a person claimed it), `eligible` (nobody claimed it and one person can act) or `open`.
+        `available` is false when the holder has an absence today (`why: absent`) or the account is suspended, disabled or deleted (`why: inactive`); then `cover_*` names the
+        person of the holder's oldest effective delegation to one user (`cover_why: delegate`), or is null when there is none. 404 when the thing does not exist or is outside the caller's regions.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [task, register_record, daily_plan]}}
+      - {name: ref, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The holder.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Holder'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /settings/job-registry:
     get:
       tags: [settings]
@@ -27849,6 +27870,21 @@ components:
         master_column: { type: [string, 'null'], description: 'Master column letters (for example `AB`); null for a custom field without a Master export column.' }
         custom: { type: boolean, description: 'true for a custom field.' }
         default_visible: { type: boolean, description: 'Shown by default on the list screen.' }
+    Holder:
+      type: object
+      description: '0.15.4386. Who holds one thing now and who covers for them.'
+      required: [kind, ref, holder_id, holder_name, state, available, why, cover_id, cover_name, cover_why]
+      properties:
+        kind: {type: string, enum: [task, register_record, daily_plan]}
+        ref: {type: string, format: uuid}
+        holder_id: {type: [string, 'null'], format: uuid}
+        holder_name: {type: [string, 'null']}
+        state: {type: string, enum: [claimed, eligible, open]}
+        available: {type: boolean}
+        why: {type: [string, 'null'], enum: [absent, inactive, null]}
+        cover_id: {type: [string, 'null'], format: uuid}
+        cover_name: {type: [string, 'null']}
+        cover_why: {type: [string, 'null'], enum: [delegate, null]}
     ExportView:
       type: object
       description: The current view of a list screen. The export has exactly these rows (filters), columns and order, in the Master layout of the source part.
