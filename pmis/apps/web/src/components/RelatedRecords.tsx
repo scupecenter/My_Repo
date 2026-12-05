@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { PeekLink } from './PeekLink';
 import { useTranslation } from 'react-i18next';
 import { relatedPage, useRelatedRecords } from '@/api/p4c';
 import { useRegisterLinkCatalogue } from '@/api/registerLinks';
@@ -44,7 +45,7 @@ export function RelatedRecords({ registerKey, entityId, siteId, siteCode }: { re
             <ul className="ms-3 space-y-1">
               {items.map((i) => (
                 <li key={i.record_id} className="flex flex-wrap gap-x-3">
-                  <Link className="mono underline" to={`/registers/${g.register_key}?record=${i.record_id}`}>{i.title}</Link>
+                  <PeekLink className="mono underline" registerKey={g.register_key} id={i.record_id} label={`${t(`related.register.${g.register_key}`, { defaultValue: g.register_key })}: ${i.title}`}>{i.title}</PeekLink>
                   <span className="text-mute">{t(`regState.${i.state}`, { defaultValue: i.state })}</span>
                   {g.register_key === 'change_control' && g.direction === 'from' && ['entry', 'in_review', 'in_approval'].includes(i.state) && <span className="chip bg-waitBg text-waitInk" data-testid="reg-change-pending">{t('related.change_pending')}</span>}
                 </li>

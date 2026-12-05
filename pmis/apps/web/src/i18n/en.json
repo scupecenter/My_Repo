@@ -1087,6 +1087,9 @@
     "reopen": "Reopen"
   },
   "drawer": {
+    "back": "Back",
+    "trail": "Records opened in this panel",
+    "open_tab": "Open in new tab",
     "actual_default": "Default: today. Change it if the work was finished on another day. It is saved when you submit.",
     "mandatory": "Mandatory",
     "drop": "Drop a file or click to upload",
