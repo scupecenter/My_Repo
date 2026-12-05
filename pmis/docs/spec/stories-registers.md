@@ -3,7 +3,7 @@
 Each register is a separate module with its own menu (owner-answers-2026-11-04.md). Every create or change in a register goes through the stage's Matrix levels (WF-01). Its fields are those of the Master sheet named under it. One short section per register.
 Status (checked against main 2026-12-04): a requirements or decisions record (rules, stories, questions, answers). It has no single piece of code to check; the code and the tests are the current truth.
 
-Each register is a separate module with its own menu (CLAUDE.md). Every create or change in a register goes through the stage's Matrix levels (WF-01). Its fields are those of the Master sheet named under it. One short section per register.
+Each register is a separate module with its own menu (owner-answers-2026-11-04.md). Every create or change in a register goes through the stage's Matrix levels (WF-01). Its fields are those of the Master sheet named under it. One short section per register.
 
 ## RG-GEC GECOL power (D21, D50; Master AC, BW)
 - **Given** a site with AC GECOL Power = Yes
@@ -21,7 +21,7 @@ Each register is a separate module with its own menu (CLAUDE.md). Every create o
 - **Given** a site with AD HLC Fiber = Yes
   **When** an HLC row is entered
   **Then** it holds Request Date, Installation Date, TX Link Tested Date, Fiber Status, and Fiber Uplink (Exchange / Post).
-  **And** the TX Link Tested Date feeds Site RFI.
+  **And** the TX Link Tested Date must not be after the In Service date, and the In Service date (owner decision 2026-11-02, migration 0042) closes task C4, which feeds Site RFI (MS4) with the latest date among its linked tasks (rules.md section 3). A TX Link Tested Date feeds Site RFI through that chain, not directly.
 - **Given** Fiber Status = No Fiber or Through MW Link while AD = Yes
   **When** the row is saved
   **Then** an alert is raised (D52).
