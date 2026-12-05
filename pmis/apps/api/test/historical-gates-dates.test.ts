@@ -371,21 +371,26 @@ describe('0127: gates the site moved past are open, milestones with no date take
     await stopWork(sw.id);
     await load(admin, await masterFile([{ A: 1, B: sw.code, BV: day('2026-03-01'), CC: day('2026-03-10'), CJ: day('2026-03-20'), CS: day('2026-03-25') }]));
 
+    // a gate override of either rule kind (0134 opens a moved-past gate through the calculation path the moment the
+    // stop-work permit write runs it, before the load; 0127 opens it at the load): the gate opens exactly once
+    const gateOvs = async (g: string) => (await q<{ after: Record<string, any> }>(db,
+      `SELECT after FROM admin_overrides WHERE site_id = $1 AND kind IN ('historical_gate_open', 'gate_moved_past_open') ORDER BY created_at`, [sw.id]))
+      .filter((o) => o.after.gate === g);
     // G3 (PTW - CW) is not touched by the TE stop work: it opens on the evidence of B8, as without it
     expect(await gate(sw.id, 'G3')).toMatchObject({ status: 'open', gate_date: '2026-01-16' });
-    expect((await overrides(sw.id, 'historical_gate_open')).filter((o) => o.after.gate === 'G3')).toHaveLength(1);
+    expect(await gateOvs('G3')).toHaveLength(1);
     // G5 stays blocked by the stop work: the settle step skips it (0128) and no override is written
     const g5 = async () => (await q<{ status: string; reasons: { kind: string }[] }>(db, 'SELECT status, reasons FROM gate_eval($1, $2)', [sw.id, 'G5']))[0]!;
     expect((await g5()).status).toBe('blocked');
     expect((await g5()).reasons.map((r) => r.kind)).toContain('stop_work');
-    expect((await overrides(sw.id, 'historical_gate_open')).filter((o) => o.after.gate === 'G5')).toHaveLength(0);
+    expect(await gateOvs('G5')).toHaveLength(0);
     expect((await tasks(sw.id)).MS5!.state).toBe('locked');
 
     // the stop work is lifted: the next catch-up opens the gate on the same evidence (D2)
     await liftStopWork(sw.id, '2026-03-16');
     await catchUp();
     expect(await gate(sw.id, 'G5')).toMatchObject({ status: 'open' });
-    const ov5 = (await overrides(sw.id, 'historical_gate_open')).find((o) => o.after.gate === 'G5')!;
+    const ov5 = (await gateOvs('G5'))[0]!;
     expect(ov5.after).toMatchObject({ evidence_task: 'D2', evidence_date: '2026-03-10' });
 
     // a stop work in force holds even a gate the rule already opened: gate_eval keeps it blocked while the override stands

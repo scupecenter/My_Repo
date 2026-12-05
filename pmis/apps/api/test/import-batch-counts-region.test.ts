@@ -15,6 +15,7 @@ let app: NestExpressApplication;
 let db: PgClient;
 const R = 5;
 const OUT = 3;
+const STRANGER = 6;   // a region none of the batch rows is in
 const H = { site: 'Site ID', pr: 'GECOL PR No.', req: 'GECOL Request Date' } as const;
 
 beforeAll(async () => {
@@ -68,7 +69,7 @@ describe('imp_batch_counts (0114, 0115)', () => {
       expect(page).toHaveLength(1);
       expect(page[0]!.counts.create + page[0]!.counts.update + page[0]!.counts.error).toBeGreaterThanOrEqual(1);
       // a person with no template right in the region does not see the batch, so no counts come out of the function either
-      const nobody = await tplTeam(app, db, 'gecol', 'gecol', OUT);
+      const nobody = await tplTeam(app, db, 'gecol', 'gecol', STRANGER);
       expect(find((await nobody.entry.api.call('get', '/import-batches?limit=100')).body.items, id)).toBeUndefined();
       const asApp = await q<{ c: unknown }>(db, `SELECT imp_batch_counts('00000000-0000-4000-8000-0000000000bc') AS c`);
       expect(asApp[0]!.c).toBeNull();
