@@ -2,7 +2,7 @@ import { EmptyState } from '@/components/States';
 import { UserPlus, UserMinus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BulkError, useAssignments, useEndByRole, useRoles } from '@/api/admin';
+import { BulkError, useAssignments, useEndByRole, useRoles, useUnknownAssignmentModules } from '@/api/admin';
 import { useRegions } from '@/api/sites';
 import { AccessGuide } from '@/components/AccessGuide';
 import { AssignDialog } from '@/components/AssignDialog';
@@ -22,6 +22,8 @@ export function Assignments() {
   const [adv, setAdv] = useState('');
   const list = useAssignments({ role_id: roleId, include_ended: ended, filter: adv || undefined });
   const end = useEndByRole();
+  const unknown = useUnknownAssignmentModules();
+  const strays = unknown.data?.items ?? [];
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [dlg, setDlg] = useState<null | 'assign' | 'end'>(null);
   const rows = (list.data?.pages ?? []).flatMap((p) => p.items);
@@ -39,6 +41,15 @@ export function Assignments() {
         <button className="btn" data-testid="assignments-end" disabled={!chosen.length} onClick={() => { end.reset(); setDlg('end'); }}><UserMinus size={16} />{t('assign.end_submit')} ({chosen.length})</button>
       </div>
       <AccessGuide />
+      {strays.length > 0 && (
+        <div className="card mb-3 p-3 text-sm" role="status" data-testid="assignments-unknown-modules">
+          <p className="font-semibold">{t('assign.unknown_title', { count: strays.length })}</p>
+          <p className="text-mute">{t('assign.unknown_note')}</p>
+          <ul className="mt-2 list-disc ps-5">
+            {strays.map((m) => <li key={m.module_key} data-testid={`assignments-unknown-${m.module_key}`}><code>{m.module_key}</code>: {t('assign.unknown_counts', { assignments: m.assignments, users: m.users })}</li>)}
+          </ul>
+        </div>
+      )}
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <select className="input w-auto" data-testid="assignments-role" aria-label={t('users.role')} value={roleId} onChange={(e) => { setRoleId(e.target.value); setSel(new Set()); }}>
           <option value="">{t('assign.all_roles')}</option>
