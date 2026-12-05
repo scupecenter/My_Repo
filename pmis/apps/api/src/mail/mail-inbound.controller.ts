@@ -3,7 +3,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { Auth, Public } from '../auth/decorators';
 import { MailInboundService } from './mail-inbound.service';
 
-/** Email-in addresses, admin Settings > Integrations (contract 0.15.4250, FT-15, migration 4250). */
+/** Email-in addresses, admin Settings > Integrations (contract 0.15.4267, FT-15, migration 4267). */
 @Controller('settings/integrations/mail-inbound')
 export class MailInboundController {
   constructor(private readonly svc: MailInboundService) {}
