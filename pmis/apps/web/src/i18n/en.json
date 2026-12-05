@@ -10673,6 +10673,9 @@
     "denied": "The camera is not available or was not allowed. Type the code instead.",
     "keyboard": "The camera image is read on this device and is not stored or sent."
   },
+  "deeplink": {
+    "unknown": "This link does not point to a record this app can open."
+  },
   "related": {
     "new_linked": "New {{register}} linked to this record",
     "open": "Related",

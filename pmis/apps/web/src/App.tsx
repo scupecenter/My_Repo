@@ -1,3 +1,4 @@
+import { GoLink } from "@/pages/GoLink";
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -148,6 +149,7 @@ function staffRoutes() {
         <Route path="profile" element={<Profile />} />
         <Route path="whats-new" element={<WhatsNew />} />
         <Route path="guide" element={<Guide />} />
+        <Route path="go/*" element={<GoLink />} />
         <Route path="my-work" element={<MyWork />} />
         <Route path="my-work/daily-plan" element={<DailyPlan />} />
         <Route path="my-work/timesheet" element={<Timesheet />} />
