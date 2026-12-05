@@ -1,5 +1,5 @@
 import { Injectable, Logger, StreamableFile } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { createReadStream, promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -276,7 +276,7 @@ export class MasterExportService {
   async start(auth: AuthContext, raw: unknown, idemKey: string | undefined, onStarted: (go: () => void) => void, notify?: { name: string }): Promise<Record<string, unknown>> {
     const perMinute = limit('rate.export_per_minute'); // 0913 (S-3)
     if (perMinute > 0) {
-      const wait = this.limiter.hit(`export:${auth.user.id}`, perMinute);
+      const wait = await this.limiter.hit(`export:${auth.user.id}`, perMinute);
       if (wait > 0) {
         await this.syslog.write('warn', 'export_rate_limited', { limit: perMinute }, auth.user.id);
         throw new ProblemException(429, 'rate_limited', { detail: 'Too many exports were started in the last minute. Try again later.', headers: { 'Retry-After': String(wait) }, commit: true });
@@ -522,8 +522,8 @@ export class MasterExportService {
     await this.db.tx.$executeRaw`SAVEPOINT pmis_export_mail`;
     try {
       const nm = name.replace(/[\r\n]+/g, ' ').slice(0, 80);
-      const en = ok ? `Your scheduled export "${nm}" is ready (${rows} rows). Open Exports to download it: {{app_url}}/exports` : `Your scheduled export "${nm}" failed: ${error ?? 'unknown error'}. Open Exports to see it: {{app_url}}/exports`;
-      const ar = ok ? `التصدير المجدول "${nm}" جاهز (${rows} صفًا). افتح التصدير لتنزيله: {{app_url}}/exports` : `فشل التصدير المجدول "${nm}": ${error ?? 'خطأ غير معروف'}. افتح التصدير للاطلاع عليه: {{app_url}}/exports`;
+      const en = ok ? `Your scheduled export "${nm}" is ready (${rows} rows). Open Exports to download it: {{app_url}}/templates?tab=exports` : `Your scheduled export "${nm}" failed: ${error ?? 'unknown error'}. Open Exports to see it: {{app_url}}/templates?tab=exports`;
+      const ar = ok ? `التصدير المجدول "${nm}" جاهز (${rows} صفًا). افتح التصدير لتنزيله: {{app_url}}/templates?tab=exports` : `فشل التصدير المجدول "${nm}": ${error ?? 'خطأ غير معروف'}. افتح التصدير للاطلاع عليه: {{app_url}}/templates?tab=exports`;
       await this.mail.sendToUser(auth.user.id, { kind: 'export_ready', subject: ok ? `GSDN Workspace: export ready, ${nm}` : `GSDN Workspace: export failed, ${nm}`, text: `${en}\n\n${ar}`, dedupKey: `export_ready:${id}` });
       await this.db.tx.$executeRaw`RELEASE SAVEPOINT pmis_export_mail`;
     } catch {
