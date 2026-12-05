@@ -1,4 +1,4 @@
-# Plan note for PR #1638: feat(warehouse): preferred supplier on the draft purchase request (WH-10, migration 1593)
+# Plan note for PR #1638: feat(warehouse): preferred supplier on the draft purchase request (WH-10, migration 1598)
 
 Extracted from the diff against `feat/wh10-item-suppliers`. It adds no scope. Spec note: `specs/pr-1638-feat-warehouse-preferred-supplier-on-the.md`.
 
@@ -9,7 +9,7 @@ Extracted from the diff against `feat/wh10-item-suppliers`. It adds no scope. Sp
 4. Land through the final review only, in stacked order where the base is another branch (`feat/wh10-item-suppliers`).
 
 ## Rollback
-Revert the PR. The migration 1593_wh_vendor_line.sql is forward-only; a follow-up migration is needed to undo it.
+Revert the PR. The migration 1598_wh_vendor_line.sql is forward-only; a follow-up migration is needed to undo it.
 
 ## Status
 Draft PR. This note does not merge anything.

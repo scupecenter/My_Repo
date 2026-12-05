@@ -516,7 +516,7 @@ describe('stock_below_reorder draft_pr param (0631)', () => {
   });
 });
 
-describe('stock_below_reorder vendor_line param (1593)', () => {
+describe('stock_below_reorder vendor_line param (1598)', () => {
   it('accepts vendor_line only as a boolean and names the preferred supplier in the prefilled remark only when it is on', async () => {
     await db.query('BEGIN');
     await beginAs(db, adminId);

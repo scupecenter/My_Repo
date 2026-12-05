@@ -1,6 +1,6 @@
 # Vendor line on the draft purchase request (WH-10)
 
-Migration 1593 (mirror `db/sql/1593_wh_vendor_line.sql`), API 0.15.1593. Additive, no table, no new function, no grant.
+Migration 1598 (mirror `db/sql/1598_wh_vendor_line.sql`), API 0.15.1598. Additive, no table, no new function, no grant.
 
 ## What
 - The low-stock alert rule (`stock_below_reorder`) with "Open a prefilled purchase request" (0631) takes one more optional boolean param, `vendor_line`. Off by default; nothing changes until a System Admin ticks it on the rule (Settings > Alerts > Rules).

@@ -1,6 +1,6 @@
--- 1593_wh_vendor_line (WH-10, vendor line of the draft purchase request; contract 0.15.1593): the low-stock alert with the prefilled purchase request can also name
+-- 1598_wh_vendor_line (WH-10, vendor line of the draft purchase request; contract 0.15.1598): the low-stock alert with the prefilled purchase request can also name
 -- the preferred supplier of the item in the remark.
--- Mirror: db/sql/1593_wh_vendor_line.sql (kept identical).
+-- Mirror: db/sql/1598_wh_vendor_line.sql (kept identical).
 --   stock_below_reorder takes one more optional boolean param, vendor_line (default false = nothing changes). When true and draft_pr is true, the remark of the
 --   prefilled Procurement form ends with ", preferred supplier <name>" if the item has an active preferred supplier (warehouse_item_suppliers, 1541). No preferred
 --   supplier, no text. The link is only a form: nothing is created until a person who may create Procurement records submits it.
