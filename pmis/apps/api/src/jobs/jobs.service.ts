@@ -4,6 +4,7 @@ import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { JobRunsService } from '../logs/job-runs.service';
 import { DashboardExtrasService } from '../dashboard/dashboard-extras.service';
+import { MailService } from '../mail/mail.service';
 import { jobHour, onJobHoursChange } from '../schedules/job-hours';
 
 export const JOB_HOUR = 2;
@@ -39,6 +40,40 @@ export interface DailyJobResult {
   /** 0362 (A9): approval digest notices written by this run */
   approvalDigests?: number;
   templateNotices?: number;
+}
+
+/** 0.15.4269 (FT-24): one due task in a due-date summary mail (from due_summary_due(), migration 4269). */
+export interface DueSummaryItem {
+  task_id: string;
+  site_code: string;
+  task_code: string;
+  name_en: string;
+  due: string;
+  bucket: 'overdue' | 'today' | 'tomorrow';
+}
+export interface DueSummaryRow {
+  user_id: string;
+  email: string;
+  items: DueSummaryItem[];
+}
+
+/** 0.15.4269 (FT-24): the subject of a due-date summary mail. Pure. */
+export function buildDueSummarySubject(items: DueSummaryItem[]): string {
+  const n = (b: DueSummaryItem['bucket']): number => items.filter((i) => i.bucket === b).length;
+  return `Due-date summary: ${n('overdue')} overdue, ${n('today')} due today, ${n('tomorrow')} due tomorrow`;
+}
+
+/** 0.15.4269 (FT-24): the body of a due-date summary mail, grouped by bucket. Pure. */
+export function buildDueSummaryMail(items: DueSummaryItem[]): string {
+  const lines: string[] = ['Your due-date summary:', ''];
+  for (const [bucket, heading] of [['overdue', 'Overdue:'], ['today', 'Due today:'], ['tomorrow', 'Due tomorrow:']] as const) {
+    const rows = items.filter((i) => i.bucket === bucket);
+    if (rows.length === 0) continue;
+    lines.push(heading);
+    for (const r of rows) lines.push(`- ${r.site_code} ${r.task_code} — ${r.name_en} (due ${r.due})`);
+    lines.push('');
+  }
+  return lines.join('\n').trim();
 }
 
 /** The wall-clock parts of an instant in a time zone, and the zone's offset from UTC at that instant (milliseconds). */
@@ -91,6 +126,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly runs: JobRunsService,
     private readonly dash: DashboardExtrasService,
+    private readonly mail: MailService, // 0.15.4269 (FT-24): the due-date summary e-mail
   ) {}
 
   get enabled(): boolean {
@@ -233,7 +269,37 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       const daily = await this.dailyDigest();
       if (daily > 0) result.dailyDigests = daily;
     }
+    // 0.15.4269 (FT-24): the daily due-date summary e-mail runs on every hourly tick — each person has their own hour.
+    const dueSummary = await this.dueDateSummary();
+    if (dueSummary > 0) result.dueSummaryEmails = dueSummary;
     return result;
+  }
+
+  /** 0.15.4269 (FT-24): the daily due-date summary e-mail at each person's chosen hour. Idempotent: the queue dedupes by day. */
+  private async dueDateSummary(): Promise<number> {
+    if (!(await this.jobEnabled('due_date_summary'))) return 0;
+    const list = await this.runs.run('due_date_summary', async (tx) => {
+      const rows = await tx.$queryRaw<{ due: DueSummaryRow[] }[]>`SELECT due_summary_due() AS due`;
+      return rows[0]?.due ?? [];
+    });
+    if (list === null) {
+      this.log.warn('due-date summary failed');
+      await this.syslog.write('error', 'due-date summary failed', {});
+      return 0;
+    }
+    const here = zoneParts(new Date(), JOB_TIME_ZONE);
+    const day = `${here.y}-${String(here.m).padStart(2, '0')}-${String(here.d).padStart(2, '0')}`;
+    let sent = 0;
+    for (const row of list) {
+      const id = await this.mail.sendToUser(row.user_id, {
+        kind: 'due_date_summary',
+        subject: buildDueSummarySubject(row.items),
+        text: buildDueSummaryMail(row.items),
+        dedupKey: `due_summary:${row.user_id}:${day}`,
+      });
+      if (id !== null) sent++;
+    }
+    return sent;
   }
   /** 0714 (item 12): the daily digest of what changed for each person, in-app only. Idempotent: a later run of the same day writes nothing twice. */
   private async dailyDigest(): Promise<number> {
