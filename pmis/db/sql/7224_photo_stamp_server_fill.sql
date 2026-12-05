@@ -5,7 +5,7 @@
 -- Spec (stories-mobile-readiness MB-02): a photo taken with the in-app camera stores site ID, name, address, registered coordinates, device GPS, date and time, engineer and
 -- task as metadata. Drawing them on the image is the mobile app's job. The column snag_photos.stamp_meta (jsonb) existed since 0001 and was never written.
 -- A BEFORE INSERT trigger fills it from the database (so the values cannot be forged by the client) when the photo is marked as taken in the app and stamp_meta is empty:
---   site_id (site code), site_name, site_address, site_lat, site_lon, device_lat, device_lon, captured_at (EXIF date, else the upload time), engineer (the uploader's name and id),
+--   site_id (site code), site_name, address, site_lat, site_lon, device_lat, device_lon, captured_at (EXIF date, else the upload time), engineer (the uploader's display name),
 --   task (the code and name of the task the snag blocks, else the snag title). A value the database does not have is null.
 -- Photos not taken in the app, and rows stored before this change, are left as they are. No role, permission key, RLS or table access is changed.
 CREATE OR REPLACE FUNCTION snag_photo_stamp() RETURNS trigger
@@ -19,11 +19,11 @@ BEGIN
   SELECT td.code || ' ' || td.name_en INTO tk FROM public.snags sg JOIN public.task_instances ti ON ti.id = sg.task_id
     JOIN public.task_definitions td ON td.id = ti.task_def_id WHERE sg.id = NEW.snag_id;
   NEW.stamp_meta := jsonb_build_object(
-    'site_id', s.site_code, 'site_name', s.site_name, 'site_address', s.address,
+    'site_id', s.site_code, 'site_name', s.site_name, 'address', s.address,
     'site_lat', s.latitude, 'site_lon', s.longitude,
     'device_lat', NEW.gps_lat, 'device_lon', NEW.gps_lon,
     'captured_at', coalesce(NEW.exif_date, NEW.uploaded_at, clock_timestamp()),
-    'engineer', jsonb_build_object('id', u.id, 'name', u.display_name),
+    'engineer', u.display_name,
     'task', coalesce(tk, s.title));
   RETURN NEW;
 END
