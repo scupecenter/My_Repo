@@ -77,6 +77,28 @@ describe('System values, timing (Settings > Data)', () => {
     expect(cfg.items.find((i) => i.key === 'calc.milestone_manual')!.value).toEqual(['MS4', 'MS6']);
   }, T);
 
+  it('logs lists: defaults, a bare wildcard is refused, a list saves', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    open();
+    const keys = await screen.findByTestId('sv-logs_field_changes_ignore_keys');
+    expect(keys).toHaveValue('version, version_no, updated_at, created_at, changed_at, etag, hash, prev_hash, *_hash, via, batch_id, batch_row_id, level_round, path_frozen');
+    expect(screen.getByTestId('sv-logs_field_changes_ignore_actions')).toHaveValue('%.read, %download%, %export%, %integrity%, local_sign_in%, %_locked');
+    const acts = screen.getByTestId('sv-logs_field_changes_ignore_actions');
+    await u.clear(acts);
+    await u.type(acts, '%');
+    expect(screen.getByTestId('sv-logs-invalid')).toBeInTheDocument();
+    await u.clear(acts);
+    await u.type(acts, '%.READ, %preview%');
+    expect(screen.queryByTestId('sv-logs-invalid')).toBeNull();
+    await u.click(screen.getByTestId('sv-logs-save'));
+    await u.type(await screen.findByTestId('sv-logs-dialog-reason'), 'Preview is noise');
+    await u.click(screen.getByTestId('sv-logs-dialog-submit'));
+    await waitFor(() => expect(screen.getByTestId('sv-logs-save')).toBeDisabled());
+    const cfg = await api.get<{ items: { key: string; value: unknown }[] }>('/settings/system-values/logs');
+    expect(cfg.items.find((i) => i.key === 'logs.field_changes.ignore_actions')!.value).toEqual(['%.read', '%preview%']);
+  }, T);
+
   it('checks values against the limits of the key', () => {
     const it = { key: 'x', kind: 'int', min: 1, max: 5, default: 2, value: 2, is_set: false } as const;
     expect(itemInvalid(it, 5)).toBe(false);
