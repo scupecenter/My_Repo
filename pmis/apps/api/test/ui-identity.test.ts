@@ -406,6 +406,28 @@ describe('the appearance profile: PATCH /me/profile ui_prefs and the identity de
     expect((await patchPrefs(api, { settings_mode: 'expert' })).status).toBe(422);
   });
 
+  // 4071 (settings deep review item 20): `home_screen`, the landing page, is an appearance dimension of the same framework - personal choice,
+  // organization default, the admin lock, validation and the audit all reach it through the same doors, with no parallel path.
+  it('home_screen: in the options, default the role home, chosen personally, defaulted by the organization, validated', async () => {
+    const u = await makeUser(db, { assigned: true });
+    const api = await loggedIn(app, u);
+    const p = await api.call('get', '/me/profile');
+    expect(p.body.identity.pref_options.home_screen).toHaveLength(67);
+    expect(p.body.identity.pref_options.home_screen[0]).toBe('default');
+    expect(p.body.identity.pref_options.home_screen).toContain('inbox');
+    expect(p.body.appearance).toMatchObject({ home_screen: 'default' });
+    // the organization default from Settings > Identity reaches a user with no choice
+    const set = await put(admin, { default_brand: 'current', allow_user_choice: true, defaults: { home_screen: 'dashboard' }, reason: REASON }, etag(await read(admin)));
+    expect(set.status).toBe(200);
+    expect(set.body.defaults).toMatchObject({ home_screen: 'dashboard' });
+    expect((await api.call('get', '/me')).body.user.appearance).toMatchObject({ home_screen: 'dashboard' });
+    // a personal choice wins over the organization default
+    const r = await patchPrefs(api, { home_screen: 'inbox' });
+    expect(r.status).toBe(200);
+    expect(r.body.appearance).toMatchObject({ home_screen: 'inbox' });
+    expect((await patchPrefs(api, { home_screen: 'nowhere' })).status).toBe(422);
+  });
+
   // 0347 (item 19 of the 2026-11-27 batch): `contrast` is an appearance dimension of the same framework - personal choice,
   // organization default and the admin lock all reach it through the same doors, with no parallel path.
   it('contrast: in the options, chosen personally, defaulted by the organization and locked with the rest', async () => {
