@@ -144,7 +144,7 @@ describe('Settings > Screens > Interface (ui.features)', () => {
 
 
 
-    const back = await putUiFeatures(admin, { sections: { inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, row_quick: ROW_QUICK_SEED, dash_number_format: DASH_NUMBER_FORMAT_SEED, dash_empty_state: DASH_EMPTY_STATE_SEED, dash_default_filter: DASH_DEFAULT_FILTER_SEED, dash_compare_all: DASH_COMPARE_ALL_SEED, dash_keyboard: DASH_KEYBOARD_SEED, dash_print: DASH_PRINT_SEED, calendar_feed: CALENDAR_FEED_SEED, derived_dates: DERIVED_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED }, reason: 'Back to the default' });
+    const back = await putUiFeatures(admin, { sections: { inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, row_quick: ROW_QUICK_SEED, dash_number_format: DASH_NUMBER_FORMAT_SEED, dash_empty_state: DASH_EMPTY_STATE_SEED, dash_default_filter: DASH_DEFAULT_FILTER_SEED, dash_compare_all: DASH_COMPARE_ALL_SEED, dash_keyboard: DASH_KEYBOARD_SEED, dash_print: DASH_PRINT_SEED, calendar_feed: CALENDAR_FEED_SEED, derived_dates: DERIVED_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED, cards: CARDS_SEED }, reason: 'Back to the default' });
     expect(back.status).toBe(200);
   });
 
@@ -191,6 +191,17 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     expect(ok.body.sections.data_hub.change_days).toBe(30);
     expect(ok.body.sections.panel).toEqual(cur.body.sections.panel);
     const back = await putUiFeatures(admin, { sections: { polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED, cards: CARDS_SEED, data_hub: HUB_SEED }, reason: 'Back to the default' });
+    expect(back.status).toBe(200);
+  });
+
+  it('the cards section (0996): screens that keep the table and the two key lines, closed, saved on its own', async () => {
+    const bad = await putUiFeatures(admin, { sections: { cards: { off: ['Bad Key'], lines: { sites: ['a', 'b', 'c'] }, extra: 1 } }, reason: 'Bad cards' });
+    expect(bad.status).toBe(422);
+    expect(codes(bad)).toEqual(expect.arrayContaining(['/sections/cards/off:invalid', '/sections/cards/lines:out_of_range', '/sections/cards/extra:unknown_key']));
+    const ok = await putUiFeatures(admin, { sections: { cards: { off: ['sites'], lines: { 'my-work': ['site', 'ball'] } } }, reason: 'Cards' });
+    expect(ok.status).toBe(200);
+    expect(ok.body.sections.cards).toEqual({ off: ['sites'], lines: { 'my-work': ['site', 'ball'] } });
+    const back = await putUiFeatures(admin, { sections: { cards: CARDS_SEED }, reason: 'Back to the default' });
     expect(back.status).toBe(200);
   });
 
