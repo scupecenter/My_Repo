@@ -38,7 +38,7 @@ export function SlaTasksPanel() {
       <span className="flex flex-wrap gap-2">
         {r.mode !== 'none' && r.mode !== 'set' && <button className="btn" data-testid={`sla-task-none-${r.task_code}`} onClick={() => { setWhy(''); setDlg({ task: r, no_sla: true }); }}>{t('slaTasks.mark_none')}</button>}
         {r.mode === 'none' && <button className="btn" data-testid={`sla-task-clear-${r.task_code}`} onClick={() => { setWhy(''); setDlg({ task: r, no_sla: false }); }}>{t('slaTasks.clear_none')}</button>}
-        {r.in_draft ? <Link className="btn" to="/admin/workflow" data-testid={`sla-task-edit-${r.task_code}`}>{t('slaTasks.edit_draft')}</Link> : r.mode === 'undecided' && <span className="text-xs text-mute">{t('slaTasks.set_below')}</span>}
+        {r.in_draft ? <Link className="btn" to="/admin/settings/workflow" data-testid={`sla-task-edit-${r.task_code}`}>{t('slaTasks.edit_draft')}</Link> : r.mode === 'undecided' && <span className="text-xs text-mute">{t('slaTasks.set_below')}</span>}
       </span>) },
   ];
   const submit = () => {
@@ -62,7 +62,7 @@ export function SlaTasksPanel() {
       <p role="status" className={`chip ${d.counts.undecided > 0 ? 'bg-openBg text-openInk' : 'bg-doneBg text-doneInk'}`} data-testid="sla-tasks-banner" data-undecided={d.counts.undecided}>
         {d.counts.undecided > 0 ? t('slaTasks.banner_undecided', { n: d.counts.undecided }) : t('slaTasks.banner_ok')}
       </p>
-      <div data-testid="sla-tasks-rows" tabIndex={0} aria-label={t('slaTasks.title')}>
+      <div data-testid="sla-tasks-rows">
         <StandardTable<SlaTaskItem> screen="sla-tasks" testid="sla-tasks-table" cols={cols} rows={rows} rowId={(r) => `${r.workflow_version}-${r.task_code}`}
           rowTestId={(r) => `sla-task-${r.task_code}`} rowAttrs={(r) => ({ 'data-mode': r.mode, 'data-draft': String(r.in_draft) })}
           empty={t('slaTasks.empty')} exportName="sla-tasks" noun="items" />

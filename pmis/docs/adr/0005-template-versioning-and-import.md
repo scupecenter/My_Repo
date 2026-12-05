@@ -1,10 +1,12 @@
 # ADR 0005: Template versioning and import
 
 - Status: Proposed. Item 6 (legacy Master path) depends on the owner's answer to open question Q1.
-- Related: CLAUDE.md "Approved templates only", data entry, "Custom fields" (templates regenerate); stories TI-01..TI-08; schema `template_definitions`, `template_versions`, `import_batches`, `import_batch_rows`; `tools/master-import/mapping.csv`.
+- Related: owner-answers-2026-11-04.md "Approved templates only", data entry, "Custom fields" (templates regenerate); stories TI-01..TI-08; schema `template_definitions`, `template_versions`, `import_batches`, `import_batch_rows`; `tools/master-import/mapping.csv`.
+- Update 2026-12-04 (checked against main): built: `template_versions`, `import_batches` and the hidden `_tpl` sheet check exist in code. Item 6 (legacy Master path) was not re-checked.
+- Related: owner-answers-2026-11-04.md "Approved templates only", data entry, "Custom fields" (templates regenerate); stories TI-01..TI-08; schema `template_definitions`, `template_versions`, `import_batches`, `import_batch_rows`; `tools/master-import/mapping.csv`.
 
 ## Context
-Every upload must be a template the system issued, with its ID and version embedded in a hidden sheet `_tpl`. A file without a valid ID and version is rejected, and the rejection is written to the System Log. Uploads go through batch → review → approve, with a diff preview. The real Master has no `_tpl` sheet (Q1), but it must be importable for the migration and the one-month parallel run. Templates regenerate when custom fields change, and older versions are rejected with a clear message.
+Every upload must be a template the system issued, with its ID and version embedded in a hidden sheet `_tpl`. A file without a valid ID and version is rejected, and the rejection is written to the System Log. Uploads go through batch → review → approve, with a diff preview. The real Master has no `_tpl` sheet (Q1), but it must be importable for the migration and the Master comparison. Templates regenerate when custom fields change, and older versions are rejected with a clear message.
 
 ## Decision
 1. **Identity.**
@@ -24,7 +26,7 @@ Every upload must be a template the system issued, with its ID and version embed
    1. size and row limits (settings);
    2. `_tpl` is present;
    3. `template_id` is known and active;
-   4. the version equals the current version (no grace period, per CLAUDE.md; this supersedes the TI-02 assumption). The message names both versions and links to the download;
+   4. the version equals the current version (no grace period, per owner-answers-2026-11-04.md; this supersedes the TI-02 assumption). The message names both versions and links to the download;
    5. the template is the one the user selected, or the one placed on the task;
    6. the checksum matches;
    7. the user has `import` on the target module.
@@ -40,14 +42,14 @@ Every upload must be a template the system issued, with its ID and version embed
    - The normal path is the template `TPL-MASTER`. Workspace can **stamp** a user's copy of the live Master: the user uploads it once to `POST /templates/TPL-MASTER/stamp`, and the system returns the same workbook with `_tpl` added. Later uploads then follow item 4 with no exception.
    - Until that happens, there is an **admin-only legacy path**:
      - it accepts a file without `_tpl` only if it matches the known Master fingerprint (`TPL-MASTER-LEGACY`). The fingerprint is a subset match, not a checksum: every required sheet name, and every header in `mapping.csv` that has a `target_field`, must be present by name. Extra columns are ignored;
-     - it is open only while the setting `legacy_master_import_until` (a date covering the migration and the parallel run) is in the future;
+     - it is open only while the setting `legacy_master_import_until` (a date covering the migration and the Master comparison) is in the future;
      - it needs step-up;
      - every use writes the System Log and an audit row with `privileged = true`.
    - The legacy path still creates a batch that goes through review and approval.
 7. **Regeneration when fields change** (ADR 0009). The column spec of a template is built from its base columns plus the active custom fields marked "appears in templates".
    - Publishing a change to those fields publishes a new template version in the same transaction (version + 1, new checksum, the previous one `is_current = false`) and notifies the users who downloaded the old version within 30 days.
    - Batches already validated against an older version continue, because they were validated against it.
-8. **Master-format export (TI-08).** It uses the same column map in reverse: the 187 columns in their order, then the custom fields marked for Master export at their configured column (ADR 0009). The parallel-run comparator compares only the columns that exist in the live Master.
+8. **Master-format export (TI-08).** It uses the same column map in reverse: the 187 columns in their order, then the custom fields marked for Master export at their configured column (ADR 0009). The Master comparator compares only the columns that exist in the live Master.
 9. **Libraries.**
    - ExcelJS for writing and reading `.xlsx`.
    - SheetJS (community build, run in a worker thread) for reading `.xlsb` Master files only.
