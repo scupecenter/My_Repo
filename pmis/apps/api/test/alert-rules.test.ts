@@ -309,6 +309,12 @@ describe('result_failed auto_snag (1368, FINAL-T4 part 2)', () => {
     const sys = (await db.query('SELECT system_user_id() AS id')).rows[0].id as string;
     expect(first[0]!).toMatchObject({ raised_by: sys, found_by: sys, scope });
     expect(first[0]!.title).toContain('Failed result');
+    // ML-02 (6201): the snag names the record that raised it, on its own link (the managed Quality link stays empty)
+    const src = (await db.query(`SELECT s.source_register_key, s.source_entity_id::text AS eid, s.register_entity_id, r.entity_id::text AS rec_eid
+      FROM snags s, register_records r WHERE s.site_id = $1 AND r.id = $2`, [site.id, bad])).rows[0] as { source_register_key: string; eid: string; register_entity_id: string | null; rec_eid: string };
+    expect(src.source_register_key).toBe('issues');
+    expect(src.eid).toBe(src.rec_eid);
+    expect(src.register_entity_id).toBeNull();
     expect(await targetFires(on.rows[0].j.id, 'autosnag', bad)).toBe(1);
     expect(await targetFires(on.rows[0].j.id, 'autosnag', linked)).toBe(0);
     await db.query(`SELECT alert_rules_run('2031-04-22'::date) AS n`);

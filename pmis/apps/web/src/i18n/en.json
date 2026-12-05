@@ -5503,6 +5503,7 @@
     "severity_choose": "Choose…",
     "severity_missing": "No severity: counts as blocking",
     "from_record": "Quality record {{code}}",
+    "from_source_record": "Raised from record {{code}}",
     "found_by": "Found by {{name}}",
     "fixed_by": "Fixed by {{name}}",
     "approved_by": "Approved by {{name}}",

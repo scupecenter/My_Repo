@@ -130,6 +130,10 @@ interface SnagRow {
   register_entity_id: string | null;
   record_id: string | null;
   record_code: string | null;
+  source_register_key: string | null;
+  source_entity_id: string | null;
+  source_record_id: string | null;
+  source_record_code: string | null;
   cancel_reason: string | null;
   blocks: boolean | null;
   version: number;
@@ -160,6 +164,9 @@ const SNAG_SELECT = Prisma.sql`
     s.ball_in_court_user_id::text AS pinned, s.self_approval, s.register_entity_id::text AS register_entity_id,
     (SELECT r.id::text FROM register_records r WHERE r.entity_id = s.register_entity_id ORDER BY r.is_current DESC, r.version_no DESC LIMIT 1) AS record_id,
     (SELECT r.data ->> 'record_code' FROM register_records r WHERE r.entity_id = s.register_entity_id ORDER BY r.is_current DESC, r.version_no DESC LIMIT 1) AS record_code,
+    s.source_register_key, s.source_entity_id::text AS source_entity_id,
+    (SELECT r.id::text FROM register_records r WHERE r.entity_id = s.source_entity_id ORDER BY r.is_current DESC, r.version_no DESC LIMIT 1) AS source_record_id,
+    (SELECT r.data ->> 'record_code' FROM register_records r WHERE r.entity_id = s.source_entity_id ORDER BY r.is_current DESC, r.version_no DESC LIMIT 1) AS source_record_code,
     s.cancel_reason, qc_blocks(s.snag_type_id, s.severity) AS blocks, s.version, ${Prisma.raw(TS_TEXT('s.raised_at'))} AS ts
   FROM snags s JOIN sites si ON si.id = s.site_id`;
 
@@ -425,6 +432,7 @@ export class SnagsService {
         closed_at: r.closed_at,
         cancel_reason: r.cancel_reason,
         register_record: r.register_entity_id ? { register_key: 'quality', entity_id: r.register_entity_id, record_id: r.record_id, record_code: r.record_code } : null,
+        source_record: r.source_entity_id && r.source_register_key ? { register_key: r.source_register_key, entity_id: r.source_entity_id, record_id: r.source_record_id, record_code: r.source_record_code } : null,
         version: r.version,
         allowed_actions: actions,
       };
