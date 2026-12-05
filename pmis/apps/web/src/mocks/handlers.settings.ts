@@ -1652,6 +1652,25 @@ export const settingsHandlers = [
     const j = supportView();
     return HttpResponse.json(j, tag(j.version));
   }),
+  // G-16 (0.15.3640): warehouse stock follows the site handover. Off by default; a change needs the version (If-Match) and a reason.
+  http.get(`${B}/settings/warehouse-handover-close`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...handoverCloseState, can_edit: isAdmin() }, tag(handoverCloseState.version)); }),
+  http.put(`${B}/settings/warehouse-handover-close`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ enabled?: unknown; task?: unknown; tolerance?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['enabled', 'task', 'tolerance', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    if (typeof b.task !== 'string' || !(b.task === 'D17' /* the launch / HOTO task of the real workflow, the setting's default */ || TASK_DEFS.some((t) => t.code === b.task))) errs.push({ path: '/task', code: 'unknown_task_code' });
+    if (typeof b.tolerance !== 'number' || !(b.tolerance >= 0 && b.tolerance <= 999999.999)) errs.push({ path: '/tolerance', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, handoverCloseState.version); if (p) return p;
+    const v = viewer()!;
+    Object.assign(handoverCloseState, { enabled: b.enabled as boolean, task: b.task as string, tolerance: b.tolerance as number, version: handoverCloseState.version + 1, updated_at: new Date().toISOString(),
+      updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
+    return HttpResponse.json({ ...handoverCloseState, can_edit: true }, tag(handoverCloseState.version));
+  }),
+  http.get(`${B}/warehouse/handover-close`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ enabled: handoverCloseState.enabled, task: handoverCloseState.task, tolerance: handoverCloseState.tolerance, items: [] }); }),
   http.get(`${B}/support-access`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [...supportGrants].reverse().map(supportDto) }); }),
   http.post(`${B}/support-access`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
@@ -2851,6 +2870,7 @@ export const settingsHandlers = [
 import { SEC_LOG } from './settingsData';
 const SEC_LOG_LEN = () => SEC_LOG.length;
 const LINK_TRIGGERS: { id: string; register_key: string; field_code: string; source_field: string; target_field: string; enabled: boolean; rev: number }[] = [];
+const handoverCloseState: { enabled: boolean; task: string; tolerance: number; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } = { enabled: false, task: 'D17', tolerance: 0, version: 1, updated_at: null, updated_by: null };
 const LINK_PROPOSALS: { id: string; status: 'open' | 'applied' | 'dismissed'; target_register: string; target_record: string; target_version: number; target_code: string | null; target_field: string; before: string | null; after: string; created_at: string; closed_at: string | null; new_record: string | null }[] = [
   { id: '00000000-0000-4000-8000-00000000b001', status: 'open', target_register: 'procurement', target_record: '00000000-0000-4000-8000-00000000a001', target_version: 1, target_code: 'PO-001', target_field: 'delivery_date', before: '2031-01-01', after: '2031-02-01', created_at: '2031-01-15T08:00:00Z', closed_at: null, new_record: null },
   { id: '00000000-0000-4000-8000-00000000b002', status: 'open', target_register: 'procurement', target_record: '00000000-0000-4000-8000-00000000a002', target_version: 1, target_code: 'PO-002', target_field: 'delivery_date', before: null, after: '2031-03-01', created_at: '2031-01-15T08:00:00Z', closed_at: null, new_record: null },
