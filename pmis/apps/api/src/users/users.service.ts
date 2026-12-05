@@ -448,7 +448,7 @@ export class UsersService {
   /**
    * PUT /users/{id}/mfa-exemption and POST /users/{id}/mfa-exemption/revoke (0143, idm_set_mfa_exempt). System Admin, or a delegate holding
    * users.administer for all regions; a reason and the acting admin's own step-up; nobody exempts themselves; admins and delegates are exempted
-   * by a System Admin only. Removes only GSDN Workspace's own MFA check (auth_mfa_required), never Entra Conditional Access. The user is told in the
+   * by a System Admin only. Removes only the workspace's own MFA check (auth_mfa_required), never Entra Conditional Access. The user is told in the
    * inbox (database) and by mail (outbox).
    */
   async setMfaExemption(auth: AuthContext, id: string, raw: unknown, revoke: boolean): Promise<MfaExemptionDto> {
