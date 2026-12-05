@@ -8,6 +8,7 @@ import { fieldErrors } from '@/lib/fields';
 import { isReduction, RETENTION_MIN, retentionErrors } from '@/lib/policy';
 import { FieldErr } from './Calendar';
 import { QueryFallback } from '@/components/States';
+import { useSettingsPageBar } from './SettingsShell';
 
 export function Retention() {
   const { t } = useTranslation();
@@ -15,6 +16,8 @@ export function Retention() {
   const q = useRetention(), set = useSetRetention();
   const [f, setF] = useState<{ sys: string; sec: string } | null>(null);
   const [open, setOpen] = useState(false);
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own buttons
+  const inShell = useSettingsPageBar({ dirty: !!f, saving: set.isPending, saveDisabled: !!f && Object.keys(retentionErrors({ system_log_days: Number(f.sys), security_log_days: Number(f.sec) })).length > 0, saveTestId: 'ret-save', onSave: () => setOpen(true), onDiscard: () => setF(null) });
   const cur = q.data;
   if (!cur) return <QueryFallback queries={[q]} testid="ret-loading" />;
   const v = f ?? { sys: String(cur.system_log_days), sec: String(cur.security_log_days) };
@@ -32,7 +35,7 @@ export function Retention() {
         <div className="text-sm font-semibold">{t('ret.audit')}<div className="input mt-1 bg-card2 font-normal" data-testid="ret-audit">{t('ret.audit_fixed', { years: cur.audit_log_years })}</div><span className="text-xs font-normal text-mute">{t('ret.audit_note')}</span></div>
       </div>
       {reduce && <div role="alert" className="flex gap-2 rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="ret-warning"><AlertTriangle size={16} />{t('ret.warning')}</div>}
-      <button className="btn btn-accent" data-testid="ret-save" disabled={Object.keys(retentionErrors(next)).length > 0 || !f} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      {inShell ? null : <button className="btn btn-accent" data-testid="ret-save" disabled={Object.keys(retentionErrors(next)).length > 0 || !f} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="ret-dialog" title={t('ret.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) => set.mutate({ version: cur.version, body: { reason, ...next } }, { onSuccess: () => { toast(t(reduce ? 'ret.saved_reduced' : 'settings.audited')); setOpen(false); setF(null); } })}>
