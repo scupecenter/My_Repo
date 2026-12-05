@@ -35,6 +35,11 @@ describe('BI feed OData query options', () => {
     expect(() => run({ $expand: 'x' })).toThrow(/not supported/);
     expect(() => run({ $top: '-1' })).toThrow(/whole number/);
   });
+  it('refuses a $filter over the length cap (the parser cannot be made to recurse without bound)', () => {
+    expect(() => parseQuery({ $filter: `${'('.repeat(1500)}n eq 1${')'.repeat(1500)}` }, cols, 1000)).toThrow();
+    expect(() => parseQuery({ $filter: "name eq 'a'" + " or name eq 'a'".repeat(200) }, cols, 1000)).toThrow();
+    expect(() => parseQuery({ $filter: '(((n eq 1)))' }, cols, 1000)).not.toThrow();
+  });
   it('writes metadata with a key and typed properties', () => {
     const m = metadataXml([{ key: 'sites', columns: cols }]);
     expect(m).toContain('<Key><PropertyRef Name="row_id"/>');

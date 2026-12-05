@@ -60,7 +60,11 @@ function lex(s: string): Tok[] {
   return out;
 }
 
+/** A $filter longer than this is refused with a 400: the length bounds the nesting, so a reader cannot make the parser or the matcher recurse until the process fails. */
+export const MAX_FILTER_CHARS = 2000;
+
 export function parseFilter(src: string, codes: Set<string>): FNode {
+  if (src.length > MAX_FILTER_CHARS) throw new ODataError('$filter', `The filter is longer than ${MAX_FILTER_CHARS} characters.`);
   const t = lex(src); let p = 0;
   const peek = () => t[p]; const next = () => t[p++];
   const isId = (v: string) => peek()?.k === 'id' && peek()?.v === v;

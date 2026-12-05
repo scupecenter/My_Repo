@@ -13,6 +13,8 @@ import { isBlockedAddress } from "../integrations/outbound.service";
  */
 
 const MAX_RESPONSE_CHARS = 200_000;
+/** One line of a stream is a small JSON event; a line that grows past this has no newline coming and is refused (a misbehaving server cannot fill memory). */
+const MAX_STREAM_LINE_CHARS = 1_000_000;
 
 export type AiProviderKind = "local" | "external";
 export interface AiProviderCfg { endpoint_url: string; models: string[]; default_model: string; timeout_ms: number }
@@ -86,6 +88,7 @@ async function readStream(res: Response, onToken: ((token: string) => void) | un
     const { done, value } = await reader.read();
     if (done) break;
     buf += dec.decode(value, { stream: true });
+    if (buf.length > MAX_STREAM_LINE_CHARS && buf.indexOf("\n") < 0) throw new Error("bad stream");
     let nl: number;
     while ((nl = buf.indexOf("\n")) >= 0) {
       const line = buf.slice(0, nl).trim();
@@ -131,6 +134,8 @@ export async function callModel(kind: AiProviderKind, p: AiProviderCfg, model: s
       method: "POST",
       headers: { "content-type": "application/json", ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) },
       body, signal: ac.signal,
+      // never follow a redirect: the endpoint was checked, a redirect target was not (it could be an internal address, or leave the network), and the key would travel with it
+      redirect: "error",
     });
     if (!res.ok) throw new Error(`http ${res.status}`);
     const text = (await readStream(res, opts.onToken)).slice(0, MAX_RESPONSE_CHARS);
