@@ -29,12 +29,16 @@ const itemSchema = z.object({
   enabled: z.boolean().optional(),
   mail: z.boolean().optional(),
   unattended: z.boolean().optional(),
+  // FT-16 (8048): people who get a link to the live dashboard when the weekly pack is done (the weekly pack only, checked by the database)
+  mail_to: z.array(z.string().uuid()).max(20).optional(),
 }).strict();
 
 interface ScheduleSpec { parts?: string[]; regions?: number[]; view?: unknown; pack?: 'weekly'; format?: 'xlsx' | 'pdf' }
-interface ScheduleRow { id: string; name: string; spec: ScheduleSpec; due: boolean; next_due_at: string; enabled: boolean; mail?: boolean }
-interface UnattendedRow { id: string; owner_id: string; name: string; spec: ScheduleSpec; mail: boolean; next_due_at: string }
+interface ScheduleRow { id: string; name: string; spec: ScheduleSpec; due: boolean; next_due_at: string; enabled: boolean; mail?: boolean; mail_to?: string[] }
+interface UnattendedRow { id: string; owner_id: string; name: string; spec: ScheduleSpec; mail: boolean; mail_to?: string[]; next_due_at: string }
 const UNATTENDED_EVERY_MS = 60 * 60 * 1000;
+/** What the export worker mails when a schedule is done: the owner when `mail` is on, and the `mail_to` people (weekly pack only, checked at save). Nothing when both are off. */
+const notifyOf = (s: { name: string; mail?: boolean; mail_to?: string[] }) => (s.mail || (s.mail_to?.length ?? 0) > 0 ? { name: s.name, owner: s.mail === true, to: s.mail_to ?? [] } : undefined);
 const bodyOf = (spec: ScheduleSpec): Record<string, unknown> => ({ ...(spec.parts?.length ? { parts: spec.parts } : {}), ...(spec.regions ? { regions: spec.regions } : {}), ...(spec.pack ? { pack: spec.pack, ...(spec.format ? { format: spec.format } : {}) } : {}), ...(spec.view ? { view: spec.view } : {}) });
 
 /**
@@ -113,7 +117,7 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
       const body = bodyOf(s.spec);
       await this.db.tx.$executeRaw`SAVEPOINT export_sched`;
       try {
-        const r = await this.exports.start(auth, body, `sched-${s.id}-${new Date(s.next_due_at).toISOString()}`, onStarted, s.mail ? { name: s.name } : undefined);
+        const r = await this.exports.start(auth, body, `sched-${s.id}-${new Date(s.next_due_at).toISOString()}`, onStarted, notifyOf(s));
         await this.db.tx.$executeRaw`RELEASE SAVEPOINT export_sched`;
         await this.db.tx.$executeRaw(Prisma.sql`SELECT export_schedule_mark(${s.id}::uuid, ${String(r.id)}::uuid, NULL)`);
       } catch (e) {
@@ -158,7 +162,7 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
             const auth = { user: { id: s.owner_id } } as unknown as AuthContext;
             await this.db.tx.$executeRaw`SAVEPOINT export_sched`;
             try {
-              const r = await this.exports.start(auth, bodyOf(s.spec), `sched-${s.id}-${new Date(s.next_due_at).toISOString()}`, (go) => { gos.push(go); }, s.mail ? { name: s.name } : undefined);
+              const r = await this.exports.start(auth, bodyOf(s.spec), `sched-${s.id}-${new Date(s.next_due_at).toISOString()}`, (go) => { gos.push(go); }, notifyOf(s));
               await this.db.tx.$executeRaw`RELEASE SAVEPOINT export_sched`;
               await this.db.tx.$executeRaw(Prisma.sql`SELECT export_schedule_mark(${s.id}::uuid, ${String(r.id)}::uuid, NULL)`);
             } catch (e) {
