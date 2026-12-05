@@ -67,3 +67,37 @@ describe('edit presence (0.15.246, item 17)', () => {
     expect((await ben.api.call('get', `/presence/editing?kind=task&entity_id=${TASK}`)).body.editors).toEqual([]);
   });
 });
+
+describe('the register roster (Who is working b1, 0.15.4835, migration 4835)', () => {
+  it('lists the editors of a register with record and away flag; only records the caller may read; never the caller', async () => {
+    const ann = await actor(app, db, { grants: [] });
+    const ben = await actor(app, db, { grants: [] });
+    const rec = (await db.query(
+      `INSERT INTO register_records (entity_id, register_key, region_id, state, is_current, levels_required, current_level, data)
+       VALUES (gen_random_uuid(), 'procurement', 1, 'entry', false, 2, 1, '{}') RETURNING id`,
+    )).rows[0].id as string;
+
+    // Invalid input is 422.
+    expect((await ann.api.call('get', '/presence/editing/register?key=no way')).status).toBe(422);
+    expect((await ann.api.call('get', '/presence/editing/register')).status).toBe(422);
+
+    // Nobody edits yet.
+    expect((await ben.api.call('get', '/presence/editing/register?key=procurement')).body.editors).toEqual([]);
+
+    // Ann edits the record: ben sees her with the record and its label, not away (she is active), and never himself; ann sees nobody.
+    expect((await ann.api.call('post', '/presence/editing', { kind: 'record', entity_id: rec })).status).toBe(200);
+    const seen = (await ben.api.call('get', '/presence/editing/register?key=procurement')).body.editors;
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toMatchObject({ id: ann.user.id, record_id: rec, away: false });
+    expect(seen[0].record_label).toContain('v1');
+    expect((await ann.api.call('get', '/presence/editing/register?key=procurement')).body.editors).toEqual([]);
+
+    // A record of a region the caller cannot read is not listed.
+    const far = await actor(app, db, { grants: [], regions: [2] });
+    expect((await far.api.call('get', '/presence/editing/register?key=procurement')).body.editors).toEqual([]);
+
+    // Stop removes the row at once.
+    expect((await ann.api.call('post', '/presence/editing/stop', { kind: 'record', entity_id: rec })).status).toBe(200);
+    expect((await ben.api.call('get', '/presence/editing/register?key=procurement')).body.editors).toEqual([]);
+  });
+});

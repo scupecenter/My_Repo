@@ -370,7 +370,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
         <div {...panelProps('data', tab)} className="space-y-4">
         {!record && linkTo && <p role="note" className="rounded-md border border-line bg-card2 p-2 text-sm" data-testid="reg-link-banner">{t('registers.link_banner', { label: shortageSp.get('link_label') || '' })}</p>}
         {!record && copyOf && <p role="note" className="rounded-md border border-line bg-card2 p-2 text-sm" data-testid="reg-copy-banner"><Copy size={14} className="me-1 inline" aria-hidden />{t('registers.dup_banner', { code: copyOf.site_code ?? copyOf.id.slice(0, 8) })}</p>}
-        {record && <EditingNotice kind="record" id={record.id} editing={editable} testid="reg-editing-notice" />}
+        {record && <EditingNotice kind="record" id={record.id} editing={editable} testid="reg-editing-notice" presenceKey={key} />}
         {editable && <DraftBar draft={dr} onRestore={(v) => { if (v.data && typeof v.data === 'object') setData(v.data as Data); if (typeof v.record_type === 'string') setRtype(v.record_type); setDirty(true); }} />}
         {(saveWarn.data?.length ?? 0) > 0 && (
           <div role="status" data-testid="reg-save-warnings" className="rounded-md border border-warn/40 bg-warn/10 p-3 text-sm">

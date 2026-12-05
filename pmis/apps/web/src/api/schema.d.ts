@@ -16243,6 +16243,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/presence/editing/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The current editors of one register's records (Who is working, 0.15.4835)
+         * @description 0.15.4835 (migration 4835). Advisory "who is working" roster: the fresh editors (heartbeat of 0.15.246, stale after 2 minutes) of the records of one register, each with the record they have open and an away flag. Only records the caller may already read are listed, and never the caller themself. The screen polls this with `X-PMIS-Live: 1`, so polling never extends the idle timeout.
+         */
+        get: operations["listRegisterEditPresence"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/presence/editing/stop": {
         parameters: {
             query?: never;
@@ -23314,6 +23334,11 @@ export interface components {
             filter_header?: boolean;
             card_csv?: boolean;
         };
+        /** @description 0.15.4835: Who is working: the per-surface switch of the co-editing presence (Settings > Screens > Interface). `registers` the avatar stack on register lists, `record` the notice in the record drawer. */
+        UiPresence: {
+            registers?: boolean;
+            record?: boolean;
+        };
         /** @description 0.15.340. Field mode (the installable app for site teams that keeps working without a connection). `enabled` is the switch (off by default); `cache_hours` how long the read cache of a signed-in user lives on the device; `max_queue` the most actions waiting to sync; `max_photo_mb` the largest photo the device queues; `sync_seconds` the retry interval. */
         UiFieldPwa: {
             enabled: boolean;
@@ -23377,6 +23402,7 @@ export interface components {
             dash_print?: components["schemas"]["UiDashPrint"];
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
+            presence?: components["schemas"]["UiPresence"];
             field_pwa: components["schemas"]["UiFieldPwa"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
@@ -23402,6 +23428,7 @@ export interface components {
             dash_print?: components["schemas"]["UiDashPrint"];
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
+            presence?: components["schemas"]["UiPresence"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
             map?: components["schemas"]["UiMap"];
             finance_hub?: components["schemas"]["UiFinanceHub"];
@@ -29805,6 +29832,27 @@ export interface components {
              * @description When this editing spell began.
              */
             since: string;
+        };
+        /** @description 0.15.4835: a current editor of one register's records (migration 4835): who, on which record, since when, and away when idle. Only records the caller may already read. */
+        EditPresenceRegisterEditor: {
+            /** Format: uuid */
+            id: string;
+            display_name: string;
+            employee_id: string | null;
+            /**
+             * Format: uuid
+             * @description The record they have open for editing.
+             */
+            record_id: string;
+            /** @description The label of that record (the register list''s own label). */
+            record_label: string;
+            /**
+             * Format: date-time
+             * @description When this editing spell began.
+             */
+            since: string;
+            /** @description No real activity inside the presence window (the same window as Online now). */
+            away: boolean;
         };
         /** @description 0.15.245: one pinned home view (migration 0344). The card's counter is computed by the screen's own list endpoint for the caller. */
         HomeViewPin: {
@@ -60763,6 +60811,32 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listRegisterEditPresence: {
+        parameters: {
+            query: {
+                key: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The other current editors of the register's records, oldest heartbeat first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        editors: components["schemas"]["EditPresenceRegisterEditor"][];
+                    };
+                };
             };
             401: components["responses"]["Unauthorized"];
             422: components["responses"]["Unprocessable"];
