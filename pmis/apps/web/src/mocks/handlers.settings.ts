@@ -122,6 +122,11 @@ const targetPolicy: { manual_override: boolean; version: number; updated_at: str
   { manual_override: false, version: 1, updated_at: null, updated_by: null };
 const targetPolicyView = () => ({ ...targetPolicy, can_edit: isAdmin() });
 const needAdmin = () => guard() ?? (isAdmin() ? null : problem(403, 'action_forbidden', 'Administrators only'));
+const SUP = { enabled: false, group_id: null as string | null, version: 1, updated_at: null as string | null };
+type SupRow = { id: string; category: string; status: string; text: string; user_name: string; owner: string; page_url: string | null; created_at: string; version: number; admin_reply: string | null; thread_id: string };
+const SUPT: SupRow[] = [];
+const supTicketsView = () => ({ enabled: SUP.enabled, group_id: SUP.group_id, group_name: null, updated_at: SUP.updated_at, updated_by: null, version: SUP.version, can_edit: isAdmin(), is_admin: isAdmin() });
+const supRow = (r: SupRow) => ({ id: r.id, category: r.category, status: r.status, text: r.text, user_name: r.user_name, page_url: r.page_url, thread_id: r.thread_id, created_at: r.created_at, has_screenshot: false, has_reply: !!r.admin_reply, version: r.version });
 const fields = (...errors: { path: string; code: string }[]) => problem(422, 'validation_failed', 'Validation failed', { errors });
 const reasonErr = (r?: string) => ((r ?? '').trim().length < 3 || (r ?? '').length > 1000 ? fields({ path: '/reason', code: 'required' }) : null);
 const tag = (n: number) => ({ headers: { ETag: `"${n}"` } });
@@ -1336,6 +1341,50 @@ export const settingsHandlers = [
   }),
 
   // ------------------------------------------------------------------ 0.15.41: Settings, Identity & themes (the organization default UI design)
+  // ------------------------------------------------------------------ 0.15.3400: support tickets
+  http.get(`${B}/settings/support-tickets-module`, () => { const g = guard(); if (g) return g; return HttpResponse.json(supTicketsView(), tag(SUP.version)); }),
+  http.put(`${B}/settings/support-tickets-module`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, SUP.version); if (p) return p;
+    const b = await body<{ enabled?: unknown; group_id?: string | null; reason?: string }>(request);
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    if (errs.length) return fields(...errs);
+    Object.assign(SUP, { enabled: b.enabled as boolean, group_id: b.group_id ?? null, version: SUP.version + 1, updated_at: new Date().toISOString() });
+    return HttpResponse.json(supTicketsView(), tag(SUP.version));
+  }),
+  http.get(`${B}/support-tickets`, ({ request }) => {
+    const g = guard(); if (g) return g; if (!SUP.enabled) return problem(404, 'not_found', 'Not found');
+    const u = new URL(request.url); const inbox = u.searchParams.get('scope') === 'inbox'; const st = u.searchParams.get('status');
+    if (inbox && !isAdmin()) return problem(403, 'action_forbidden', 'Administrators only');
+    const me = viewer()?.name ?? '';
+    return HttpResponse.json({ items: SUPT.filter((r) => (inbox || r.owner === me) && (!st || r.status === st)).map(supRow) });
+  }),
+  http.post(`${B}/support-tickets`, async ({ request }) => {
+    const g = guard(); if (g) return g; if (!SUP.enabled) return problem(404, 'not_found', 'Not found');
+    const fd = await request.formData(); const text = String(fd.get('text') ?? '').trim(); const category = String(fd.get('category') ?? '');
+    if (!text || !['bug', 'data_error', 'access', 'slow', 'suggestion'].includes(category)) return fields({ path: '/text', code: 'required' });
+    let ctx: { page_url?: string } = {}; try { ctx = JSON.parse(String(fd.get('context') ?? '{}')); } catch { /* ignore */ }
+    const id = `sup-${SUPT.length + 1}`;
+    SUPT.push({ id, category, status: 'open', text, user_name: viewer()?.name ?? '', owner: viewer()?.name ?? '', page_url: ctx.page_url ?? null, created_at: new Date().toISOString(), version: 1, admin_reply: null, thread_id: `thr-${id}` });
+    return HttpResponse.json({ id, thread_id: `thr-${id}` }, { status: 201 });
+  }),
+  http.get(`${B}/support-tickets/:id`, ({ params }) => {
+    const g = guard(); if (g) return g; const r = SUPT.find((x) => x.id === params.id);
+    if (!r || (!isAdmin() && r.owner !== (viewer()?.name ?? ''))) return problem(404, 'not_found', 'Not found');
+    return HttpResponse.json({ ...supRow(r), admin_reply: r.admin_reply, replied_at: null, role_label: null, register_key: null, record_id: null, browser: null, captured_at: null, client_error_id: null, screenshot: null }, tag(r.version));
+  }),
+  http.put(`${B}/support-tickets/:id`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g; const r = SUPT.find((x) => x.id === params.id); if (!r) return problem(404, 'not_found', 'Not found');
+    const p = ver(request, r.version); if (p) return p;
+    const b = await body<{ status?: string; reply?: string }>(request);
+    if (b.status === 'rejected' && !(b.reply ?? r.admin_reply ?? '').trim()) return fields({ path: '/reply', code: 'required' });
+    Object.assign(r, { status: b.status ?? r.status, admin_reply: b.reply ?? r.admin_reply, version: r.version + 1 });
+    return HttpResponse.json({ ...supRow(r), admin_reply: r.admin_reply }, tag(r.version));
+  }),
+
   http.get(`${B}/settings/identity`, () => { const g = guard(); if (g) return g; const j = identityView(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/identity`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
