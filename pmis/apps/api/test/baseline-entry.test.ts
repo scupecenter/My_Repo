@@ -39,4 +39,15 @@ describe('baseline entries (8061)', () => {
     expect((await outsider.api.call('get', `/baselines/${id}`)).status).toBe(403);
     expect((await outsider.api.call('put', `/baselines/${id}/entries`, { site_id: site.id, milestone_code: 'MS1', baseline_date: '2031-01-06', reason: R })).status).toBe(403);
   });
+
+  it('the application role reads the baseline tables but cannot write them (8065)', async () => {
+    const has = (await db.query(`SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') AS e`)).rows[0].e as boolean;
+    if (!has) return;
+    for (const t of ['baseline_versions', 'baseline_entries']) {
+      const p = (await db.query(
+        `SELECT has_table_privilege('pmis_app', $1, 'SELECT') AS s, has_table_privilege('pmis_app', $1, 'INSERT') AS i,
+                has_table_privilege('pmis_app', $1, 'UPDATE') AS u, has_table_privilege('pmis_app', $1, 'DELETE') AS d`, [t])).rows[0];
+      expect(p, t).toEqual({ s: true, i: false, u: false, d: false });
+    }
+  });
 });
