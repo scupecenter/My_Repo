@@ -1,7 +1,5 @@
 {
-  "no_links": [
-    "readiness_handover"
-  ],
+  "no_links": [],
   "inline_options": [
     "change_control.approval"
   ],
@@ -43,7 +41,9 @@
     "DeliveryScenario",
     "MemberRole",
     "PlanItemType",
+    "Regions",
     "SiteStatus",
-    "StaffStatus"
+    "StaffStatus",
+    "StatusUpdateTeam"
   ]
 }
