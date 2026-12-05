@@ -68,8 +68,30 @@ export class SiteMapService {
     return dash.filter((r) => sites.includes(r)).sort((a, b) => a - b);
   }
 
+  /**
+   * DB-P10b step 2b: the sites that reached a milestone between `ref_date` and today, with the codes. Both sides are read with dash_milestones_done, which builds
+   * the dash_core facts exactly as the dashboard does (dated facts, or the snapshot of that day). Null when there is no usable earlier day (none, or today).
+   */
+  private async reachedSince(q: Record<string, unknown>): Promise<{ ref: string; map: Map<string, string[]> } | null> {
+    const raw = Array.isArray(q.ref_date) ? q.ref_date[0] : q.ref_date;
+    if (raw === undefined || raw === null || raw === '') return null;
+    const ref = String(raw);
+    const real = /^\d{4}-\d{2}-\d{2}$/.test(ref) && new Date(`${ref}T00:00:00Z`).toISOString().slice(0, 10) === ref;
+    if (!real) throw new ProblemException(422, 'validation_failed', { detail: 'ref_date is a date, YYYY-MM-DD.' });
+    const today = (await this.db.tx.$queryRaw<{ d: string }[]>(Prisma.sql`SELECT cal_today()::text AS d`))[0]!.d;
+    if (ref > today) throw new ProblemException(422, 'validation_failed', { detail: 'ref_date cannot be in the future.' });
+    if (ref === today) return null;
+    const before = await this.db.tx.$queryRaw<{ site_id: string; code: string }[]>(Prisma.sql`SELECT site_id::text AS site_id, code FROM dash_milestones_done(${ref}::date)`);
+    const now = await this.db.tx.$queryRaw<{ site_id: string; code: string }[]>(Prisma.sql`SELECT site_id::text AS site_id, code FROM dash_milestones_done(NULL::date)`);
+    const had = new Set(before.map((r) => `${r.site_id}|${r.code}`));
+    const map = new Map<string, string[]>();
+    for (const r of now) if (!had.has(`${r.site_id}|${r.code}`)) map.set(r.site_id, [...(map.get(r.site_id) ?? []), r.code]);
+    return { ref, map };
+  }
+
   async get(q: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
     const regions = await this.scope();
+    const since = await this.reachedSince(q);
     // 0.15.45: the AND/OR filter of the dashboard (the sites fields), beside the region scope that stays
     const adv = await this.filters.fromQuery('dashboard', q);
     const where = Prisma.sql`${regions === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${regions}::int[])`} ${adv ? Prisma.sql`AND ${adv}` : Prisma.empty}`;
@@ -136,6 +158,7 @@ export class SiteMapService {
     const live = rows.filter((r) => r.overall_status !== 'cancelled');
     return {
       as_of: new Date().toISOString(),
+      ref_date: since?.ref ?? null,
       scope_regions: regions,
       counts: {
         total: rows.length,
@@ -149,6 +172,7 @@ export class SiteMapService {
         ...withoutKey(r, 'workflow_id'),
         late_task_count: Number(r.late_task_count),
         late: Number(r.late_task_count) > 0 || r.behind_baseline,
+        reached_since: (since?.map.get(r.id) ?? []).sort(),
         task_progress_pct: Number(total) > 0 ? Math.round((Number(done) * 1000) / Number(total)) / 10 : null,
       })),
     };
