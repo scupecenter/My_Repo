@@ -1,8 +1,9 @@
 -- 7111_lessons_similar: similar lessons for a site (GR-10, part of the Lessons loop). Read only, additive: one function, no table, no grant of a role changes.
+-- U-18: the orders are read from the approved Procurement register records (the typed procurement_records table is retired by migration 3991).
 -- Mirror: db/sql/7111_lessons_similar.sql (kept identical to prisma/migrations/7111_lessons_similar/migration.sql).
 --
 -- lessons_similar(site, limit): the current, not voided Lessons Learned records of the sites that share the given site's site type, or one of its contractors (the party of
--- an order of the site in procurement_records.party_id, the one site-to-contractor relation there is), so a phase on a site starts with what went wrong or right on sites of
+-- an approved, current Procurement register record of the site, external_party_id, the one site-to-contractor relation there is), so a phase on a site starts with what went wrong or right on sites of
 -- its kind or with the same contractor. The lessons of the site itself come first, then the most recent; `reason` says why a lesson is shown (site, contractor, site_type).
 -- SECURITY INVOKER: row-level security and the Lessons Learned view right (register view + region rule) apply as for the lists; the contractor match only reads orders the
 -- caller may see under the Procurement view right and region rule, so it never adds a lesson the caller could not read. A site the caller cannot read gives an empty list.
@@ -18,7 +19,7 @@ BEGIN
   IF st IS NOT NULL AND btrim(st) = '' THEN st := NULL; END IF;
   regs := public.wf_actor_regions('lessons_learned', 'view');
   pregs := public.wf_actor_regions('procurement', 'view');
-  SELECT coalesce(array_agg(DISTINCT p.party_id), ARRAY[]::uuid[]) INTO parties FROM public.procurement_records p
+  SELECT coalesce(array_agg(DISTINCT p.party_id), ARRAY[]::uuid[]) INTO parties FROM (SELECT pr0.site_id, pr0.region_id, pr0.external_party_id AS party_id FROM public.register_records pr0 WHERE pr0.register_key = 'procurement' AND pr0.state = 'approved' AND pr0.is_current AND pr0.voided_at IS NULL) p
    WHERE p.site_id = p_site AND p.party_id IS NOT NULL AND public.app_region_read(false, p.region_id) AND (pregs IS NULL OR p.region_id = ANY (pregs));
   IF st IS NULL AND cardinality(parties) = 0 THEN RETURN '[]'::jsonb; END IF;
   RETURN (SELECT coalesce(jsonb_agg(x.j ORDER BY x.rank, x.d DESC NULLS LAST, x.id), '[]'::jsonb) FROM (
@@ -29,7 +30,7 @@ BEGIN
            CASE WHEN r.site_id = p_site THEN 0 WHEN m.by_contractor THEN 1 ELSE 2 END AS rank, r.data ->> 'lesson_date' AS d, r.id
       FROM public.register_records r JOIN public.sites s ON s.id = r.site_id
       CROSS JOIN LATERAL (SELECT cardinality(parties) > 0 AND EXISTS (
-        SELECT 1 FROM public.procurement_records q WHERE q.site_id = r.site_id AND q.party_id = ANY (parties)
+        SELECT 1 FROM (SELECT pr1.site_id, pr1.region_id, pr1.external_party_id AS party_id FROM public.register_records pr1 WHERE pr1.register_key = 'procurement' AND pr1.state = 'approved' AND pr1.is_current AND pr1.voided_at IS NULL) q WHERE q.site_id = r.site_id AND q.party_id = ANY (parties)
            AND public.app_region_read(false, q.region_id) AND (pregs IS NULL OR q.region_id = ANY (pregs))) AS by_contractor) m
      WHERE r.register_key = 'lessons_learned' AND r.is_current AND r.state <> 'voided'
        AND (r.site_id = p_site OR (st IS NOT NULL AND s.site_type = st) OR m.by_contractor)
