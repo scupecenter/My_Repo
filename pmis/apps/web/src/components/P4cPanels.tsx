@@ -1,7 +1,7 @@
 import { CheckCircle2, Clock, Eye } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useIssueRisks, useRiskIssues, useDismantleOrders, useDismantleRns, useOrderReceipts, useWarehouseOrders, useAdvanceOptions, useInvoiceSuppliers, useRegisterLinkOptions, useRegisterLinkSuggest, useHlcLegacyMigration, useSetHlcPurchaseRequests, type HlcLegacyMigration } from '@/api/p4c';
+import { useIssueRisks, useRiskIssues, useDismantleOrders, useDismantleRns, useOrderReceipts, useWarehouseOrders, useAdvanceOptions, useInvoiceSuppliers, useRegisterLinkOptions, useRegisterLinkSuggest, useHlcLegacyMigration, useSetHlcPurchaseRequests, useSetGecolPurchaseRequests, type GecolPurchaseRequests, type HlcLegacyMigration, type HlcPurchaseRequests } from '@/api/p4c';
 import type { RegisterRecord } from '@/api/types';
 import { registerErrorMessage } from '@/lib/registerErrors';
 import { errText, FormDialog } from './FormDialog';
@@ -12,6 +12,7 @@ import { useToast } from './Toast';
  *   - Q150: the HLC purchase requests an HLC record covers, and whether all are approved by HLC (C3);
  *   - Q114: the Procurement order a Dismantle part takes its contractor (FO / FT) from;
  *   - Q139: the one-time migration of the legacy HLC requests into Procurement drafts (preview, then run).
+ * Migration 4178 (AH-71 G-B13, contract 0.15.4179) adds the same purchase-requests panel for GECOL.
  */
 
 /** Q150: the required requests, their HLC approval, and (L1 in entry) the choice of the requests the record covers. */
@@ -19,7 +20,7 @@ export function HlcPurchaseRequests({ record }: { record: RegisterRecord }) {
   const { t } = useTranslation();
   const toast = useToast();
   const set = useSetHlcPurchaseRequests();
-  const pr = record.purchase_requests;
+  const pr = record.purchase_requests as HlcPurchaseRequests | undefined;
   const linkedNow = pr?.candidates.filter((c) => c.linked).map((c) => c.entity_id) ?? [];
   const [picked, setPicked] = useState<string[] | null>(null);
   if (!pr) return null;
@@ -60,6 +61,59 @@ export function HlcPurchaseRequests({ record }: { record: RegisterRecord }) {
           <button type="button" className="btn" data-testid="reg-hlc-prs-save" disabled={!changed || set.isPending}
             onClick={() => set.mutate({ record, ids: cur }, { onSuccess: () => { setPicked(null); toast(t('registers.saved')); }, onError: (e) => toast(registerErrorMessage(t, e), 'err') })}>
             {t('p4c.prs_save')}
+          </button>
+        </fieldset>
+      )}
+    </section>
+  );
+}
+
+/** 4178 (AH-71 G-B13): the required requests, their approval, and (L1 in entry) the choice of the requests the record covers. No HLC approval date: a request is approved or it is not. */
+export function GecolPurchaseRequests({ record }: { record: RegisterRecord }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const set = useSetGecolPurchaseRequests();
+  const pr = record.purchase_requests as GecolPurchaseRequests | undefined;
+  const linkedNow = pr?.candidates.filter((c) => c.linked).map((c) => c.entity_id) ?? [];
+  const [picked, setPicked] = useState<string[] | null>(null);
+  if (!pr) return null;
+  const editable = record.state === 'entry' && !!record.allowed_actions?.includes('edit');
+  const cur = picked ?? linkedNow;
+  const changed = picked !== null && (picked.length !== linkedNow.length || picked.some((x) => !linkedNow.includes(x)));
+  const flip = (id: string) => setPicked(cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]);
+  return (
+    <section className="rounded-md border border-line p-3 text-sm" data-testid="reg-gecol-prs" aria-label={t('p4c.gecol_prs_title')}>
+      <div className="mb-1 flex flex-wrap items-center gap-2 font-semibold">
+        {t('p4c.gecol_prs_title')}
+        {pr.complete
+          ? <span className="chip bg-doneBg text-doneInk" data-testid="reg-gecol-prs-status" data-complete="true"><CheckCircle2 size={12} />{t('p4c.gecol_prs_complete', { n: pr.approved, total: pr.required })}</span>
+          : <span className="chip bg-waitBg text-waitInk" data-testid="reg-gecol-prs-status" data-complete="false"><Clock size={12} />{t('p4c.gecol_prs_incomplete', { n: pr.approved, total: pr.required })}</span>}
+      </div>
+      <p className="text-mute" data-testid="reg-gecol-prs-mode">{pr.linked_explicitly ? t('p4c.gecol_prs_linked') : t('p4c.gecol_prs_all_submitted')}</p>
+      {pr.items.length > 0 && (
+        <ul className="mt-1 list-disc ps-5" data-testid="reg-gecol-prs-items">
+          {pr.items.map((i) => (
+            <li key={i.entity_id} data-testid={`reg-gecol-prs-item-${i.entity_id}`}>
+              <span className="mono">{i.pr_no ?? '—'}</span>{' · '}
+              {i.approved ? t('registers.gecol_pr_approved') : t(`regState.${i.state ?? 'entry'}`)}
+            </li>
+          ))}
+        </ul>
+      )}
+      {editable && pr.candidates.length > 0 && (
+        <fieldset className="mt-2 space-y-1" data-testid="reg-gecol-prs-picker">
+          <legend className="text-mute">{t('p4c.gecol_prs_pick')}</legend>
+          {pr.candidates.map((c) => (
+            <label key={c.entity_id} className="flex items-center gap-2">
+              <input type="checkbox" data-testid={`reg-gecol-prs-pick-${c.entity_id}`} checked={cur.includes(c.entity_id)} onChange={() => flip(c.entity_id)} />
+              <span className="mono">{c.pr_no ?? '—'}</span>
+              <span className="text-mute">{c.pr_date ?? ''}</span>
+              {c.cancelled && <span className="chip bg-lateBg text-lateInk">{t('p4c.cancelled')}</span>}
+            </label>
+          ))}
+          <button type="button" className="btn" data-testid="reg-gecol-prs-save" disabled={!changed || set.isPending}
+            onClick={() => set.mutate({ record, ids: cur }, { onSuccess: () => { setPicked(null); toast(t('registers.saved')); }, onError: (e) => toast(registerErrorMessage(t, e), 'err') })}>
+            {t('p4c.gecol_prs_save')}
           </button>
         </fieldset>
       )}
