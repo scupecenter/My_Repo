@@ -28,6 +28,7 @@ import { TabActivities } from "./TabActivities";
 import { HealthBands } from "./HealthBands";
 import { CustomWidgets } from "./CustomWidgets";
 import { ShareLinksCard } from '@/components/DashboardShare';
+import { ViewDefaultsPanel } from "./ViewDefaultsPanel";
 
 const TABS: DashboardTab[] = ["pmo", "cw", "te"];
 type Thresholds = DashboardSettingsInput["thresholds"];
@@ -366,6 +367,7 @@ export function DashboardSettings() {
       <CustomWidgets addOpen={addCustom} onAddClose={() => setAddCustom(false)} />
 
       <FinanceReadersPanel />
+      <ViewDefaultsPanel />
       {invalid && (
         <p
           role="alert"

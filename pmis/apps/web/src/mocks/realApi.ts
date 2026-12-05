@@ -608,6 +608,8 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.190 (migration 0290; apps/api: settings): the admin lock keys (Settings, Security, Lock keys).
   ['get', '/settings/dashboard-target-policy'],
   ['put', '/settings/dashboard-target-policy'],
+  ['get', '/settings/dashboard-view-defaults'],
+  ['put', '/settings/dashboard-view-defaults'],
   ['get', '/settings/security-locks'],
   ['put', '/settings/security-locks'],
   ['get', '/settings/access-explanation'],
