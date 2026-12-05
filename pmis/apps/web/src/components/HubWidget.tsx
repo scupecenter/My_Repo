@@ -6,6 +6,7 @@ import { ICONS, ICON_PROPS, type Concept } from '@/lib/icons';
 export interface HubIds { card: string; more: string; title: string; badge?: string }
 export const DATA_HUB_IDS: HubIds = { card: 'hub-widget', more: 'hub-more', title: 'hub-w', badge: 'hub-badge' };
 export const CONTRACTOR_HUB_IDS: HubIds = { card: 'ch-card', more: 'ch-more', title: 'ch-c', badge: 'ch-badge' };
+export const HSE_HUB_IDS: HubIds = { card: 'hh-card', more: 'hh-more', title: 'hh-c', badge: 'hh-badge' };
 export const FINANCE_HUB_IDS: HubIds = { card: 'fh-card', more: 'fh-more', title: 'fh-c' };
 
 /** LH-8: one widget of a hub, the same card for every hub: icon, title, an optional count badge, an optional "open" link, the content. */
