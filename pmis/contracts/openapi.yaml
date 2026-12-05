@@ -31428,7 +31428,7 @@ components:
           properties:
             file_from: { type: string, enum: [row, slots] }
         updated_at: { type: string, format: date-time }
-        updated_by: { type: string, format: uuid, nullable: true }
+        updated_by: { type: [string, 'null'], format: uuid }
         version: { type: integer }
         can_edit: { type: boolean, description: 'True for a System Admin or a delegation of admin.settings edit for all regions.' }
     CompanyDocumentsStorageInput:
