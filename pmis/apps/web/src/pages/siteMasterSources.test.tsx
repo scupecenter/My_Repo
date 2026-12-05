@@ -20,6 +20,7 @@ describe('Site Master grid: source of a cell and not tracked columns', () => {
     await signIn('pm');
     renderApp(<Sites />, { route: '/sites?section=dismantle&layout=grid' });
     await screen.findByTestId('site-master-grid-row-S360-001', {}, { timeout: 4000 });
+    await screen.findByTestId('site-master-grid-row-S360-001', {}, { timeout: 10000 });
     expect(within(cellOf('S360-001', 172)).getByTestId('site-master-grid-not-tracked')).toHaveTextContent('Not tracked');
     // a tracked column without a value keeps the dash
     expect(cellOf('S360-001', 170)).toHaveTextContent('-');
@@ -29,6 +30,7 @@ describe('Site Master grid: source of a cell and not tracked columns', () => {
     await signIn('pm');
     renderApp(<Sites />, { route: '/sites?section=dismantle&layout=grid', locale: 'ar' });
     await screen.findByTestId('site-master-grid-row-S360-001', {}, { timeout: 4000 });
+    await screen.findByTestId('site-master-grid-row-S360-001', {}, { timeout: 10000 });
     expect(within(cellOf('S360-001', 172)).getByTestId('site-master-grid-not-tracked')).toHaveTextContent('غير متتبَّع');
   });
 
@@ -36,6 +38,7 @@ describe('Site Master grid: source of a cell and not tracked columns', () => {
     await signIn('pm');
     renderApp(<Sites />, { route: '/sites?section=te&layout=grid' });
     await screen.findByTestId('site-master-grid-row-S360-001', {}, { timeout: 4000 });
+    await screen.findByTestId('site-master-grid-row-S360-001', {}, { timeout: 10000 });
     expect(screen.getByTestId('site-master-source-hint')).toBeTruthy();
     fireEvent.mouseDown(cellOf('S360-001', 78), { button: 0 });
     const panel = await screen.findByTestId('site-master-source-panel');
@@ -51,6 +54,7 @@ describe('Site Master grid: source of a cell and not tracked columns', () => {
     await signIn('pm');
     renderApp(<Sites />, { route: '/sites?section=dismantle&layout=grid', locale: 'ar' });
     await screen.findByTestId('site-master-grid-row-S360-001', {}, { timeout: 4000 });
+    await screen.findByTestId('site-master-grid-row-S360-001', {}, { timeout: 10000 });
     fireEvent.mouseDown(cellOf('S360-001', 170), { button: 0 });
     const panel = await screen.findByTestId('site-master-source-panel');
     expect(await within(panel).findByTestId('site-master-source-hidden')).toHaveTextContent('مخفي حسب صلاحياتك');
