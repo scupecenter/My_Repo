@@ -31303,6 +31303,32 @@ export interface components {
             }[];
             /** @description Always 0: overlapping periods of one task are refused at entry. */
             overlapping_periods?: number;
+            /** @description Migration 7201: late working days per step (stage code of the late task). Suspended days are left out. */
+            by_step?: {
+                step?: string;
+                late_tasks?: number;
+                late_working_days?: number;
+                unattributed_working_days?: number;
+                share_pct?: number | null;
+            }[];
+            /** @description Migration 7201: late working days per region of the site. */
+            by_region?: {
+                region_id?: number | null;
+                late_tasks?: number;
+                late_working_days?: number;
+                unattributed_working_days?: number;
+                share_pct?: number | null;
+            }[];
+            /** @description Migration 7201: late working days of the contractor parties (by period or suggested). */
+            by_contractor?: {
+                party?: string;
+                /** Format: uuid */
+                external_party_id?: string | null;
+                kind?: string;
+                late_tasks?: number;
+                late_working_days?: number;
+                share_pct?: number | null;
+            }[];
             /** @description True since 0.11.0. */
             periods_supported?: boolean;
             /** @description 0.11.0: late working days left out because the site was suspended. */

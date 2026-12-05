@@ -262,7 +262,7 @@ The config is at LD L917–L930.
 | ID | KPI | Definition | Workspace source | Notes |
 |---|---|---|---|---|
 | PX-01 | Final Closure KPI | Sites closed, % closed, pending CW FAC and TE FAC with their ages (rules.md §6.1; DB-09) | `GET /dashboard/final-closure` | owner-answers-2026-11-04.md. Not mixed into Project Status. `FinalClosureKpi` lacks the "Not due" counts (in DLP) of the D67 pattern (G-D16). Formula open (Q16) |
-| PX-02 | Delay attribution | Delay days per responsible party, % unattributed, overlapping periods (rules.md §8; DB-10) | `GET /dashboard/delay-attribution` | AAT SE is never a party. `DelayAttribution` lacks % unattributed, the overlap count, and the per step, region and contractor breakdown (G-D17). Q7 |
+| PX-02 | Delay attribution | Delay days per responsible party, % unattributed, overlapping periods (rules.md §8; DB-10) | `GET /dashboard/delay-attribution` | AAT SE is never a party. `DelayAttribution` has % unattributed and the overlap count; the per step, region and contractor breakdown is `by_step`, `by_region`, `by_contractor` (migration 7201, closes G-D17). Q7 |
 | PX-03 | Health index | 6 factors, each ≤ 100, with weights from the `health_index` weight set (rules.md §9; DB-11) | `GET /dashboard/health-index` | Replaces the legacy pill. Factors D and I approved (Q121, migration 0046): no draft label. Bands Q35 |
 | PX-04 | No holder | Tasks with no eligible holder (owner-answers-2026-11-04.md B10) | `RegionKpi.no_holder` | |
 | PX-05 | Overrides flagged | Admin-override tasks are flagged in, or excluded from, every KPI (owner-answers-2026-11-04.md) | `KpiMeta.override_flagged_count`, `exclude_overrides` | |

@@ -40357,6 +40357,40 @@ components:
               late_tasks: {type: integer}
               late_working_days: {type: integer}
         overlapping_periods: {type: integer, description: 'Always 0: overlapping periods of one task are refused at entry.'}
+        by_step:
+          type: array
+          description: 'Migration 7201: late working days per step (stage code of the late task). Suspended days are left out.'
+          items:
+            type: object
+            properties:
+              step: {type: string}
+              late_tasks: {type: integer}
+              late_working_days: {type: integer}
+              unattributed_working_days: {type: integer}
+              share_pct: {type: [number, 'null']}
+        by_region:
+          type: array
+          description: 'Migration 7201: late working days per region of the site.'
+          items:
+            type: object
+            properties:
+              region_id: {type: [integer, 'null']}
+              late_tasks: {type: integer}
+              late_working_days: {type: integer}
+              unattributed_working_days: {type: integer}
+              share_pct: {type: [number, 'null']}
+        by_contractor:
+          type: array
+          description: 'Migration 7201: late working days of the contractor parties (by period or suggested).'
+          items:
+            type: object
+            properties:
+              party: {type: string}
+              external_party_id: {type: [string, 'null'], format: uuid}
+              kind: {type: string}
+              late_tasks: {type: integer}
+              late_working_days: {type: integer}
+              share_pct: {type: [number, 'null']}
         periods_supported: {type: boolean, description: 'True since 0.11.0.'}
         suspended_working_days: {type: integer, description: '0.11.0: late working days left out because the site was suspended.'}
         period_working_days: {type: integer, description: '0.11.0: late working days given to a party by a period.'}
