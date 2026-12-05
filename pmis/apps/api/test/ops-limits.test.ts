@@ -120,6 +120,19 @@ describe('PUT /settings/ops-limits', () => {
   });
 });
 
+describe('archive page limit (migration 4009)', () => {
+  it('is in the catalogue with the old number and is range-checked', async () => {
+    await reset();
+    const r = await read(admin);
+    const byKey = Object.fromEntries((r.body.items as { key: string; value: number }[]).map((i) => [i.key, i]));
+    expect(byKey['library.page_max']?.value).toBe(200);
+    const tag = etag(r);
+    expect((await put(admin, { values: { 'library.page_max': 10 }, reason: REASON }, tag)).status).toBe(422);
+    expect((await put(admin, { values: { 'library.page_max': 300 }, reason: REASON }, tag)).status).toBe(200);
+    await reset();
+  });
+});
+
 describe('sign-in rate limits (migration 0563)', () => {
   it('are in the catalogue with the old numbers, are range-checked, and loginLimits() follows a saved value', async () => {
     await reset();
