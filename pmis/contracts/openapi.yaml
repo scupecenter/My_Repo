@@ -43,6 +43,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.835 (2026-11-29): Whiteboards, a canvas of sticky notes and mind-map branches for rollout planning (N-096, C-107, migration 0835, mirror `db/sql/835_whiteboards.sql`). `GET`/`PUT /settings/whiteboard` (on by default; System Admin, reason, step-up, If-Match, audited `whiteboard_update`), `GET`/`POST /whiteboards`, `GET`/`PUT /whiteboards/{id}`, `POST /whiteboards/{id}/hide`, `POST /whiteboards/{id}/notes`, `PATCH /whiteboard-notes/{id}`, `POST /whiteboard-notes/{id}/hide`. Additive. Everyone signed in reads; changing needs `documents.edit` (no permission widened). Boards and notes are hidden, never deleted; nothing is shared by link.
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
     - 0.15.4991 (2026-12-04): Uplink Site Not Ready as an issue cause, automatic for every in-delivery site (no migration; plan `docs/plans/2026-12-04-uplink-not-ready-issues.md`). Additive. `GET /issues/stopped-rows` also returns, for an active site that is not finished and not On-Air, a row when its uplink site (a site code of the file) is not On-Air: `why` `uplink_not_ready`, category `Telecom`, reason `Uplink Site Not Ready`. One row per site: a site that also has a late or blocked task keeps that row and gets `uplink_not_ready` true with `uplink_site_code` and `uplink_site_name`. `IssueStoppedRow.task_code`, `stage_code` and the task name fields can be null on an uplink-only row; `counts.uplink_not_ready` is new. Computed, never stored; no table, setting, route or permission change.
@@ -25761,6 +25762,224 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/whiteboard:
+    get:
+      tags: [whiteboard]
+      operationId: getWhiteboardSettings
+      summary: The whiteboard settings (0.15.835)
+      description: Every signed-in user reads them. `can_edit` is true for a System Admin only; `can_write` for whoever may change boards (documents.edit or System Admin).
+      x-db-path: whiteboard_state
+      responses:
+        '200':
+          description: The settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhiteboardSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [whiteboard]
+      operationId: setWhiteboardSettings
+      summary: Change the whiteboard settings (System Admin, reason, step-up, If-Match, audited) (0.15.835)
+      description: System Admin only (403 `action_forbidden` otherwise). 422 for a value out of range. Saving what is already in force is 409 `invalid_transition`. Audited `whiteboard_update`.
+      x-step-up: true
+      x-db-path: admin_set_whiteboard
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WhiteboardSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhiteboardSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /whiteboards:
+    get:
+      tags: [whiteboard]
+      operationId: listWhiteboards
+      summary: The active boards, newest change first (0.15.835)
+      x-db-path: wb_list
+      responses:
+        '200':
+          description: Boards without notes (at most 200).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Whiteboard'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [whiteboard]
+      operationId: createWhiteboard
+      summary: Make a board (documents.edit) (0.15.835)
+      description: 403 without the right. 409 `invalid_transition` while the whiteboard is off.
+      x-db-path: wb_board_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WhiteboardInput'}
+      responses:
+        '201':
+          description: The board.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Whiteboard'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /whiteboards/{id}:
+    get:
+      tags: [whiteboard]
+      operationId: getWhiteboard
+      summary: One board with its notes (0.15.835)
+      x-db-path: wb_get
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The board.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Whiteboard'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [whiteboard]
+      operationId: renameWhiteboard
+      summary: Rename a board (documents.edit) (0.15.835)
+      description: Carries the `version` read; a different one is 412. Nothing changed is 409.
+      x-db-path: wb_board_save
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WhiteboardUpdate'}
+      responses:
+        '200':
+          description: The board.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Whiteboard'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /whiteboards/{id}/hide:
+    post:
+      tags: [whiteboard]
+      operationId: hideWhiteboard
+      summary: Hide a board (never deleted) (0.15.835)
+      x-db-path: wb_board_hide
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Hidden.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, hidden]
+                properties:
+                  id: {type: string, format: uuid}
+                  hidden: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /whiteboards/{id}/notes:
+    post:
+      tags: [whiteboard]
+      operationId: addWhiteboardNote
+      summary: Put a note on a board (documents.edit) (0.15.835)
+      description: 422 for a place off the canvas (0 to 5000), a colour outside the list, a note over 300 characters, a parent that is not an active note of this board, or a board over the setting `max_notes`.
+      x-db-path: wb_note_add
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WhiteboardNoteInput'}
+      responses:
+        '201':
+          description: The note.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhiteboardNote'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /whiteboard-notes/{id}:
+    patch:
+      tags: [whiteboard]
+      operationId: updateWhiteboardNote
+      summary: Change, move or re-branch a note (documents.edit) (0.15.835)
+      description: Carries the `version` read; a different one is 412. Nothing changed is 409. 422 for a branch that loops.
+      x-db-path: wb_note_update
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WhiteboardNoteUpdate'}
+      responses:
+        '200':
+          description: The note.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhiteboardNote'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /whiteboard-notes/{id}/hide:
+    post:
+      tags: [whiteboard]
+      operationId: hideWhiteboardNote
+      summary: Hide a note (never deleted) (0.15.835)
+      description: The notes that branch from it become top-level notes.
+      x-db-path: wb_note_hide
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Hidden.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, hidden]
+                properties:
+                  id: {type: string, format: uuid}
+                  hidden: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
 components:
   securitySchemes:
     cookieAuth:
@@ -40765,6 +40984,87 @@ components:
           required: [items]
           properties:
             items: {type: array, items: {$ref: '#/components/schemas/DashboardRegion'}}
+    WhiteboardNote:
+      type: object
+      description: '0.15.835. A sticky note on a board.'
+      required: [id, board_id, parent_id, body, color, x, y, version, updated_at, updated_by]
+      properties:
+        id: {type: string, format: uuid}
+        board_id: {type: string, format: uuid}
+        parent_id: {type: [string, 'null'], format: uuid, description: The note it branches from (mind map).}
+        body: {type: string, minLength: 1, maxLength: 300}
+        color: {type: string, enum: [yellow, green, blue, pink, grey]}
+        x: {type: integer, minimum: 0, maximum: 5000}
+        y: {type: integer, minimum: 0, maximum: 5000}
+        version: {type: integer}
+        updated_at: {type: string, format: date-time}
+        updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
+    Whiteboard:
+      type: object
+      description: '0.15.835. A board. The list omits `notes`.'
+      required: [id, title, version, updated_at, updated_by, note_count]
+      properties:
+        id: {type: string, format: uuid}
+        title: {type: string, minLength: 1, maxLength: 120}
+        version: {type: integer}
+        updated_at: {type: string, format: date-time}
+        updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
+        note_count: {type: integer}
+        notes: {type: array, items: {$ref: '#/components/schemas/WhiteboardNote'}}
+    WhiteboardInput:
+      type: object
+      required: [title]
+      additionalProperties: false
+      properties:
+        title: {type: string, minLength: 1, maxLength: 120}
+    WhiteboardUpdate:
+      allOf:
+        - $ref: '#/components/schemas/WhiteboardInput'
+        - type: object
+          required: [version]
+          properties:
+            version: {type: integer, minimum: 1}
+    WhiteboardNoteInput:
+      type: object
+      required: [body, x, y]
+      additionalProperties: false
+      properties:
+        body: {type: string, minLength: 1, maxLength: 300}
+        color: {type: string, enum: [yellow, green, blue, pink, grey]}
+        x: {type: integer, minimum: 0, maximum: 5000}
+        y: {type: integer, minimum: 0, maximum: 5000}
+        parent_id: {type: [string, 'null'], format: uuid}
+    WhiteboardNoteUpdate:
+      type: object
+      required: [body, color, x, y, version]
+      additionalProperties: false
+      properties:
+        body: {type: string, minLength: 1, maxLength: 300}
+        color: {type: string, enum: [yellow, green, blue, pink, grey]}
+        x: {type: integer, minimum: 0, maximum: 5000}
+        y: {type: integer, minimum: 0, maximum: 5000}
+        parent_id: {type: [string, 'null'], format: uuid}
+        version: {type: integer, minimum: 1}
+    WhiteboardSettings:
+      type: object
+      description: '0.15.835. The setting `whiteboard.canvas` (migration 0835).'
+      required: [enabled, max_notes, version, can_edit, can_write]
+      properties:
+        enabled: {type: boolean}
+        max_notes: {type: integer, minimum: 10, maximum: 1000}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
+        version: {type: integer, description: The ETag value.}
+        can_edit: {type: boolean, description: A System Admin only.}
+        can_write: {type: boolean, description: Whoever may change boards.}
+    WhiteboardSettingsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [enabled, max_notes]
+          properties:
+            enabled: {type: boolean}
+            max_notes: {type: integer, minimum: 10, maximum: 1000}
     TaskSourceRule:
       type: object
       required: [register_key, task_code, date_field, data_eq, data_in, sort_order, is_active]
