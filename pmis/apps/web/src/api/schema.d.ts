@@ -24414,6 +24414,11 @@ export interface components {
                 groups?: string[];
                 /** @description 0.15.244. The colour set for the value in Settings, Lists (#RRGGBB); null when none. Display only. */
                 colour?: string | null;
+                /**
+                 * @description Migration 1498. The state kind of the value (Settings, Lists). A value with no colour but a kind shows as a state chip of that kind; null when none. Display only.
+                 * @enum {string|null}
+                 */
+                kind?: "open" | "wait" | "done" | "late" | "lock" | null;
             }[];
         };
         /** @description 0.12.5 (Q104). The list catalogue a list field reads. */
@@ -24492,6 +24497,11 @@ export interface components {
             sort_order: number;
             is_active: boolean;
             colour?: string | null;
+            /**
+             * @description WH-25 (migration 1498): the state kind that decides the chip colour. Null until an admin sets it.
+             * @enum {string|null}
+             */
+            kind?: "open" | "wait" | "done" | "late" | "lock" | null;
             is_default?: boolean;
             parent_code?: string | null;
             deactivate_reason?: string | null;
@@ -24563,6 +24573,11 @@ export interface components {
             sort_order?: number;
             is_active?: boolean;
             colour?: string | null;
+            /**
+             * @description WH-25 (migration 1498): the state kind that decides the chip colour. Null until an admin sets it.
+             * @enum {string|null}
+             */
+            kind?: "open" | "wait" | "done" | "late" | "lock" | null;
             is_default?: boolean;
             parent_code?: string | null;
             reason: string;
@@ -24575,6 +24590,11 @@ export interface components {
             sort_order?: number;
             is_active?: boolean;
             colour?: string | null;
+            /**
+             * @description WH-25 (migration 1498): the state kind that decides the chip colour. Null until an admin sets it.
+             * @enum {string|null}
+             */
+            kind?: "open" | "wait" | "done" | "late" | "lock" | null;
             is_default?: boolean;
             parent_code?: string | null;
             reason: string;

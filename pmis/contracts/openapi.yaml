@@ -33502,6 +33502,7 @@ components:
               label_ar: { type: [string, 'null'] }
               groups: { type: array, items: { type: string }, description: '0.12.5. Functional groups of the value (for example CW, TE; closed for an action status).' }
               colour: { type: [string, 'null'], description: '0.15.244. The colour set for the value in Settings, Lists (#RRGGBB); null when none. Display only.' }
+              kind: { type: [string, 'null'], enum: [open, wait, done, late, lock, null], description: 'Migration 1498. The state kind of the value (Settings, Lists). A value with no colour but a kind shows as a state chip of that kind; null when none. Display only.' }
     ListRef:
       type: object
       description: '0.12.5 (Q104). The list catalogue a list field reads.'
@@ -33571,6 +33572,7 @@ components:
         sort_order: { type: integer }
         is_active: { type: boolean }
         colour: { type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$' }
+        kind: { type: [string, 'null'], enum: [open, wait, done, late, lock, null], description: 'WH-25 (migration 1498): the state kind that decides the chip colour. Null until an admin sets it.' }
         is_default: { type: boolean }
         parent_code: { type: [string, 'null'] }
         deactivate_reason: { type: [string, 'null'] }
@@ -33646,6 +33648,7 @@ components:
         sort_order: { type: integer, minimum: 0 }
         is_active: { type: boolean }
         colour: { type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$' }
+        kind: { type: [string, 'null'], enum: [open, wait, done, late, lock, null], description: 'WH-25 (migration 1498): the state kind that decides the chip colour. Null until an admin sets it.' }
         is_default: { type: boolean }
         parent_code: { type: [string, 'null'], maxLength: 80 }
         reason: { type: string, minLength: 3 }
@@ -33661,6 +33664,7 @@ components:
         sort_order: { type: integer, minimum: 0 }
         is_active: { type: boolean }
         colour: { type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$' }
+        kind: { type: [string, 'null'], enum: [open, wait, done, late, lock, null], description: 'WH-25 (migration 1498): the state kind that decides the chip colour. Null until an admin sets it.' }
         is_default: { type: boolean }
         parent_code: { type: [string, 'null'], maxLength: 80 }
         reason: { type: string, minLength: 3 }
