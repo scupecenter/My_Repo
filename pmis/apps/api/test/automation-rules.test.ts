@@ -136,3 +136,44 @@ describe('automation rules (8024)', () => {
     await db.query('ROLLBACK');
   });
 });
+
+describe('automation rules: the pm_draft action (8028)', () => {
+  const draftRule = (code: string, over: Record<string, unknown> = {}): Record<string, unknown> => ({
+    code, label_en: 'Draft', label_ar: 'مسودة', trigger_kind: 'state_reached', trigger_params: { state: 'approved' }, conditions: { register_key: 'warehouse' },
+    action_kind: 'pm_draft', action_params: { schedule_id: 'none', create_as: '00000000-0000-4000-8000-00000000beef' }, ...over,
+  });
+  const fails = async (r: Record<string, unknown>, re: RegExp): Promise<void> => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    await expect(save(r, 'try an invalid rule')).rejects.toThrow(re);
+    await db.query('ROLLBACK');
+  };
+
+  it('refuses a draft rule without a known schedule or an active person, a weekly trigger, no register, and params on a notify rule', async () => {
+    await fails(draftRule(`${PREFIX}-d1`), /action_params\/schedule_id/);
+    await fails(draftRule(`${PREFIX}-d2`), /action_params\/create_as/);
+    await fails(draftRule(`${PREFIX}-d3`, { trigger_kind: 'weekly_status_missing', trigger_params: {} }), /trigger_kind/);
+    await fails(draftRule(`${PREFIX}-d4`, { conditions: {} }), /conditions\/register_key/);
+    await fails(draftRule(`${PREFIX}-d5`, { action_params: { schedule_id: 'x', create_as: 'x', more: 1 } }), /action_params/);
+    await fails(rule(`${PREFIX}-d6`, { action_params: { schedule_id: 'x' } }), /action_params/);
+    await fails(rule(`${PREFIX}-d7`, { action_kind: 'mail' }), /action_kind/);
+  });
+
+  it('the action of an existing rule does not change', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const made = await save(rule(`${PREFIX}-d8`), 'add the rule');
+    const id = made.rows[0].j.id as string;
+    await expect(save(draftRule(`${PREFIX}-d8`), 'try to change the action', id, 1)).rejects.toThrow(/action_kind|action_params/);
+    await db.query('ROLLBACK');
+  });
+
+  it('the new daily step is a definer function the app may run, and no table grant was added', async () => {
+    expect((await db.query(`SELECT p.prosecdef FROM pg_proc p WHERE p.proname = 'automation_pm_drafts_run'`)).rows[0].prosecdef).toBe(true);
+    if (!(await db.query(`SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app'`)).rowCount) return;
+    expect((await db.query(`SELECT has_function_privilege('pmis_app', 'automation_pm_drafts_run(date)', 'EXECUTE') AS ok`)).rows[0].ok).toBe(true);
+    for (const priv of ['SELECT', 'INSERT', 'UPDATE', 'DELETE']) {
+      expect((await db.query(`SELECT has_table_privilege('pmis_app', 'automation_rules', $1) AS ok`, [priv])).rows[0].ok).toBe(false);
+    }
+  });
+});

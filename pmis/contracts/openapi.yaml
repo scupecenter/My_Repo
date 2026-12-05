@@ -503,6 +503,7 @@ info:
     - 0.15.1380 (2026-11-30): the rate limiter keeps its windows in PostgreSQL instead of the API process (S-4, migration 1380, mirror `db/sql/1380_rate_limit_store.sql`). No route, schema or response shape changes. The table `rate_limit_events` (key, kind, at_ms) holds the counted attempts and failed sign-ins; limit values stay in Settings > Security > Limits. If the database cannot be read, the limited routes answer a server error instead of running without a limit.
 
     - 0.15.8026 (2026-12-05): additive. The no-code automation builder (docs/specs/i1-automation-builder.md, I-1 and G-C10; migration 8026, mirror `db/sql/8026_automation_rules.sql`). `GET /settings/automations` lists the automation rules (`AutomationRule`), the alert rules and link triggers read through from their own readers, and the closed catalogues of the form; `POST /settings/automations` and `PUT /settings/automations/{id}` (If-Match, reason) save a rule (System Admin; 422 `invalid`, `required`, `conflict` per path; 412; 428); `GET /settings/automations/{id}/preview` is the dry run (writes nothing) and `GET /settings/automations/{id}/log` the fires. A rule is trigger (`state_reached`, `version_created`, `date_reached`, `record_idle`, `weekly_status_missing`) + conditions (register, record type, region, field equals or in a list) + a notify action (audience system admin, module, entry holders, ball holder or group). The daily job fires each rule once per record and period; notifications are in-app (kind `alert_rule`, mail stays opt-in). `GET /register-records/{record_id}/automations` is the Automations tab of a record. Starter rules are seeded OFF.
+    - 0.15.8028 (2026-12-05): additive. The PM draft action of the automation builder (migration 8028, mirror `db/sql/8028_automation_pm_draft_action.sql`; G-C10). A rule's `action_kind` is `notify` or `pm_draft`; `action_params` {schedule_id, create_as} names the PM schedule used as the template and the active user the draft is created as. When the trigger hits a record the daily job creates one entry draft from the template for that record's site, through the register's own create path (rights, region rules and field rules unchanged; the draft goes through review and approval). A pm_draft rule carries no audience or texts, must watch one register other than the schedule's, and its action does not change after creation (422 `invalid`, `required`, `unknown_user` per path). `GET /settings/automations` catalogue gains `actions`, `pm_schedules` and `people`.
     - 0.15.4967 (2026-12-01): test-only diagnostic of the dashboard export time (no migration, no path, no schema change). Additive and informational; the label is a history entry only.
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
@@ -30049,7 +30050,8 @@ components:
         trigger_kind: { type: string, enum: [state_reached, version_created, date_reached, record_idle, weekly_status_missing] }
         trigger_params: { type: object, additionalProperties: true, description: '`state_reached` {state}; `record_idle` {state, days 1..3650}; `date_reached` {field, days -365..365}; the others none.' }
         conditions: { type: object, additionalProperties: true, description: '{register_key?, record_type?, region_id?, fields?: [{code, op eq with a text value | in with a list, value}]}. `date_reached` needs register_key; `weekly_status_missing` takes only region_id.' }
-        action_kind: { type: string, enum: [notify] }
+        action_kind: { type: string, enum: [notify, pm_draft] }
+        action_params: { type: object, additionalProperties: true, description: '`pm_draft` (0.15.8028): {schedule_id (a PM schedule used as the template), create_as (an active user)}. Empty for notify.' }
         audience: { type: object, additionalProperties: true, description: '{type: system_admin | module (+ module) | entry_holders | ball_holder | group (+ group_id)}. entry_holders and ball_holder need a record trigger.' }
         title_en: { type: string, maxLength: 200 }
         title_ar: { type: string, maxLength: 200 }
@@ -30065,7 +30067,7 @@ components:
     AutomationRuleInput:
       type: object
       additionalProperties: false
-      required: [code, label_en, label_ar, trigger_kind, audience, title_en, title_ar, body_en, body_ar, reason]
+      required: [code, label_en, label_ar, trigger_kind, reason]
       properties:
         code: { type: string, minLength: 2, maxLength: 61 }
         label_en: { type: string, maxLength: 200 }
@@ -30073,7 +30075,9 @@ components:
         trigger_kind: { type: string, maxLength: 40 }
         trigger_params: { type: object, additionalProperties: true }
         conditions: { type: object, additionalProperties: true }
-        audience: { type: object, additionalProperties: true }
+        action_kind: { type: string, enum: [notify, pm_draft], description: 'Default notify. Fixed once the rule exists.' }
+        action_params: { type: object, additionalProperties: true }
+        audience: { type: object, additionalProperties: true, description: 'Required for notify; a pm_draft rule has none.' }
         title_en: { type: string, maxLength: 200 }
         title_ar: { type: string, maxLength: 200 }
         body_en: { type: string, maxLength: 2000 }

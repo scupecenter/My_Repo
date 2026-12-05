@@ -20841,7 +20841,11 @@ export interface components {
                 [key: string]: unknown;
             };
             /** @enum {string} */
-            action_kind: "notify";
+            action_kind: "notify" | "pm_draft";
+            /** @description `pm_draft` (0.15.8028): {schedule_id (a PM schedule used as the template), create_as (an active user)}. Empty for notify. */
+            action_params?: {
+                [key: string]: unknown;
+            };
             /** @description {type: system_admin | module (+ module) | entry_holders | ball_holder | group (+ group_id)}. entry_holders and ball_holder need a record trigger. */
             audience: {
                 [key: string]: unknown;
@@ -20873,13 +20877,22 @@ export interface components {
             conditions?: {
                 [key: string]: unknown;
             };
-            audience: {
+            /**
+             * @description Default notify. Fixed once the rule exists.
+             * @enum {string}
+             */
+            action_kind?: "notify" | "pm_draft";
+            action_params?: {
                 [key: string]: unknown;
             };
-            title_en: string;
-            title_ar: string;
-            body_en: string;
-            body_ar: string;
+            /** @description Required for notify; a pm_draft rule has none. */
+            audience?: {
+                [key: string]: unknown;
+            };
+            title_en?: string;
+            title_ar?: string;
+            body_en?: string;
+            body_ar?: string;
             link?: string | null;
             enabled?: boolean;
             reason: components["schemas"]["Reason"];

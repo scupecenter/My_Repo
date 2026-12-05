@@ -33,6 +33,8 @@ export interface DailyJobResult {
   alertRules?: number;
   /** 8026: automation rule notifications (in-app only) written by this run */
   automationRules?: number;
+  /** 8028: entry drafts the automation rules with the pm_draft action created in this run */
+  automationPmDrafts?: number;
   /** 4234 (G-C10): entry drafts the daily job created for the due PM schedules that opted into automatic creation */
   pmSchedules?: number;
   linkProposals?: number;
@@ -158,6 +160,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (ruleNotes > 0) result.alertRules = ruleNotes;
         const automated = await this.automationRules();
         if (automated > 0) result.automationRules = automated;
+        const automatedDrafts = await this.automationPmDrafts();
+        if (automatedDrafts > 0) result.automationPmDrafts = automatedDrafts;
         const proposed = await this.linkTriggers();
         if (proposed > 0) result.linkProposals = proposed;
         const created = await this.pmSchedules();
@@ -348,6 +352,17 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (n === null) {
       this.log.warn('automation rules failed');
       await this.syslog.write('error', 'automation rules failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 8028: the pm_draft automation rules: one entry draft per fire, as the named user, through the register's own create path. Own transaction and lock. */
+  private async automationPmDrafts(): Promise<number> {
+    const n = await this.runs.run('automation_pm_drafts', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT automation_pm_drafts_run() AS n`)[0]?.n ?? 0));
+    if (n === null) {
+      this.log.warn('automation pm drafts failed');
+      await this.syslog.write('error', 'automation pm drafts failed', {});
       return 0;
     }
     return n;

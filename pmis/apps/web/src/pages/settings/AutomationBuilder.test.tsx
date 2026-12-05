@@ -27,4 +27,15 @@ describe('Settings, automation builder', () => {
     expect(await screen.findByTestId('ab-dialog')).toBeTruthy();
     expect(screen.getByTestId('ab-trigger')).toBeTruthy();
   });
+  it('shows the PM draft fields and hides the notification fields when that action is chosen', async () => {
+    await signIn('pm');
+    page();
+    await userEvent.click(await screen.findByTestId('ab-new'));
+    await screen.findByTestId('ab-dialog');
+    expect(screen.getByTestId('ab-audience')).toBeTruthy();
+    await userEvent.selectOptions(screen.getByTestId('ab-action'), 'pm_draft');
+    expect(screen.getByTestId('ab-schedule')).toBeTruthy();
+    expect(screen.getByTestId('ab-create-as')).toBeTruthy();
+    expect(screen.queryByTestId('ab-audience')).toBeNull();
+  });
 });

@@ -10,9 +10,11 @@ Spec: `docs/specs/i1-automation-builder.md`. Migration 8026 (the registry gave 8
 - Data reset: automation_rules KEEP, automation_fires LOG.
 
 ## Not built, with the reason
-1. PM draft action: `pm.schedules` needs a person to press "Create draft". An automatic draft would be a new behaviour on the PM side. Owner decision.
-2. HLC and GECOL date-copy proposals as starters: link triggers are declared per register link and only propose. They are listed read-through and edited on their own screen. A starter row needs the owner to name the links.
-3. "Field equals" conditions are limited to text fields, with eq and in.
+1. HLC and GECOL date-copy starters: covered by #2075 (migration 4380), which seeds the link triggers hlc.procurement_record_id (hlc_approval_date to procurement.hlc_approval_date) and gecol.procurement_record_id (installation_finish to procurement.actual_end), enabled by the owner decision of 2026-12-05 and configurable on the link triggers screen. Not seeded again here (the table is unique per link and target field).
+2. "Field equals" conditions are limited to text fields, with eq and in.
 
 ## Notes
 Starter rules do nothing until the owner switches them on. Switching a rule on arms it: state and version triggers look only at changes after that moment, so there is no flood of old records.
+
+## Added in migration 8028: the PM draft action
+A rule's action is `notify` or `pm_draft`. A pm_draft rule names a PM schedule (the template: register, record type, data) and a person (`create_as`). When its trigger hits a record, the daily step (`automation_pm_drafts_run`) creates one entry draft from the template for that record's site, as that person, through `reg_save_record`. Rights, region rules, the entry-holder rule and field rules apply unchanged; the draft goes through review and approval; nothing existing is changed. The schedule's own timer (4234) is untouched. The rule must watch one register other than the schedule's (a rule never fires on its own drafts), has no audience or texts, and its action cannot change later. A failure is one audit row (`automation_pm_draft_failed`) and the run goes on. Carries #3095 (4234) because the schedules it uses come from there.
