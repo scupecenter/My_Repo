@@ -31,7 +31,7 @@ export function EmployeeId() {
         <label htmlFor="eid" className="block text-sm font-semibold">{t('employeeId.label')}</label>
         <input id="eid" data-testid="employee-id-input" className="input mono" dir="ltr" inputMode="numeric" maxLength={4} value={v} onChange={(e) => { setV(e.target.value); setErr(''); }} />
         {err && <p role="alert" data-testid="employee-id-error" className="text-lateInk">{err}</p>}
-        <button className="btn btn-accent w-full" data-testid="employee-id-submit">{t('employeeId.submit')}</button>
+        <button type="submit" className="btn btn-accent w-full" data-testid="employee-id-submit">{t('employeeId.submit')}</button>
       </form>
       </DraftRegion>
     </div>

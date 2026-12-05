@@ -29,7 +29,7 @@ export function SiteCompare({ siteId }: { siteId: string }) {
           <input className="input w-72" data-testid="sc-search" aria-label={t('siteCompare.search')} placeholder={t('siteCompare.search')} value={q} onChange={(e) => setQ(e.target.value)} />
           <p className="mt-1 text-xs text-mute">{t('siteCompare.pick')}</p>
           <ul className="mt-1 max-h-48 overflow-y-auto text-sm">
-            {options.map((s) => <li key={s.id}><button className="w-full px-2 py-1 text-start hover:bg-card2" data-testid={`sc-pick-${s.id}`} onClick={() => setOther(s.id)}>{s.site_code} · {s.name}</button></li>)}
+            {options.map((s) => <li key={s.id}><button type="button" className="w-full px-2 py-1 text-start hover:bg-card2" data-testid={`sc-pick-${s.id}`} onClick={() => setOther(s.id)}>{s.site_code} · {s.name}</button></li>)}
             {q.trim().length >= 2 && list.data && options.length === 0 && <li className="px-2 py-1 text-mute" data-testid="sc-none">{t('siteCompare.none')}</li>}
           </ul>
         </div>
@@ -58,7 +58,7 @@ function Result({ d, onChange }: { d: Compare; onChange: () => void }) {
     <div className="space-y-4" data-testid="sc-result">
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-semibold">{d.a.site_code} {nm(d.a)} <span className="text-mute">vs</span> {d.b.site_code} {nm(d.b)}</p>
-        <button className="btn" data-testid="sc-change" onClick={onChange}>{t('siteCompare.change')}</button>
+        <button type="button" className="btn" data-testid="sc-change" onClick={onChange}>{t('siteCompare.change')}</button>
       </div>
       <table className="w-full text-sm">
         <thead><tr className="text-mute"><th className="p-1 text-start" /><th className="p-1 text-start" data-testid="sc-head-a">{d.a.site_code}</th><th className="p-1 text-start" data-testid="sc-head-b">{d.b.site_code}</th></tr></thead>

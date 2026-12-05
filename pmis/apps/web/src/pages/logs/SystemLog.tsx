@@ -93,8 +93,8 @@ function Detail({ r, onClose }: { r: SystemLogEntry; onClose: () => void }) {
           <Dialog.Title className="flex flex-wrap items-center gap-2 font-bold"><LevelChip level={r.level} /><span className="mono" dir="ltr">{r.source}</span> <span className="text-mute">#{r.id}</span></Dialog.Title>
           <Dialog.Description className="mt-1 text-sm text-mute"><span dir="ltr">{tripoliStamp(r.at)}</span></Dialog.Description>
         </div>
-        <button className="btn" data-testid="syslog-copy" onClick={copy}><Copy size={14} aria-hidden />{t('syslog.copy')}</button>
-        <Dialog.Close asChild><button className="btn px-2" aria-label={t('common.close')} data-testid="syslog-drawer-close" onClick={onClose}><X size={16} /></button></Dialog.Close>
+        <button type="button" className="btn" data-testid="syslog-copy" onClick={copy}><Copy size={14} aria-hidden />{t('syslog.copy')}</button>
+        <Dialog.Close asChild><button type="button" className="btn px-2" aria-label={t('common.close')} data-testid="syslog-drawer-close" onClick={onClose}><X size={16} /></button></Dialog.Close>
       </header>
       <div className="flex-1 space-y-4 overflow-y-auto p-4 text-sm">
         <section aria-labelledby="sd-msg-h">
@@ -191,7 +191,7 @@ export function SystemLog() {
         count={<span className="text-sm text-mute" data-testid="syslog-count">{t('syslog.shown', { count: q.items.length })}</span>}
         tools={<>
           <LayoutPanel testid="system-log-layout" table={tbl} /><ColumnMenu density={false} api={tbl} label={(id) => t(`syslog.c_${id}`)} />
-          {canExport && <button className="btn" data-testid="syslog-export" disabled={!q.items.length || gate.exportLocked} title={gate.note(gate.exportLocked)} onClick={doExport}><Download size={14} />{t('syslog.export')}</button>}
+          {canExport && <button type="button" className="btn" data-testid="syslog-export" disabled={!q.items.length || gate.exportLocked} title={gate.note(gate.exportLocked)} onClick={doExport}><Download size={14} />{t('syslog.export')}</button>}
         </>} />
       <Filters f={f} set={setF} />
       <LogTable tbl={tbl} label={(id) => t(`syslog.c_${id}`)} rows={q.items} rowId={(r) => String(r.id)} cell={cell} onOpen={setSel} activeId={sel ? String(sel.id) : null} testid="syslog-table"

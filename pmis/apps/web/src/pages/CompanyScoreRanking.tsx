@@ -69,7 +69,7 @@ export function CompanyScoreRanking() {
                   <td className="p-2">{i + 1}</td>
                   <td className="p-2 font-semibold">{s.name}</td>
                   <td className="p-2">{total(s)}</td>
-                  <td className="p-2"><button className="btn" data-testid={`rank-open-${s.name}`} onClick={() => setOpen(open === s.party_id ? null : s.party_id)}>{t('companyScore.details')}</button></td>
+                  <td className="p-2"><button type="button" className="btn" data-testid={`rank-open-${s.name}`} onClick={() => setOpen(open === s.party_id ? null : s.party_id)}>{t('companyScore.details')}</button></td>
                 </tr>
                 {open === s.party_id && <tr><td colSpan={4} className="p-2"><CompanyScoreBody s={s} bound={bound} /></td></tr>}
               </Fragment>
@@ -100,7 +100,7 @@ export function CompanyScoreRanking() {
                   );
                 })}
               </ul>
-              <button className="btn mt-2" data-testid={`rank-open-${s.name}`} onClick={() => setOpen(open === s.party_id ? null : s.party_id)}>{t('companyScore.details')}</button>
+              <button type="button" className="btn mt-2" data-testid={`rank-open-${s.name}`} onClick={() => setOpen(open === s.party_id ? null : s.party_id)}>{t('companyScore.details')}</button>
               {open === s.party_id && <div className="mt-2"><CompanyScoreBody s={s} bound={bound} /></div>}
             </article>
           ))}

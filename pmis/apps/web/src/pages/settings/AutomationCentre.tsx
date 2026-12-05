@@ -25,8 +25,8 @@ function RuleProbe({ rule }: { rule: AlertRule }) {
   return (
     <div className="mt-2 space-y-1">
       <div className="flex flex-wrap gap-2">
-        <button className="btn" disabled={busy} title={t('automation.dry_tip')} data-testid={`au-dry-${code}`} onClick={() => void go('dry')}>{t('automation.dry')}</button>
-        <button className="btn" disabled={busy} title={t('automation.log_tip')} data-testid={`au-log-${code}`} onClick={() => void go('log')}>{t('automation.log')}</button>
+        <button type="button" className="btn" disabled={busy} title={t('automation.dry_tip')} data-testid={`au-dry-${code}`} onClick={() => void go('dry')}>{t('automation.dry')}</button>
+        <button type="button" className="btn" disabled={busy} title={t('automation.log_tip')} data-testid={`au-log-${code}`} onClick={() => void go('log')}>{t('automation.log')}</button>
       </div>
       {err && <p className="text-xs text-danger" role="alert">{t('automation.probe_failed')}</p>}
       {dry && <p className="text-xs" data-testid={`au-dry-out-${code}`}>{t('automation.dry_result', { count: dry.would_fire, n: dry.notifications })}{dry.targets.length > 0 ? ` ${dry.targets.map((x) => x.target).join(', ')}` : ''}</p>}
@@ -125,7 +125,7 @@ export function AutomationCentre() {
                 <p className="text-sm"><span className="font-semibold">{t('automation.when')}</span> {t(`alertRules.kind_${x.kind}`)}</p>
                 <p className="text-xs text-mute">{ar ? x.body_ar : x.body_en}</p>
               </div>
-              <button className="btn btn-accent self-start" data-testid={`au-use-${x.id}`} onClick={() => setPick(x)}>{t('automation.use')}</button>
+              <button type="button" className="btn btn-accent self-start" data-testid={`au-use-${x.id}`} onClick={() => setPick(x)}>{t('automation.use')}</button>
             </li>
           ))}
         </ul>

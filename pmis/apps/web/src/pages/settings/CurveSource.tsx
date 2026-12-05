@@ -77,7 +77,7 @@ export function CurveSource() {
           )
         }
       />
-      <button
+      <button type="button"
         className="btn btn-accent"
         data-testid="curve-source-save"
         disabled={draft === null || !changed}
