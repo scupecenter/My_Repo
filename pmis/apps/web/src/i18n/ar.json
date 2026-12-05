@@ -6592,6 +6592,7 @@
     "dup_why_same": "نفس الاسم",
     "dup_why_same_code": "نفس رمز الموقع دون فواصل",
     "dup_why_similar": "اسم مشابه",
+    "source_learned": "مُتعلَّم",
     "status_mapped": "مربوط",
     "status_ambiguous": "ملتبس",
     "status_unmapped": "غير مربوط",

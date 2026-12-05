@@ -6548,6 +6548,7 @@
     "dup_why_same": "Same name",
     "dup_why_same_code": "Same Site ID without separators",
     "dup_why_similar": "Similar name",
+    "source_learned": "Learned",
     "status_mapped": "Mapped",
     "status_ambiguous": "Ambiguous",
     "status_unmapped": "Not mapped",
