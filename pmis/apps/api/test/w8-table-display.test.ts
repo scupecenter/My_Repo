@@ -35,13 +35,13 @@ afterAll(async () => {
 const etag = (res: { headers: Record<string, unknown> }): string => String(res.headers.etag);
 const codes = (res: { body: any }): string[] => (res.body.errors ?? []).map((e: { path: string; code: string }) => `${e.path}:${e.code}`).sort();
 const put = (who: Actor, body: unknown, tag?: string) => who.api.call('put', '/settings/table-display', body, tag === undefined ? {} : { 'If-Match': tag });
-const GOOD = { size: 'lg', align: 'center', density: 'normal', wrap: true, zebra: false, groupbar: false, rangeedit: false, select_all_max: 2000 };
+const GOOD = { size: 'lg', align: 'center', density: 'normal', wrap: true, zebra: false, groupbar: false, rangeedit: false, gcount: 4, select_all_max: 2000 };
 
 describe('W8: Settings > Display (table display defaults)', () => {
   it('every signed-in user reads the defaults (the seed before any save) with an ETag', async () => {
     const res = await plain.api.call('get', '/settings/table-display');
     expect(res.status).toBe(200);
-    expect(Object.keys(res.body.defaults).sort()).toEqual(['align', 'density', 'groupbar', 'rangeedit', 'select_all_max', 'size', 'wrap', 'zebra']);
+    expect(Object.keys(res.body.defaults).sort()).toEqual(['align', 'density', 'gcount', 'groupbar', 'rangeedit', 'select_all_max', 'size', 'wrap', 'zebra']);
     expect(etag(res)).toBe(`"${res.body.version}"`);
   });
 
