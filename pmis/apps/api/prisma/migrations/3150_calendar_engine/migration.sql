@@ -172,6 +172,8 @@ BEGIN
                     AND nt.link = i.link AND nt.created_at >= i.level_opened_at);
   GET DIAGNOSTICS n_nh = ROW_COUNT;
   IF retain >= 1 THEN
+    -- 0582 purge of old notification decisions, kept here because this function is replaced as a whole (the 0530 body had no such line)
+    DELETE FROM public.notification_decisions WHERE created_at < p_now - coalesce((public.notif_personal_cfg() ->> 'decision_retention_days')::integer, 30) * interval '1 day';
     DELETE FROM public.notifications WHERE created_at < p_now - retain * interval '1 day';
     GET DIAGNOSTICS n_purged = ROW_COUNT;
   END IF;
