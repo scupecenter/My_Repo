@@ -7,7 +7,7 @@ import { StepUpProvider } from './components/StepUp';
 import { ToastProvider } from './components/Toast';
 import { ChangePreviewProvider } from './components/ChangePreview';
 import { applyLocale, applyTheme, currentLocale, currentTheme } from './i18n';
-import { applyAppearance, savedAppearance } from './lib/appearance';
+import { paint, savedAppearance } from './lib/appearance';
 import { applyBrand, savedBrand } from './lib/brands';
 import { applyMotion, currentMotion } from './lib/motion';
 import './styles/index.css';
@@ -17,7 +17,7 @@ applyLocale(currentLocale());
 applyTheme(currentTheme());
 applyBrand(savedBrand());
 applyMotion(currentMotion());
-applyAppearance(savedAppearance());
+paint(savedAppearance()); // boot: paint the bound account's cache without rewriting it
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
 

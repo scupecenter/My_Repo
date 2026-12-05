@@ -6,7 +6,7 @@ import { DrawerFrame } from '@/components/DrawerFrame';
 import { copyText, setExtra } from '@/lib/uiExtras';
 
 /** Item 16: copy-link button in the record drawer, switchable on this device. */
-beforeEach(() => { localStorage.clear(); });
+beforeEach(() => { localStorage.clear(); localStorage.setItem('pmis.appearance.user', 'u1'); }); // the signed-in shell binds the account
 afterEach(() => { act(() => setExtra('copy_link', true)); });
 
 describe('copy link in a drawer', () => {
@@ -34,7 +34,8 @@ describe('copy link in a drawer', () => {
     expect(box.checked).toBe(true);
     await u.click(box);
     expect(box.checked).toBe(false);
-    expect(localStorage.getItem('pmis.extra.copy_link')).toBe('false');
+    expect(localStorage.getItem('pmis.extra.copy_link')).toBeNull(); // the legacy key is never written (UX-13 phase 6 hardening)
+    expect(JSON.parse(localStorage.getItem('pmis.appearance.u1') ?? '{}')).toMatchObject({ copy_link: 'off' }); // the account-scoped cache carries it
   });
 
   it('falls back to the textarea copy where the clipboard API is missing', async () => {

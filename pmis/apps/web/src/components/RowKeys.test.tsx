@@ -49,6 +49,7 @@ describe('N-071 row key set', () => {
   it('with the switch "peek_keys" off the extra keys and the peek do nothing, J and K still move', async () => {
     const u = userEvent.setup();
     const open = vi.fn(), edit = vi.fn(), add = vi.fn();
+    localStorage.setItem('pmis.appearance.user', 'u1'); // the signed-in shell binds the account before any switch flips
     setExtra('peek_keys', false);
     try {
       render(<Grid onOpen={open} onEdit={edit} onNew={add} />);
@@ -76,6 +77,7 @@ describe('N-112 slash focuses the list search', () => {
     expect(document.activeElement).toBe(screen.getByTestId('other'));
     expect((screen.getByTestId('other') as HTMLInputElement).value).toBe('/');
     screen.getByTestId('other').blur();
+    localStorage.setItem('pmis.appearance.user', 'u1'); // the signed-in shell binds the account before any switch flips
     setExtra('peek_keys', false);
     try {
       await u.keyboard('/');

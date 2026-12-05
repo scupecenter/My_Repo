@@ -15,6 +15,8 @@ import { useUiFeatures } from '@/api/uiFeatures';
 import { setRecentRecordsMax } from '@/lib/recordMemory';
 import { MemorySync } from '@/components/MemorySync';
 import { TogglesSync } from '@/components/TogglesSync';
+import { MigrationChoice } from '@/components/MigrationChoice';
+import { legacyConfirmed } from '@/lib/migrationState';
 import { setAppearancePref } from '@/lib/toggles';
 import { useTrainingMode, useUiIdentity } from '@/api/settings';
 import { useOpenAlertCount } from '@/api/logs';
@@ -26,7 +28,7 @@ import { applyLocale, applyTheme, currentLocale, currentTheme } from '@/i18n';
 import { HYBRID } from '@/lib/hybrid';
 import { UnsavedGuardProvider } from '@/lib/unsavedGuard';
 import { loadPref, savePref as storePref } from '@/lib/localPref';
-import { applyAppearance } from '@/lib/appearance';
+import { applyAppearance, clearAppearanceUser } from '@/lib/appearance';
 import { API_BASE } from '@/api/client';
 import { PALETTE_HIDDEN_KEY, sanitizeUiNav, withoutHidden, type UiNav } from '@/lib/sidebarPrefs';
 import { useUpdateMyProfile } from '@/api/profile';
@@ -85,11 +87,12 @@ function ShellFrame() {
   const menuStyle = me.data?.user.appearance?.menu_style;
   const [compactOwn, setCompact] = useState<boolean | null>(null);
   const [autoOwn, setAuto] = useState<boolean | null>(null);
-  // UX-13 phase 5: the rail is the `rail` menu style of the appearance frame; the old key `pmis.nav.icons` stays a read fallback (never moved or deleted automatically: it carries no user id)
-  const compact = compactOwn ?? (menuStyle ? menuStyle === 'rail' : null) ?? loadPref<boolean | null>(ICONS_KEY, null) ?? false;
+  // UX-13 phase 5: the rail is the `rail` menu style of the appearance frame. Phase 6 hardening: the old key `pmis.nav.icons` carries no user
+  // id, so it is a read fallback only for an account that confirmed ownership of the legacy keys on this browser (legacyConfirmed); it is never moved or deleted automatically.
+  const compact = compactOwn ?? (menuStyle ? menuStyle === 'rail' : null) ?? (legacyConfirmed() ? loadPref<boolean | null>(ICONS_KEY, null) : null) ?? false;
   // 0527: the personal choice in the profile (sidebar.mode) comes first, then the appearance profile's menu style, then this browser's pin
   const profileMode = sanitizeUiNav(me.data?.user.ui_prefs?.sidebar ?? {}).mode;
-  const auto = autoOwn ?? (profileMode ? profileMode === 'autohide' : null) ?? (menuStyle ? menuStyle === 'autohide' : null) ?? loadPref<boolean | null>(AUTO_KEY, null) ?? false;
+  const auto = autoOwn ?? (profileMode ? profileMode === 'autohide' : null) ?? (menuStyle ? menuStyle === 'autohide' : null) ?? (legacyConfirmed() ? loadPref<boolean | null>(AUTO_KEY, null) : null) ?? false;
   const [hover, setHover] = useState(false);
   const [width, setWidth] = useState<number>(() => { const w = Number(loadPref(WIDTH_KEY, SIDEBAR_DEFAULT)); return Number.isFinite(w) ? Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, w)) : SIDEBAR_DEFAULT; });
   // The drawer is tied to the page it was opened on, so it closes by itself on navigation.
@@ -126,7 +129,8 @@ function ShellFrame() {
   const brandMark = logo
     ? <img src={`${API_BASE}/ui/assets/logo?v=${logo.version}`} alt="" data-testid="sidebar-logo" className="h-8 w-8 shrink-0 rounded-md object-contain" />
     : <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-accent text-accentInk">G</span>;
-  useEffect(() => { if (userAppearance) applyAppearance(userAppearance); }, [userAppearance]);
+  const uid = me.data?.user.id;
+  useEffect(() => { if (userAppearance) applyAppearance(userAppearance, uid); }, [userAppearance, uid]);
 
   // 0242 (proposal item 4): the personal sidebar of the profile. The pins of a browser that had them only locally
   // (pmis.nav.favs) move into the profile once, so they follow the user to every device.
@@ -186,7 +190,9 @@ function ShellFrame() {
 
   const resize = (w: number) => { setWidth(w); storePref(WIDTH_KEY, w); };
   const togglePin = () => {
-    storePref(AUTO_KEY, !auto); setAuto(!auto); setHover(false);
+    // the legacy key is written alongside only for an account that confirmed ownership of the legacy keys on this browser (phase 6)
+    if (legacyConfirmed()) storePref(AUTO_KEY, !auto);
+    setAuto(!auto); setHover(false);
     const v = me.data?.user.version;
     if (v !== undefined) updateProfile.mutate({ version: Number(v), patch: { ui_prefs: { sidebar: { ...side, mode: auto ? 'pinned' : 'autohide' } } } });
   };
@@ -209,7 +215,8 @@ function ShellFrame() {
   const rail = compact || !open;
   const toggleCompact = () => {
     const next = !compact;
-    storePref(ICONS_KEY, next); setCompact(next);
+    if (legacyConfirmed()) storePref(ICONS_KEY, next);
+    setCompact(next);
     // the rail is a menu style; an auto-hide menu keeps its own style, so its push is skipped
     if (menuStyle !== 'autohide') setAppearancePref('menu_style', next ? 'rail' : 'default');
   };
@@ -322,7 +329,7 @@ function ShellFrame() {
                 {session.data?.auth_method === 'local'
                   ? <Popover.Close asChild><button className="btn w-full justify-start" data-testid="user-menu-change-password" onClick={() => nav('/change-password')}><Lock size={14} />{t('top.change_password')}</button></Popover.Close>
                   : <p className="p-2 text-sm text-mute">{t('top.no_password')}</p>}
-                <Popover.Close asChild><button className="btn mt-1 w-full justify-start border-t border-line" data-testid="user-menu-signout" onClick={() => { void (async () => { const n = await fieldPendingCount(me.data?.user.id); if (n > 0 && !window.confirm(t('field.signout_warn', { count: n }))) return; logout.mutate(undefined, { onSuccess: () => { void wipeFieldData(); void qc.invalidateQueries({ queryKey: ['session'] }); nav('/login'); } }); })(); }}><LogOut size={14} aria-hidden />{t('top.sign_out')}</button></Popover.Close>
+                <Popover.Close asChild><button className="btn mt-1 w-full justify-start border-t border-line" data-testid="user-menu-signout" onClick={() => { void (async () => { const n = await fieldPendingCount(me.data?.user.id); if (n > 0 && !window.confirm(t('field.signout_warn', { count: n }))) return; logout.mutate(undefined, { onSuccess: () => { clearAppearanceUser(); void wipeFieldData(); void qc.invalidateQueries({ queryKey: ['session'] }); nav('/login'); } }); })(); }}><LogOut size={14} aria-hidden />{t('top.sign_out')}</button></Popover.Close>
               </Popover.Content>
             </Popover.Portal>
           </Popover.Root>
@@ -343,6 +350,7 @@ function ShellFrame() {
       {me.data?.user.id && <QuickTour userId={me.data.user.id} />}
       {me.data?.user.id && <MemorySync userId={me.data.user.id} />}
       {me.data?.user.id && <TogglesSync />}
+      {me.data?.user.id && <MigrationChoice userId={me.data.user.id} />}
       <CommandPalette open={palette} onOpenChange={setPalette} items={paletteItems.map((i) => ({ key: i.key, to: i.to }))} />
     </div>
   );

@@ -65,6 +65,7 @@ describe('saved views on the list screens', () => {
     await u.click(screen.getByTestId('views-save'));
     expect(screen.getByTestId('views-folder-name')).toBeInTheDocument();
     cleanup();
+    localStorage.setItem('pmis.appearance.user', 'u1'); // the signed-in shell binds the account before any switch flips
     setExtra('filter_folders', false);
     try {
       renderApp(<AuditLog />);
