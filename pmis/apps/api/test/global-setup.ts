@@ -200,6 +200,12 @@ export default async function setup(): Promise<() => Promise<void>> {
   const hrapDb = await buildDatabase(adminUrl, hrap, appPassword);
   process.env.TEST_DATABASE_URL_HRAP = hrapDb.appUrl;
   process.env.TEST_SUPER_URL_HRAP = hrapDb.superUrl;
+  // The audit-archive database (migration 5085): the suite ages every audit row of its database past the retention and runs the purge, which deletes the
+  // expired prefix of the audit chain, so it cannot share a database with a suite that reads its own audit rows.
+  const aulg = `${dbName}_aulg`;
+  const aulgDb = await buildDatabase(adminUrl, aulg, appPassword);
+  process.env.TEST_DATABASE_URL_AULG = aulgDb.appUrl;
+  process.env.TEST_SUPER_URL_AULG = aulgDb.superUrl;
   // The historical register-tasks database (migration 0123): the suite runs the one-time catch-up, which reads every register record approved directly by a
   // historical load in its database, and reads the milestones and the overall status of its sites, so it shares no database.
   const hrtk = `${dbName}_hrtk`;
