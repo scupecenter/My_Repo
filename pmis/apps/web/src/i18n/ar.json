@@ -1035,7 +1035,20 @@
     "weekly_draft_chip": "مسودة",
     "weekly_draft_copy": "نسخ",
     "weekly_draft_copied": "تم النسخ",
-    "weekly_draft_hint": "مجمّعة من بيانات الموقع الحالية. عدّلها قبل أي استخدام؛ لا يُحفَظ شيء ولا يُرسَل شيء."
+    "weekly_draft_hint": "مجمّعة من بيانات الموقع الحالية. عدّلها قبل أي استخدام؛ لا يُحفَظ شيء ولا يُرسَل شيء.",
+    "weekly_draft_milestone_current": "المرحلة الحالية",
+    "weekly_draft_milestone_next": "المرحلة التالية",
+    "weekly_draft_progress": "نسبة الإنجاز",
+    "weekly_draft_progress_none": "لا تُقاس بعد",
+    "weekly_draft_open_issues": "المشاكل المفتوحة",
+    "weekly_draft_no_issues": "لا مشاكل مفتوحة.",
+    "weekly_draft_stopped_at": "متوقف عند",
+    "weekly_draft_not_stopped": "غير متوقف.",
+    "weekly_draft_none": "لا يوجد",
+    "weekly_draft_why_late": "متأخرة",
+    "weekly_draft_why_rejected": "مرفوضة",
+    "weekly_draft_why_suspended": "معلقة",
+    "weekly_draft_blocking": "{{count}} مهمة معطلة"
   },
   "grid": {
     "title": "جدول المهام",
