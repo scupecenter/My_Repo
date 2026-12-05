@@ -1,0 +1,14 @@
+# Migrations whose db/sql mirror was never kept in step (missing or different) before tools/check-migrations.py existed.
+# Do not add to this list: fix the mirror instead. Remove a line when its mirror is repaired.
+0001_init
+0101_site360_sections
+0104_site360_rows
+0106_site360_rows_sources
+0108_f20_dashboard_settings
+0184_lessons_learned_register
+0256_web_push
+0346_comment_reactions_resolve
+0347_user_contrast
+0422_section_ar
+0546_name_ar_backfill
+0659_scheduled_export_mail
