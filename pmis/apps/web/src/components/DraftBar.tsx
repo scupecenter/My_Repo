@@ -56,7 +56,7 @@ export function useDraft<T extends Record<string, unknown>>(key: string | null, 
   return { offer: offer ? (offer.payload as T | undefined) ?? null : null, offerAt: offer?.saved_at ?? null, savedAt, error, clear, dismiss: () => setOfferOf(null) };
 }
 
-const time = (iso: string, lang: string) => new Date(iso).toLocaleString(lang === 'ar' ? 'ar-LY' : 'en-GB', { timeZone: 'Africa/Tripoli', hour: '2-digit', minute: '2-digit', day: '2-digit', month: 'short' });
+export const time = (iso: string, lang: string) => new Date(iso).toLocaleString(lang === 'ar' ? 'ar-LY' : 'en-GB', { timeZone: 'Africa/Tripoli', hour: '2-digit', minute: '2-digit', day: '2-digit', month: 'short' });
 
 /** "Last saved" indicator and the optional restore of a draft. */
 export function DraftBar<T extends Record<string, unknown>>({ draft, onRestore }: { draft: ReturnType<typeof useDraft<T>>; onRestore: (v: T) => void }) {
