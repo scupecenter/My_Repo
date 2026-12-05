@@ -2769,6 +2769,10 @@
     "template_prefill": "Download pre-filled template",
     "template_batches": "Uploads of this register",
     "comments_global": "A record that covers all regions has no comment thread yet.",
+    "wh_po_title": "Purchase order",
+    "wh_po_link": "Open the order in Procurement",
+    "wh_po_value": "Order value: {{value}} {{currency}}",
+    "wh_po_no_value": "The order has no value yet.",
     "hlc_pr_title": "HLC purchase request",
     "hlc_pr_link": "Open the purchase request {{pr}} in Procurement",
     "hlc_pr_approved": "HLC approval: {{date}}",
@@ -6654,6 +6658,13 @@
     "amber": "Amber",
     "red": "Red"
   },
+  "companyStatusPolicy": {
+    "title": "Suspended and blacklisted companies on new orders",
+    "note": "What happens when a purchase request or an order names a company whose status is Suspended or Blacklisted. Block (the default): the company is not offered and the order is refused. Warn only: the company stays selectable and the status warning with its reason is shown. A change is audited and applies to the companies that already have the status.",
+    "label": "On new purchase requests and orders",
+    "block": "Block fully (default)",
+    "warn": "Warn only"
+  },
   "scopeFlags": {
     "title": "Scope flags",
     "note": "The workflow scope flags a scenario rule can read. The engine flags keep their code and definition; only labels are editable. A new flag is an OR over the site scope columns and works in the Scenario rules at once. A flag is hidden, never deleted.",
@@ -6679,7 +6690,9 @@
     "internal_types": "Team types of an internal team (In-House), separated by commas",
     "closed": "Order statuses that end an order, separated by commas"
   },
-  "company": {"tab_records": "Contacts and documents", "tab_records_hint": "Contacts, documents with expiry, onboarding checklist and related records of this company.", "back": "All companies", "not_found": "This company was not found.", "tabs": "Company sections", "type_hint": "Company type", "scopes": "Scope of work", "no_perf": "No performance data yet for this company.", "perf_forbidden": "You do not have the right to read performance.", "tab_overview": "Overview", "tab_performance": "Performance", "tab_record": "Record", "tab_overview_hint": "The key numbers of this company", "tab_performance_hint": "Delays, snags, quality, orders and contract, worked out from the records", "tab_record_hint": "The register record: edit, drafts, approval and history", "record_note": "The company data (name, type, contacts in the record, scope) is kept in the Companies register. Open the record to edit it, see its drafts and its history.", "open_record": "Open the register record"},
+  "company": {"tab_orders": "Orders", "tab_orders_hint": "Order value totals of this company, read only", "tab_status": "Status", "tab_status_hint": "The standing of this company: current status, why, and its change history", "tab_records": "Contacts and documents", "tab_records_hint": "Contacts, documents with expiry, onboarding checklist and related records of this company.", "back": "All companies", "not_found": "This company was not found.", "tabs": "Company sections", "type_hint": "Company type", "scopes": "Scope of work", "no_perf": "No performance data yet for this company.", "perf_forbidden": "You do not have the right to read performance.", "tab_overview": "Overview", "tab_performance": "Performance", "tab_record": "Record", "tab_overview_hint": "The key numbers of this company", "tab_performance_hint": "Delays, snags, quality, orders and contract, worked out from the records", "tab_record_hint": "The register record: edit, drafts, approval and history", "record_note": "The company data (name, type, contacts in the record, scope) is kept in the Companies register. Open the record to edit it, see its drafts and its history.", "open_record": "Open the register record"},
+  "companyOrders": {"note": "Approved orders only, summed per status and currency.", "col_status": "Order status", "col_total": "Total value", "col_currency": "Currency", "empty": "No approved orders with a value yet."},
+  "companyStatus": {"col_status": "Status", "col_reason": "Reason", "col_date": "Date", "history": "Status history", "empty": "No status changes yet.", "warn_suspended": "This company is suspended.", "warn_blacklisted": "This company is blacklisted.", "reason": "Reason: {{reason}}.", "since": "Since {{date}}."},
   "print": {"filters": "Filters", "printed_by": "Printed by {{name}} on {{when}}", "button": "Print / PDF", "hint": "Opens the print dialog on A4. Choose Save as PDF to get a PDF file."},
   "companies": {"title": "Companies", "tabs": "Company views", "tab_onboarding": "Onboarding", "tab_onboarding_hint": "Onboarding checklist per company, set one item for many companies, company templates", "tab_list": "List", "tab_ranking": "Ranking", "tab_complete": "Data to complete", "tab_match": "Team and scope match", "tab_list_hint": "The register of companies: add, edit, import and export", "tab_ranking_hint": "How each company performs on delays, snags, quality, orders and contract", "tab_complete_hint": "Companies, teams and contracts that miss data", "tab_match_hint": "Running orders whose team no longer matches the scope"},
   "contractorReports": {

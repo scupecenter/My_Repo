@@ -5,8 +5,9 @@ import { useContractorCompanies } from '@/api/registers';
 import { useContractorPerformance } from '@/api/settings';
 import { Chip, pctText } from './ContractorPerformance';
 import { CompanyRecordsBody } from './CompanyRecords';
+import { useCompanyOrders, useCompanyStatus } from '../api/registers';
 
-const TABS = ['overview', 'performance', 'record', 'records'] as const;
+const TABS = ['overview', 'performance', 'record', 'records', 'status', 'orders'] as const;
 type Tab = (typeof TABS)[number];
 
 /**
@@ -14,6 +15,65 @@ type Tab = (typeof TABS)[number];
  * days, snags, quality, orders, contract end) worked out by the server. Tabs are in the URL (`?tab=`). The register record (edit, drafts, approval, history)
  * stays the place to change data; the Record tab links to it. Contacts and Documents (K3) and the score, status and orders tabs (K5, K2b) mount as tabs here.
  */
+const CompanyStatusBody = ({ id }: { id: string }) => {
+  const { t } = useTranslation();
+  const q = useCompanyStatus(id);
+  const cs = q.data;
+  if (!cs) return <section className="card p-4" data-testid="company-status"><p className="text-sm text-mute">{t('companyStatus.empty')}</p></section>;
+  return (
+    <section className="card space-y-3 p-4" data-testid="company-status">
+      <dl className="grid gap-3 sm:grid-cols-3">
+        <div><dt className="text-xs text-mute">{t('companyStatus.col_status')}</dt><dd className="text-sm font-bold" data-testid="company-status-current">{cs.status ?? '-'}</dd></div>
+        <div><dt className="text-xs text-mute">{t('companyStatus.col_reason')}</dt><dd className="text-sm" data-testid="company-status-reason">{cs.reason ?? '-'}</dd></div>
+        <div><dt className="text-xs text-mute">{t('companyStatus.col_date')}</dt><dd className="text-sm" data-testid="company-status-date">{cs.date ?? '-'}</dd></div>
+      </dl>
+      <h3 className="text-sm font-bold">{t('companyStatus.history')}</h3>
+      {cs.history.length === 0 ? <p className="text-sm text-mute">{t('companyStatus.empty')}</p> : (
+        <table className="w-full text-sm"><tbody>
+          {cs.history.map((h) => (
+            <tr key={h.version_no} data-testid={'company-status-row-' + h.version_no}>
+              <td className="p-2">{h.status ?? '-'}</td>
+              <td className="p-2">{h.reason ?? '-'}</td>
+              <td className="p-2">{h.date ?? '-'}</td>
+              <td className="p-2">{h.approved_by ?? '-'}</td>
+              <td className="p-2">{h.approved_at ?? '-'}</td>
+            </tr>
+          ))}
+        </tbody></table>
+      )}
+    </section>
+  );
+};
+
+const CompanyOrdersBody = ({ id }: { id: string }) => {
+  const { t } = useTranslation();
+  const q = useCompanyOrders(id);
+  const rows = q.data;
+  return (
+    <section className="card space-y-3 p-4" data-testid="company-orders">
+      <p className="text-xs text-mute">{t('companyOrders.note')}</p>
+      {!rows || rows.length === 0 ? <p className="text-sm text-mute">{t('companyOrders.empty')}</p> : (
+        <table className="w-full text-sm">
+          <thead><tr>
+            <th className="p-2 text-start">{t('companyOrders.col_status')}</th>
+            <th className="p-2 text-start">{t('companyOrders.col_total')}</th>
+            <th className="p-2 text-start">{t('companyOrders.col_currency')}</th>
+          </tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.status + '|' + (r.currency ?? '')} data-testid={'company-orders-row-' + r.status + '-' + (r.currency ?? 'none')}>
+                <td className="p-2">{r.status}</td>
+                <td className="p-2">{r.total}</td>
+                <td className="p-2">{r.currency ?? '-'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  );
+};
+
 export function CompanyPage() {
   const { t } = useTranslation();
   const { id = '' } = useParams();
@@ -72,6 +132,8 @@ export function CompanyPage() {
         </section>
       )}
       {tab === 'records' && <CompanyRecordsBody id={id} />}
+      {tab === 'status' && <CompanyStatusBody id={id} />}
+      {tab === 'orders' && <CompanyOrdersBody id={id} />}
       {tab === 'record' && (
         <section className="card space-y-2 p-4" data-testid="company-record">
           <p className="text-sm">{t('company.record_note')}</p>

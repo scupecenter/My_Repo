@@ -52,6 +52,7 @@ const ALERT_RULES: AlertRuleRow[] = [
     link: '/project-status', enabled: true, locked: false, version: 1, created_at: '2026-11-27T00:00:00.000Z', updated_at: '2026-11-27T00:00:00.000Z',
   },
 ];
+let statusPolicy = { status_block: 'block' as 'warn' | 'block', version: 1 };
 let fbud: { budgets: { currency: string; lines: { scope: 'site' | 'party'; ref: string; planned: number; note?: string }[] }; version: number } = { budgets: { currency: 'LYD', lines: [] }, version: 1 };
 let perf = { thresholds: structuredClone(PERF_DEFAULT), version: 1 };
 let scoreCfg = { weights: { schedule: 25, quality: 25, snags: 10, delays: 10, cost_of_delay: 10, completed_work: 10, compliance: 5, responsiveness: 5 } as Record<string, number>, adjust_bound: 10 as number, delay_ceiling: 30, grace_days: 7, cost_ceiling_pct: 10, version: 1 };
@@ -2559,6 +2560,17 @@ export const settingsHandlers = [
   }),
 
   // ------------------------------------------------------------------ contractor rules and the two reports (0.12.9, P4b: Q142, Q145, Q147, D145b)
+  http.get(`${B}/settings/company-status-policy`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...statusPolicy, can_edit: true, updated_at: '2026-11-29T00:00:00.000Z' }, tag(statusPolicy.version)); }),
+  http.put(`${B}/settings/company-status-policy`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
+    const p = ver(request, statusPolicy.version); if (p) return p;
+    const b = await body<{ reason?: string; status_block: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (b.status_block !== 'warn' && b.status_block !== 'block') return fields({ path: '/status_block', code: 'invalid' });
+    statusPolicy = { status_block: b.status_block, version: statusPolicy.version + 1 };
+    return HttpResponse.json({ ...statusPolicy, can_edit: true, updated_at: '2026-11-29T00:00:00.000Z' }, tag(statusPolicy.version));
+  }),
   // LS-5 (0.15.1092): the Company Type to party type conversion, a Settings-managed list
   http.get(`${B}/settings/party-type-map`, () => { const g = guard(); if (g) return g; return HttpResponse.json(PTM(), tag(PTM().version)); }),
   http.put(`${B}/settings/party-type-map`, async ({ request }) => {

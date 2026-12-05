@@ -466,6 +466,7 @@ info:
     - 0.15.852 (2026-11-29): N-059, select all matching rows on register tables (migration 0852, mirror `db/sql/852_select_all_matching.sql`). Additive. `TableDisplay` (GET/PUT `/settings/table-display`) gains the optional whole number `select_all_max` (100 to 5000, default 2000): the most rows one select-all may take on a register table. Optional in a PUT (an older client keeps working); the GET always returns it. No table, no new endpoint, no grant, role or permission change.
     - 0.15.206 (2026-11-27): the dashboard follow-up sections, restricted financial summary (dashboard proposals item 9; migration 0307). Additive. `GET /dashboard/ops` gains the section `finance` (`DashboardOpsFinance`): the advances (counts, amounts of the records whose amounts are not hidden, age of the open ones since disbursement) and the disbursed amount against the completion of the assignments the advances belong to. It is OFF by default and only a holder of a role listed by the new setting `dashboard.finance_readers` (default Project Manager and Finance Officer) who also has the financial advances view receives figures; everyone else gets `available: false` with null figures, and the card stays hidden. It is never part of a share link or an export. New `GET/PUT /settings/dashboard-finance-readers` (`getDashboardFinanceReaders`, `setDashboardFinanceReaders`) to switch it on and choose the roles (System Admin or an all-regions delegate of settings edit, reason, step-up, If-Match, audited). Invoice ages are not part of the summary: the system holds no invoice data yet.
     - 0.15.207 (2026-11-27): the dashboard follow-up sections, comparison of regions and contractors (dashboard proposals item 10; migration 0810). Additive. `GET /dashboard/ops` gains the section `compare` (`DashboardOpsCompare`): the parties of the contractor performance report side by side (level, delay days, open and overdue snags, quality failures), worst first, at most 10, no amounts; `available: false` with null figures without the contractors view right. The regions are compared by the page from the existing `regions` of `GET /dashboard`. The A4 landscape print and the filters by project phase, delivery batch, site type and tower owner already exist (F6/F13, 0.15.45); this version adds only the card code `ops_compare` and, in the page, quick dropdowns that write the same filter tree.
+    - 0.15.880 (2026-11-29): Q294, Settings > Contractors > Suspended and blacklisted companies (migration 0880, mirror `db/sql/880_company_status_policy.sql`). New GET and PUT /settings/company-status-policy: `status_block` is `block` (default, as before: the company is not offered on new purchase requests and orders and an order naming it is refused with party_inactive) or `warn` (the company stays selectable and shows the status warning). A change needs a reason and If-Match, is audited, and applies at once to the companies that already have the status. Additive only; no permission change.
     - 0.15.904 (relations item 1) Related records of a Site, Company, Task, Snag, Document and Warehouse item. New GET /entities/{kind}/{id}/related reads the foreign keys that already exist. No table, no migration, no grant change.
     - 0.15.878 (2026-11-29): company score engine (K5, migration 0878, mirror `db/sql/878_company_score.sql`). New GET /reports/company-score, GET /companies/{id}/score, GET and PUT /settings/company-score, POST /companies/{id}/score/adjustment. The manual adjustment cap is chosen in Settings > Contractors: plus or minus 5, 10 or 20 points, or no limit (`adjust_bound` 5, 10, 20 or 100; default 10); a reason is always required and the adjustment is audited and shown with a Manual badge. Additive only; no permission change.
     - 0.15.1080 (2026-11-29): GECOL gets a declared link to the procurement order (LS-1 item 1, migration 1080, mirror `db/sql/1080_gecol_procurement_link.sql`). No new route and no schema change: one optional field `gecol.procurement_record_id` and one row in `register_links` (enforce off), so the generic picker, the Related records panel, the orphan report and the filters cover it. Additive.
@@ -699,9 +700,83 @@ paths:
               schema: {$ref: '#/components/schemas/NotificationPrefs'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /registers/contractor-companies/{party_id}/status:
+    parameters:
+    - {name: party_id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [registers]
+      operationId: getContractorCompanyStatus
+      summary: The status of one company with its reason, date and status history
+      description: 'K2b (migration 6009). Read only. Needs view on Procurement, GECOL, HLC or Contractors. `status` is the company status of its current approved record (null when the company has no record); `reason` and `date` are required there for Suspended and Blacklisted. `history` lists the approved versions where the status changed, with the approving person. Used for the warning beside the company of an order.'
+      responses:
+        '200':
+          description: The status.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, reason, date, history]
+                properties:
+                  status: {type: [string, 'null']}
+                  reason: {type: [string, 'null']}
+                  date: {type: [string, 'null']}
+                  history:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        version_no: {type: integer}
+                        status: {type: [string, 'null']}
+                        reason: {type: [string, 'null']}
+                        date: {type: [string, 'null']}
+                        approved_at: {type: [string, 'null']}
+                        approved_by: {type: [string, 'null']}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/company-status-policy:
+    get:
+      tags: [settings]
+      operationId: getCompanyStatusPolicy
+      summary: What a Suspended or Blacklisted company does on new orders (0.15.880)
+      description: Q294 (migration 0880). Needs `contractors` view. `can_edit` is true for a System Admin or an all-regions settings delegate. ETag carries the version.
+      responses:
+        '200':
+          description: The choice.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompanyStatusPolicy'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setCompanyStatusPolicy
+      summary: Choose block or warn for a Suspended or Blacklisted company (0.15.880)
+      description: Q294 (migration 0880). System Admin, or a delegate of `settings` edit for all regions. A reason and If-Match are required; the change is audited and applies at once to the companies that already have the status.
+      parameters:
+        - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason, status_block]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+                status_block: {type: string, enum: [warn, block]}
+      responses:
+        '200':
+          description: The saved choice.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompanyStatusPolicy'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /me/notification-prefs/snooze:
     post:
       tags: [notifications]
@@ -26117,6 +26192,14 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    CompanyStatusPolicy:
+      type: object
+      required: [status_block, version, can_edit]
+      properties:
+        status_block: {type: string, enum: [warn, block], description: 'block (default) deactivates a Suspended or Blacklisted company as a party; warn keeps it selectable with the status warning.'}
+        version: {type: integer}
+        can_edit: {type: boolean}
+        updated_at: {type: string, format: date-time}
     ApiTokenSetting:
       type: object
       description: '0.15.731. The API token setting (`security.api_tokens`, migration 0890).'

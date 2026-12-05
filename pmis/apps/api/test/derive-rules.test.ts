@@ -64,3 +64,16 @@ describe('derive rules', () => {
     expect((await t.entry.api.call('put', '/settings/derive-rules', { reason: 'no', rules: [] }, { 'If-Match': `"${off.body.version}"` })).status).toBe(403);
   });
 });
+
+describe('warehouse purchase order value (K2b, migration 6011)', () => {
+  it('a warehouse record that names a purchase order shows its value, read only', async () => {
+    const t = await team(app, db, 'warehouse', 'warehouse', 7);
+    const pr = await db.query(
+      `INSERT INTO register_records (entity_id, version_no, register_key, site_id, region_id, state, is_current, data, approved_at, current_level)
+       VALUES (gen_random_uuid(), 1, 'procurement', $1, 7, 'approved', true, '{"po_value": "125000", "po_currency": "LYD"}'::jsonb, now(), 3) RETURNING id`, [t.site.id]);
+    const g = await createRec(t, { doc_no: `DN-${Date.now()}`, doc_date: '2026-01-05', txn_status: 'Approved', procurement_order_id: pr.rows[0].id });
+    const body = (await t.entry.api.call('get', recPath('warehouse', g.id))).body as Record<string, any>;
+    expect(body.derived.procurement_po_value).toBe('125000');
+    expect(body.derived.procurement_po_currency).toBe('LYD');
+  });
+});

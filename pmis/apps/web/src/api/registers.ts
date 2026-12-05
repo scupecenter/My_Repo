@@ -339,3 +339,11 @@ export function useHandoverOpenCounts(siteId: string | null | undefined, enabled
   const snags = site.data?.counts?.open_snags ?? 0, issues = site.data?.counts?.open_issues ?? 0, q = quality.data ?? 0;
   return { ready: on && !site.isPending && !quality.isPending, snags, issues, quality: q, total: snags + issues + q };
 }
+
+/** K2b (migration 6009): the status of one company with its reason, date and status history (read only; the warning on an order). */
+export type CompanyStatus = { status: string | null; reason: string | null; date: string | null; history: { version_no: number; status: string | null; reason: string | null; date: string | null; approved_at: string | null; approved_by: string | null }[] };
+export type CompanyOrderTotal = { status: string; currency: string | null; total: string };
+export const useCompanyOrders = (partyId: string | null | undefined) =>
+  useQuery({ queryKey: ['company-orders', partyId], enabled: !!partyId, staleTime: 60_000, queryFn: () => api.get<{ items: CompanyOrderTotal[] }>(`/registers/contractor-companies/${partyId}/orders`).then((r) => r.items) });
+export const useCompanyStatus = (partyId: string | null | undefined) =>
+  useQuery({ queryKey: ['company-status', partyId], enabled: !!partyId, staleTime: 60_000, queryFn: () => api.get<CompanyStatus>(`/registers/contractor-companies/${partyId}/status`) });
