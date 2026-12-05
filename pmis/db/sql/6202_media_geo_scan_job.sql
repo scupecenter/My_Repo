@@ -91,7 +91,7 @@ BEGIN
            WHERE g.id IS NULL AND p.withdrawn_at IS NULL AND p.rejected_at IS NULL AND p.mime_type LIKE 'image/%' AND p.storage_key IS NOT NULL)
     INTO pend;
   IF coalesce(p_done, 0) > 0 THEN
-    PERFORM public.log_audit_write('media_geo_scan_job', 'media_geo', NULL, NULL, jsonb_build_object('scanned', p_done, 'pending', pend), 'Automatic geo scan');
+    INSERT INTO public.audit_log (action, entity_type, after, reason) VALUES ('media_geo_scan_job', 'media_geo', jsonb_build_object('scanned', p_done, 'pending', pend), 'Automatic geo scan');
   END IF;
   RETURN pend;
 END $$;
