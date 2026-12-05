@@ -19,3 +19,5 @@ Settings: Settings > Screens > Interface > Print and PDF (the setting `ui.featur
 Export lock: when the admin "disable export" lock is on, the menu item and the record button are disabled and show the reason, like every other file built on screen.
 
 Not affected: rights, record data, files and exports. The migration (0925) only adds the section to the stored setting's default and its validation; a stored value without the section takes the defaults.
+
+Rollout to Warehouse and Approvals: the Warehouse page has a More menu with "Print / Save as PDF" that prints the open tab (items, movements, stock, reorder, returns, dispatch, gaps) titled with the tab name; Approvals has the same item and prints the filtered list with the search text as the filter line. Both use the same Print settings and the same export lock.

@@ -23385,11 +23385,11 @@ export interface components {
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
             unsaved_guard: components["schemas"]["UiUnsavedGuard"];
-            print: components["schemas"]["UiPrint"];
             polling: components["schemas"]["UiPolling"];
             records: components["schemas"]["UiRecords"];
             charts: components["schemas"]["UiCharts"];
             my_day: components["schemas"]["UiMyDay"];
+            print: components["schemas"]["UiPrint"];
             field_first: components["schemas"]["UiFieldFirst"];
         };
         UiFeaturesPatch: {
@@ -23411,11 +23411,11 @@ export interface components {
             finance_hub?: components["schemas"]["UiFinanceHub"];
             panel?: components["schemas"]["UiPanel"];
             unsaved_guard?: components["schemas"]["UiUnsavedGuard"];
-            print?: components["schemas"]["UiPrint"];
             polling?: components["schemas"]["UiPolling"];
             records?: components["schemas"]["UiRecords"];
             charts?: components["schemas"]["UiCharts"];
             my_day?: components["schemas"]["UiMyDay"];
+            print?: components["schemas"]["UiPrint"];
             field_first?: components["schemas"]["UiFieldFirst"];
         };
         UiFeaturesSetting: {
