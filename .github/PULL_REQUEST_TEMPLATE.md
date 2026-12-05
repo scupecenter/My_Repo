@@ -2,7 +2,6 @@
 
 
 ## Checklist
-- [ ] CHANGELOG entry as one fragment file in `pmis/docs/changelog-fragments/` (the pull request does not edit `pmis/CHANGELOG.md`), with every choice made
 - [ ] CHANGELOG entry in the pull request body (what changed, why, every choice made), or a fragment in `pmis/docs/changelog-fragments/`; the pull request itself does not edit `pmis/CHANGELOG.md`
 - [ ] Contract first: `pmis/contracts/openapi.yaml` updated (Versions list and version line), `npm run gen:api` leaves no diff
 - [ ] Tests added or updated; API and web checks pass locally
