@@ -19,6 +19,6 @@ describe("dashboard catalogue: hub tiles (1235)", () => {
     const codes = r.rows[0]!.codes;
     expect(codes.filter((c) => c === "hub_cards")).toHaveLength(1);
     expect(codes.indexOf("hub_cards")).toBeLessThan(codes.indexOf("regions"));
-    for (const keep of ["goals", "ops_scurve", "region_health", "pinned_views"]) expect(codes).toContain(keep);
+    for (const keep of ["goals", "ops_scurve", "sites_treemap", "region_health", "pinned_views"]) expect(codes).toContain(keep);
   });
 });
