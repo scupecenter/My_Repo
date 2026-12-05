@@ -2,8 +2,21 @@
 -- Mirror: db/sql/8034_require_in_app_camera.sql (kept identical to prisma/migrations/8034_require_in_app_camera/migration.sql).
 -- The documents and QC settings door (0056, patched by 7220 for the geofence radius) takes one more key, read and written like the others:
 --   require_in_app_camera   boolean, setting qc.require_in_app_camera (default false). Off by default, so the web upload stays allowed until the mobile app is live.
--- Same rights (calc_require_admin document_types), reason, If-Match version, audit entry and key validation as the existing keys. This migration stores and reads the switch only.
+-- Same rights (calc_require_admin document_types), reason, If-Match version, audit entry and key validation as the existing keys.
+-- Enforcement: the snag photo upload (POST /snags/{id}/photos) reads the switch with qc_require_in_app_camera() and refuses a photo not marked as taken with the in-app camera (422 file_rejected, reason in_app_camera_required) while it is on.
 -- Stored text of two existing functions is patched in place (anchored on the 7220 text, safe to run twice). No role, permission key, grant or RLS change.
+CREATE OR REPLACE FUNCTION qc_require_in_app_camera() RETURNS boolean
+LANGUAGE sql STABLE SET search_path = pg_catalog, public AS $$
+  SELECT coalesce((public.calc_setting('qc.require_in_app_camera', 'false'::jsonb) #>> '{}')::boolean, false)
+$$;
+
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION qc_require_in_app_camera() TO pmis_app;
+  END IF;
+END $$;
+
 DO $$
 DECLARE def text;
 BEGIN

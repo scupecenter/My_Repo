@@ -503,6 +503,10 @@ export class SnagsService {
     const reject = (reason: string, msg: string, extra: Record<string, unknown> = {}): never => {
       throw new ProblemException(422, 'file_rejected', { detail: msg, extra: { reason, ...extra }, errors: [{ path: '/file', code: reason, message: msg }] });
     };
+    // MB-04: with the switch qc.require_in_app_camera on (Settings > Documents > Media), a photo not marked as taken with the in-app camera is refused (default off)
+    if (!(body?.in_app_camera === 'true' || body?.in_app_camera === true) && (await this.db.tx.$queryRaw<{ r: boolean }[]>`SELECT qc_require_in_app_camera() AS r`)[0]?.r === true) {
+      reject('in_app_camera_required', 'A photo of this fix must be taken with the in-app camera (Settings > Documents > Media).');
+    }
     if (file.buffer.length > rules.max_size_mb * 1024 * 1024) {
       throw new ProblemException(413, 'file_too_large', { detail: `A photo may be ${rules.max_size_mb} MB at most.`, extra: { max_size_mb: rules.max_size_mb } });
     }
