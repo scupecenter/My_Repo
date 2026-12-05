@@ -82,7 +82,7 @@ export class PasskeyService {
   async setSetting(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<PasskeySettingDto> {
     const b = parse(putBody, raw);
     const etag = parseIfMatch(ifMatch);
-    const wait = this.limiter.hit(`passkey-setting:${auth.user.id}`, SETTING_PER_MINUTE);
+    const wait = await this.limiter.hit(`passkey-setting:${auth.user.id}`, SETTING_PER_MINUTE);
     if (wait) throw problems.rateLimited(wait);
     await this.stepUp.require(auth);
     if (b.enabled) this.need();
@@ -93,7 +93,7 @@ export class PasskeyService {
   /** POST /users/{id}/passkeys/revoke: every passkey of one account (lost device). The authenticator code keeps working. */
   async adminRevoke(auth: AuthContext, userId: string, raw: unknown): Promise<{ revoked: number }> {
     const b = parse(revokeBody, raw);
-    const wait = this.limiter.hit(`passkey-admin-revoke:${auth.user.id}`, ENROL_PER_MINUTE);
+    const wait = await this.limiter.hit(`passkey-admin-revoke:${auth.user.id}`, ENROL_PER_MINUTE);
     if (wait) throw problems.rateLimited(wait);
     await this.stepUp.require(auth);
     const rows = await this.db.tx.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT admin_passkey_revoke(${userId}::uuid, ${b.reason}::text) AS n`);
@@ -122,7 +122,7 @@ export class PasskeyService {
 
   async registerOptions(auth: AuthContext): Promise<Record<string, unknown>> {
     const rp = this.need();
-    const wait = this.limiter.hit(`passkey-enrol:${auth.user.id}`, ENROL_PER_MINUTE);
+    const wait = await this.limiter.hit(`passkey-enrol:${auth.user.id}`, ENROL_PER_MINUTE);
     if (wait) throw problems.rateLimited(wait);
     await this.stepUp.require(auth);
     await this.needEnabled();
@@ -136,7 +136,7 @@ export class PasskeyService {
   async registerVerify(auth: AuthContext, raw: unknown): Promise<PasskeyItem> {
     const rp = this.need();
     const b = parse(verifyBody, raw);
-    const wait = this.limiter.hit(`passkey-enrol:${auth.user.id}`, ENROL_PER_MINUTE);
+    const wait = await this.limiter.hit(`passkey-enrol:${auth.user.id}`, ENROL_PER_MINUTE);
     if (wait) throw problems.rateLimited(wait);
     await this.stepUp.require(auth);
     await this.needEnabled();
@@ -152,7 +152,7 @@ export class PasskeyService {
   }
 
   async removeMine(auth: AuthContext, id: string): Promise<void> {
-    const wait = this.limiter.hit(`passkey-enrol:${auth.user.id}`, ENROL_PER_MINUTE);
+    const wait = await this.limiter.hit(`passkey-enrol:${auth.user.id}`, ENROL_PER_MINUTE);
     if (wait) throw problems.rateLimited(wait);
     await this.stepUp.require(auth);
     const rows = await this.db.tx.$queryRaw<{ r: boolean }[]>(Prisma.sql`SELECT passkey_revoke(${id}::uuid) AS r`);
