@@ -164,6 +164,8 @@ describe('X4 report per person and per team', () => {
 
 describe('X5 workload', () => {
   async function fixture() {
+    // Earlier fixture calls leave their open tasks behind, and the cells set below would hand them to the new holders
+    await db.query(`UPDATE task_instances SET state = 'approved' WHERE state IN ('open', 'entry', 'in_review', 'in_approval') AND region_id IN ($1, $2) AND task_def_id IN (SELECT id FROM task_definitions WHERE code IN ('B9', 'A2'))`, [R7, R6]);
     const h1 = await actor(app, db, { level: 'entry' });
     const h2 = await actor(app, db, { level: 'entry' });
     const h6 = await actor(app, db, { level: 'entry' });
@@ -208,6 +210,25 @@ describe('X5 workload', () => {
     expect(lates).toEqual([...lates].sort((x: number, y: number) => y - x));
   });
 
+  it('weights the open tasks by the effort entries of the capacity plan (0.15.731)', async () => {
+    const { h1, h2 } = await fixture();
+    const plan = { skills: [{ code: 'civil', name_en: 'Civil', name_ar: 'مدني' }], crews: [], efforts: [{ task_code: 'B9', skill: 'civil', person_days: 2 }], days_per_week: 5, utilization_pct: 80, horizon_weeks: 8 };
+    await db.query(`UPDATE settings SET value = $1::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'capacity.plan'`, [JSON.stringify(plan)]);
+    try {
+      const lead = await reports();
+      const res = await lead.api.call('get', `/reports/workload?region_id=${R7}`);
+      expect(res.status).toBe(200);
+      // h1 holds two B9 tasks of two person-days each; the claimed one counts for h2 alone
+      expect(row(res, h1.user.id)).toMatchObject({ open: 2, days: 4, unestimated: 0 });
+      expect(row(res, h2.user.id)).toMatchObject({ open: 1, days: 2, unestimated: 0 });
+      // the A2 task has no effort entry: it lands in unestimated under no_holder and adds no days
+      expect(res.body.no_holder.unestimated).toBeGreaterThanOrEqual(1);
+      expect(res.body.no_holder.days).toBe(0);
+    } finally {
+      await db.query(`UPDATE settings SET value = $1::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'capacity.plan'`, [JSON.stringify({ skills: [], crews: [], efforts: [], days_per_week: 5, utilization_pct: 80, horizon_weeks: 8 })]);
+    }
+  });
+
   it('never shows the holders of a region the reader does not hold, whatever is asked for', async () => {
     const { h1, h6 } = await fixture();
     const only7 = await reports([R7]);
@@ -218,7 +239,7 @@ describe('X5 workload', () => {
     expect(asked.status).toBe(200);
     expect(row(asked, h6.user.id)).toBeUndefined();
     expect(asked.body.items).toEqual([]);
-    expect(asked.body.no_holder).toEqual({ open: 0, late: 0 });
+    expect(asked.body.no_holder).toEqual({ open: 0, late: 0, days: 0, unestimated: 0 });
     // Sites in one region and Reports in another: nothing
     const split = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [R7], modules: null });
     await addAssignment(db, split.user.id, { roleId: await newRole(db), level: 'view', grants: G('reports', 'view'), regions: [R6], modules: null });

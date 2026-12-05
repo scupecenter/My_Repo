@@ -4012,6 +4012,10 @@
     "team_none": "No team",
     "open": "Open",
     "late": "Late",
+    "load": "Load (days)",
+    "load_tip": "The open tasks weighted by the effort per task of Settings > Screens > Capacity planning.",
+    "unestimated": "{{n}} not estimated",
+    "unest_tip": "Open tasks with no effort entry in the capacity plan: they carry no days yet.",
     "by_level": "By level",
     "reassign": "Reassign",
     "no_holder": "No holder: nobody can act on these",
@@ -10415,6 +10419,10 @@
     "confirm": "Save the capacity planning settings? It is audited."
   },
   "capacity": {
+    "levelling_title": "Suggested moves",
+    "levelling_hint": "Weeks above capacity. These tasks could move to a later week with room. Nothing changes until you set the plan date on the task.",
+    "levelling_move": "{{site}} · {{task}} · {{days}} days: {{from}} to {{to}}",
+    "levelling_none": "No week is over capacity, nothing to move.",
     "title": "Capacity planning",
     "subtitle": "Crew days against the open tasks, per region and skill, week by week.",
     "empty": "Nothing to plan yet",

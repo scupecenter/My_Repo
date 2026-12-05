@@ -555,6 +555,8 @@ const DASH_CATALOGUE = {
     { code: 'activity_calendar', label_en: 'Activity heat calendar: deliveries, approvals and issues per day', label_ar: 'تقويم النشاط الحراري: التسليمات والموافقات والقضايا يوميًا' },
     { code: 'hub_cards', label_en: 'Hub tiles: open work, stock, quality, safety, test pass rate, contractors, finance', label_ar: 'بطاقات المراكز: العمل المفتوح والمخزون والجودة والسلامة ونسبة نجاح الاختبار والمقاولون والمالية' },
     { code: 'kpi_disciplines', label_en: 'KPI tiles per discipline: design, procurement, civil, TE, handover, power and fiber', label_ar: 'مؤشرات لكل تخصص: التصميم والمشتريات والمدني والتركيبات والتسليم والكهرباء والألياف' },
+    { code: 'sites_treemap', label_en: 'Treemap: sites by region and status', label_ar: 'خريطة شجرية: المواقع حسب المنطقة والحالة' },
+    { code: 'pipeline_funnel', label_en: 'Pipeline funnel', label_ar: 'قمع المسار' },
     { code: 'ops_phase', label_en: 'Phase scope: sites per project phase, progress and derived targets', label_ar: 'نطاق المراحل: المواقع لكل مرحلة والتقدم والمستهدفات المشتقة' },
     { code: 'ops_invoices', label_en: 'Invoices: ages, due dates and overdue', label_ar: 'الفواتير: الأعمار وتواريخ الاستحقاق والمتأخر' },
     { code: 'ops_warehouse', label_en: 'Warehouse: movements waiting for entry, review or approval', label_ar: 'المخازن: الحركات بانتظار الإدخال أو المراجعة أو الاعتماد' },
@@ -1408,6 +1410,17 @@ export const settingsHandlers = [
     const j = { ...cur, can_edit: isAdmin() };
     return HttpResponse.json(j, tag(j.version));
   }),
+
+  http.get(`${B}/capacity/levelling`, () => {
+    const g = guard(); if (g) return g;
+    const c = capacityPlan();
+    const monday = new Date(`${tripoliToday()}T00:00:00Z`); monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
+    const weeks = Array.from({ length: c.horizon_weeks }, (_, i) => { const d = new Date(monday); d.setUTCDate(d.getUTCDate() + 7 * i); return d.toISOString().slice(0, 10); });
+    const e = c.efforts[0], sk = e && c.skills.find((x) => x.code === e.skill);
+    if (!e || !sk || weeks.length < 2) return HttpResponse.json({ weeks, regions: [] });
+    return HttpResponse.json({ weeks, regions: [{ region_id: 1, code: 'Tripoli', skills: [{ skill: sk.code, name_en: sk.name_en, name_ar: sk.name_ar,
+      moves: [{ task_id: '00000000-0000-4000-8000-000000000c93', site_id: '00000000-0000-4000-8000-000000000c94', site_code: 'TRP-0001', task_code: e.task_code, from_week: 0, to_week: 1, days: e.person_days, from: weeks[0]!, to: weeks[1]! }] }] }] });
+  }),
   http.get(`${B}/capacity/plan`, ({ request }) => {
     const g = guard(); if (g) return g;
     const c = capacityPlan(), only = new URL(request.url).searchParams.get('region_id');
@@ -1418,6 +1431,7 @@ export const settingsHandlers = [
       if (cap === 0) return { capacity_days: 0, demand_days: dem, load_pct: null, status: 'over' as const };
       const l = Math.round((dem / cap) * 100); return { capacity_days: cap, demand_days: dem, load_pct: l, status: l > 100 ? 'over' as const : l > 85 ? 'tight' as const : 'ok' as const };
     };
+
     const regionNames = ['', 'R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7'];
     const ids = [...new Set(c.crews.map((x) => x.region_id))].filter((id) => !only || String(id) === only).sort();
     const regions = ids.map((id) => {
