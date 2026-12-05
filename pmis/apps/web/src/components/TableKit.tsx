@@ -43,6 +43,7 @@ import {
 } from "@/lib/tablePrefs";
 import { cleanRules, type FormatRule } from "@/lib/condFormat";
 import { Tip } from "./Tip";
+import { DragGrip } from "./TextSelection";
 import { KIND_TONE, type StateKind } from "@/lib/stateKind";
 
 export const SEL_W = 36;
@@ -414,6 +415,7 @@ export function HeaderRow({
             className={`relative truncate py-2 ps-2 ${colMenu ? "pe-7" : "pe-2"} ${over === c.id ? "bg-accentSoft" : "bg-inherit"} ${p.className}`}
             style={p.style}
           >
+            {!c.pinned && <DragGrip className="me-1 align-middle" />}
             <Trunc text={label(c.id)} />
             {colMenu && (
               <HeaderMenu col={c.id} name={label(c.id)} items={colMenu(c.id)} />
