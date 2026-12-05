@@ -797,3 +797,31 @@ export const useSetReminderDays = () => {
     onSettled: () => refresh(qc, 'calendar-reminder-days'),
   });
 }; 
+
+// Automation rules, FR-10 (0.15.1291).
+export type AutomationRule = import('./schema').components['schemas']['AutomationRule'];
+export type AutomationRuleInput = import('./schema').components['schemas']['AutomationRuleInput'];
+export type AutomationRulesData = import('./schema').components['schemas']['AutomationRulesResponse'];
+export type AutomationPreviewInput = import('./schema').components['schemas']['AutomationRulePreviewInput'];
+export type AutomationPreview = import('./schema').components['schemas']['AutomationRulePreview'];
+export type AutomationLog = import('./schema').components['schemas']['AutomationRuleLogResponse'];
+export const useAutomationRules = () => useQuery({ queryKey: ['automationRules'], queryFn: () => api.get<AutomationRulesData>('/settings/automation-rules') });
+export const useAutomationLog = (id: string | null) => useQuery({ queryKey: ['automationLog', id], enabled: !!id, queryFn: () => api.get<AutomationLog>(`/settings/automation-rules/${id}/log`) });
+export const useSaveAutomationRule = () => {
+  const qc = useQueryClient();
+  return useMutation<AutomationRule, ApiError, { id: string | null; rule: AutomationRuleInput; reason: string; version?: number }>({
+    mutationFn: ({ id, ...body }) => id ? api.put(`/settings/automation-rules/${id}`, { body }) : api.post('/settings/automation-rules', { body }),
+    onSuccess: () => refresh(qc, 'automationRules', 'automationLog'),
+  });
+};
+export const useDeleteAutomationRule = () => {
+  const qc = useQueryClient();
+  return useMutation<{ id: string; deleted: boolean }, ApiError, { id: string; reason: string }>({
+    mutationFn: ({ id, reason }) => api.del(`/settings/automation-rules/${id}`, { body: { reason } }),
+    onSuccess: () => refresh(qc, 'automationRules', 'automationLog'),
+  });
+};
+export const usePreviewAutomationRule = () => {
+  const qc = useQueryClient();
+  return useMutation<AutomationPreview, ApiError, AutomationPreviewInput>({ mutationFn: (body) => api.post('/settings/automation-rules/preview', { body }), onSuccess: () => refresh(qc, 'automationLog') });
+};

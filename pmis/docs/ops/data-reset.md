@@ -367,6 +367,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | sla_rule_sets | KEEP | SLA rule set versions. |
 | sla_rule_set_items | KEEP | SLA rule set items. |
 | alert_rules | KEEP | If/then alert rules (configuration, 0342). |
+| automation_rules | KEEP | Automation rules of the rule builder (configuration, 1170). |
 | register_link_fills | KEEP | Link fill rules (0772): which field of an approved record fills the empty field of the record it links to. Configuration, seeded empty. |
 | job_registry | KEEP | The named ticks of the scheduler loop (1097): configuration, a tick is switched off and never deleted. |
 | link_triggers | KEEP | Cross-module link triggers (0629): configuration, one row per link field and rule. |
@@ -476,6 +477,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | security_alerts | KEEP | Security alerts. |
 | security_alert_state | KEEP | Alert state. |
 | job_runs | KEEP | Job runs (append-only). |
+| automation_rule_log | KEEP | What an automation rule did, or would do in a dry run (journal, 1170). |
 | deployments | KEEP | Deployment log. |
 | mail_outbox | KEEP | Outgoing mail log with its own retention purge; see Open. |
 | status_transitions | KEEP | Approved state transitions (append-only by design, derived from step ledgers); see Open. |

@@ -1,3 +1,4 @@
+import { automationRuleHandlers } from './handlers.automationRules';
 import type { FlowSettings } from '@/api/dashboardFlow';
 import { threadCfg } from './commentThreads';
 // MSW handlers for phase 3b: work calendar, rules, freeze, DLP, idle days, notification policy, log retention,
@@ -696,6 +697,8 @@ const tokDto = (k: TokRow) => ({ id: k.id, name: k.name, prefix: k.prefix, scope
 // N-062 (0833): the switch of comment replies and field comments (on by default), kept in commentThreads.ts for the comment handlers
 
 export const settingsHandlers = [
+  ...automationRuleHandlers,
+
   http.get(`${B}/import-header-aliases`, ({ request }) => {
     const g = guard(); if (g) return g;
     const reg = new URL(request.url).searchParams.get('register');

@@ -27,6 +27,15 @@ const prefsSchema = z
       .optional(),
   })
   .strict();
+const myRuleSchema = z
+  .object({
+    label: z.string().max(80).nullable().optional(),
+    register_key: z.string().min(1).max(80).nullable().optional(),
+    states: z.array(z.enum(['entry', 'in_review', 'in_approval'])).min(1).max(3),
+    days: z.number().int().min(1).max(365),
+    enabled: z.boolean().optional(),
+  })
+  .strict();
 const snoozeSchema = z.object({ until: z.string().datetime({ offset: true }).nullable() }).strict();
 const orgSchema = z
   .object({
@@ -34,6 +43,7 @@ const orgSchema = z
     allow_dnd: z.boolean().optional(),
     dedupe_minutes: z.number().int().min(0).max(1440).optional(),
     decision_retention_days: z.number().int().min(1).max(365).optional(),
+    max_alert_rules: z.number().int().min(1).max(100).optional(),
     reason: z.string().min(3).max(500),
   })
   .strict();
@@ -105,6 +115,17 @@ export class NotificationPersonalService {
   decisions(_auth: AuthContext): Promise<Json> {
     void _auth; // the request context already carries the caller; kept for a uniform service signature
     return this.run<Json>(Prisma.sql`SELECT notif_my_decisions(50) AS r`);
+  }
+
+  myRules(_auth: AuthContext): Promise<Json> {
+    void _auth; // the request context already carries the caller; kept for a uniform service signature
+    return this.run<Json>(Prisma.sql`SELECT my_alert_rules() AS r`);
+  }
+
+  saveMyRule(_auth: AuthContext, id: string | null, version: number | null, raw: unknown): Promise<Json> {
+    void _auth; // the request context already carries the caller; kept for a uniform service signature
+    const b = parse(myRuleSchema, raw);
+    return this.run<Json>(Prisma.sql`SELECT my_alert_rule_save(${JSON.stringify(b)}::jsonb, ${id}::uuid, ${version}::integer) AS r`);
   }
 
   org(_auth: AuthContext): Promise<Json> {
