@@ -126,6 +126,15 @@ export function OpsScurveCard({ snaps }: { snaps: { items?: ProjectStatusSnapsho
       className="print:break-inside-avoid"
     >
       <p className="mb-3 text-sm text-mute">{t("dash.scurve.hint")}</p>
+      <p className="mb-3 text-xs text-mute" data-testid="dash-scurve-source">
+        {!fromTasks
+          ? t("dash.scurve.src_snapshots")
+          : !(computed && computed.points.length > 0)
+            ? t("dash.scurve.src_fallback")
+            : source === "tasks_reports" && computed.reports_applied
+              ? t("dash.scurve.src_tasks_reports", { count: computed.points[computed.points.length - 1]!.report_sites })
+              : t("dash.scurve.src_tasks")}
+      </p>
       {series.length === 0 ? (
         <p className="py-6 text-center text-sm text-mute" data-testid="dash-scurve-empty">
           {t("dash.scurve.empty")}
