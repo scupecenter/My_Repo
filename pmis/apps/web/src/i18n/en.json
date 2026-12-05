@@ -10529,10 +10529,26 @@
     "reset_note": "Resets the layout, panel, background and frozen notice to the defaults. Images are kept but no longer shown unless you pick Images again. The change is audited with your reason."
   },
   "totals": {"label": "Totals", "sum": "Sum", "avg": "Average", "count": "Count", "min": "Min", "max": "Max", "of_rows": "Total of {{count}} loaded rows", "fn_for": "Function for the total of {{col}}"},
+  "siteHub": {
+    "title": "Site Hub",
+    "hint": "One table of full site data, with a scope filter",
+    "subtitle": "Every site with its full data in one table. Pick scopes to show only their columns, in the order you pick them; with none picked every column shows.",
+    "scope": "Scope",
+    "all": "All columns",
+    "back": "Back to the Site list",
+    "empty": "No sites match."
+  },
   "ui": {
     "draft_found": "A draft of what you typed here was kept.",
     "draft_restore": "Restore",
     "draft_discard": "Discard",
+
+    "site_hub": "Site Hub",
+    "site_hub_hint": "One table of full site data. Pin columns, set the order of the scope filter and the scopes that are on by default (none ticked shows every column), and hide Master columns from the Hub.",
+    "site_hub_pinned": "Pinned columns (0 to 6)",
+    "site_hub_up": "Move up",
+    "site_hub_down": "Move down",
+    "site_hub_hidden": "Columns hidden in the Hub ({{n}})",
     "gadgets_title": "Navigation gadgets",
     "gadgets_note": "Small helpers on every page. These switches are for this browser only and change nothing for other people.",
     "gadgets_bar": "Quick toggles",

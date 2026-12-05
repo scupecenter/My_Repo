@@ -49,6 +49,7 @@ info:
     - 0.15.1065 (2026-11-29): GR-7, finance controls over the existing registers (migration 1065, mirror `db/sql/1065_finance_controls.sql`). Additive: `GET /finance-hub/controls` (3-way match per order beyond a tolerance, duplicate invoices by supplier and invoice number, custody per person) and in the finance_hub section of ui.features the widget `controls` and `match_tolerance_pct`. Derived and read only; no table, no permission change; approval limits by amount are not included. Payment block: `finance_hub.block_payment` (default false, Settings > Screens > Finance hub). When on, `POST`/`PATCH /registers/invoices/...` that leave `invoice_state` = Paid are refused (422, code `payment_blocked` on `/data/invoice_state`) while the 3-way match flags the order the invoice bills; the check runs in the API after the save and the request rolls back. No trigger, no stored flag, no permission change; bulk import is not covered.
     - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
     - 0.15.1477 (2026-12-01): consistency alert for register links (migration 1477, mirror `db/sql/1477_link_conflict_alert.sql`). Additive, notifications only. New alert rule kind `link_conflict` {register_key?, field_code?, min_rows 1..100000}: once a week, for every declared register link with at least `min_rows` approved current rows whose linked record in the target register is still open (neither approved nor voided), a notification to the audience of the rule; `AlertRuleInput.kind` and `AlertRule.kind` gain `link_conflict`, `GET /settings/alert-rules` lists the kind and a template. No record is changed. No grant, role or permission change.
+    - 0.15.997 (2026-11-29): the Site Hub (migration 0997, mirror `db/sql/0997_site_hub_defaults.sql`). Additive. `ui.features` gains the section `site_hub` `{pinned: 0 to 6 (default 2), scopes: [Site Master menu keys, at most 12], default_scopes: [keys, at most 12], hidden_cols: [Master column numbers, at most 400]}` (Settings > Screens > Interface). The Hub reads the existing `GET /site-master/master/rows`; no new path and no permission change.
 
     - 0.15.1541 (2026-12-01): suppliers per warehouse item (WH-10; migration 1541, mirror `db/sql/1541_wh_item_suppliers.sql`). Additive. `GET /warehouse/items/{item_id}/suppliers` (preferred first) and `PUT /warehouse/items/{item_id}/suppliers/{party_id}` (`state` listed, preferred or removed; System Admin or a delegate of warehouse.items.edit for all regions, a reason, audited; at most one preferred per item). New schema `WarehouseItemSupplier`. New admin function `admin_save_item_supplier` (same door and role as the reorder limit).
 
@@ -32174,6 +32175,24 @@ components:
       additionalProperties: false
       properties:
         recent_max: { type: integer, minimum: 1, maximum: 50 }
+    UiSiteHub:
+      type: object
+      description: '0.15.997 (migration 0997). The Site Hub (one table of full site data with a scope filter): `pinned` columns (0 to 6), the `scopes` order of the scope filter, the `default_scopes` on when nobody chose (empty = all) and the Master column numbers hidden in the Hub. Presentation only.'
+      additionalProperties: false
+      properties:
+        pinned: { type: integer, minimum: 0, maximum: 6 }
+        scopes:
+          type: array
+          maxItems: 12
+          items: { type: string, pattern: '^[a-z][a-z0-9_]{0,40}$' }
+        default_scopes:
+          type: array
+          maxItems: 12
+          items: { type: string, pattern: '^[a-z][a-z0-9_]{0,40}$' }
+        hidden_cols:
+          type: array
+          maxItems: 400
+          items: { type: integer, minimum: 0, maximum: 9999 }
     UiCharts:
       type: object
       description: '0.15.849 (B-025). The colour row of the timeline bars (Settings > Screens > Interface), 4 to 12 hex colours; the row repeats when a timeline has more rows than colours.'
@@ -32520,6 +32539,7 @@ components:
         polling: { $ref: '#/components/schemas/UiPolling' }
         records: { $ref: '#/components/schemas/UiRecords' }
         charts: { $ref: '#/components/schemas/UiCharts' }
+        site_hub: { $ref: '#/components/schemas/UiSiteHub' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
     UiFeaturesPatch:
@@ -32547,6 +32567,7 @@ components:
         polling: { $ref: '#/components/schemas/UiPolling' }
         records: { $ref: '#/components/schemas/UiRecords' }
         charts: { $ref: '#/components/schemas/UiCharts' }
+        site_hub: { $ref: '#/components/schemas/UiSiteHub' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
     UiFeaturesSetting:

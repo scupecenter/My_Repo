@@ -2478,6 +2478,23 @@ export const settingsHandlers = [
           if (typeof o.recent_max !== 'number' || !Number.isInteger(o.recent_max)) errs.push({ path: `${path}/recent_max`, code: 'invalid' });
           else if ((o.recent_max as number) < 1 || (o.recent_max as number) > 50) errs.push({ path: `${path}/recent_max`, code: 'out_of_range' });
         }
+      } else if (name === 'site_hub') {
+        for (const k of Object.keys(o)) if (!['pinned', 'scopes', 'default_scopes', 'hidden_cols'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        if (o.pinned !== undefined) {
+          if (typeof o.pinned !== 'number' || !Number.isInteger(o.pinned) || o.pinned < 0) errs.push({ path: `${path}/pinned`, code: 'invalid' });
+          else if (o.pinned > 6) errs.push({ path: `${path}/pinned`, code: 'out_of_range' });
+        }
+        for (const lk of ['scopes', 'default_scopes'] as const) {
+          const v = o[lk];
+          if (v === undefined) continue;
+          if (!Array.isArray(v) || v.some((x) => typeof x !== 'string' || !/^[a-z][a-z0-9_]{0,40}$/.test(x))) errs.push({ path: `${path}/${lk}`, code: 'invalid' });
+          else if (v.length > 12) errs.push({ path: `${path}/${lk}`, code: 'out_of_range' });
+        }
+        if (o.hidden_cols !== undefined) {
+          const v = o.hidden_cols;
+          if (!Array.isArray(v) || v.some((x) => typeof x !== 'number' || !Number.isInteger(x) || x < 0 || x > 9999)) errs.push({ path: `${path}/hidden_cols`, code: 'invalid' });
+          else if (v.length > 400) errs.push({ path: `${path}/hidden_cols`, code: 'out_of_range' });
+        }
       } else if (name === 'charts') {
         for (const k of Object.keys(o)) if (k !== 'tones') errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         const tn = o.tones;
