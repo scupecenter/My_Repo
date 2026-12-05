@@ -1,4 +1,3 @@
--- Mirror of apps/api/prisma/migrations/0101_site360_sections/migration.sql (0101 -> 100).
 -- 0101 (F15, 2026-11-15): SITE 360 menus. Each Master column carries a SET of menus (column metadata, owner decision 2026-11-15:
 -- a column may appear in several menus, for example HOTO and O&M). Defaults (owner plan 2026-11-15, Master order A = 1):
 -- design_acq = A:V; cw = W (Phase Gate) and AG:BY; sow = X:AF; te = BZ:EM; hoto = EN:EZ; om = FA:FM; dismantle = FN:FW; status = FX:GE (every menu).
