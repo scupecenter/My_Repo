@@ -15175,6 +15175,49 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/{key}/link-counts:
+    post:
+      tags: [registers]
+      operationId: getRegisterLinkCounts
+      summary: Roll-up counts of linked records for the records of a page (L-A7)
+      description: |
+        L-A7, read only (POST only to carry the id list), additive. For up to 200 records of one register: how many declared links each fills (`out`) and how many current records of other registers name it (`in`). Only records the caller may read in that register are counted for, and the records that name them are counted under row-level security, so a hidden record is not in the number. Ids the caller may not read are absent from `counts`.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [entity_ids]
+              properties:
+                entity_ids:
+                  type: array
+                  minItems: 1
+                  maxItems: 200
+                  items: {type: string, format: uuid}
+      responses:
+        '200':
+          description: The counts by entity id.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [counts]
+                properties:
+                  counts:
+                    type: object
+                    additionalProperties:
+                      type: object
+                      required: [out, in]
+                      properties:
+                        out: {type: integer}
+                        in: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /registers/{key}/link-suggest/{field}:
     get:
       tags: [registers]

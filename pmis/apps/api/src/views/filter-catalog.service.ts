@@ -685,6 +685,27 @@ export class FilterCatalogService {
       }
       out.push(field(k, f.label_en, f.label_ar ?? f.label_en, t, typed(expr, t), undefined, group));
     }
+    // L-A7: has / has no linked records, and roll-up counts, from the declared links (Settings > Register links; row-level security applies inside the subqueries,
+    // so a record the caller may not read is not counted). They are plain number fields: "has" = more than 0, "has no" = equal to 0, a roll-up = any comparison.
+    const linkOut = await this.db.tx.$queryRaw<{ field_code: string }[]>`
+      SELECT field_code FROM register_links WHERE is_active AND register_key = ${key} ORDER BY field_code LIMIT 60`;
+    for (const l of linkOut.filter((x) => CODE.test(`lnk_out_${x.field_code}`))) {
+      const lab = own.find((f) => f.code === l.field_code);
+      out.push(field(`lnk_out_${l.field_code}`, `Has link: ${lab?.label_en ?? l.field_code}`, `له ربط: ${lab?.label_ar ?? lab?.label_en ?? l.field_code}`, 'number',
+        Prisma.sql`(CASE WHEN coalesce(${data} ->> ${l.field_code}, '') <> '' THEN 1 ELSE 0 END)::numeric`, undefined, G.related));
+    }
+    const named = (only: string | null) => Prisma.sql`(SELECT count(DISTINCT x.entity_id) FROM register_links l
+        JOIN register_records x ON x.register_key = l.register_key AND x.is_current AND x.voided_at IS NULL AND (x.data ->> l.field_code) IN (r.entity_id::text, r.id::text)
+        WHERE l.is_active AND l.target_register = r.register_key ${only === null ? Prisma.empty : Prisma.sql`AND l.register_key = ${only}`})::numeric`;
+    const linkIn = await this.db.tx.$queryRaw<{ register_key: string; name_en: string; name_ar: string | null }[]>`
+      SELECT DISTINCT d.register_key, d.name_en, d.name_ar FROM register_links l JOIN register_definitions d ON d.register_key = l.register_key
+       WHERE l.is_active AND l.target_register = ${key} AND d.is_active ORDER BY d.register_key LIMIT 40`;
+    if (linkIn.length > 0) {
+      out.push(field('lnk_in_all', 'Records linked to this one (all registers)', 'سجلات مرتبطة بهذا السجل (كل السجلات)', 'number', named(null), undefined, G.related));
+      for (const rg of linkIn.filter((x) => CODE.test(`lnk_in_${x.register_key}`))) {
+        out.push(field(`lnk_in_${rg.register_key}`, `Linked records: ${rg.name_en}`, `سجلات مرتبطة: ${rg.name_ar ?? rg.name_en}`, 'number', named(rg.register_key), undefined, G.related));
+      }
+    }
     const entity = REGISTER_ENTITY[key];
     if (entity) {
       const custom = await this.db.tx.$queryRaw<

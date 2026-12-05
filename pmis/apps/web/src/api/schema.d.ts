@@ -9743,6 +9743,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/{key}/link-counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Roll-up counts of linked records for the records of a page (L-A7)
+         * @description L-A7, read only (POST only to carry the id list), additive. For up to 200 records of one register: how many declared links each fills (`out`) and how many current records of other registers name it (`in`). Only records the caller may read in that register are counted for, and the records that name them are counted under row-level security, so a hidden record is not in the number. Ids the caller may not read are absent from `counts`.
+         */
+        post: operations["getRegisterLinkCounts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/{key}/link-suggest/{field}": {
         parameters: {
             query?: never;
@@ -49016,6 +49036,44 @@ export interface operations {
                             same_site: boolean;
                             enforce: boolean;
                         }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getRegisterLinkCounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    entity_ids: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The counts by entity id. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        counts: {
+                            [key: string]: {
+                                out: number;
+                                in: number;
+                            };
+                        };
                     };
                 };
             };
