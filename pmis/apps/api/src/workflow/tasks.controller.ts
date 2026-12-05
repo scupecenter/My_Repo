@@ -12,6 +12,7 @@ import { MyWorkService } from './my-work.service';
 import { OverridesService } from './overrides.service';
 import { TaskDetailDto, TaskDetailService } from './task-detail.service';
 import { TransitionAction, TransitionResultDto, WorkflowService } from './workflow.service';
+import { downloadHeaders } from '../documents/naming';
 
 
 /** PM item 18: the reaction body is exactly `{emoji: "👍"}`; anything else is a plain 422 (the database re-checks the emoji list). */
@@ -215,11 +216,25 @@ export class TasksController {
   @Get('me/tasks.ics')
   async myTasksIcs(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response): Promise<string> {
     const body = await this.myWork.ics(auth);
-    res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
-    res.setHeader('Content-Disposition', 'attachment; filename="my-work.ics"');
-    res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
+    downloadHeaders(res, { name: 'my-work.ics', contentType: 'text/calendar; charset=utf-8' });
     return body;
+  }
+
+  /**
+   * The two numbers beside Approvals and My Work in the menu (N-002, N-024): one call instead of two list calls. Each number is the `counts.total` the matching
+   * list already answers (same scope, same rights, nothing new); a number the caller may not read is null. No row is returned.
+   */
+  @Get('me/menu-counts')
+  async menuCounts(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
+    const total = async (f: () => Promise<{ counts: { total: number } }>): Promise<number | null> => {
+      try { return (await f()).counts.total; } catch (e) { if (e instanceof ProblemException && e.getStatus() === 403) return null; throw e; }
+    };
+    const [approvals, my_work] = await Promise.all([
+      total(() => this.approvals.list(auth, { tab: 'all', limit: '1' }) as Promise<{ counts: { total: number } }>),
+      total(() => this.myWork.list(auth, { bucket: 'do_now', limit: '1' })),
+    ]);
+    res.setHeader('Cache-Control', 'private, no-store');
+    return { approvals, my_work };
   }
 
   @Get('approvals')
