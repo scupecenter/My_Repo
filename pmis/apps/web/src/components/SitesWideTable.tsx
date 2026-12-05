@@ -51,7 +51,8 @@ function useWidePendingChanges() {
       const bySite = new Map<string, Map<string, RegisterRecord>>();
       for (const r of p.items) {
         const item = String(r.data?.field_item ?? '');
-        if (!r.site_id || !item || !OPEN_CC.has(r.state) || r.is_current === false) continue;
+        // Open versions only: a draft is never `is_current` (that is the approved version in force), and only one open version exists per record.
+        if (!r.site_id || !item || !OPEN_CC.has(r.state)) continue;
         const m = bySite.get(r.site_id) ?? new Map<string, RegisterRecord>();
         if (!m.has(item)) m.set(item, r);
         bySite.set(r.site_id, m);

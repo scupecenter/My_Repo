@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
@@ -13,7 +13,7 @@ const S1 = 'a0000000-0000-4000-8000-000000000001';
 const S3 = 'a0000000-0000-4000-8000-000000000003';
 const App = () => <Routes><Route path="/sites" element={<Sites />} /></Routes>;
 const cc = (id: string, site: string, item: string, state: string, next: string, note?: string) => ({
-  id, register_key: 'change_control', site_id: site, state, is_current: true, last_return_note: note ?? null,
+  id, register_key: 'change_control', site_id: site, state, is_current: false, last_return_note: note ?? null,
   data: { field_item: item, old_value: 'Old', new_value: next },
 });
 
