@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { components } from '@/api/schema';
 import { buildGantt, pos, whatIf } from '@/lib/gantt';
+import { downloadGantt, ganttSvg, ZOOMS, zoomWidth, type GanttZoom } from '@/lib/ganttExport';
 import { SiteNetwork } from './SiteNetwork';
 
 type SiteDetail = components['schemas']['SiteDetail'];
@@ -13,19 +14,21 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
   const m = buildGantt(site.pipeline, today ?? new Date().toISOString().slice(0, 10));
   const [wiCode, setWiCode] = useState('');
   const [wiDays, setWiDays] = useState(0);
+  const [zoom, setZoom] = useState<GanttZoom>('fit');
   if (!m) return null;
   const wi = wiCode && wiDays !== 0 ? whatIf(m, wiCode, wiDays) : null;
   // the scale widens to hold the moved dates, so the real dates and the ghosts share one ruler
   const sm = wi ? { ...m, min: Math.min(m.min, ...Object.values(wi.moved)), max: Math.max(m.max, ...Object.values(wi.moved)) } : m;
   const movable = m.rows.filter((r) => r.actual === null && (r.actual ?? r.planned ?? r.baseline) !== null);
   const nm = (n: { name_en: string; name_ar?: string | null }) => (i18n.language === 'ar' && n.name_ar) || n.name_en;
-  const dot = (d: number | null, cls: string, label: string) => d === null ? null : (
-    <span key={label} title={label} className={`absolute top-1/2 z-10 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full ${cls}`} style={{ left: `${pos(sm, d)}%` }} />
+  const dot = (d: number | null, cls: string, label: string, milestone = false) => d === null ? null : (
+    <span key={label} title={label} data-shape={milestone ? 'diamond' : 'dot'} className={`absolute top-1/2 z-10 h-3 w-3 -translate-x-1/2 -translate-y-1/2 ${milestone ? 'rotate-45' : 'rounded-full'} ${cls}`} style={{ left: `${pos(sm, d)}%` }} />
   );
   const conflicts = m.deps.filter((d) => d.conflict).length;
   const depOf = (code: string) => m.deps.find((d) => d.to === code);
   const crit = m.critical;
   const isCrit = (code: string) => crit.codes.includes(code);
+  const width = zoomWidth(sm, zoom);
   const iso = (d: number) => new Date(d * 86_400_000).toISOString().slice(0, 10);
   const driverRow = crit.driver ? m.rows.find((r) => r.code === crit.driver) : null;
   return (
@@ -72,15 +75,24 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
           </span>
         )}
       </div>
+      <div className="mb-2 flex flex-wrap items-center gap-2 text-xs" data-testid="gantt-tools">
+        <label>{t('gantt.zoom')}
+          <select className="input ms-1" data-testid="gantt-zoom" value={zoom} onChange={(e) => setZoom(e.target.value as GanttZoom)}>
+            {ZOOMS.map((z) => <option key={z} value={z}>{t(`gantt.zoom_${z}`)}</option>)}
+          </select>
+        </label>
+        <button type="button" className="btn btn-ghost" data-testid="gantt-export" title={t('gantt.export_tip')}
+          onClick={() => downloadGantt(ganttSvg(m, (c) => { const r = m.rows.find((x) => x.code === c); return r ? nm(r.node) : c; }, { baseline: t('gantt.baseline'), planned: t('gantt.planned'), actual: t('gantt.actual'), today: t('gantt.today') }), `timeline-${site.site_code ?? 'site'}`)}>{t('gantt.export')}</button>
+      </div>
+      <div className="overflow-x-auto"><div className="relative" style={width ? { width: width + 168 } : undefined} data-testid="gantt-canvas" data-zoom={zoom}>
 
-      <div className="relative">
         <ul className="space-y-1">
           {m.rows.map((r) => {
             const dep = depOf(r.code);
             const lo = dep ? Math.min(pos(sm, dep.fromDay), pos(sm, dep.toDay)) : 0;
             const hi = dep ? Math.max(pos(sm, dep.fromDay), pos(sm, dep.toDay)) : 0;
             return (
-              <li key={r.code} className="flex items-center gap-2 text-sm" data-testid={`gantt-row-${r.code}`} data-critical={isCrit(r.code) ? 'true' : 'false'}>
+              <li key={r.code} data-ctx data-ctx-value={nm(r.node)} className="flex items-center gap-2 text-sm" data-testid={`gantt-row-${r.code}`} data-critical={isCrit(r.code) ? 'true' : 'false'}>
                 <span className={`w-40 shrink-0 truncate ${isCrit(r.code) ? 'border-s-2 border-late ps-1 font-semibold' : ''}`} title={isCrit(r.code) ? t('gantt.critical_row') : undefined}>{nm(r.node)}</span>
                 <span className="relative h-5 flex-1 rounded bg-card2" dir="ltr">
                   {dep && (
@@ -92,9 +104,9 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
                       style={{ left: `${lo}%`, width: `${hi - lo}%` }}
                     />
                   )}
-                  {dot(r.baseline, 'border-2 border-mute bg-card', t('gantt.baseline'))}
-                  {dot(r.planned, 'border-2 border-accent bg-card', t('gantt.planned'))}
-                  {dot(r.actual, 'bg-accent', t('gantt.actual'))}
+                  {dot(r.baseline, 'border-2 border-mute bg-card', t('gantt.baseline'), r.node.kind === 'milestone')}
+                  {dot(r.planned, 'border-2 border-accent bg-card', t('gantt.planned'), r.node.kind === 'milestone')}
+                  {dot(r.actual, 'bg-accent', t('gantt.actual'), r.node.kind === 'milestone')}
                   {wi?.moved[r.code] !== undefined && (
                     <span data-testid={`gantt-ghost-${r.code}`} title={t('gantt.whatif_ghost')} className="absolute top-1/2 z-10 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-late bg-card" style={{ left: `${pos(sm, wi.moved[r.code]!)}%` }} />
                   )}
@@ -110,7 +122,7 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
             </span>
           </div>
         )}
-      </div>
+      </div></div>
       </>)}
     </details>
   );

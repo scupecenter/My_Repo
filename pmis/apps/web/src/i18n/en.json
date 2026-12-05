@@ -9937,6 +9937,14 @@
     "docs": "{{n}} documents missing"
   },
   "gantt": {
+    "zoom": "Zoom",
+    "zoom_fit": "Fit",
+    "zoom_quarter": "Quarter",
+    "zoom_month": "Month",
+    "zoom_week": "Week",
+    "zoom_day": "Day",
+    "export": "Export image",
+    "export_tip": "Save the timeline as a PNG picture. Milestones are drawn as diamonds.",
     "title": "Timeline (read only)",
     "legend": "Hollow grey: baseline. Outlined: planned. Filled: actual. A thin line joins each stage to the one it waits for (red when it is dated earlier). The vertical line is today. Dates change only through the normal change flow.",
     "baseline": "Baseline",
