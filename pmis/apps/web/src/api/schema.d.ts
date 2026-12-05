@@ -2099,7 +2099,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Module keys of current assignments that name no module (read only) */
+        /**
+         * Module keys of current assignments that name no module (read only)
+         * @description Gap 33. Lists each module key held by a current assignment that is neither a built-in module nor a custom register (matched on the part before the first dot, like the database), with the number
+         *     of assignments and people holding it. Such a key grants nothing. Needs `admin.users` view. Nothing is changed. Writes refuse the same keys with 422 `unknown_module` (bulk-assign, bulk-update, copy).
+         */
         get: operations["listUnknownAssignmentModules"];
         put?: never;
         post?: never;
@@ -5372,7 +5376,7 @@ export interface paths {
         /**
          * Derived "stopped at" issue rows (computed, never stored)
          * @description 0.15.87. One row per stopped site: the site is not finished (not completed or cancelled, On-Air milestone MS6 not approved) and has an open task that is late
-         *     (SLA colour red) or blocked (rejected or suspended). The row shows the LATEST such task in workflow order. `category` and `blocker_reason` come from the map
+         *     (SLA colour red) or blocked (rejected or suspended). The row shows the LATEST such task in workflow order. 0.15.4153: a site whose uplink site (a site code of the file) is not On-Air is stopped by that cause too, category `Telecom`, reason `Uplink Site Not Ready`, `why` `uplink_not_ready`; still one row per site (a site that also has a late or blocked task keeps that row and gets `uplink_not_ready` true). `category` and `blocker_reason` come from the map
          *     `/settings/issue-task-map`; a task without a map row shows `Other` and `not_classified` true. Read only; the caller's regions of `issues` apply.
          */
         get: operations["listIssueStoppedRows"];
@@ -9923,6 +9927,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/risks/{entity_id}/create-issues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create issue on a Materialized risk (5139)
+         * @description 5139. Needs the Risks and Issue log modules and the Issues create right. The risk must have Status = Materialized (`risk_not_materialized`) and name at least one affected site (`no_affected_site`; the picker `affected_site_list`, else the site codes of `affected_site_ids`). One Issue draft (state entry) is created per site that has no issue for this risk yet; the issue names the risk (`risk_entity_id`). Sites that already have one are returned in `existing` and nothing is created for them, so a second call is safe.
+         */
+        post: operations["createRiskIssues"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/procurement/{entity_id}/receipts": {
         parameters: {
             query?: never;
@@ -14105,7 +14129,10 @@ export interface paths {
         };
         /** Where the CW PAC form takes its quantities (RG-ASB, migration 2912) */
         get: operations["getWarehousePacSettings"];
-        /** Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions) */
+        /**
+         * Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions)
+         * @description `If-Match` is optional; when it is sent, a stale version answers 412. A reason is required; the change is audited (`pac_qty_source_update`) with before and after.
+         */
         put: operations["putWarehousePacSettings"];
         post?: never;
         delete?: never;
@@ -35035,35 +35062,6 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
-    listUnknownAssignmentModules: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The keys, possibly none. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: {
-                            module_key: string;
-                            assignments: number;
-                            users: number;
-                        }[];
-                        total: number;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     listAssignments: {
         parameters: {
             query?: {
@@ -35091,6 +35089,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PageEnvelope"] & {
                         items?: components["schemas"]["Assignment"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listUnknownAssignmentModules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The keys, possibly none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            module_key: string;
+                            assignments: number;
+                            users: number;
+                        }[];
+                        total: number;
                     };
                 };
             };
@@ -49287,6 +49314,49 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    createRiskIssues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The issues created and the sites that already had one. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        created: {
+                            /** Format: uuid */
+                            entity_id: string;
+                            /** Format: uuid */
+                            record_id: string;
+                            /** Format: uuid */
+                            site_id: string;
+                            site_code: string;
+                        }[];
+                        existing: {
+                            /** Format: uuid */
+                            entity_id?: string | null;
+                            /** Format: uuid */
+                            site_id: string;
+                            site_code: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listProcurementOrderReceipts: {
         parameters: {
             query?: never;
@@ -57020,6 +57090,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
                         qty_source: "as_built" | "net";
                         version: number;
                         /** Format: date-time */
@@ -57045,6 +57116,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["WithReason"] & {
+                    /** @enum {string} */
                     qty_source: "as_built" | "net";
                 };
             };
@@ -57058,6 +57130,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
                         qty_source: "as_built" | "net";
                         version: number;
                         /** Format: date-time */
