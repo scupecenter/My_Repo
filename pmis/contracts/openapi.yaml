@@ -5,6 +5,7 @@ info:
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
+    - 0.15.1622 (2026-12-01): admin default of the comfort switches (migration 1622). New GET and PUT /settings/comfort-defaults (System Admin writes, with a reason, a step-up and If-Match; audited comfort_defaults_update). A person's own device choice still wins. Additive; it changes no data, mail or permission.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
@@ -14713,6 +14714,53 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/TrainingMode'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/comfort-defaults:
+    get:
+      tags: [settings]
+      operationId: getComfortDefaults
+      summary: The admin default of the comfort switches (0.15.1622)
+      description: Every signed-in user may read it (the screens use it when a person has not chosen for their own device). `can_edit` is true for a System Admin only. Every switch is on until an admin turns it off.
+      x-db-path: comfort_defaults_state
+      responses:
+        '200':
+          description: The state.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ComfortDefaults'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setComfortDefaults
+      summary: Set the admin default of the comfort switches (System Admin, reason, step-up, If-Match, audited) (0.15.1622)
+      description: |
+        System Admin only (403 `action_forbidden` otherwise, a delegate included). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required.
+        `values` holds only the switches to change (copy_link, skip_link, peek_keys, filter_folders, table_options, remember_scroll, totals_row), each true or false; the others keep their value. 422 for an unknown switch or a value that is not true or false. Saving what is already in force is 409 `invalid_transition`.
+        Audited `comfort_defaults_update` with the value before and after. A person's own choice "On this device" still wins over this default. No data, mail or permission changes.
+      x-step-up: true
+      x-db-path: admin_set_comfort_defaults
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ComfortDefaultsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ComfortDefaults'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
@@ -35486,6 +35534,47 @@ components:
             on: { type: boolean }
             text_en: { type: string, maxLength: 200 }
             text_ar: { type: string, maxLength: 200 }
+    ComfortDefaults:
+      type: object
+      description: '0.15.1622. The admin default of the comfort switches (setting `ui.comfort_defaults`, migration 1622).'
+      required: [values, version, can_edit]
+      properties:
+        values: { $ref: '#/components/schemas/ComfortSwitches' }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean, description: A System Admin only. }
+    ComfortDefaultsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [values]
+          properties:
+            values: { $ref: '#/components/schemas/ComfortSwitchesPatch' }
+    ComfortSwitches:
+      type: object
+      description: The seven comfort switches; true is on.
+      required: [copy_link, skip_link, peek_keys, filter_folders, table_options, remember_scroll, totals_row]
+      properties:
+        copy_link: { type: boolean }
+        skip_link: { type: boolean }
+        peek_keys: { type: boolean }
+        filter_folders: { type: boolean }
+        table_options: { type: boolean }
+        remember_scroll: { type: boolean }
+        totals_row: { type: boolean }
+    ComfortSwitchesPatch:
+      type: object
+      description: The switches to change; the others keep their value.
+      additionalProperties: false
+      properties:
+        copy_link: { type: boolean }
+        skip_link: { type: boolean }
+        peek_keys: { type: boolean }
+        filter_folders: { type: boolean }
+        table_options: { type: boolean }
+        remember_scroll: { type: boolean }
+        totals_row: { type: boolean }
     NavLayout:
       type: object
       description: '0.15.1. The shared order of the side menu (setting `nav.layout`).'
