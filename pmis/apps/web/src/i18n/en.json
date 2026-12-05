@@ -7064,7 +7064,15 @@
     "partial_credit_on": "Partial credit is ON.",
     "partial_credit_off": "Partial credit is OFF (default).",
     "partial_credit_turn_on": "Turn on",
-    "partial_credit_turn_off": "Turn off"
+    "partial_credit_turn_off": "Turn off",
+    "widget_registry_title": "Shared widgets and KPIs",
+    "widget_registry_note": "One list of the dashboard cards, KPI tiles, custom widgets and hub widgets. When on, the screens take their order and names from this list. It never shows, hides or opens a widget, so nobody sees more than before. When off (default) every screen keeps its own list.",
+    "widget_registry_on": "The shared list is ON.",
+    "widget_registry_off": "The shared list is OFF (default).",
+    "widget_registry_turn_on": "Turn on",
+    "widget_registry_turn_off": "Turn off",
+    "widget_registry_count": "{{n}} entries",
+    "widget_registry_where": "Where each entry is defined and which register it reads"
   },
   "deriveRules": {
     "title": "Derived values between registers",

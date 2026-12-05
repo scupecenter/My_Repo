@@ -13,6 +13,7 @@ import {
   type DashboardTab,
 } from "@/api/dashboardSettings";
 import { usePartialCredit, useSetPartialCredit } from "@/api/partialCredit";
+import { useSetWidgetRegistry, useWidgetRegistry } from "@/api/widgetRegistry";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
 import { moveRow, setSection, tabRows, toggleWidth, toLayout, type CardRow } from "../dashboardLayout";
@@ -409,6 +410,7 @@ export function DashboardSettings() {
     </section>
     <FlowSettingsPanel />
     <PartialCreditCard />
+      <WidgetRegistryCard />
       <ShareLinksCard />
     </>
   );
@@ -444,6 +446,72 @@ function PartialCreditCard() {
           onClose={() => setOpen(false)}
           testid="partial-credit-dialog"
           title={t("dashSettings.partial_credit_title")}
+          busy={set.isPending}
+          error={set.isError ? errText(set.error, t) : null}
+          onSubmit={(reason) =>
+            set.mutate(
+              { version: s.version, body: { enabled: !s.enabled, reason } },
+              {
+                onSuccess: () => {
+                  toast(t("settings.audited"));
+                  setOpen(false);
+                },
+              },
+            )
+          }
+        />
+      )}
+    </section>
+  );
+}
+
+/** ENG-26 (migration 3090): the switch of the shared widget and KPI registry (off by default) and the list it holds. */
+function WidgetRegistryCard() {
+  const { t, i18n } = useTranslation();
+  const toast = useToast();
+  const q = useWidgetRegistry();
+  const set = useSetWidgetRegistry();
+  const [open, setOpen] = useState(false);
+  if (!q.data)
+    return (
+      <section className="card p-4" data-testid="widget-registry-card">
+        <QueryFallback queries={[q]} testid="widget-registry-loading" />
+      </section>
+    );
+  const s = q.data;
+  return (
+    <section className="card space-y-2 p-4" data-testid="widget-registry-card">
+      <h2 className="font-bold">{t("dashSettings.widget_registry_title")}</h2>
+      <p className="text-sm text-mute">{t("dashSettings.widget_registry_note")}</p>
+      <p className="text-sm" data-testid="widget-registry-state">
+        {s.enabled ? t("dashSettings.widget_registry_on") : t("dashSettings.widget_registry_off")}
+      </p>
+      <button className="btn" data-testid="widget-registry-change" onClick={() => setOpen(true)}>
+        {s.enabled ? t("dashSettings.widget_registry_turn_off") : t("dashSettings.widget_registry_turn_on")}
+      </button>
+      <details>
+        <summary className="cursor-pointer text-sm">
+          {t("dashSettings.widget_registry_where")} ({t("dashSettings.widget_registry_count", { n: s.entries.length })})
+        </summary>
+        <table className="mt-2 w-full text-sm" data-testid="widget-registry-table">
+          <tbody>
+            {s.entries.map((e) => (
+              <tr key={`${e.surface}-${e.kind}-${e.code}`}>
+                <td className="pe-2 font-mono">{e.code}</td>
+                <td className="pe-2">{(i18n.language === "ar" && e.label_ar) || e.label_en}</td>
+                <td className="pe-2 text-mute">{e.surface} / {e.kind}</td>
+                <td className="text-mute">{e.register_key ?? ""}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
+      {open && (
+        <FormDialog
+          open
+          onClose={() => setOpen(false)}
+          testid="widget-registry-dialog"
+          title={t("dashSettings.widget_registry_title")}
           busy={set.isPending}
           error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) =>
