@@ -15,6 +15,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON message_attachments, message_links, m
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON task_instances, workflow_steps, comments, task_level_actors, task_level_voters, comment_mentions FROM pmis_app;  -- 014: the approval engine writes only through wf_* functions
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON comment_reactions FROM pmis_app;  -- 0346: reactions are written only through comment_react / comment_unreact
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON task_checklist_items FROM pmis_app;  -- 0887: checklist items are written only through task_checklist_add / task_checklist_set / task_checklist_remove
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON time_entries, timesheet_weeks FROM pmis_app;  -- 1452: written only through time_entry_set / time_timer_start / time_timer_stop / time_week_submit / time_week_decide (read through the row-level policies)
 REVOKE ALL ON company_score_history FROM pmis_app;  -- 1181: frozen company scores are written only through admin_company_score_freeze / company_score_freeze_write and read through company_score_history_json
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON register_records, register_steps, register_level_actors, register_level_voters, register_definitions, register_fields, register_sections, register_task_sources, procurement_records, gecol_records, hlc_records, permit_records FROM pmis_app;  -- 0019: register records and their approved projections only through reg_* functions
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON holidays, work_calendars, sla_rules, sla_rule_sets, sla_rule_set_items, permit_types FROM pmis_app;  -- 0017: calendar and SLA configuration only through admin_save_holiday, admin_delete_holiday, admin_save_weekend_days and the admin_*_sla_rule_set functions (audited, with a reason)
@@ -129,6 +130,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON document_texts FROM pmis_app;  -- 025
 
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON push_subscriptions FROM pmis_app;  -- 0256: browsers are written only through the push_* functions
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON notification_user_prefs, notification_decisions FROM pmis_app;  -- 0583: personal notification choices and decisions only through the notif_my_* functions (owner pmis_definer)
+REVOKE ALL ON rate_limit_events FROM pmis_app;  -- 1380 (S-4): the rate-limit windows only through rl_hit, rl_fail_state, rl_fail_add, rl_reset and rl_sweep (owner pmis_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON wh_gate_log FROM pmis_app;  -- 0851: the gate log is written only through wh_gate_log_add (owner pmis_definer, audited)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON register_link_fills FROM pmis_app;  -- 0772: the link fill rules are written only through admin_save_register_link_fills (version, reason, audit; owner pmis_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON job_registry FROM pmis_app;  -- 1097: the scheduler registry is written only through admin_save_job_registry (owner pmis_definer)
