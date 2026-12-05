@@ -9,6 +9,17 @@
 --   1. org_currency_json(): any signed-in user. The code and position (the setting, or the default), the defaults, version (seconds of the last change, 0 when never changed), updated_at.
 --   2. admin_save_org_currency(code, position, reason, version): admin.settings edit for all regions, a reason, If-Match; one audit row `org_currency_update`.
 
+-- The setting is guarded like 0294 and 1497: a direct write to org.currency is refused, it changes only through admin_save_org_currency (admin, reason, audited).
+DROP TRIGGER IF EXISTS b_settings_org_currency ON settings;
+DROP TRIGGER IF EXISTS b_settings_org_currency_update ON settings;
+DROP TRIGGER IF EXISTS b_settings_org_currency_delete ON settings;
+CREATE TRIGGER b_settings_org_currency BEFORE INSERT ON settings FOR EACH ROW
+  WHEN (NEW.key = 'org.currency') EXECUTE FUNCTION settings_guarded_keys();
+CREATE TRIGGER b_settings_org_currency_update BEFORE UPDATE ON settings FOR EACH ROW
+  WHEN (OLD.key = 'org.currency' OR NEW.key = 'org.currency') EXECUTE FUNCTION settings_guarded_keys();
+CREATE TRIGGER b_settings_org_currency_delete BEFORE DELETE ON settings FOR EACH ROW
+  WHEN (OLD.key = 'org.currency') EXECUTE FUNCTION settings_guarded_keys();
+
 CREATE OR REPLACE FUNCTION org_currency_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE s record;
