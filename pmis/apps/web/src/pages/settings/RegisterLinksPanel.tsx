@@ -43,7 +43,7 @@ export function RegisterLinksPanel() {
   const [add, setAdd] = useState({ from: '', field: '', to: '' });
   const [edit, setEdit] = useState({ labels: '', din: '', dnl: '' });
   const ar = i18n.language === 'ar';
-  const links = q.data?.links ?? [];
+  const links: RegisterLinkEntry[] = q.data?.links ?? [];
   const regs = defs.data ?? [];
   const nameOf = (k: string) => { const d = regs.find((x) => x.register_key === k); return d ? (ar && d.name_ar) || d.name_en : k; };
   const textFields = regs.find((d) => d.register_key === add.from)?.fields.filter((f) => f.type === 'text') ?? [];
