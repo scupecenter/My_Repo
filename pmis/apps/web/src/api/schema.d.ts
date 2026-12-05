@@ -7716,6 +7716,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/baseline/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Baseline versions (F-3) */
+        get: operations["listBaselineVersions"];
+        put?: never;
+        /**
+         * Create a draft baseline from the plan in force
+         * @description The draft starts with the entries of the latest approved version (the plan in force). Entries are then edited with `PUT .../entries` and the version is approved with `POST .../approve`.
+         */
+        post: operations["createBaselineVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/baseline/versions/{version_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One baseline version with its entries */
+        get: operations["getBaselineVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/baseline/versions/{version_id}/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save one entry of a draft version (upsert per site and milestone)
+         * @description A milestone baseline follows the baseline of the previous milestone (mapping.csv line 22): a date before the previous milestone's saved baseline answers 422 `before_previous_milestone`, after the next milestone's saved baseline 422 `after_next_milestone`. Only drafts are edited (409 otherwise).
+         */
+        put: operations["saveBaselineEntry"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/baseline/versions/{version_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a draft baseline (supersedes the version in force)
+         * @description The version in force becomes `superseded` and the draft becomes `approved`. The status change is what the variance capture (PR
+         */
+        post: operations["approveBaselineVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/data-reset": {
         parameters: {
             query?: never;
@@ -16981,6 +17059,36 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        BaselineVersionSummary: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+            label?: string;
+            /** @enum {string} */
+            status: "draft" | "approved" | "superseded";
+            /** Format: date-time */
+            created_at?: string;
+            approved_by?: string | null;
+            approved_at?: string | null;
+            entries?: number;
+            sites?: number;
+        };
+        BaselineEntry: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            version_id?: string;
+            /** Format: uuid */
+            site_id: string;
+            site_code?: string;
+            region_id?: number;
+            milestone_code: string;
+            baseline_date?: string | null;
+            planned_start?: string | null;
+        };
+        BaselineVersion: components["schemas"]["BaselineVersionSummary"] & {
+            entries?: components["schemas"]["BaselineEntry"][];
+        };
         /** @description 0.15.731. The API token setting (`security.api_tokens`, migration 0890). */
         ApiTokenSetting: {
             enabled: boolean;
@@ -45585,6 +45693,151 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listBaselineVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The versions, newest first, with their entry and site counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["BaselineVersionSummary"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createBaselineVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & {
+                    label: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created draft. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BaselineVersionSummary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getBaselineVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BaselineVersion"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    saveBaselineEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & {
+                    /** Format: uuid */
+                    site_id: string;
+                    milestone_code: string;
+                    baseline_date: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved entry. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BaselineEntry"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    approveBaselineVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description Approved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BaselineVersionSummary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getDataReset: {
