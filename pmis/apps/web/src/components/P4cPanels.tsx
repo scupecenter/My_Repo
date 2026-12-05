@@ -306,8 +306,8 @@ export function HlcLegacyDialog({ open, onClose }: { open: boolean; onClose: () 
 }
 
 /** D60: the generic picker of a declared link (table register_links): any field that names a record of another register, without a hand-coded picker. */
-export function RecordLinkSelect({ registerKey, field, siteId, value, onChange, editable, invalid, targetLabel, hint: typedHint }: {
-  registerKey: string; field: string; siteId: string | null | undefined; value: unknown; onChange: (v: string | null) => void; editable: boolean; invalid?: boolean; targetLabel?: string; hint?: string;
+export function RecordLinkSelect({ registerKey, field, siteId, value, onChange, onPicked, editable, invalid, targetLabel, hint: typedHint }: {
+  registerKey: string; field: string; siteId: string | null | undefined; value: unknown; onChange: (v: string | null) => void; onPicked?: (entityId: string) => void; editable: boolean; invalid?: boolean; targetLabel?: string; hint?: string;
 }) {
   const { t } = useTranslation();
   const hint = t(`p4c.link_hint_${field}`, { defaultValue: '' });
@@ -322,7 +322,7 @@ export function RecordLinkSelect({ registerKey, field, siteId, value, onChange, 
     <div data-testid={`reg-link-select-${field}`}>
       {editable
         ? (
-          <select id={`reg-field-${field}`} data-testid={`reg-field-${field}`} className="input" aria-invalid={invalid || undefined} value={cur} onChange={(e) => onChange(e.target.value || null)}>
+          <select id={`reg-field-${field}`} data-testid={`reg-field-${field}`} className="input" aria-invalid={invalid || undefined} value={cur} onChange={(e) => { onChange(e.target.value || null); if (e.target.value) onPicked?.(e.target.value); }}>
             <option value="">{t('p4c.link_none', { target: targetLabel ?? '' })}</option>
             {items.map((i) => <option key={i.entity_id} value={i.entity_id}>{i.label}</option>)}
             {cur && !chosen && <option value={cur}>{cur.slice(0, 8)}</option>}
@@ -333,7 +333,7 @@ export function RecordLinkSelect({ registerKey, field, siteId, value, onChange, 
         <div className="mt-1 flex flex-wrap items-center gap-2 text-sm" data-testid={`reg-link-suggest-${field}`}>
           <span className="text-mute">{t('p4c.link_suggested')}</span>
           {suggestions.map((s) => (
-            <button key={s.entity_id} type="button" className="chip underline" data-testid={`reg-link-suggest-use-${s.entity_id}`} title={t(`p4c.link_suggest_${s.reason}`)} onClick={() => onChange(s.entity_id)}>{s.label}</button>
+            <button key={s.entity_id} type="button" className="chip underline" data-testid={`reg-link-suggest-use-${s.entity_id}`} title={t(`p4c.link_suggest_${s.reason}`)} onClick={() => { onChange(s.entity_id); onPicked?.(s.entity_id); }}>{s.label}</button>
           ))}
         </div>
       )}
