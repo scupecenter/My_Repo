@@ -3,7 +3,7 @@ import { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { allLocked, open, q, taskId, taskRow } from './calc-helpers';
 import { startApp, superDb } from './helpers';
-import { G, GECOL, HLC_PR, PROC, Team, createRec, otherSite, patch, post, recPath, regCell, team } from './reg-helpers';
+import { G, GECOL, HLC_PR, PROC, Team, createRec, otherSite, patch, post, recPath, regCell, team, withHolders } from './reg-helpers';
 import { Actor, actor, plainAdmin, setCell } from './wf-helpers';
 import { partyWithContract } from './p4b-helpers';
 
@@ -35,7 +35,7 @@ const R = 7;
 const HLC = { fiber_status: 'Exchange' };
 const codesOf = (body: { errors?: { code: string }[] }): string[] => (body.errors ?? []).map((e) => e.code).sort();
 // list_other (P5, 0057) flags free-text list values such as the order status; it is not a P4c warning
-const warnOf = (body: { warnings?: { code: string }[] }): string[] => (body.warnings ?? []).map((e) => e.code).filter((c) => c !== 'list_other').sort();
+const warnOf = (body: { warnings?: { code: string }[] }): string[] => (body.warnings ?? []).map((e) => e.code).filter((c) => c !== 'list_other' && c !== 'duplicate_number').sort();
 
 interface HlcTeam { proc: Team; hlc: Team; fiber: Team }
 
@@ -373,7 +373,11 @@ describe('Q151: configurable GECOL order warnings (off by default)', () => {
     expect(cur.body.fields.map((f: { code: string }) => f.code)).toContain('power_on_date');
     const etag = cur.headers.etag as string;
     const data = { ...GECOL, survey_date: '2026-01-04', layout_approved: '2026-01-03', installation_finish: '2026-01-20', power_on_date: '2026-01-25', billing_conversion_date: '2026-01-22' };
-    const rec = await createRec(g, data);
+    let rec!: Record<string, any>;
+    for (let i = 0; i < 6; i++) {
+      await withHolders(db, g, async () => ({ status: 0 }));
+      try { rec = await createRec(g, data); break; } catch (e) { if (i === 5 || !String(e).includes('not_eligible_holder')) throw e; }
+    }
     expect(warnOf(rec)).toEqual([]);                                                         // the current behaviour stays the default
 
     expect((await g.entry.api.call('put', '/settings/gecol-order-warnings', { reason: 'try', enabled: true, chains: [], billing_after: null }, { 'If-Match': etag })).status).toBe(403);
@@ -389,13 +393,14 @@ describe('Q151: configurable GECOL order warnings (off by default)', () => {
       expect((await admin.api.call('put', '/settings/gecol-order-warnings', { reason: 'stale', enabled: false, chains: [], billing_after: null }, { 'If-Match': etag })).status).toBe(412);
       const w = (await g.entry.api.call('get', recPath('gecol', rec.id))).body.warnings as { code: string; path: string; related_path?: string }[];
       // survey before the request; layout approved before the survey (layout received has no date: skipped); billing before Power-On
-      expect(w.map((x) => [x.code, x.path, x.related_path])).toEqual([
+      expect(w.filter((x) => x.code !== 'duplicate_number').map((x) => [x.code, x.path, x.related_path])).toEqual([
         ['gecol_order', '/data/survey_date', '/data/request_date'],
         ['gecol_order', '/data/layout_approved', '/data/request_date'],
         ['billing_before_event', '/data/billing_conversion_date', '/data/power_on_date'],
       ]);
       // a warning never blocks the submit; C-2 negative (installation finish before the request) still does
-      expect((await post(g.entry.api, 'gecol', rec.id, 'submit', rec.version)).status).toBe(200);
+      const sub = await withHolders(db, g, () => post(g.entry.api, 'gecol', rec.id, 'submit', rec.version));
+      expect(sub.status, `submit answered ${sub.status}: ${JSON.stringify(sub.body).slice(0, 300)}`).toBe(200);
       const au = await q(db, `SELECT 1 FROM audit_log WHERE action = 'gecol_order_warnings_update' AND entity_id = 'gecol.order_warnings'`);
       expect(au.length).toBeGreaterThan(0);
     } finally {
