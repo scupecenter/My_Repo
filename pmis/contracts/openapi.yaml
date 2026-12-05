@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: GSDN Workspace API
-  version: 0.15.156
+  version: 0.15.157
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.1844 (2026-12-04): the Audit Log joins the retention engine (migration 2928_audit_log_retention, mirror `db/sql/2928_audit_log_retention.sql`). Additive. `audit_log_days` (default and floor 365) replaces the fixed `audit_log_years`; the nightly purge archives the expired prefix into `audit_log_archive` before deleting it. New `GET /audit-log/archive` (System Admin, every read audited).
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
@@ -7325,6 +7326,87 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '410': { $ref: '#/components/responses/Gone' }
+  /audit-log/archive:
+    get:
+      tags: [audit]
+      operationId: listAuditArchive
+      summary: The archived prefix of the Audit Log (migration 2928_audit_log_retention)
+      description: >-
+        The rows the retention purge moved out of the Audit Log, newest first.
+        System Admin only; every read is itself audited. Filter by `from`, `to`,
+        `action`, `q` (entity id, request id or module) and a cursor.
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+        - { name: action, in: query, schema: { type: string } }
+        - { name: q, in: query, schema: { type: string } }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: A page of archived rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, page]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/AuditArchiveEntry' }
+                  page: { $ref: '#/components/schemas/PageInfo' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /audit-log/archive/exports:
+    post:
+      tags: [audit]
+      operationId: exportAuditArchive
+      summary: Export the archived prefix of the Audit Log as CSV (migration 8014_audit_log_retention_export)
+      description: >-
+        System Admin only (403 `action_forbidden` otherwise). Above the row cap the
+        export is refused with the exact count (`too_many_rows`), never cut. Start,
+        refusal, completion and every download ride the Audit Log. Filter by `from`,
+        `to`, `action`, `q`.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                from: { type: string, format: date-time }
+                to: { type: string, format: date-time }
+                action: { type: string, maxLength: 80 }
+                q: { type: string, maxLength: 200 }
+      responses:
+        '202':
+          description: The export job.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Job' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /audit-log/archive/exports/{id}/download:
+    get:
+      tags: [audit]
+      operationId: downloadAuditArchiveExport
+      summary: Download an archive export (the requester's own, before it expires)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The CSV.
+          content:
+            text/csv: {}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '410': { $ref: '#/components/responses/Gone' }
   /audit-log/field-changes:
     get:
       tags: [audit]
@@ -11551,8 +11633,11 @@ paths:
     get:
       tags: [settings]
       operationId: getLogRetention
-      summary: Retention of the System Log and the security log
-      description: The Audit Log is kept 10 years, is never purged and is **not settable** (`audit_log_years` is read-only).
+      summary: Retention of the System Log, the security log and the Audit Log
+      description: >-
+        The Audit Log keeps `audit_log_days` (default and floor 365); the nightly purge
+        archives the expired prefix into `audit_log_archive` before deleting it
+        (migration 2928_audit_log_retention).
       responses:
         '200':
           description: Retention.
@@ -11568,7 +11653,7 @@ paths:
       operationId: setLogRetention
       summary: Set the retention days of the System Log and the security log
       description: |
-        Closed schema: `audit_log_years` or any other key is 422 `validation_failed`; a value below its minimum is 422 with the field error.
+        Closed schema: any other key is 422 `validation_failed`; a value below its minimum is 422 with the field error.
         **Reducing** any value needs step-up and emits the mandatory alert `retention_reduced` to the System Admins (in-app and email); raising a value needs no step-up. Every change is audited with before and after values and the reason. The purge job applies the new value on its next run.
       x-step-up: when any value is smaller than the current one (retention reduced)
       x-db-path: log_set_retention
@@ -38171,24 +38256,56 @@ components:
         thresholds: { $ref: '#/components/schemas/NotificationThresholds' }
         columns: { type: array, items: { $ref: '#/components/schemas/NotificationPolicyColumn' } }
         matrix: { type: array, items: { $ref: '#/components/schemas/NotificationPolicyRow' } }
+    AuditArchiveEntry:
+      type: object
+      required: [id, at, action, entity_type, is_admin_override, archived_at]
+      properties:
+        id: { type: integer, format: int64 }
+        at: { type: string, format: date-time }
+        actor: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        on_behalf_of: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        action: { type: string }
+        entity_type: { type: string }
+        entity_id: { type: [string, 'null'] }
+        site_id: { type: [string, 'null'], format: uuid }
+        region_id: { type: [integer, 'null'] }
+        module_key: { type: [string, 'null'] }
+        before: { type: [object, 'null'] }
+        after: { type: [object, 'null'] }
+        reason: { type: [string, 'null'] }
+        is_admin_override: { type: boolean }
+        ip: { type: [string, 'null'] }
+        user_agent: { type: [string, 'null'] }
+        request_id: { type: [string, 'null'] }
+        session_id: { type: [string, 'null'], format: uuid }
+        auth_method: { type: [string, 'null'] }
+        mfa: { type: [boolean, 'null'] }
+        stepup_verified: { type: [boolean, 'null'] }
+        via: { type: [string, 'null'] }
+        batch_id: { type: [string, 'null'], format: uuid }
+        batch_row: { type: [string, 'null'], format: uuid }
+        device: { type: [object, 'null'] }
+        job_name: { type: [string, 'null'] }
+        archived_at: { type: string, format: date-time, description: When the retention purge archived the row. }
     LogRetention:
       type: object
-      required: [system_log_days, security_log_days, audit_log_years, version]
+      required: [system_log_days, security_log_days, audit_log_days, version]
       properties:
         system_log_days: { type: integer, minimum: 90, maximum: 3650, default: 365 }
         security_log_days: { type: integer, minimum: 365, maximum: 3650, default: 730 }
-        audit_log_years: { type: integer, const: 10, readOnly: true, description: 'Fixed at 10 years; the Audit Log is never purged and this is not settable.' }
+        audit_log_days: { type: integer, minimum: 365, maximum: 3650, default: 365, description: 'migration 2928_audit_log_retention: the expired prefix is archived before the purge.' }
         version: { type: integer }
         updated_at: { type: string, format: date-time }
         updated_by: { $ref: '#/components/schemas/UserRef' }
     LogRetentionInput:
       type: object
       additionalProperties: false
-      required: [reason, system_log_days, security_log_days]
+      required: [reason, system_log_days, security_log_days, audit_log_days]
       properties:
         reason: { $ref: '#/components/schemas/Reason' }
         system_log_days: { type: integer, minimum: 90, maximum: 3650 }
         security_log_days: { type: integer, minimum: 365, maximum: 3650 }
+        audit_log_days: { type: integer, minimum: 365, maximum: 3650 }
     SecurityEvent:
       type: string
       enum: [sign_in_started, sign_in_succeeded, callback_account_mismatch, sign_in_failed, sign_in_locked, sign_in_rate_limited, signed_out, session_expired, session_ended, session_revoked_by_admin, mfa_exemption_granted, mfa_exemption_revoked, step_up_passed, step_up_failed, break_glass_used, two_factor_passed, two_factor_failed, recovery_code_used, two_factor_enrolled, password_changed, password_reset, project_data_reset]

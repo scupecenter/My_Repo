@@ -2014,12 +2014,12 @@
     "sensitive_note": "Changing a security or system row, or the rate cap, needs step-up and a System Admin acting without delegation."
   },
   "ret": {
+    "audit_fixed": "{{years}} years",
     "title": "Log retention",
     "system": "System log (days)",
     "security": "Security log (days)",
-    "audit": "Audit log",
-    "audit_fixed": "{{years}} years",
-    "audit_note": "Fixed. Never purged.",
+    "audit": "Audit log (days)",
+    "audit_note": "Expired rows are archived before the purge.",
     "minimum": "Minimum {{min}} days",
     "warning": "Reducing a value needs step-up and raises a mandatory alert to the System Admins.",
     "saved_reduced": "Saved. The mandatory alert was raised."
@@ -2051,6 +2051,8 @@
     "verify": "Verify integrity: {{log}}",
     "export": "Export CSV",
     "exported": "Export downloaded.",
+    "export_archive": "Archive (CSV)",
+    "export_archive_hint": "Download the archived prefix of the Audit Log as CSV.",
     "from": "From",
     "to": "To",
     "outcome": "Outcome",
@@ -5325,6 +5327,8 @@
     "integrity_start_job": "Start the check as a job",
     "integrity_open_runs": "Open Integrity checks",
     "export": "Export",
+    "export_archive": "Export archive",
+    "export_archive_hint": "Download the archived part of the audit log (System Admin only).",
     "exported": "Export downloaded.",
     "d_diff": "Before and after",
     "d_field": "Field",
