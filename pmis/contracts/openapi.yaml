@@ -43,6 +43,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.1661 (2026-12-02): AI integration foundation (migration 1661, mirror `db/sql/1661_ai_foundation.sql`). Access mode off/read/read_write, off by default (no read, no write), admin-only, every mode change audited. Provider abstraction: a local model server on the internal network (Ollama or any OpenAI-compatible endpoint) or an external provider, each with its own endpoint, model list, default model and timeout; a failed call may fall back to the other provider; nothing leaves the network while `external_allowed` is off. Provider keys are write-only and stored encrypted; per-feature switches, daily limits and a per-use audit. Additive: `GET`/`PUT /settings/ai`, `PUT /settings/ai/key`, `GET /settings/ai/calls`.
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
     - 0.15.3150 (2026-12-02): ENG-28, one shared calendar engine (migration 3150, mirror `db/sql/3150_calendar_engine.sql`). Additive. New `GET /settings/calendar/engine` (`getCalendarEngine`, every signed-in user; `CalendarEngine`: `enabled`, `version` the ETag, `can_edit`) and `PUT /settings/calendar/engine` (`setCalendarEngine`, `CalendarEngineInput`: `enabled` and a `reason`; If-Match; a System Admin or a delegate of `calendars` edit for all regions, the door the calendar settings already use; audited as `calendar_engine_update`). The switch is off by default and with it off every behaviour is the one before. On, the escalation of the notification policy counts working days with the shared engine (the default calendar, holidays taken out) and the dashboard calendar flag is read from the same engine. No new permission, table or role. Spec `docs/specs/eng-28-calendar-engine.md`.
@@ -12926,6 +12927,56 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/ai:
+    get:
+      operationId: getAiConfig
+      summary: The AI configuration (0.15.1661)
+      description: Access off by default (no read, no write). Every signed-in user reads the public part (the mode and the feature switches); the full configuration, the key state and the usage numbers only for an admin of `ai`. ETag on the full read.
+      tags: [Settings]
+      responses:
+        '200': { description: The state., content: { application/json: { schema: { $ref: '#/components/schemas/AiState' } } }, headers: { ETag: { schema: { type: string } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      operationId: setAiConfig
+      summary: Set the AI configuration (reason, step-up, If-Match, audited) (0.15.1661)
+      description: A System Admin or an all-regions delegate of `ai` edit. The mode `access` is off / read / read_write (write needs read; off is the instant kill switch) and every change is audited. The active provider is local or external; each provider carries its endpoint, model list with a default and a timeout. An external endpoint needs https on a public address; a local endpoint must resolve to loopback or private addresses. Nothing leaves the network while `external_allowed` is off.
+      tags: [Settings]
+      requestBody: { required: true, content: { application/json: { schema: { allOf: [{ $ref: '#/components/schemas/AiConfig' }, { type: object, required: [reason], properties: { reason: { type: string, minLength: 3, maxLength: 1000 } } }] } } } }
+      responses:
+        '200': { description: Saved., content: { application/json: { schema: { $ref: '#/components/schemas/AiState' } } }, headers: { ETag: { schema: { type: string } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /settings/ai/key:
+    put:
+      operationId: setAiKey
+      summary: Set or replace one provider key (write-only, encrypted at rest) (0.15.1661)
+      description: One key per provider (local or external). The key is encrypted before it is stored and is never returned by any endpoint. Reason and step-up, audited without the value.
+      tags: [Settings]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [provider, key, reason], properties: { provider: { type: string, enum: [local, external] }, key: { type: string, minLength: 8, maxLength: 500 }, reason: { type: string, minLength: 3, maxLength: 1000 } } } } } }
+      responses:
+        '200': { description: Saved., content: { application/json: { schema: { $ref: '#/components/schemas/AiState' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/calls:
+    get:
+      operationId: listAiCalls
+      summary: The per-use audit of AI calls of one day (admin) (0.15.1661)
+      description: Who, the feature, the provider and model actually used (the fallback may switch them), the byte counts and the status, newest first, at most 200. Prompt and answer text only while the keep_text switch is on.
+      tags: [Settings]
+      parameters:
+        - name: day
+          in: query
+          schema: { type: string, format: date }
+          description: The day (default today).
+      responses:
+        '200': { description: The calls., content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/AiCallRow' } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /settings/identity:
     get:
       tags: [settings]
@@ -28265,6 +28316,69 @@ components:
         nav: { type: array, items: { $ref: '#/components/schemas/ModuleKey' } }
 
     # ---------------------------------------------------------- users, roles, permissions
+    AiProviderCfg:
+      type: object
+      required: [endpoint_url, models, default_model, timeout_ms]
+      properties:
+        endpoint_url: { type: string, maxLength: 200, description: 'OpenAI-compatible base URL; empty until configured. local: loopback or private addresses only. external: https, public address.' }
+        models: { type: array, maxItems: 20, items: { type: string, minLength: 1, maxLength: 120 }, description: 'The model list of this provider.' }
+        default_model: { type: string, maxLength: 120, description: 'Empty or one of models; the model a call uses (else the first of the list).' }
+        timeout_ms: { type: integer, minimum: 3000, maximum: 120000 }
+    AiConfig:
+      type: object
+      required: [access, provider, providers, external_allowed, fallback, features, per_user_daily, global_daily, keep_text, redact]
+      properties:
+        access: { type: string, enum: [off, read, read_write], description: 'The mode: off (no read, no write; the default and the instant kill switch), read only, or read and write (write needs read).' }
+        provider: { type: string, enum: [local, external], description: 'The active provider.' }
+        providers:
+          type: object
+          required: [local, external]
+          properties:
+            local: { $ref: '#/components/schemas/AiProviderCfg' }
+            external: { $ref: '#/components/schemas/AiProviderCfg' }
+        external_allowed: { type: boolean, description: 'The lock that lets data leave the network: while off, every external call (primary or fallback) is refused.' }
+        fallback: { type: boolean, description: 'On: a failed call retries once against the other provider (an external fallback still needs external_allowed).' }
+        features:
+          type: object
+          properties:
+            draft_text: { type: boolean }
+            summarize: { type: boolean }
+            nl_search: { type: boolean }
+            data_quality: { type: boolean }
+            doc_reading: { type: boolean }
+        per_user_daily: { type: integer, minimum: 1, maximum: 1000 }
+        global_daily: { type: integer, minimum: 1, maximum: 100000 }
+        keep_text: { type: boolean, description: 'On: prompt and answer text are kept in ai_calls; off: only who, when, feature and byte counts.' }
+        redact: { type: array, maxItems: 50, items: { type: string, minLength: 1, maxLength: 100 }, description: 'Literal texts never sent to the model.' }
+    AiState:
+      allOf:
+        - $ref: '#/components/schemas/AiConfig'
+        - type: object
+          properties:
+            enabled: { type: boolean, description: 'access is not off.' }
+            updated_at: { type: [string, 'null'], format: date-time }
+            updated_by: { $ref: '#/components/schemas/UserRef' }
+            version: { type: integer }
+            can_edit: { type: boolean }
+            has_key: { type: object, properties: { local: { type: boolean }, external: { type: boolean } } }
+            usage: { type: object, properties: { today: { type: integer }, mine_today: { type: integer } } }
+      description: '0.15.1661. Setting `ai.config` (migration 1661).'
+    AiCallRow:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        feature: { type: string }
+        provider: { type: string, enum: [local, external] }
+        model: { type: string }
+        status: { type: string, enum: [running, ok, error, refused] }
+        error_code: { type: [string, 'null'] }
+        request_bytes: { type: integer }
+        response_bytes: { type: integer }
+        created_at: { type: string, format: date-time }
+        finished_at: { type: [string, 'null'], format: date-time }
+        user: { $ref: '#/components/schemas/UserRef' }
+        prompt_text: { type: [string, 'null'] }
+        response_text: { type: [string, 'null'] }
     UserRef:
       type: object
       required: [id, display_name]
