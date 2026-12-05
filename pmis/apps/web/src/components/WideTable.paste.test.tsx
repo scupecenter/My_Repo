@@ -18,7 +18,7 @@ const paste = (text: string) => fireEvent.paste(screen.getByTestId('sc'), { clip
 describe('WideTable paste and fill (E4)', () => {
   it('previews a pasted range, flags a bad cell and saves only the good ones through onSave', async () => {
     const onSave = setup();
-    fireEvent.mouseDown(screen.getByTestId('wide-edit-S1-qty').closest('td')!);
+    fireEvent.mouseDown(screen.getByTestId('wide-edit-S1-qty').closest('[role="cell"]')!);
     paste('5\tfoo\nabc\tbar');
     expect(screen.getByTestId('wide-paste-preview')).toBeTruthy();
     expect(screen.getByTestId('wide-paste-item-S2-qty').getAttribute('data-ok')).toBe('false');
@@ -29,7 +29,7 @@ describe('WideTable paste and fill (E4)', () => {
   });
   it('writes nothing when the preview is cancelled', () => {
     const onSave = setup();
-    fireEvent.mouseDown(screen.getByTestId('wide-edit-S1-note').closest('td')!);
+    fireEvent.mouseDown(screen.getByTestId('wide-edit-S1-note').closest('[role="cell"]')!);
     paste('x');
     fireEvent.click(screen.getByTestId('wide-paste-cancel'));
     expect(onSave).not.toHaveBeenCalled();
@@ -37,7 +37,7 @@ describe('WideTable paste and fill (E4)', () => {
   it('stops at a refused save and says which cell', async () => {
     const onSave = vi.fn().mockRejectedValue(new Error('locked'));
     setup(onSave);
-    fireEvent.mouseDown(screen.getByTestId('wide-edit-S1-note').closest('td')!);
+    fireEvent.mouseDown(screen.getByTestId('wide-edit-S1-note').closest('[role="cell"]')!);
     paste('x\ny');
     fireEvent.click(screen.getByTestId('wide-paste-apply'));
     await waitFor(() => expect(screen.getByTestId('wide-paste-error')).toBeTruthy());
