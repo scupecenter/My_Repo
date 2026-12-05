@@ -11265,6 +11265,7 @@
     "invalid": "Check the highlighted numbers: each must be a whole number inside its range.",
     "over_open": "Above the open limit ({{limit}})",
     "over_late": "Above the late limit ({{limit}})"
+  },
   "systemValues": {
     "group_timing": "Timing",
     "group_timing_note": "Numbers the system already used. The value in force before is the default, so nothing changes until you save.",
