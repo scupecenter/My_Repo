@@ -56,6 +56,7 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   { key: 'capacity', to: '/capacity', icon: 'capacity', group: 'work' },
   { key: 'absence', to: '/absence', icon: 'absence', group: 'work' },
   // 0411: Work > Field mode (the narrow offline screen of the site teams; the entry shows only while the setting is on)
+  { key: 'timesheet', to: '/my-work/timesheet', icon: 'dailyPlan', group: 'work' },
   { key: 'field', to: '/field', icon: 'camera', group: 'work' },
   { key: 'admin.matrix', to: '/admin/matrix', icon: 'matrix', group: 'admin' },
   { key: 'admin.settings', to: '/admin/settings', icon: 'settings', group: 'admin' },
