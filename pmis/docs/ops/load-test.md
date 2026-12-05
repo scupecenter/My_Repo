@@ -26,6 +26,23 @@ the maximum per request and for all, counts failures, and fails when any request
 | `LOAD_CACHE_MS` | 30000 | the `/dashboard` cache time of the run; 0 turns it off to see the cost without it |
 | `LOAD_OUT` | none | file for the result table |
 
+## Reports mix (m177)
+
+Opt-in second mix, `LOAD_REPORTS=1`: besides the read screens, a share of the rounds (`LOAD_REPORT_PCT`, default 5) asks for one report output. Half of those are a list export (`POST /exports/master` with a view, poll `GET /exports/master`, download) and half the weekly pack as PDF (`pack: weekly, format: pdf`), the one PDF caller today. Each future Report Center report is one more entry in that choice.
+
+```
+LOAD_TEST=1 LOAD_REPORTS=1 npm run test:load
+```
+
+Smoke variant (mechanics, not timings; a few seconds): `LOAD_TEST=1 LOAD_REPORTS=1 LOAD_USERS=5 LOAD_ROUNDS=2 LOAD_SITES=50 LOAD_THINK_MS=0 LOAD_REPORT_PCT=100 npm run test:load`.
+
+How to read the extra rows in the table (`LOAD_OUT`):
+- Report rows: p50, p95 and max from the request to a finished download. They are not part of the 2 s page target.
+- PDF queue wait: an estimate, the time spent inside the PDF render minus one render measured alone before the run (the PDF service renders one page at a time).
+- Without Chromium (`PDF_CHROMIUM_PATH`, 503 `PDF_UNAVAILABLE_DETAIL`) the PDF rows say "skipped"; they are not counted as a pass.
+
+Pass rules: no failed request; read-screen p95 under 2 s while reports run; PDF queue wait p95 under the 30 s PDF timeout (a first-run baseline, not an SLA, to be confirmed or adjusted after the first measured run on the production-like host); no `pmis-pdf-*` temp folder left after the run. The numbers share one process with the app, so they are a floor, as for the read mix. The real numbers come from the run on the production-like host, last, after the main queue is merged.
+
 ## Where to run it
 
 The users and the API run in one process against one PostgreSQL, so the client takes CPU from the server. Run it on the production-like host (same
