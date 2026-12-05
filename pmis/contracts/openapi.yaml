@@ -308,6 +308,7 @@ info:
     - 0.15.954 (2026-11-29): formula expressions for computed register columns (decision 5 item 2; migration 0954, mirror `db/sql/953_register_formula_expr.sql`). Additive. `RegisterColumnFormula` is either the two-column form (`op`, `a`, `b`, unchanged) or `{expr}`: a tree of `{field}`, `{const}` and `{op: add|sub|mul|div|min|max|round, args, digits?}` over the active number columns of the register (at most 40 parts and 6 levels; a missing value or a division by zero leaves the cell empty; the result is rounded to 4 decimals). No new table, no permission change.
     - 0.15.582 (2026-11-28): a default saved view per screen, chosen by each person (migration 0655, table `user_default_views`). Additive. `POST /saved-views/{view_id}/set-default` makes the view the caller's default for its screen (one per screen; a view the caller may not read answers 404, like `GET /saved-views/{view_id}`), `POST /saved-views/{view_id}/clear-default` clears it (a missing default is a no-op) and `GET /me/default-views` lists the caller's defaults (a deactivated or unreadable view drops out, and the screen then opens on its built-in view). Personal display preference: no grant, role, permission, visibility or audit change.
     - 0.15.595 (2026-11-28): resource capacity planning (migration 0666, mirror `db/sql/665_capacity_plan.sql`). Additive. `GET /capacity/plan` (the weekly load per region and skill: capacity days against the demand of the open tasks, by planned date else due date, with the effort entered per task definition; `region_id` filter; needs `sites` and `reports` view, region scoped) and `GET`/`PUT /settings/capacity-plan` (setting `capacity.plan`: skills, crews per region, effort per task definition, days per week, utilization, horizon; written by a System Admin or an all-regions delegate of `settings` edit with a reason, step-up and If-Match, audited `capacity_plan_update`). New navigation entry `capacity`.
+    - 0.15.602 (2026-11-28): Report Center, step 4b, schedule a report to system users (migration 0815, db/sql 814). Additive. `GET /reports/schedules` (`listReportSchedules`): the caller's own live schedules (all for a System Admin with Settings view) and whether the unattended switch is on. `PUT /reports/schedules` (`saveReportSchedule`): create (no `id`) or change one of the caller's own schedules (report, options, 1 to 20 active system users, cadence daily, weekly with a weekday, or monthly with a day 1 to 28; at most 20 per person). `DELETE /reports/schedules/{id}` (`removeReportSchedule`): hides it, the row stays. The hourly job runs a due schedule as its owner through the send path of 0.15.601, only while the system switch `export.unattended` is ON and the lock `disable_export` is off; each run is in the delivery log with its snapshot.
     - 0.15.601 (2026-11-28): Report Center, step 4a, send by email with a delivery log and a saved snapshot (migration 0813, db/sql 812). Additive. `POST /reports/{key}/send` (`sendReport`): runs the report as the caller (same body as a run, plus `recipients`, 1 to 20 active system users, and an optional `note`), saves the figures as a snapshot with the as-of time, logs each recipient and queues one plain text mail (kind `report_ready`) with a link and no data; the recipient opens the report under their own grants and regions, so nothing is widened. `GET /reports/deliveries` (`listReportDeliveries`): the caller's own sends, all of them for a System Admin with Settings view. `GET /reports/deliveries/{id}/snapshot` (`getReportSnapshot`): the saved run, for its sender or such an admin; anyone else gets 404. New tables are door tables (RLS, KEEP in the data reset).
     - 0.15.599 (2026-11-28): Report Center, step 3, PDF engine B (no migration). Additive. `POST /reports/{key}/pdf` (`getReportPdf`): the same body as a run, answered as an A4 landscape PDF made by Chromium on the server (product name, title, filters, as-of stamp, groups with totals, rows, page footer; English and Arabic labels). A file out of the system, so the admin export lock `disable_export` applies (403 `export_locked`). 503 when Chromium is not installed on the host.
     - 0.15.598 (2026-11-28): Report Center, step 1 (spec `docs/plans/2026-11-28-report-center.md`; no migration). Additive. `GET /reports/library` (`getReportLibrary`): the ready reports the caller may run (a report whose register the caller cannot view in any region is left out). `POST /reports/{key}/run` (`runReport`): body `{region_id?, from?, to?, company_id?, group_by?}`; the answer holds `as_of` (the instant the rows were read), `freshness` (`live`), the columns, the rows (voided records left out, at most 5000, `truncated` says when more exist), the groups with counts and sums of number columns, the totals and a bar series for the chart. It reads through the register list service, so the view grant, regions and row rules are the register screen's own; nothing is written and no permission changes. `from` and `to` filter on the creation date of the record.
@@ -25875,6 +25876,50 @@ paths:
               schema: {$ref: '#/components/schemas/ReportRun'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /reports/schedules:
+    get:
+      tags: [reports]
+      operationId: listReportSchedules
+      summary: Report schedules (0.15.602)
+      description: 0.15.602. The caller's own live schedules, with the state of the unattended switch.
+      responses:
+        '200':
+          description: The schedules.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportSchedules'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [reports]
+      operationId: saveReportSchedule
+      summary: Create or change a report schedule (0.15.602)
+      description: 0.15.602. With `id` it changes one of the caller's own schedules (404 for anyone else's). Recipients are active system users only (422 otherwise).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportScheduleInput'}
+      responses:
+        '200':
+          description: The saved schedule.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportSchedule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/schedules/{id}:
+    delete:
+      tags: [reports]
+      operationId: removeReportSchedule
+      summary: Remove (hide) a report schedule (0.15.602)
+      description: 0.15.602. The row stays, hidden.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Removed.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
 components:
   securitySchemes:
     cookieAuth:
@@ -26385,6 +26430,48 @@ components:
                     name: {type: string}
                     status: {type: string, enum: [queued, skipped, failed]}
                     error: {type: string, nullable: true}
+    ReportScheduleInput:
+      type: object
+      required: [name, report_key, recipients, cadence]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string, minLength: 1, maxLength: 80}
+        report_key: {type: string, maxLength: 60}
+        params: {$ref: '#/components/schemas/ReportRunInput'}
+        recipients: {type: array, minItems: 1, maxItems: 20, items: {type: string, format: uuid}}
+        note: {type: string, maxLength: 500}
+        cadence: {type: string, enum: [daily, weekly, monthly]}
+        weekday: {type: integer, minimum: 0, maximum: 6}
+        day_of_month: {type: integer, minimum: 1, maximum: 28}
+        enabled: {type: boolean}
+    ReportSchedule:
+      type: object
+      required: [id, name, report_key, recipients, cadence, enabled, owner_id, next_due_at]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        report_key: {type: string}
+        params: {type: object, additionalProperties: true}
+        recipients: {type: array, items: {type: string, format: uuid}}
+        note: {type: string, nullable: true}
+        cadence: {type: string, enum: [daily, weekly, monthly]}
+        weekday: {type: integer, nullable: true}
+        day_of_month: {type: integer, nullable: true}
+        enabled: {type: boolean}
+        owner_id: {type: string, format: uuid}
+        last_run_at: {type: string, format: date-time, nullable: true}
+        last_error: {type: string, nullable: true}
+        last_delivery_id: {type: string, format: uuid, nullable: true}
+        next_due_at: {type: string, format: date-time}
+    ReportSchedules:
+      type: object
+      required: [unattended, items]
+      additionalProperties: false
+      properties:
+        unattended: {type: boolean}
+        items: {type: array, items: {$ref: '#/components/schemas/ReportSchedule'}}
     ReportLibrary:
       type: object
       required: [groups, items]

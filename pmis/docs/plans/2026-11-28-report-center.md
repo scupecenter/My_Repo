@@ -38,3 +38,10 @@ Additive migrations only; no permission widened; a report never shows more than 
 ## Decisions relayed by main
 - The scoring engine (factors, weights, manual inputs, monthly snapshot) belongs to the Companies work (K-series, K2b and K5 to K8). This chain adds the ranking only as a ready report on top of it, and coordinates the interface with that work.
 - This chain stacks on #574 (report builder) and #618 (print layout) and merges after them.
+
+## Step 4b: schedule to system users (contract 0.15.602, migration 0815)
+
+- Table `report_schedules` (hidden through `removed_at`, never deleted; RLS; KEEP in `data_reset_plan()`; `pmis_reset_owner` grant). One schedule: report key, options, 1 to 20 active system users, cadence daily, weekly (weekday) or monthly (day 1 to 28), at most 20 per person.
+- Routes `GET/PUT /reports/schedules`, `DELETE /reports/schedules/:id`. A person sees and changes only their own schedules.
+- The hourly job runs a due schedule as its owner through the send path of step 4a (link only, no data in the mail, recipients open the report under their own grants). It runs only while the switch `export.unattended` is ON and `disable_export` is off. The cadence reuses `export_schedule_next`. Every run is a delivery with its snapshot; an error is kept on the schedule.
+- Web: schedule panel on the Report Center page, shared recipient picker, EN and AR. Nothing external: recipients are system users only.

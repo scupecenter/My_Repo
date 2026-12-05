@@ -5,6 +5,7 @@ import { postDownload } from '@/api/client';
 import { fetchReportSnapshot, useReportLibrary, useRunReport, type ReportRun } from '@/api/reports';
 import { PrintButton, PrintSheet } from '@/components/PrintSheet';
 import { ReportDeliveryLog } from '@/components/ReportDeliveryLog';
+import { ReportSchedulePanel } from '@/components/ReportSchedulePanel';
 import { ReportSendDialog } from '@/components/ReportSendDialog';
 import { Tip } from '@/components/Tip';
 import { useDownloadGate } from '@/lib/downloadGate';
@@ -150,6 +151,7 @@ export function ReportCenter() {
         </PrintSheet>
       )}
       <ReportSendDialog reportKey={key} params={{ ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by as (typeof GROUP_BY)[number] } : {}) }} open={sending} onClose={() => setSending(false)} onSent={() => setSentOk(true)} />
+      <ReportSchedulePanel reportKey={key} params={{ ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by } : {}) }} />
       <ReportDeliveryLog onOpenSnapshot={(id) => { void fetchReportSnapshot(id).then(setSnap).catch(() => undefined); }} />
     </div>
   );

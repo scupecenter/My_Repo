@@ -2,7 +2,7 @@
 // shape the real API gives over a small fixed sample (the grouping, totals and chart are computed the same way the server does).
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
-import type { ReportDeliveries, ReportLibrary, ReportRun, ReportSendInput } from '@/api/reports';
+import type { ReportSchedule, ReportScheduleInput, ReportDeliveries, ReportLibrary, ReportRun, ReportSendInput } from '@/api/reports';
 import { guard, problem } from './handlers';
 
 const B = API_BASE;
@@ -17,6 +17,7 @@ const GROUPS: ReportLibrary['groups'] = [
   { key: 'equipment', label_en: 'Tools and equipment', label_ar: 'الأدوات والمعدات' },
 ];
 const DELIVERIES: ReportDeliveries['items'] = [];
+let SCHEDULES: ReportSchedule[] = [];
 const SAMPLE = [['entry', 'T-101', 1], ['approved', 'T-102', 1], ['approved', 'T-103', 2], ['in_review', 'T-104', 2]] as const;
 
 export const reportsHandlers = [
@@ -70,5 +71,22 @@ export const reportsHandlers = [
       columns: [{ code: 'site_code', label_en: 'Site ID', label_ar: 'رقم الموقع', kind: 'text' }], rows: [{ site_code: 'T-101' }], truncated: false,
       groups: [{ key: 'entry', label: 'entry', count: 1, sums: {} }], totals: { count: 1, sums: {} }, chart: { type: 'bar', series: [{ label: 'entry', value: 1 }] },
     } satisfies ReportRun);
+  }),
+  http.get(`${B}/reports/schedules`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ unattended: false, items: SCHEDULES }); }),
+  http.put(`${B}/reports/schedules`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json().catch(() => ({}))) as ReportScheduleInput;
+    if (!ITEMS.some((i) => i.key === b.report_key)) return problem(404, 'not_found', 'Not found');
+    if (!b.recipients?.length || (b.cadence === 'weekly' && b.weekday === undefined) || (b.cadence === 'monthly' && b.day_of_month === undefined)) return problem(422, 'validation_failed', 'Check the cadence and the recipients.');
+    const item: ReportSchedule = { id: b.id ?? `00000000-0000-4000-8000-${String(SCHEDULES.length + 101).padStart(12, '0')}`, name: b.name, report_key: b.report_key, params: b.params ?? {}, recipients: b.recipients, note: b.note ?? null,
+      cadence: b.cadence, weekday: b.weekday ?? null, day_of_month: b.day_of_month ?? null, enabled: b.enabled ?? true, owner_id: '00000000-0000-4000-8000-0000000000aa', last_run_at: null, last_error: null, last_delivery_id: null, next_due_at: new Date(Date.now() + 86_400_000).toISOString() };
+    SCHEDULES = b.id ? SCHEDULES.map((x) => (x.id === b.id ? item : x)) : [...SCHEDULES, item];
+    return HttpResponse.json(item);
+  }),
+  http.delete(`${B}/reports/schedules/:id`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!SCHEDULES.some((x) => x.id === params.id)) return problem(404, 'not_found', 'Not found');
+    SCHEDULES = SCHEDULES.filter((x) => x.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
   }),
 ];

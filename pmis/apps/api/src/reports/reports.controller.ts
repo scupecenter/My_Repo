@@ -1,20 +1,38 @@
-import { Body, Controller, Get, Param, Post, Query, Res, StreamableFile } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query, Res, StreamableFile } from '@nestjs/common';
 import type { Response } from 'express';
 import { Auth } from '../auth/decorators';
 import type { AuthContext } from '../auth/auth.types';
 import { PdfService } from '../pdf/pdf.service';
 import { ExportAction } from '../security/export-lock';
 import { reportHtml } from './report-html';
+import { ReportSchedulesService } from './report-schedules.service';
 import { ReportsService } from './reports.service';
 
 /** Report Center (contract 0.15.598): the ready report library and a run. Reads only, through the register screens' own read path. */
 @Controller()
 export class ReportsController {
-  constructor(private readonly svc: ReportsService, private readonly pdf: PdfService) {}
+  constructor(private readonly svc: ReportsService, private readonly pdf: PdfService, private readonly schedules: ReportSchedulesService) {}
 
   @Get('reports/library')
   library() {
     return this.svc.library();
+  }
+
+  /** Schedules of reports to system users (step 4b); they run from the hourly job while the unattended switch is on. */
+  @Get('reports/schedules')
+  listSchedules() {
+    return this.schedules.list();
+  }
+
+  @Put('reports/schedules')
+  saveSchedule(@Body() body: unknown) {
+    return this.schedules.save(body);
+  }
+
+  @Delete('reports/schedules/:id')
+  @HttpCode(204)
+  async removeSchedule(@Param('id') id: string): Promise<void> {
+    await this.schedules.remove(id);
   }
 
   @Get('reports/deliveries')
