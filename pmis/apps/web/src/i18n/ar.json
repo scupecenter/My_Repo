@@ -1776,6 +1776,7 @@
     "section_data_changes": "تغييرات الإعدادات",
     "section_data_training": "وضع التدريب",
     "section_data_schedules": "الجدولة",
+    "section_data_values": "قيم النظام",
     "section_data_file-limits": "حدود الملفات والتصدير"
   },
   "scopeMatch": {
@@ -11363,6 +11364,19 @@
     "domains": "النطاقات الداخلية (مفصولة بفواصل)",
     "domains_note": "العنوان الذي نطاقه غير مدرج يُعد خارجياً. إن لم يُدرج أي نطاق فكل العناوين داخلية.",
     "confirm_note": "التغيير مسجّل في التدقيق ويسري على البريد التالي."
+  },
+  "systemValues": {
+    "group_timing": "المدد",
+    "group_timing_note": "أرقام كان النظام يستخدمها أصلاً. القيمة السارية سابقاً هي الافتراضية، فلا يتغير شيء حتى تحفظ.",
+    "key_invitations_expiry_hours": "صلاحية رابط الدعوة (ساعات)",
+    "hint_invitations_expiry_hours": "من {{min}} إلى {{max}}. الافتراضي {{def}}.",
+    "key_drafts_retention_days": "مدة حفظ المسودات (أيام)",
+    "hint_drafts_retention_days": "من {{min}} إلى {{max}}. تُحذف المسودة التي لم تُحفظ من جديد خلال هذه المدة. الافتراضي {{def}}.",
+    "key_dashboard_snapshot_catchup_days": "استدراك اللقطات (أيام)",
+    "hint_dashboard_snapshot_catchup_days": "من {{min}} إلى {{max}}. لقطة لوحة المعلومات الأسبوعية أو الشهرية الفائتة خلال هذه الأيام تأخذها المهمة اليومية. الافتراضي {{def}}.",
+    "key_mail_retry_minutes": "فترات إعادة محاولة البريد (دقائق)",
+    "hint_mail_retry_minutes": "من {{min_items}} إلى {{max_items}} أرقام مفصولة بفواصل، كل رقم من {{min}} إلى {{max}}. انتظار واحد قبل كل محاولة جديدة لبريد فاشل، وبعد الأخيرة يُترك البريد. الافتراضي {{def}}.",
+    "invalid": "قيمة خارج حدودها."
   },
   "fileLimits": {
     "title": "حدود الملفات والتصدير",
