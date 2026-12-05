@@ -6,6 +6,7 @@ import { loadPref, savePref } from './localPref';
  * so no data and no permission is involved. Each feature adds its key here and one line of text in `ui.extra_*`.
  */
 export const UI_EXTRAS = ['copy_link', 'skip_link', 'peek_keys', 'filter_folders', 'table_options', 'last_updated', 'relative_due', 'totals_row', 'private_notes'] as const;
+export const UI_EXTRAS = ['copy_link', 'skip_link', 'peek_keys', 'filter_folders', 'table_options', 'totals_row'] as const;
 export type UiExtra = (typeof UI_EXTRAS)[number];
 
 const subs = new Set<() => void>();
