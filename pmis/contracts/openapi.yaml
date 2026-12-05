@@ -50,6 +50,8 @@ info:
     - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
     - 0.15.1477 (2026-12-01): consistency alert for register links (migration 1477, mirror `db/sql/1477_link_conflict_alert.sql`). Additive, notifications only. New alert rule kind `link_conflict` {register_key?, field_code?, min_rows 1..100000}: once a week, for every declared register link with at least `min_rows` approved current rows whose linked record in the target register is still open (neither approved nor voided), a notification to the audience of the rule; `AlertRuleInput.kind` and `AlertRule.kind` gain `link_conflict`, `GET /settings/alert-rules` lists the kind and a template. No record is changed. No grant, role or permission change.
 
+    - 0.15.2041 (2026-12-01): item 26, personal labels on snags, companies and warehouse items (migration 2041, mirror `db/sql/2041_label_kinds_more.sql`). Additive, personal. The label `kind` also accepts `snag`, `company` and `warehouse_item` (an id each). No new table, endpoint or grant.
+    - 0.15.1494 (2026-12-01): compare two sites side by side (migration 1494, mirror `db/sql/1473_site_compare.sql`; spec `docs/plans/2026-11-28-spec-compare-sites.md`). Additive, read only, no table. `GET /reports/site-compare?a=&b=` (needs `view` on `sites`, caller's regions; a site outside them answers 404 for the pair, the same site twice is 422). Per site the identity, the task counts that apply, approved, open and overdue with the worst delay in calendar days, and the stages of `getSiteStageTimes` merged by code with the days of each side and the difference (b minus a). No grant, role or permission change.
     - 0.15.1541 (2026-12-01): suppliers per warehouse item (WH-10; migration 1541, mirror `db/sql/1541_wh_item_suppliers.sql`). Additive. `GET /warehouse/items/{item_id}/suppliers` (preferred first) and `PUT /warehouse/items/{item_id}/suppliers/{party_id}` (`state` listed, preferred or removed; System Admin or a delegate of warehouse.items.edit for all regions, a reason, audited; at most one preferred per item). New schema `WarehouseItemSupplier`. New admin function `admin_save_item_supplier` (same door and role as the reorder limit).
 
     - 0.15.1494 (2026-12-01): compare two sites side by side (migration 1494, mirror `db/sql/1494_site_compare.sql`; spec `docs/plans/2026-11-28-spec-compare-sites.md`). Additive, read only, no table. `GET /reports/site-compare?a=&b=` (needs `view` on `sites`, caller's regions; a site outside them answers 404 for the pair, the same site twice is 422). Per site the identity, the task counts that apply, approved, open and overdue with the worst delay in calendar days, and the stages of `getSiteStageTimes` merged by code with the days of each side and the difference (b minus a). No grant, role or permission change.
@@ -25078,7 +25080,7 @@ paths:
       operationId: listLabelLinks
       summary: The caller's labels on records of one kind (0.15.620)
       parameters:
-        - {name: kind, in: query, required: true, schema: {type: string, enum: [site, register_record, task, document]}}
+        - {name: kind, in: query, required: true, schema: {type: string, enum: [site, register_record, task, document, snag, company, warehouse_item]}}
         - {name: ref_id, in: query, required: false, schema: {type: string, format: uuid}}
       responses:
         '200':
@@ -25163,7 +25165,7 @@ paths:
                 properties:
                   context: {type: [string, 'null']}
                   label_id: {type: string, format: uuid}
-                  kind: {type: string, enum: [site, register_record, task, document]}
+                  kind: {type: string, enum: [site, register_record, task, document, snag, company, warehouse_item]}
                   ref_id: {type: string, format: uuid}
                   'on': {type: boolean}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -25192,7 +25194,7 @@ paths:
                 properties:
                   context: {type: [string, 'null']}
                   label_id: {type: string, format: uuid}
-                  kind: {type: string, enum: [site, register_record, task, document]}
+                  kind: {type: string, enum: [site, register_record, task, document, snag, company, warehouse_item]}
                   ref_id: {type: string, format: uuid}
                   'on': {type: boolean}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -26248,7 +26250,7 @@ components:
       required: [kind, ref_id]
       additionalProperties: false
       properties:
-        kind: {type: string, enum: [site, register_record, task, document]}
+        kind: {type: string, enum: [site, register_record, task, document, snag, company, warehouse_item]}
         ref_id: {type: string, format: uuid}
         context: {type: string, pattern: '^[a-z][a-z0-9_-]{0,80}$', description: The register key; only for a register_record.}
     SiteMergeSite:
@@ -39069,7 +39071,7 @@ components:
       required: [id, entity_type, entity_id, created_at]
       properties:
         id: {type: string, format: uuid}
-        entity_type: {type: string, enum: [site, register_record, task, document]}
+        entity_type: {type: string, enum: [site, register_record, task, document, snag, company, warehouse_item]}
         entity_id: {type: string, format: uuid, description: 'The site id, or the record entity id (stable across versions).'}
         register_key: {type: [string, 'null']}
         site_id: {type: [string, 'null'], format: uuid}

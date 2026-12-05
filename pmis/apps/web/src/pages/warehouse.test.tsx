@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import { ApiError } from '@/api/client';
+import { api, ApiError } from '@/api/client';
 import type { Problem } from '@/api/types';
 import { Shell } from '@/components/Shell';
 import { applyTheme } from '@/i18n';
@@ -25,6 +25,21 @@ const show = (route: string, locale: 'en' | 'ar' = 'en', theme: 'light' | 'dark'
 const problem = (status: number, code: string) => new ApiError(status, { type: 'x', title: 'x', status, code } as Problem);
 
 describe('Warehouse item master', () => {
+  it('item 26: a personal label shows as a column on the item table and filters it', async () => {
+    await signIn('pm');
+    const items = await api.get<{ items: { id: string; code?: string; item_code?: string }[] }>('/warehouse/items');
+    const first = items.items[0]!;
+    const lab = await api.post<{ id: string }>('/labels', { body: { name: 'Reorder', colour: 'amber' } });
+    await api.post(`/labels/${lab.id}/assign`, { body: { kind: 'warehouse_item', ref_id: first.id } });
+    show('/warehouse');
+    await screen.findByTestId('wh-item-ANT-900');
+    expect((await screen.findAllByTestId('label-chip-Reorder')).length).toBe(1);
+    const n = screen.getAllByTestId(/^wh-item-/).length;
+    await userEvent.setup().selectOptions(await screen.findByTestId('wh-item-table-label-filter'), lab.id);
+    await waitFor(() => expect(within(screen.getByTestId('wh-item-table-body')).getAllByTestId(/^wh-item-/).length).toBe(1));
+    expect(n).toBeGreaterThan(1);
+  });
+
   it.each(COMBOS)('lists the items in %s, %s theme', async (locale, theme) => {
     await signIn('pm');
     show('/warehouse', locale, theme);
