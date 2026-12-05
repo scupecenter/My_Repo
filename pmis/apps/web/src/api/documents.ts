@@ -44,10 +44,11 @@ function useRefresh(target: SlotTarget) {
 export function useSlotUpload(owner: Pick<TaskDetail, 'id' | 'site_id'> | SlotTarget) {
   const target = asTarget(owner);
   const refresh = useRefresh(target);
-  return useMutation<unknown, ApiError, { slot: DocumentSlot; file: File; marks?: { signed: boolean; stamped: boolean }; replaceGroup?: string }>({
-    mutationFn: ({ slot, file, marks, replaceGroup }) => {
+  return useMutation<unknown, ApiError, { slot: DocumentSlot; file: File; marks?: { signed: boolean; stamped: boolean }; replaceGroup?: string; fromCamera?: boolean }>({
+    mutationFn: ({ slot, file, marks, replaceGroup, fromCamera }) => {
       const f = new FormData();
       f.append('file', file);
+      if (fromCamera) f.append('capture_source', 'camera');
       if (marks) { f.append('signed', String(marks.signed)); f.append('stamped', String(marks.stamped)); }
       const cur = slot.files.filter((x) => x.is_current);
       if (replaceGroup) f.append('replaces_file_group_id', replaceGroup);
@@ -188,5 +189,22 @@ export function useNewPhoto(target: SlotTarget) {
       return api.post(`/photo-slots/${target.photo?.kind}/files`, { body: f });
     },
     onSettled: refresh,
+  });
+}
+
+// ------------------------------------------------------------------------------------------------------------- Q-02: per-photo QC
+export type PhotoDecision = { file_id: string; decision: 'accept' | 'reject'; reason?: string };
+export type PhotoQueueItem = {
+  slot_id: string; task_id: string; task_code: string; site_code: string; name_en: string; name_ar?: string | null; candidate_label?: string | null; version: number;
+  files: { id: string; original_name: string; mime_type: string; qc_status: 'pending' | 'accepted' | 'rejected'; uploaded_at: string; uploaded_by: string }[];
+};
+
+export const usePhotoQueue = () => useQuery({ queryKey: ['photo-qc-queue'], queryFn: () => api.get<{ items: PhotoQueueItem[] }>('/photo-qc/queue').then((r) => r.items) });
+
+export function useDecidePhotos(taskId: string, siteId?: string) {
+  const qc = useQueryClient();
+  return useMutation<{ accepted: number; rejected: number; returned: boolean }, ApiError, { slotId: string; version?: number; decisions: PhotoDecision[] }>({
+    mutationFn: ({ slotId, version, decisions }) => api.post(`/tasks/${taskId}/slots/${slotId}/photo-review`, { body: { ...(version ? { version } : {}), decisions } }),
+    onSettled: () => { for (const k of [['task', taskId], ['task-slots', taskId], ['photo-qc-queue'], ['site-tasks', siteId ?? ''], ['approvals']]) void qc.invalidateQueries({ queryKey: k }); },
   });
 }

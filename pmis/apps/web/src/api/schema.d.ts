@@ -3246,6 +3246,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tasks/{task_id}/slots/{slot_id}/photo-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept or reject the photos of a slot in review
+         * @description Q-02 (migration 2600). Only for a placement whose photo rules switch `review_required` on (default off). Each decision is accept or reject; a rejection needs a reason. Any rejection returns the task to entry with this slot rejected (only it reopens for upload, into the same slot), keeps the rejected photo as a version with its reason, reviewer and time, and notifies its uploader (`photo_rejected`). Accepted photos are locked. The reviewer needs the rights of the current level.
+         */
+        post: operations["decideSlotPhotos"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/photo-qc/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Photo slots waiting for a per-photo decision
+         * @description Q-02. Slots in review of placements with `review_required`, with their current photos. Task visibility follows the database region filter.
+         */
+        get: operations["listPhotoQcQueue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tasks/{task_id}/slots/{slot_id}/files/{file_id}": {
         parameters: {
             query?: never;
@@ -19729,6 +19769,15 @@ export interface components {
             /** @description A photo without an EXIF date: accepted and flagged for the reviewer. */
             unknown_capture_date?: boolean;
             /**
+             * @description Q-02: the decision on this photo.
+             * @enum {string}
+             */
+            qc_status?: "pending" | "accepted" | "rejected";
+            qc_reason?: string | null;
+            qc_by?: components["schemas"]["UserRef"];
+            /** Format: date-time */
+            qc_at?: string | null;
+            /**
              * Format: uuid
              * @description The file that replaced this version; null for the current version (and for a withdrawn file).
              */
@@ -19785,6 +19834,13 @@ export interface components {
             needs_stamp?: boolean;
             /** @description 0.15.377: the type needs a copy and no current version carries the markers yet. Informs only; nothing is blocked. */
             awaiting_signed_copy?: boolean;
+            /** @description Q-02: the placement asks for a per-photo decision (photo_rules.review_required). */
+            review_required?: boolean;
+            /**
+             * @description Q-02: derived from the current photos.
+             * @enum {string}
+             */
+            photo_review?: "none" | "pending" | "accepted" | "rejected";
             /** @description 0.15.564: the minimum photos the document type asks for (photo_rules.min_count); null when it asks for none. */
             photo_min_count?: number | null;
             /** @description 0.15.564: how many photos are still missing (current, not superseded image files); 0 when the minimum is met, null without a minimum. Informs only; nothing is blocked. */
@@ -27700,6 +27756,8 @@ export interface components {
             camera_only?: boolean;
             /** @description 0.15.875: with min_count, a task cannot be sent (submit) while a photo slot of the type has fewer current photos than the minimum (422 `mandatory_slots_missing`). Absent or false = off (default). Slots built before it was turned on and historical-load tasks are exempt. */
             blocks_send?: boolean;
+            /** @description Q-02 (migration 2600): every photo of a slot of this type is accepted or rejected by the reviewer (default off). A rejected photo reopens only its slot. */
+            review_required?: boolean;
         };
         DocumentPlacement: {
             /** @enum {string} */
@@ -28896,7 +28954,7 @@ export interface components {
         };
         CustomFieldPatch: components["schemas"]["CustomFieldFields"] & components["schemas"]["WithReason"] & Record<string, never>;
         /** @enum {string} */
-        NotificationTypeCode: "task_submitted_review" | "task_submitted_approval" | "task_rejected" | "approval_overdue_reminder" | "approval_overdue_escalation" | "task_idle" | "assignee_absent" | "holder_deactivated" | "sla_near_max" | "sla_exceeded" | "no_holder" | "batch_upload_pending" | "batch_upload_result" | "snag_opened" | "snag_closed" | "pac_blocked_by_snags" | "holiday_tentative_reminder" | "structural_freeze_lifted" | "mfa_exemption_granted" | "mfa_exemption_revoked" | "admin_override_used" | "repeated_failed_sign_in" | "callback_account_mismatch" | "audit_integrity_failure" | "retention_reduced";
+        NotificationTypeCode: "task_submitted_review" | "task_submitted_approval" | "task_rejected" | "photo_rejected" | "approval_overdue_reminder" | "approval_overdue_escalation" | "task_idle" | "assignee_absent" | "holder_deactivated" | "sla_near_max" | "sla_exceeded" | "no_holder" | "batch_upload_pending" | "batch_upload_result" | "snag_opened" | "snag_closed" | "pac_blocked_by_snags" | "holiday_tentative_reminder" | "structural_freeze_lifted" | "mfa_exemption_granted" | "mfa_exemption_revoked" | "admin_override_used" | "repeated_failed_sign_in" | "callback_account_mismatch" | "audit_integrity_failure" | "retention_reduced";
         /** @enum {string} */
         NotificationCategory: "approvals" | "tasks" | "sla" | "registers" | "security" | "system";
         /**
@@ -37304,6 +37362,98 @@ export interface operations {
             409: components["responses"]["Conflict"];
             413: components["responses"]["PayloadTooLarge"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    decideSlotPhotos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: components["parameters"]["TaskId"];
+                slot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The task version the reviewer saw. */
+                    version?: number;
+                    decisions: {
+                        /** Format: uuid */
+                        file_id: string;
+                        /** @enum {string} */
+                        decision: "accept" | "reject";
+                        reason?: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description The decisions were recorded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        accepted?: number;
+                        rejected?: number;
+                        returned?: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listPhotoQcQueue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The queue. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items?: {
+                            /** Format: uuid */
+                            slot_id?: string;
+                            /** Format: uuid */
+                            task_id?: string;
+                            task_code?: string;
+                            site_code?: string;
+                            name_en?: string;
+                            name_ar?: string | null;
+                            candidate_label?: string | null;
+                            version?: number;
+                            files?: {
+                                /** Format: uuid */
+                                id?: string;
+                                original_name?: string;
+                                mime_type?: string;
+                                /** @enum {string} */
+                                qc_status?: "pending" | "accepted" | "rejected";
+                                uploaded_at?: string;
+                                /** Format: uuid */
+                                uploaded_by?: string;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     withdrawSlotFile: {

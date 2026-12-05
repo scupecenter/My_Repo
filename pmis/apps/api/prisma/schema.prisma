@@ -1215,6 +1215,11 @@ model DocumentFile {
   superseded_by        String?   @db.Uuid
   withdrawn_at         DateTime? @db.Timestamptz(6)
   withdrawn_by         String?   @db.Uuid
+  // 2600: per-photo QC
+  qc_status            String    @default("pending")
+  qc_reason            String?
+  qc_by                String?   @db.Uuid
+  qc_at                DateTime? @db.Timestamptz(6)
 
   slot DocumentSlot @relation(fields: [slot_id], references: [id])
 

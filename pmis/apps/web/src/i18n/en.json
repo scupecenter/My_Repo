@@ -1,4 +1,12 @@
 {
+  "photoqc": {
+    "title": "Photo QC", "help": "Accept or reject each photo. A rejected photo needs a reason and reopens only its own slot for a new upload.",
+    "empty": "No photo slots are waiting for a decision.", "accept": "Accept", "reject": "Reject", "accept_all": "Accept all",
+    "reason": "Reason for rejecting", "need_reason": "Every rejected photo needs a reason.", "submit": "Save decisions ({{count}})",
+    "saved": "Decisions saved.", "returned": "Saved. The slot was returned for a new photo.", "failed": "The decisions could not be saved.",
+    "status": {"pending": "Pending", "accepted": "Accepted", "rejected": "Rejected"},
+    "slot": {"pending": "Photos wait for a decision.", "accepted": "All photos accepted.", "rejected": "A photo was rejected: upload a new one into this slot."}
+  },
   "a11y": {
     "skip_to_content": "Skip to main content",
     "page_loaded": "Page loaded"
@@ -4964,6 +4972,8 @@
       "photo_rules": "Photo rules",
       "photo_min": "Minimum photos",
       "camera_only": "Camera only",
+      "review_required": "Review each photo (accept or reject)",
+      "review_required_note": "Off by default. When on, the reviewer accepts or rejects every photo; a rejected photo reopens only its slot.",
       "blocks_send": "Block sending until the photos are complete",
       "blocks_send_note": "Off by default. When on, a task cannot be sent while a photo slot of this type has fewer photos than the minimum. Tasks and slots that already exist keep the rules they were built with.",
       "edit": "Edit {{code}}",

@@ -13,6 +13,7 @@ import { AnnotatePhoto } from './AnnotatePhoto';
 import { RecordVideo } from './RecordVideo';
 import { LabelPicker } from './LabelPicker';
 import { useToast } from './Toast';
+import { PhotoReview } from './PhotoReview';
 
 const SLOT_TONE: Record<string, string> = { approved: 'bg-doneBg text-doneInk', uploaded: 'bg-openBg text-openInk', in_review: 'bg-waitBg text-waitInk', rejected: 'bg-lateBg text-lateInk', missing: 'bg-lockBg text-lockInk', not_required: 'bg-lockBg text-lockInk' };
 const IMAGE_FORMATS = new Set(['jpg', 'jpeg', 'png', 'heic', 'webp']);
@@ -87,10 +88,13 @@ function GeneratedCopy({ slot, generate }: { slot: DocumentSlot; generate: Gener
   );
 }
 
+/** Q-02: the task whose photos a reviewer decides; `canDecide` when the task lists review or approve among the caller's allowed actions. */
+export interface PhotoReviewContext { taskId: string; siteId?: string; version?: number; canDecide: boolean }
+
 export interface GenerateContext { siteId: string; siteCode: string; taskCode: string; /** a register record: the document is generated from this approved record (0711) */ recordId?: string }
 
-function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, onAddCandidate, busy, generate }: {
-  slot: DocumentSlot; canUpload: boolean; generate?: GenerateContext; onReplace?: (f: File, group: string) => void; onFile: (f: File, marks?: { signed: boolean; stamped: boolean }) => void; onWithdraw: (fileId: string) => void; onDeclare: () => void; onAddCandidate: (label: string) => void; busy: boolean;
+function SlotCard({ slot, canUpload, review, onFile, onReplace, onWithdraw, onDeclare, onAddCandidate, busy, generate }: {
+  slot: DocumentSlot; canUpload: boolean; review?: PhotoReviewContext; generate?: GenerateContext; onReplace?: (f: File, group: string) => void; onFile: (f: File, marks?: { signed: boolean; stamped: boolean }, fromCamera?: boolean) => void; onWithdraw: (fileId: string) => void; onDeclare: () => void; onAddCandidate: (label: string) => void; busy: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const [over, setOver] = useState(false);
@@ -103,7 +107,7 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
   const needsMarks = slot.needs_signature === true || slot.needs_stamp === true;
   const [signed, setSigned] = useState(true);
   const [stamped, setStamped] = useState(true);
-  const give = (f: File) => onFile(f, needsMarks ? { signed: slot.needs_signature === true && signed, stamped: slot.needs_stamp === true && stamped } : undefined);
+  const give = (f: File, fromCamera = false) => onFile(f, needsMarks ? { signed: slot.needs_signature === true && signed, stamped: slot.needs_stamp === true && stamped } : undefined, fromCamera);
   const drop = (e: DragEvent) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (f && canUpload) give(f); };
   // Item 14 widened to every document slot (tasks and register records): the slot's format list - set in Settings on the document
   // definitions - is the gate. Annotate where a PNG can land, a short field video where the slot allows a video format (or lists no
@@ -156,7 +160,25 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
       )}
       {slot.status === 'rejected' && slot.reject_reason && <p className="mt-1 text-sm text-lateInk" data-testid={`slot-reject-${slot.id}`}>{slot.reject_reason}</p>}
       {slot.blank_form_file_id && <button type="button" className="mt-1 text-xs text-link hover:underline" data-testid={`slot-blank-${slot.id}`} onClick={() => void downloadDocument(slot.blank_form_file_id as string)}>{t('docs.blank_form')}</button>}
-      <ul className="mt-1 space-y-1 text-sm text-mute">{current.map((f) => fileLine(f, false))}</ul>
+      {(() => {
+        // Q-02: in review the photos are decided one by one; a rejected photo leaves the current set and stays here with its reason
+        const toReview = (list: typeof slot.files) => list.map((f) => ({ id: f.id, original_name: f.original_name, mime_type: f.mime_type ?? '', qc_status: f.qc_status ?? 'pending', qc_reason: f.qc_reason }));
+        const rejected = slot.review_required ? slot.files.filter((f) => !f.is_current && f.qc_status === 'rejected') : [];
+        const reviewing = slot.review_required && !!review && ['in_review', 'approved'].includes(slot.status) && current.length + rejected.length > 0;
+        return (
+          <>
+            {reviewing && review ? (
+              <PhotoReview taskId={review.taskId} siteId={review.siteId} slotId={slot.id} version={review.version} canDecide={review.canDecide && slot.status === 'in_review'} files={toReview([...current, ...rejected])} />
+            ) : (
+              <ul className="mt-1 space-y-1 text-sm text-mute">{current.map((f) => fileLine(f, false))}</ul>
+            )}
+            {!reviewing && rejected.length > 0 && <PhotoReview taskId={review?.taskId ?? ''} slotId={slot.id} files={toReview(rejected)} canDecide={false} />}
+          </>
+        );
+      })()}
+      {slot.review_required && slot.photo_review && slot.photo_review !== 'none' && (
+        <p className="mt-1 text-xs text-mute" data-testid={`slot-photo-review-${slot.id}`}>{t(`photoqc.slot.${slot.photo_review}`)}</p>
+      )}
       {generate && !slot.candidate_label && <GeneratedCopy slot={slot} generate={generate} />}
       {generate && !slot.candidate_label && <GenerateButton slot={slot} generate={generate} />}
       {older.length > 0 && (
@@ -182,7 +204,7 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
             <>
               <button type="button" className="btn text-sm" data-testid={`slot-camera-btn-${slot.id}`} onClick={() => camRef.current?.click()}><Camera size={14} />{t('docs.camera')}</button>
               <input ref={camRef} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-hidden="true" data-testid={`slot-camera-${slot.id}`}
-                onChange={(e) => { const f = e.target.files?.[0]; if (f) give(f); e.target.value = ''; }} />
+                onChange={(e) => { const f = e.target.files?.[0]; if (f) give(f, true); e.target.value = ''; }} />
             </>
           )}
           {annotateOk && (
@@ -255,14 +277,14 @@ function SuggestDialog({ task, files, slots, onClose, onUpload }: { task: string
 
 /** The Documents tab of a task: one named slot per required document (owner-answers-2026-11-04.md "Upload UI"). */
 export function DocSlots({ task, edit }: { task: TaskDetail; edit: boolean }) {
-  return <SlotList slots={task.slots as DocumentSlot[]} target={taskTarget(task)} edit={edit} suggestFor={task.id} generate={{ siteId: task.site_id, siteCode: task.site_code, taskCode: task.task_code }} />;
+  return <SlotList slots={task.slots as DocumentSlot[]} target={taskTarget(task)} edit={edit} suggestFor={task.id} review={{ taskId: task.id, siteId: task.site_id, canDecide: (task.allowed_actions ?? []).some((a) => a.action === 'review' || a.action === 'approve') }} generate={{ siteId: task.site_id, siteCode: task.site_code, taskCode: task.task_code }} />;
 }
 
 /**
  * The named slots of a task or of a register record (Q131): drag, click or camera into a slot, versions, withdraw, "this document applies", candidates.
  * `suggestFor`: the task whose multi-file suggestion endpoint is used (records have none: one file per slot).
  */
-export function SlotList({ slots, target, edit, suggestFor, generate }: { slots: DocumentSlot[]; target: SlotTarget; edit: boolean; suggestFor?: string; generate?: GenerateContext }) {
+export function SlotList({ slots, target, edit, suggestFor, generate, review }: { slots: DocumentSlot[]; target: SlotTarget; edit: boolean; suggestFor?: string; generate?: GenerateContext; review?: PhotoReviewContext }) {
   const { t } = useTranslation();
   const toast = useToast();
   const up = useSlotUpload(target), del = useWithdrawFile(target), add = useAddSlot(target);
@@ -272,10 +294,10 @@ export function SlotList({ slots, target, edit, suggestFor, generate }: { slots:
   const active = slots.filter((s) => s.status !== 'not_required' || s.determination_pending);
   const optional = slots.filter((s) => s.status === 'not_required' && !s.determination_pending);
   const uploadable = active.filter((s) => slotUploadable(s, edit));
-  const send = (slot: DocumentSlot, file: File, marks?: { signed: boolean; stamped: boolean }, replaceGroup?: string): Promise<boolean> => {
+  const send = (slot: DocumentSlot, file: File, marks?: { signed: boolean; stamped: boolean }, replaceGroup?: string, fromCamera?: boolean): Promise<boolean> => {
     const pre = precheck(t, slot, file);
     if (pre) { toast(`${file.name}: ${pre}`, 'err'); return Promise.resolve(false); }
-    return up.mutateAsync({ slot, file, marks, replaceGroup }).then(() => true, (e) => { toast(`${file.name}: ${uploadMessage(t, e, slot)}`, 'err'); return false; });
+    return up.mutateAsync({ slot, file, marks, replaceGroup, fromCamera }).then(() => true, (e) => { toast(`${file.name}: ${uploadMessage(t, e, slot)}`, 'err'); return false; });
   };
   const sendMany = async (rows: Pending[]) => {
     setMulti(null);
@@ -298,8 +320,8 @@ export function SlotList({ slots, target, edit, suggestFor, generate }: { slots:
       <ul className="space-y-2" data-testid="slot-list">
         {active.map((s) => (
           <SlotCard key={s.id} slot={s} canUpload={slotUploadable(s, edit)} busy={busy}
-            generate={generate}
-            onFile={(f, m) => void send(s, f, m)}
+            generate={generate} review={review}
+            onFile={(f, m, cam) => void send(s, f, m, undefined, cam)}
             onReplace={(f, group) => void send(s, f, undefined, group)}
             onWithdraw={(fileId) => act(del.mutateAsync({ slotId: s.id, fileId }))}
             onDeclare={() => act(add.mutateAsync({ doc_code: s.doc_code, candidate_label: s.candidate_label ?? null }))}

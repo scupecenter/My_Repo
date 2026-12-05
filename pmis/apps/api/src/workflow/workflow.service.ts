@@ -181,6 +181,12 @@ export class WorkflowService {
     });
   }
 
+  /** 2600: review and approval wait while a review-required photo slot still holds a photo without an accepted decision. */
+  private async requirePhotoQc(taskId: string): Promise<void> {
+    const n = (await this.db.tx.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT doc_photo_qc_open(${taskId}::uuid) AS n`))[0]?.n ?? 0;
+    if (n > 0) throw new ProblemException(409, 'invalid_transition', { detail: `${n} photo slot(s) still wait for a decision on each photo.` });
+  }
+
   /** The database call alone (also used one by one by the bulk endpoint). */
   async transitionRaw(auth: AuthContext, taskId: string, action: TransitionAction, version: number | null, note: string | null): Promise<WfResult> {
     const stepOk = Boolean(await this.stepUp.validUntil(auth));
@@ -188,6 +194,7 @@ export class WorkflowService {
     // "pending determination" flag of a rule is refreshed too (an approved Procurement order may have decided it since)
     await this.documents.syncTaskById(taskId);
     if (action === 'submit') await this.requirePhotos(taskId);
+    else await this.requirePhotoQc(taskId);
     const fn = action === 'submit' ? Prisma.sql`wf_submit` : action === 'review' ? Prisma.sql`wf_review` : Prisma.sql`wf_approve`;
     return this.call(auth, Prisma.sql`SELECT ${fn}(${taskId}::uuid, ${version}::int, ${note}::text, ${stepOk}::boolean) AS r`);
   }
