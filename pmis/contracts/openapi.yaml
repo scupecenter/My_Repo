@@ -10,6 +10,8 @@ info:
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
+    - 0.15.3825 (2026-12-04): GR-7c part (b), the refusal in the approve path (migration 3825, mirror `db/sql/3825_approval_limits_enforcement.sql`). With the setting `approval_limits.enabled` on, an approval at an approve level answers 409 `approval_limit_exceeded` when a limit row of the Approval Limits register covers the record's amount and the approver (or the delegator of the delegation the approver acts under) is not named by that row. Off by default. No new path, no grant change.
+    - 0.15.3824 (2026-12-04): GR-7c part (a), the approval limits switch screen (migration 3824, mirror `db/sql/3824_approval_limits_switch.sql`). Additive. `GET`/`PUT /settings/approval-limits` for the setting `approval_limits` (`enabled`, default false; `admin.settings`, reason, If-Match, audit `approval_limits_update`). No table, no grant, no permission change.
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
     - 0.15.4635 (2026-12-03): DAY1-3, the On-Air sites pulse softly on the site map (web only; no path, schema or migration change). Additive.
@@ -14577,6 +14579,57 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/approval-limits:
+    get:
+      tags: [settings]
+      operationId: getApprovalLimitsSwitch
+      summary: The master switch of approval limits by amount (0.15.3824)
+      description: |
+        0.15.3824. The setting `approval_limits`: `enabled` (default false). `version` is 0 until the first save and moves on every save (the ETag). Reads need `admin.settings` view.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApprovalLimitsSwitch'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setApprovalLimitsSwitch
+      summary: Switch approval limits on or off (reason, If-Match, audited)
+      description: |
+        0.15.3824. System Admin, or a delegation of `admin.settings` edit for all regions. One audit row `approval_limits_update` with before and after values and the reason.
+      x-db-path: admin_save_approval_limits
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                required: [enabled]
+                additionalProperties: false
+                properties:
+                  enabled: {type: boolean}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApprovalLimitsSwitch'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/file-limits:
     get:
       tags: [settings]
@@ -27539,6 +27592,7 @@ components:
         - list_not_configured
         - list_parent_mismatch
         - email_not_verified
+        - approval_limit_exceeded
         - batch_processing
         - vehicle_already_reserved
         - procurement_pending
@@ -27811,7 +27865,7 @@ components:
     ExportPartKey:
       type: string
       description: Part key. Every register key used by `/registers` (including `dismantle`), plus the four non-register parts.
-      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, contract_boq, warranty_dlp, sites, milestones, tasks, project_status, rf_design, acquisition]
+      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, approval_limits, sites, milestones, tasks, project_status, rf_design, acquisition, contract_boq, warranty_dlp]
     ExportPart:
       type: object
       required: [key, label_en, label_ar, master_sheet]
@@ -33467,7 +33521,7 @@ components:
     # ---------------------------------------------------------- registers (B11) and Dismantle
     RegisterKey:
       type: string
-      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, contract_boq, warranty_dlp]
+      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, approval_limits, contract_boq, warranty_dlp]
     RegisterField:
       type: object
       required: [code, label_en, type]
@@ -35396,6 +35450,14 @@ components:
             type: array
             items: {type: string}
           enabled: {type: boolean}
+    ApprovalLimitsSwitch:
+      type: object
+      required: [enabled, version, updated_at, updated_by]
+      properties:
+        enabled: {type: boolean}
+        version: {type: integer, minimum: 0}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
     FileLimitsInput:
       type: object
       required: [company_file_max_mb, media_export_max_items, presence_minutes, finance_scan_max_rows]
