@@ -107,6 +107,7 @@ export class WarehouseController {
     res.setHeader("ETag", etagHeader(r.version));
     return r;
   }
+
   // Contract 0.15.1541: suppliers of an item (a preferred one and a list).
   @Get("items/:itemId/suppliers")
   itemSuppliers(@Param("itemId") itemId: string) {

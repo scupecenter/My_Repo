@@ -14241,8 +14241,8 @@ export interface paths {
         /** Edit or deactivate (never deleted) */
         patch: operations["updateWarehouseItem"];
         trace?: never;
-    };
     "/warehouse/pac-settings": {
+    "/warehouse/valuation": {
         parameters: {
             query?: never;
             header?: never;
@@ -14399,6 +14399,27 @@ export interface paths {
         /** Stock per item and store (contract 0.15.1594) */
         get: operations["listStoreStock"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/pac-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where the CW PAC form takes its quantities (RG-ASB, migration 2912) */
+        get: operations["getWarehousePacSettings"];
+        /**
+         * Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions)
+         * @description `If-Match` is optional; when it is sent, a stale version answers 412. A reason is required; the change is audited (`pac_qty_source_update`) with before and after.
+         */
+        put: operations["putWarehousePacSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -28600,6 +28621,14 @@ export interface components {
             region_id: number;
             is_active?: boolean;
         };
+        /** @description 0.15.1541. A supplier of a warehouse item. */
+        WarehouseItemSupplier: {
+            /** Format: uuid */
+            supplier_party_id: string;
+            supplier: string;
+            is_preferred: boolean;
+            is_active: boolean;
+        };
         /** @description 0.15.342. The reorder limit of an item and the available stock against it. */
         ReorderLimit: {
             /** Format: uuid */
@@ -28955,6 +28984,8 @@ export interface components {
             new_version_inherit: boolean;
             /** @description Q232: tolerance of the EXIF date of a fix photo (default 24). */
             exif_tolerance_hours: number;
+            /** @description MB-03: a snag photo taken farther than this from the registered site point is flagged outside the geofence (default 300 m). Accepted either way. */
+            geofence_radius_m?: number;
             /** @description The time zone the EXIF wall clock is read in. */
             readonly exif_time_zone?: string;
             /** @description Q195: what the virus scan covers (set on the server: MALWARE_SCAN, SCAN_FAILURE). */
@@ -28995,7 +29026,10 @@ export interface components {
             unknown_capture_date?: boolean;
             in_app_camera?: boolean;
             distance_m?: number | null;
+            /** @description MB-03: inside the geofence, outside (flag for the reviewer), or null when the photo or the site has no point. */
             geofence_ok?: boolean | null;
+            /** @description The radius in force when the photo was uploaded. */
+            geofence_radius_m?: number;
             uploaded_by?: components["schemas"]["UserRef"];
             /** Format: date-time */
             uploaded_at?: string;
@@ -57783,6 +57817,7 @@ export interface operations {
         };
     };
     getWarehousePacSettings: {
+    getWarehouseValuation: {
         parameters: {
             query?: never;
             header?: never;
@@ -57792,6 +57827,7 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description The source, as_built (default) or net, with its version (seconds of the last change, 0 when never changed). */
+            /** @description Setting. */
             200: {
                 headers: {
                     ETag: components["headers"]["ETag"];
@@ -57807,6 +57843,7 @@ export interface operations {
                         /** Format: uuid */
                         updated_by?: string | null;
                     };
+                    "application/json": components["schemas"]["WarehouseValuation"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -57818,6 +57855,10 @@ export interface operations {
             query?: never;
             header?: {
                 "If-Match"?: string;
+    setWarehouseValuation: {
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
             };
             path?: never;
             cookie?: never;
@@ -57828,6 +57869,7 @@ export interface operations {
                     /** @enum {string} */
                     qty_source: "as_built" | "net";
                 };
+                "application/json": components["schemas"]["WarehouseValuationInput"];
             };
         };
         responses: {
@@ -57847,10 +57889,68 @@ export interface operations {
                         /** Format: uuid */
                         updated_by?: string | null;
                     };
+                    "application/json": components["schemas"]["WarehouseValuation"];
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getWarehouseValuation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseValuation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setWarehouseValuation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WarehouseValuationInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseValuation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
         };
@@ -58127,6 +58227,79 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getWarehousePacSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The source, as_built (default) or net, with its version (seconds of the last change, 0 when never changed). */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        qty_source: "as_built" | "net";
+                        version: number;
+                        /** Format: date-time */
+                        updated_at?: string | null;
+                        /** Format: uuid */
+                        updated_by?: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putWarehousePacSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & {
+                    /** @enum {string} */
+                    qty_source: "as_built" | "net";
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        qty_source: "as_built" | "net";
+                        version: number;
+                        /** Format: date-time */
+                        updated_at?: string | null;
+                        /** Format: uuid */
+                        updated_by?: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
         };
     };

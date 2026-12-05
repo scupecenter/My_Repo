@@ -94,6 +94,16 @@ export const useAddGateLog = () => {
 export const useWhDemand = (days: number) =>
   useQuery({ queryKey: ['wh-demand', days], queryFn: () => api.get<{ days: number; planned_sites: number; items: DemandGroup[] }>('/warehouse/demand', { query: { days } }) });
 
+/** RG-ASB (migration 2912): where the CW PAC form takes its quantities (as_built or net), and its save. */
+export type PacSettings = { qty_source: 'as_built' | 'net'; version: number };
+export const usePacSettings = () => useQuery({ queryKey: ['wh-pac-settings'], queryFn: () => api.get<PacSettings>('/warehouse/pac-settings') });
+export function useSavePacSettings() {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, { qty_source: 'as_built' | 'net'; version: number; reason: string }>({
+    mutationFn: ({ qty_source, version, reason }) => api.put('/warehouse/pac-settings', { body: { qty_source, reason }, ...(version > 0 ? { version } : {}) }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-pac-settings'] }); },
+  });
+}
 /** 1497: the warehouse valuation switch (off by default; a System Admin turns it on), the receipt with unit costs and the serial lookup. */
 export const useValuation = () => useQuery({ queryKey: ['wh-valuation'], queryFn: () => api.get<WarehouseValuation>('/warehouse/valuation') });
 export function useSetValuation() {
@@ -115,13 +125,3 @@ export function useReceive() {
 }
 export const useSerial = (serial: string) =>
   useQuery({ queryKey: ['wh-serial', serial], enabled: serial.trim() !== '', retry: false, queryFn: () => api.get<SerialLookup>(`/warehouse/serials/${encodeURIComponent(serial.trim())}`) });
-/** RG-ASB (migration 2912): where the CW PAC form takes its quantities (as_built or net), and its save. */
-export type PacSettings = { qty_source: 'as_built' | 'net'; version: number };
-export const usePacSettings = () => useQuery({ queryKey: ['wh-pac-settings'], queryFn: () => api.get<PacSettings>('/warehouse/pac-settings') });
-export function useSavePacSettings() {
-  const qc = useQueryClient();
-  return useMutation<unknown, ApiError, { qty_source: 'as_built' | 'net'; version: number; reason: string }>({
-    mutationFn: ({ qty_source, version, reason }) => api.put('/warehouse/pac-settings', { body: { qty_source, reason }, ...(version > 0 ? { version } : {}) }),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-pac-settings'] }); },
-  });
-}
