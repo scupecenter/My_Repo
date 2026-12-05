@@ -6905,6 +6905,16 @@
     "mean": "Mean weekly gain",
     "linear": "Fitted straight line"
   },
+  "progressGroups": {
+    "title": "Progress cards: grouping and weights",
+    "note": "The grouping the progress and baseline variance cards open with (region or contractor), and the weight of each milestone in earned progress. Leave every weight empty for equal weights. Nothing stored is recomputed: the curves are drawn from baseline and actual dates when the card opens. Own save, reason and audit row.",
+    "group": "Default grouping",
+    "region": "Region",
+    "contractor": "Contractor",
+    "weights": "Milestone weights",
+    "weight_for": "Weight of {{code}} {{name}}",
+    "invalid": "Each weight is a number above 0 and at most 100, or empty."
+  },
   "weather": {
     "title": "Weather",
     "none_yet": "No forecast for this site yet. It appears after the next refresh.",
