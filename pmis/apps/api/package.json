@@ -14,6 +14,7 @@
     "test": "vitest run",
     "test:perf": "vitest run test/dashboard-perf.test.ts",
     "test:load": "LOAD_TEST=1 vitest run test/load-test.test.ts",
+    "test:load:smoke": "LOAD_TEST=1 LOAD_SMOKE=1 vitest run test/load-test.test.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint src test --max-warnings 0"
   },

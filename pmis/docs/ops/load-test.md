@@ -26,6 +26,30 @@ the maximum per request and for all, counts failures, and fails when any request
 | `LOAD_CACHE_MS` | 30000 | the `/dashboard` cache time of the run; 0 turns it off to see the cost without it |
 | `LOAD_OUT` | none | file for the result table |
 
+## Report outputs and the PDF queue (m177)
+
+Spec: `docs/plans/specs/m177-report-center-pdf-load-test.md`. The decisions below were taken on 2026-12-01 by Instinct as tech lead (no permission, security or access change); the baselines are confirmed or adjusted after the first measured run.
+
+`LOAD_REPORTS=1` adds report outputs to the mix. On a share of rounds (`LOAD_REPORT_PCT`, default 5) a user asks for one report output instead of a read screen, in turn: the Master list export (xlsx), the executive weekly pack (xlsx) and the weekly pack (pdf). Each is the real asynchronous job: `POST /exports/master` (202), poll `GET /exports/master` until done, download. The outputs are the entries of `REPORTS` at the top of `apps/api/test/load-test.test.ts`; a future Report Center report is one more entry (name, request body, whether it needs the PDF engine).
+
+```
+cd pmis/apps/api
+LOAD_TEST=1 LOAD_REPORTS=1 LOAD_OUT=/tmp/load-result.md npm run test:load
+```
+
+The result gets a second table next to the read screens: per report output the count, p50, p95 and max of the time from the request to the downloaded file, and for the PDF form the queue wait of the render slot (from asking for the slot to the start of the render; PdfService renders one file at a time). Read this table apart from the 2 s page target.
+
+Pass rules of a run with reports (all in the test):
+
+- no report request fails (start, job, download); the read screens keep their rules (no failed request, p95 under 2 s while reports run);
+- PDF render p95 (request to file) under 30 s, the existing PDF timeout, and PDF queue wait p95 under 30 s. These are first-run baselines, not SLAs;
+- no `pmis-pdf-*` temporary folder is left after the run;
+- without Chromium on the host (`PDF_CHROMIUM_PATH` or the usual paths) the PDF output is left out of the mix and the table says `PDF rows skipped (no Chromium)`: skipped, never passed.
+
+New knobs: `LOAD_REPORTS` (0), `LOAD_REPORT_PCT` (5), `LOAD_PDF_P95_MS` (30000), `LOAD_PDF_WAIT_P95_MS` (30000).
+
+Small CI variant: `npm run test:load:smoke` (`LOAD_SMOKE=1`: 5 users, 4 rounds, 60 sites, no think time, 50% report rounds). It checks the mechanics and the pass rules (no failure, no leftover temp folder), never timings: the page p95 and the PDF baselines are asserted on the full run only. It is a script, not yet a CI job: wiring it into the workflow is a separate decision. The real numbers come from the production-like host, run last, after the main queue is merged (spec step 5). The numbers of a run share one process with the app, as for the read-screen test: a floor.
+
 ## Where to run it
 
 The users and the API run in one process against one PostgreSQL, so the client takes CPU from the server. Run it on the production-like host (same
