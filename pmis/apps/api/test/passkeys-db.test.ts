@@ -62,7 +62,7 @@ describe('passkey doors', () => {
       expect((await c.query('SELECT * FROM auth_passkey_creds($1::uuid)', [u.id])).rows[0]).toMatchObject({ credential_id: CRED, public_key: KEY });
       // outside a pending two-step sign-in of an account with two-step verification, a passkey proves nothing (the counter logic is covered in passkeys.test.ts)
       expect((await c.query(`SELECT auth_passkey_used($1::uuid, $2, 5) AS r`, [u.id, CRED])).rows[0].r).toBe('refused');
-      expect((await c.query(`SELECT sign_count FROM auth_passkey WHERE credential_id = $1`, [CRED])).rows[0].sign_count).toBe('0');
+      expect((await c.query('SELECT sign_count FROM auth_passkey_creds($1::uuid)', [u.id])).rows[0].sign_count).toBe('0'); // the table itself is closed to the app role (migration 4065): read the counter through the door
       // someone else cannot revoke it; the admin can, the row stays
       await beginAs(c, adm.id);
       expect((await c.query(`SELECT passkey_revoke($1::uuid) AS r`, [added.id])).rows[0].r).toBe(false);
@@ -75,8 +75,11 @@ describe('passkey doors', () => {
       await c.query(`SELECT passkey_add($1, $2, 0, '{}', 'singleDevice', false, 'Key')`, [CRED, KEY]);
       await beginAs(c, adm.id);
       expect((await c.query(`SELECT admin_passkey_revoke($1::uuid, 'Lost device, owner asked') AS n`, [u.id])).rows[0].n).toBe(1);
-      expect((await c.query(`SELECT count(*)::int AS n FROM auth_passkey WHERE user_id = $1 AND revoked_at IS NOT NULL`, [u.id])).rows[0].n).toBe(1);
       await beginAs(c, u.id);
+      // the revoked row is kept (the table is closed to the app role, so prove it through the door): its credential id stays taken
+      await c.query('SAVEPOINT kept');
+      await expect(c.query(`SELECT passkey_add($1, $2, 0, '{}', 'singleDevice', false, 'Again')`, [CRED, KEY])).rejects.toBeTruthy();
+      await c.query('ROLLBACK TO SAVEPOINT kept');
       expect((await c.query('SELECT * FROM auth_passkey_creds($1::uuid)', [u.id])).rowCount).toBe(0);
       const a = await c.query(`SELECT action FROM audit_log WHERE entity_id = $1 `, [u.id]);
       expect(a.rows.map((r) => r.action)).toEqual(expect.arrayContaining(['passkey_added', 'passkeys_revoked_by_admin']));
