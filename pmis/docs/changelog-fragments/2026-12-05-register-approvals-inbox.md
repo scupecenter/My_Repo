@@ -1,0 +1,1 @@
+- Registers (G-C12; contract 0.15.4995, no migration): new `GET /registers/approvals-inbox` and page Approvals > Register approvals: every register record waiting for you at a review or approve level, across the registers, oldest first. Read only; the decision stays on the record.

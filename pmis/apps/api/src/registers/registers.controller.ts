@@ -26,6 +26,12 @@ export class RegistersController {
     return this.registers.contractorCompanies(auth);
   }
 
+  /** G-C12: the register records waiting for the caller at a review or approve level, across the registers (read only). */
+  @Get('approvals-inbox')
+  approvalsInbox(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.registers.approvalsInbox(auth, q);
+  }
+
   @Get(':key/duplicate-check')
   duplicateCheck(@Auth() auth: AuthContext, @Param('key') key: string, @Query() q: Record<string, unknown>) {
     return this.registers.duplicateCheck(auth, key, q);
