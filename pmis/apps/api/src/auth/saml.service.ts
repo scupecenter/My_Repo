@@ -35,7 +35,8 @@ const idpPutSchema = z.object({
   label: z.string().trim().min(1).max(120),
   sso_url: httpsUrl,
   slo_url: z.union([httpsUrl, z.literal(''), z.null()]).optional(),
-  certificate: z.string().trim().min(1).max(8192),
+  // empty or missing on an update = keep the stored certificate; a new provider must bring one (the database refuses a create without it)
+  certificate: z.union([z.string().trim().max(8192), z.null()]).optional(),
   nameid_format: nameIdFormat,
   email_attribute: attrName,
   first_name_attribute: attrName,
@@ -119,7 +120,7 @@ export class SamlService {
     if (id !== undefined && !/^[0-9a-f-]{36}$/i.test(id)) throw problems.notFound();
     const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
       SELECT saml_idp_save(${id ?? null}::uuid, ${b.entity_id}::text, ${b.label}::text, ${b.sso_url}::text,
-        ${b.slo_url ?? null}::text, ${b.certificate}::text, ${b.nameid_format}::text, ${b.email_attribute}::text,
+        ${b.slo_url ?? null}::text, ${b.certificate ? b.certificate : null}::text, ${b.nameid_format}::text, ${b.email_attribute}::text,
         ${b.first_name_attribute}::text, ${b.last_name_attribute}::text, ${b.jit_provision}::boolean,
         ${b.enforce_sso}::boolean, ${b.enabled}::boolean, ${b.reason}::text, ${version}::int, ${b.allowed_domains}::text[]) AS j`);
     return r[0]!.j;

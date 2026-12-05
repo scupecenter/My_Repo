@@ -296,6 +296,24 @@ describe('SAML SSO (4264)', () => {
     expect(row).toMatchObject({ saml_idp_id: idpId, saml_link_allowed: false });
   });
 
+  it('an update with an empty or missing certificate keeps the stored one; a create without one is refused', async () => {
+    const { idpId, admin, entity } = await setupSaml('keepcert');
+    const certOf = async () => String(idpOf((await admin.call('get', '/settings/integrations/saml')).body, idpId).cert_sha256);
+    const before = await certOf();
+    const item = idpOf((await admin.call('get', '/settings/integrations/saml')).body, idpId);
+    const { certificate: _drop, ...noCert } = idpBody('keepcert', { label: 'Renamed IdP' });
+    void _drop;
+    const a = await admin.call('put', `/settings/integrations/saml/idps/${idpId}`, { ...noCert, certificate: '' }, { 'If-Match': `"${item.version}"` });
+    expect(a.status).toBe(200);
+    expect(await certOf()).toBe(before);
+    const b = await admin.call('put', `/settings/integrations/saml/idps/${idpId}`, noCert, { 'If-Match': `"${(a.body as Record<string, unknown>).version}"` });
+    expect(b.status).toBe(200);
+    expect(await certOf()).toBe(before);
+    expect(idpOf((await admin.call('get', '/settings/integrations/saml')).body, idpId).label).toBe('Renamed IdP');
+    const created = await admin.call('put', '/settings/integrations/saml/idps/new', { ...noCert, entity_id: `${entity}-2`, certificate: '' }, { 'If-Match': '*' });
+    expect(created.status).toBeGreaterThanOrEqual(400);
+  });
+
   it('a domain list refuses a bad entry; the replay key is the assertion id alone; the ACS reads the body, not the query', async () => {
     const { idpId, admin, entity } = await setupSaml('replay');
     const bad = await admin.call('put', `/settings/integrations/saml/idps/${idpId}`, idpBody('replay', { allowed_domains: ['a@b.com'] }), { 'If-Match': '*' });
