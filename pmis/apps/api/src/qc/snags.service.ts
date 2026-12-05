@@ -417,7 +417,7 @@ export class SnagsService {
             distance_m: p.distance_m === null ? null : Number(p.distance_m),
             geofence_ok: p.geofence_result === 'inside' ? true : p.geofence_result === 'outside' ? false : null,
             geofence_radius_m: p.geofence_radius_m,
-            ...(p.stamp_meta ? { stamp: p.stamp_meta } : {}),
+            stamp: p.stamp_meta ?? null,
             ...(u ? { uploaded_by: u } : {}),
             uploaded_at: p.uploaded_at,
           };
@@ -529,7 +529,7 @@ export class SnagsService {
     let stampMeta: Record<string, unknown> | null = null;
     if (parsedStamp.stamp) {
       // the site fields and the engineer are written from the database, never taken from the client
-      const trusted = await serverStamp(this.db.tx, parsedStamp.stamp, String(snag.site_code));
+      const trusted = await serverStamp(this.db.tx, parsedStamp.stamp, String(snag.site_code), { taskId: snag.task_id ? String(snag.task_id) : null, fallback: String(snag.title ?? '') });
       const burned = await burnStamp(file.buffer, sn.mime, trusted);
       const usable = burned !== null && burned.length <= rules.max_size_mb * 1024 * 1024;
       if (usable) bytes = burned;

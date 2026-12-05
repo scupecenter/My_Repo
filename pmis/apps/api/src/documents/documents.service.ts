@@ -747,7 +747,7 @@ export class DocumentsService {
     let stampMeta: Record<string, unknown> | null = null;
     if (parsedStamp.stamp && slot.kind === 'photo') {
       // the site fields and the engineer are written from the database, never taken from the client
-      const trusted = await serverStamp(this.db.tx, parsedStamp.stamp, owner.site_code);
+      const trusted = await serverStamp(this.db.tx, parsedStamp.stamp, owner.site_code, { taskId: owner.kind === 'task' ? owner.key : null, fallback: null });
       const burned = sn.image ? await burnStamp(file.buffer, sn.mime, trusted) : null;
       const usable = burned !== null && burned.length <= limit;
       if (usable) bytes = burned;

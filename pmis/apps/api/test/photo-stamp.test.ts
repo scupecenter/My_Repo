@@ -99,6 +99,6 @@ describe('MB-02 snag photo upload', () => {
     expect(bad.status).toBe(422);
     const none = await e.api.call('post', `/snags/${id}/photos`).attach('file', src, { filename: 'c.jpg', contentType: 'image/jpeg' });
     expect(none.status).toBe(201);
-    expect(none.body.stamp).toBeUndefined();
+    expect(none.body.stamp).toBeNull();
   });
 });

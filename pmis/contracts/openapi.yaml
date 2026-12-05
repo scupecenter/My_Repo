@@ -37745,7 +37745,7 @@ components:
         captured_at: { type: [string, 'null'], format: date-time }
         unknown_capture_date: { type: boolean, description: 'No EXIF date: accepted with a flag for the reviewer.' }
         in_app_camera: { type: boolean }
-        stamp: { type: object, additionalProperties: true, description: 'MB-02: the stamp stored with the photo, plus burned_in (true when it was drawn on the image).' }
+        stamp: { type: [object, 'null'], additionalProperties: true, description: 'MB-02: the stamp stored with the photo, plus burned_in (true when it was drawn on the image). The site fields, engineer and task are written by the server, not the client. Always present: null for a photo with no stamp.' }
         distance_m: { type: [number, 'null'] }
         geofence_ok: { type: [boolean, 'null'], description: 'MB-03: inside the geofence, outside (flag for the reviewer), or null when the photo or the site has no point.' }
         geofence_radius_m: { type: integer, description: 'The radius in force when the photo was uploaded.' }

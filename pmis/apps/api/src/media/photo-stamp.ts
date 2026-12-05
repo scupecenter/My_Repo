@@ -79,13 +79,15 @@ export async function serverStamp(
   tx: { $queryRaw: <T>(q: Prisma.Sql) => Promise<T> },
   stamp: Stamp,
   siteCode: string,
+  task: { taskId: string | null; fallback: string | null } = { taskId: null, fallback: null },
 ): Promise<Stamp> {
-  const rows = await tx.$queryRaw<{ site_code: string; name: string | null; address: string | null; lat: number | null; lon: number | null; engineer: string | null }[]>(Prisma.sql`
+  const rows = await tx.$queryRaw<{ site_code: string; name: string | null; address: string | null; lat: number | null; lon: number | null; engineer: string | null; task: string | null }[]>(Prisma.sql`
     SELECT si.site_code, si.name, si.address, si.latitude::float8 AS lat, si.longitude::float8 AS lon,
-           (SELECT u.display_name FROM users u WHERE u.id = app_actor()) AS engineer
+           (SELECT u.display_name FROM users u WHERE u.id = app_actor()) AS engineer,
+           (SELECT td.code || ' ' || td.name_en FROM task_instances ti JOIN task_definitions td ON td.id = ti.task_def_id WHERE ti.id = ${task.taskId}::uuid) AS task
     FROM sites si WHERE si.site_code = ${siteCode}`);
   const r = rows[0];
-  const { site_id: _a, site_name: _b, address: _c, site_lat: _d, site_lon: _e, engineer: _f, ...kept } = stamp;
+  const { site_id: _a, site_name: _b, address: _c, site_lat: _d, site_lon: _e, engineer: _f, task: _g, ...kept } = stamp;
   const out: Stamp = { ...kept };
   if (r) {
     out.site_id = r.site_code;
@@ -95,5 +97,8 @@ export async function serverStamp(
     if (r.lon !== null) out.site_lon = r.lon;
     if (r.engineer) out.engineer = r.engineer;
   }
+  // the task comes from the database too: the task the snag blocks (or the document's task), else the snag title; never the client's text
+  const t = r?.task ?? task.fallback;
+  if (t) out.task = t;
   return out;
 }
