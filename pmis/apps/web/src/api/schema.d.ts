@@ -17081,6 +17081,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Report Center settings (0.15.603)
+         * @description 0.15.603. Any signed-in user reads it. The response carries an ETag.
+         */
+        get: operations["getReportsSettings"];
+        /**
+         * Change the Report Center settings (0.15.603)
+         * @description 0.15.603. System Admin or an all-regions delegate of settings edit. A reason of 3 or more characters, If-Match required. Audited as reports_config_update.
+         */
+        put: operations["setReportsSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -17369,6 +17393,50 @@ export interface components {
         ReportSchedules: {
             unattended: boolean;
             items: components["schemas"]["ReportSchedule"][];
+        };
+        ReportsSettingsInput: {
+            reason: string;
+            logo: boolean;
+            header_en: string;
+            header_ar: string;
+            formats: {
+                [key: string]: ("csv" | "pdf" | "email")[];
+            };
+            row_limit: number;
+            hidden: string[];
+            retention_days: number;
+        };
+        ReportsSettings: {
+            logo: boolean;
+            header_en: string;
+            header_ar: string;
+            formats: {
+                [key: string]: ("csv" | "pdf" | "email")[];
+            };
+            row_limit: number;
+            hidden: string[];
+            retention_days: number;
+            roles: {
+                code: string;
+                name_en: string;
+                name_ar?: string | null;
+            }[];
+            reports: {
+                key: string;
+                title_en: string;
+                title_ar: string;
+            }[];
+            allowed_formats: ("csv" | "pdf" | "email")[];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: {
+                /** Format: uuid */
+                id?: string;
+                display_name?: string;
+                employee_id?: string | null;
+            } | null;
+            version: number;
+            can_edit: boolean;
         };
         ReportLibrary: {
             groups: {
@@ -62499,6 +62567,57 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getReportsSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportsSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setReportsSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportsSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description The settings after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportsSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
         };
     };
 }

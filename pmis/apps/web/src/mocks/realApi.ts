@@ -939,6 +939,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/reports/:key/run'],
   ['post', '/reports/:key/pdf'],
   ['post', '/reports/:key/send'],
+  ['get', '/settings/reports'],
+  ['put', '/settings/reports'],
   ['get', '/reports/schedules'],
   ['put', '/reports/schedules'],
   ['delete', '/reports/schedules/:id'],

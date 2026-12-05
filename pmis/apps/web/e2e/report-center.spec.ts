@@ -21,5 +21,8 @@ for (const c of [{ locale: 'en', theme: 'light', view: 'View', download: 'Downlo
     await page.getByTestId('rc-mode-chart').click();
     await expect(page.getByTestId('rc-chart')).toBeVisible();
     await page.getByTestId('page-report-center').screenshot({ path: `test-results/report-center-${c.locale}.png` });
+    await page.goto('/admin/settings/data/reports');
+    await expect(page.getByTestId('page-reports-settings')).toBeVisible();
+    await expect(page.getByTestId('rs-row-limit')).toBeVisible();
   });
 }
