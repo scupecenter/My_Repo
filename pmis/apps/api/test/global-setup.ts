@@ -62,7 +62,7 @@ async function buildDatabaseOnce(adminUrl: string, dbName: string, appPassword: 
       }
     }
     await db.query(readFileSync(join(REPO_PMIS, 'db', 'sql', 'app_grants.sql'), 'utf8'));
-    // The 7 regions are seed data (CLAUDE.md). Migration 0013 seeds them; this insert keeps the suites working on a database built without it.
+    // The 7 regions are seed data (owner-answers-2026-11-04.md). Migration 0013 seeds them; this insert keeps the suites working on a database built without it.
     await db.query(`INSERT INTO regions (id, code, name_en) VALUES (1,'TRIPOLI','Tripoli'),(2,'MIDDLE','Middle'),(3,'WM','WM'),(4,'ZAWIA','Zawia'),
       (5,'BENGHAZI','Benghazi'),(6,'GM','GM'),(7,'SEBHA','Sebha') ON CONFLICT (id) DO NOTHING`);
 
@@ -237,6 +237,12 @@ export default async function setup(): Promise<() => Promise<void>> {
   const hmmDb = await buildDatabase(adminUrl, hmm, appPassword);
   process.env.TEST_DATABASE_URL_HMM = hmmDb.appUrl;
   process.env.TEST_SUPER_URL_HMM = hmmDb.superUrl;
+  // The shared calendar engine database (migration 3150, ENG-28): the suite switches the setting calendar.engine and adds a holiday to the default calendar,
+  // which every other suite reads, so it shares no database.
+  const cale = `${dbName}_cale`;
+  const caleDb = await buildDatabase(adminUrl, cale, appPassword);
+  process.env.TEST_DATABASE_URL_CALE = caleDb.appUrl;
+  process.env.TEST_SUPER_URL_CALE = caleDb.superUrl;
   // The gate moved-past / no-microwave database (migration 0134): the suite runs the one-time backfill, which reads every active site of its database, and
   // reads the gates, the milestones and the overrides of its sites, so it shares no database.
   const gmp = `${dbName}_gmp`;
