@@ -1,11 +1,14 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { DbService } from '../db/db.service';
 import { parse } from '../common/zod';
 
+/** The list codes of the uplink cause (migration 0168 lists IssueCategory and BlockerReason; codes never change). */
+const UPLINK_CATEGORY = 'Telecom';
+const UPLINK_REASON = 'Uplink Site Not Ready';
 const reason = z.string().trim().min(3).max(500);
 const taskCodeSchema = z.string().regex(/^[A-Za-z0-9_.-]{1,40}$/, 'Not a task code.');
 const mapSchema = z.object({ category: z.string().trim().min(1).max(80), reason: z.string().trim().max(80).nullable().optional(), is_active: z.boolean().default(true), why: reason }).strict();
@@ -14,7 +17,8 @@ const mapSchema = z.object({ category: z.string().trim().min(1).max(80), reason:
  * 0171 (contract 0.15.87): the "stopped at" issue rows are COMPUTED, never stored. A site is stopped when it is not finished (not completed or cancelled,
  * On-Air milestone not approved) and has at least one open task that is late (the SLA colour red, the same rule as the My Work "late" bucket) or blocked
  * (rejected or suspended). The row shows the LATEST such task in workflow order (stage sequence, then task order), owner decision 20:18.
- * Category and reason come from the editable map issue_task_map (Settings), never from a hidden rule. A row closes by itself when the cause is gone.
+ * 0.15.4153: an in-delivery site whose uplink site (Master L, a site code of the file) is not On-Air is stopped by that cause as well, category Telecom, reason
+ * Uplink Site Not Ready; still one row per site. Category and reason of a task come from the editable map issue_task_map (Settings), never from a hidden rule. A row closes by itself when the cause is gone.
  */
 @Injectable()
 export class IssueStoppedService {
@@ -50,7 +54,7 @@ export class IssueStoppedService {
       ), latest AS (
         SELECT DISTINCT ON (site_id) * FROM open_t ORDER BY site_id, seq DESC, sort_order DESC, task_code DESC
       )
-      SELECT s.site_code, l.task_id, l.task_code, l.name_en AS task_name_en, l.name_ar AS task_name_ar, l.stage_code, l.stage_name, l.state, l.why,
+      SELECT s.id AS site_id, s.site_code, l.task_id, l.task_code, l.name_en AS task_name_en, l.name_ar AS task_name_ar, l.stage_code, l.stage_name, l.state, l.why,
              l.elapsed AS working_days_elapsed,
              coalesce(m.category, 'Other') AS category, m.reason AS blocker_reason, (m.task_code IS NULL OR NOT m.is_active) AS not_classified,
              (SELECT count(*)::int FROM open_t o WHERE o.site_id = l.site_id) AS open_blocking_tasks
@@ -58,7 +62,37 @@ export class IssueStoppedService {
       JOIN sites s ON s.id = l.site_id
       LEFT JOIN issue_task_map m ON m.task_code = l.task_code AND m.is_active
       ORDER BY s.site_code`);
-    return { items, counts: { total: items.length, not_classified: items.filter((i) => i.not_classified === true).length } };
+    // 0.15.4153: a site whose uplink site is not On-Air is stopped by that cause too. One row per site: a site that already has a late or blocked task keeps its
+    // task row and gains the uplink fields; any other in-delivery site gets an uplink row. Computed here, never stored, so there is no duplicate and the row
+    // closes by itself when the uplink site reaches On-Air (MS6 approved), the site finishes, or its uplink site is changed.
+    const uplinks = await this.db.tx.$queryRaw<Array<{ site_id: string; site_code: string; uplink_site_code: string; uplink_site_name: string }>>(Prisma.sql`
+      SELECT s.id AS site_id, s.site_code, u.site_code AS uplink_site_code, u.name AS uplink_site_name
+      FROM sites s
+      JOIN sites u ON upper(btrim(u.site_code)) = upper(btrim(s.uplink_site)) AND u.id <> s.id
+      WHERE s.is_active AND s.overall_status NOT IN ('completed', 'cancelled')
+        AND NOT EXISTS (SELECT 1 FROM task_instances m JOIN task_definitions md ON md.id = m.task_def_id
+                        WHERE m.site_id = s.id AND md.code = 'MS6' AND m.state = 'approved')
+        AND NOT EXISTS (SELECT 1 FROM task_instances m JOIN task_definitions md ON md.id = m.task_def_id
+                        WHERE m.site_id = u.id AND md.code = 'MS6' AND m.state = 'approved')
+        ${scope}
+      ORDER BY s.site_code, u.site_code`);
+    const bySite = new Map<string, { site_id: string; uplink_site_code: string; uplink_site_name: string }>();
+    for (const u of uplinks) if (!bySite.has(u.site_code)) bySite.set(u.site_code, u);
+    const rows: Array<Record<string, unknown>> = items.map((i) => {
+      const u = bySite.get(String(i.site_code));
+      if (!u) return { ...i, uplink_not_ready: false, uplink_site_code: null, uplink_site_name: null };
+      bySite.delete(String(i.site_code));
+      return { ...i, uplink_not_ready: true, uplink_site_code: u.uplink_site_code, uplink_site_name: u.uplink_site_name };
+    });
+    for (const [site_code, u] of bySite) {
+      rows.push({
+        site_id: u.site_id, site_code, task_id: null, task_code: null, task_name_en: null, task_name_ar: null, stage_code: null, stage_name: null, state: 'uplink_not_ready', why: 'uplink_not_ready',
+        working_days_elapsed: null, category: UPLINK_CATEGORY, blocker_reason: UPLINK_REASON, not_classified: false, open_blocking_tasks: 0,
+        uplink_not_ready: true, uplink_site_code: u.uplink_site_code, uplink_site_name: u.uplink_site_name,
+      });
+    }
+    rows.sort((x, y) => String(x.site_code).localeCompare(String(y.site_code)));
+    return { items: rows, counts: { total: rows.length, not_classified: rows.filter((i) => i.not_classified === true).length, uplink_not_ready: rows.filter((i) => i.uplink_not_ready === true).length } };
   }
 
   /**
