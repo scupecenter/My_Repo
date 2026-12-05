@@ -96,9 +96,6 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
   const d0 = new Date();
   const todayIso = `${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, '0')}-${String(d0.getDate()).padStart(2, '0')}`;
   const suggestActual = !!submit && edit && !msAuto && task.actual_date === null && !draft.actual_date;
-  /* CP-05: a task started without a date takes the latest actual date of its approved predecessors (the engine's default);
-     the start field shows that date as the prefilled value until a date is typed. Nothing is saved until the person acts. */
-  const suggestStart = !!start && edit && task.actual_start === null && !draft.actual_start && !!task.suggested_start;
   const missingFields = (task.missing_for_submit ?? []).filter((f) => !(suggestActual && f === 'actual_date'));
   const submitNow = () => {
     const patch = { ...Object.fromEntries(dirty.map((k) => [k, draft[k] || null])), ...(suggestActual ? { actual_date: todayIso } : {}) };
@@ -109,6 +106,9 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
   const name = (i18n.language === 'ar' && task.name_ar) || task.name_en;
   const final = (a?: { final?: boolean }) => !!a?.final;
   const review = act('review'), approve = act('approve'), start = act('start'), claim = act('claim'), release = act('release');
+  /* CP-05: a task started without a date takes the latest actual date of its approved predecessors (the engine's default);
+     the start field shows that date as the prefilled value until a date is typed. Nothing is saved until the person acts. */
+  const suggestStart = !!start && edit && task.actual_start === null && !draft.actual_start && !!task.suggested_start;
   const claimedBy = task.ball_in_court?.claimed_by;
 
   return (
