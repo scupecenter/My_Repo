@@ -326,11 +326,13 @@ $$;
 
 -- The Automations tab of a record: the rules that fired for it (the log) and the enabled rules that match its register now. Runs as the caller, so a record
 -- the caller cannot read answers nothing (row security of register_records).
-CREATE OR REPLACE FUNCTION automation_record_view(p_record uuid) RETURNS jsonb
+-- The Automations tab of a record: a definer door (the app has no table access) that applies the record read check itself; a record the caller cannot read answers NULL (404).
+CREATE OR REPLACE FUNCTION record_automations_json(p_record uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE rec public.register_records;
 BEGIN
-  SELECT * INTO rec FROM public.register_records x WHERE x.id = p_record;
+  -- the record read check of the table policy (rls_select on register_records), done here because the reads below are the definer's
+  SELECT * INTO rec FROM public.register_records x WHERE x.id = p_record AND public.app_region_read(x.is_global, x.region_id);
   IF NOT FOUND THEN RETURN NULL; END IF;
   RETURN jsonb_build_object(
     'fired', coalesce((SELECT jsonb_agg(jsonb_build_object('code', r.code, 'label_en', r.label_en, 'label_ar', r.label_ar, 'trigger_kind', r.trigger_kind, 'period_key', f.period_key, 'notified', f.notified, 'fired_at', f.fired_at) ORDER BY f.fired_at DESC)
@@ -340,14 +342,6 @@ BEGIN
         AND (nullif(r.conditions ->> 'register_key', '') IS NULL OR r.conditions ->> 'register_key' = rec.register_key)
         AND (nullif(r.conditions ->> 'record_type', '') IS NULL OR r.conditions ->> 'record_type' = rec.record_type)
         AND (nullif(r.conditions ->> 'region_id', '') IS NULL OR (r.conditions ->> 'region_id')::int = rec.region_id)), '[]'::jsonb));
-END $$;
-
--- The tab itself runs as the caller: a record the caller cannot read (RLS on register_records) answers NULL (404) before the definer view is asked.
-CREATE OR REPLACE FUNCTION record_automations_json(p_record uuid) RETURNS jsonb
-LANGUAGE plpgsql STABLE SET search_path = pg_catalog, public AS $$
-BEGIN
-  IF NOT EXISTS (SELECT 1 FROM public.register_records x WHERE x.id = p_record) THEN RETURN NULL; END IF;
-  RETURN public.automation_record_view(p_record);
 END $$;
 
 ALTER TABLE public.automation_rules OWNER TO pmis_definer;
@@ -390,7 +384,7 @@ BEGIN
   ALTER FUNCTION automation_rule_preview(uuid) OWNER TO pmis_definer;
   ALTER FUNCTION automation_rule_log(uuid) OWNER TO pmis_definer;
   ALTER FUNCTION automation_rules_run(date) OWNER TO pmis_definer;
-  ALTER FUNCTION automation_record_view(uuid) OWNER TO pmis_definer;
+  ALTER FUNCTION record_automations_json(uuid) OWNER TO pmis_definer;
   ALTER FUNCTION automation_render(text, public.automation_rules, record, text) OWNER TO pmis_definer;
   REVOKE ALL ON FUNCTION automation_rule_errs(jsonb) FROM PUBLIC;
   REVOKE ALL ON FUNCTION automation_rules_json() FROM PUBLIC;
@@ -401,12 +395,11 @@ BEGIN
   REVOKE ALL ON FUNCTION automation_rules_run(date) FROM PUBLIC;
   REVOKE ALL ON FUNCTION automation_render(text, public.automation_rules, record, text) FROM PUBLIC;
   REVOKE ALL ON FUNCTION record_automations_json(uuid) FROM PUBLIC;
-  REVOKE ALL ON FUNCTION automation_record_view(uuid) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION automation_rule_errs(jsonb), automation_rules_json(), admin_automation_rule_save(jsonb, text, uuid, integer), automation_targets(uuid, date, integer),
-    automation_rule_preview(uuid), automation_rule_log(uuid), automation_rules_run(date), automation_render(text, public.automation_rules, record, text), automation_record_view(uuid) TO pmis_definer;
+    automation_rule_preview(uuid), automation_rule_log(uuid), automation_rules_run(date), automation_render(text, public.automation_rules, record, text), record_automations_json(uuid) TO pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION automation_rules_json(), admin_automation_rule_save(jsonb, text, uuid, integer), automation_rule_preview(uuid), automation_rule_log(uuid),
-      automation_rules_run(date), record_automations_json(uuid), automation_record_view(uuid) TO pmis_app;
+      automation_rules_run(date), record_automations_json(uuid) TO pmis_app;
     REVOKE ALL ON public.automation_rules, public.automation_fires FROM pmis_app;  -- the app reads only through the definer functions
   END IF;
 END $$;

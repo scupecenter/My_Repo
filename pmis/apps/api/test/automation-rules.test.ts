@@ -115,6 +115,7 @@ describe('automation rules (8024)', () => {
     const fn = async (sig: string): Promise<boolean> => (await db.query(`SELECT has_function_privilege('pmis_app', $1, 'EXECUTE') AS ok`, [sig])).rows[0].ok as boolean;
     expect(await fn('automation_rules_json()')).toBe(true);
     expect(await fn('record_automations_json(uuid)')).toBe(true);
+    expect((await db.query(`SELECT p.prosecdef FROM pg_proc p WHERE p.proname = 'record_automations_json'`)).rows[0].prosecdef).toBe(true);
     expect(await fn('automation_render(text, automation_rules, record, text)')).toBe(false);
     expect(await fn('automation_targets(uuid, date, integer)')).toBe(false);
     expect(await fn('automation_rule_errs(jsonb)')).toBe(false);
