@@ -83,7 +83,7 @@ export class EntityRelatedService {
       case 'meeting': {
         // L-A2: a meeting (the meetings table: its actions name sites). Region rule of the meeting, as the search group.
         const r = await this.access.requireRegions('meetings', 'view');
-        const rows = await this.db.tx.$queryRaw<{ region_id: number | null; is_global: boolean }[]>`SELECT region_id, is_global FROM meetings WHERE id = ${id}::uuid`;
+        const rows = await this.db.tx.$queryRaw<{ region_id: number | null; is_global: boolean }[]>`SELECT m.region_id, m.is_global FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id, r.site_id, r.region_id, r.is_global, r.data FROM register_records r WHERE r.register_key = 'meetings' AND r.state = 'approved' AND r.is_current AND r.voided_at IS NULL ORDER BY r.entity_id, r.version_no DESC) m WHERE m.entity_id = ${id}::uuid`;
         if (!rows[0] || !regionAllows(r, rows[0].region_id, rows[0].is_global)) throw problems.notFound();
         return {};
       }
@@ -114,12 +114,15 @@ export class EntityRelatedService {
         parts.push(reg(Prisma.sql`r.site_id = ${id}::uuid`), tasks(Prisma.sql`t.site_id = ${id}::uuid`), snags(Prisma.sql`s.site_id = ${id}::uuid`), docs(Prisma.sql`x.site_id = ${id}::uuid`),
           Prisma.sql`SELECT 'warehouse_movement' AS grp, NULL::text AS register_key, m.region_id, m.is_global, m.id::text AS id, m.record_type || ' ' || m.id::text AS title, m.status AS state,
             '/warehouse?movement=' || m.id::text AS href FROM wh_movements m WHERE m.site_id = ${id}::uuid`,
-          Prisma.sql`SELECT DISTINCT ON (m.id) 'meeting' AS grp, NULL::text AS register_key, m.region_id, m.is_global, m.id::text AS id, m.title, to_char(m.meeting_date, 'YYYY-MM-DD') AS state,
-            '/registers/meetings' AS href FROM meetings m JOIN meeting_actions ma ON ma.meeting_id = m.id WHERE ma.site_id = ${id}::uuid ORDER BY m.id`);
+          Prisma.sql`SELECT 'meeting' AS grp, NULL::text AS register_key, m.region_id, m.is_global, m.entity_id::text AS id, coalesce(m.data ->> 'title', '?') AS title,
+            CASE WHEN m.data ->> 'meeting_date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN m.data ->> 'meeting_date' END AS state,
+            '/registers/meetings' AS href FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id, r.site_id, r.region_id, r.is_global, r.data FROM register_records r WHERE r.register_key = 'meetings' AND r.state = 'approved' AND r.is_current AND r.voided_at IS NULL ORDER BY r.entity_id, r.version_no DESC) m
+            WHERE m.site_id = ${id}::uuid OR coalesce(m.data -> 'linked_site_ids', '[]'::jsonb) @> to_jsonb(${id}::text) ORDER BY m.entity_id`);
         break;
       case 'meeting':
         parts.push(Prisma.sql`SELECT DISTINCT ON (s.id) 'site' AS grp, NULL::text AS register_key, s.region_id, false AS is_global, s.id::text AS id, s.site_code || ' - ' || s.name AS title, NULL::text AS state,
-          '/sites/' || s.id::text AS href FROM meeting_actions ma JOIN sites s ON s.id = ma.site_id WHERE ma.meeting_id = ${id}::uuid ORDER BY s.id`);
+          '/sites/' || s.id::text AS href FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id, r.site_id, r.region_id, r.is_global, r.data FROM register_records r WHERE r.register_key = 'meetings' AND r.state = 'approved' AND r.is_current AND r.voided_at IS NULL ORDER BY r.entity_id, r.version_no DESC) m JOIN sites s ON s.id = m.site_id OR coalesce(m.data -> 'linked_site_ids', '[]'::jsonb) @> to_jsonb(s.id::text)
+          WHERE m.entity_id = ${id}::uuid ORDER BY s.id`);
         break;
       case 'task':
         parts.push(reg(Prisma.sql`r.task_id = ${id}::uuid`), snags(Prisma.sql`s.task_id = ${id}::uuid`), docs(Prisma.sql`x.task_id = ${id}::uuid`));
