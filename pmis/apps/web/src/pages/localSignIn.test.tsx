@@ -234,26 +234,23 @@ describe('reset password', () => {
 describe('hybrid mode list', () => {
   it('passes exactly the agreed method + path patterns through, and nothing without the switch', () => {
     expect(REAL_API_AUTH_USERS.map(([m, p]) => `${m.toUpperCase()} ${p}`)).toEqual([
-
       'POST /auth/local/login', 'POST /auth/local/password', 'POST /auth/local/password-reset/request', 'POST /auth/local/password-reset/confirm', 'POST /auth/local/step-up',
-      // contract 0.5.0: two-factor
-      'POST /auth/local/2fa', 'POST /auth/local/2fa/device-code', 'POST /auth/local/2fa/passkey/options', 'POST /auth/local/2fa/passkey', 'POST /auth/local/2fa/enrol/start', 'POST /auth/local/2fa/enrol/confirm', 'POST /auth/local/2fa/recovery-codes',
-      'GET /auth/session', 'POST /auth/logout', 'GET /me',
-      'GET /users', 'GET /users/picker', 'GET /users/deleted', 'POST /users', 'GET /users/:id', 'PATCH /users/:id', 'POST /users/:id/password-reset', 'PUT /users/:id/two-factor', 'POST /users/:id/two-factor/reset', 'POST /users/:id/two-factor/enrol-code', 'POST /users/:id/delete', 'POST /users/:id/restore', 'GET /groups', 'GET /groups/:id',
-      'POST /groups/:id/members', 'DELETE /groups/:id/members/:userId',
-      // contract 0.4.0
-      'GET /departments', 'POST /departments', 'PATCH /departments/:id', 'PUT /users/:id/org',
-      'GET /messages/contacts', 'GET /messages/threads', 'POST /messages/threads', 'GET /messages/threads/:id', 'POST /messages/threads/:id/replies', 'POST /messages/threads/:id/read',
-      'GET /announcements', 'POST /announcements', 'GET /announcements/:id', 'GET /announcements/:id/responses', 'GET /announcements/:id/responses/export', 'POST /announcements/:id/respond',
-      'GET /me/announcements/pending',
-      // contract 0.4.0: regions, roles, permission profiles, assignments, delegations
-      'GET /regions', 'GET /roles', 'POST /roles', 'GET /roles/:id', 'PATCH /roles/:id', 'GET /permissions/catalogue', 'POST /access-requests', 'GET /access-requests/texts', 'PUT /access-requests/texts', 'GET /access-requests', 'POST /access-requests/:id/decision', 'GET /permissions/unopenable-modules',
-      'GET /permission-profiles', 'POST /permission-profiles', 'GET /permission-profiles/:id', 'PUT /permission-profiles/:id',
-      'GET /users/:id/assignments', 'GET /assignments', 'GET /assignments/unknown-modules', 'POST /assignments/bulk-assign', 'POST /assignments/bulk-update', 'POST /assignments/bulk-end', 'POST /assignments/copy',
-      'GET /delegations', 'POST /delegations', 'POST /delegations/:id/revoke',
-      // contract 0.4.1: Site Register, tasks, approvals
-      'GET /sites', 'GET /sites/:id', 'GET /sites/:id/tasks', 'GET /sites/:id/weekly-status-draft',
-      'GET /tasks/:id', 'PATCH /tasks/:id', 'POST /tasks/:id/start', 'POST /tasks/:id/submit', 'POST /tasks/:id/review', 'POST /tasks/:id/approve', 'POST /tasks/:id/reject',
+      'POST /auth/local/2fa', 'POST /auth/local/2fa/device-code', 'POST /auth/local/2fa/passkey/options', 'POST /auth/local/2fa/passkey', 'POST /auth/local/2fa/enrol/start',
+      'POST /auth/local/2fa/enrol/confirm', 'POST /auth/local/2fa/recovery-codes', 'GET /auth/session', 'POST /auth/logout', 'GET /me',
+      'GET /users', 'GET /users/picker', 'GET /users/deleted', 'POST /users', 'GET /users/:id',
+      'PATCH /users/:id', 'POST /users/:id/password-reset', 'PUT /users/:id/two-factor', 'POST /users/:id/two-factor/reset', 'POST /users/:id/two-factor/enrol-code',
+      'POST /users/:id/delete', 'POST /users/:id/restore', 'GET /groups', 'GET /groups/:id', 'POST /groups/:id/members',
+      'DELETE /groups/:id/members/:userId', 'GET /departments', 'POST /departments', 'PATCH /departments/:id', 'PUT /users/:id/org',
+      'GET /messages/contacts', 'GET /messages/threads', 'POST /messages/threads', 'GET /messages/threads/:id', 'POST /messages/threads/:id/replies',
+      'POST /messages/threads/:id/read', 'GET /announcements', 'POST /announcements', 'GET /announcements/:id', 'GET /announcements/:id/responses',
+      'GET /announcements/:id/responses/export', 'POST /announcements/:id/respond', 'GET /me/announcements/pending', 'GET /regions', 'GET /roles',
+      'POST /roles', 'GET /roles/:id', 'PATCH /roles/:id', 'GET /permissions/catalogue', 'POST /access-requests',
+      'GET /access-requests/texts', 'PUT /access-requests/texts', 'GET /access-requests', 'POST /access-requests/:id/decision', 'GET /permissions/unopenable-modules',
+      'GET /permission-profiles', 'POST /permission-profiles', 'GET /permission-profiles/:id', 'PUT /permission-profiles/:id', 'GET /users/:id/assignments',
+      'GET /assignments', 'GET /assignments/unknown-modules', 'POST /assignments/bulk-assign', 'POST /assignments/bulk-update', 'POST /assignments/bulk-end',
+      'POST /assignments/copy', 'GET /delegations', 'POST /delegations', 'POST /delegations/:id/revoke', 'GET /sites',
+      'GET /sites/:id', 'GET /sites/:id/tasks', 'GET /sites/:id/weekly-status-draft', 'GET /tasks/:id', 'PATCH /tasks/:id',
+      'POST /tasks/:id/start', 'POST /tasks/:id/submit', 'POST /tasks/:id/review', 'POST /tasks/:id/approve', 'POST /tasks/:id/reject',
       'POST /tasks/:id/claim', 'POST /tasks/:id/release', 'GET /tasks/:id/history', 'GET /tasks/:id/comments', 'POST /tasks/:id/comments',
       'GET /approvals', 'POST /approvals/bulk',
       // contract 0.4.6: the Responsibility Matrix
@@ -456,6 +453,7 @@ describe('hybrid mode list', () => {
       'GET /companies/:id/documents/:doc_id/file', 'GET /settings/company-onboarding-items', 'PUT /settings/company-onboarding-items',
       'GET /companies/onboarding', 'POST /companies/onboarding-bulk', 'POST /companies/import', 'GET /companies/:id/onboarding',
       'PUT /companies/:id/onboarding/:item',
+      'GET /settings/org-timezone', 'PUT /settings/org-timezone',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);
