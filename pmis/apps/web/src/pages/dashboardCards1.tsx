@@ -29,7 +29,8 @@ import { STATUSES, STATUS_TONE, BAND_TONE } from "./dashboardShared";
 
 import { useTranslation } from "react-i18next";
 import { type DashboardExtras } from "@/api/dashboard";
-import { NoAccess } from "./dashboardNoAccess";
+import { NoAccess } from "@/components/NoAccess";
+import { DashboardFlowPanel } from "./dashboardFlow";
 import { BAND_CELL } from "./dashboardShared";
 import { PipelineFunnelBody } from "./dashboardCharts";
 import { PipelineFlow, PipelineList, type PipeStyle } from "./dashboardPipelineStyles";
@@ -485,7 +486,7 @@ export function card_headline(c: DashCtx): ReactNode {
 }
 
 export function card_pipeline(c: DashCtx): ReactNode {
-  const { t, ar, nav, dash, d, preview, setPreview, pipeDefault, sites, byCode, basisNote, nodes, pipeSetting, pipeStyle } = c;
+  const { t, ar, nav, dash, d, preview, setPreview, pipeDefault, sites, byCode, basisNote, nodes, pipeSetting, pipeStyle, q, flowSettings, pipelineTab, setPipelineTab } = c;
   return (
                 <>
                   {/* pipeline */}
@@ -523,6 +524,12 @@ export function card_pipeline(c: DashCtx): ReactNode {
                       </span>
                     }
                   >
+                    <div className="mb-3 flex gap-1" role="tablist" aria-label={t("dash.pipeline.title")} onKeyDown={(e) => { if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) { e.preventDefault(); const tabs = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')); const next = e.key === "Home" ? tabs[0] : e.key === "End" ? tabs[tabs.length - 1] : tabs.find((x) => x !== document.activeElement); next?.focus(); next?.click(); } }}>
+                      <button type="button" className="btn" role="tab" id="pipeline-view-tab" aria-controls="pipeline-card-body" tabIndex={pipelineTab === "pipeline" || !flowSettings.data?.enabled ? 0 : -1} aria-selected={pipelineTab === "pipeline" || !flowSettings.data?.enabled} onClick={() => setPipelineTab("pipeline")}>{t("dash.pipeline.title")}</button>
+                      {flowSettings.data?.enabled && <button type="button" className="btn" data-testid="dash-flow-tab" role="tab" id="pipeline-flow-tab" aria-controls="pipeline-card-body" tabIndex={pipelineTab === "flow" ? 0 : -1} aria-selected={pipelineTab === "flow"} onClick={() => setPipelineTab("flow")}>{t("dash.flow.tab")}</button>}
+                    </div>
+                    <div id="pipeline-card-body" role="tabpanel" aria-labelledby={pipelineTab === "flow" && flowSettings.data?.enabled ? "pipeline-flow-tab" : "pipeline-view-tab"}>
+                    {pipelineTab === "flow" && flowSettings.data?.enabled ? <DashboardFlowPanel query={q} stages={d.pipeline.nodes} /> : <>
                     {preview &&
                       preview !== pipeSetting && (
                         <p
@@ -606,6 +613,8 @@ export function card_pipeline(c: DashCtx): ReactNode {
                         }}
                       />
                     )}
+                    </>}
+                    </div>
                   </Card>
                 </>
               );

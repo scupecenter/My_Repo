@@ -4,6 +4,7 @@ import { Sparkline } from "./dashboardSpark";
 import { SitesTreemapBody } from "./dashboardCharts";
 import { na } from "@/lib/dashFormat";
 import { useState, type ReactNode } from "react";
+import { NoAccess } from "@/components/NoAccess";
 import { useTranslation } from "react-i18next";
 import { fmtDate } from "@/lib/time";
 import { Link } from "react-router-dom";
@@ -219,7 +220,7 @@ function CountersPanel({ ex }: { ex: DashboardExtras | undefined }) {
         testid="dash-counters"
         className="print:break-inside-avoid"
       >
-        <p className="text-mute">{t("dash.counters.unavailable")}</p>
+        <NoAccess />
       </Card>
     );
   }

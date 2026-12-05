@@ -18,7 +18,7 @@ import { QuickSiteFilters } from "./dashboardQuickFilters";
 import { SavedViews } from "@/components/SavedViews";
 import { UnifiedFilter } from "@/components/UnifiedFilter";
 import { encodeFilter, type FilterTree } from "@/api/views";
-import { DASH_TABS, tabView } from "./dashboardTabs";
+import { tabView } from "./dashboardTabs";
 import { DateInput } from '@/components/DateInput';
 import { ShareDashboardButton } from "@/components/DashboardShare";
 import { useDashCtx } from "./dashboardCtx";
@@ -29,7 +29,7 @@ import { DASH_VIEW_EMPTY } from "./dashboardShared";
 
 export function Dashboard() {
   const ctx = useDashCtx();
-  const { gate, t, i18n, ar, emptyCfg, issuesBy, setIssuesBy, nav, sp, dashPrefs, today, userId, tabsAllowed, dashSettings, myLayouts, savedCodes, rag, cmp, barSticky, setBarSticky, advTree, refDate, dash, d, pd, dashPrint, cmpAll, cmpChip, prevRegion, prevStream, extras, ops, issuesTrend, sparks, snaps, psByPhase, exporting, linkCopied, setLinkCopied, format, setFormat, shareOpen, setShareOpen, preview, setPreview, pipeDefault, canExport, setParam, defFilter, selectTab, activeFilters, name, sites, doExport, statusRing, streamBars, slaBars, ownerBars, catPareto, reasonPareto, catBars, reasonBars, trendBars, delayBars, gauge, delayLabel, byCode, ms, regionName, ps, spiTone, gapTone, fc, basis, basisNote, mileKpi, printFilter, errorView, loadingView, nodes, pipeSetting, pipeStyle, q, tab } = ctx;
+  const { gate, t, i18n, ar, emptyCfg, issuesBy, setIssuesBy, nav, sp, dashPrefs, today, userId, tabsAllowed, dashSettings, myLayouts, savedCodes, rag, cmp, barSticky, setBarSticky, advTree, refDate, dash, d, pd, dashPrint, cmpAll, cmpChip, prevRegion, prevStream, extras, ops, issuesTrend, sparks, snaps, psByPhase, exporting, linkCopied, setLinkCopied, format, setFormat, shareOpen, setShareOpen, preview, setPreview, pipeDefault, canExport, setParam, defFilter, selectTab, activeFilters, name, sites, doExport, statusRing, streamBars, slaBars, ownerBars, catPareto, reasonPareto, catBars, reasonBars, trendBars, delayBars, gauge, delayLabel, byCode, ms, regionName, ps, spiTone, gapTone, fc, basis, basisNote, mileKpi, printFilter, errorView, loadingView, nodes, pipeSetting, pipeStyle, q, tab, shownTabs, tabRefs, onTabsKeyDown, isCollapsed, toggleBlock, setCollapsedSaved, blockLabel } = ctx;
   if (ctx.loadingView) return ctx.loadingView;
   if (ctx.errorView) return ctx.errorView;
   return (
@@ -67,8 +67,10 @@ export function Dashboard() {
         aria-label={t("dash.tabs.label")}
         className="flex flex-wrap gap-2 print:hidden"
         data-testid="dash-tabs"
+        onKeyDown={onTabsKeyDown}
       >
-        {DASH_TABS.filter((k) => tabsAllowed.includes(k)).map((k) => {
+        {/* DB-T: an unavailable tab is aria-disabled, not disabled: a disabled button swallows its own title, so the reason was never shown; now it reads on hover and focus, and the click is guarded instead */}
+        {shownTabs.map((k, i) => {
           const on = tab === k;
           const available =
             k === "pmo" ||
@@ -77,13 +79,16 @@ export function Dashboard() {
           return (
             <button
               key={k}
+              type="button"
               role="tab"
+              ref={(el) => { tabRefs.current[i] = el; }}
               aria-selected={on}
-              disabled={!available}
+              aria-disabled={!available || undefined}
+              tabIndex={on ? 0 : -1}
               title={available ? undefined : t("dash.tabs.unavailable")}
-              className={`btn ${on ? "btn-primary" : ""}`}
+              className={`btn ${on ? "btn-primary" : ""} ${available ? "" : "cursor-not-allowed opacity-50"}`}
               data-testid={`dash-tab-${k}`}
-              onClick={() => selectTab(k)}
+              onClick={() => { if (available) selectTab(k); }}
             >
               {t(`dash.tabs.${k}`)}
             </button>
@@ -422,9 +427,52 @@ export function Dashboard() {
       ) : (
         <>
           {/* F20 (owner default 2026-11-15): the counters card is on the PMO tab only, until the tab's layout is saved in the settings. */}
+          <div className="flex justify-end gap-2 print:hidden" data-testid="dash-collapse-bar">
+            <button
+              type="button"
+              className="btn px-2 py-1 text-xs"
+              data-testid="dash-collapse-all"
+              onClick={() => setCollapsedSaved(["*"])}
+            >
+              {t("dash.collapse_all")}
+            </button>
+            <button
+              type="button"
+              className="btn px-2 py-1 text-xs"
+              data-testid="dash-expand-all"
+              onClick={() => setCollapsedSaved([])}
+            >
+              {t("dash.expand_all")}
+            </button>
+          </div>
           {orderBlocks(
             effectiveLayout(tab, myLayouts.data, dashSettings.data?.tabs),
             dashboardCards(ctx),
+            (code, node) => {
+              const closed = isCollapsed(code);
+              return (
+                <section
+                  data-testid={`dash-block-${code}`}
+                  className="[&:has(>[data-blk]:empty)]:hidden"
+                >
+                  <h2 className="mb-1 print:hidden">
+                    <button
+                      type="button"
+                      className="flex w-full items-center gap-2 rounded-lg border border-line bg-surface px-3 py-1.5 text-start text-sm font-semibold"
+                      data-testid={`dash-block-toggle-${code}`}
+                      aria-expanded={!closed}
+                      onClick={() => toggleBlock(code)}
+                    >
+                      <ChevronDown size={16} aria-hidden className={closed ? "-rotate-90 rtl:rotate-90" : ""} />
+                      {blockLabel(code)}
+                    </button>
+                  </h2>
+                  <div data-blk className={`${closed ? "hidden print:block" : ""}`}>
+                    {node}
+                  </div>
+                </section>
+              );
+            },
             (code) =>
               code === "pinned_cards" ? null : (
                 <CardPinToggle
@@ -443,21 +491,23 @@ export function Dashboard() {
 function orderBlocks(
   layout: TabLayout | undefined,
   blocks: Record<string, ReactNode>,
+  wrap?: (code: string, node: ReactNode) => ReactNode,
   pinFor?: (code: string) => ReactNode,
 ): ReactNode[] {
   const codes = orderedVisible(layout, Object.keys(blocks));
   const half = new Set(layout?.half ?? []);
   const sections = layout?.sections ?? {};
+  const renderBlock = (code: string) => (wrap ? wrap(code, blocks[code]) : blocks[code]);
   // DB-R: without half-width cards or section headings the blocks render exactly as before; with them, two columns, a full-width card or a heading spans both
   if (!codes.some((c) => half.has(c) || sections[c]))
     return codes.map((code) =>
       pinFor ? (
         <div key={code} className="relative">
           {pinFor(code)}
-          {blocks[code]}
+          {renderBlock(code)}
         </div>
       ) : (
-        <Fragment key={code}>{blocks[code]}</Fragment>
+        <Fragment key={code}>{renderBlock(code)}</Fragment>
       ),
     );
   return [
@@ -471,7 +521,7 @@ function orderBlocks(
           )}
           <div className={`${cellClass(half.has(code))} relative`} data-testid={`dash-cell-${code}`} data-width={half.has(code) ? "half" : "full"}>
             {pinFor?.(code)}
-            {blocks[code]}
+            {renderBlock(code)}
           </div>
         </Fragment>
       ))}
