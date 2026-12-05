@@ -77,10 +77,23 @@ describe('MB-02 snag photo upload', () => {
     const src = await plainJpeg();
     const ok = await e.api.call('post', `/snags/${id}/photos`).field('in_app_camera', 'true').field('stamp', JSON.stringify(STAMP)).attach('file', src, { filename: 'a.jpg', contentType: 'image/jpeg' });
     expect(ok.status, JSON.stringify(ok.body)).toBe(201);
-    expect(ok.body.stamp.site_id).toBe('ST-001');
+    const site = (await db.query(`SELECT site_code, name, address, latitude::float8 AS lat, longitude::float8 AS lon FROM sites WHERE id = $1`, [siteId])).rows[0];
+    const who = (await db.query(`SELECT display_name FROM users WHERE id = $1`, [e.user.id])).rows[0].display_name as string;
+    // the site fields and the engineer are the database's, not what the client sent (a device cannot forge them)
+    expect(ok.body.stamp.site_id).toBe(site.site_code);
+    expect(ok.body.stamp.site_id).not.toBe(STAMP.site_id);
     expect(ok.body.stamp.burned_in).toBe(true);
-    const row = (await db.query(`SELECT size_bytes, stamp_meta ->> 'engineer' AS eng FROM snag_photos WHERE id = $1`, [ok.body.id])).rows[0];
-    expect(row.eng).toBe('Engineer One');
+    const row = (await db.query(`SELECT size_bytes, stamp_meta FROM snag_photos WHERE id = $1`, [ok.body.id])).rows[0];
+    expect(row.stamp_meta.engineer).toBe(who);
+    expect(row.stamp_meta.engineer).not.toBe('Engineer One');
+    expect(row.stamp_meta.site_id).toBe(site.site_code);
+    expect(row.stamp_meta.site_name).toBe(site.name);
+    if (site.address) expect(row.stamp_meta.address).toBe(site.address);
+    if (site.lat !== null) expect(row.stamp_meta.site_lat).toBe(site.lat);
+    if (site.lon !== null) expect(row.stamp_meta.site_lon).toBe(site.lon);
+    // the device fields stay as sent
+    expect(row.stamp_meta.device_lat).toBe(STAMP.device_lat);
+    expect(row.stamp_meta.captured_at).toBe(STAMP.captured_at);
     expect(Number(row.size_bytes)).not.toBe(src.length);
     const bad = await e.api.call('post', `/snags/${id}/photos`).field('stamp', '{"site_lat": 999}').attach('file', src, { filename: 'b.jpg', contentType: 'image/jpeg' });
     expect(bad.status).toBe(422);

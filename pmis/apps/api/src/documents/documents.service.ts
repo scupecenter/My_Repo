@@ -1,4 +1,4 @@
-import { burnStamp, parseStamp } from '../media/photo-stamp';
+import { burnStamp, parseStamp, serverStamp } from '../media/photo-stamp';
 import { GeoService } from '../media/geo.service';
 import { Injectable, StreamableFile } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
@@ -746,10 +746,12 @@ export class DocumentsService {
     let bytes = file.buffer;
     let stampMeta: Record<string, unknown> | null = null;
     if (parsedStamp.stamp && slot.kind === 'photo') {
-      const burned = sn.image ? await burnStamp(file.buffer, sn.mime, parsedStamp.stamp) : null;
+      // the site fields and the engineer are written from the database, never taken from the client
+      const trusted = await serverStamp(this.db.tx, parsedStamp.stamp, owner.site_code);
+      const burned = sn.image ? await burnStamp(file.buffer, sn.mime, trusted) : null;
       const usable = burned !== null && burned.length <= limit;
       if (usable) bytes = burned;
-      stampMeta = { ...parsedStamp.stamp, burned_in: usable };
+      stampMeta = { ...trusted, burned_in: usable };
     }
     const sha256 = createHash('sha256').update(bytes).digest('hex');
     const key = newObjectKey('docs');

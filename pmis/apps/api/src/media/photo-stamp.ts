@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { Prisma } from '../generated/prisma/client';
 import { loadSharp } from './thumbs';
 
 /**
@@ -67,4 +68,32 @@ export async function burnStamp(input: Buffer, mime: string, s: Stamp): Promise<
   } catch {
     return null;
   }
+}
+
+/**
+ * The stamp the server trusts: the site fields and the engineer come from the database (the site by its code, the engineer from the signed-in person), never from the
+ * client, so a device cannot forge them. The device GPS, the capture time and the task text stay as the client sent them. A client field that the database cannot fill
+ * is dropped, not kept. The stamp is empty-safe: when the site is unknown to the database the site fields are left out.
+ */
+export async function serverStamp(
+  tx: { $queryRaw: <T>(q: Prisma.Sql) => Promise<T> },
+  stamp: Stamp,
+  siteCode: string,
+): Promise<Stamp> {
+  const rows = await tx.$queryRaw<{ site_code: string; name: string | null; address: string | null; lat: number | null; lon: number | null; engineer: string | null }[]>(Prisma.sql`
+    SELECT si.site_code, si.name, si.address, si.latitude::float8 AS lat, si.longitude::float8 AS lon,
+           (SELECT u.display_name FROM users u WHERE u.id = app_actor()) AS engineer
+    FROM sites si WHERE si.site_code = ${siteCode}`);
+  const r = rows[0];
+  const { site_id: _a, site_name: _b, address: _c, site_lat: _d, site_lon: _e, engineer: _f, ...kept } = stamp;
+  const out: Stamp = { ...kept };
+  if (r) {
+    out.site_id = r.site_code;
+    if (r.name) out.site_name = r.name;
+    if (r.address) out.address = r.address;
+    if (r.lat !== null) out.site_lat = r.lat;
+    if (r.lon !== null) out.site_lon = r.lon;
+    if (r.engineer) out.engineer = r.engineer;
+  }
+  return out;
 }
