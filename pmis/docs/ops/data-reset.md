@@ -459,6 +459,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | saved_view_targets | KEEP | Saved view sharing. |
 | saved_view_region_targets | KEEP | Saved view sharing. |
 | document_grid_views | KEEP | Personal column layout of the documents grid. |
+| agile_sprints | KEEP | Sprint shells (4285): kept like saved views; their items cascade away with the deleted tasks. |
+| agile_sprint_items | KEEP | Sprint items (4285): cascade with their task. |
+| agile_sprint_events | KEEP | Sprint scope/status events (4285): cascade with their item. |
 | dashboard_share_links | KEEP | Dashboard share links (0561): kept like saved views - a link grants nothing by itself and the opener always sees their own data. Row-level security since 1120 (read by exact token only); the plan is unchanged. |
 
 ### Logs (KEEP, append-only)
