@@ -138,7 +138,7 @@ export class DataResetArchiveService {
     const r = await this.one(Prisma.sql`SELECT admin_data_reset_archive_download(${id}::uuid) AS r`);
     const key = String(r.storage_key ?? '');
     if (!key) throw new ProblemException(404, 'not_found', { detail: 'The archive is not stored.' });
-    const name = `GSDN_DataReset_Archive_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.zip`;
+    const name = `Telecom_Site_Delivery_Workspace_DataReset_Archive_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.zip`;
     return {
       file: new StreamableFile(await this.storage.store.get(key), { type: 'application/zip', disposition: attachmentHeader(name), length: Number(r.bytes) }),
       headers: { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' },
