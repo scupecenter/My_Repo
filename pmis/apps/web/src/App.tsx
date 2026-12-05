@@ -55,7 +55,6 @@ import { NewSite } from '@/pages/NewSite';
 import { Absence } from '@/pages/Absence';
 import { AnnouncementResults } from '@/pages/AnnouncementResults';
 import { Announcements } from '@/pages/Announcements';
-import { Messages } from '@/pages/Messages';
 import { Connect } from '@/pages/Connect';
 import { Delegation } from '@/pages/Delegation';
 import { Groups } from '@/pages/Groups';
@@ -194,6 +193,8 @@ function staffRoutes() {
         <Route path="connect" element={<Navigate to="/connect/chat" replace />} />
         <Route path="connect/chat" element={<Connect />} />
         <Route path="connect/chat/:threadId" element={<Connect />} />
+        <Route path="connect/meetings" element={<Connect />} />
+        <Route path="connect/meetings/:meetingId" element={<Connect />} />
         {/* M1 (0.15.2100): the old addresses land on Connect > Chat. */}
         <Route path="messages" element={<Navigate to="/connect/chat" replace />} />
         <Route path="messages/:threadId" element={<MessagesRedirect />} />
