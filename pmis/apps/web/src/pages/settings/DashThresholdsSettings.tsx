@@ -5,6 +5,7 @@ import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
+import { UnsavedGuard } from "@/lib/unsavedGuard";
 import { FieldErr } from "./Calendar";
 
 const KEYS = ["stale_days", "due_soon_days"] as const;
@@ -42,6 +43,8 @@ export function DashThresholdsSettings() {
       </div>
       {bad && <p role="alert" className="text-xs text-lateInk" data-testid="dash-thresholds-invalid">{t("dashThresholds.invalid")}</p>}
       {s.updated_by && <p className="text-xs text-mute">{t("tstd.settings_updated", { name: s.updated_by.display_name, at: s.updated_at ?? "" })}</p>}
+      <UnsavedGuard scope="settings" dirty={!!draft && !bad} needsReason label={t("ui.guard_settings")}
+        onSave={(reason) => new Promise<boolean>((res) => save.mutate({ version: s.version, body: { ...v, reason } }, { onSuccess: () => { toast(t("settings.audited")); setDraft(null); res(true); }, onError: () => res(false) }))} />
       <div className="flex gap-2">
         <button type="button" className="btn btn-accent" data-testid="dash-thresholds-save" disabled={!draft || bad} onClick={() => setOpen(true)}>{t("common.save")}</button>
         <button type="button" className="btn" data-testid="dash-thresholds-discard" disabled={!draft} onClick={() => setDraft(null)}>{t("common.cancel")}</button>
