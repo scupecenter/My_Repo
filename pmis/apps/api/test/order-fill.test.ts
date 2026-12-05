@@ -21,6 +21,8 @@ let proc: Team;
 let order: string;
 let party: string;
 let otherParty: string;
+const madeCells: string[] = [];
+const addedHolders: string[] = [];
 
 const REGION = 6;
 const OK_INV = { invoice_no: 'INV-F7', invoice_date: '2026-11-20', amount: 900 };
@@ -37,13 +39,28 @@ beforeAll(async () => {
   const o = await createRec({ ...proc, site: proc.site }, { ...PROC, pr_no: 'PR-F7', po_wo_no: 'PO-F7', po_wo_date: '2026-01-06' }, { external_party_id: party });
   order = (await approveAll({ ...proc, site: proc.site }, o.id, o.version)).entity_id as string;
 });
-afterAll(async () => { await db.end(); });
+afterAll(async () => {
+  if (addedHolders.length) await db.query(`DELETE FROM matrix_cell_assignees WHERE kind = 'user' AND ref_id = ANY($1::uuid[]) AND cell_id IN (SELECT id FROM matrix_cells WHERE region_id IS NULL AND level = 1)`, [addedHolders]);
+  if (madeCells.length) await db.query(`DELETE FROM matrix_cells WHERE id = ANY($1::uuid[])`, [madeCells]);
+  await db.end();
+});
 
 /** One user who enters a register and also reads Procurement in the region (the matrix decides who may pick an order). */
 async function entryWithProcView(key: string): Promise<Team> {
   const t = await team(app, db, key, key, REGION);
   const both = await actor(app, db, { level: 'entry', grants: [...G(key, 'view', 'create', 'edit'), ...G('procurement', 'view')], regions: [REGION], modules: null });
   await regCell(db, key, REGION, 'entry', { user: [both.user.id] });
+  // Meetings and contract_boq are not site-scoped: reg_save_record looks for the entry holders of their GLOBAL row (region NULL), not of region 6.
+  // Add this user to that row (created when the register has none); afterAll puts the Matrix back as it was.
+  if (key === 'meetings' || key === 'contract_boq') {
+    let cell = (await db.query(`SELECT id FROM matrix_cells WHERE register_key = $1 AND level = 1 AND region_id IS NULL`, [key])).rows[0]?.id as string | undefined;
+    if (!cell) {
+      cell = (await db.query(`INSERT INTO matrix_cells (register_key, level, rule, region_id, is_global, updated_at) VALUES ($1, 1, 'any_one'::"MatrixRule", NULL, true, now()) RETURNING id`, [key])).rows[0].id as string;
+      madeCells.push(cell);
+    }
+    await db.query(`INSERT INTO matrix_cell_assignees (cell_id, kind, ref_id) VALUES ($1, 'user'::"AssigneeKind", $2)`, [cell, both.user.id]);
+    addedHolders.push(both.user.id);
+  }
   return { ...t, site: proc.site, entry: both };
 }
 

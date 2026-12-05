@@ -175,7 +175,7 @@ DECLARE
 BEGIN
   FOR r IN
     SELECT x.id FROM public.register_records x
-    WHERE x.is_current AND x.state = 'entry' AND x.voided_at IS NULL
+    WHERE x.state = 'entry' AND x.voided_at IS NULL
       AND ((x.register_key IN ('warehouse', 'dismantle', 'issues', 'quality', 'change_control')
             AND (x.data ->> 'procurement_order_id' = p_order::text
                  OR x.data ->> 'procurement_order_id' IN (SELECT z.id::text FROM public.register_records z WHERE z.entity_id = p_order)))
