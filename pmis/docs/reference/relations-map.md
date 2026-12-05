@@ -343,6 +343,8 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 **On-Air board of the regions (N-115, no migration).** Read only. `GET /dashboard/on-air-board` reads the MS6 task approvals of the sites in the caller's scope (the same rows the monthly counter reads); nothing is written and nothing runs on a timer.
 
 
+**Dashboard number size (DB-P2, web only).** `dashPrefs.number_size` (browser storage, with density) sets `data-dash-numsize` on the Dashboard page; `appearance.css` scales the `tnum` figures of cards. No API, table, setting or permission.
+
 **Dashboard screen settings (Settings > Screens > Dashboard).** No table, column or endpoint. It reads `GET /settings/ui-features` and resets six sections with `PUT /settings/ui-features` (the existing audited save). The browser reset touches only `dash.*` local keys.
 
 
