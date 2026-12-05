@@ -9,7 +9,7 @@ import { NoAccess } from "./dashboardNoAccess";
 type Ops = DashboardOps | undefined;
 
 /** Money of the card through the shared currency formatter, in the dashboard's own digits and grouping (DB-P12). Rounding to whole dinars is this card's existing display behavior, kept as it was; it is not the currency's precision (fmtMoney alone shows up to 3 decimals). */
-const lyd = (n: number | null | undefined, lang: string): string => fmtMoney(Math.round(n ?? 0), lang, 'LYD', dashFormat());
+const lyd = (n: number | null | undefined, lang: string): string => fmtMoney(Math.round(n ?? 0), lang, undefined, dashFormat());
 
 /**
  * Item 9 (contract 0.15.206; owner approval 2026-11-26, dashboard proposals): the restricted financial summary. The
