@@ -2099,7 +2099,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Module keys of current assignments that name no module (read only) */
+        /**
+         * Module keys of current assignments that name no module (read only)
+         * @description Gap 33. Lists each module key held by a current assignment that is neither a built-in module nor a custom register (matched on the part before the first dot, like the database), with the number
+         *     of assignments and people holding it. Such a key grants nothing. Needs `admin.users` view. Nothing is changed. Writes refuse the same keys with 422 `unknown_module` (bulk-assign, bulk-update, copy).
+         */
         get: operations["listUnknownAssignmentModules"];
         put?: never;
         post?: never;
@@ -5372,7 +5376,7 @@ export interface paths {
         /**
          * Derived "stopped at" issue rows (computed, never stored)
          * @description 0.15.87. One row per stopped site: the site is not finished (not completed or cancelled, On-Air milestone MS6 not approved) and has an open task that is late
-         *     (SLA colour red) or blocked (rejected or suspended). The row shows the LATEST such task in workflow order. `category` and `blocker_reason` come from the map
+         *     (SLA colour red) or blocked (rejected or suspended). The row shows the LATEST such task in workflow order. 0.15.4153: a site whose uplink site (a site code of the file) is not On-Air is stopped by that cause too, category `Telecom`, reason `Uplink Site Not Ready`, `why` `uplink_not_ready`; still one row per site (a site that also has a late or blocked task keeps that row and gets `uplink_not_ready` true). `category` and `blocker_reason` come from the map
          *     `/settings/issue-task-map`; a task without a map row shows `Other` and `not_classified` true. Read only; the caller's regions of `issues` apply.
          */
         get: operations["listIssueStoppedRows"];
@@ -6463,6 +6467,50 @@ export interface paths {
          * @description A System Admin, or a delegate of `overrides.unlock` for the region; reason and step-up; the audit row is flagged admin override. A day reopened this way is never locked again by the automatic lock.
          */
         post: operations["unlockDailyPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/daily-plans/{date}/regions/{region_id}/copy-previous": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy the previous working day's plan into this day as a draft (0.15.1473)
+         * @description 0.15.1473. Needs the Settings option on (409 `invalid_transition` while off, the default) and the same L1 right that adds a site, on an unlocked day. Adds the sites of the previous working day of the region (its frozen rows when that day is locked) as rows added by hand, with their Reason and Remark. The manual column values are not copied. Sites already in the day, a site removed from this day, and sites no longer active or in another region are skipped. Nothing is locked or sent. Audited `daily_plan.copied_previous` with the counts.
+         */
+        post: operations["copyPreviousDailyPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/daily-plan/copy-previous": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The copy-previous-day option, on or off (0.15.1473)
+         * @description 0.15.1473. The setting `daily_plan.copy_previous` (default off). Any signed-in person may read it (the Daily Plan screen shows the button from it). `version` is 0 until the first save (the ETag).
+         */
+        get: operations["getDailyPlanCopy"];
+        /**
+         * Save the copy-previous-day option (reason, If-Match, audited)
+         * @description 0.15.1473. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). One audit row `dp_copy_update` with before and after values and the reason.
+         */
+        put: operations["setDailyPlanCopy"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -8072,6 +8120,50 @@ export interface paths {
          * @description 0.15.931. Same right as the import aliases: `templates` edit for all regions (403 `action_forbidden` otherwise). Up to 50 names of one kind; each answer lists up to 5 candidates with a score (0 to 100) and the reason (`code`, `alias`, `name`, `similar`) and a decision (`match`, `review`, `none`). The decision is a label only; nothing is linked or changed.
          */
         post: operations["testImportsMatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/pm-schedules/auto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The system switch of the hourly timer for recurring schedules (0.15.1455)
+         * @description 0.15.1455. The setting `pm.auto` (default off). Any signed-in person may read it. `version` is 0 until the first save (the ETag).
+         */
+        get: operations["getPmAuto"];
+        /**
+         * Switch the timer on or off (reason, If-Match, audited)
+         * @description 0.15.1455. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). While ON, an hourly job creates one draft for each due, active schedule that has an owner, as that owner (the register's own rights, region rules and field rules apply to the owner; when the owner may not create there, nothing is created and the schedule records `last_skipped_at`). Drafts only; one audit row `pm_auto_update`.
+         */
+        put: operations["setPmAuto"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/pm-schedules/auto-notify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch the timer notices on or off (reason, If-Match on notify_version, audited)
+         * @description 0.15.1472. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). While ON, a skipped run of the hourly timer notifies the schedule owner and the System Admins and a created draft notifies the owner. Default off.
+         */
+        put: operations["setPmAutoNotify"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -14105,7 +14197,10 @@ export interface paths {
         };
         /** Where the CW PAC form takes its quantities (RG-ASB, migration 2912) */
         get: operations["getWarehousePacSettings"];
-        /** Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions) */
+        /**
+         * Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions)
+         * @description `If-Match` is optional; when it is sent, a stale version answers 412. A reason is required; the change is audited (`pac_qty_source_update`) with before and after.
+         */
         put: operations["putWarehousePacSettings"];
         post?: never;
         delete?: never;
@@ -17407,6 +17502,19 @@ export interface components {
             email: string;
             via: string | string[];
         };
+        /** @description 0.15.1455. The setting pm.auto (default off). */
+        PmAuto: {
+            version: number;
+            enabled: boolean;
+            /** @description 0.15.1472. The setting pm.auto_notify (default off). */
+            notify?: boolean;
+            /** @description 0.15.1472. Version of pm.auto_notify (the If-Match of PUT auto-notify). */
+            notify_version?: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            /** Format: uuid */
+            updated_by?: string | null;
+        };
         PmScheduleInput: {
             id: string;
             name_en: string;
@@ -17428,6 +17536,13 @@ export interface components {
             /** Format: date */
             next_due: string;
             active?: boolean;
+            /**
+             * Format: uuid
+             * @description 0.15.1455. The person the optional hourly timer creates the draft as (an active person). Empty: the timer never runs this schedule.
+             */
+            owner_id?: string | null;
+            /** @description 0.15.1474. Optional: the schedule is due this many days after the previous draft was closed (approved or voided), not on a fixed date. While that draft is open the schedule waits. Empty: the fixed interval. */
+            after_close_days?: number | null;
         };
         PmSchedulesInput: {
             schedules: components["schemas"]["PmScheduleInput"][];
@@ -17437,6 +17552,24 @@ export interface components {
             last_generated_at?: string;
             /** Format: uuid */
             last_record_id?: string;
+            /**
+             * Format: date-time
+             * @description 0.15.1455. The last timer run that created nothing because the owner may not create in the register.
+             */
+            last_skipped_at?: string;
+            /** @description 0.15.1455. Display name of owner_id. */
+            owner_name?: string | null;
+            /** @description 0.15.1474. With after_close_days: true while the previous draft is open or the wait is not over. */
+            waiting?: boolean;
+            /**
+             * Format: date
+             * @description 0.15.1474. With after_close_days: the first day it is due again; null while the previous draft is open.
+             */
+            due_from?: string | null;
+            /** @description 0.15.1474. With after_close_days: true when due today (replaces next_due for this schedule). */
+            due_now?: boolean;
+            /** @description 0.15.1455. True when site_id points at a site that was merged into another site; the schedule should be moved to the kept site. */
+            site_merged?: boolean;
         };
         PmSchedules: {
             version: number;
@@ -23736,6 +23869,17 @@ export interface components {
              * @description The executing company (external party) of the row (0826).
              */
             company_party_id?: string | null;
+        };
+        /** @description 0.15.1473. The setting daily_plan.copy_previous (default off). */
+        DailyPlanCopy: components["schemas"]["DailyPlanCopyInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        DailyPlanCopyInput: {
+            /** @description Show the Copy previous day button on the Daily Plan. */
+            enabled: boolean;
         };
         DailyPlanSettingsInput: {
             columns: {
@@ -35040,35 +35184,6 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
-    listUnknownAssignmentModules: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The keys, possibly none. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: {
-                            module_key: string;
-                            assignments: number;
-                            users: number;
-                        }[];
-                        total: number;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     listAssignments: {
         parameters: {
             query?: {
@@ -35096,6 +35211,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PageEnvelope"] & {
                         items?: components["schemas"]["Assignment"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listUnknownAssignmentModules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The keys, possibly none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            module_key: string;
+                            assignments: number;
+                            users: number;
+                        }[];
+                        total: number;
                     };
                 };
             };
@@ -43236,6 +43380,92 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    copyPreviousDailyPlan: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                date: string;
+                region_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The plan of the region after the copy. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyPlanDay"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getDailyPlanCopy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyPlanCopy"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setDailyPlanCopy: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["DailyPlanCopyInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyPlanCopy"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getDailyPlanSettings: {
         parameters: {
             query?: never;
@@ -46147,6 +46377,88 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmAuto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switch. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmAuto"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setPmAuto: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["DailyPlanCopyInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmAuto"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setPmAutoNotify: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["DailyPlanCopyInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmAuto"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
         };
     };
     getPmSchedules: {
@@ -57025,6 +57337,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
                         qty_source: "as_built" | "net";
                         version: number;
                         /** Format: date-time */
@@ -57050,6 +57363,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["WithReason"] & {
+                    /** @enum {string} */
                     qty_source: "as_built" | "net";
                 };
             };
@@ -57063,6 +57377,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
                         qty_source: "as_built" | "net";
                         version: number;
                         /** Format: date-time */
