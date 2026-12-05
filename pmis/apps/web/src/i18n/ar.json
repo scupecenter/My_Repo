@@ -7043,6 +7043,7 @@
     "event_record_status_changed": "تغيّر حالة سجل",
     "event_record_approved": "اعتماد سجل",
     "event_record_deleted": "حذف سجل (إلغاء)",
+    "event_call_logged": "مكالمة مسجلة (معرّفات فقط بلا رقم، مطفأة ما لم تُدرج)",
     "kind_chat": "Slack أو Teams",
     "chat_url": "رابط الويب هوك الوارد (Slack أو Microsoft Teams)",
     "chat_hint": "الصق رابط الويب هوك الوارد للقناة. يُحفظ مشفّرًا ولا يمكن قراءته لاحقًا. الرسالة هي عنوان الإشعار فقط.",
