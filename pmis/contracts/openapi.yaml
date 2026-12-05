@@ -239,6 +239,7 @@ info:
     - 0.15.869 (2026-11-28): the Issues card gains a Pareto view and a weekly trend (migration 0869, mirror `db/sql/868_issues_trend.sql`). Additive. `GET /dashboard/issues-trend` (`getIssuesTrend`, `dashboard.view`, the caller's issues regions): per ISO week opened, closed and open at week end, 4 to 52 weeks (default 12). The Pareto line (cumulative share with an 80 % marker) is computed in the web app from the existing `by_category` and `by_reason` lists. No table, setting or grant.
     - 0.15.899 (2026-11-29): access transparency, the read-only part of N-092 (part of the security section; migration 0899, mirror `db/sql/899_access_transparency.sql`). `GET /settings/access-explanation` (`getAccessExplanation`, self or System Admin): the sources that grant (module, action) to a user. `GET /settings/access-review` (`getAccessReview`, System Admin only): the active users with at least one action in a module. `GET /settings/view-log-settings` + `PUT /settings/view-log-settings` (`getViewLogSettings` / `setViewLogSettings`, System Admin only, reason, step-up, If-Match, audited `security_view_log_update`): which sensitive reads the who-viewed log records (staff, site, audit; empty by default). `GET /settings/view-log` (`getViewLog`, System Admin only): the recent `record_view` rows. View-as is a separate change with its own switch. No new table.
     - 0.15.871 (2026-11-29): performance of the 0593 site-complexity weighting (review item after the 0593 merge; migration 0871, mirror `db/sql/871_dscf_once.sql`). The per-site complexity coefficient map `_dscf` is built once per transaction and key instead of once per dash_core call (the weekly snapshot build rebuilt it per region), the `dashboard.site_complexity_weighting` setting is read once per call instead of per site row, and the applicability scan is one pass over task_instances. No endpoint, shape, permission or figure changes.
+    - 0.15.901 (2026-11-29): inbound mail staged as review drafts (N-064 of the security section; migration 0901, mirror `db/sql/901_email_in.sql`). New `POST /email-in` (`receiveEmailIn`, public, the mail gateway of the workspace's dedicated inbound address authenticates with the shared token; rate limited): accepted mail (enabled, sender on the allowlist, SPF and DKIM pass while `require_auth_results`) lands in the new table `email_in_drafts` as a review draft, never as a register record. New `GET/PUT /settings/email-in-settings` (`getEmailInSettings` / `setEmailInSettings`, System Admin, reason, step-up, If-Match, audited `email_in_settings_update`; the token is write-only): the guarded setting `mail.email_in` (disabled by default). New `GET /settings/email-in-drafts` and `POST /settings/email-in-drafts/{draft_id}/review` (System Admin, note, audited `email_in_draft_review`): discard a draft, or mark it converted with the issue created through the ordinary new-record form. New schemas `EmailInSettings`, `EmailInSettingsInput`, `EmailInDrafts`, `EmailInReview`, `EmailInReceive`, `EmailInReceived`. New `ErrorCode` values `email_in_disabled`, `email_in_unauthorized`, `email_in_sender_blocked`, `email_in_auth_failed`.
     - 0.15.893 (2026-11-29): the security settings pages are hidden from view-only roles (N-050, part of the security section; migration 0893, mirror `db/sql/893_security_settings_role_access.sql`). `GET /settings/security-pages-access` (`getSecurityPagesAccess`, every signed-in user) answers `may_view`: true for a System Admin, a delegate of `settings` edit, or a holder of an allowed role. `GET /settings/security-role-access` (`getSecurityRoleAccess`, System Admin or `settings` edit) and `PUT /settings/security-role-access` (`setSecurityRoleAccess`, System Admin only, reason, step-up, If-Match, audited `security_settings_roles_update`) manage the allowlist `security.settings_roles` (empty by default = hidden from every view-only role). The reads of the security settings pages (`/settings/dlp`, `/settings/log-retention`, `/settings/security-alerts`, `/staff-registry/visibility`, `/settings/ops-limits`, `/settings/support-access`, `/settings/new-device-code`, `/settings/passkeys`) answer 403 `module_forbidden` for a caller without `may_view`; `GET /settings/security-locks` stays readable by every signed-in user because the share and export UI of every screen reads the two lock booleans (0290). Writes keep their existing stricter checks. No new table; no existing permission logic altered.
     - 0.15.879 (2026-11-29): the 0593 site-complexity coefficients derive from the request's own applicability aggregation `_dic` instead of a separate pass over task_instances / site_snapshots (Package 2; migration 0879, mirror `db/sql/879_dscf_from_dic.sql`). Unfiltered views are exactly unchanged. Filtered and regional views, live and snapshot, average the coefficient denominator over their in-scope sites and follow the view's exclude-overrides flag, so their weighted figures shift slightly (the weekly snapshot stores the region-local figures from now on; stored per-site rows are unchanged). No endpoint, shape or permission change.
     - 0.15.430 (2026-11-28): the weekday of the weekly dashboard snapshot is editable (Settings review gap 3; migration 0570, mirror `db/sql/569_snapshot_weekday.sql`). Additive. `GET /settings/dashboard/snapshot-schedule` (`getSnapshotSchedule`, needs `dashboard.view`) and `PUT /settings/dashboard/snapshot-schedule` (`setSnapshotSchedule`, `admin.settings` edit for all regions, reason, If-Match, audited as `snapshot_weekday_update` with before and after): the existing setting `dashboard.snapshot_weekday` (0 = Sunday to 6 = Saturday, Africa/Tripoli dates, default 4 = Thursday). The nightly job reads the same setting as before. `dashboard.snapshot_every_days` is NOT exposed: it has been unused since migration 0046 (only the weekday drives the weekly snapshot, and a month-end snapshot is taken on the last day of each month), so a field for it would change nothing. A change applies from the next snapshot; stored snapshots are never moved or rewritten. No new table.
@@ -13696,6 +13697,136 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /email-in:
+    post:
+      tags: [settings]
+      operationId: receiveEmailIn
+      summary: Stage one inbound mail as a review draft (mail gateway, token) (0.15.901)
+      description: |
+        The public door the workspace's dedicated inbound address uses (migration 0901). No session: the gateway authenticates with the shared
+        token of the `mail.email_in` setting. The message is accepted only while inbound mail is enabled, the sender is on the allowlist, and
+        (while `require_auth_results`) SPF and DKIM both pass. A repeat `message_id` answers the existing draft (`dedup: true`).
+        Accepted mail lands in `email_in_drafts` for review, never as a register record. 403 `email_in_disabled`, `email_in_unauthorized`,
+        `email_in_sender_blocked` or `email_in_auth_failed`; rate limited per address.
+      x-db-path: email_in_receive
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EmailInReceive'}
+      responses:
+        '200':
+          description: The draft (or the existing one on a repeat Message-ID).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EmailInReceived'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /settings/email-in-settings:
+    get:
+      tags: [settings]
+      operationId: getEmailInSettings
+      summary: The inbound-mail setting (System Admin only) (0.15.901)
+      description: |
+        The `mail.email_in` setting (migration 0901). Disabled by default. The token is write-only: `has_token` says whether one is set.
+      x-db-path: email_in_settings_state
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EmailInSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setEmailInSettings
+      summary: Set the inbound-mail door (System Admin, reason, step-up, If-Match, audited) (0.15.901)
+      description: |
+        System Admin only (403 `action_forbidden` otherwise). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412)
+        are required. `token: null` keeps the token in force; enabling needs a token of at least 16 characters (422). Allowlist entries are full
+        addresses or `@domain` (422 `invalid`). Saving the setting already in force is 409 `invalid_transition`. Audited `email_in_settings_update`
+        (the token never enters the audit row).
+      x-step-up: true
+      x-db-path: admin_set_email_in
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EmailInSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EmailInSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/email-in-drafts:
+    get:
+      tags: [settings]
+      operationId: getEmailInDrafts
+      summary: The inbound-mail drafts for review (System Admin only) (0.15.901)
+      description: |
+        The staged messages (newest first, at most 500), optionally one status. N-064 (migration 0901).
+      x-db-path: email_in_drafts
+      parameters:
+      - { name: status, in: query, required: false, schema: { type: string, enum: [pending, converted, discarded] } }
+      - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+      responses:
+        '200':
+          description: The drafts.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EmailInDrafts'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/email-in-drafts/{draft_id}/review:
+    post:
+      tags: [settings]
+      operationId: reviewEmailInDraft
+      summary: Discard a draft or mark it converted (System Admin, note, audited) (0.15.901)
+      description: |
+        System Admin only (403 `action_forbidden` otherwise). A note (3+ characters) is required. `converted` may name the issue record created
+        through the ordinary new-record form (`record_id`, checked to exist); `discarded` names none. A reviewed draft is 409 `invalid_transition`.
+        Audited `email_in_draft_review`.
+      x-db-path: email_in_draft_review
+      parameters:
+      - { name: draft_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EmailInReview'}
+      responses:
+        '200':
+          description: Reviewed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, status]
+                properties:
+                  id: { type: string, format: uuid }
+                  status: { type: string, enum: [converted, discarded] }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/security-locks:
     get:
       tags: [settings]
@@ -27560,6 +27691,10 @@ components:
         - plan_incomplete
         - archive_required
         - archive_expired
+        - email_in_disabled
+        - email_in_unauthorized
+        - email_in_sender_blocked
+        - email_in_auth_failed
         - cooloff_active
         - storage_not_supported
         - quarantine_unavailable
@@ -35152,6 +35287,19 @@ components:
           properties:
             block_public_sharing: { type: boolean }
             disable_export: { type: boolean }
+    EmailInSettings:
+      type: object
+      description: '0.15.901. The inbound-mail setting (`mail.email_in`, migration 0901).'
+      required: [enabled, has_token, allowlist, require_auth_results, version, can_edit]
+      properties:
+        enabled: { type: boolean, description: 'false until a System Admin turns it on.' }
+        has_token: { type: boolean, description: 'Whether a shared token is set (the token itself is never returned).' }
+        allowlist: { type: array, items: { type: string }, description: 'Senders that may stage mail: full addresses or @domain entries.' }
+        require_auth_results: { type: boolean, description: 'SPF and DKIM must both pass (default true).' }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean, description: A System Admin only. }
     AccessExplanation:
       type: object
       description: '0.15.899. Why a user holds a (module, action) grant (migration 0899).'
@@ -35192,6 +35340,76 @@ components:
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         version: { type: integer, description: The ETag value. }
         can_edit: { type: boolean, description: A System Admin only. }
+    EmailInSettingsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [enabled, allowlist, require_auth_results]
+          properties:
+            enabled: { type: boolean }
+            token: { type: [string, 'null'], maxLength: 200, description: 'null keeps the token in force; a value replaces it (16+ characters while enabled).' }
+            allowlist: { type: array, items: { type: string }, maxItems: 100, description: 'Full addresses or @domain entries.' }
+            require_auth_results: { type: boolean }
+    EmailInDrafts:
+      type: object
+      description: '0.15.901. The inbound-mail drafts for review (migration 0901).'
+      required: [pending_count, items]
+      properties:
+        pending_count: { type: integer }
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, received_at, from, to, subject, body, status]
+            properties:
+              id: { type: string, format: uuid }
+              received_at: { type: string, format: date-time }
+              message_id: { type: [string, 'null'] }
+              from: { type: string }
+              to: { type: string }
+              subject: { type: string }
+              body: { type: string }
+              spf: { type: [string, 'null'], description: 'The SPF result the gateway saw (pass while required).' }
+              dkim: { type: [string, 'null'], description: 'The DKIM result the gateway saw (pass while required).' }
+              status: { type: string, enum: [pending, converted, discarded] }
+              review:
+                oneOf:
+                  - type: 'null'
+                  - type: object
+                    required: [at]
+                    properties:
+                      at: { type: string, format: date-time }
+                      by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+                      note: { type: [string, 'null'] }
+                      record_id: { type: [string, 'null'], format: uuid, description: 'The issue created from this draft.' }
+    EmailInReview:
+      type: object
+      description: '0.15.901. One inbound-mail review decision (migration 0901).'
+      required: [action, note]
+      properties:
+        action: { type: string, enum: [converted, discarded] }
+        note: { type: string, minLength: 3, maxLength: 900 }
+        record_id: { type: [string, 'null'], format: uuid, description: 'With `converted`: the issue created through the ordinary new-record form.' }
+    EmailInReceive:
+      type: object
+      description: '0.15.901. One message of the mail gateway (migration 0901).'
+      required: [token, from, to]
+      properties:
+        token: { type: string, maxLength: 200 }
+        message_id: { type: [string, 'null'], maxLength: 200, description: 'The Message-ID; a repeat answers the existing draft.' }
+        from: { type: string, minLength: 3, maxLength: 320 }
+        to: { type: string, maxLength: 320 }
+        subject: { type: [string, 'null'], maxLength: 300 }
+        body: { type: [string, 'null'], maxLength: 20000 }
+        spf: { type: [string, 'null'], maxLength: 40, description: 'The SPF result (pass while required).' }
+        dkim: { type: [string, 'null'], maxLength: 40, description: 'The DKIM result (pass while required).' }
+    EmailInReceived:
+      type: object
+      description: '0.15.901. The staged draft (migration 0901).'
+      required: [id, dedup]
+      properties:
+        id: { type: string, format: uuid }
+        dedup: { type: boolean, description: 'true when the Message-ID was already staged.' }
     ViewLogSettingsInput:
       allOf:
         - $ref: '#/components/schemas/WithReason'

@@ -4,6 +4,7 @@ import type { LoginPageInput, CapacityPlan, CapacityPlanSettings, OpsLimits, Tra
   NotificationPolicy, NotificationPolicyInput, NotificationTypeDef, Page, ReassignmentAlert, SecurityLogEntry, SessionRevokeResult, SlaPublishPreview, SlaRuleSet, SlaRuleSetPublishResult, SlaRuleSetSummary, SlaTaskRule, StaffCard, StaffVisibility, StructuralFreeze,
   TaskDefinition, TeamScopeMatch, TeamScopeMatchInput, TransitionResultT, User, UserDetail, WeekendDaysResult, WeightSet, WeightSetCode, WeightSetInput, WeightSetPreview, WeightSetPublishResult, WorkflowVersion, WorkflowVersionSummary,
   AccessExplanation, AccessReview, ViewLogSettings, ViewLog,
+  EmailInSettings, EmailInDrafts,
 } from './types';
 
 import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess } from './types';
@@ -782,6 +783,24 @@ export const useRevokeApiToken = () => {
   const qc = useQueryClient();
   return useMutation<ApiToken, ApiError, { id: string; reason: string }>({
     mutationFn: ({ id, reason }) => api.post(`/me/api-tokens/${id}/revoke`, { body: { reason } }), onSettled: () => refresh(qc, 'api-tokens'),
+  });
+};
+/** 0.15.901 (N-064; migration 0901): inbound mail staged as review drafts (setting mail.email_in). */
+export const useEmailInSettings = () => useQuery({ queryKey: ['email-in-settings'], queryFn: () => api.get<EmailInSettings>('/settings/email-in-settings') });
+export const useSetEmailInSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<EmailInSettings, ApiError, { version: number; enabled: boolean; token: string | null; allowlist: string[]; require_auth_results: boolean; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/email-in-settings', { version, body }), onSettled: () => refresh(qc, 'email-in-settings'),
+  });
+};
+export const useEmailInDrafts = (status: string | null) => useQuery({
+  queryKey: ['email-in-drafts', status],
+  queryFn: () => api.get<EmailInDrafts>('/settings/email-in-drafts', { query: { status: status ?? undefined } }),
+});
+export const useReviewEmailInDraft = () => {
+  const qc = useQueryClient();
+  return useMutation<{ id: string; status: string }, ApiError, { id: string; action: 'converted' | 'discarded'; note: string; record_id?: string | null }>({
+    mutationFn: ({ id, ...body }) => api.post(`/settings/email-in-drafts/${id}/review`, { body }), onSettled: () => refresh(qc, 'email-in-drafts'),
   });
 };
 /** GET /settings/start-checklist (0.15.660): the standard set-up items of a new project, computed from live state. */

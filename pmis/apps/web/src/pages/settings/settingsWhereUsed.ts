@@ -74,6 +74,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'security/viewlog': { en: 'Who looked at which record and when: the log behind "who viewed this".', ar: 'من اطلع على أي سجل ومتى: السجل الذي تقوم عليه خاصية "من اطلع على هذا".' },
   'security/pages': { en: 'Which people and roles may open the pages of the security settings.', ar: 'من هم الأشخاص والأدوار الذين يستطيعون فتح صفحات إعدادات الأمان.' },
   'security/tokens': { en: 'Whether people may make personal read-only API tokens, how long they last and how many each person may hold.', ar: 'هل يستطيع الناس إنشاء رموز API شخصية للقراءة فقط، ومدة صلاحيتها، وعدد الرموز المسموح لكل شخص.' },
+  'security/emailin': { en: 'Turns incoming email into review drafts, with the allowed senders and the gateway token.', ar: 'تحويل البريد الوارد إلى مسودات للمراجعة، مع المرسلين المسموح بهم ورمز البوابة.' },
   'security/guests': { en: 'Whether guest access is on: limited outside accounts that end on a date.', ar: 'هل الوصول للضيوف مفعّل: حسابات خارجية محدودة تنتهي في تاريخ محدد.' },
   'screens/dashboard': { en: 'The dashboard: targets, KPI colours, the cards of each tab and their order, health bands, custom metrics.', ar: 'لوحة المعلومات: المستهدفات وألوان المؤشرات وبطاقات كل تبويب وترتيبها وحدود الصحة والمؤشرات المخصصة.', to: '/dashboard' },
   'screens/tables': { en: 'The Display menu of the tables: default columns, density and page size.', ar: 'قائمة العرض في الجداول: الأعمدة الافتراضية والكثافة وحجم الصفحة.' },

@@ -308,4 +308,7 @@ export type ApiToken = S['ApiToken'];
 
 export type SiteStageTimes = S['SiteStageTimes'];
 export type StageTimesReport = S['StageTimesReport'];
+export type EmailInSettings = S['EmailInSettings'];
+export type EmailInDrafts = S['EmailInDrafts'];
+export type EmailInDraft = EmailInDrafts['items'][number];
 export type SiteCompare = S['SiteCompare'];
