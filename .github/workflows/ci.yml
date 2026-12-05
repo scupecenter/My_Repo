@@ -82,6 +82,17 @@ jobs:
       # pmis/db/sql/app_grants.sql as the superuser, then runs the suites as pmis_app.
       # dashboard-perf runs on its own after the suite: the parallel test files
       # of the full run load the runner enough to make its timing budgets flake.
+      # The real error of a failing migration is hidden when global-setup throws (vitest prints "No test files found" and a
+      # source-map TypeError instead). Apply every migration to an empty database first so the failing file and line print here.
+      - name: Migrations apply on an empty database
+        env:
+          PGPASSWORD: ${{ env.CI_PG_SUPERUSER_PASSWORD }}
+        run: |
+          psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 -c 'DROP DATABASE IF EXISTS mig_probe' -c 'CREATE DATABASE mig_probe'
+          for d in $(ls pmis/apps/api/prisma/migrations | grep -E '^[0-9]' | LC_ALL=C sort); do
+            f="pmis/apps/api/prisma/migrations/$d/migration.sql"; [ -f "$f" ] || continue
+            psql -h 127.0.0.1 -U postgres -d mig_probe -q -1 -v ON_ERROR_STOP=1 -f "$f" >/dev/null || { echo "::error::migration $d failed"; exit 1; }
+          done
       - name: Test (suite, dashboard-perf excluded)
         working-directory: pmis/apps/api
         env:
