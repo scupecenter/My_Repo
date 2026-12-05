@@ -36,6 +36,9 @@ About 20 fictional users (for example "Test User 01"), `m365_object_id` of the f
 - Register rows: procurement for every outsourced site, Grid power and Optical fiber rows where scope is yes, permits, about 40 issues, 10 risks, 25 QC inspections, 60 snags (a third open) with photo rows (some `unknown_capture_date`, a few `outside` geofence), 5 meetings, warehouse items from the Master WH sheet column headers with generated serial numbers.
 - External parties: fictional contractors ("Northgate Civil", "Delta Works") and the TE vendor named A&T Global (as in the project documents).
 
+## Generator
+The synthetic part of this plan is built by `tools/demo-seed/` (`demo_seed.sql` and `seed.mjs`, see its README): users, sites, tasks, baselines, risks, issues and weekly status updates. Snags, meetings, QC inspections, permits and warehouse items are not generated yet.
+
 ## Rules
 - Seed is idempotent (upserts by natural key) and refuses to run when `NODE_ENV=production` unless only the reference-data subset is requested (`--reference-only`).
 - Real data enters only through the batch workflow (template upload then review then approval), never through the seed.
