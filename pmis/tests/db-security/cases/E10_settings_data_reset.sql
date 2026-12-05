@@ -148,7 +148,7 @@ SELECT concat_ws('|', data_reset_deleting(), data_reset_maintenance());
 -- @category settings-data-reset
 -- @actor ALICE
 -- @region 1
--- @expect output 4|30|12|0|0
+-- @expect output 4|37|12|0|0
 SELECT concat_ws('|',
   (SELECT count(*) FROM pg_proc p WHERE p.proname IN ('data_reset_core', 'data_reset_delete_unkept', 'data_reset_deleting')
      AND p.prosecdef AND pg_get_userbyid(p.proowner) = 'pmis_reset_owner' AND p.proconfig::text LIKE '%pg_temp%'),
@@ -200,7 +200,7 @@ SELECT idm_data_reset_identity(ARRAY['roles'], ARRAY['{{ALICE}}'::uuid]);
 -- @category settings-data-reset
 -- @actor ALICE
 -- @region 1
--- @expect output acquisition,as_built,car_dispatcher,change_control,daily_plan,deliverables,dismantle,documents,financial_advances,gecol,hlc,imports,issues,kpi,meetings,permits,procurement,quality,readiness,rf_design,risks,sites,warehouse
+-- @expect output acquisition,as_built,car_dispatcher,change_control,contract_boq,custom_registers,daily_plan,deliverables,dismantle,documents,financial_advances,gecol,hlc,imports,incidents,invoices,issues,kpi,lessons_learned,meetings,permits,procurement,quality,readiness,rf_design,risks,sites,tools_equipment,warehouse,warranty_dlp
 SELECT array_to_string(data_reset_closure(ARRAY['sites']), ',');
 -- @end
 
@@ -209,7 +209,7 @@ SELECT array_to_string(data_reset_closure(ARRAY['sites']), ',');
 -- @category settings-data-reset
 -- @actor ALICE
 -- @region 1
--- @expect output car_dispatcher,financial_advances,procurement|false
+-- @expect output car_dispatcher,financial_advances,invoices,procurement|false
 SELECT array_to_string(data_reset_closure(ARRAY['procurement']), ',') || '|' || (data_reset_closure(NULL) && ARRAY['users', 'roles', 'staff'])::text;
 -- @end
 
@@ -261,7 +261,7 @@ SELECT concat_ws('|',
   (SELECT has_function_privilege('pmis_reset_owner', p.oid, 'EXECUTE') FROM pg_proc p WHERE p.proname = 'idm_data_reset_identity'),
   (SELECT has_function_privilege('pmis_definer', p.oid, 'EXECUTE') OR has_function_privilege('pmis_app', p.oid, 'EXECUTE') FROM pg_proc p WHERE p.proname = 'idm_data_reset_identity'),
   (SELECT bool_or(has_function_privilege('pmis_app', p.oid, 'EXECUTE')) FROM pg_proc p WHERE p.proname IN ('data_reset_core', 'data_reset_user_kept', 'data_reset_group_kept', 'data_reset_check_scope', 'data_reset_plan_json')),
-  (SELECT has_function_privilege('pmis_app', 'data_reset_dry_run(text[])', 'EXECUTE')),
+  (SELECT has_function_privilege('pmis_app', 'data_reset_dry_run(text[],jsonb)', 'EXECUTE')),
   (SELECT count(*) FROM pg_constraint c WHERE c.conrelid = 'data_reset_requests'::regclass AND c.conname IN ('data_reset_scope_shape', 'data_reset_scope_bound', 'data_reset_scope_approved')));
 -- @end
 
@@ -305,7 +305,7 @@ SELECT data_reset_request_hash(ARRAY['issues'], false);
 -- @end
 
 -- @case DR-31
--- @title Control: require_backup is NOT NULL with default true, the row guard covers it, the hash owner is the reset role, pmis_app executes the 5-argument request door only
+-- @title Control: require_backup is NOT NULL with default true, the row guard covers it, the hash owner is the reset role, pmis_app executes the 7-argument request door only
 -- @category settings-data-reset
 -- @actor ALICE
 -- @region 1
@@ -316,6 +316,6 @@ SELECT concat_ws('|',
      WHERE d.adrelid = 'data_reset_requests'::regclass AND a.attname = 'require_backup'),
   (SELECT pg_get_functiondef(p.oid) LIKE '%NEW.require_backup IS DISTINCT FROM OLD.require_backup%' FROM pg_proc p WHERE p.proname = 'data_reset_rows_guard'),
   (SELECT pg_get_userbyid(p.proowner) = 'pmis_reset_owner' AND NOT has_function_privilege('public', p.oid, 'EXECUTE') FROM pg_proc p WHERE p.proname = 'data_reset_request_hash'),
-  (SELECT has_function_privilege('pmis_app', 'admin_data_reset_request(text,text,text[],boolean,text)', 'EXECUTE')),
+  (SELECT has_function_privilege('pmis_app', 'admin_data_reset_request(text,text,text[],boolean,text,jsonb,text)', 'EXECUTE')),
   (SELECT EXISTS (SELECT 1 FROM pg_proc p WHERE p.proname = 'admin_data_reset_request' AND pg_get_function_identity_arguments(p.oid) = 'p_reason text, p_confirm text, p_parts text[]')));
 -- @end
