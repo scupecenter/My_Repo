@@ -1,7 +1,10 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
+import { useRegisterDefs } from '@/api/registers';
 import { useSaveUiFeatures, useUiFeaturesSetting } from '@/api/uiFeatures';
+import { registeredScreens, registerFormatCols, staticFormatCols, useRecordedTables, type CatCol } from '@/lib/tableCatalogue';
+import { FormatRulesEditor } from './FormatRulesEditor';
 import type { FormatRule } from '@/lib/condFormat';
 import { errText, FormDialog } from './FormDialog';
 import { canEditDisplayDefaults } from './TableStandard';
@@ -72,6 +75,7 @@ export function TableFormatCard() {
           </li>
         ))}
       </ul>
+      {can && <TableFormatEditor tables={d.tables} write={d.write} save={d.save} />}
       {del && (
         <FormDialog open onClose={() => setDel(null)} testid="fmt-defaults-dialog" title={t('fmt.default_remove_title')} busy={d.save.isPending} error={d.save.isError ? errText(d.save.error, t) : null}
           onSubmit={(reason) => d.write(del, null, reason, () => { toast(t('settings.audited')); setDel(null); })}>
@@ -79,5 +83,51 @@ export function TableFormatCard() {
         </FormDialog>
       )}
     </section>
+  );
+}
+
+type Listed = { screen: string; title: string; cols: CatCol[] };
+
+/** Settings > Screens > Tables: choose a table and edit its default rules. The columns come from the catalogue (see lib/tableCatalogue.ts). */
+function TableFormatEditor({ tables, write, save }: { tables: Record<string, FormatRule[]>; write: ReturnType<typeof useTableDefaults>['write']; save: ReturnType<typeof useTableDefaults>['save'] }) {
+  const { t, i18n } = useTranslation();
+  const toast = useToast();
+  const recorded = useRecordedTables();
+  const regDefs = useRegisterDefs().data;
+  const lang = i18n.language;
+  const list = useMemo<Listed[]>(() => {
+    const out = new Map<string, Listed>();
+    for (const r of registeredScreens()) out.set(r.screen, { screen: r.screen, title: r.titleKey ? t(r.titleKey) : r.screen, cols: staticFormatCols(r.screen, t) });
+    for (const d of regDefs ?? []) out.set(`register-${d.register_key}`, { screen: `register-${d.register_key}`, title: (lang === 'ar' && d.name_ar) || d.name_en, cols: registerFormatCols(d.fields, lang) });
+    for (const e of Object.values(recorded)) if (!out.has(e.screen)) out.set(e.screen, { screen: e.screen, title: e.title ?? e.screen, cols: e.cols });
+    return [...out.values()].filter((x) => x.cols.length).sort((a, b) => a.title.localeCompare(b.title));
+  }, [recorded, regDefs, lang, t]);
+  const [pick, setPick] = useState('');
+  const [draft, setDraft] = useState<{ screen: string; rules: FormatRule[] } | null>(null);
+  const [ask, setAsk] = useState(false);
+  const cur = list.find((x) => x.screen === pick) ?? null;
+  const rules = draft && draft.screen === pick ? draft.rules : (tables[pick] ?? []);
+  return (
+    <div className="space-y-2 border-t border-line pt-3" data-testid="fmt-editor">
+      <label className="block text-sm font-semibold">{t('fmt.editor_table')}
+        <select className="input mt-1 font-normal" data-testid="fmt-editor-table" value={pick} onChange={(e) => { setPick(e.target.value); setDraft(null); }}>
+          <option value="">{t('fmt.editor_choose')}</option>
+          {list.map((x) => <option key={x.screen} value={x.screen}>{x.title}{tables[x.screen]?.length ? ` (${tables[x.screen]!.length})` : ''}</option>)}
+        </select>
+      </label>
+      <p className="text-xs text-mute" data-testid="fmt-editor-note">{t('fmt.editor_note')}</p>
+      {cur && (
+        <>
+          <FormatRulesEditor testid="fmt-editor-rules" rules={rules} cols={cur.cols} onChange={(r) => setDraft({ screen: pick, rules: r })} />
+          <button type="button" className="btn btn-accent" data-testid="fmt-editor-save" disabled={!draft || draft.screen !== pick} onClick={() => setAsk(true)}>{t('common.save')}</button>
+        </>
+      )}
+      {ask && cur && (
+        <FormDialog open onClose={() => setAsk(false)} testid="fmt-editor-dialog" title={t('fmt.default_set_title')} busy={save.isPending} error={save.isError ? errText(save.error, t) : null}
+          onSubmit={(reason) => write(cur.screen, rules, reason, () => { toast(t('settings.audited')); setAsk(false); setDraft(null); })}>
+          <p className="text-sm text-mute">{t('fmt.default_set_note')}</p>
+        </FormDialog>
+      )}
+    </div>
   );
 }
