@@ -491,7 +491,8 @@
     "tools_equipment": "Tools & Equipment",
     "contract_boq": "Contract Quantities (BOQ)",
     "warranty_dlp": "Warranty / DLP Tracker",
-    "incidents": "Incidents & Security"
+    "incidents": "Incidents & Security",
+    "ask": "Ask"
   },
   "toast": {
     "done": "Done",
@@ -1779,7 +1780,8 @@
     "section_data_training": "Training mode",
     "section_data_schedules": "Schedules",
     "section_data_values": "System values",
-    "section_data_file-limits": "Files and exports limits"
+    "section_data_file-limits": "Files and exports limits",
+    "section_screens_ask": "Ask"
   },
   "scopeMatch": {
     "title": "Team / scope match (Procurement)",
@@ -11853,5 +11855,45 @@
   },
   "noAccess": {
     "line": "No access"
+  },
+  "ask": {
+    "title": "Ask",
+    "subtitle": "Ask the data, in English or Arabic; the answer is links into the workspace, read-only and computed as you.",
+    "off": "Ask is off. A System Admin turns it on in Settings > Ask.",
+    "placeholder": "Ask a question about the workspace data",
+    "send": "Ask",
+    "engine_kpi": "Figures",
+    "engine_view": "Saved views",
+    "engine_search": "Search",
+    "engine_report": "Report",
+    "engine_none": "No match",
+    "confirm_note": "A generated query is shown for your confirmation before it runs.",
+    "hints_title": "Try one of these:",
+    "hint_kpi": "the current figures, for example \"progress this week\"",
+    "hint_view": "a saved view by name, for example \"view Overdue sites\"",
+    "hint_search": "find a site, person or record, for example \"find GM117\"",
+    "hint_report": "a report, for example \"report for GM117\"",
+    "report_matched": "Open the report for {{name}}",
+    "report_templates": "Open the report templates",
+    "link_dashboard": "Open the Dashboard",
+    "enabled": "Ask is on",
+    "tier": "Engine tier",
+    "tier_deterministic": "Deterministic (phrasing onto the existing engines)",
+    "tier_local_model": "Local model (stage B; inert until it is built)",
+    "audit_all": "Write every question to the system log",
+    "confirm_query": "Show a generated query for confirmation before it runs",
+    "model_endpoint": "Local model endpoint (https only; stage B)",
+    "settings_note": "The Ask assistant (N-140), off by default. Saved with a reason and an audit row (ask_features_update).",
+    "engine_count": "Count",
+    "engine_check": "Checks",
+    "count_sites": "{{total}} sites",
+    "check_expiry": "{{name}}: {{expired}} expired, {{soon}} within {{days}} days",
+    "check_failed_jobs": "{{count}} failed jobs in 24 hours ({{names}})",
+    "check_link_health": "{{count}} dangling register-link rows",
+    "check_team_certs": "Contractor team certificates: {{expired}} expired, {{soon}} soon",
+    "hint_count": "a count, for example \"how many sites in region 2\"",
+    "hint_check": "the on-demand checks, for example \"what looks wrong this week\"",
+    "hint_checks_clear": "Nothing stands out right now.",
+    "link_sites": "Open the Site Register"
   }
 }
