@@ -1,7 +1,7 @@
 # ADR 0008: File storage (MinIO)
 
 - Status: Accepted (tech-lead). Item 7 (photo checks) is tested in P2; the mobile items are designed now and built later.
-- Related: CLAUDE.md "Documents and QC", "Download is available…", "Mobile app"; non-functional requirements (retention, encrypted backups); schema `document_slots`, `document_files`, `snag_photos`.
+- Related: owner-answers-2026-11-04.md "Documents and QC", "Download is available…", "Mobile app"; non-functional requirements (retention, encrypted backups); schema `document_slots`, `document_files`, `snag_photos`.
 
 ## Context
 - Acceptance documents and QC photos are uploaded into named slots. Superseded versions are kept and can be downloaded.
@@ -18,7 +18,7 @@
    - `pmis-exports`: generated zip and CSV files, deleted after 7 days by a lifecycle rule.
 2. **Object keys are opaque and immutable**: `{bucket}/{yyyy}/{mm}/{uuid}`. Nothing in a key depends on names, regions or approval, so a rename or a region transfer never moves an object.
    - An object is never overwritten. A new version is a new object and a new `document_files` row with the same `file_group_id` and `version + 1`.
-   - `is_current` moves to the new row. The old row stays and can be downloaded (CLAUDE.md).
+   - `is_current` moves to the new row. The old row stays and can be downloaded (owner-answers-2026-11-04.md).
    - `pmis-docs` and `pmis-photos` use MinIO **object lock in governance mode** with a retention of the project life plus 10 years (the date is set when the project closes; until then a 10-year default). The app's MinIO user cannot bypass governance mode.
 3. **Display names are computed when a file is downloaded, not stored as truth.**
    - The name is `{SITE}_{TASK}_{DOC}_{YYYYMMDD}.{ext}`, using the site code, task code, document code and approved date.
@@ -64,7 +64,7 @@
 - **One bucket with prefixes** instead of four buckets: `docs/`, `forms/` (blank forms) and `exports/` (zip files), each `yyyy/mm/<uuid>`. The bucket is private and the API user can use that one bucket only. The object lock, encryption and replication of items 2 and 9 are set on the server, not by the installer (see Q133).
 - **Content checks** (item 4) are by magic bytes in the API, before anything is stored: executables and scripts, archives (a zip is accepted only when it is an Office file with no macro, no embedded program and no path), macro documents, web pages and SVG with a script are refused with 422 `file_rejected` and a `reason`; the stored type and extension come from the bytes, never from the name or the browser. Per Q100: `.eml` and `.msg` are accepted for e-mail documents, `.html`, `.htm`, `.mht` and `.mhtml` are never accepted. A size over the document's limit is 413 `file_too_large`.
 - **Photos** (item 7): the EXIF capture date is read from JPEG, TIFF and HEIC and stored; a photo without a readable date is accepted with `unknown_capture_date`. The check against the date a snag was raised and the geofence wait for the snag API (Q131).
-- **Download and zip** (items 5 and 6): downloads are audited in the request transaction that commits before the response body is sent, then streamed with `Content-Disposition: attachment`, an ASCII-only computed name and `X-Content-Type-Options: nosniff`. The zip is `POST /exports/zip`, a job table (`document_export_jobs`) and an in-process worker that runs with the requester's own context, so row-level security limits the content; the file is kept 7 days.
+- **Download and zip** (items 5 and 6): downloads are audited in the request transaction that commits before the response body is sent, then streamed with `Content-Disposition: attachment`, an ASCII-only computed name and `X-Content-Type-Options: nosniff`. The zip is `POST /exports/zip`, a job table (`document_export_jobs`) and an in-process worker that runs with the requester's own context, so row-level security limits the content; the file is kept 7 days. A second layer in code (2026-11-30): a job and its zip belong to the person who started it (an administrator may see all), and anyone else gets the same 404 as for a missing job; the blank form download needs the download right on Documents in at least one region.
 - **Library versions** (ADR 0007 item 4): `document_types` holds the published definition, `document_type_drafts` the edit in progress, `document_type_versions` the immutable published versions. A task snapshots its slot set when it opens (`document_task_snapshots`); each slot points at the version it was built from. "New tasks only" leaves open tasks as they are; "also open tasks" adds, retires and re-points slots of pending and ongoing tasks only.
 
 ## Amendment 2 (2026-11-02, storage protection, migration 0048, contract 0.11.2, owner answer Q134; supersedes item 9 for the API side)

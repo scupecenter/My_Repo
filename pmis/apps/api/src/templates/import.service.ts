@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import ExcelJS from 'exceljs';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
@@ -998,6 +998,15 @@ export class ImportService {
     if (!r.queued || !r.job?.job_id) return null;
     this.jobs.kick(r.job.job_id);
     return { ...(await this.getBatch(auth, id)), accepted: true };
+  }
+
+  /** FR-9 (migration 1098): revert an applied register batch. The holder rule (uploader or System Admin) and every per-row right are checked by the database. */
+  async revert(auth: AuthContext, id: string, ifMatch: string | undefined, rawBody: unknown): Promise<Record<string, unknown>> {
+    const version = parseIfMatch(ifMatch);
+    const body = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), rawBody);
+    await this.getBatch(auth, id).catch((e: unknown) => this.refuseParsing(id, e));
+    const outcome = await this.call<Record<string, unknown>>(auth, Prisma.sql`SELECT imp_undo_batch(${id}::uuid, ${version}::int, ${body.reason}::text) AS r`);
+    return { ...(await this.getBatch(auth, id)), outcome };
   }
 
   async decide(auth: AuthContext, id: string, ifMatch: string | undefined, rawBody: unknown): Promise<Record<string, unknown>> {

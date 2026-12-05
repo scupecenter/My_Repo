@@ -1,13 +1,13 @@
 # [DRAFT-SPEC] Site Requests register (renamed Permits & HSE), Create plan, wider plan columns
 
-Status: spec only in this draft PR; the build follows on this branch. Stacked on #684 (field trip request, 0817) - it merges first; this PR changes nothing of 0817 in place (migrations are immutable once applied); every adjustment rides new migrations (0825+).
+Status: built since this spec was written (checked against main 2026-12-04): `db/sql/825_site_requests_register.sql`. Original status: spec only in this draft PR; the build follows on this branch. Stacked on #684 (field trip request, 0817) - it merges first; this PR changes nothing of 0817 in place (migrations are immutable once applied); every adjustment rides new migrations (0825+).
 
 ## Agreed requirements
 - 17:25 DECIDED: develop the Access/Permits register (permits_hse) into ONE renamed register for site requests: access, assignment letter, exploratory visit, and more types. A request opens a draft by type, from inside the register (dropdown of type, following fields open per type) or from the Plan Requests button; each responsible holder fills it per the Matrix.
 - 17:26 DECIDED: nothing moves - vehicle stays in car_dispatcher, advance in financial_advances. Only the assignment letter (and exploratory visit / access requests) live in the renamed register. Linking is by field_trip_ref only. Escalation = notification up per the matrix.
 - 17:27 DECIDED: site_id is always the reference; field_trip_ref only groups one trip's records under the site.
 - 17:52 DECIDED: the register name is "Site Requests" (طلبات الموقع), final.
-- Parent's four notes (confirmed by Ahmed): the letter type has no expiry; the expiry radar ignores non-permit types; plan eligibility counts only permit/access kinds; per-type approval path via rule if needed.
+- Parent's four notes (confirmed by the owner): the letter type has no expiry; the expiry radar ignores non-permit types; plan eligibility counts only permit/access kinds; per-type approval path via rule if needed.
 - 17:34/17:45/17:47/17:48 DECIDED (Create plan): a "Create plan" button auto-lists every site needing action: not closed, work in progress, completed-but-with-open-problems. A non-executed site reappears every day until a plan is executed for it or its problems are closed. Postpone records a reason/remark on the row only, never hides the site. Discipline (CW/TE) is a DEFAULT VIEW tied to the Matrix roles SITE_ENG_CW / SITE_ENG_TE (PM/admin/others see everything, switchable, a Settings option), never a permission. Scope and contractor are optional filters/pickers. The editor adds (in scope), removes, postpones with a reason.
 - 17:48 (columns): an "add column" control with a dropdown of available fields; reuse the existing ColumnMenu + Settings > Daily Plan mechanisms.
 
@@ -19,7 +19,7 @@ Status: spec only in this draft PR; the build follows on this branch. Stacked on
 - The assignment letter MOVES here (0825 CREATE OR REPLACE of field_trip_request + field_trip_status + field_trip_letter_notify): the letter branch opens a Site Requests draft (kind assignment_letter, the engineer, the dates, field_trip_ref); the assignment_letter document slot opens on THAT record (site-scoped register: the normal slot sync works, no manual claim); the booking keeps only vehicle duty; the letter print template reads the new record. The booking-side slot code of 0817 is superseded (0817 is merged by then; the supersede happens by replacing the functions and the document type placement).
 - Expiry: the letter kind records no valid_from/valid_to; expiry_radar_notify skips records whose request_kind is not access_permit (explicit guard on top of the natural no-date skip).
 - Eligibility: the permit_missing precondition (door + plan) counts only records whose request_kind is access_permit (or legacy permits without a kind).
-- Holders: the existing permits_hse Matrix rows decide who enters/approves letters and visits (configuration, no code); flag to Ahmed: assign PMO people to those rows in the Matrix if letters should route to the PMO.
+- Holders: the existing permits_hse Matrix rows decide who enters/approves letters and visits (configuration, no code); flag to the owner: assign PMO people to those rows in the Matrix if letters should route to the PMO.
 - Register UX: inside the register, "new record" offers the type dropdown; fields open per type (register_fields sections per kind, in_list flags; the letter type shows engineer/dates/company, no expiry fields).
 
 ### 2. Create plan (0826)
@@ -44,6 +44,6 @@ Status: spec only in this draft PR; the build follows on this branch. Stacked on
 ## Rules
 Reuse existing mechanisms; no AI; no external BI; additive migrations only, 0817 untouched once merged; no permission widening (visibility is not permission); EN/AR; API + web tests; relations-map rows; openapi history entry; Docs line + Arabic changelog in the PR body; CHANGELOG.md and HANDOVER.md untouched; numbers re-scanned against main + open PRs right before each push (first claim: 0825/0826, 0.15.805).
 
-## Open flags for Ahmed
+## Open flags for the owner
 - Letter/visit holders: the permits_hse Matrix rows decide today; assign PMO people there if letters route to the PMO.
 - "Closed" site: RESOLVED 17:56/17:57 - closed = overall_status 'completed' (the workflow's final step done, maintained by the system) AND no open problems; computed live, so a completed site with a new problem is open again automatically. Sites with no-scope-flag show in every discipline view (17:48, his to confirm).
