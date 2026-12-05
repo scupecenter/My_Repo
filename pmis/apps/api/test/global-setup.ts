@@ -293,6 +293,12 @@ export default async function setup(): Promise<() => Promise<void>> {
   const tplstDb = await buildDatabase(adminUrl, tplst, appPassword);
   process.env.TEST_DATABASE_URL_TPLST = tplstDb.appUrl;
   process.env.TEST_SUPER_URL_TPLST = tplstDb.superUrl;
+  // The template-workflow-publish database (migration 7503): the suite creates a draft, changes its tasks and publishes it, which re-issues the
+  // stream/master template versions, so no other suite may share it.
+  const tplwp = `${dbName}_tplwp`;
+  const tplwpDb = await buildDatabase(adminUrl, tplwp, appPassword);
+  process.env.TEST_DATABASE_URL_TPLWP = tplwpDb.appUrl;
+  process.env.TEST_SUPER_URL_TPLWP = tplwpDb.superUrl;
   // The Site Master columns database (migration 0133, Workflow Studio S2): the suite adds, retypes, moves, deactivates and deletes Master columns, which changes the
   // columns of every Site Master menu, of the Master export and of the stream templates.
   const scols = `${dbName}_scols`;
