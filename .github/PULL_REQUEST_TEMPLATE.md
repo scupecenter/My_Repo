@@ -2,7 +2,7 @@
 
 
 ## Checklist
-- [ ] CHANGELOG entry added at the top of `pmis/CHANGELOG.md`, with every choice made
+- [ ] CHANGELOG entry in the pull request body (what changed, why, every choice made), or a fragment in `pmis/docs/changelog-fragments/`; the pull request itself does not edit `pmis/CHANGELOG.md`
 - [ ] Contract first: `pmis/contracts/openapi.yaml` updated (Versions list and version line), `npm run gen:api` leaves no diff
 - [ ] Tests added or updated; API and web checks pass locally
 - [ ] Migration (if any): additive, number unique on `main` and in open pull requests, mirror in `pmis/db/sql` with the same number and name and byte-identical (checked by `pmis/tools/checks/check-mirrors.sh`)
