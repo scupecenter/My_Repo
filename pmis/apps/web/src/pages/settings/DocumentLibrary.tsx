@@ -14,6 +14,7 @@ import { useStartEvents } from '@/api/settings';
 import { fieldErrors } from '@/lib/fields';
 import { tripoliToday } from '@/lib/today';
 import { DateInput } from '@/components/DateInput';
+import { QueryFallback } from '@/components/States';
 
 const KINDS = ['scanned_document', 'photo', 'email', 'report', 'excel_template', 'generated_form'] as const;
 const FORM_KINDS = ['dn', 'rn', 'pac', 'fac', 'snag_list'] as const;
@@ -140,7 +141,12 @@ function Edit({ id, onClose }: { id: string | null; onClose: () => void }) {
   const [d, setD] = useState<Draft | null>(id ? null : blank());
   const [local, setLocal] = useState<Record<string, string>>({});
   const file = useRef<HTMLInputElement>(null);
-  if (id && !item.data) return null;
+  if (id && !item.data)
+    return (
+      <FormDialog inline open onClose={onClose} testid="doc-dialog" title={t('docs.lib.loading')} onSubmit={() => {}} disabled>
+        <QueryFallback queries={[item]} testid="doc-edit-loading" />
+      </FormDialog>
+    );
   const cur = d ?? (item.data ? fromDoc(item.data.doc) : blank());
   const err = save.error ?? create.error ?? blankForm.error;
   const errs = { ...local, ...fieldErrors(err) };
@@ -175,7 +181,12 @@ function Publish({ id, onClose }: { id: string; onClose: () => void }) {
   const item = useLibraryItem(id), pub = usePublishDoc();
   const [apply, setApply] = useState<'new_only' | 'open_too'>('new_only');
   const [from, setFrom] = useState(tripoliToday());
-  if (!item.data) return null;
+  if (!item.data)
+    return (
+      <FormDialog inline open onClose={onClose} testid="doc-publish-dialog" title={t('docs.lib.loading')} onSubmit={() => {}} disabled>
+        <QueryFallback queries={[item]} testid="doc-publish-loading" />
+      </FormDialog>
+    );
   const d = item.data.doc;
   return (
     <FormDialog inline open onClose={onClose} testid="doc-publish-dialog" title={t('docs.lib.publish_title', { code: d.code })} busy={pub.isPending} error={pub.isError ? errText(pub.error, t) : null}
