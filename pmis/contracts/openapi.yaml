@@ -9,6 +9,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.4383 (2026-12-03): the weight of a milestone, stored and shown in the workflow editor (D53b; migration 4383, mirror `db/sql/4383_milestone_weight.sql`). Additive. (1) `PUT /workflow/versions/{version}/milestones/{milestone_code}/weight` (weights.edit, step-up, If-Match, draft only, audited). (2) `WorkflowMilestone` gains `counts_in_weight`, `weight_value`, `weight_group` (all milestones default to false, 0 and null). The value is not read by any progress calculation.
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
@@ -6905,6 +6906,39 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /workflow/versions/{version}/milestones/{milestone_code}/weight:
+    put:
+      operationId: putMilestoneWeight
+      tags: [workflow]
+      summary: Counts in project weight, weight value and weight group of a milestone (draft)
+      description: Migration 4383 (admin_wf_milestone_weight). Needs weights.edit, a step-up and If-Match. A draft only (a published version answers 409 `invalid_transition`). The value is stored and shown; no progress calculation reads it.
+      x-db-path: admin_wf_milestone_weight (app_actor_is_admin('weights', 'edit'))
+      parameters:
+        - { name: version, in: path, required: true, schema: { type: integer, minimum: 1 } }
+        - { name: milestone_code, in: path, required: true, schema: { type: string } }
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [counts_in_weight, reason]
+              properties:
+                counts_in_weight: { type: boolean }
+                weight_value: { type: number, minimum: 0, maximum: 100 }
+                weight_group: { type: [string, "null"], maxLength: 20, pattern: '^[A-Z0-9_-]{1,20}$' }
+                reason: { type: string, minLength: 3 }
+      responses:
+        '200': { description: 'The version' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
   /workflow/versions/{version}/tasks/{task_code}/weight:
     put:
@@ -29611,6 +29645,9 @@ components:
         name_ar: { type: [string, 'null'] }
         formula_kind: { type: string, enum: [master, generic] }
         counts_in_project_status: { type: boolean }
+        counts_in_weight: { type: boolean, description: '0.15.4383 (migration 4383). Stored and shown only; no progress calculation reads it.' }
+        weight_value: { type: number, minimum: 0, maximum: 100 }
+        weight_group: { type: [string, 'null'] }
         is_active: { type: boolean }
         master_export_column: { type: [string, 'null'] }
         custom: { $ref: '#/components/schemas/CustomValues' }
