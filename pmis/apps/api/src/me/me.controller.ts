@@ -1,5 +1,6 @@
-import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Query, Res } from '@nestjs/common';
-import type { Response } from 'express';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Query, Req, Res } from '@nestjs/common';
+import type { Request, Response } from 'express';
+import { RateLimiter } from '../auth/rate-limiter';
 import { AllowIncomplete, Auth, Public } from '../auth/decorators';
 import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
@@ -10,6 +11,11 @@ import { NotifyAdminsService } from './notify-admins.service';
 import { EmailChangesService, PhoneChangesService, ProfileDto, ProfileService } from './profile.service';
 import { downloadHeaders } from '../documents/naming';
 
+/** AI-3: the public calendar-feed read refuses an address after this many wrong links in the window, then waits 2, 4, 8 ... seconds (at most the maximum). */
+const FEED_MISS_FREE = 20;
+const FEED_MISS_WINDOW_MS = 60_000;
+const FEED_MISS_MAX_SECONDS = 60;
+
 @Controller('me')
 export class MeController {
   constructor(
@@ -17,6 +23,7 @@ export class MeController {
     private readonly profile: ProfileService,
     private readonly notify: NotifyAdminsService,
     private readonly mySessions: MySessionsService,
+    private readonly limiter: RateLimiter,
   ) {}
 
   @AllowIncomplete()
@@ -56,9 +63,17 @@ export class MeController {
   /** The feed itself, read by a calendar app with the secret link and no session. A wrong, rotated or revoked link answers 404 and nothing else. */
   @Public()
   @Get('calendar-feed/:file')
-  async feedRead(@Param('file') file: string, @Res({ passthrough: true }) res: Response): Promise<string> {
+  async feedRead(@Param('file') file: string, @Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<string> {
+    // AI-3: only wrong links count. An address that keeps asking for links that do not exist waits longer each time (progressive, at most FEED_MISS_MAX_SECONDS);
+    // a valid link from the same address (an office behind one NAT) is never counted and is refused only while that wait runs.
+    const key = `feed-miss:${req.ip ?? 'unknown'}`;
+    const wait = this.limiter.progressiveWait(key, FEED_MISS_FREE, FEED_MISS_WINDOW_MS, 2, FEED_MISS_MAX_SECONDS);
+    if (wait > 0) throw problems.rateLimited(wait);
     const body = file.endsWith('.ics') ? await this.me.feedIcs(file.slice(0, -4)) : null;
-    if (body === null) throw problems.notFound('This calendar link is not active.');
+    if (body === null) {
+      this.limiter.progressiveFail(key, FEED_MISS_WINDOW_MS);
+      throw problems.notFound('This calendar link is not active.');
+    }
     downloadHeaders(res, { contentType: 'text/calendar; charset=utf-8', cacheControl: 'private, no-store' });
     res.setHeader('Referrer-Policy', 'no-referrer');
     return body;
