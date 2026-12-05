@@ -1,10 +1,10 @@
-# I-1 automation gaps (4280): the missing triggers, conditions, actions and views
+# I-1 automation gaps (8038): the missing triggers, conditions, actions and views
 
-Date: 2026-12-05. Spec: `pmis/docs/specs/i1-automation-builder.md` (#3070, stays open until the gaps are built). First slice: #3061 (migration 4240, `automation_recipes`). This slice: migration 4280, contract 0.15.4280, branch `feat/i1-gaps-engine`. **Stacked on #3061**: the migration raises if `automation_recipes` is missing, so CI goes green only after 4240 is on main; merge this PR after #3061. The seeds and the web UI of these gaps are the next PR (migration 4281, `feat/i1-gaps-seeds-ui`).
+Date: 2026-12-05. Spec: `pmis/docs/specs/i1-automation-builder.md` (#3070, stays open until the gaps are built). First slice: #3061 (migration 4240, `automation_recipes`). This slice: migration 8038, contract 0.15.4280, branch `feat/i1-gaps-engine`. **Stacked on #3061**: the migration raises if `automation_recipes` is missing, so CI goes green only after 4240 is on main; merge this PR after #3061. The seeds and the web UI of these gaps are the next PR (migration 4281, `feat/i1-gaps-seeds-ui`).
 
 ## The gaps, and where they land
 
-| #3070 gap | Built here (4280) | Next PR (4281) |
+| #3070 gap | Built here (8038) | Next PR (4281) |
 |---|---|---|
 | 1. Missing triggers: a date field reaching before/after n days; a record idle n business days; a missing weekly status | `date_reached`, `record_idle`, `weekly_status_missing` in `automation_recipes_run()` (the daily job; no new row trigger, no trigger-budget change) | — |
 | 2. Conditions: saved-view filter rules on event triggers too, not just eq/ne on one field in scheduled recipes | `trigger_conditions` (the saved-view filter tree: and/or, depth ≤ 2, caps 20/10/50; built-ins state, record_type, region, register + any register field) validated by `automation_condition_check`, evaluated by `automation_condition_matches` on every trigger kind | — |
@@ -29,7 +29,7 @@ Date: 2026-12-05. Spec: `pmis/docs/specs/i1-automation-builder.md` (#3070, stays
 - `pmis/apps/api/src/settings/automation-recipes.service.ts`: trigger enum to 8 kinds; `trigger_days` / `trigger_direction` / `trigger_conditions` in the schema; `RECIPE_TEMPLATES` (6); `overview()`; `pmis/apps/api/src/settings/automation-recipes.controller.ts`: `GET /settings/automations/overview`.
 - `pmis/apps/api/src/registers/registers.service.ts` (+ `+automations()` via `rowFor`) and `registers.controller.ts` (`GET :key/records/:id/automations`): the per-record tab. Whoever can read the record can read it.
 - `pmis/apps/api/test/automation-recipes-gaps.test.ts`: validation refusals; date_reached once a day; record_idle on business days; conditions gating an event trigger; comment writing the comments table; notify to a Matrix role and a group; propose_link_copy from the runner (GECOL `request_date` → Procurement `pr_date`); create_pm_draft from a schedule; weekly_status_missing once per region per day; tab + overview endpoints.
-- `pmis/docs/changelog-fragments/2026-12-05-automation-gaps-4280.md`; HANDOVER entry.
+- `pmis/docs/changelog-fragments/2026-12-05-automation-gaps-8038.md`; HANDOVER entry.
 
 ## Remaining (not this PR)
 

@@ -7,7 +7,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 
 /**
- * I-1 automation recipes (migration 4240, contract 0.15.4240; gaps in migration 4280, contract 0.15.4280). A recipe is a trigger
+ * I-1 automation recipes (migration 4240, contract 0.15.4240; gaps in migration 8038, contract 0.15.8038). A recipe is a trigger
  * (record created / updated, field changed, status entered, scheduled, date reached, record idle, weekly status missing) plus actions.
  * assign, set_field, notify, propose_link_copy, create_pm_draft (job only) and comment execute; set_status, create_task and webhook are
  * validated and stored, and execute in phase 2 (the plan doc). The database owns the rules, the dry run, the runs journal and the audit;
@@ -31,7 +31,7 @@ const recipeSchema = z.object({
   reason: z.string().trim().min(3).max(1000),
 }).strict();
 
-/** 4280 (I-1 gaps): the ready-made recipes of the template library. `register_key`, `trigger_field` and the link trigger / PM schedule are picked in the form. */
+/** 8038 (I-1 gaps): the ready-made recipes of the template library. `register_key`, `trigger_field` and the link trigger / PM schedule are picked in the form. */
 const RECIPE_TEMPLATES = [
   {
     id: 'late-approval', name_en: 'Late approval reminder', name_ar: 'تذكير بالاعتماد المتأخر',
@@ -79,7 +79,7 @@ export class AutomationRecipesService {
     return { ...j, templates: RECIPE_TEMPLATES };
   }
 
-  /** The unified Automations list: recipes + alert rules + link triggers (4280). System Admin. */
+  /** The unified Automations list: recipes + alert rules + link triggers (8038). System Admin. */
   async overview(): Promise<unknown> {
     await this.requireAdmin();
     return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT automation_overview_json() AS j`))[0]!.j;

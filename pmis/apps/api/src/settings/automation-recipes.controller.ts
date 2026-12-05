@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
 import { AutomationRecipesService } from './automation-recipes.service';
 
-/** I-1 automation recipes (tag `settings`, 0.15.4240, migration 4240; gaps 0.15.4280, migration 4280): the trigger -> action builder. The session guard is global; the database checks the rights. */
+/** I-1 automation recipes (tag `settings`, 0.15.4240, migration 4240; gaps 0.15.8038, migration 8038): the trigger -> action builder. The session guard is global; the database checks the rights. */
 @Controller()
 export class AutomationRecipesController {
   constructor(private readonly svc: AutomationRecipesService) {}
@@ -11,7 +11,7 @@ export class AutomationRecipesController {
     return this.svc.get();
   }
 
-  /** The unified Automations list (4280): recipes + alert rules + link triggers in one read. */
+  /** The unified Automations list (8038): recipes + alert rules + link triggers in one read. */
   @Get('settings/automations/overview')
   overview() {
     return this.svc.overview();

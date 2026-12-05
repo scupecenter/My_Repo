@@ -29,7 +29,7 @@ SELECT set_config('app.region_ids', '*', true);
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'automation_recipes') THEN
-    RAISE EXCEPTION '4280 stacks on 4240 (#3061): automation_recipes is missing';
+    RAISE EXCEPTION '8038 stacks on 4240 (#3061): automation_recipes is missing';
   END IF;
 END $$;
 
@@ -37,9 +37,9 @@ ALTER TABLE public.automation_recipes
   ADD COLUMN IF NOT EXISTS trigger_days integer CHECK (trigger_days IS NULL OR trigger_days BETWEEN 0 AND 3650),
   ADD COLUMN IF NOT EXISTS trigger_direction text CHECK (trigger_direction IS NULL OR trigger_direction IN ('before', 'after')),
   ADD COLUMN IF NOT EXISTS trigger_conditions jsonb;
-COMMENT ON COLUMN public.automation_recipes.trigger_days IS '4280: date_reached / record_idle — the number of days (0..3650; business days for record_idle).';
-COMMENT ON COLUMN public.automation_recipes.trigger_direction IS '4280: date_reached — before (fire n days before the date) or after (fire n days after it).';
-COMMENT ON COLUMN public.automation_recipes.trigger_conditions IS '4280: the saved-view filter tree (and/or, two levels) every trigger kind must also match; NULL or empty matches all.';
+COMMENT ON COLUMN public.automation_recipes.trigger_days IS '8038: date_reached / record_idle — the number of days (0..3650; business days for record_idle).';
+COMMENT ON COLUMN public.automation_recipes.trigger_direction IS '8038: date_reached — before (fire n days before the date) or after (fire n days after it).';
+COMMENT ON COLUMN public.automation_recipes.trigger_conditions IS '8038: the saved-view filter tree (and/or, two levels) every trigger kind must also match; NULL or empty matches all.';
 
 -- The trigger_event check grows to the three job-evaluated kinds (the old constraint is dropped by name lookup, then re-added).
 DO $$
@@ -240,7 +240,7 @@ BEGIN
   RETURN acc;
 END $$;
 
--- The shared shape check for a recipe object (4280: new kinds, conditions, new actions). Returns the errors array, empty when valid.
+-- The shared shape check for a recipe object (8038: new kinds, conditions, new actions). Returns the errors array, empty when valid.
 CREATE OR REPLACE FUNCTION public.automation_recipe_check(p_recipe jsonb) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE errs jsonb := '[]'::jsonb; ev text; a jsonb; i int := 0; k text; kinds text[] := ARRAY[]::text[];
@@ -622,7 +622,7 @@ END $$;
 -- One notify action: the recipients of a recipe action. entry_holders = the Matrix entry holders of the record's register+region
 -- (same source as the link-trigger proposals); ball_in_court = whoever holds the record now; system_admin = the System Admins group;
 -- matrix_role = the active users whose current assignment holds that Matrix role in the region; group = the members of an active group.
--- (4280: the signature changes from (recipe, record, action) to (register, region, holder, action); the old form is dropped.)
+-- (8038: the signature changes from (recipe, record, action) to (register, region, holder, action); the old form is dropped.)
 DROP FUNCTION IF EXISTS public.automation_notify_targets(public.automation_recipes, public.register_records, jsonb);
 CREATE OR REPLACE FUNCTION public.automation_notify_targets(p_register_key text, p_region_id integer, p_ball_in_court uuid, p_action jsonb) RETURNS uuid[]
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
@@ -656,7 +656,7 @@ END $$;
 -- Apply the executable actions of one recipe to one record. NEW is the row being saved (trigger) or the row the runner already holds.
 -- Returns the (possibly changed) record plus, in p_applied / p_skipped, what ran. Mutations only while entry/in_review. p_runner is true
 -- only inside automation_recipes_run(): the PM-draft action executes there and nowhere else.
--- (4280: the old two-argument form is dropped; the new form adds the runner flag.)
+-- (8038: the old two-argument form is dropped; the new form adds the runner flag.)
 DROP FUNCTION IF EXISTS public.automation_apply_actions(public.automation_recipes, public.register_records);
 CREATE OR REPLACE FUNCTION public.automation_apply_actions(p_recipe public.automation_recipes, p_record public.register_records, p_runner boolean DEFAULT false,
   OUT o_record public.register_records, OUT o_applied jsonb, OUT o_skipped jsonb)

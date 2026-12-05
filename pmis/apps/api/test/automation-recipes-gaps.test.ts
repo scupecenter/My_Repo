@@ -6,7 +6,7 @@ import { GECOL, PROC, approveAll, approveFlex, createRec, patch, team } from './
 import { plainAdmin } from './wf-helpers';
 
 /**
- * Migration 4280 (I-1 gaps): the triggers the first slice missed (a date field reaching before/after n days, a record idle n business
+ * Migration 8038 (I-1 gaps): the triggers the first slice missed (a date field reaching before/after n days, a record idle n business
  * days, a missing weekly status), saved-view conditions on every trigger kind (not just the one-field filter of scheduled recipes),
  * the missing actions (suggest a field copy to a linked record, a PM draft from a schedule, a comment on the record, a notify to a Matrix
  * role or a group, EN/AR templates with placeholders) and the per-record Automations tab with the unified Settings list.
@@ -79,7 +79,7 @@ const cleanRecipe = async (id: string) => {
   await db.query(`DELETE FROM automation_recipes WHERE id = $1`, [id]);
 };
 
-describe('automation recipes: I-1 gaps (4280)', () => {
+describe('automation recipes: I-1 gaps (8038)', () => {
   it('refuses the new triggers, conditions and actions when they are wrong', async () => {
     const lt = '00000000-0000-0000-0000-000000000001';
     await saveFails({ trigger_event: 'date_reached', trigger_days: 7, trigger_direction: 'before', actions: [{ kind: 'notify', target: 'entry_holders', title: 'x' }] });
