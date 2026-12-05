@@ -1684,6 +1684,7 @@
     "section_registers_columns": "Register columns",
     "section_registers_contractors": "Contractor rules",
     "section_registers_derive": "Derived values (between registers)",
+    "section_registers_ready": "Ready notices",
     "section_registers_gecol": "GECOL order warnings",
     "section_registers_issue-map": "Issue category by task",
     "section_registers_team-scope": "Team / scope match",
@@ -7065,6 +7066,18 @@
     "partial_credit_off": "Partial credit is OFF (default).",
     "partial_credit_turn_on": "Turn on",
     "partial_credit_turn_off": "Turn off"
+  },
+  "readyNotify": {
+    "title": "Ready notices",
+    "note": "When a record of the first register is approved, the people who enter data in the next register are told that it can start. A rule can be limited to records where one field has a given value. Switched-off rules are proposals.",
+    "enabled": "On",
+    "source": "When a record of this register is approved",
+    "target": "Tell the entry holders of",
+    "when_field": "Only when this field",
+    "when_any": "Any approved record",
+    "when_equals": "equals",
+    "add": "Add a rule",
+    "remove": "Remove"
   },
   "deriveRules": {
     "title": "Derived values between registers",
