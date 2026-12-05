@@ -25,7 +25,7 @@ interface Draft {
   photo_min: string; photo_formats: string[]; camera_only: boolean; blocks_send: boolean; review_required: boolean;
 }
 
-const blank = (): Draft => ({ code: '', kind: 'scanned_document', form_kind: '', name_en: '', name_ar: '', placements: [{ target: 'task', ref: '' }], mandatory: true, rule: '', formats: 'pdf, jpg, jpeg, png', max_size_mb: '20', min_files: '1', max_files: '', expiry: false, active: true, photo_min: '', photo_formats: [], camera_only: false, blocks_send: false });
+const blank = (): Draft => ({ code: '', kind: 'scanned_document', form_kind: '', name_en: '', name_ar: '', placements: [{ target: 'task', ref: '' }], mandatory: true, rule: '', formats: 'pdf, jpg, jpeg, png', max_size_mb: '20', min_files: '1', max_files: '', expiry: false, active: true, photo_min: '', photo_formats: [], camera_only: false, blocks_send: false, review_required: false });
 const fromDoc = (d: DocumentType): Draft => ({
   code: d.code, kind: (d.kind ?? 'scanned_document') as Draft['kind'], form_kind: d.form_kind ?? '', name_en: d.name_en ?? '', name_ar: d.name_ar ?? '', placements: (d.placements ?? []).map((p) => ({ target: p.target, ref: p.ref })),
   mandatory: d.mandatory ?? true, rule: d.condition_rule ? JSON.stringify(d.condition_rule) : '', formats: (d.formats ?? []).join(', '), max_size_mb: String(d.max_size_mb ?? 20), min_files: String(d.min_files ?? 1),
@@ -211,7 +211,7 @@ function Versions({ id, onClose }: { id: string; onClose: () => void }) {
   );
 }
 
-/** Settings → Document Library (CLAUDE.md "Document Library (admin)"): every document defined as data, saved as a draft, published with its scope. */
+/** Settings → Document Library (owner-answers-2026-11-04.md "Document Library (admin)"): every document defined as data, saved as a draft, published with its scope. */
 export function DocumentLibrary() {
   const { t, i18n } = useTranslation();
   const [f, setF] = useState({ kind: '', placement_ref: '', include_inactive: false });

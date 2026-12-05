@@ -2,7 +2,7 @@ import { readExif } from '../media/exif-reader';
 
 /**
  * Capture date of a photo from its EXIF block (DateTimeOriginal, then CreateDate, then DateTime). JPEG, TIFF and HEIC are read; null when there is
- * no date (the photo is then accepted and flagged "unknown capture date" for the reviewer, CLAUDE.md "QC photo requirements").
+ * no date (the photo is then accepted and flagged "unknown capture date" for the reviewer, owner-answers-2026-11-04.md "QC photo requirements").
  * The EXIF text has no time zone: it is read as written and returned as that wall-clock time in UTC.
  * ENG-21: a view over the shared reader (`media/exif-reader.ts`); the answers are the ones this file always gave.
  */
