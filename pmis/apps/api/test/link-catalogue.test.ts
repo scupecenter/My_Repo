@@ -9,7 +9,7 @@ let app: NestExpressApplication;
 let db: PgClient;
 let t: Team;
 let field: string;
-type L = { from_register: string; field: string; to_register: string; enabled?: boolean; enforce?: boolean; same_site?: boolean; target_state?: string };
+type L = { from_register: string; field: string; to_register: string; enabled?: boolean; enforce?: boolean; same_site?: boolean; required_before_submit?: boolean; target_state?: string };
 
 beforeAll(async () => {
   app = await startApp();
@@ -94,5 +94,24 @@ describe('register link settings (table register_links)', () => {
     expect(stale.status).toBe(412);
     const unknown = await admin.call('put', '/settings/register-links', { ...cur, other: 1, reason: 'unknown key' });
     expect(unknown.status).toBe(422);
+  });
+
+  it('R-b: every link starts with required_before_submit off; the System Admin switches it on and off with a reason, and it is audited', async () => {
+    const admin = await loggedIn(app, await makeAdmin(db));
+    const before = (await admin.call('get', '/settings/register-links')).body as { links: L[]; version: number };
+    expect(before.links.every((l) => l.required_before_submit === false)).toBe(true);
+    const first = before.links[0]!;
+    const on = await admin.call('put', '/settings/register-links', { links: before.links.map((l) => (l === first ? { ...l, required_before_submit: true } : l)), reason: 'require the link before submit' });
+    expect(on.status).toBe(200);
+    try {
+      const row = await db.query(`SELECT required_before_submit FROM register_links WHERE register_key = $1 AND field_code = $2`, [first.from_register, first.field]);
+      expect(row.rows[0].required_before_submit).toBe(true);
+      const aud = await db.query(`SELECT 1 FROM audit_log WHERE action = 'register_links_update' AND after::text LIKE '%required_before_submit%' ORDER BY id DESC LIMIT 1`);
+      expect(aud.rows.length).toBe(1);
+    } finally {
+      await admin.call('put', '/settings/register-links', { links: before.links, reason: 'switch it off again' });
+    }
+    const after = (await admin.call('get', '/settings/register-links')).body as { links: L[] };
+    expect(after.links.find((l) => l.field === first.field && l.from_register === first.from_register)!.required_before_submit).toBe(false);
   });
 });
