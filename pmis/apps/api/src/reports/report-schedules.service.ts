@@ -9,7 +9,6 @@ import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../logs/context';
 import { layoutShape } from './report-layout';
-import { reportByKey } from './report-catalogue';
 import { ReportsService } from './reports.service';
 
 const itemSchema = z.object({
@@ -76,7 +75,7 @@ export class ReportSchedulesService implements OnApplicationBootstrap, OnModuleD
 
   async save(raw: unknown) {
     const b = parse(itemSchema, raw);
-    if (!reportByKey(b.report_key)) throw problems.notFound();
+    if (!(await this.reports.defOf(b.report_key))) throw problems.notFound();
     try {
       const { alert, ...item } = b;
       const rows = await this.db.tx.$queryRaw<{ r: { id: string } }[]>(Prisma.sql`SELECT report_schedule_save(${JSON.stringify(item)}::jsonb) AS r`);
