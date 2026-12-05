@@ -238,7 +238,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
   if (!set)
     return (
       <section className="card p-4">
-        <QueryFallback queries={[q]} testid="weights-editor-loading" />
+        <QueryFallback queries={[q]} testid="weights-editor-loading" variant="table" />
       </section>
     );
   const draft = set.status === "draft",

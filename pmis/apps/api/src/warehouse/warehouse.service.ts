@@ -323,7 +323,7 @@ const MOVEMENT_SELECT = Prisma.sql`
   FROM wh_movements m LEFT JOIN sites s ON s.id = m.site_id`;
 
 /**
- * Warehouse (spec 3.8, CLAUDE.md "Warehouse link"): the item master (data, edited by the System Admin or a delegate), derived stock, and the movements
+ * Warehouse (spec 3.8, owner-answers-2026-11-04.md "Warehouse link"): the item master (data, edited by the System Admin or a delegate), derived stock, and the movements
  * (DN / RN / PL / OPEN / ADJ documents with lines). A movement is a record of the Warehouse register: it is submitted, reviewed and approved through
  * /registers/warehouse/records/{id}/...; the stock posts on the final approval and a void releases the reservation.
  */
