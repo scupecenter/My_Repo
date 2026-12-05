@@ -100,6 +100,7 @@ export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggl
   const me = useMe(!!onEdit).data?.user.id;
   const [editing, setEditing] = useState<{ id: string; draft: string } | null>(null);
   const [history, setHistory] = useState<string | null>(null);
+  const [now] = useState(() => Date.now()); // when the panel opened: the 15-minute edit window is checked against it, kept out of render
   const known = new Set((items ?? []).map((x) => x.id));
   // a reply sits under its first comment; a reply whose first comment is not in the list is shown as a comment of its own
   const tops = (items ?? []).filter((x) => !x.parent_id || !known.has(x.parent_id));
@@ -139,7 +140,7 @@ export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggl
                 <ThumbsUp size={12} aria-hidden />{t('comment.react_ack')}{ack?.count ? <span className="font-semibold" data-testid={`comment-react-count-${x.id}`}>{ack.count}</span> : null}
               </button>
             )}
-            {onEdit && me === x.author.id && !x.is_rejection_note && Date.now() - new Date(x.created_at).getTime() <= COMMENT_EDIT_MS && (
+            {onEdit && me === x.author.id && !x.is_rejection_note && now - new Date(x.created_at).getTime() <= COMMENT_EDIT_MS && (
               <button type="button" className="inline-flex items-center gap-1 text-mute underline hover:bg-hover" data-testid={`comment-edit-${x.id}`} title={t('comment.edit_tip')} aria-label={t('comment.edit_tip')}
                 onClick={() => setEditing({ id: x.id, draft: x.body })}>
                 <Pencil size={12} aria-hidden />{t('comment.edit')}
