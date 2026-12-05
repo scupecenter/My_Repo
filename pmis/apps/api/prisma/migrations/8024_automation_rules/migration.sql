@@ -9,7 +9,7 @@
 --   weekly_status_missing {}. The first two only look at versions changed after the rule was switched on (armed_at), so switching a rule on never floods.
 -- CONDITIONS: {register_key?, record_type?, region_id?, fields?: [{code, op: eq|in, value}]} on the latest version of each record, evaluated server side.
 -- ACTION (closed): notify, audience system_admin | module {module} | entry_holders | ball_holder | group {group_id}. In app only; mail stays opt-in through
---   mail.notification_kinds (kind automation_rule).
+--   mail.notification_kinds (kind alert_rule, the kind of the alert rules).
 -- FIRE LOG: automation_fires (rule, period, target) is the dedupe record: a rule fires once per record and period key.
 -- Seeded starter rules (is_starter) ship OFF (G-C10): the owner reviews and switches them on.
 
@@ -271,7 +271,7 @@ BEGIN
       ti := jsonb_build_object('en', public.automation_render(r.title_en, r, t, ra.name_en), 'ar', public.automation_render(r.title_ar, r, t, ra.name_en));
       bo := jsonb_build_object('en', public.automation_render(r.body_en, r, t, ra.name_en), 'ar', public.automation_render(r.body_ar, r, t, ra.name_en));
       INSERT INTO public.notifications (user_id, channel, kind, title, body, link, module_key)
-      SELECT u.user_id, 'in_app', 'automation_rule',
+      SELECT u.user_id, 'in_app', 'alert_rule',
              coalesce(nullif(ti ->> u.loc, ''), ti ->> 'en'), coalesce(nullif(bo ->> u.loc, ''), bo ->> 'en'),
              coalesce(r.link, CASE WHEN t.register_key IS NOT NULL THEN '/registers/' || t.register_key ELSE '/status-updates' END), mod
       FROM (
@@ -356,7 +356,6 @@ GRANT SELECT, INSERT, UPDATE ON public.automation_rules TO pmis_definer;
 GRANT SELECT, INSERT, UPDATE ON public.automation_fires TO pmis_definer;
 
 -- Starter rules, all OFF (G-C10): the owner reviews and switches them on. EN and AR on every field. Seeded as the system (no actor).
-SELECT set_config('app.seeding', 'on', true);
 INSERT INTO public.automation_rules (code, label_en, label_ar, trigger_kind, trigger_params, conditions, audience, title_en, title_ar, body_en, body_ar, enabled, is_starter) VALUES
   ('starter-late-approval', 'Late approval reminder to the ball holder', 'تذكير باعتماد متأخر لمن عليه الدور', 'record_idle', '{"state":"in_approval","days":3}', '{}',
    '{"type":"ball_holder"}', 'Waiting for your approval: {{record}}', 'بانتظار اعتمادك: {{record}}', '{{record}} ({{register}}) has waited in approval for at least {{days}} days.', '{{record}} ({{register}}) ينتظر الاعتماد منذ {{days}} أيام على الأقل.', false, true),
