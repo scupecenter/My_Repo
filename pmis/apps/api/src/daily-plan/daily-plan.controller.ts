@@ -61,6 +61,12 @@ export class DailyPlanController {
     return this.svc.removeSite(d, r, s, ifMatch);
   }
 
+  @Post(':date/regions/:regionId/copy-previous')
+  @HttpCode(200)
+  copyPrevious(@Param('date') d: string, @Param('regionId') r: string, @Headers('if-match') ifMatch: string | undefined) {
+    return this.svc.copyPrevious(d, r, ifMatch);
+  }
+
   @Post(':date/regions/:regionId/lock')
   @HttpCode(200)
   lock(@Param('date') d: string, @Param('regionId') r: string, @Headers('if-match') ifMatch: string | undefined) {

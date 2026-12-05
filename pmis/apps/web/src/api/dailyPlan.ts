@@ -29,6 +29,8 @@ export function useDailyPlanOps() {
       mutationFn: ({ date, region, version, site_code }) => api.post(`${base(date, region)}/sites`, { version, body: { site_code } }), ...opts }),
     remove: useMutation<DailyPlanDay, ApiError, { date: string; region: number; site: string; version: number }>({
       mutationFn: ({ date, region, site, version }) => api.del(`${base(date, region)}/sites/${site}`, { version }), ...opts }),
+    copyPrevious: useMutation<DailyPlanDay, ApiError, { date: string; region: number; version: number }>({
+      mutationFn: ({ date, region, version }) => api.post(`${base(date, region)}/copy-previous`, { version }), ...opts }),
     lock: useMutation<DailyPlanDay, ApiError, { date: string; region: number; version: number }>({
       mutationFn: ({ date, region, version }) => api.post(`${base(date, region)}/lock`, { version }), ...opts }),
     unlock: useMutation<DailyPlanDay, ApiError, { date: string; region: number; version: number; reason: string }>({
