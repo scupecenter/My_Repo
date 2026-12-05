@@ -52,3 +52,21 @@ describe('SiteGantt', () => {
     expect(screen.queryByTestId('gantt-row-A')).toBeNull();
   });
 });
+
+describe('SiteGantt with the task graph (item 28)', () => {
+  it('rolls the task graph up to stages: the network follows the real edges and marks the critical stages', async () => {
+    const { signIn, renderApp } = await import('@/test/utils');
+    const { siteMeta, pipelineOf } = await import('@/mocks/sites');
+    await signIn('pm');
+    const site = { id: siteMeta(0).id, pipeline: pipelineOf(0) } as never;
+    renderApp(<SiteGantt site={site} tasks={{ critical: true }} today="2026-10-25" />);
+    await screen.findByTestId('site-gantt');
+    await userEvent.click(screen.getByTestId('gantt-view-network'));
+    // the rolled-up edges: an arrow per real cross-stage dependency, every stage box marked critical or not
+    await screen.findAllByTestId(/^net-edge-/);
+    const stages = await screen.findAllByTestId(/^net-stage-/);
+    expect(stages.length).toBeGreaterThan(0);
+    for (const s of stages) expect(['true', 'false']).toContain(s.getAttribute('data-critical'));
+    expect(stages.some((s) => s.getAttribute('data-critical') === 'true')).toBe(true);
+  });
+});
