@@ -11,19 +11,15 @@ INSERT INTO public.settings (key, value, description, updated_at) VALUES
 ON CONFLICT (key) DO NOTHING;
 
 -- The export download lifetime follows the setting.
-CREATE OR REPLACE FUNCTION doc_job_update(p_job uuid, p_status text, p_progress numeric, p_files integer, p_size bigint, p_key text, p_error text) RETURNS void
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+-- doc_job_update is patched by its stored text (the literal 7 days becomes the limit); owner, grants and the rest of its body stay.
+-- Order-independent: when another migration already replaced the literal (the other export-lifetime setting), this one leaves the function alone.
+DO $$
+DECLARE d text;
 BEGIN
-  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
-  IF p_status NOT IN ('queued', 'running', 'done', 'failed') THEN RAISE EXCEPTION 'unknown job status' USING ERRCODE = 'check_violation'; END IF;
-  UPDATE public.document_export_jobs SET status = p_status, progress = coalesce(p_progress, progress), file_count = coalesce(p_files, file_count),
-    size_bytes = coalesce(p_size, size_bytes), storage_key = coalesce(p_key, storage_key), error = p_error,
-    finished_at = CASE WHEN p_status IN ('done', 'failed') THEN now() ELSE finished_at END,
-    expires_at = CASE WHEN p_status = 'done'
-      THEN now() + (coalesce((public.calc_setting('documents.export_link_days', '7'::jsonb) #>> '{}')::int, 7) || ' days')::interval
-      ELSE expires_at END
-  WHERE id = p_job AND requested_by = public.app_actor();
-  IF NOT FOUND THEN RAISE EXCEPTION 'job not found' USING ERRCODE = 'insufficient_privilege'; END IF;
+  d := pg_get_functiondef('public.doc_job_update(uuid, text, numeric, integer, bigint, text, text)'::regprocedure);
+  IF position('documents.export_link_days' IN d) > 0 THEN RETURN; END IF;
+  IF position('now() + interval ''7 days''' IN d) = 0 THEN RAISE NOTICE 'doc_job_update: the 7 days literal is already replaced by another migration, left alone'; RETURN; END IF;
+  EXECUTE replace(d, 'now() + interval ''7 days''', 'now() + (coalesce((public.calc_setting(''documents.export_link_days'', ''7''::jsonb) #>> ''{}'')::int, 7) || '' days'')::interval');
 END $$;
 
 -- 1. documents.export_link_days (1..90).
