@@ -1,3 +1,4 @@
+import { baseCurrency, currencyList, fmtMoney } from '@/lib/money';
 import { Lock, Pencil, Plus } from 'lucide-react';
 import { QueryFallback } from '@/components/States';
 import { EntityRelatedButton } from '@/components/EntityRelated';
@@ -34,8 +35,8 @@ import { MaterialsFlowTab } from './WarehouseFlow';
 type Tab = 'items' | 'movements' | 'stock' | 'flow' | 'reorder' | 'rma' | 'dispatch' | 'gate' | 'demand' | 'gaps';
 type Dlg = { mode: 'new' } | { mode: 'edit' | 'off' | 'del'; item: WarehouseItem } | null;
 type Rule = NonNullable<WarehouseItem['need_rules']>[number];
-type Form = { code: string; name_en: string; name_ar: string; uom: string; category: string; serial_tracked: boolean; code_source: string; expiry_date: string; rules: Rule[] };
-const EMPTY: Form = { code: '', name_en: '', name_ar: '', uom: '', category: '', serial_tracked: false, code_source: 'internal_provisional', expiry_date: '', rules: [] };
+type Form = { code: string; name_en: string; name_ar: string; uom: string; category: string; serial_tracked: boolean; code_source: string; expiry_date: string; unit_cost: string; cost_currency: string; rules: Rule[] };
+const EMPTY: Form = { code: '', name_en: '', name_ar: '', uom: '', category: '', serial_tracked: false, code_source: 'internal_provisional', expiry_date: '', unit_cost: '', cost_currency: '', rules: [] };
 /** A need rule as the API takes it back (no id; Q107 status kept). */
 const ruleBody = (r: Rule) => ({ need_unit: r.need_unit, quantity: r.quantity ?? null, status: r.status ?? 'pending_configuration', quantity_rule: r.quantity_rule ?? null, applies_when: r.applies_when ?? null });
 const TONE: Record<string, string> = { pending: 'bg-lateBg text-lateInk', posted: 'bg-doneBg text-doneInk', cancelled: 'bg-lockBg text-lockInk' };
@@ -63,7 +64,7 @@ function Items() {
   const items = list.data?.items ?? [];
   const close = () => { setDlg(null); setFe({}); setErr(null); };
   const open = (d: Dlg) => {
-    setF(d && d.mode === 'edit' ? { code: d.item.code, name_en: d.item.name_en ?? '', name_ar: d.item.name_ar ?? '', uom: d.item.uom ?? '', category: d.item.category ?? '', serial_tracked: !!d.item.serial_tracked, code_source: d.item.code_source ?? 'internal_provisional', expiry_date: d.item.expiry_date ?? '', rules: d.item.need_rules ?? [] } : EMPTY);
+    setF(d && d.mode === 'edit' ? { code: d.item.code, name_en: d.item.name_en ?? '', name_ar: d.item.name_ar ?? '', uom: d.item.uom ?? '', category: d.item.category ?? '', serial_tracked: !!d.item.serial_tracked, code_source: d.item.code_source ?? 'internal_provisional', expiry_date: d.item.expiry_date ?? '', unit_cost: d.item.unit_cost == null ? '' : String(d.item.unit_cost), cost_currency: d.item.cost_currency ?? '', rules: d.item.need_rules ?? [] } : EMPTY);
     setCv(d && d.mode === 'edit' ? Object.fromEntries(Object.entries(d.item.custom ?? {}).map(([k, v]) => [k, v === null || v === undefined ? '' : String(v)])) : {});
     setFe({}); setErr(null); setDlg(d);
   };
@@ -82,7 +83,7 @@ function Items() {
     }
     if (dlg.mode === 'off') body = { is_active: false, reason };
     else {
-      const all: Record<string, unknown> = { name_en: f.name_en.trim(), name_ar: f.name_ar.trim() || null, uom: f.uom.trim(), category: f.category.trim() || null, serial_tracked: f.serial_tracked, code_source: f.code_source, expiry_date: f.expiry_date || null };
+      const all: Record<string, unknown> = { name_en: f.name_en.trim(), name_ar: f.name_ar.trim() || null, uom: f.uom.trim(), category: f.category.trim() || null, serial_tracked: f.serial_tracked, code_source: f.code_source, expiry_date: f.expiry_date || null, unit_cost: f.unit_cost.trim() === '' ? null : Number(f.unit_cost), cost_currency: f.unit_cost.trim() === '' ? null : (f.cost_currency || null) };
       const cur = dlg.mode === 'edit' ? dlg.item : null;
       body = { ...(cur ? Object.fromEntries(Object.entries(all).filter(([k, v]) => v !== ((cur as Record<string, unknown>)[k] ?? null))) : { code: f.code.trim(), ...all }), reason };
       // need rules (Q107): sent only when the quantity or the status of one changed
@@ -127,6 +128,7 @@ function Items() {
     { id: 'category', label: t('wh.category'), w: 140, text: (x) => x.category ?? '', cell: (x) => x.category ?? '—' },
     { id: 'serial', label: t('wh.serial'), w: 90, text: (x) => (x.serial_tracked ? t('wh.yes') : t('wh.no')), cell: (x) => (x.serial_tracked ? t('wh.yes') : t('wh.no')) },
     { id: 'expiry_date', label: t('wh.expiry_date'), w: 120, text: (x) => x.expiry_date ?? '', cell: (x) => <span data-testid={`wh-expiry-${x.code}`}>{x.expiry_date ?? '—'}</span> },
+    { id: 'unit_cost', label: t('wh.unit_cost'), w: 130, text: (x) => (x.unit_cost == null ? '' : fmtMoney(x.unit_cost, i18n.language, x.cost_currency ?? undefined)), cell: (x) => <span data-testid={`wh-cost-${x.code}`}>{x.unit_cost == null ? '—' : fmtMoney(x.unit_cost, i18n.language, x.cost_currency ?? undefined)}</span> },
     ...cols.map((c): StdCol<WarehouseItem> => ({ id: `cv_${c.code}`, label: colLabel(c), w: 140, text: (x) => showVal(c, (x.custom ?? {})[c.code]), cell: (x) => <span data-testid={`wh-cv-${x.code}-${c.code}`}>{showVal(c, (x.custom ?? {})[c.code])}</span> })),
     { id: 'status', label: t('wh.status'), w: 110, text: (x) => t(x.is_active ? 'wh.active' : 'wh.inactive'), cell: (x) => <span className={`chip ${x.is_active ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{t(x.is_active ? 'wh.active' : 'wh.inactive')}</span> },
     { id: 'related', label: t('related.title'), w: 100, action: true, text: () => '', cell: (x) => <EntityRelatedButton kind="warehouse_item" id={x.id} testid={`wh-related-${x.code}`} /> },
@@ -141,7 +143,7 @@ function Items() {
   return (
     <div data-testid="wh-items">
       {admin && <EntityColumnLocks kind="wh_item" testid="wh-column-locks" options={[
-        ...(['name_en', 'name_ar', 'uom', 'category', 'serial_tracked', 'code_source', 'manufacturer', 'contract_qty', 'planned_delivery_date', 'expiry_date', 'progress_item_code'] as const).map((c) => ({ code: c, label: t(`wh.${c === 'serial_tracked' ? 'serial' : c}`, { defaultValue: c }) })),
+        ...(['name_en', 'name_ar', 'uom', 'category', 'serial_tracked', 'code_source', 'manufacturer', 'contract_qty', 'planned_delivery_date', 'expiry_date', 'unit_cost', 'progress_item_code'] as const).map((c) => ({ code: c, label: t(`wh.${c === 'serial_tracked' ? 'serial' : c}`, { defaultValue: c }) })),
         ...cols.map((c) => ({ code: c.code, label: colLabel(c) })),
       ]} />}
       <StandardTable<WarehouseItem> headTestId={(id) => (id.startsWith('cv_') ? `wh-colh-${id.slice(3)}` : undefined)} screen="warehouse-items" testid="wh-item-table" cols={stdCols} rows={items} rowId={(x) => x.id} rowTestId={(x) => `wh-item-${x.code}`}
@@ -154,7 +156,7 @@ function Items() {
         onRestore={(e) => {
           // Restore = the old values through the normal writer (PATCH items/:id): rights, locks, reason and audit as for any edit
           // every field the item writer accepts; the code (identity), version and timestamps are not restorable
-          const EDITABLE = ['name_en', 'name_ar', 'uom', 'category', 'serial_tracked', 'manufacturer', 'contract_qty', 'planned_delivery_date', 'expiry_date', 'progress_item_code', 'code_source', 'is_active'];
+          const EDITABLE = ['name_en', 'name_ar', 'uom', 'category', 'serial_tracked', 'manufacturer', 'contract_qty', 'planned_delivery_date', 'expiry_date', 'unit_cost', 'cost_currency', 'progress_item_code', 'code_source', 'is_active'];
           const body: Record<string, unknown> = Object.fromEntries(e.changes.filter((c) => EDITABLE.includes(c.field)).map((c) => [c.field, c.from ?? null]));
           const cc = e.changes.find((c) => c.field === 'custom');
           if (cc) {
@@ -189,6 +191,17 @@ function Items() {
             <label className="block text-sm font-semibold">{t('wh.expiry_date')}
               <DateInput className="input mt-1 font-normal" data-testid="wh-f-expiry_date" value={f.expiry_date} onChange={(e) => set('expiry_date')(e.target.value)} />
               <span className="block text-mute font-normal" data-testid="wh-expiry-hint">{t('wh.expiry_hint')}</span>
+            </label>
+            <label className="block text-sm font-semibold">{t('wh.unit_cost')}
+              <input type="number" min={0} step="any" dir="ltr" className="input mt-1 font-normal" data-testid="wh-f-unit_cost" value={f.unit_cost} onChange={(e) => set('unit_cost')(e.target.value)} />
+              {fe.unit_cost && <span role="alert" className="block text-lateInk font-normal">{fe.unit_cost}</span>}
+            </label>
+            <label className="block text-sm font-semibold">{t('wh.cost_currency')}
+              <select dir="ltr" className="input mt-1 font-normal" data-testid="wh-f-cost_currency" disabled={f.unit_cost.trim() === ''} value={f.cost_currency} onChange={(e) => set('cost_currency')(e.target.value)}>
+                <option value="">{baseCurrency()}</option>
+                {currencyList().filter((c) => c.active && c.code !== baseCurrency()).map((c) => <option key={c.code} value={c.code}>{c.code}</option>)}
+              </select>
+              <span className="block text-mute font-normal">{t('wh.cost_hint')}</span>
             </label>
             {cols.map((c) => (
               <label key={c.code} className="block text-sm font-semibold">{colLabel(c)}
