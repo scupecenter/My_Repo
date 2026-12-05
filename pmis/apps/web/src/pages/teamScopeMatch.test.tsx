@@ -78,7 +78,7 @@ describe('team / scope match (Q97, Q143, Q144)', () => {
     const saved = await api.get<TeamScopeMatch>('/settings/team-scope-match');
     expect(saved.groups).toEqual(['CW', 'TE', 'AN']);
     expect(saved.specializations).toContain('ANALYSIS');
-    expect(saved.catalogue.find((c) => c.code === 'ANALYSIS')).toMatchObject({ is_active: true, groups: ['AN'] });
+    expect(saved.catalogue?.find((c) => c.code === 'ANALYSIS')).toMatchObject({ is_active: true, groups: ['AN'] });
     expect(saved.scopes.find((s) => s.scope === 'STA')!.allowed_groups).toEqual(['AN']);
     expect(validateScopeMatch({ specializations: ['TE'], scopes: [{ scope: 'STA', exempt: false, allowed: [], allowed_groups: ['AN'] }] }, saved.catalogue as never)).toHaveLength(0);
     expect(validateScopeMatch({ specializations: ['TE'], scopes: [{ scope: 'STA', exempt: false, allowed: [], allowed_groups: ['XX' as never] }] }, saved.catalogue as never).map((e) => e.code)).toEqual(['invalid']);
