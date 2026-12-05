@@ -99,6 +99,7 @@
       "fed_by": "Written by the approved {{key}} record",
       "rule": "Rule",
       "kind": {
+      "custom": "Custom combination",
         "site": "Site field",
         "task": "Task",
         "milestone": "Milestone",
@@ -4118,11 +4119,15 @@
       "days": "days",
       "of": "{{matching}} of {{total}} records",
       "by_state": "Records by state",
+      "no_rows": "No matching records.",
       "hint": {
         "count": "Records matching the filter.",
         "share": "Matching records as a percentage of all the records you can see.",
-        "avg_days": "Average days between the two dates."
+        "avg_days": "Average days between the two dates.",
+        "overdue_share": "Open matching records past the SLA days, as a percentage of the open matching records."
       },
+      "map_off": "The site map tiles are switched off (Settings > Screens > Map). The sites are listed instead.",
+      "map_label": "Sites of the matching records",
       "na": {
         "register_unavailable": "This register is switched off.",
         "no_access": "You have no access to this register.",
@@ -6974,6 +6979,21 @@
     "invalid": "Green is a whole number from 1 to 100, amber a whole number from 0 to 99, and green must be above amber."
   },
   "customWidgets": {
+    "kind_label": "Widget kind (library)",
+    "kind_hint": "A ready-made pairing of measure and chart. You can still change both below.",
+    "kind": {
+      "count": "Number: records matching",
+      "share": "Number: share of all records",
+      "avg_days": "Number: average days between two dates",
+      "by_state_bar": "Bar chart: records by state",
+      "by_state_donut": "Donut chart: records by state",
+      "latest_list": "List: the latest matching records",
+      "sla_overdue": "SLA: open records past the SLA days",
+      "sites_map": "Map: sites of the matching records"
+    },
+    "view_label": "Fill the filter from a saved view",
+    "view_hint": "Copies the filter of one of your saved views of this register into the widget. The widget keeps its own copy.",
+    "view_pick": "Pick a saved view",
     "title": "Custom metric widgets",
     "note": "A widget counts the records of one register that match a filter. Each one is a dashboard card that you show, hide and order above.",
     "empty": "No custom widgets yet. Use Add widget, then Custom metric.",
@@ -6990,17 +7010,23 @@
     "measure": {
       "count": "Count",
       "share": "Share of all records",
-      "avg_days": "Average days between two dates"
+      "avg_days": "Average days between two dates",
+      "overdue_share": "Share of open records past the SLA"
     },
     "measure_hint": {
       "count": "How many records match the filter.",
       "share": "Matching records as a percentage of all the records of the register you can see.",
-      "avg_days": "Average of the second date minus the first, over matching records that have both."
+      "avg_days": "Average of the second date minus the first, over matching records that have both.",
+      "overdue_share": "Open matching records whose current level has been open longer than the SLA days, as a percentage of the open matching records."
     },
+    "sla_days": "SLA days",
+    "sla_days_hint": "A record counts as past the SLA when its current level has been open longer than this many days (1 to 365).",
     "chart": "Chart",
     "chart_none": "Number only",
     "chart_bar": "Bars by state",
     "chart_donut": "Donut by state",
+    "chart_list": "List of the latest records",
+    "chart_map": "Map of the sites",
     "date_from": "From date",
     "date_to": "To date"
   },

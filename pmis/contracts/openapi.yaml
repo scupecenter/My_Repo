@@ -41,6 +41,7 @@ info:
 
     ## Versions
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
+    - 0.15.594 (2026-11-28): custom metric widgets of the dashboard (migration 0886, mirror `db/sql/886_dash_custom_widgets.sql`). Additive. `GET`/`PUT /settings/dashboard/custom-widgets` (`getCustomWidgets`, `setCustomWidgets`; `admin.settings` edit, reason, If-Match, audited `custom_widgets_update`) keep up to 30 widgets in the new setting `dashboard.custom_widgets`; each is a register, a saved-views filter, a measure (count, share, average days between two date fields) and an optional chart (bar or donut by state). `GET /dashboard/custom-widgets/{code}` (`getCustomWidget`, `dashboard.view`) returns its value read with the register list engine and the caller's regions. Each widget is a card of the dashboard catalogue (code `custom_<n>`), so it is placed, hidden and ordered per tab in Settings > Dashboard. No new table.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
     - 0.15.4991 (2026-12-04): Uplink Site Not Ready as an issue cause, automatic for every in-delivery site (no migration; plan `docs/plans/2026-12-04-uplink-not-ready-issues.md`). Additive. `GET /issues/stopped-rows` also returns, for an active site that is not finished and not On-Air, a row when its uplink site (a site code of the file) is not On-Air: `why` `uplink_not_ready`, category `Telecom`, reason `Uplink Site Not Ready`. One row per site: a site that also has a late or blocked task keeps that row and gets `uplink_not_ready` true with `uplink_site_code` and `uplink_site_name`. `IssueStoppedRow.task_code`, `stage_code` and the task name fields can be null on an uplink-only row; `counts.uplink_not_ready` is new. Computed, never stored; no table, setting, route or permission change.
     - 0.15.4990 (2026-12-04): the table text alignment option takes a third value, `end` (migration 4990, mirror `db/sql/4990_table_align_end.sql`; plan `docs/plans/2026-12-04-table-align-end.md`). Additive. `TableDisplay.align` (GET/PUT `/settings/table-display`) and the `display.align` of a saved view accept `start`, `center` or `end`; a stored value reads as before. The option moves the data rows and the column headers together. `admin_set_table_display` is changed in place; no table, no route, no permission change.
@@ -36448,10 +36449,11 @@ components:
         name_ar: { type: string, maxLength: 80 }
         register_key: { type: string }
         filter: { description: 'The saved-views filter tree (AND/OR groups of conditions) of the register screen.' }
-        measure: { type: string, enum: [count, share, avg_days] }
+        measure: { type: string, enum: [count, share, avg_days, overdue_share] }
+        sla_days: { type: [integer, 'null'], minimum: 1, maximum: 365, description: '0.15.963 (R2-5). Measure overdue_share: the open matching records whose current level has been open longer than this many days, as a percentage of the open matching records.' }
         date_from: { type: [string, 'null'], description: 'A date field of the register (measure avg_days).' }
         date_to: { type: [string, 'null'], description: 'A date field of the register (measure avg_days).' }
-        chart: { type: string, enum: [none, bar, donut], default: none }
+        chart: { type: string, enum: [none, bar, donut, list, map], default: none }
     CustomWidgetsInput:
       type: object
       required: [items]
@@ -36475,8 +36477,8 @@ components:
         name_en: { type: string }
         name_ar: { type: string }
         register_key: { type: string }
-        measure: { type: string, enum: [count, share, avg_days] }
-        chart: { type: string, enum: [none, bar, donut] }
+        measure: { type: string, enum: [count, share, avg_days, overdue_share] }
+        chart: { type: string, enum: [none, bar, donut, list, map] }
         available: { type: boolean }
         reason: { type: [string, 'null'], enum: [register_unavailable, no_access, field_unavailable, null] }
         value: { type: [number, 'null'] }
@@ -36484,6 +36486,14 @@ components:
         matching: { type: integer }
         total: { type: integer }
         by_state: { type: array, items: { type: object, required: [state, count], properties: { state: { type: string }, count: { type: integer } } } }
+        rows:
+          type: array
+          description: '0.15.962 (R2-5). Only for chart list: the latest matching records (at most 10, newest update first), read with the same filter, region scope and latest version as the number.'
+          items: { type: object, required: [entity_id, state, updated_at], properties: { entity_id: { type: string, format: uuid }, site_code: { type: [string, 'null'] }, state: { type: string }, updated_at: { type: string, format: date-time } } }
+        points:
+          type: array
+          description: '0.15.963 (R2-5). Only for chart map: the sites of the matching records that have coordinates, with how many records each holds (at most 200, most records first).'
+          items: { type: object, required: [site_id, site_code, latitude, longitude, count], properties: { site_id: { type: string, format: uuid }, site_code: { type: string }, latitude: { type: number }, longitude: { type: number }, count: { type: integer } } }
     TabActivitiesInput:
       type: object
       required: [cw, te]
