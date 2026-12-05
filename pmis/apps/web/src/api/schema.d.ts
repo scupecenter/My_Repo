@@ -23350,6 +23350,17 @@ export interface components {
             preview_counts: boolean;
             select_matching: boolean;
         };
+        /** @description 0.15.1104 (migration 1104). Hint text under a field of a register form, set per field in Settings: one switch per key. */
+        UiFieldHints: {
+            enabled: boolean;
+            /** @description Hints keyed by `register.column`; each has `en` and `ar` text, at most 300 characters. */
+            items: {
+                [key: string]: {
+                    en?: string;
+                    ar?: string;
+                };
+            };
+        };
         /** @description 0.15.262. The unsaved-changes guard: the master switch and one switch per area. */
         UiUnsavedGuard: {
             enabled: boolean;
@@ -23381,11 +23392,12 @@ export interface components {
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
             unsaved_guard: components["schemas"]["UiUnsavedGuard"];
+            field_hints: components["schemas"]["UiFieldHints"];
+            bulk_entry: components["schemas"]["UiBulkEntry"];
             polling: components["schemas"]["UiPolling"];
             records: components["schemas"]["UiRecords"];
             charts: components["schemas"]["UiCharts"];
             my_day: components["schemas"]["UiMyDay"];
-            bulk_entry: components["schemas"]["UiBulkEntry"];
             field_first: components["schemas"]["UiFieldFirst"];
         };
         UiFeaturesPatch: {
@@ -23407,6 +23419,8 @@ export interface components {
             finance_hub?: components["schemas"]["UiFinanceHub"];
             panel?: components["schemas"]["UiPanel"];
             unsaved_guard?: components["schemas"]["UiUnsavedGuard"];
+            field_hints?: components["schemas"]["UiFieldHints"];
+            bulk_entry?: components["schemas"]["UiBulkEntry"];
             polling?: components["schemas"]["UiPolling"];
             records?: components["schemas"]["UiRecords"];
             charts?: components["schemas"]["UiCharts"];

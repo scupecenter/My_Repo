@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { FormDialog } from './FormDialog';
 import { RequiredMark } from './RequiredMark';
 
-/** Return-with-note dialog: the note is mandatory (client check mirrors the server's 422 note_required). Built on the standard FormDialog frame. `hint` (bulk-entry count preview) shows under the title. */
+/** Return-with-note dialog: the note is mandatory (client check mirrors the server's 422 note_required). Built on the standard FormDialog frame. */
 export function RejectDialog({ open, title, hint, onClose, onSend }: { open: boolean; title: string; hint?: string; onClose: () => void; onSend: (note: string) => void }) {
   const { t } = useTranslation();
   const [note, setNote] = useState('');
