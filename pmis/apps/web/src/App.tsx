@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { setPasswordChangeHandler } from '@/api/client';
 import { useMe, useSession } from '@/api/hooks';
+import { QueryError } from '@/components/States';
 import type { Session } from '@/api/types';
 import { AnnouncementPopup } from '@/components/AnnouncementPopup';
 import { Shell } from '@/components/Shell';
@@ -126,6 +127,7 @@ function gated(session: Session) {
 /** A guest account sees only the calm read-only portal (spec `docs/spec/client-readonly-portal.md`); the staff shell never renders for it. */
 function GuestOrStaff() {
   const me = useMe(true);
+  if (me.isError) return <div className="grid min-h-screen place-items-center p-4"><QueryError error={me.error} onRetry={() => void me.refetch()} testid="gate-me-error" /></div>;
   if (me.isLoading || !me.data) return null;
   if (guestAssignment(me.data)) {
     return (
