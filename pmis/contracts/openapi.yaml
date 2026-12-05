@@ -15,6 +15,8 @@ info:
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
     - 0.15.2773 (2026-12-02): settings review item 1, the organisation time zone (migration 2773, mirror `db/sql/2773_org_timezone.sql`). Additive. No new key: the existing setting `calc.timezone` gets an editor. Paths `GET` and `PUT /settings/org-timezone`. Functions `org_timezone_json` and `admin_save_org_timezone`. No table, permission key or role.
+    - 0.15.2777 (2026-12-03): settings review item 6, `import_max_chunk_failures` joins `files.limits` (migration 5091, mirror `db/sql/5091_import_chunk_failures.sql`). Additive: 1 to 10, default 3 (IMPORT_MAX_CHUNK_FAILURES). `FileLimits` and its input gain the field. No table, key, permission or role.
+    - 0.15.2776 (2026-12-03): settings review item 6, the download lifetime of a finished export is the Ops limit `export.download_days` (migration 5090, mirror `db/sql/5090_export_days_from_ops_limit.sql`), 1 to 30, default 7 (the number that sat in doc_job_update). `files.limits` gets no export number. No contract field, table, key, permission or role.
     - 0.15.4913 (2026-12-02): settings review item 2, date style, digits and first day of the week (migration 4913, mirror `db/sql/4913_format_prefs.sql`). Additive. `UiPrefs` gains three dimensions: `date_style` (`medium` default), `digits` (`auto` default) and `week_start` (`default` default). Each default keeps the screen as it was. The organization default (Settings > Identity) and the personal choice (My profile > Appearance) use the existing doors. No table, endpoint, permission key or role.
     - 0.15.4636 (2026-12-03): DAY1-1 step 2, documentation only: the description of `POST /exports/master` names the system (`master_columns`) as the reference of the Master layout, not a workbook file. No path, schema or behaviour change.
     - 0.15.4635 (2026-12-03): DAY1-3, the On-Air sites pulse softly on the site map (web only; no path, schema or migration change). Additive.
@@ -35468,9 +35470,10 @@ components:
           enabled: {type: boolean}
     FileLimitsInput:
       type: object
-      required: [company_file_max_mb, media_export_max_items, presence_minutes, finance_scan_max_rows]
+      required: [company_file_max_mb, media_export_max_items, presence_minutes, finance_scan_max_rows, import_max_chunk_failures]
       additionalProperties: false
       properties:
+        import_max_chunk_failures: {type: integer, minimum: 1, maximum: 10, description: '0.15.2777: times in a row a chunk of an import run may fail before the run is abandoned (default 3).'}
         company_file_max_mb: {type: integer, minimum: 1, maximum: 200}
         media_export_max_items: {type: integer, minimum: 10, maximum: 5000}
         presence_minutes: {type: integer, minimum: 1, maximum: 60}
@@ -35501,8 +35504,9 @@ components:
           updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
           ranges:
             type: object
-            required: [company_file_max_mb, media_export_max_items, presence_minutes, finance_scan_max_rows]
+            required: [company_file_max_mb, media_export_max_items, presence_minutes, finance_scan_max_rows, import_max_chunk_failures]
             properties:
+              import_max_chunk_failures: {$ref: '#/components/schemas/FileLimitRange'}
               company_file_max_mb: {$ref: '#/components/schemas/FileLimitRange'}
               media_export_max_items: {$ref: '#/components/schemas/FileLimitRange'}
               presence_minutes: {$ref: '#/components/schemas/FileLimitRange'}
