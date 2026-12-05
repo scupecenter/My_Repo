@@ -436,6 +436,9 @@ StartChecklistService,
       JobRegistryService, LinkFillsService,
       WeeklyDraftService, 
 LinkTriggersService, AssignmentRulesService, 
+LinkTriggersService, 
+
+      AssignmentRulesService, // 0.15.1495 assignment rules (own line)
 GuestAccessService,
       CapacityService, HealthChecks,
       PartialCreditService, // 0.15.269 progress standards
