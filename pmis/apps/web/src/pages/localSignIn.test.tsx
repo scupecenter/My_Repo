@@ -389,7 +389,7 @@ describe('hybrid mode list', () => {
       // contract 0.15.41: Settings, Identity & themes
       'GET /settings/identity', 'PUT /settings/identity',
       // contract 0.15.97: Settings, Screens, Login page and its public read
-      'GET /settings/login-page', 'PUT /settings/login-page', 'GET /settings/ops-limits', 'PUT /settings/ops-limits', 'GET /settings/file-limits', 'PUT /settings/file-limits', 'GET /settings/system-values/:group', 'PUT /settings/system-values/:group', 'GET /settings/schedules', 'PUT /settings/schedules', 'POST /settings/schedules/run-now', 'GET /settings/training-mode', 'PUT /settings/training-mode', 'GET /settings/login-page/public', 'GET /settings/login-page/background/:slot', 'PUT /settings/login-page/background/:slot', 'PATCH /settings/login-page/background/:slot',
+      'GET /settings/file-limits', 'GET /settings/login-page', 'GET /settings/login-page/background/:slot', 'GET /settings/login-page/public', 'GET /settings/ops-limits', 'GET /settings/schedules', 'GET /settings/system-values/:group', 'GET /settings/training-mode', 'GET /settings/warehouse-limits', 'PATCH /settings/login-page/background/:slot', 'POST /settings/schedules/run-now', 'PUT /settings/file-limits', 'PUT /settings/login-page', 'PUT /settings/login-page/background/:slot', 'PUT /settings/ops-limits', 'PUT /settings/schedules', 'PUT /settings/system-values/:group', 'PUT /settings/training-mode', 'PUT /settings/warehouse-limits',
       // contract 0.15.595: resource capacity planning
       'GET /settings/capacity-plan', 'PUT /settings/capacity-plan', 'GET /capacity/plan',
       // contract 0.15.292: the media gallery
