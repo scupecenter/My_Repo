@@ -1,11 +1,12 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/api/client';
+import type { Problem } from '@/api/types';
 import { QueryFallback, type QueryLike } from './States';
 
 /** The shared read fallback (W4): loading, 403, 501, error with retry. */
 const ok: QueryLike = { data: null, isError: false, error: null, refetch: vi.fn() };
-const failed = (status: number, code = 'x') => ({ data: undefined, isError: true, error: new ApiError(status, { code, title: 't' }), refetch: vi.fn() });
+const failed = (status: number, code = 'x') => ({ data: undefined, isError: true, error: new ApiError(status, { code, title: 't' } as unknown as Problem), refetch: vi.fn() });
 
 describe('QueryFallback', () => {
   it('no data and no error is the loading state, never a spinner', () => {
