@@ -9,6 +9,17 @@
 --   2. admin_save_currencies(currencies, reason, version): admin.settings edit for all regions, a reason, If-Match; one audit row `currencies_update`.
 -- Rules: 1 to 30 currencies, code three capital letters and unique, decimals 0 to 3, symbol up to 8 characters (empty = the mark the language gives), the base is in the list and active.
 
+-- The setting is guarded like 0294 and 1497: a direct write to org.currencies is refused, it changes only through admin_save_currencies (admin, reason, audited).
+DROP TRIGGER IF EXISTS b_settings_org_currencies ON settings;
+DROP TRIGGER IF EXISTS b_settings_org_currencies_update ON settings;
+DROP TRIGGER IF EXISTS b_settings_org_currencies_delete ON settings;
+CREATE TRIGGER b_settings_org_currencies BEFORE INSERT ON settings FOR EACH ROW
+  WHEN (NEW.key = 'org.currencies') EXECUTE FUNCTION settings_guarded_keys();
+CREATE TRIGGER b_settings_org_currencies_update BEFORE UPDATE ON settings FOR EACH ROW
+  WHEN (OLD.key = 'org.currencies' OR NEW.key = 'org.currencies') EXECUTE FUNCTION settings_guarded_keys();
+CREATE TRIGGER b_settings_org_currencies_delete BEFORE DELETE ON settings FOR EACH ROW
+  WHEN (OLD.key = 'org.currencies') EXECUTE FUNCTION settings_guarded_keys();
+
 CREATE OR REPLACE FUNCTION currencies_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE s record;
