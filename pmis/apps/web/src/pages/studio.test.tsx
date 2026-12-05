@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { api } from '@/api/client';
-import { resetWorkflowEditorMock } from '@/mocks/handlers.workflowEditor';
+import { resetWorkflowEditorMock, setLiveLockModeMock } from '@/mocks/handlers.workflowEditor';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './settings/Settings';
 
@@ -140,6 +140,41 @@ describe('Workflow Studio', () => {
     expect(await screen.findByTestId('studio-task-form')).toHaveAttribute('data-code', 'NEW1');
     const v2 = await api.get<{ placements: { task_code: string; predecessors?: string[] }[] }>('/workflow/versions/2');
     expect(v2.placements.find((p) => p.task_code === 'A2')?.predecessors).toContain('NEW1');
+  }, 90_000);
+
+  it('adds a task on the published version: the open-sites option is on by default (GAP-2)', async () => {
+    const u = userEvent.setup();
+    // No draft: the Studio opens the live version 1. The freeze is lifted so the add menu offers the task, and the live version is
+    // touched (lock mode unchanged) so the Studio reads it from the workflow-editor mock — with can_edit and the ETag — instead of the
+    // settings-mock fallback, which carries neither.
+    await signIn('pm');
+    await api.post('/__mock/step-up');
+    setLiveLockModeMock('strict');
+    const f = await api.get<{ version: number }>('/settings/structural-freeze');
+    await api.post('/settings/structural-freeze/lift', { version: f.version, body: { reason: REASON, confirm_text: 'structural-freeze' } });
+    page();
+    await screen.findByTestId('studio-tree');
+    expect(screen.getByTestId('studio')).toHaveAttribute('data-status', 'published');
+    await u.click(screen.getByTestId('studio-add-menu'));
+    expect(screen.getByTestId('studio-menu-task')).toBeEnabled();
+    await u.click(await waitForEnabled('studio-menu-task'));
+    expect(await screen.findByTestId('studio-add-task')).toBeInTheDocument();
+    // GAP-2: the option uses the existing string with the preview's open-sites count, and it is on by default.
+    expect(await screen.findByText(/12 open sites/)).toBeInTheDocument();
+    const box = screen.getByTestId('studio-add-open-sites');
+    expect(box).toBeChecked();
+    await u.click(box);
+    expect(box).not.toBeChecked();
+    await u.click(box);
+    expect(box).toBeChecked();
+    await u.type(screen.getByTestId('studio-add-code'), 'NEW9');
+    await u.type(screen.getByTestId('studio-add-en'), 'Site photos');
+    await u.click(screen.getByTestId('studio-add-sla-none'));
+    await u.type(screen.getByTestId('studio-add-sla-none-reason'), 'Information step, no clock');
+    await u.click(screen.getByTestId('studio-add-submit'));
+    await reasonAndSave(u);
+    expect(await screen.findByTestId('studio-task-NEW9')).toHaveTextContent('Site photos');
+    expect(await screen.findByTestId('studio-task-form')).toHaveAttribute('data-code', 'NEW9');
   }, 90_000);
 
   it('adds a milestone from the add screen', async () => {
