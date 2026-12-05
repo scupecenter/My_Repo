@@ -351,4 +351,5 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 
 
 **Goals automatic target (1637, DAY1-44).** A goal's target number is derived from the sites in its scope (`goals_progress()`, as the caller, so the region and row rules apply); the exceptional typed number counts only while the target policy `manual_override` (0524) is on. Spec: `docs/specs/goals-auto-target.md`.
+**Assignment module keys (gap 33).** `user_role_assignment_modules.module_key` stays free text (no FK; the list is code plus custom registers). `unknownModuleKeys()` checks it at `tryAssign`/`tryUpdate`, matching on the part before the first dot like the database. `GET /assignments/unknown-modules` reports existing strays, read only.
 **Dashboard export timing diagnostic (test only, 2026-12-01).** No table, function, endpoint or setting. One logging-only test in `dashboard-perf.test.ts` reads the existing `dash_overview` and `GET /dashboard/export` and reports timings and plans. Nothing else reads or depends on it.
