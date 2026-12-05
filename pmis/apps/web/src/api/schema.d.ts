@@ -11270,6 +11270,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/meeting-carry-over": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The carry-over option for meeting actions, on or off (0.15.1487)
+         * @description 0.15.1487. The setting `meetings.carry_over` (default off). Any signed-in person may read it (the meeting screen shows the button from it). `version` is 0 until the first save (the ETag).
+         */
+        get: operations["getMeetingCarryOver"];
+        /**
+         * Save the carry-over option (reason, If-Match, audited)
+         * @description 0.15.1487. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). One audit row `meeting_carry_over_update` with before and after values and the reason.
+         */
+        put: operations["setMeetingCarryOver"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/meeting-carry-over/{id}/carried-to": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The later meetings the actions of this meeting were carried to (0.15.1487)
+         * @description 0.15.1487. Read only and derived: a later meeting action whose `carried_from` is the id of an action of this meeting. Only the meetings the caller may read are listed. An empty list when nothing was carried.
+         */
+        get: operations["getMeetingCarriedTo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/meeting-carry-over/{id}/carry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Carry the open actions of the previous meeting into this meeting (0.15.1487)
+         * @description 0.15.1487. Needs the option on (409 `invalid_transition` while off) and a meeting in entry (409 otherwise). The previous meeting is the latest earlier one with the same title and region. Its open actions (no closed date) become new actions of this meeting with `carried_from`; an action already carried anywhere is skipped, so a second call carries nothing. The write is the normal entry save: the caller needs the rights to edit the meeting (403 otherwise). Audited `meeting_carry_actions`.
+         */
+        post: operations["carryMeetingActions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/recycle-bin": {
         parameters: {
             query?: never;
@@ -17458,6 +17522,35 @@ export interface components {
                 id: string;
                 display_name: string;
             } | null;
+        };
+        /** @description 0.15.1487. The setting meetings.carry_over (default off). */
+        MeetingCarryOver: components["schemas"]["MeetingCarryOverInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        MeetingCarryOverInput: {
+            /** @description Show the Carry open actions button on a meeting. */
+            enabled: boolean;
+        };
+        MeetingCarriedTo: {
+            items: {
+                action_id: string;
+                /** Format: uuid */
+                record_id: string;
+                title?: string | null;
+                meeting_date?: string | null;
+            }[];
+        };
+        MeetingCarryResult: {
+            /** Format: uuid */
+            record_id: string;
+            /** Format: uuid */
+            source_record_id?: string | null;
+            carried: number;
+            skipped: number;
+            record: components["schemas"]["RegisterRecord"];
         };
         RecycleBin: {
             retention_days: number;
@@ -24770,6 +24863,13 @@ export interface components {
                 related_path?: string;
             }[];
             purchase_requests?: components["schemas"]["HlcPurchaseRequests"];
+            /** @description 0.15.1487. The previous draft of the same schedule, when this record was made by a schedule and the caller may read it; null otherwise. */
+            recurrence_of?: {
+                /** Format: uuid */
+                id: string;
+                state: string;
+                register_key: string;
+            } | null;
             /** @description Present on the answer of a transition (submit, review, approve, reject, claim, release). */
             last_transition?: {
                 step_ids?: string[];
@@ -51582,6 +51682,110 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getMeetingCarryOver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingCarryOver"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setMeetingCarryOver: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["MeetingCarryOverInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingCarryOver"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getMeetingCarriedTo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The carried actions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingCarriedTo"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    carryMeetingActions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The counts and the meeting record. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingCarryResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
     getRecycleBin: {
         parameters: {
             query?: never;
@@ -52578,6 +52782,8 @@ export interface operations {
                 triage?: components["schemas"]["TriageState"];
                 /** @description All versions of one logical record. */
                 entity_id?: string;
+                /** @description Item 29 (1487, spec #1571): only the drafts that recur from the given previous draft; the value is the previous record's id or its entity id. */
+                recurrence_of?: string;
                 /** @description Default false = the latest version of each logical record. */
                 all_versions?: boolean;
                 /** @description 0.15.68 (W8 item 5). The search box of a site-data list. One token: contains, ignoring case, on the Site ID, the Site Owner ID and the name (and the other text columns the list names). Two or more tokens separated by spaces, new lines, tabs, commas or semicolons (cells copied from Excel): a pasted list, each token matches the Site ID or the Site Owner ID exactly, ignoring case, one row per site, duplicates ignored. At most 1000 distinct codes: 422 `validation_failed` with `too_many_codes` at `/q`. The caller's regions and row security still apply; the answer carries `search` for a list. */

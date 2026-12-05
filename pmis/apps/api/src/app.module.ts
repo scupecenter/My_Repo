@@ -260,6 +260,8 @@ import { DepartmentsService } from './departments/departments.service';
 import { GroupsController } from './groups/groups.controller';
 import { GroupsService } from './groups/groups.service';
 import { MatrixController } from './matrix/matrix.controller';
+import { MeetingCarryController } from './registers/meeting-carry.controller';
+import { MeetingCarryService } from './registers/meeting-carry.service';
 import { RecycleBinController } from './registers/recycle-bin.controller';
 import { RecycleBinService } from './registers/recycle-bin.service';
 import { MatrixService } from './matrix/matrix.service';
@@ -412,6 +414,7 @@ GuestAccessController,
       AbsencesController, ReassignmentController, // 0.15.54 (migration 0140): absences and the lead decisions (B12b)
       DailyPlanController, DailyPlanSettingsController, // 0.15.67 (migration 0149): My Work > Daily Plan (W7)
       StaffRegistryController, // 0.15.56 (0142): staff registry card, visibility, edit
+      MeetingCarryController, // 0.15.1487 (own line)
       DataResetController, // 0.15.62 (0146): project data reset in Settings, two System Admins
       LibraryMenuController, // 0.15.70 (0151, W5): Library > Forms and Archive
       DataHubController, // 0.15.311 (0400): Data hub landing page
@@ -450,6 +453,7 @@ GuestAccessService,
       ProgressRagService, // 0.15.432 (own line)
       ChangeLogService, // 0.15.433 (own line)
       OutboundService, // 0.15.475 (own line)
+      MeetingCarryService, // 0.15.1487 (own line)
       ForecastMethodService, // 0.15.474 (own line)
       CurveSourceService, // 0.15.1190 (own line)
       DashboardFlowService,
