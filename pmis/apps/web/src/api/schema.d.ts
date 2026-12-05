@@ -9683,6 +9683,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/lessons-similar/{site_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The lessons learned on this site and on sites of the same type or contractor (GR-10)
+         * @description GR-10 (migration 7111). The current, not voided Lessons Learned records of the site itself and of the sites with the same site type or a shared contractor (the party of an order of the site, `procurement_records.party_id`): the site's own first, then contractor matches, then site type, each by most recent. `reason` is `site`, `contractor` or `site_type`. Read only; needs the Lessons Learned view right and the region rule (the database function runs as the caller). A site that is unknown, unreadable or without a site type gives an empty list.
+         */
+        get: operations["listSimilarLessons"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/site-relations/{site_id}": {
         parameters: {
             query?: never;
@@ -48903,6 +48923,52 @@ export interface operations {
                             items: {
                                 [key: string]: unknown;
                             }[];
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listSimilarLessons: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The lessons. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            entity_id: string;
+                            /** Format: uuid */
+                            record_id?: string;
+                            /** Format: uuid */
+                            site_id?: string;
+                            site_code?: string;
+                            same_site?: boolean;
+                            /** @enum {string} */
+                            reason?: "site" | "contractor" | "site_type";
+                            lesson_date?: string;
+                            title?: string;
+                            category?: string;
+                            lesson?: string;
+                            recommendation?: string;
+                            applied_to?: string;
                         }[];
                     };
                 };

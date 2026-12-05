@@ -149,6 +149,11 @@ export type SiteRelations = { nodes: { register_key: string; name_en: string; na
 export const useSiteRelations = (siteId: string, enabled = true) =>
   useQuery({ queryKey: ['site-relations', siteId], enabled, queryFn: () => api.get<SiteRelations>(`/registers/site-relations/${siteId}`) });
 
+/** GR-10: GET /registers/lessons-similar/{site_id}: the lessons of sites of the same site type, the site's own first. */
+export type SimilarLesson = { entity_id: string; record_id?: string; site_id?: string; site_code?: string; same_site?: boolean; reason?: 'site' | 'contractor' | 'site_type'; lesson_date?: string; title?: string; category?: string; lesson?: string; recommendation?: string; applied_to?: string };
+export const useSimilarLessons = (siteId: string, enabled = true) =>
+  useQuery({ queryKey: ['lessons-similar', siteId], enabled, queryFn: () => api.get<{ items: SimilarLesson[] }>(`/registers/lessons-similar/${siteId}`, { query: { limit: '5' } }) });
+
 /** D60 phase 3: GET /registers/site-linked/{site_id}: the records of a site per register with the records they point to. */
 export type SiteLinkedItem = { entity_id: string; record_id?: string; record_type?: string; state?: string; title?: string; links: { field: string; target_register: string; entity_id: string; label: string; state?: string }[] };
 export type SiteLinkedRegister = { register_key: string; name_en: string; name_ar?: string | null; count: number; linked: boolean; items: SiteLinkedItem[] };
