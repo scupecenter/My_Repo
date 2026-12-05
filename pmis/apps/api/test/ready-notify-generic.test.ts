@@ -10,7 +10,11 @@ describe('4216 ready notices', () => {
   it('is additive, mirrored and adds no table, trigger, grant or permission', () => {
     expect(mirror).toBe(sql);
     expect(sql).not.toMatch(/DROP\s+(TABLE|COLUMN)|CREATE\s+TABLE|ALTER\s+TABLE|INSERT\s+INTO\s+(permissions|roles)/i);
-    expect(sql.match(/CREATE TRIGGER/g)?.length).toBe(1); // the host trigger is re-created with a wider WHEN, the count does not change
+    expect(sql.match(/CREATE TRIGGER/g)?.length).toBe(4); // the host trigger (re-created with a wider WHEN) and the three guarded-key triggers of the setting
+  });
+  it('guards the setting key against the generic settings door', () => {
+    for (const t of ['b_settings_ready_notify', 'b_settings_ready_notify_update', 'b_settings_ready_notify_delete']) expect(sql).toContain(`CREATE TRIGGER ${t} `);
+    expect(sql.match(/EXECUTE FUNCTION settings_guarded_keys\(\)/g)?.length).toBe(3);
   });
   it('seeds the HLC rule on and the proposals off', () => {
     expect(sql).toContain("'procurement_hlc_ready', 'enabled', true");

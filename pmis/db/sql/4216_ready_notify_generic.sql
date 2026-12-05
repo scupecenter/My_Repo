@@ -162,3 +162,14 @@ FROM (SELECT coalesce(jsonb_agg(x.r), '[]'::jsonb) AS add FROM (VALUES
 ) AS x(k, r)
 WHERE EXISTS (SELECT 1 FROM settings q WHERE q.key = 'derive.rules' AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(q.value -> 'rules') e WHERE e ->> 'key' = x.k))) p
 WHERE s.key = 'derive.rules' AND p.add <> '[]'::jsonb;
+
+-- the setting changes only through admin_save_ready_notify (audited): the generic settings door refuses it (guarded key, as for the other registers.* settings)
+DROP TRIGGER IF EXISTS b_settings_ready_notify ON settings;
+DROP TRIGGER IF EXISTS b_settings_ready_notify_update ON settings;
+DROP TRIGGER IF EXISTS b_settings_ready_notify_delete ON settings;
+CREATE TRIGGER b_settings_ready_notify BEFORE INSERT ON settings FOR EACH ROW
+  WHEN (NEW.key = 'registers.ready_notify') EXECUTE FUNCTION settings_guarded_keys();
+CREATE TRIGGER b_settings_ready_notify_update BEFORE UPDATE ON settings FOR EACH ROW
+  WHEN (OLD.key = 'registers.ready_notify' OR NEW.key = 'registers.ready_notify') EXECUTE FUNCTION settings_guarded_keys();
+CREATE TRIGGER b_settings_ready_notify_delete BEFORE DELETE ON settings FOR EACH ROW
+  WHEN (OLD.key = 'registers.ready_notify') EXECUTE FUNCTION settings_guarded_keys();
