@@ -7,10 +7,10 @@ let db: PgClient;
 
 beforeAll(async () => {
   db = await superDb();
-  await db.query(`CREATE TABLE public.guard_scratch_3991 (id uuid DEFAULT gen_random_uuid() PRIMARY KEY, register_record_id uuid)`);
+  await db.query(`CREATE TABLE public.guard_scratch_reg (id uuid DEFAULT gen_random_uuid() PRIMARY KEY, register_record_id uuid)`);
 });
 afterAll(async () => {
-  await db.query(`DROP TABLE IF EXISTS public.guard_scratch_3991`);
+  await db.query(`DROP TABLE IF EXISTS public.guard_scratch_reg`);
   await db.end();
 });
 
@@ -19,9 +19,9 @@ describe('reg_projection_guard (3991)', () => {
     const linked = (await db.query(
       `INSERT INTO register_records (entity_id, register_key, is_global, state, is_current, version_no, data, approved_at) VALUES (gen_random_uuid(), 'rf_design', true, 'approved', true, 1, '{}'::jsonb, now()) RETURNING id`,
     )).rows[0]!.id as string;
-    await db.query(`INSERT INTO public.guard_scratch_3991 (register_record_id) VALUES ($1)`, [linked]);
-    await expect(db.query(`SELECT public.reg_projection_guard('guard_scratch_3991', 'rf_design', 'link')`)).resolves.toBeDefined();
-    await db.query(`INSERT INTO public.guard_scratch_3991 (register_record_id) VALUES (NULL)`);
-    await expect(db.query(`SELECT public.reg_projection_guard('guard_scratch_3991', 'rf_design', 'link')`)).rejects.toThrow(/without a register_records projection/);
+    await db.query(`INSERT INTO public.guard_scratch_reg (register_record_id) VALUES ($1)`, [linked]);
+    await expect(db.query(`SELECT public.reg_projection_guard('guard_scratch_reg', 'rf_design', 'link')`)).resolves.toBeDefined();
+    await db.query(`INSERT INTO public.guard_scratch_reg (register_record_id) VALUES (NULL)`);
+    await expect(db.query(`SELECT public.reg_projection_guard('guard_scratch_reg', 'rf_design', 'link')`)).rejects.toThrow(/without a register_records projection/);
   });
 });
