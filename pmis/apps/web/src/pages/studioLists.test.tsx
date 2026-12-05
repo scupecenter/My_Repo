@@ -1,4 +1,5 @@
 import { screen, waitFor } from '@testing-library/react';
+import { pickChooser } from '@/test/chooser';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -39,9 +40,9 @@ describe('Workflow Studio lists', () => {
     expect(screen.queryByTestId('studio-trow-A1')).toBeNull();
     expect(screen.getByTestId('studio-trow-B2')).toBeInTheDocument();
     await u.clear(screen.getByTestId('studio-search'));
-    await u.selectOptions(screen.getByTestId('studio-filter-ms'), 'MS2');
+    await pickChooser(u, 'studio-filter-ms', 'MS2');
     expect(screen.queryByTestId('studio-trow-A1')).toBeNull();
-    await u.selectOptions(screen.getByTestId('studio-filter-ms'), '');
+    await pickChooser(u, 'studio-filter-ms', '');
     await u.click(screen.getByTestId('studio-sort-code'));
     await u.click(screen.getByTestId('studio-sort-code'));
     expect(screen.getByTestId('studio-sort-code').closest('th')).toHaveAttribute('aria-sort', 'descending');
