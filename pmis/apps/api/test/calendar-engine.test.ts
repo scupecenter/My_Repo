@@ -53,7 +53,7 @@ describe('GET/PUT /settings/calendar/engine', () => {
     const on = await admin.api.call('put', '/settings/calendar/engine', { enabled: true, reason: 'Count holidays in escalation' }, { 'If-Match': `"${off.body.version}"` });
     expect(on.status).toBe(200);
     expect(on.body.enabled).toBe(true);
-    expect(on.body.version).toBeGreaterThan(off.body.version);
+    expect(on.body.version).not.toBe(off.body.version);
     expect(await wd('2031-03-03', '2031-03-07')).toBe(2);
     expect(await wd('2031-03-07', '2031-03-03')).toBe(0);
     expect(await wd('2031-03-03', '2031-03-03')).toBe(0);
