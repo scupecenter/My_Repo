@@ -11047,7 +11047,15 @@
     "min_rej": "Minimum returns",
     "min_rej_hint": "Least number of task returns in the window before a company is reported.",
     "factor": "Factor",
-    "factor_hint": "How many times higher than the window before the returns must be (1 means any rise)."
+    "factor_hint": "How many times higher than the window before the returns must be (1 means any rise).",
+    "col_last_fired": "Last fired",
+    "last_run": "Last run {{at}}: {{count}} target(s)",
+    "never_run": "Has not run yet",
+    "log": "Log",
+    "log_hide": "Hide log",
+    "log_loading": "Loading…",
+    "log_empty": "This rule has not fired yet.",
+    "log_failed": "Could not load. Try again."
   },
   "rel": {
     "today": "today",
