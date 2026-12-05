@@ -109,6 +109,21 @@ CREATE TRIGGER b_saml_idps_guarded BEFORE INSERT OR UPDATE OR DELETE ON public.s
 DROP TRIGGER IF EXISTS b_saml_used_assertions_guarded ON public.saml_used_assertions;
 CREATE TRIGGER b_saml_used_assertions_guarded BEFORE INSERT OR UPDATE OR DELETE ON public.saml_used_assertions FOR EACH ROW EXECUTE FUNCTION public.saml_guarded();
 
+-- Row-level security (S-13): these tables are read and written only by the SECURITY DEFINER functions below (owner pmis_definer); no app role has any grant.
+-- RLS is enabled and forced with one definer policy, so a future grant to another role exposes no row without its own policy.
+ALTER TABLE public.saml_sp_config ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.saml_sp_config FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.saml_idps ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.saml_idps FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.saml_used_assertions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.saml_used_assertions FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS rls_definer ON public.saml_sp_config;
+CREATE POLICY rls_definer ON public.saml_sp_config FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS rls_definer ON public.saml_idps;
+CREATE POLICY rls_definer ON public.saml_idps FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS rls_definer ON public.saml_used_assertions;
+CREATE POLICY rls_definer ON public.saml_used_assertions FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
+
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 2. The service-provider row
 -- ---------------------------------------------------------------------------------------------------------------------
