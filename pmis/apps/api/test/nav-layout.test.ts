@@ -57,7 +57,8 @@ describe('the editable side menu: GET and PUT /settings/nav-layout', () => {
       expect(r.status).toBe(200);
       expect(etag(r)).toMatch(/^"\d{1,9}"$/);
       expect(r.body).toMatchObject({ layout: null, is_default: true, updated_by: null, can_edit: can });
-      expect(r.body.catalogue).toHaveLength(63); // +1 of 0666 (capacity), +1 of 1130 (contract_boq), +1 of 1137 (warranty_dlp), +1 of 0411 (field), +1 of 0597 (tools_equipment), +1 of 0592 (registers.custom), +1 of 0406 (finance_hub), +1 of 0326 (deliverables), +1 of 1135 (ncr_capa)
+      expect(r.body.catalogue).toHaveLength(64); // +1 of 1452 (timesheet), +1 of 0666 (capacity), +1 of 1130 (contract_boq), +1 of 1137 (warranty_dlp), +1 of 0411 (field), +1 of 0597 (tools_equipment), +1 of 0592 (registers.custom), +1 of 0406 (finance_hub), +1 of 0326 (deliverables), +1 of 1135 (ncr_capa)
+      expect(r.body.catalogue).toContain('logs.system');
       expect(r.body.catalogue).toEqual(expect.arrayContaining(['library.forms', 'library.archive', 'finance_hub', 'registers.custom']));
       expect(r.body.catalogue.slice(0, 3)).toEqual(['my_work', 'daily_plan', 'inbox']);
       expect(r.body.catalogue).toContain('admin.settings');
