@@ -9,6 +9,8 @@ import { DrawerFrame } from '@/components/DrawerFrame';
 import { Who } from '@/components/logs/bits';
 import { LogTable } from '@/components/logs/LogTable';
 import { SavedViews } from '@/components/logs/SavedViews';
+import { UnifiedFilter } from '@/components/UnifiedFilter';
+import { decodeFilter, encodeFilter } from '@/api/views';
 import { PageHeader, Toolbar } from '@/components/PageHeader';
 import { LayoutPanel } from '@/components/LayoutPanel';
 import { ActiveChips, ColumnMenu, useTablePrefs, type Chip } from '@/components/TableKit';
@@ -159,7 +161,8 @@ export function SystemLog() {
   const toast = useToast();
   const me = useMe(true);
   const [f, setF] = useState<SysFilter>(EMPTY_SYS_FILTER);
-  const q = useSystemLog(f);
+  const [adv, setAdv] = useState('');
+  const q = useSystemLog(f, adv);
   const tbl = useTablePrefs('system-log', DEFS);
   const [sel, setSel] = useState<SystemLogEntry | null>(null);
   const canExport = isAdmin(me.data) || hasGrant(me.data, 'export');
@@ -194,6 +197,7 @@ export function SystemLog() {
           {canExport && <button className="btn" data-testid="syslog-export" disabled={!q.items.length || gate.exportLocked} title={gate.note(gate.exportLocked)} onClick={doExport}><Download size={14} />{t('syslog.export')}</button>}
         </>} />
       <Filters f={f} set={setF} />
+      <div className="mb-3"><UnifiedFilter screen="system-log" value={decodeFilter(adv)} onChange={(tree) => setAdv(encodeFilter(tree))} onClearAll={() => setAdv('')} /></div>
       <LogTable tbl={tbl} label={(id) => t(`syslog.c_${id}`)} rows={q.items} rowId={(r) => String(r.id)} cell={cell} onOpen={setSel} activeId={sel ? String(sel.id) : null} testid="syslog-table"
         loading={q.isLoading} error={q.isError} onRetry={() => void q.refetch()} hasMore={q.hasNextPage} onMore={() => void q.fetchNextPage()} loadingMore={q.isFetchingNextPage} />
       <DrawerFrame name="system-log" testid="syslog-drawer" open={!!sel} onClose={() => setSel(null)}>
