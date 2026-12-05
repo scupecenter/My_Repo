@@ -44,7 +44,7 @@ describe('Settings, Scheduled export', () => {
     expect(screen.queryByTestId('es-unattended-off')).toBeNull();
     fireEvent.click(screen.getByTestId('es-save'));
     expect(await screen.findByText('Nightly full')).toBeInTheDocument();
-    const row = screen.getByText('Nightly full').closest('tr') as HTMLElement;
+    const row = screen.getByText('Nightly full').closest('[role="row"]') as HTMLElement;
     expect(row).toHaveTextContent('unattended');
     expect(row).toHaveTextContent('mail');
   });
