@@ -6,6 +6,7 @@ import {
   downloadDocument, useBlankForm, useCreateDoc, useLibrary, useLibraryItem, useLibraryVersions, usePublishDoc, useSaveDoc, type DocumentType, type DocumentTypeInput,
 } from '@/api/documents';
 import { Tip } from '@/components/Tip';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { useRegisterDefs } from '@/api/registers';
@@ -227,33 +228,25 @@ export function DocumentLibrary() {
       </div>
       {q.isError && <p role="alert" className="text-lateInk" data-testid="lib-error">{q.error instanceof ApiError && q.error.status === 403 ? t('errors.forbidden') : t('errors.generic')}</p>}
       <div className="overflow-x-auto">
-        <table className="w-full text-sm" data-testid="lib-table">
-          <thead><tr className="text-mute"><th className="p-2 text-start" scope="col">{t('docs.lib.code')}</th><th className="p-2 text-start" scope="col">{t('docs.lib.name')}</th><th className="p-2 text-start" scope="col">{t('docs.lib.kind')}</th>
-            <th className="p-2 text-start" scope="col">{t('docs.lib.placements')}</th><th className="p-2 text-start" scope="col">{t('docs.lib.rules')}</th><th className="p-2 text-start" scope="col">{t('docs.lib.state')}</th><th className="p-2" scope="col"><span className="sr-only">{t('docs.lib.actions')}</span></th></tr></thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.id} className="border-t border-line align-top" data-testid={`lib-row-${r.code}`} data-active={r.is_active}>
-                <td className="mono p-2">{r.code}</td>
-                <td className="p-2">{(i18n.language === 'ar' && r.name_ar) || r.name_en}</td>
-                <td className="p-2">{t(`docs.kind.${r.kind ?? 'scanned_document'}`)}{r.form_kind ? ` (${r.form_kind.toUpperCase()})` : ''}</td>
-                <td className="mono p-2 text-xs">{(r.placements ?? []).map((p) => p.ref).join(', ')}</td>
-                <td className="p-2 text-xs">{r.mandatory ? (r.condition_rule ? t('docs.conditional') : t('drawer.mandatory')) : t('docs.lib.optional')} · {(r.formats ?? []).join('/')} · {r.max_size_mb} MB · {r.min_files}–{r.max_files ?? '∞'}</td>
-                <td className="space-x-1 p-2 rtl:space-x-reverse">
-                  <span className="chip bg-card2" data-testid={`lib-version-${r.code}`}>{r.published_version ? `v${r.published_version}` : t('docs.lib.unpublished')}</span>
-                  {r.has_unpublished_changes && <span className="chip bg-waitBg text-waitInk" data-testid={`lib-draft-${r.code}`}>{t('docs.lib.draft')}</span>}
-                  {r.needs_review && <span className="chip bg-openBg text-openInk" data-testid={`lib-review-${r.code}`}>{t('docs.lib.to_review')}</span>}
-                  {!r.is_active && <span className="chip bg-lockBg text-lockInk">{t('docs.lib.inactive')}</span>}
-                </td>
-                <td className="whitespace-nowrap p-2 text-end">
-                  <Tip text={t('hint.docs_edit')}><button className="btn px-2 py-1 text-xs" data-testid={`lib-edit-${r.code}`} onClick={() => setDlg({ kind: 'edit', id: r.id })}><Pencil size={12} />{t('common.edit')}</button></Tip>{' '}
-                  <Tip text={t(r.has_unpublished_changes ? 'hint.docs_publish' : 'hint.docs_publish_off')}><span className="inline-block"><button className="btn px-2 py-1 text-xs" data-testid={`lib-publish-${r.code}`} disabled={!r.has_unpublished_changes} onClick={() => setDlg({ kind: 'publish', id: r.id })}>{t('docs.lib.publish')}</button></span></Tip>{' '}
-                  <Tip text={t('hint.docs_versions')}><button className="btn px-2 py-1 text-xs" aria-label={t('docs.lib.versions')} data-testid={`lib-versions-${r.code}`} onClick={() => setDlg({ kind: 'versions', id: r.id })}><History size={12} /></button></Tip>
-                </td>
-              </tr>
-            ))}
-            {q.isSuccess && !rows.length && <tr><td colSpan={7} className="p-4 text-mute">{t('docs.lib.empty')}</td></tr>}
-          </tbody>
-        </table>
+        <StandardTable<DocumentType> screen="settings-document-library" testid="lib" cols={([
+          { id: 'code', label: t('docs.lib.code'), w: 110, cell: (r) => <span className="mono">{r.code}</span>, text: (r) => r.code },
+          { id: 'name', label: t('docs.lib.name'), w: 220, cell: (r) => <>{(i18n.language === 'ar' && r.name_ar) || r.name_en}</>, text: (r) => ((i18n.language === 'ar' && r.name_ar) || r.name_en) },
+          { id: 'kind', label: t('docs.lib.kind'), w: 130, cell: (r) => <>{t(`docs.kind.${r.kind ?? 'scanned_document'}`)}{r.form_kind ? ` (${r.form_kind.toUpperCase()})` : ''}</>, text: (r) => `${t(`docs.kind.${r.kind ?? 'scanned_document'}`)}${r.form_kind ? ` (${r.form_kind.toUpperCase()})` : ''}` },
+          { id: 'placements', label: t('docs.lib.placements'), w: 130, multi: true, cell: (r) => <span className="mono text-xs">{(r.placements ?? []).map((p) => p.ref).join(', ')}</span>, text: (r) => (r.placements ?? []).map((p) => p.ref).join(', ') },
+          { id: 'rules', label: t('docs.lib.rules'), w: 220, multi: true, cell: (r) => <span className="text-xs">{r.mandatory ? (r.condition_rule ? t('docs.conditional') : t('drawer.mandatory')) : t('docs.lib.optional')} · {(r.formats ?? []).join('/')} · {r.max_size_mb} MB · {r.min_files}–{r.max_files ?? '∞'}</span>,
+            text: (r) => `${r.mandatory ? (r.condition_rule ? t('docs.conditional') : t('drawer.mandatory')) : t('docs.lib.optional')} · ${(r.formats ?? []).join('/')} · ${r.max_size_mb} MB · ${r.min_files}-${r.max_files ?? ''}` },
+          { id: 'state', label: t('docs.lib.state'), w: 190, multi: true, cell: (r) => <span className="space-x-1 rtl:space-x-reverse">
+            <span className="chip bg-card2" data-testid={`lib-version-${r.code}`}>{r.published_version ? `v${r.published_version}` : t('docs.lib.unpublished')}</span>
+            {r.has_unpublished_changes && <span className="chip bg-waitBg text-waitInk" data-testid={`lib-draft-${r.code}`}>{t('docs.lib.draft')}</span>}
+            {r.needs_review && <span className="chip bg-openBg text-openInk" data-testid={`lib-review-${r.code}`}>{t('docs.lib.to_review')}</span>}
+            {!r.is_active && <span className="chip bg-lockBg text-lockInk">{t('docs.lib.inactive')}</span>}</span>,
+            text: (r) => (r.published_version ? `v${r.published_version}` : t('docs.lib.unpublished')) },
+          { id: 'actions', label: t('docs.lib.actions'), w: 240, action: true, cell: (r) => <span className="whitespace-nowrap text-end">
+            <Tip text={t('hint.docs_edit')}><button className="btn px-2 py-1 text-xs" data-testid={`lib-edit-${r.code}`} onClick={() => setDlg({ kind: 'edit', id: r.id })}><Pencil size={12} />{t('common.edit')}</button></Tip>{' '}
+            <Tip text={t(r.has_unpublished_changes ? 'hint.docs_publish' : 'hint.docs_publish_off')}><span className="inline-block"><button className="btn px-2 py-1 text-xs" data-testid={`lib-publish-${r.code}`} disabled={!r.has_unpublished_changes} onClick={() => setDlg({ kind: 'publish', id: r.id })}>{t('docs.lib.publish')}</button></span></Tip>{' '}
+            <Tip text={t('hint.docs_versions')}><button className="btn px-2 py-1 text-xs" aria-label={t('docs.lib.versions')} data-testid={`lib-versions-${r.code}`} onClick={() => setDlg({ kind: 'versions', id: r.id })}><History size={12} /></button></Tip></span>, text: () => '' },
+        ] as StdCol<DocumentType>[])} rows={rows} rowId={(r) => r.id} rowTestId={(r) => `lib-row-${r.code}`} rowAttrs={(r) => ({ 'data-active': String(r.is_active) })} loading={q.isPending}
+          empty={t('docs.lib.empty')} exportName="document-library" noun="documents" />
       </div>
       {dlg && (dlg.kind === 'edit' || dlg.kind === 'new') && <Edit key={dlg.id ?? 'new'} id={dlg.id} onClose={() => setDlg(null)} />}
       {dlg?.kind === 'publish' && dlg.id && <Publish id={dlg.id} onClose={() => setDlg(null)} />}

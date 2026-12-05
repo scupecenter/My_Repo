@@ -4,6 +4,7 @@ import { useExportParts } from '@/api/admin';
 import { useDeleteExportSchedule, useExportSchedules, useExportUnattended, useSaveExportSchedule, useSetExportUnattended, type ExportScheduleInput } from '@/api/exportSchedules';
 import { errText } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { useToast } from '@/components/Toast';
 
 const EMPTY: ExportScheduleInput = { name: '', cadence: 'weekly', weekday: 1, day_of_month: 1, spec: {}, enabled: true, mail: false, unattended: false };
@@ -56,24 +57,18 @@ export function ExportSchedulesScreen() {
         )}
       </div>
       {q.data.length === 0 ? <p className="text-sm text-mute" data-testid="es-none">{t('exportSchedules.none')}</p> : (
-        <table className="w-full text-sm" data-testid="es-table">
-          <thead><tr className="text-mute"><th className="text-start">{t('exportSchedules.name')}</th><th className="text-start">{t('exportSchedules.when')}</th><th className="text-start">{t('exportSchedules.content')}</th><th className="text-start">{t('exportSchedules.next')}</th><th className="text-start">{t('exportSchedules.last')}</th><th /></tr></thead>
-          <tbody>
-            {q.data.map((s) => (
-              <tr key={s.id} data-testid={`es-row-${s.id}`}>
-                <td>{s.name}{!s.enabled && <span className="ms-1 text-mute">({t('exportSchedules.paused')})</span>}</td>
-                <td>{when(s)}</td>
-                <td>{s.spec.pack === 'weekly' ? t(s.spec.format === 'pdf' ? 'exportSchedules.pack_pdf' : 'exportSchedules.pack_xlsx') : s.spec.view ? t('exportSchedules.one_view') : s.spec.parts?.length ? s.spec.parts.map(partName).join(', ') : t('exportSchedules.whole')}{s.unattended && <span className="ms-1 text-mute" data-testid={`es-unattended-${s.id}`}>({t('exportSchedules.unattended_tag')})</span>}{s.mail && <span className="ms-1 text-mute">({t('exportSchedules.mail_tag')})</span>}</td>
-                <td>{s.due ? <span className="text-warn" data-testid={`es-due-${s.id}`}>{t('exportSchedules.due')}</span> : new Date(s.next_due_at).toLocaleDateString()}</td>
-                <td>{s.last_error ? <span className="text-bad" data-testid={`es-error-${s.id}`}>{s.last_error}</span> : s.last_started_at ? new Date(s.last_started_at).toLocaleDateString() : '-'}</td>
-                <td className="text-end">
-                  <button type="button" className="btn" onClick={() => setF({ ...EMPTY, ...s, spec: s.spec ?? {} })} data-testid={`es-edit-${s.id}`}>{t('common.edit')}</button>{' '}
-                  <button type="button" className="btn" onClick={() => del.mutate(s.id, { onSuccess: () => toast(t('exportSchedules.deleted')) })} data-testid={`es-delete-${s.id}`}>{t('common.remove')}</button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <StandardTable<NonNullable<ReturnType<typeof useExportSchedules>['data']>[number]> screen="settings-export-schedules" testid="es" cols={([
+          { id: 'name', label: t('exportSchedules.name'), w: 200, cell: (s) => <>{s.name}{!s.enabled && <span className="ms-1 text-mute">({t('exportSchedules.paused')})</span>}</>, text: (s) => s.name },
+          { id: 'when', label: t('exportSchedules.when'), w: 140, cell: (s) => <>{when(s)}</>, text: (s) => when(s) },
+          { id: 'content', label: t('exportSchedules.content'), w: 300, multi: true, cell: (s) => <>{s.spec.pack === 'weekly' ? t(s.spec.format === 'pdf' ? 'exportSchedules.pack_pdf' : 'exportSchedules.pack_xlsx') : s.spec.view ? t('exportSchedules.one_view') : s.spec.parts?.length ? s.spec.parts.map(partName).join(', ') : t('exportSchedules.whole')}{s.unattended && <span className="ms-1 text-mute" data-testid={`es-unattended-${s.id}`}>({t('exportSchedules.unattended_tag')})</span>}{s.mail && <span className="ms-1 text-mute">({t('exportSchedules.mail_tag')})</span>}</>,
+            text: (s) => (s.spec.pack === 'weekly' ? t(s.spec.format === 'pdf' ? 'exportSchedules.pack_pdf' : 'exportSchedules.pack_xlsx') : s.spec.view ? t('exportSchedules.one_view') : s.spec.parts?.length ? s.spec.parts.map(partName).join(', ') : t('exportSchedules.whole')) },
+          { id: 'next', label: t('exportSchedules.next'), w: 110, cell: (s) => (s.due ? <span className="text-warn" data-testid={`es-due-${s.id}`}>{t('exportSchedules.due')}</span> : <>{new Date(s.next_due_at).toLocaleDateString()}</>), text: (s) => (s.due ? t('exportSchedules.due') : new Date(s.next_due_at).toLocaleDateString()) },
+          { id: 'last', label: t('exportSchedules.last'), w: 140, cell: (s) => (s.last_error ? <span className="text-bad" data-testid={`es-error-${s.id}`}>{s.last_error}</span> : <>{s.last_started_at ? new Date(s.last_started_at).toLocaleDateString() : '-'}</>), text: (s) => (s.last_error ?? (s.last_started_at ? new Date(s.last_started_at).toLocaleDateString() : '-')) },
+          { id: 'actions', label: '', w: 150, action: true, cell: (s) => <span className="text-end">
+            <button type="button" className="btn" onClick={() => setF({ ...EMPTY, ...s, spec: s.spec ?? {} })} data-testid={`es-edit-${s.id}`}>{t('common.edit')}</button>{' '}
+            <button type="button" className="btn" onClick={() => del.mutate(s.id, { onSuccess: () => toast(t('exportSchedules.deleted')) })} data-testid={`es-delete-${s.id}`}>{t('common.remove')}</button></span>, text: () => '' },
+        ] as StdCol<NonNullable<ReturnType<typeof useExportSchedules>['data']>[number]>[])} rows={q.data} rowId={(s) => String(s.id)} rowTestId={(s) => `es-row-${s.id}`}
+          empty={t('exportSchedules.none')} exportName="export-schedules" noun="records" />
       )}
       {!f && <button type="button" className="btn" onClick={() => setF({ ...EMPTY })} data-testid="es-new">{t('exportSchedules.add')}</button>}
       {f && (
