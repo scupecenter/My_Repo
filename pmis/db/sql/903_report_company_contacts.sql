@@ -1,5 +1,6 @@
--- 0854_report_company_contacts: scheduled reports to the saved contacts of a company, behind a switch that is OFF (Report Center step 7, contract 0.15.854).
--- Mirror: db/sql/854_report_company_contacts.sql (kept identical to prisma/migrations/0854_report_company_contacts/migration.sql). Needs 0745 (company contacts), 0813-0817.
+-- 0903_report_company_contacts: scheduled reports to the saved contacts of a company, behind a switch that is OFF (Report Center step 7, contract 0.15.854).
+-- Order: rides the Report Center chain, after 0895-0897 (deliveries, schedules, settings) and 0902; the Report Center PRs must merge first. Number 0907 stays with #852.
+-- Mirror: db/sql/903_report_company_contacts.sql (kept identical to prisma/migrations/0903_report_company_contacts/migration.sql). Needs 0745 (company contacts), 0813-0817.
 --
 -- A report (a manual send or a schedule of step 4b) may also name saved contacts of a company (company_contacts, 0745). The mail to a contact is a NOTICE only: the
 -- report name, the as-of time and the sender's note, with no figures and no file (a contact has no sign-in, so there is nothing to open). Nothing external is sent
@@ -15,7 +16,7 @@ SELECT set_config('app.region_ids', '*', true);
 -- 1. the switch -------------------------------------------------------------------------------------------------------------------------------------------------
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('reports.company_contacts', '{"enabled": false}'::jsonb,
-        'Report Center (0854): send a report notice to the saved contacts of a company. OFF by default; nothing external is sent while OFF. Changed in Settings > Data > Reports.', now())
+        'Report Center (0903): send a report notice to the saved contacts of a company. OFF by default; nothing external is sent while OFF. Changed in Settings > Data > Reports.', now())
 ON CONFLICT (key) DO NOTHING;
 
 CREATE OR REPLACE FUNCTION reports_company_contacts_json() RETURNS jsonb
@@ -39,7 +40,7 @@ BEGIN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/enabled', 'invalid', 'true or false.')));
   END IF;
   INSERT INTO public.settings (key, value, description, updated_at)
-  VALUES ('reports.company_contacts', '{"enabled": false}'::jsonb, 'Report Center (0854).', now()) ON CONFLICT (key) DO NOTHING;
+  VALUES ('reports.company_contacts', '{"enabled": false}'::jsonb, 'Report Center (0903).', now()) ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'reports.company_contacts' FOR UPDATE;
   cur := public.reports_company_contacts_json();
   IF p_version IS NOT NULL AND p_version <> (cur ->> 'version')::integer THEN PERFORM public.wf_err('precondition_failed'); END IF;
@@ -211,3 +212,4 @@ BEGIN
       report_company_delivery_send(text, jsonb, jsonb, timestamptz, integer, uuid[], text), report_company_delivery_mark(uuid, uuid, text, text, text) TO pmis_app;
   END IF;
 END $$;
+GRANT SELECT, UPDATE ON public.report_delivery_contacts TO pmis_reset_owner;
