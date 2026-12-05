@@ -19,6 +19,16 @@ const page = (route = '/dashboard', locale: 'en' | 'ar' = 'en') =>
   renderApp(<><Routes><Route path="/dashboard" element={<Dashboard />} /><Route path="*" element={<Where />} /></Routes></>, { route, locale });
 
 describe('Dashboard', () => {
+  it('ML-01: a top open risk that has a source record links its code to the Risk Register record', async () => {
+    await signIn('pm');
+    page();
+    const links = await screen.findAllByTestId('dash-risk-link', {}, { timeout: 20_000 });
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveTextContent('RSK-001');
+    expect(links[0]).toHaveAttribute('href', '/registers/risks?record=5a1d0000-0000-4000-8000-000000000001');
+    expect(screen.getAllByTestId('dash-risk-item').length).toBeGreaterThan(1);
+  }, 30_000);
+
   it('puts the site map first, above the headline KPIs (owner request 2026-11-06)', async () => {
     await signIn('pm');
     page();

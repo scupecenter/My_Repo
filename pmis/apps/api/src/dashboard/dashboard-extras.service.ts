@@ -67,6 +67,7 @@ interface RiskRow {
   risk_owner: string | null;
   region_id: number | null;
   is_global: boolean;
+  record_id: string | null;
 }
 
 /** The intersection of two region scopes (null = every region). */
@@ -165,7 +166,7 @@ export class DashboardExtrasService {
       ${scope === null ? Prisma.empty : Prisma.sql`AND (r.is_global OR r.region_id = ANY(${scope}::int[]))`}
       ${region ? Prisma.sql`AND (r.is_global OR r.region_id = ${region})` : Prisma.empty}`;
     const rows = await this.db.tx.$queryRaw<RiskRow[]>(Prisma.sql`
-      SELECT r.risk_code, r.statement, r.probability, r.impact, r.status::text AS status, r.risk_owner, r.region_id, r.is_global
+      SELECT r.risk_code, r.statement, r.probability, r.impact, r.status::text AS status, r.risk_owner, r.region_id, r.is_global, r.register_record_id::text AS record_id
       FROM risks r WHERE r.status IN ('open', 'in_progress') ${where}`);
     const matrix = buildRiskMatrix(
       rows.map((r) => ({ probability: r.probability, impact: r.impact })),
@@ -181,6 +182,7 @@ export class DashboardExtrasService {
       risk_owner: string | null;
       region_id: number | null;
       is_global: boolean;
+      record_id: string | null;
     }[] = [];
     for (const r of rows) {
       const score = riskScore(r.probability, r.impact);
@@ -197,6 +199,7 @@ export class DashboardExtrasService {
         risk_owner: r.risk_owner,
         region_id: r.region_id,
         is_global: r.is_global,
+        record_id: r.record_id,
       });
     }
     const sorted = sortRisksForTop(scored);

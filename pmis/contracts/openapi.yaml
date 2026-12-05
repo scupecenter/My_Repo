@@ -4,6 +4,7 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.5123 (2026-12-05, ML-01): `DashboardRiskItem.record_id`, the Risk Register record a top-open-risk row was projected from (null when none). Additive, no migration (the columns exist since 0062). The dashboard links the risk code to the record. The Prisma `Issue` and `Risk` models now carry `register_record_id`, `record_version` (and `blocked_gate_or_task` on issues). No permission change: the dashboard already lists these risks to the caller; the link opens the register, which keeps its own view check.
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
@@ -40541,6 +40542,7 @@ components:
         risk_owner: {type: [string, 'null']}
         region_id: {type: [integer, 'null']}
         is_global: {type: boolean}
+        record_id: {type: [string, 'null'], format: uuid, description: 'ML-01. The Risk Register record this row was projected from (the source link of the change-control feed); null for a row with no source record. The dashboard links the risk code to it.'}
     DashboardDataQuality:
       type: object
       required: [available, sites_checked, sites_with_gaps, gaps_total, by_kind]
