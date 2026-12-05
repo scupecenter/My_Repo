@@ -32,7 +32,7 @@ export function RegisterLinksPanel() {
     setErr(null);
     try { await save.mutateAsync({ version: q.data?.version, links: next, reason }); toast(t('links.saved')); close(); } catch (e) { setErr(errText(e, t)); }
   };
-  if (q.isError) return null;
+  if (q.isError || !q.data) return <QueryFallback queries={[q]} testid="links-loading" />;
   return (
     <div className="card space-y-3 p-4" data-testid="register-links-panel">
       <div className="flex flex-wrap items-center gap-2">
