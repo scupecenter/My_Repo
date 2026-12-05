@@ -80,3 +80,11 @@ export function useSetColumnPrefill(key: string) {
     mutationFn: ({ code, version, enabled, reason }) => api.put(`/registers/${key}/fields/${code}/prefill-from-last`, { version, body: { enabled, reason } }), onSettled: settle,
   });
 }
+
+/** 0.15.3071 (registers widening): the width a list column opens at (70 to 320 px, null clears it). A person's own dragged width still wins. */
+export function useSetColumnWidth(key: string) {
+  const settle = useSettle(key);
+  return useMutation<{ code: string; version: number; list_width: number | null }, ApiError, { code: string; version?: number; width: number | null; reason: string }>({
+    mutationFn: ({ code, version, width, reason }) => api.put(`/registers/${key}/fields/${code}/list-width`, { version, body: { width, reason } }), onSettled: settle,
+  });
+}
