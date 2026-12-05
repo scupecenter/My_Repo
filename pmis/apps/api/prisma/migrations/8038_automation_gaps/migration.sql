@@ -1,6 +1,6 @@
--- 4280_automation_gaps: the I-1 gaps of #3070 (auditor list, 2026-12-05) on top of the slice-1 builder (4240, PR #3061).
+-- 8038_automation_gaps: the I-1 gaps of #3070 (auditor list, 2026-12-05) on top of the slice-1 builder (4240, PR #3061).
 -- STACKED on #3061: this migration raises when the 4240 objects are missing, so it applies only after #3061 merges.
--- Mirror: db/sql/4280_automation_gaps.sql (kept byte-identical to apps/api/prisma/migrations/4280_automation_gaps/migration.sql).
+-- Mirror: db/sql/8038_automation_gaps.sql (kept byte-identical to apps/api/prisma/migrations/8038_automation_gaps/migration.sql).
 --
 -- What it adds (all Settings-configurable, System Admin editors, suggest-only by default — an approved record is never rewritten in place):
 --   Gap 1 — triggers: date_reached (a date field reaches n days before/after, calendar days), record_idle (a record idle n BUSINESS days,
