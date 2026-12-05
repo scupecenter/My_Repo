@@ -94,12 +94,12 @@ describe('data intake review queue', () => {
     const nm = `Dedupe Ridge Tower ${Date.now()}`;
     await db.query(`UPDATE sites SET name = $2 WHERE id = $1`, [a.id, nm]);
     await db.query(`UPDATE sites SET name = $2 WHERE id = $1`, [b.id, nm.toUpperCase().replace(/ /g, '  ')]);
-    const before = (await q<{ n: string }>(db, `SELECT count(*) AS n FROM sites`))[0].n;
+    const before = (await q<{ n: string }>(db, `SELECT count(*) AS n FROM sites`))[0]!.n;
     const r = await admin.api.call('get', '/import-intake/duplicates?kind=site&limit=500');
     expect(r.status).toBe(200);
     const pair = r.body.pairs.find((p: { a_id: string; b_id: string }) => [p.a_id, p.b_id].sort().join() === [a.id, b.id].sort().join());
     expect(pair).toMatchObject({ why: 'same', score: 100 });
-    expect((await q<{ n: string }>(db, `SELECT count(*) AS n FROM sites`))[0].n).toBe(before);
+    expect((await q<{ n: string }>(db, `SELECT count(*) AS n FROM sites`))[0]!.n).toBe(before);
     expect((await admin.api.call('get', '/import-intake/duplicates?kind=contractor')).status).toBe(200);
     expect((await admin.api.call('get', '/import-intake/duplicates?kind=nonsense')).status).toBe(422);
     const viewer = await actor(app, db, { grants: G('templates', 'view'), regions: null, modules: null });
