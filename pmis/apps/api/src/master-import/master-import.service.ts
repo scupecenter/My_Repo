@@ -246,7 +246,7 @@ export class MasterImportService {
       const row = { row_no: n, name: t(cells.get(L(start))), role: t(cells.get(L(start + 1))), region: t(cells.get(L(start + 2))), status: t(cells.get(L(start + 3))) };
       if (row.name || row.role) out.push(row);
     }
-    return out.sort((a, b) => a.row_no - b.row_no).slice(0, 2000);
+    return out.sort((a, b) => a.row_no - b.row_no).slice(0, limit('master_import.staff_rows_max'));
   }
 
   // ------------------------------------------------------------------ reads

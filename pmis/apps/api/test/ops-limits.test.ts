@@ -120,6 +120,21 @@ describe('PUT /settings/ops-limits', () => {
   });
 });
 
+describe('Remaining list caps (migration 4016)', () => {
+  it('are in the catalogue with the old numbers and are range-checked', async () => {
+    await reset();
+    const r = await read(admin);
+    const byKey = Object.fromEntries((r.body.items as { key: string; value: number }[]).map((i) => [i.key, i]));
+    expect(['scenario.gate_events_max', 'logs.sessions_max', 'master_import.staff_rows_max', 'templates.list_values_max', 'import.error_rows_max'].map((k) => byKey[k]?.value)).toEqual([500, 500, 2000, 5000, 5000]);
+    expect(limit('scenario.gate_events_max')).toBe(500);
+    expect(limit('import.error_rows_max')).toBe(5000);
+    const tag = etag(r);
+    expect((await put(admin, { values: { 'logs.sessions_max': 0 }, reason: REASON }, tag)).status).toBe(422);
+    expect((await put(admin, { values: { 'scenario.gate_events_max': 600, 'logs.sessions_max': 700, 'master_import.staff_rows_max': 3000, 'templates.list_values_max': 6000, 'import.error_rows_max': 6000 }, reason: REASON }, tag)).status).toBe(200);
+    await reset();
+  });
+});
+
 describe('sign-in rate limits (migration 0563)', () => {
   it('are in the catalogue with the old numbers, are range-checked, and loginLimits() follows a saved value', async () => {
     await reset();
