@@ -35,8 +35,8 @@ function Decide({ taskId, p, parties }: { taskId: string; p: DelayPeriod; partie
       )}
       <label className="sm:col-span-2">{t('delayp.note')}<input className="input" data-testid="delayp-decide-note" value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} /></label>
       <div className="flex flex-wrap gap-2 sm:col-span-2">
-        <button type="button" className="btn btn-primary" data-testid="delayp-approve" disabled={decide.isPending || (needsParty && !ext)} onClick={() => go('approve')}><Check size={14} />{t('delayp.approve')}</button>
-        <button type="button" className="btn btn-danger" data-testid="delayp-reject" disabled={decide.isPending || note.trim().length < 3} title={t('delayp.note_required')} onClick={() => go('reject')}><X size={14} />{t('delayp.reject')}</button>
+        <button type="button" className="btn btn-primary" data-testid="delayp-approve" aria-busy={decide.isPending || undefined} disabled={decide.isPending || (needsParty && !ext)} onClick={() => go('approve')}><Check size={14} />{t('delayp.approve')}</button>
+        <button type="button" className="btn btn-danger" data-testid="delayp-reject" aria-busy={decide.isPending || undefined} disabled={decide.isPending || note.trim().length < 3} title={t('delayp.note_required')} onClick={() => go('reject')}><X size={14} />{t('delayp.reject')}</button>
       </div>
       {decide.isError && <p role="alert" className="text-sm text-lateInk sm:col-span-2" data-testid="delayp-decide-error">{errText(decide.error, t)}</p>}
     </div>
@@ -106,7 +106,7 @@ export function DelayPeriodsPanel({ taskId }: { taskId: string }) {
                     <label className="min-w-0 flex-1">{t('delayp.void_reason')}
                       <input className="input" data-testid="delayp-void-reason" value={voidReason} minLength={3} onChange={(e) => setVoidReason(e.target.value)} required />
                     </label>
-                    <button type="submit" className="btn btn-danger" data-testid="delayp-void-confirm" disabled={voidReason.trim().length < 3 || voidP.isPending}>{t('delayp.void_confirm')}</button>
+                    <button type="submit" className="btn btn-danger" data-testid="delayp-void-confirm" aria-busy={voidP.isPending || undefined} disabled={voidReason.trim().length < 3 || voidP.isPending}>{t('delayp.void_confirm')}</button>
                   </form>
                 )}
               </li>
@@ -134,7 +134,7 @@ export function DelayPeriodsPanel({ taskId }: { taskId: string }) {
           </label>
           <label className="col-span-2">{t('delayp.reason')}<input className="input" data-testid="delayp-reason" value={form.reason} minLength={3} maxLength={1000} onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value }))} required /></label>
           <label className="col-span-2">{t('delayp.evidence')}<input className="input" data-testid="delayp-evidence" value={form.evidence} maxLength={2000} onChange={(e) => setForm((f) => ({ ...f, evidence: e.target.value }))} /></label>
-          <div className="col-span-2"><button type="submit" className="btn btn-primary" data-testid="delayp-add" disabled={!ok || add.isPending}><Plus size={16} />{t('delayp.add')}</button></div>
+          <div className="col-span-2"><button type="submit" className="btn btn-primary" data-testid="delayp-add" aria-busy={add.isPending || undefined} disabled={!ok || add.isPending}><Plus size={16} />{t('delayp.add')}</button></div>
           {add.isError && <p role="alert" className="col-span-2 text-lateInk" data-testid="delayp-add-error">{errText(add.error, t)}</p>}
         </form>
       ) : <p className="mt-2 text-sm text-mute" data-testid="delayp-readonly">{t('delayp.readonly')}</p>}

@@ -63,7 +63,7 @@ export function LabelPicker({ kind, refId, context }: { kind: LabelKind; refId: 
             <select className="input w-auto py-1 text-xs" value={colour} aria-label={t('labels.colour')} data-testid="label-new-colour" onChange={(e) => setColour(e.target.value as LabelColour)}>
               {LABEL_COLOURS.map((c) => <option key={c} value={c}>{t(`labels.c_${c}`)}</option>)}
             </select>
-            <button type="button" className="btn btn-accent px-2 py-1 text-xs" data-testid="label-new-add" disabled={!name.trim() || ops.create.isPending} onClick={add}>{t('labels.add')}</button>
+            <button type="button" className="btn btn-accent px-2 py-1 text-xs" data-testid="label-new-add" aria-busy={ops.create.isPending || undefined} disabled={!name.trim() || ops.create.isPending} onClick={add}>{t('labels.add')}</button>
           </div>
         </div>
       </details>

@@ -91,7 +91,7 @@ export function PasskeyButton({ onDone, onExpired }: { onDone: () => void; onExp
   };
   return (
     <div className="space-y-1">
-      <button type="button" className="btn w-full" data-testid="two-factor-passkey" disabled={sign.isPending} onClick={() => void go()}><Fingerprint size={16} />{t('passkeys.use')}</button>
+      <button type="button" className="btn w-full" data-testid="two-factor-passkey" aria-busy={sign.isPending || undefined} disabled={sign.isPending} onClick={() => void go()}><Fingerprint size={16} />{t('passkeys.use')}</button>
       {err && <p role="alert" className="text-sm text-lateInk" data-testid="two-factor-passkey-error">{err}</p>}
     </div>
   );

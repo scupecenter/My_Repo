@@ -110,7 +110,7 @@ export function PmSchedulesSettings() {
               <div className="flex flex-wrap items-center gap-3 border-t border-line pt-2 text-sm">
                 <label className="flex items-center gap-2"><input type="checkbox" data-testid={`pm-active-${g.id}`} checked={g.active ?? true} onChange={(e) => change(i, { active: e.target.checked })} />{t("pm.active")}</label>
                 <span className="text-mute">{regName(g.register_key)}</span>
-                {saved && <button className="btn" data-testid={`pm-create-${g.id}`} disabled={gen.isPending} onClick={() => gen.mutate(g.id, { onSuccess: () => toast(t("pm.created")), onError: (e) => toast(errText(e, t), "err") })}>{t("pm.create_draft")}</button>}
+                {saved && <button className="btn" data-testid={`pm-create-${g.id}`} aria-busy={gen.isPending || undefined} disabled={gen.isPending} onClick={() => gen.mutate(g.id, { onSuccess: () => toast(t("pm.created")), onError: (e) => toast(errText(e, t), "err") })}>{t("pm.create_draft")}</button>}
                 <Link className="text-link" to={`/registers/${g.register_key}`} data-testid={`pm-open-${g.id}`}>{t("pm.open_register")}</Link>
                 <button className="btn ms-auto" aria-label={t("pm.remove")} data-testid={`pm-remove-${g.id}`} onClick={() => setDraft(rows.filter((_, j) => j !== i))}><Trash2 size={16} aria-hidden="true" /></button>
               </div>

@@ -55,7 +55,7 @@ export function AdminTaskOverride({ task }: { task: TaskDetail }) {
           <input className="input w-full" aria-label={t('adminOverride.reason')} placeholder={t('adminOverride.reason')} data-testid="admin-override-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
           <p className="text-xs text-mute">{t('adminOverride.note')}</p>
           <div className="flex gap-2">
-            <button className="btn btn-primary" data-testid="admin-override-apply" disabled={reason.trim().length < 3 || (date || null) === (current(field) || null) || create.isPending} onClick={apply}>{t('adminOverride.apply')}</button>
+            <button className="btn btn-primary" data-testid="admin-override-apply" aria-busy={create.isPending || undefined} disabled={reason.trim().length < 3 || (date || null) === (current(field) || null) || create.isPending} onClick={apply}>{t('adminOverride.apply')}</button>
             <button className="btn" onClick={() => setOpen(false)}>{t('common.cancel')}</button>
           </div>
         </div>
@@ -74,7 +74,7 @@ export function AdminTaskOverride({ task }: { task: TaskDetail }) {
       {rev && (
         <div className="flex flex-wrap items-center gap-2" data-testid="admin-override-revert-form">
           <input className="input min-w-[16rem] flex-1" aria-label={t('adminOverride.reason')} placeholder={t('adminOverride.reason')} data-testid="admin-override-revert-reason" value={rev.reason} onChange={(e) => setRev({ ...rev, reason: e.target.value })} />
-          <button className="btn btn-primary" data-testid="admin-override-revert-send" disabled={rev.reason.trim().length < 3 || revert.isPending} onClick={undo}>{t('adminOverride.revert')}</button>
+          <button className="btn btn-primary" data-testid="admin-override-revert-send" aria-busy={revert.isPending || undefined} disabled={rev.reason.trim().length < 3 || revert.isPending} onClick={undo}>{t('adminOverride.revert')}</button>
           <button className="btn" onClick={() => setRev(null)}>{t('common.cancel')}</button>
         </div>
       )}

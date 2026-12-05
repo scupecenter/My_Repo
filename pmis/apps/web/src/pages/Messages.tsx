@@ -12,6 +12,7 @@ import { SavedViews } from '@/components/SavedViews';
 import { PersonTag } from '@/components/PersonTag';
 import { fmtDateTime } from '@/lib/time';
 
+import { LoadingSkeleton } from '@/components/States';
 const SUBJECT_MAX = 200, BODY_MAX = 5000;
 
 function IdChip({ id }: { id?: string | null }) {
@@ -64,7 +65,7 @@ function ThreadView({ id }: { id: string }) {
   useEffect(() => { if (loaded) markRead(loaded); }, [loaded, markRead]);
   if (q.isError) return <p role="alert" data-testid="thread-missing" className="p-6 text-mute">{t('messages.missing')}</p>;
   const th: MessageThread | undefined = q.data;
-  if (!th) return <p className="p-6 text-mute">{t('common.loading')}</p>;
+  if (!th) return <LoadingSkeleton rows={3} />;
   const replies = [...th.replies].sort((a, b) => b.created_at.localeCompare(a.created_at)); // newest first, whatever the order of arrival
   const author = { id: me.data?.user.id ?? '', display_name: me.data?.user.display_name ?? '', employee_id: me.data?.user.employee_id ?? null };
   const send = () => {
@@ -87,7 +88,7 @@ function ThreadView({ id }: { id: string }) {
         <textarea id="reply-body" data-testid="reply-body" className="input mt-1 min-h-20" maxLength={BODY_MAX} placeholder={t('messages.reply_placeholder')} value={body} onChange={(e) => setBody(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } }} />
         {reply.isError && <p role="alert" data-testid="reply-error" className="mt-1 text-lateInk">{errText(reply.error, t)}</p>}
-        <div className="mt-2 flex justify-end"><button className="btn btn-accent" data-testid="reply-send" disabled={!body.trim() || reply.isPending} onClick={send}><Send size={14} className="rtl:-scale-x-100" />{t('messages.send')}</button></div>
+        <div className="mt-2 flex justify-end"><button className="btn btn-accent" data-testid="reply-send" aria-busy={reply.isPending || undefined} disabled={!body.trim() || reply.isPending} onClick={send}><Send size={14} className="rtl:-scale-x-100" />{t('messages.send')}</button></div>
       </div>
       <section aria-label={t('messages.replies')} data-testid="reply-list" className="space-y-2">
         <h3 className="text-sm font-semibold text-mute">{t('messages.replies_newest', { count: replies.length })}</h3>

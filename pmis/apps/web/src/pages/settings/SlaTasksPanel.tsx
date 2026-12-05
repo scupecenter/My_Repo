@@ -77,7 +77,7 @@ export function SlaTasksPanel() {
             <label className="block text-sm">{t('slaTasks.reason')}<input className="input mt-1 w-full" data-testid="sla-tasks-reason" value={why} onChange={(e) => setWhy(e.target.value)} /></label>
             <div className="flex justify-end gap-2">
               <button className="btn" onClick={() => setDlg(null)}>{t('slaTasks.cancel')}</button>
-              <button className="btn btn-accent" data-testid="sla-tasks-save" disabled={why.trim().length < 3 || save.isPending} onClick={submit}>{t('slaTasks.save')}</button>
+              <button className="btn btn-accent" data-testid="sla-tasks-save" aria-busy={save.isPending || undefined} disabled={why.trim().length < 3 || save.isPending} onClick={submit}>{t('slaTasks.save')}</button>
             </div>
           </div>
         </div>

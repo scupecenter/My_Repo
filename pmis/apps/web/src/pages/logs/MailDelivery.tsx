@@ -41,7 +41,7 @@ export function MailDelivery() {
           <div className="flex flex-wrap items-center gap-2">
             <h2 id="mail-state-h" className="font-bold">{t('mail.channel')}</h2>
             <span className={`chip ${STATE_TONE[s.state]}`} data-testid="mail-state" data-state={s.state}>{t(`mail.state_${s.state}`)}</span>
-            <button className="btn btn-accent ms-auto" data-testid="mail-test" disabled={!s.enabled || test.isPending}
+            <button className="btn btn-accent ms-auto" data-testid="mail-test" aria-busy={test.isPending || undefined} disabled={!s.enabled || test.isPending}
               onClick={() => test.mutate(undefined, {
                 onSuccess: (r) => toast(r.outcome === 'sent' ? t('mail.test_sent', { to: r.to }) : t('mail.test_failed')),
               })}><Send size={14} />{t('mail.test')}</button>
