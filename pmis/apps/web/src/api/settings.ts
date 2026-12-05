@@ -6,7 +6,7 @@ import type { LoginPageInput, CapacityPlan, CapacityPlanSettings, OpsLimits, Tra
   AccessExplanation, AccessReview, ViewLogSettings, ViewLog,
 } from './types';
 
-import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess } from './types';
+import type { DuplicateRowsSettings, ImportsRecalculateDerivatives, SecurityPagesAccess, SecurityRoleAccess } from './types';
 
 const refresh = (qc: QueryClient, ...ks: string[]) => ks.forEach((k) => void qc.invalidateQueries({ queryKey: [k] }));
 type Snap = { rollback: () => void };
@@ -760,6 +760,15 @@ export const useSetDuplicateRowsSettings = () => {
   const qc = useQueryClient();
   return useMutation<DuplicateRowsSettings, ApiError, { version: number; default: 'first' | 'last'; registers: Record<string, 'first' | 'last'>; reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/duplicate-rows', { version, body }), onSettled: () => refresh(qc, 'duplicate-rows-settings'),
+  });
+};
+
+/** 0.15.7290 (migration 7290): recalculate derived values after an import is applied (imports.recalculate_derivatives). Internal on by default, external off by default, an override per register. */
+export const useImportsRecalculateDerivatives = () => useQuery({ queryKey: ['imports-recalculate-derivatives'], queryFn: () => api.get<ImportsRecalculateDerivatives>('/settings/imports/recalculate-derivatives') });
+export const useSetImportsRecalculateDerivatives = () => {
+  const qc = useQueryClient();
+  return useMutation<ImportsRecalculateDerivatives, ApiError, { version: number; default: boolean; external: boolean; registers: Record<string, boolean>; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/imports/recalculate-derivatives', { version, body }), onSettled: () => refresh(qc, 'imports-recalculate-derivatives'),
   });
 };
 
