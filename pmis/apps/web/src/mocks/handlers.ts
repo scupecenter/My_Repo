@@ -1,4 +1,5 @@
 import { http, HttpResponse } from 'msw';
+import { sso } from './sso';
 import { API_BASE } from '@/api/client';
 import type { Problem } from '@/api/types';
 import { uid } from './ids';
@@ -72,6 +73,15 @@ export const handlers = [
     const state = crypto.randomUUID();
     pending.set(state, row?.email ?? null);
     const loc = new URLSearchParams({ state });
+    if (id.includes('@')) loc.set('login_hint', id); // only what the user typed themselves
+    return new HttpResponse(null, { status: 302, headers: { Location: `/mock-m365?${loc}` } });
+  }),
+  http.get(`${B}/auth/sso/login`, ({ request }) => {
+    if (!sso.enabled) return problem(404, 'not_found', 'SSO sign-in is not enabled.');
+    const id = (new URL(request.url).searchParams.get('identifier') ?? '').trim();
+    const state = crypto.randomUUID();
+    pending.set(state, null);
+    const loc = new URLSearchParams({ state, flow: 'sso' });
     if (id.includes('@')) loc.set('login_hint', id); // only what the user typed themselves
     return new HttpResponse(null, { status: 302, headers: { Location: `/mock-m365?${loc}` } });
   }),

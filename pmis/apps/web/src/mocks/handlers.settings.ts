@@ -9,6 +9,7 @@ import type { ContractorRulesInput, Holiday, NotificationPolicyInput, SecurityLo
 import { tripoliToday } from '@/lib/today';
 import { weightIssues } from '@/lib/weights';
 import { NAV_SIDE } from '@/lib/navLayout';
+import { sso } from './sso';
 import { accountKeyOf, capacityPlan, CARD_KEYS, cred, db, identity, loginBgSlots, loginPage, loginPagePublic, putUiAssetBytes, save, stepUpValid, uiAssetBytesOf, viewer } from './db';
 import { BRANDS, isBrand } from '@/lib/brands';
 import { APPEARANCE_OPTIONS } from '../lib/appearance';
@@ -409,6 +410,7 @@ const financeReadersView = () => ({ ...finReaders, roles: FIN_ROLES, can_edit: i
 const identityView = () => ({ ...identity(), brands: [...BRANDS], can_edit: isAdmin() });
 /** 0.15.97: the login page settings with the system version (shown to signed-in users only). */
 const CARD_FIELDS = CARD_KEYS;
+const ssoView = () => ({ ...sso, can_edit: isAdmin() });
 const loginPageView = () => ({ ...loginPage(), bg_slots: loginBgSlots(), server_version: '0.15.97', can_edit: isAdmin() });
 const NL = () => (C().navLayout ??= initCfg().navLayout);
 const navView = () => {
@@ -1420,6 +1422,41 @@ export const settingsHandlers = [
 
   // ------------------------------------------------------------------ 0.15.97: Settings, Screens, Login page (the sign-in page settings); the public door answers only what the page renders
   http.get(`${B}/settings/login-page/public`, () => HttpResponse.json(loginPagePublic(), { headers: { 'Cache-Control': 'public, max-age=30' } })),
+
+  // ------------------------------------------------------------------ 0.15.906 (N-065, migration 0906): SSO with OpenID Connect (Settings > Security > SSO)
+  http.get(`${B}/settings/sso/public`, () => HttpResponse.json({ enabled: sso.enabled, button_en: sso.button_en, button_ar: sso.button_ar }, { headers: { 'Cache-Control': 'public, max-age=30' } })),
+  http.get(`${B}/settings/sso`, () => { const g = needAdmin(); if (g) return g; const j = ssoView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/sso`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ enabled?: unknown; issuer_url?: unknown; client_id?: unknown; client_secret?: unknown; scopes?: unknown; button_en?: unknown; button_ar?: unknown; reason?: string }>(request);
+    const errs: { path: string; code: string }[] = [];
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    const issuer = typeof b.issuer_url === 'string' ? b.issuer_url.trim() : '';
+    const clientId = typeof b.client_id === 'string' ? b.client_id.trim() : '';
+    if (issuer.length > 300) errs.push({ path: '/issuer_url', code: 'too_long' });
+    if (clientId.length > 200) errs.push({ path: '/client_id', code: 'too_long' });
+    if (b.enabled === true && !issuer.startsWith('https://')) errs.push({ path: '/issuer_url', code: 'invalid' });
+    if (b.enabled === true && !clientId) errs.push({ path: '/client_id', code: 'required' });
+    if (b.client_secret !== undefined && typeof b.client_secret !== 'string') errs.push({ path: '/client_secret', code: 'invalid' });
+    if (b.scopes !== undefined && (typeof b.scopes !== 'string' || b.scopes.length > 200)) errs.push({ path: '/scopes', code: 'too_long' });
+    if (b.button_en !== undefined && (typeof b.button_en !== 'string' || b.button_en.length > 80)) errs.push({ path: '/button_en', code: 'too_long' });
+    if (b.button_ar !== undefined && (typeof b.button_ar !== 'string' || b.button_ar.length > 80)) errs.push({ path: '/button_ar', code: 'too_long' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, sso.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    const secret = (b.client_secret as string | undefined) ?? '';
+    const next = { enabled: b.enabled as boolean, issuer_url: issuer, client_id: clientId, has_secret: secret ? true : sso.has_secret,
+      scopes: (b.scopes as string | undefined)?.trim() || sso.scopes, button_en: ((b.button_en as string | undefined) ?? '').trim(), button_ar: ((b.button_ar as string | undefined) ?? '').trim() };
+    if (next.enabled === sso.enabled && next.issuer_url === sso.issuer_url && next.client_id === sso.client_id && next.has_secret === sso.has_secret
+        && next.scopes === sso.scopes && next.button_en === sso.button_en && next.button_ar === sso.button_ar) return problem(409, 'invalid_transition', 'This is already the SSO configuration in force.');
+    const v = viewer()!;
+    Object.assign(sso, { ...next, version: sso.version + 1, updated_at: new Date().toISOString(),
+      updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
+    const j = ssoView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
   http.get(`${B}/settings/login-page`, () => { const g = guard(); if (g) return g; const j = loginPageView(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/login-page`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;

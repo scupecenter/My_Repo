@@ -308,4 +308,9 @@ export type ApiToken = S['ApiToken'];
 
 export type SiteStageTimes = S['SiteStageTimes'];
 export type StageTimesReport = S['StageTimesReport'];
+
+/** 0.15.906 (N-065, migration 0906): SSO sign-in with OpenID Connect. */
+export type Sso = S['Sso'];
+export type SsoInput = S['SsoInput'];
+export type SsoPublic = S['SsoPublic'];
 export type SiteCompare = S['SiteCompare'];

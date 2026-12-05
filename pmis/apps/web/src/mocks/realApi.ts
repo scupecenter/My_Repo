@@ -571,6 +571,12 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/training-mode'],
   ['put', '/settings/training-mode'],
   ['get', '/settings/login-page/public'],
+  // Contract 0.15.906 (migration 0906; apps/api: settings, auth): SSO sign-in with OpenID Connect (Settings > Security > SSO).
+  ['get', '/settings/sso'],
+  ['put', '/settings/sso'],
+  ['get', '/settings/sso/public'],
+  ['get', '/auth/sso/login'],
+  ['get', '/auth/sso/callback'],
   ['get', '/settings/login-page/background/:slot'],
   ['put', '/settings/login-page/background/:slot'],
   ['patch', '/settings/login-page/background/:slot'],

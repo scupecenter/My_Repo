@@ -239,6 +239,7 @@ info:
     - 0.15.869 (2026-11-28): the Issues card gains a Pareto view and a weekly trend (migration 0869, mirror `db/sql/868_issues_trend.sql`). Additive. `GET /dashboard/issues-trend` (`getIssuesTrend`, `dashboard.view`, the caller's issues regions): per ISO week opened, closed and open at week end, 4 to 52 weeks (default 12). The Pareto line (cumulative share with an 80 % marker) is computed in the web app from the existing `by_category` and `by_reason` lists. No table, setting or grant.
     - 0.15.899 (2026-11-29): access transparency, the read-only part of N-092 (part of the security section; migration 0899, mirror `db/sql/899_access_transparency.sql`). `GET /settings/access-explanation` (`getAccessExplanation`, self or System Admin): the sources that grant (module, action) to a user. `GET /settings/access-review` (`getAccessReview`, System Admin only): the active users with at least one action in a module. `GET /settings/view-log-settings` + `PUT /settings/view-log-settings` (`getViewLogSettings` / `setViewLogSettings`, System Admin only, reason, step-up, If-Match, audited `security_view_log_update`): which sensitive reads the who-viewed log records (staff, site, audit; empty by default). `GET /settings/view-log` (`getViewLog`, System Admin only): the recent `record_view` rows. View-as is a separate change with its own switch. No new table.
     - 0.15.871 (2026-11-29): performance of the 0593 site-complexity weighting (review item after the 0593 merge; migration 0871, mirror `db/sql/871_dscf_once.sql`). The per-site complexity coefficient map `_dscf` is built once per transaction and key instead of once per dash_core call (the weekly snapshot build rebuilt it per region), the `dashboard.site_complexity_weighting` setting is read once per call instead of per site row, and the applicability scan is one pass over task_instances. No endpoint, shape, permission or figure changes.
+    - 0.15.906 (2026-11-29): SSO sign-in with OpenID Connect (N-065, part of the security section; migration 0906, mirror `db/sql/906_sso.sql`). Optional, off by default; the local sign-in is unchanged and stays the fallback. New guarded setting `security.sso` (`enabled` false by default; issuer URL, client id, client secret, scopes, button texts in English and Arabic). New `GET /settings/sso` (`getSso`, System Admin only; the client secret is never returned, `has_secret` says one is stored), `PUT /settings/sso` (`setSso`, System Admin only; reason, step-up, If-Match, change-only, audited `sso_update` with before and after; turning it on needs an https issuer URL and a client id; an empty `client_secret` keeps the stored one) and `GET /settings/sso/public` (`getSsoPublic`, no session; only `enabled` and the button texts; cached 30 seconds, rate limited per address). New `GET /auth/sso/login` (`authSsoLogin`, no session; 302 to the configured issuer; server-side state, 10 minutes, single use; `identifier` reaches the provider as `login_hint` only when it is email-shaped, ADR 0002 section 9b) and `GET /auth/sso/callback` (`authSsoCallback`, no session; consumes the state, exchanges the code with `client_secret_post`, verifies the RS256 identity token against the issuer's JWKS (signature, issuer, audience, expiry, nonce), refuses a different account email as `callback_account_mismatch`, provisions a first sign-in by email as `pending_assignment`, and sets the session cookie with `auth_method` `oidc`, then 302 to the app). New table `oidc_states` (the one-time attempts; identity owner; KEEP in the data reset plan, expires by itself). `AuthMethod` gains `oidc`; `auth_session_create` gains the OIDC proof (a consumed state for the user's email in the same minute). The sign-in block of 0.15.904 pauses SSO sign-ins too. `ErrorCode` gains `sign_in_paused`. The older `/auth/login` and `/auth/callback` entries (the deferred Entra-only design, never implemented on the server) are NOT this flow and remain unimplemented; `/auth/sso/*` is the shipped, issuer-general OIDC sign-in. No permission change.
     - 0.15.893 (2026-11-29): the security settings pages are hidden from view-only roles (N-050, part of the security section; migration 0893, mirror `db/sql/893_security_settings_role_access.sql`). `GET /settings/security-pages-access` (`getSecurityPagesAccess`, every signed-in user) answers `may_view`: true for a System Admin, a delegate of `settings` edit, or a holder of an allowed role. `GET /settings/security-role-access` (`getSecurityRoleAccess`, System Admin or `settings` edit) and `PUT /settings/security-role-access` (`setSecurityRoleAccess`, System Admin only, reason, step-up, If-Match, audited `security_settings_roles_update`) manage the allowlist `security.settings_roles` (empty by default = hidden from every view-only role). The reads of the security settings pages (`/settings/dlp`, `/settings/log-retention`, `/settings/security-alerts`, `/staff-registry/visibility`, `/settings/ops-limits`, `/settings/support-access`, `/settings/new-device-code`, `/settings/passkeys`) answer 403 `module_forbidden` for a caller without `may_view`; `GET /settings/security-locks` stays readable by every signed-in user because the share and export UI of every screen reads the two lock booleans (0290). Writes keep their existing stricter checks. No new table; no existing permission logic altered.
     - 0.15.879 (2026-11-29): the 0593 site-complexity coefficients derive from the request's own applicability aggregation `_dic` instead of a separate pass over task_instances / site_snapshots (Package 2; migration 0879, mirror `db/sql/879_dscf_from_dic.sql`). Unfiltered views are exactly unchanged. Filtered and regional views, live and snapshot, average the coefficient denominator over their in-scope sites and follow the view's exclude-overrides flag, so their weighted figures shift slightly (the weekly snapshot stores the region-local figures from now on; stored per-site rows are unchanged). No endpoint, shape or permission change.
     - 0.15.430 (2026-11-28): the weekday of the weekly dashboard snapshot is editable (Settings review gap 3; migration 0570, mirror `db/sql/569_snapshot_weekday.sql`). Additive. `GET /settings/dashboard/snapshot-schedule` (`getSnapshotSchedule`, needs `dashboard.view`) and `PUT /settings/dashboard/snapshot-schedule` (`setSnapshotSchedule`, `admin.settings` edit for all regions, reason, If-Match, audited as `snapshot_weekday_update` with before and after): the existing setting `dashboard.snapshot_weekday` (0 = Sunday to 6 = Saturday, Africa/Tripoli dates, default 4 = Thursday). The nightly job reads the same setting as before. `dashboard.snapshot_every_days` is NOT exposed: it has been unused since migration 0046 (only the weekday drives the weekly snapshot, and a month-end snapshot is taken on the last day of each month), so a field for it would change nothing. A change applies from the next snapshot; stored snapshots are never moved or rewritten. No new table.
@@ -1301,6 +1302,55 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+  /auth/sso/login:
+    get:
+      tags: [auth]
+      operationId: authSsoLogin
+      summary: Start an SSO sign-in (302 to the configured OpenID Connect issuer) (0.15.906)
+      description: |
+        No session. Answers 302 to the issuer's authorize URL while SSO is on (Settings > Security > SSO), 404 `not_found` while it is off.
+        `identifier` (optional) is the same identifier as the sign-in box; only when it is email-shaped does it reach the provider as `login_hint`
+        (ADR 0002 section 9b: the resolution stays server-side). `return_to` (optional) is a path on this app the callback returns to
+        (default `/my-work`; anything else is ignored, so the flow is never an open redirect). The attempt lives server-side (state, nonce,
+        10 minutes, single use; migration 0906, table `oidc_states`). Rate limited per address (429 `rate_limited` with `Retry-After`).
+      security: []
+      parameters:
+      - { name: identifier, in: query, required: false, schema: { type: string, maxLength: 254 } }
+      - { name: return_to, in: query, required: false, schema: { type: string, maxLength: 512 } }
+      responses:
+        '302': { description: Redirect to the issuer's authorize URL. }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+      x-db-path: oidc_state_create
+  /auth/sso/callback:
+    get:
+      tags: [auth]
+      operationId: authSsoCallback
+      summary: Finish an SSO sign-in (the issuer redirects here) (0.15.906)
+      description: |
+        No session. The state is checked and consumed (a replay never gets a session), the code is exchanged (`client_secret_post`), and the
+        RS256 identity token is verified against the issuer's JWKS: signature, issuer, audience, expiry and the nonce of the attempt. When the
+        provider's account email is not the email the identifier on the sign-in form resolved to, the sign-in is refused and logged
+        (`callback_account_mismatch`). A first SSO sign-in provisions the account by email with status `pending_assignment` (a System Admin
+        assigns roles later; migration 0906, `oidc_user_upsert`). On success the session cookie `pmis_session` is set (`HttpOnly`, `Secure`,
+        `SameSite=Strict`, path `/api`, 12 hours, `auth_method` `oidc`) and the answer is 302 to the app (`return_to` of the attempt).
+        Failures answer 400 `validation_failed` (unknown, used or expired attempt) or 401 `invalid_credentials` (exchange or token check).
+        While the sign-in block (0.15.904) is on, the session create raises `sign_in_paused` for everyone except a System Admin, exactly as
+        the local sign-in. Rate limited per address (429 `rate_limited` with `Retry-After`).
+      security: []
+      parameters:
+      - { name: code, in: query, required: true, schema: { type: string } }
+      - { name: state, in: query, required: true, schema: { type: string } }
+      responses:
+        '302':
+          description: Signed in; redirect to the app.
+          headers:
+            Set-Cookie: { schema: { type: string } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+      x-db-path: oidc_state_consume
   /auth/local/password-reset/request:
     post:
       tags: [auth]
@@ -17146,6 +17196,71 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/sso:
+    get:
+      tags: [settings]
+      operationId: getSso
+      summary: The SSO (OpenID Connect) settings (System Admin only) (0.15.906)
+      description: System Admin only (403 `action_forbidden` otherwise). The client secret is never returned; `has_secret` says one is stored. N-065 (migration 0906).
+      x-db-path: sso_state
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Sso'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setSso
+      summary: Change the SSO settings (System Admin, reason, step-up, If-Match, audited) (0.15.906)
+      description: |
+        System Admin only (403 `action_forbidden` otherwise). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412)
+        are required. Turning SSO on needs an https issuer URL and a client id (422 `invalid` / `required`). An empty `client_secret` keeps the stored
+        secret; a new value is encrypted by the API (AES-256-GCM, `TOTP_ENC_KEY`) before it is stored, and is never returned. Saving the configuration
+        already in force is 409 `invalid_transition`. Audited `sso_update` with before and after (the secret as `has_secret`, never the envelope).
+      x-step-up: true
+      x-db-path: admin_set_sso
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SsoInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Sso'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/sso/public:
+    get:
+      tags: [settings]
+      operationId: getSsoPublic
+      summary: The public SSO button config (no session) (0.15.906)
+      description: |
+        No session: the little the sign-in page shows before anyone signs in - `enabled` and the button texts, nothing else. No version, no urls,
+        no audit data. Cached 30 seconds (`Cache-Control: public, max-age=30`) and rate limited per address (429 `rate_limited` with `Retry-After`).
+      x-db-path: sso_public
+      responses:
+        '200':
+          description: The public SSO button config.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SsoPublic'}
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /time/week:
     get:
       tags: [time]
@@ -27564,6 +27679,7 @@ components:
         - storage_not_supported
         - quarantine_unavailable
         - maintenance
+        - sign_in_paused
         - scope_changed
         - thumbnail_unsupported
         - thumbnails_unavailable
@@ -35650,6 +35766,45 @@ components:
                 recommended: { type: boolean }
           updated_at: { type: [string, 'null'], format: date-time }
           updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    Sso:
+      type: object
+      additionalProperties: false
+      required: [enabled, issuer_url, client_id, has_secret, scopes, button_en, button_ar, version, can_edit]
+      description: 'The SSO (OpenID Connect) settings (0.15.906, migration 0906). The client secret is never returned; `has_secret` says one is stored.'
+      properties:
+        enabled: { type: boolean }
+        issuer_url: { type: string, maxLength: 300, description: 'The issuer base URL (https); its `/.well-known/openid-configuration` must answer.' }
+        client_id: { type: string, maxLength: 200 }
+        has_secret: { type: boolean }
+        scopes: { type: string, maxLength: 200, description: 'Space-separated; default `openid profile email`.' }
+        button_en: { type: string, maxLength: 80, description: 'Sign-in button label in English; empty shows the default.' }
+        button_ar: { type: string, maxLength: 80, description: 'Sign-in button label in Arabic; empty shows the default.' }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { $ref: '#/components/schemas/UserRef' }
+        version: { type: integer, description: 'ETag; send back as `If-Match`.' }
+        can_edit: { type: boolean }
+    SsoInput:
+      type: object
+      additionalProperties: false
+      required: [enabled, issuer_url, client_id, reason]
+      properties:
+        enabled: { type: boolean }
+        issuer_url: { type: string, maxLength: 300 }
+        client_id: { type: string, maxLength: 200 }
+        client_secret: { type: string, format: password, maxLength: 500, description: 'Empty keeps the stored secret. A new value is encrypted by the API before it is stored and is never returned.' }
+        scopes: { type: string, maxLength: 200 }
+        button_en: { type: string, maxLength: 80 }
+        button_ar: { type: string, maxLength: 80 }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    SsoPublic:
+      type: object
+      additionalProperties: false
+      required: [enabled, button_en, button_ar]
+      description: 'The little the sign-in page shows before anyone signs in (0.15.906).'
+      properties:
+        enabled: { type: boolean }
+        button_en: { type: string }
+        button_ar: { type: string }
     MailNotificationKinds:
       type: object
       description: '0.14.2 (Q441). The setting `mail.notification_kinds` and the kinds it may name.'

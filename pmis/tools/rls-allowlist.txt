@@ -23,6 +23,7 @@ contractor_alerts_sent # contractor alert dedupe; definer only (0061_p4b_contrac
 # Identity internals: owned by pmis_identity_owner, pmis_app has no direct access (0010, 0033, 0044, 0058, 0292, 0294)
 local_credentials # password hashes; identity owner only (0010_local_sign_in)
 auth_pending # two-factor pending logins; identity owner only (0033_totp_two_factor)
+oidc_states # OIDC sign-in attempts; identity owner only, like auth_pending (0906_sso)
 user_totp # two-factor secrets; identity owner only (0033_totp_two_factor)
 user_recovery_codes # recovery codes; identity owner only (0033_totp_two_factor)
 user_sessions # session rows; identity owner only (0009_identity_writes)
