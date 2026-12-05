@@ -11807,6 +11807,27 @@
     "awaiting": "Awaiting my approval",
     "followed": "Followed sites changed ({{count}}d)"
 },
+  "whInbound": {
+    "title": "Inbound shipment data",
+    "note": "A receipt can carry its Shipment No., Invoice No., B/L or AWB No. and ship date. All of them are optional: a receipt with empty fields still saves and enters stock, and shows as incomplete. A shipment that arrives in parts has one parent receipt and a receipt for each part.",
+    "enabled": "Check shipment data on receipts",
+    "enabled_note": "On by default. While it is off the incomplete mark is not set. Nothing is ever refused for missing data.",
+    "required": "Fields that make a receipt complete",
+    "shipment_no": "Shipment No.",
+    "invoice_no": "Invoice No.",
+    "bol_awb_no": "B/L or AWB No.",
+    "ship_date": "Ship date",
+    "readonly": "Only a System Admin can change these settings.",
+    "confirm": "Save the inbound shipment settings. The change is recorded with the reason.",
+    "report": "Receipts with missing data",
+    "summary": "{{n}} of {{total}} receipts are incomplete.",
+    "none": "No receipt is missing a required field.",
+    "doc": "Doc No.",
+    "date": "Date",
+    "missing": "Missing",
+    "incomplete": "incomplete",
+    "complete": "complete"
+  },
   "tt": {
     "title": "Timesheet",
     "subtitle": "Your hours per task and day, for the week.",

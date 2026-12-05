@@ -332,6 +332,7 @@ describe('hybrid mode list', () => {
       'POST /warehouse/rma',
       'POST /warehouse/rma/:id/status',
       'GET /warehouse/config-gaps',
+      'GET /warehouse/inbound/settings', 'PUT /warehouse/inbound/settings', 'GET /warehouse/inbound/report',
       'POST /warehouse/quarantine-exits',
       'GET /settings/job-registry',
       'PUT /settings/job-registry',
