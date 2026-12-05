@@ -3,9 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { usePicker } from '@/api/admin';
 import { useRegions } from '@/api/sites';
-import { getAlertRuleDryRun, getAlertRuleLog, useAlertRuleRuns, useAlertRules, useAssignmentRules, useCreateAlertRule, useCreateAssignmentRule, useUpdateAssignmentRule } from '@/api/settings';
+import { getAlertRuleDryRun, getAlertRuleLog, useAlertRuleRuns, useAlertRules, useAssignmentRules, useCreateAlertRule, useCreateAssignmentRule, useDispatchSkills, useSetDispatchSkills, useUpdateAssignmentRule } from '@/api/settings';
 import type { AlertRuleDryRun, AlertRuleLog } from '@/api/settings';
-import type { AlertRule, AlertRuleTemplate, AssignmentRule } from '@/api/types';
+import type { AlertRule, AlertRuleTemplate, AssignmentRule, UserPickerItem } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -152,6 +152,7 @@ export function AutomationCentre() {
       </div>
 
       <AssignmentRules />
+      <DispatchSkillsCard />
 
       {pick && (
         <FormDialog open onClose={() => setPick(null)} testid="au-dialog" title={t('automation.use_title', { name: ar ? pick.title_ar : pick.title_en })} busy={create.isPending}
@@ -255,6 +256,66 @@ function AssignmentRules() {
           </label>
           <div className="md:col-span-2"><button className="btn btn-accent" data-testid="assign-save" disabled={!who || create.isPending} onClick={save}>{t('automation.assign_save')}</button></div>
         </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Dispatch skills (contract 0.15.827, migration 2070): the guarded setting `dispatch.skills` - the skills a person has, used by the
+ * smart dispatch suggestion (skill match first, then lightest open load). Skill codes reuse the capacity-plan catalogue when it exists.
+ * System Admin only; every change carries a reason and shows in the Audit Log as `dispatch_skills_update`. Saving replaces the whole map.
+ */
+function DispatchSkillsCard() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const skills = useDispatchSkills();
+  const save = useSetDispatchSkills();
+  const [search, setSearch] = useState('');
+  const picker = usePicker(search);
+  const [edit, setEdit] = useState<Record<string, string> | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [names, setNames] = useState<Record<string, string>>({});
+  const state = skills.data;
+  const rows = edit ?? Object.fromEntries(Object.entries(state?.user_skills ?? {}).map(([u, codes]) => [u, codes.join(', ')]));
+  const ids = Object.keys(rows);
+  const pick = (u: UserPickerItem) => { setEdit({ ...rows, [u.id]: '' }); setNames({ ...names, [u.id]: u.display_name }); setSearch(''); };
+  const name = (id: string) => names[id] ?? id.slice(0, 8);
+  const setCodes = (id: string, v: string) => setEdit({ ...rows, [id]: v });
+  const drop = (id: string) => { const n = { ...rows }; delete n[id]; setEdit(n); };
+  const submit = (reason: string) => {
+    const user_skills = Object.fromEntries(ids.map((id) => [id, (rows[id] ?? '').split(',').map((s) => s.trim()).filter(Boolean).slice(0, 30)]).filter(([, c]) => (c as string[]).length > 0));
+    save.mutate({ version: state?.version ?? 0, body: { user_skills, reason } }, { onSuccess: () => { toast(t('automation.skills_saved')); setEdit(null); setConfirming(false); } });
+  };
+  return (
+    <div className="card space-y-3 p-4" data-testid="dispatch-skills">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="font-semibold" title={t('automation.skills_tip')}>{t('automation.skills_title')}</h3>
+      </div>
+      <p className="text-xs text-mute">{t('automation.skills_note')}</p>
+      {!state && <QueryFallback queries={[skills]} testid="skills-loading" />}
+      {state && (
+        <>
+          {ids.length === 0 && <p className="text-sm text-mute" data-testid="skills-empty">{t('automation.skills_empty')}</p>}
+          <ul className="space-y-2">
+            {ids.map((id) => (
+              <li key={id} className="flex flex-wrap items-center gap-2 rounded-lg border border-line p-2" data-testid={`skills-row-${id}`}>
+                <span className="w-40 truncate text-sm" data-testid={`skills-name-${id}`}>{name(id)}</span>
+                <input className="input flex-1" data-testid={`skills-codes-${id}`} placeholder={t('automation.skills_codes_ph')} value={rows[id] ?? ''} onChange={(e) => setCodes(id, e.target.value)} />
+                <button type="button" className="btn" data-testid={`skills-drop-${id}`} onClick={() => drop(id)}>{t('automation.assign_remove')}</button>
+              </li>
+            ))}
+          </ul>
+          <div className="text-sm">
+            <input className="input mt-1" data-testid="skills-search" placeholder={t('automation.assign_person_ph')} value={search} onChange={(e) => setSearch(e.target.value)} />
+            <ul className="mt-1 max-h-40 overflow-y-auto">
+              {(picker.data ?? []).filter((u) => !(u.id in rows)).map((u) => <li key={u.id}><button type="button" className="w-full px-2 py-1 text-start hover:bg-card2" data-testid={`skills-pick-${u.id}`} onClick={() => pick(u)}>{u.display_name}</button></li>)}
+            </ul>
+          </div>
+          {save.isError && <p className="text-sm text-danger" role="alert" data-testid="skills-error">{errText(save.error, t)}</p>}
+          {edit && !confirming && <button type="button" className="btn btn-accent" data-testid="skills-save-open" onClick={() => setConfirming(true)}>{t('automation.skills_save')}</button>}
+          {confirming && <FormDialog open onClose={() => setConfirming(false)} testid="skills-save" title={t('automation.skills_title')} busy={save.isPending} error={save.isError ? errText(save.error, t) : null} onSubmit={submit}><p className="text-sm text-mute">{t('automation.skills_note')}</p></FormDialog>}
+        </>
       )}
     </div>
   );

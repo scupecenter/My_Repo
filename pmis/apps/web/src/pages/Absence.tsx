@@ -8,6 +8,7 @@ import { useActOnBehalf } from '@/api/settings';
 import type { Absence as AbsenceT, ReassignmentAlert, UserPickerItem } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { PeoplePicker } from '@/components/PeoplePicker';
+import { useAssignSuggestTask } from '@/api/settings';
 import { PersonTag } from '@/components/PersonTag';
 import { useToast } from '@/components/Toast';
 import { canReassign } from '@/lib/x';
@@ -39,6 +40,36 @@ function ActDialog({ alert, onClose }: { alert: ReassignmentAlert; onClose: () =
   );
 }
 
+
+/** Smart dispatch suggestion (contract 0.15.827, migration 2070): who this level should go to, ranked by skill (the task's capacity-plan
+ * effort skill against `dispatch.skills`) then lightest open load; the first is flagged suggested. A suggestion never assigns - it only
+ * fills the picker; the lead still decides with a reason. */
+function SuggestPick({ task, onPick }: { task: ReassignmentAlert['task']; onPick: (u: UserPickerItem) => void }) {
+  const { t } = useTranslation();
+  const kind = task.ball_in_court?.level_kind ?? null;
+  const suggest = useAssignSuggestTask(kind ? task.id : null, kind);
+  if (!kind) return null;
+  const list = suggest.data?.candidates ?? [];
+  return (
+    <div className="mt-2" data-testid="suggest">
+      {suggest.data?.task_skill && <p className="text-xs text-mute" data-testid="suggest-skill">{t('cover.suggest_skill', { skill: suggest.data.task_skill })}</p>}
+      {suggest.data && list.length === 0 && <p className="text-xs text-mute" data-testid="suggest-empty">{t('cover.suggest_empty')}</p>}
+      {list.length > 0 && (
+        <ul className="card mt-1 max-h-40 overflow-y-auto" data-testid="suggest-list">
+          {list.map((c) => (
+            <li key={c.user_id}>
+              <button type="button" className="flex w-full items-center justify-between gap-2 px-2 py-1 text-start hover:bg-card2" data-testid={`suggest-pick-${c.user_id}`} onClick={() => onPick({ id: c.user_id, display_name: c.user_name, employee_id: null })}>
+                <span className="text-sm">{c.user_name}{c.skill_match ? ` · ${t('cover.suggest_skill_match')}` : ''}</span>
+                <span className="text-xs text-mute">{c.suggested ? <b data-testid={`suggest-best-${c.user_id}`}>{t('cover.suggested')}</b> : null} {t('cover.suggest_load', { count: c.open_load })}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /** What a lead decision is about: one task (or its site, or all the person's tasks) of a holder. `personOnly` (the Workload view, X5) offers the person's open tasks only. */
 export type CoverTarget = { holder?: ReassignmentAlert['holder']; task?: ReassignmentAlert['task'] };
 
@@ -59,7 +90,8 @@ export function CoverDialog({ alert, decision, onClose, personOnly = false }: { 
         : <fieldset data-testid="cover-scope"><legend className="text-sm font-semibold">{t('cover.scope')}</legend>
             <div className="mt-1 flex flex-col gap-1 text-sm">{(['task', 'site', 'person'] as const).map((s) => (
               <label key={s} className="flex items-center gap-2"><input type="radio" name="cover-scope" data-testid={`cover-scope-${s}`} checked={scope === s} onChange={() => setScope(s)} />{t(`cover.scope_${s}`)}</label>))}</div></fieldset>}
-      {decision === 'reassign' && <div><b className="text-sm">{t('cover.to')}</b><PeoplePicker id="cover-to" single value={to} onChange={setTo} eligible={scope === 'task' && alert.task ? { task: alert.task.id } : { from, ...(scope === 'site' ? { site: alert.task?.site_id } : {}) }} /><p className="mt-1 text-xs text-mute">{t('cover.eligible_only')}</p></div>}
+      {decision === 'reassign' && <div><b className="text-sm">{t('cover.to')}</b><PeoplePicker id="cover-to" single value={to} onChange={setTo} eligible={scope === 'task' && alert.task ? { task: alert.task.id } : { from, ...(scope === 'site' ? { site: alert.task?.site_id } : {}) }} /><p className="mt-1 text-xs text-mute">{t('cover.eligible_only')}</p>
+        {scope === 'task' && alert.task && <SuggestPick task={alert.task} onPick={(u) => setTo([u])} />}</div>}
       <p className="rounded-md bg-card2 p-2 text-sm text-mute" data-testid="cover-sla-note">{t('cover.sla_note')}</p>
     </FormDialog>
   );
