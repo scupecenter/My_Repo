@@ -5,6 +5,9 @@
 - `ui.features` section `presence` (two keys: registers, record; both on by default) driving a card in Settings > Screens (batch 3) and avatars in batch 2.
 - Batch 2: beside each register's title, avatars of the colleagues currently editing a record of that register; hover shows a card with the record, start time, and "away" badge; clicking opens that record. The in-record "editing now" banner adds an "away" badge for the idle editor.
 - Advisory only: no locking and no permission change; builds on the existing "editing now" heartbeat (migration 0345).
+Status (checked against main 2026-12-04): appears built, 3 of 4 identifiers and paths it names exist in the code.
+
+Advisory only: nothing is locked, hidden or widened. No grant, role, permission, visibility or audit change. A reader sees only the display names of people on records the reader could already open.
 
 ## Excluded
 - No locking or permission changes; no deployment.
