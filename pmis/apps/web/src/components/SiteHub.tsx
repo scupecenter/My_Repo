@@ -65,7 +65,7 @@ export function SiteHub() {
   });
   const name = (k: string) => { const m = SITE_MASTER_NAV.find((x) => x.key === k); return ar ? m?.ar : m?.en; };
   return (
-    <div className="space-y-2" data-testid="site-hub">
+    <div className="space-y-2" data-testid="page-sites"><div className="space-y-2" data-testid="site-hub">
       <div className="flex flex-wrap items-center gap-2">
         <Link className="btn px-2 py-1 text-xs" to="/sites" data-testid="site-hub-back"><ArrowLeft size={14} className="rtl:rotate-180" aria-hidden />{t('siteHub.back')}</Link>
         <h1 className="text-2xl font-bold">{t('siteHub.title')}</h1>
@@ -87,6 +87,6 @@ export function SiteHub() {
         views={<SavedViews<Record<string, unknown>> screen="site-hub" value={{ scope: chosen.join(','), q, ...(tree ? { advanced: tree } : {}) }} empty={{ scope: '', q: '' }}
           onApply={(v) => setSp((p) => { const n = new URLSearchParams(p); n.set('layout', 'hub'); n.set('scope', String(v.scope ?? '')); n.set('q', String(v.q ?? '')); const a = encodeFilter(v.advanced as never); if (a) n.set('adv', a); else n.delete('adv'); return n; }, { replace: true })} />}
         filter={<UnifiedFilter screen="site360-master" value={tree} onChange={(tr) => setSp((p) => { const n = new URLSearchParams(p); const a = encodeFilter(tr); if (a) n.set('adv', a); else n.delete('adv'); return n; }, { replace: true })} onClearAll={() => setSp((p) => { const n = new URLSearchParams(p); n.delete('adv'); n.delete('q'); return n; }, { replace: true })} />} />
-    </div>
+    </div></div>
   );
 }

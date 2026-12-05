@@ -1,7 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
+import { SITE_MASTER_SUBMENUS } from '@/lib/siteMasterMenus';
 import { setPasswordChangeHandler } from '@/api/client';
 import { useMe, useSession } from '@/api/hooks';
 import type { Session } from '@/api/types';
@@ -164,7 +165,7 @@ function staffRoutes() {
         <Route path="dashboard" element={<Dashboard />} />
         <Route path="dashboard/shared/:token" element={<SharedDashboard />} />
         <Route path="dashboard/manual-items" element={<ManualItems />} />
-        <Route path="sites" element={<Sites />} />
+        <Route path="sites" element={<SitesRoute />} />
         <Route path="sites/new" element={<NewSite />} />
         <Route path="sites/:siteId" element={<Site />} />
         <Route path="menu/:id" element={<MenuGroup />} />
@@ -223,6 +224,20 @@ function staffRoutes() {
       </Route>
     </Routes>
   );
+}
+
+/** The old Site Master sub-menu routes (`/sites?section=cw`) redirect to the Site Hub on that scope; every other /sites URL is the Site list as before. */
+function SitesRoute() {
+  const [sp] = useSearchParams();
+  const section = sp.get('section') ?? '';
+  if (section && !sp.has('layout') && SITE_MASTER_SUBMENUS.some((m) => m.key === section)) {
+    const n = new URLSearchParams(sp);
+    n.delete('section');
+    n.set('layout', 'hub');
+    n.set('scope', section);
+    return <Navigate to={`/sites?${n.toString()}`} replace />;
+  }
+  return <Sites />;
 }
 
 export function App() {
