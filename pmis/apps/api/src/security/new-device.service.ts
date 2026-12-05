@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import type { Request, Response } from 'express';
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { isIP } from 'node:net';
