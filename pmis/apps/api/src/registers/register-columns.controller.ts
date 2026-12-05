@@ -78,6 +78,24 @@ export class RegisterColumnsController {
     return this.tag(res, await this.cols.unhide(key, code, ifMatch, body));
   }
 
+  @Post(':key/fields/:code/removal')
+  @HttpCode(200)
+  async removalSchedule(@Auth() auth: AuthContext, @Param('key') key: string, @Param('code') code: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<Json> {
+    return this.tag(res, await this.cols.removalSchedule(auth, key, code, ifMatch, body));
+  }
+
+  @Delete(':key/fields/:code/removal')
+  @HttpCode(200)
+  async removalCancel(@Param('key') key: string, @Param('code') code: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<Json> {
+    return this.tag(res, await this.cols.removalCancel(key, code, ifMatch, body));
+  }
+
+  @Post(':key/fields/:code/removal/finish')
+  @HttpCode(200)
+  async removalFinish(@Auth() auth: AuthContext, @Param('key') key: string, @Param('code') code: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<Json> {
+    return this.tag(res, await this.cols.removalFinish(auth, key, code, ifMatch, body));
+  }
+
   @Post(':key/sections')
   @HttpCode(201)
   async createSection(@Param('key') key: string, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<Json> {

@@ -3,7 +3,7 @@ import { InlineCell } from '@/components/InlineCell';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useColumnImpact, useDeleteColumn, useDeleteSection, useHideColumn, useRegisterColumns, useRenameRegister, useReorderColumns, useSaveSection, useSetColumnDefault, useSetColumnPrefill, useUpdateColumn } from '@/api/registerColumns';
+import { useColumnImpact, useDeleteColumn, useColumnRemoval, useDeleteSection, useHideColumn, useRegisterColumns, useRenameRegister, useReorderColumns, useSaveSection, useSetColumnDefault, useSetColumnPrefill, useUpdateColumn } from '@/api/registerColumns';
 import { useRegisterDefs } from '@/api/registers';
 import type { RegisterColumn, RegisterColumnPatch, RegisterColumnType, RegisterSection } from '@/api/types';
 import { FieldInput, showValue } from '@/components/RegisterFields';
@@ -23,7 +23,8 @@ import { isStreamKey, STREAM_MENUS, STREAM_PREFIX, StreamColumns, type StreamMen
 type Dlg =
   | { k: 'add'; place?: Place } | { k: 'edit'; c: RegisterColumn } | { k: 'delete'; c: RegisterColumn } | { k: 'react'; c: RegisterColumn }
   | { k: 'section'; s?: RegisterSection } | { k: 'section-del'; s: RegisterSection } | { k: 'rename' } | { k: 'default'; c: RegisterColumn } | { k: 'prefill'; c: RegisterColumn }
-  | { k: 'hide'; c: RegisterColumn } | { k: 'unhide'; c: RegisterColumn };
+  | { k: 'hide'; c: RegisterColumn } | { k: 'unhide'; c: RegisterColumn }
+  | { k: 'rm-schedule'; c: RegisterColumn } | { k: 'rm-cancel'; c: RegisterColumn } | { k: 'rm-finish'; c: RegisterColumn };
 
 /** 0.15.103: the column types that can carry a default value (the database refuses the others). */
 const DEFAULTABLE = ['text', 'long_text', 'email', 'phone', 'link', 'number', 'currency', 'percentage', 'date', 'yes_no', 'list', 'multi_list'];
@@ -125,6 +126,8 @@ function RegisterColumnsOf() {
   const setDefault = useSetColumnDefault(key);
   const setPrefill = useSetColumnPrefill(key);
   const hideCol = useHideColumn(key);
+  const removal = useColumnRemoval(key);
+  const [grace, setGrace] = useState('14');
   const [dval, setDval] = useState<unknown>('');
   const [dlg, setDlg] = useState<Dlg | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -159,6 +162,14 @@ function RegisterColumnsOf() {
     const r = await hideCol.mutateAsync({ code: c.code, version: c.version, hide, reason });
     toast(t(hide ? (r.kept_in_template ? 'regcols.hidden_kept_template' : 'regcols.hidden_done') : 'regcols.shown_done'));
   }, '');
+  /** 8072 (DAY1-50 phase 3): staged removal. Schedule (grace period), cancel, finish. Finishing retires the column; every value is kept. */
+  const doRemoval = (c: RegisterColumn, step: 'schedule' | 'cancel' | 'finish', reason: string) => run(async () => {
+    const days = Number(grace);
+    await removal.mutateAsync({ code: c.code, version: c.version, step, reason, grace_days: step === 'schedule' ? days : undefined });
+    toast(t(`regcols.rm_${step}_done`));
+  }, '');
+  const graceOver = (c: RegisterColumn) => !c.removal_due_at || Date.parse(c.removal_due_at) <= Date.now();
+  const graceOk = Number.isInteger(Number(grace)) && Number(grace) >= 1 && Number(grace) <= 90;
   const move = (c: RegisterColumn, d: -1 | 1) => {
     const codes = fields.map((f) => f.code), i = codes.indexOf(c.code), j = i + d;
     if (j < 0 || j >= codes.length) return;
@@ -207,7 +218,7 @@ function RegisterColumnsOf() {
                   <td className="mono p-2"><span draggable className="me-1 inline-block cursor-grab text-mute" data-testid={`regcols-grip-${c.code}`} title={t('regcols.drag')} onDragStart={(e) => { setDrag(c.code); const tr = e.currentTarget.closest('tr'); if (tr) e.dataTransfer.setDragImage?.(tr, 0, 0); }}><GripVertical size={14} aria-hidden /></span>{c.code}</td>
                   <td className="p-2"><span className="inline-block min-w-32">{lang === 'ar' && c.label_ar
                     ? <InlineCell value={c.label_ar} dir="rtl" label={t('regcols.label_ar')} testid={`regcols-cell-name-${c.code}`} onCommit={(v) => saveCol(c, { label_ar: v.trim() || null })} />
-                    : <InlineCell value={c.label_en} label={t('regcols.label_en')} testid={`regcols-cell-name-${c.code}`} onCommit={(v) => v.trim() ? saveCol(c, { label_en: v.trim() }) : Promise.reject(new Error(t('regcols.inline_need_name')))} />}</span>{c.is_active && isHidden(c) && <span className="chip ms-2" data-testid={`regcols-hidden-${c.code}`}>{t('regcols.hidden')}</span>}{c.is_active && c.hidden_at && <span className="ms-2 text-xs text-mute" data-testid={`regcols-hidden-why-${c.code}`}>{t('regcols.hidden_why', { reason: c.hidden_reason ?? '', date: c.hidden_at.slice(0, 10) })}</span>}{c.is_system && <span className="chip ms-2" data-testid={`regcols-protected-${c.code}`} title={c.system_reason ?? ''}>{t('regcols.protected')}</span>}</td>
+                    : <InlineCell value={c.label_en} label={t('regcols.label_en')} testid={`regcols-cell-name-${c.code}`} onCommit={(v) => v.trim() ? saveCol(c, { label_en: v.trim() }) : Promise.reject(new Error(t('regcols.inline_need_name')))} />}</span>{c.is_active && isHidden(c) && <span className="chip ms-2" data-testid={`regcols-hidden-${c.code}`}>{t('regcols.hidden')}</span>}{c.is_active && c.hidden_at && <span className="ms-2 text-xs text-mute" data-testid={`regcols-hidden-why-${c.code}`}>{t('regcols.hidden_why', { reason: c.hidden_reason ?? '', date: c.hidden_at.slice(0, 10) })}</span>}{c.removal_state === 'pending' && <span className="chip ms-2" data-testid={`regcols-removal-${c.code}`} title={c.removal_reason ?? ''}>{t('regcols.rm_pending', { date: (c.removal_due_at ?? '').slice(0, 10) })}</span>}{c.removal_state === 'retired' && <span className="chip ms-2" data-testid={`regcols-retired-${c.code}`} title={c.removal_reason ?? ''}>{t('regcols.rm_retired', { date: (c.removed_at ?? '').slice(0, 10) })}</span>}{c.is_system && <span className="chip ms-2" data-testid={`regcols-protected-${c.code}`} title={c.system_reason ?? ''}>{t('regcols.protected')}</span>}</td>
                   <td className="p-2">{!c.is_system && c.is_active && SIMPLE.includes(c.type) && (c.usage?.records_with_value ?? 0) === 0
                     ? <InlineCell kind="select" value={c.type} display={t(`regcols.type_${c.type}`)} options={SIMPLE.map((x) => ({ value: x, label: t(`regcols.type_${x}`) }))} label={t('regcols.type')} testid={`regcols-cell-type-${c.code}`} onCommit={(v) => saveCol(c, { field_type: v as RegisterColumnType })} />
                     : t(`regcols.type_${c.type}`)}</td>
@@ -250,6 +261,11 @@ function RegisterColumnsOf() {
                     {c.is_active
                       ? <button type="button" className="btn btn-ghost p-1" data-testid={`regcols-delete-${c.code}`} aria-label={t('regcols.delete_title', { code: c.code })} disabled={c.is_system} title={c.is_system ? t('regcols.protected_note', { reason: c.system_reason ?? '' }) : undefined} onClick={() => setDlg({ k: 'delete', c })}><Trash2 size={14} /></button>
                       : <button type="button" className="btn btn-ghost p-1" data-testid={`regcols-reactivate-${c.code}`} aria-label={t('regcols.reactivate', { code: c.code })} onClick={() => setDlg({ k: 'react', c })}><Undo2 size={14} /></button>}
+                    {!c.is_active && !c.is_system && (c.removal_state ?? 'none') === 'none' && <button type="button" className="btn ms-1 px-2 py-0.5 text-xs" data-testid={`regcols-rm-schedule-${c.code}`} onClick={() => { setGrace('14'); setDlg({ k: 'rm-schedule', c }); }}>{t('regcols.rm_schedule_btn')}</button>}
+                    {!c.is_active && c.removal_state === 'pending' && <>
+                      <button type="button" className="btn ms-1 px-2 py-0.5 text-xs" data-testid={`regcols-rm-cancel-${c.code}`} onClick={() => setDlg({ k: 'rm-cancel', c })}>{t('regcols.rm_cancel_btn')}</button>
+                      <button type="button" className="btn btn-danger ms-1 px-2 py-0.5 text-xs" data-testid={`regcols-rm-finish-${c.code}`} disabled={!graceOver(c)} title={graceOver(c) ? undefined : t('regcols.rm_wait', { date: (c.removal_due_at ?? '').slice(0, 10) })} onClick={() => setDlg({ k: 'rm-finish', c })}>{t('regcols.rm_finish_btn')}</button>
+                    </>}
                   </td>
                 </tr>
               ))}
@@ -284,6 +300,23 @@ function RegisterColumnsOf() {
       <FormDialog inline open={dlg?.k === 'unhide'} onClose={close} testid="column-unhide" title={dlg?.k === 'unhide' ? t('regcols.unhide_title', { code: dlg.c.code }) : ''} error={err} busy={hideCol.isPending} submitLabel={t('regcols.show_btn')}
         onSubmit={(reason) => dlg?.k === 'unhide' && void doHide(dlg.c, false, reason)}>
         {dlg?.k === 'unhide' && dlg.c.hidden_reason && <p data-testid="column-unhide-why">{t('regcols.hidden_why', { reason: dlg.c.hidden_reason, date: (dlg.c.hidden_at ?? '').slice(0, 10) })}</p>}
+      </FormDialog>
+
+      <FormDialog inline open={dlg?.k === 'rm-schedule'} onClose={close} testid="column-rm-schedule" title={dlg?.k === 'rm-schedule' ? t('regcols.rm_schedule_title', { code: dlg.c.code }) : ''} error={err} busy={removal.isPending} disabled={!graceOk} submitLabel={t('regcols.rm_schedule_btn')}
+        onSubmit={(reason) => dlg?.k === 'rm-schedule' && void doRemoval(dlg.c, 'schedule', reason)}>
+        <p data-testid="column-rm-schedule-note">{t('regcols.rm_schedule_note')}</p>
+        <label className="block text-sm font-semibold" htmlFor="column-rm-grace">{t('regcols.rm_grace')}</label>
+        <input id="column-rm-grace" data-testid="column-rm-grace" className="input mt-1 w-24" type="number" min={1} max={90} value={grace} onChange={(e) => setGrace(e.target.value)} />
+      </FormDialog>
+
+      <FormDialog inline open={dlg?.k === 'rm-cancel'} onClose={close} testid="column-rm-cancel" title={dlg?.k === 'rm-cancel' ? t('regcols.rm_cancel_title', { code: dlg.c.code }) : ''} error={err} busy={removal.isPending} submitLabel={t('regcols.rm_cancel_btn')}
+        onSubmit={(reason) => dlg?.k === 'rm-cancel' && void doRemoval(dlg.c, 'cancel', reason)}>
+        {dlg?.k === 'rm-cancel' && <p data-testid="column-rm-cancel-why">{t('regcols.rm_why', { reason: dlg.c.removal_reason ?? '', date: (dlg.c.removal_due_at ?? '').slice(0, 10) })}</p>}
+      </FormDialog>
+
+      <FormDialog inline open={dlg?.k === 'rm-finish'} onClose={close} testid="column-rm-finish" title={dlg?.k === 'rm-finish' ? t('regcols.rm_finish_title', { code: dlg.c.code }) : ''} error={err} busy={removal.isPending} danger submitLabel={t('regcols.rm_finish_btn')}
+        onSubmit={(reason) => dlg?.k === 'rm-finish' && void doRemoval(dlg.c, 'finish', reason)}>
+        <p data-testid="column-rm-finish-note">{t('regcols.rm_finish_note')}</p>
       </FormDialog>
 
       <FormDialog inline open={dlg?.k === 'default'} onClose={close} testid="column-default" title={dlg?.k === 'default' ? t('regcols.default_title', { code: dlg.c.code }) : ''} error={err} busy={setDefault.isPending}

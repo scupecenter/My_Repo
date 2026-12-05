@@ -24,6 +24,8 @@ type State = {
   version: number;
 };
 const S: Record<string, State> = {};
+const clearRecords = (c: RegisterColumn) =>
+  Object.assign(c, { hidden_reason: null, hidden_at: null, hidden_by: null, removal_state: "none" as const, removal_reason: null, removal_requested_at: null, removal_requested_by: null, removal_due_at: null, removed_at: null, removed_by: null });
 const PREV: Record<string, Record<string, boolean>> = {};
 const PROTECTED = new Set(["pr_no"]);
 const USED = new Set(["request_date"]);
@@ -258,6 +260,8 @@ export const registerColumnHandlers = [
         "is_active",
       ] as const)
         if (k in b) (c as Record<string, unknown>)[k] = b[k];
+      // 8071/8072: a reactivated column loses its hide and removal records, as the database trigger does
+      if (b.is_active === true) clearRecords(c);
       c.version += 1;
       return HttpResponse.json({
         code: c.code,
@@ -333,6 +337,54 @@ export const registerColumnHandlers = [
       return HttpResponse.json({ code: c.code, version: c.version, hidden: verb === "hide" });
     }),
   ),
+  // 8072 (DAY1-50 phase 3): staged removal of a deactivated column; the values are never touched.
+  http.post(`${B}/registers/:key/fields/:code/removal`, async ({ params, request }) => {
+    const g = guard();
+    if (g) return g;
+    if (!isAdmin()) return forbidden();
+    const c = state(String(params.key))?.fields.find((f) => f.code === params.code);
+    if (!c) return problem(404, "not_found", "The column does not exist.");
+    const b = (await request.json()) as { reason?: string; grace_days?: number };
+    if (!reasonOk(b)) return invalid("/reason", "required");
+    const days = b.grace_days ?? 14;
+    if (days < 1 || days > 90) return invalid("/grace_days", "out_of_range");
+    if (c.is_system) return problem(409, "system_field", "Protected", { detail: "This column is protected." });
+    if (!stepUpValid()) return stepUp();
+    if (c.is_active) return invalid("/code", "still_active");
+    if (c.removal_state === "retired") return invalid("/code", "already_removed");
+    if (c.removal_state === "pending") return invalid("/code", "removal_pending");
+    const due = new Date(Date.now() + days * 86400e3).toISOString();
+    Object.assign(c, { removal_state: "pending" as const, removal_reason: (b.reason ?? "").trim(), removal_requested_at: new Date().toISOString(), removal_due_at: due });
+    c.version += 1;
+    return HttpResponse.json({ code: c.code, version: c.version, state: "pending", removal_due_at: due });
+  }),
+  http.delete(`${B}/registers/:key/fields/:code/removal`, async ({ params, request }) => {
+    const g = guard();
+    if (g) return g;
+    if (!isAdmin()) return forbidden();
+    const c = state(String(params.key))?.fields.find((f) => f.code === params.code);
+    if (!c) return problem(404, "not_found", "The column does not exist.");
+    if (!reasonOk((await request.json()) as { reason?: string })) return invalid("/reason", "required");
+    if (c.removal_state !== "pending") return invalid("/code", "no_pending_removal");
+    Object.assign(c, { removal_state: "none" as const, removal_reason: null, removal_requested_at: null, removal_requested_by: null, removal_due_at: null });
+    c.version += 1;
+    return HttpResponse.json({ code: c.code, version: c.version, state: "none" });
+  }),
+  http.post(`${B}/registers/:key/fields/:code/removal/finish`, async ({ params, request }) => {
+    const g = guard();
+    if (g) return g;
+    if (!isAdmin()) return forbidden();
+    const c = state(String(params.key))?.fields.find((f) => f.code === params.code);
+    if (!c) return problem(404, "not_found", "The column does not exist.");
+    if (!reasonOk((await request.json()) as { reason?: string })) return invalid("/reason", "required");
+    if (!stepUpValid()) return stepUp();
+    if (c.removal_state === "retired") return invalid("/code", "already_removed");
+    if (c.removal_state !== "pending") return invalid("/code", "no_pending_removal");
+    if (Date.parse(c.removal_due_at ?? "") > Date.now()) return invalid("/code", "grace_not_over");
+    Object.assign(c, { removal_state: "retired" as const, removed_at: new Date().toISOString(), in_list: false, in_filter: false, in_template: false, in_export: false });
+    c.version += 1;
+    return HttpResponse.json({ code: c.code, version: c.version, state: "retired", removed_at: c.removed_at });
+  }),
   http.put(`${B}/registers/:key/fields-order`, async ({ params, request }) => {
     const g = guard();
     if (g) return g;
@@ -445,4 +497,10 @@ export const registerColumnHandlers = [
 /** Test helper: forget the in-memory columns. */
 export const resetRegisterColumns = () => {
   for (const k of Object.keys(S)) delete S[k];
+};
+
+/** Test helper: end the grace period of a pending removal now. */
+export const endRemovalGrace = (key: string, code: string) => {
+  const c = state(key)?.fields.find((f) => f.code === code);
+  if (c) c.removal_due_at = new Date(Date.now() - 1000).toISOString();
 };
