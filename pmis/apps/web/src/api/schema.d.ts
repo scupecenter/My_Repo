@@ -2730,7 +2730,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * What cancelling the site touches (SC-1, 0.15.5084)
+         * What cancelling the site touches (SC-1, 0.15.1504)
          * @description Read-only counts for the warning on the Cancellation approval screen: the site's open tasks and open snags, and the record count
          *     of every register the caller can see (the same visibility as the Linked records view). Display only; no side effects.
          */
@@ -2755,7 +2755,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Change the Site ID (0.15.5084)
+         * Change the Site ID (0.15.1504)
          * @description System Admin only, and only with the right `sites.edit_site_code` (administer), which is seeded granted to nobody; plus a reason and a
          *     step-up (403 `action_forbidden` / `step_up_required`). Audited `site_code_changed` with before and after and flagged as an admin override
          *     (kind `site_code_change`); reversing it is a second change. Records and tasks link by the site's id and are untouched. 409
@@ -18282,11 +18282,11 @@ export interface components {
              * @description 0.4.5. With `duplicate` on a register record: the record that exists already (GECOL and HLC have one per site; make a new version of it).
              */
             existing_id?: string;
-            /** @description 0.15.5084. With `duplicate_active_site`: the Site ID the active site holds. */
+            /** @description 0.15.1504. With `duplicate_active_site`: the Site ID the active site holds. */
             existing_code?: string;
-            /** @description 0.15.5084. With `duplicate_active_site`: the English name of the active site. */
+            /** @description 0.15.1504. With `duplicate_active_site`: the English name of the active site. */
             existing_name_en?: string;
-            /** @description 0.15.5084. With `duplicate_active_site`: the Arabic name of the active site. */
+            /** @description 0.15.1504. With `duplicate_active_site`: the Arabic name of the active site. */
             existing_name_ar?: string | null;
             /**
              * Format: uuid
@@ -19684,7 +19684,7 @@ export interface components {
             /** Format: uuid */
             site_id: string;
             site_code: string;
-            site_cancelled: boolean;
+            site_cancelled?: boolean;
             region_id?: components["schemas"]["RegionId"];
             task_code: string;
             name_en: string;

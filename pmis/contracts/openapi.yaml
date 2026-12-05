@@ -253,8 +253,8 @@ info:
     - 0.15.1074 (2026-11-30): dashboard hub tiles (FINAL-D1; migration 1235, mirror `db/sql/1235_dash_hub_cards.sql`). Additive. The card `hub_cards` joins the card catalogue of Settings, Screens, Dashboard. No endpoint or schema change: the card reads the numbers of `GET /dashboard/ops`.
     - 0.15.1073 (2026-11-30): the dashboard shows a loading skeleton while the first answer arrives (FINAL-D5, part). Browser only; no path, schema or rule changes, the contract is unchanged.
     - 0.15.1291 (2026-11-30): the site map shows a message when no site can be drawn (SUP-15). Browser only; no path, schema or rule changes, the contract is unchanged.
-    - 0.15.5082 (2026-12-01): the 'site cancelled' marker on open tasks (SC-2; no migration, derived live). Additive. `TaskSummary.site_cancelled` (true when the task's site is cancelled, read from the site on every call, never stored): `GET /me/tasks`, `GET /me/day` and `GET /boards/tasks` leave out the tasks of a cancelled site, so they drop out of the engineers' lists and return by themselves when a cancellation is withdrawn; the Approvals inbox and the task detail keep showing them with the marker.
-    - 0.15.5084 (2026-12-01): site cancellation follow-up - same Site ID after a cancellation and the change-Site-ID door. `GET /sites/{site_id}/cancel-impact` (SC-1): open tasks, open snags and the caller-visible register counts, for the warning on the Cancellation approval screen. `POST /sites/{site_id}/change-code` changes the Site ID of a site (System Admin with the right `sites.edit_site_code`, seeded granted to nobody; reason and step-up; audited `site_code_changed`; admin override kind `site_code_change`). New error `duplicate_active_site` (409): an active site holds the Site ID - on change-code, and on restoring a cancelled site whose Site ID an active site took. Migration 1591: the Site ID unique index becomes partial (cancelled sites release their Site ID; merged, hidden sites keep it). The create paths (manual draft, New sites template, bulk, Master creation) warn `duplicate_cancelled` in `warnings[]` (`{"field": "site_code", "code": "duplicate_cancelled", "message": ...}`) when only cancelled sites hold the Site ID - never a block. If-Match on `POST /sites/{site_id}/change-code` is the site `version` of `SiteDetail` (the ETag of `GET /sites/{site_id}` carries the same value). `DelegableRight` gains `sites.edit_site_code`, so Settings, Delegations can grant (and take back) the right to change a Site ID; it stays granted to nobody until then.
+    - 0.15.1503 (2026-12-01): the 'site cancelled' marker on open tasks (SC-2; no migration, derived live). Additive. `TaskSummary.site_cancelled` (true when the task's site is cancelled, read from the site on every call, never stored): `GET /me/tasks`, `GET /me/day` and `GET /boards/tasks` leave out the tasks of a cancelled site, so they drop out of the engineers' lists and return by themselves when a cancellation is withdrawn; the Approvals inbox and the task detail keep showing them with the marker.
+    - 0.15.1504 (2026-12-01): site cancellation follow-up - same Site ID after a cancellation and the change-Site-ID door. `GET /sites/{site_id}/cancel-impact` (SC-1): open tasks, open snags and the caller-visible register counts, for the warning on the Cancellation approval screen. `POST /sites/{site_id}/change-code` changes the Site ID of a site (System Admin with the right `sites.edit_site_code`, seeded granted to nobody; reason and step-up; audited `site_code_changed`; admin override kind `site_code_change`). New error `duplicate_active_site` (409): an active site holds the Site ID - on change-code, and on restoring a cancelled site whose Site ID an active site took. Migration 1591: the Site ID unique index becomes partial (cancelled sites release their Site ID; merged, hidden sites keep it). The create paths (manual draft, New sites template, bulk, Master creation) warn `duplicate_cancelled` in `warnings[]` (`{"field": "site_code", "code": "duplicate_cancelled", "message": ...}`) when only cancelled sites hold the Site ID - never a block. If-Match on `POST /sites/{site_id}/change-code` is the site `version` of `SiteDetail` (the ETag of `GET /sites/{site_id}` carries the same value). `DelegableRight` gains `sites.edit_site_code`, so Settings, Delegations can grant (and take back) the right to change a Site ID; it stays granted to nobody until then.
     - 0.15.1239 (2026-11-30): the team safety certificates join the dashboard alerts strip (FINAL-D3 follow-up; migration 1239, mirror `db/sql/1239_dash_strip_team_certs.sql`). Additive, read only. `AlertsStrip.team_certs` (`{expired, soon, lead_days}` or null): active contractor teams whose safety certificate expired or ends within `contractor_rules.safety_cert_lead_days`, for a caller who may view the Contractors register (limited to the regions of that register for a regional caller), null otherwise. One definer function `dash_strip_team_certs()` wraps the read (external_teams is definer-only); no table, setting, grant or permission change besides EXECUTE on that function.
     - 0.15.1371 (2026-12-01): the alerts strip (FINAL-D3) also shows on the Project Status manual items page. Web only: no path, no schema, no migration, read only.
     - 0.15.1366 (2026-12-01): the Settings table of default warranty months by contractor and scope (GR-4 follow-up, decision 4; migration 1366, mirror `db/sql/1366_warranty_default_months.sql`). New `GET/PUT /settings/warranty-default-months` and `GET /warranty-dlp/default-months`. Additive: empty by default, nothing is prefilled until an admin adds a row.
@@ -4545,7 +4545,7 @@ paths:
     get:
       tags: [sites]
       operationId: getSiteCancelImpact
-      summary: What cancelling the site touches (SC-1, 0.15.5084)
+      summary: What cancelling the site touches (SC-1, 0.15.1504)
       description: |
         Read-only counts for the warning on the Cancellation approval screen: the site's open tasks and open snags, and the record count
         of every register the caller can see (the same visibility as the Linked records view). Display only; no side effects.
@@ -4563,7 +4563,7 @@ paths:
     post:
       tags: [sites]
       operationId: changeSiteCode
-      summary: Change the Site ID (0.15.5084)
+      summary: Change the Site ID (0.15.1504)
       description: |
         System Admin only, and only with the right `sites.edit_site_code` (administer), which is seeded granted to nobody; plus a reason and a
         step-up (403 `action_forbidden` / `step_up_required`). Audited `site_code_changed` with before and after and flagged as an admin override
@@ -27520,9 +27520,9 @@ components:
         count: { type: integer, description: '0.4.2. With `open_snags`: the number of open snags of the stream that block the task.' }
         scope: { type: string, enum: [CW, TE], description: '0.4.2. With `open_snags`: the stream of the blocking snags.' }
         existing_id: { type: string, format: uuid, description: '0.4.5. With `duplicate` on a register record: the record that exists already (GECOL and HLC have one per site; make a new version of it).' }
-        existing_code: { type: string, description: '0.15.5084. With `duplicate_active_site`: the Site ID the active site holds.' }
-        existing_name_en: { type: string, description: '0.15.5084. With `duplicate_active_site`: the English name of the active site.' }
-        existing_name_ar: { type: [string, 'null'], description: '0.15.5084. With `duplicate_active_site`: the Arabic name of the active site.' }
+        existing_code: { type: string, description: '0.15.1504. With `duplicate_active_site`: the Site ID the active site holds.' }
+        existing_name_en: { type: string, description: '0.15.1504. With `duplicate_active_site`: the English name of the active site.' }
+        existing_name_ar: { type: [string, 'null'], description: '0.15.1504. With `duplicate_active_site`: the Arabic name of the active site.' }
         upload_id: { type: [string, 'null'], format: uuid, description: '0.15.3. With `upload_processing`: the upload of the same file still being checked (open `GET /import-batches/{upload_id}`).' }
         run_id: { type: string, format: uuid, description: '0.15.3. With `upload_processing` on `POST /master-import/runs` or an apply: the run still being compared.' }
         already_applied: { type: boolean, description: '0.15.36. With `invalid_transition` on `POST /master-import/runs/{run_id}/apply`: another run already applied this file (`applied_run_id`); a System Admin may re-apply it with `historical_load.reapply`.' }
@@ -28963,7 +28963,7 @@ components:
         left_wd: { type: [integer, 'null'], minimum: 0, description: '0.15.30 (F2). Working days left to the SLA maximum of a running task ("N wd left"); 0 when late; null once approved or without a measured clock.' }
     TaskSummary:
       type: object
-      required: [id, site_id, site_code, site_cancelled, task_code, name_en, stage_code, state, version]
+      required: [id, site_id, site_code, task_code, name_en, stage_code, state, version]
       properties:
         id: { type: string, format: uuid }
         site_id: { type: string, format: uuid }
