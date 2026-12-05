@@ -635,6 +635,13 @@ export const registerHandlers = [
     if (!b) return problem(404, 'not_found', 'Batch not found');
     return new HttpResponse(new Uint8Array([0x50, 0x4b, 3, 4]), { headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="errors-${b.id}.xlsx"` } });
   }),
+  http.get(`${B}/import-batches/:id/undo-plan`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const b = R().batches.find((x) => x.id === params.id);
+    if (!b) return problem(404, 'not_found', 'Batch not found');
+    const counts = { none: b.rows.length, discard_staged: 0, withdraw: 0, restore: 0, retire: 0, skip_changed: 0 };
+    return HttpResponse.json({ batch_id: b.id, status: b.status, can_undo: false, counts, items: [], truncated: false });
+  }),
   http.get(`${B}/import-batches/:id/rows`, ({ params, request }) => {
     const g = guard(); if (g) return g;
     const b = R().batches.find((x) => x.id === params.id);

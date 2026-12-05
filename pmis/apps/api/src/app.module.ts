@@ -17,6 +17,7 @@ import { WarehouseService } from './warehouse/warehouse.service';
 import { MaterialsFlowService } from './warehouse/materials-flow.service';
 import { WarehouseConfigService } from './warehouse/warehouse-config.service';
 import { ImportService } from './templates/import.service';
+import { ImportUndoService } from './templates/import-undo.service';
 import { ImportJobsService } from './templates/import-jobs.service';
 import { ImportBatchesController, TemplatesController } from './templates/templates.controller';
 import { TemplatesService } from './templates/templates.service';
@@ -436,6 +437,7 @@ StartChecklistService,
 LinkTriggersService, 
 GuestAccessService,
       CapacityService, HealthChecks,
+      ImportUndoService,
       PartialCreditService, // 0.15.269 progress standards
       TaskChecklistService, // 0.15.887 (own line)
       TimeService, // 0.15.1452 (own line)

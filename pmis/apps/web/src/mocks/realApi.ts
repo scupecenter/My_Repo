@@ -157,6 +157,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/import-batches/:id'],
   ['get', '/import-batches/:id/rows'],
   ['get', '/import-batches/:id/error-report'],
+  ['get', '/import-batches/:id/undo-plan'],
   ['post', '/import-batches/:id/submit'],
   ['post', '/import-batches/:id/decisions'],
   // FR-9 (migration 1098): undo an applied register batch (the declared door of the contract).

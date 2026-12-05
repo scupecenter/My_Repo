@@ -12646,6 +12646,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/import-batches/{batch_id}/undo-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Import batch. */
+                batch_id: components["parameters"]["BatchId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * What undoing a batch would do, row by row (0.15.926, DI-14 step 1)
+         * @description 0.15.926. Read only, changes nothing. Same module right and visibility as `GET /import-batches/{batch_id}` (404 otherwise). Per row: `none` (never entered the flow, or rejected or voided already), `discard_staged` (staged only), `withdraw` (in review, through the existing flow), `restore` (approved update: a reviewed change restores the values from before), `retire` (approved create: a reviewed change retires the record), `skip_changed` (changed after the import, or no before values kept: left as it is and listed). `can_undo` is true when at least one row has an action and the batch is not `undone` or `discarded`. At most 500 rows (`truncated`).
+         */
+        get: operations["getImportBatchUndoPlan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/import-batches/{batch_id}/undo": {
         parameters: {
             query?: never;
@@ -25538,6 +25561,30 @@ export interface components {
             /** Format: date-time */
             updated_at?: string;
             updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        ImportUndoPlan: {
+            /** Format: uuid */
+            batch_id: string;
+            status: string;
+            can_undo: boolean;
+            truncated: boolean;
+            counts: {
+                none: number;
+                discard_staged: number;
+                withdraw: number;
+                restore: number;
+                retire: number;
+                skip_changed: number;
+            };
+            items: {
+                row_no: number;
+                sheet: string;
+                row_key: string | null;
+                action: string;
+                /** @enum {string} */
+                plan: "none" | "discard_staged" | "withdraw" | "restore" | "retire" | "skip_changed";
+                reason: string;
+            }[];
         };
         UiAssetDisplayInput: {
             show_on_login: boolean;
@@ -54172,6 +54219,32 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getImportBatchUndoPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Import batch. */
+                batch_id: components["parameters"]["BatchId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The plan. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportUndoPlan"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     undoImportBatch: {
