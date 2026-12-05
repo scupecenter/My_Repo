@@ -128,7 +128,7 @@ import {
 } from "@/components/TableKit";
 import type { ColDef, FitSample } from "@/lib/tablePrefs";
 import {
-  EmptyState,
+  EmptyNextAction,
   ErrorState,
   LoadingSkeleton,
   NoResults,
@@ -1432,9 +1432,14 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                   (activeFilters ? (
                     <NoResults testid="register-empty" onClear={clearAll} />
                   ) : (
-                    <EmptyState
+                    <EmptyNextAction
                       testid="register-empty"
                       title={t("registers.empty")}
+                      hint={t("registers.empty_next")}
+                      steps={[
+                        { id: "new", label: t("registers.new"), onClick: () => setRecord("new") },
+                        { id: "import", label: t("registers.new_import"), onClick: () => setUploading(true), disabled: !tpl, why: t("registers.new_import_off") },
+                      ]}
                     />
                   ))}
                 {list.isError && (
