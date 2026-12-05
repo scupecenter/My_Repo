@@ -1,5 +1,7 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { Prisma } from '../generated/prisma/client';
 import { promises as fs } from 'node:fs';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';

@@ -1,5 +1,7 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { Prisma } from '../generated/prisma/client';
 import webpush from 'web-push';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
