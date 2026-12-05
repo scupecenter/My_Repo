@@ -53,3 +53,11 @@ E2 (two parts, CW and TE), E3 (warehouse), B14 / B15 / D18 (warranty kinds do no
 
 ### Tests
 `apps/api/test/g12-task-source-seeds.test.ts`: for each row, it exists, is off, points at a date field of its register and an active task; turned on in a rolled-back transaction it matches a record with the date and stops matching without it.
+
+### Decisions for Ahmed (carried from the task source proposals)
+1. Switch on D15 from as_built? (D15 is today closed by hand, TE vendor party.) Switch on E1 from dismantle? E1 is not a counted task.
+2. E2 is not seeded (it spans the CW and TE parts) and D17 is not seeded (an active row from 0062 already closes it from readiness_handover with om_acceptance_date; hoto_package_actual_date is a possible alternative date).
+3. Registers with no date field that could close a task are not seeded: contractors (safety_cert_expiry is an expiry), quality, issues (delay_date is not a completion), risks, change_control (suspension and resumption dates), meetings, warehouse (not site scoped, the save door refuses it). Which of these should create tasks, and from which task code and field?
+4. For rows switched on, conditions (`data_eq`, `data_in`) can narrow them, for example by record type.
+5. The dismantle, as_built and rf_design registers may still be disabled (`enabled = false`); the rows only matter once the register is enabled.
+6. Not changed: no new table, column, function, permission key or grant. The save door (`admin_save_register_task_sources`) and the Settings screen are unchanged.

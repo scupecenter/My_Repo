@@ -61,4 +61,9 @@ describe('G12 task source seeds (4275)', () => {
     );
     expect(r.rows[0].n).toBe(6);
   });
+
+  it('leaves the existing active rows alone', async () => {
+    const r = await db.query(`SELECT count(*)::int AS n FROM register_task_sources WHERE is_active AND register_key IN ('procurement','permits_hse','gecol','hlc')`);
+    expect(r.rows[0].n).toBeGreaterThanOrEqual(11);
+  });
 });
