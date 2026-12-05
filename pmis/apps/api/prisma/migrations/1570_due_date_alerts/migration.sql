@@ -31,8 +31,8 @@ DECLARE
           errs := errs || public.reg_err_item('/sections/due_dates/' || kk, 'unknown_key', 'Unknown key.');
         ELSIF kk = 'lead_days' THEN
           IF jsonb_typeof(s -> kk) IS DISTINCT FROM 'array' OR jsonb_array_length(s -> kk) > 6 OR EXISTS (
-               SELECT 1 FROM jsonb_array_elements(s -> kk) v
-               WHERE jsonb_typeof(v) IS DISTINCT FROM 'number' OR (v #>> '{}') !~ '^[0-9]{1,2}$' OR (v #>> '{}')::integer > 90) THEN
+               SELECT 1 FROM jsonb_array_elements(s -> kk) dd_v
+               WHERE jsonb_typeof(dd_v) IS DISTINCT FROM 'number' OR (dd_v #>> '{}') !~ '^[0-9]{1,2}$' OR (v #>> '{}')::integer > 90) THEN
             errs := errs || public.reg_err_item('/sections/due_dates/lead_days', 'invalid', 'Up to 6 whole numbers from 0 to 90.');
           END IF;
         ELSIF jsonb_typeof(s -> kk) IS DISTINCT FROM 'boolean' THEN
