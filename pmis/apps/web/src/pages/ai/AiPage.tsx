@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { useAiDraftText, useAiState, useAiSummarize, type AiAnswer } from '@/api/ai';
+import { useAiDraftText, useAiSearch, useAiState, useAiSummarize, type AiAnswer } from '@/api/ai';
 import { useSites } from '@/api/sites';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 
 const EMPTY_FILTERS = { q: '', region_id: '', scenario: '', overall_status: '', stage_code: '' };
-const TABS = ['draft', 'summarize'] as const;
+const TABS = ['draft', 'summarize', 'search'] as const;
 type Tab = (typeof TABS)[number];
 
 /**
@@ -31,6 +31,7 @@ export function AiPage() {
       {state.data && !state.data.enabled && <p className="card p-3 text-sm" data-testid="ai-off">{t('ai.off')}</p>}
       {state.data?.enabled && tab === 'draft' && <DraftTab />}
       {state.data?.enabled && tab === 'summarize' && <SummarizeTab />}
+      {state.data?.enabled && tab === 'search' && <SearchTab />}
     </main>
   );
 }
@@ -42,7 +43,7 @@ function SitePicker({ siteId, onPick }: { siteId: string; onPick: (id: string, l
   const sites = useSites({ ...EMPTY_FILTERS, q });
   return (
     <>
-      <input className="input w-full" data-testid="ai-site-search" placeholder={t('ai.search')} value={q} onChange={(e) => setQ(e.target.value)} />
+      <input className="input w-full" data-testid="ai-site-search" placeholder={t('ai.site_search')} value={q} onChange={(e) => setQ(e.target.value)} />
       <ul className="divide-y text-sm" data-testid="ai-sites">
         {(sites.data?.pages[0]?.items ?? []).slice(0, 10).map((s) => (
           <li key={s.id}>
@@ -116,6 +117,26 @@ function SummarizeTab() {
           onError: (e) => toast(e.problem.detail ?? e.problem.title, 'error'),
         })}>{t('ai.summarize.run')}</button>
       {answer && <AnswerCard answer={answer} testid="ai-summarize-answer" />}
+    </section>
+  );
+}
+
+/** Search: ask in plain words; the answer is the filter the question mapped to, the match count and a cited sample. */
+function SearchTab() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const [question, setQuestion] = useState('');
+  const [answer, setAnswer] = useState<AiAnswer | null>(null);
+  const run = useAiSearch();
+  return (
+    <section className="card space-y-3 p-3" data-testid="ai-search">
+      <input className="input w-full" data-testid="ai-search-question" placeholder={t('ai.search.question')} value={question} onChange={(e) => setQuestion(e.target.value)} />
+      <button className="btn" data-testid="ai-search-run" disabled={!question.trim() || run.isPending}
+        onClick={() => run.mutate({ question: question.trim() }, {
+          onSuccess: setAnswer,
+          onError: (e) => toast(e.problem.detail ?? e.problem.title, 'error'),
+        })}>{t('ai.search.run')}</button>
+      {answer && <AnswerCard answer={answer} testid="ai-search-answer" />}
     </section>
   );
 }

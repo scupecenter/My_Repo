@@ -11,6 +11,11 @@ export class AiFeaturesController {
     return this.svc.draftText(body);
   }
 
+  @Post("ai/search")
+  async search(@Body() body: unknown) {
+    return this.svc.search(body);
+  }
+
   @Post("ai/summarize")
   async summarize(@Body() body: unknown) {
     return this.svc.summarize(body);
