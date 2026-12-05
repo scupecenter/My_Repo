@@ -32,6 +32,7 @@ import {
 } from "react-router-dom";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMe } from "@/api/hooks";
+import { useSelectAllMax } from "@/api/display";
 import {
   downloadTemplate,
   useColumnLock,
@@ -54,6 +55,7 @@ import type { ExtraField } from "@/components/UnifiedFilter";
 import type { RegisterDefinition, RegisterRecord } from "@/api/types";
 import { TemplateExportMenu } from "@/components/TemplateExportMenu";
 import { PmDuePanel } from "@/components/PmDuePanel";
+import { IssueStoppedPanel } from "@/components/IssueStoppedPanel";
 import { LayoutPanel, type ViewOption } from "@/components/LayoutPanel";
 import type { ChartKind } from "@/components/ChartView";
 import { useRememberedView } from "@/lib/viewPreference";
@@ -105,6 +107,7 @@ import { FindReplaceDialog } from "@/components/FindReplaceDialog";
 import { BatchEditBar } from "@/components/BatchEditBar";
 import { useBatchEdit } from "@/lib/useBatchEdit";
 import { MoreMenu, PageHeader } from "@/components/PageHeader";
+import { EntityQrButton, recordLabel } from "@/components/EntityQr";
 import { displayAttrs, PastedChip, ROWNO_COL, RowNo, SearchBox, ShownFooter, TableCount, TableToolbar } from "@/components/TableStandard";
 import type { CountedPage } from "@/api/types";
 import {
@@ -435,6 +438,29 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       return n;
     });
   const allPicked = real.length > 0 && real.every((r) => picked.has(r.id));
+  // N-059: "Select all N matching rows": load the remaining pages of the filters (up to Settings > Screens > Tables > select-all limit) and pick them all, so
+  // the bulk actions and the export run on the whole filtered set through the same loops as a hand-made selection
+  const selectAllMax = useSelectAllMax();
+  const [selectingAll, setSelectingAll] = useState(false);
+  const selectAllMatching = async () => {
+    setSelectingAll(true);
+    try {
+      const cap = Math.min(total, selectAllMax);
+      let res: Awaited<ReturnType<typeof list.fetchNextPage>> | null = null;
+      let have = real.length;
+      let more = list.hasNextPage;
+      while (more && have < cap) {
+        res = await list.fetchNextPage();
+        more = !!res.hasNextPage;
+        have = (res.data?.pages.flatMap((p) => p.items) ?? []).filter((r) => !r.id.startsWith("tmp-")).length;
+      }
+      const all = (res?.data?.pages ?? list.data?.pages ?? []).flatMap((p) => p.items).filter((r) => !r.id.startsWith("tmp-"));
+      setPicked(new Set(all.slice(0, cap).map((r) => r.id)));
+      if (total > cap) toast(t("table.select_all_capped", { count: cap, total }), "err");
+    } finally {
+      setSelectingAll(false);
+    }
+  };
   // 0103 (0.15.22): lock, unlock and void. Lock and void take a reason; the database decides every row. A row that is not eligible or is refused is named, never skipped silently.
   const lockRec = useRecordLock(key);
   const lockCol = useColumnLock(key);
@@ -833,6 +859,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
         </div>
       )}
       <PmDuePanel registerKey={key} />
+      {key === 'issues' && <IssueStoppedPanel />}
       {/* W8: the shared table toolbar of the site-data screens (registers that list sites) */}
       <TableToolbar
         testid="register-toolbar"
@@ -1427,6 +1454,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             loaded={real.length}
             total={total}
             onClear={() => setPicked(new Set())}
+            onSelectAll={() => void selectAllMatching()}
+            selectAllBusy={selectingAll}
           >
             <button
               type="button"
@@ -1462,6 +1491,11 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             >
               {t("registers.bulk_set")}
             </button>
+            <EntityQrButton
+              testid="register-labels"
+              labels={real.filter((r) => picked.has(r.id)).map((r) => recordLabel(def, r, i18n.language, t as never, r.region_id != null ? regionName(String(r.region_id)) : undefined))}
+              trigger={<button type="button" className="btn" data-testid="register-bulk-labels">{t("entity_qr.bulk")}</button>}
+            />
             <button
               type="button"
               className="btn"
@@ -1623,12 +1657,17 @@ function RegisterRecordView({ def, id }: { def: RegisterDefinition; id: string }
   const { t, i18n } = useTranslation();
   const nav = useNavigate();
   const q = useRegisterRecord(def.register_key, id);
+  const regions = useRegions();
+  const rName = (rid?: number | null) => { const r = rid != null ? regions.data?.find((x) => x.id === rid) : undefined; return (i18n.language === "ar" && r?.name_ar) || r?.name_en || undefined; };
   const name = (i18n.language === "ar" && def.name_ar) || def.name_en;
   return (
     <div className="mx-auto max-w-3xl space-y-3 p-4" data-testid="register-record-page">
-      <Link className="text-sm text-link" data-testid="register-record-back" to={`/registers/${def.register_key}`}>
-        {t("openrec.back", { name })}
-      </Link>
+      <div className="flex items-center gap-2">
+        <Link className="flex-1 text-sm text-link" data-testid="register-record-back" to={`/registers/${def.register_key}`}>
+          {t("openrec.back", { name })}
+        </Link>
+        {q.data && <EntityQrButton testid="register-record-qr" labels={[recordLabel(def, q.data, i18n.language, t as never, rName(q.data.region_id))]} />}
+      </div>
       {q.data ? (
         <Dialog.Root open modal={false} onOpenChange={(o) => { if (!o) nav(`/registers/${def.register_key}`); }}>
           <div className="card p-4">

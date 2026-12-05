@@ -26,6 +26,8 @@ function saveStore(id: string | null, b: Record<string, unknown>) {
   STORES.set(row.id, row);
   return HttpResponse.json(row, { status: id ? 200 : 201 });
 }
+const LIMITS = new Map<string, { level: number; qty: number | null; max?: number | null; n: number }>();
+const ITEM_SUP = new Map<string, Map<string, boolean>>();
 const LIMITS = new Map<string, { level: number; qty: number | null; n: number }>();
 // 0.15.851 (N-101): the gate log and the demand of the plan (in memory, reset with the module).
 const GATE_LOG: { id: string; movement_id: string; direction: 'in' | 'out'; site_id: string; region_id: number; vehicle: string | null; driver: string | null; note: string | null; passed_at: string; record_type: string; doc_no: string | null; site_code: string | null }[] = [];
@@ -33,6 +35,7 @@ const RMA_SUPPLIERS = [{ id: '00000000-0000-4000-8000-0000000000a1', name: 'Acme
 const RMAS: { id: string; rma_no: string; item_id: string; item_code: string; item_name: string; qty: number; supplier: string; supplier_party_id: string | null; status: string; reason: string; movement_id: string | null; sent_on: string; resolved_on: null; resolution_note: null; version: number; created_at: string }[] = [];
 /** 1497: the valuation setting of the mock (off by default). */
 const VAL = { enabled: false, v: 1 };
+const PAC = { src: 'as_built' as 'as_built' | 'net', n: 0 };
 const VENDORS = new Map<number, { v: string | null; n: number }>();
 const admin = () => viewer()?.key === 'pm';
 const has = (q: string, ...s: (string | null | undefined)[]) => !q || s.join(' ').toLowerCase().includes(q.toLowerCase());
@@ -272,6 +275,20 @@ export const warehouseHandlers = [
     const g = guard(); if (g) return g;
     return HttpResponse.json(W().gaps);
   }),
+  // RG-ASB (migration 2912): where the CW PAC form takes its quantities.
+  http.get(`${B}/warehouse/pac-settings`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ qty_source: PAC.src, version: PAC.n });
+  }),
+  http.put(`${B}/warehouse/pac-settings`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!admin()) return problem(403, 'forbidden', 'Not allowed');
+    const b = (await request.json()) as { qty_source?: string; reason?: string };
+    if (!b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required' }] });
+    if (b.qty_source !== 'as_built' && b.qty_source !== 'net') return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/qty_source', code: 'invalid' }] });
+    PAC.src = b.qty_source; PAC.n += 1;
+    return HttpResponse.json({ qty_source: PAC.src, version: PAC.n });
+  }),
   http.get(`${B}/warehouse/region-vendors`, () => {
     const g = guard(); if (g) return g;
     return HttpResponse.json({ items: [1, 2, 3, 4, 5, 6, 7].map((r) => ({ region_id: r, region_name: `Region ${r}`, wl_vendor: VENDORS.get(r)?.v ?? null, version: VENDORS.get(r)?.n ?? 0 })) });
@@ -311,9 +328,36 @@ export const warehouseHandlers = [
     }
     return HttpResponse.json({ items: [...rows.values()] });
   }),
+  // Contract 0.15.1595: pick list (read-only), lines that take stock out, bins are off in the mock.
+  http.get(`${B}/warehouse/movements/:id/pick-list`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const m = (W().movements as unknown as { id: string; doc_no?: string | null; record_type?: string; kind: string; status: string; site_code?: string | null; store_id?: string | null; lines?: { item_id: string; item_code?: string; description?: string; uom?: string | null; qty: number }[] }[]).find((x) => x.id === params.id);
+    if (!m) return HttpResponse.json({ type: 'about:blank', title: 'Not found', status: 404, code: 'not_found' }, { status: 404 });
+    const lines = (m.lines ?? []).filter((l) => m.kind === 'issue' || l.qty < 0).map((l) => ({ item_id: l.item_id, item_code: l.item_code ?? '', description: l.description ?? '', uom: l.uom ?? null, qty: Math.abs(l.qty), bins: [] }));
+    return HttpResponse.json({ movement_id: m.id, doc_no: m.doc_no ?? null, record_type: m.record_type ?? '', kind: m.kind, status: m.status, site_code: m.site_code ?? null, store_id: m.store_id ?? null, store_code: m.store_id ? (STORES.get(m.store_id)?.code ?? null) : null, bins_enabled: false, lines });
+  }),
   http.post(`${B}/warehouse/stores`, async ({ request }) => saveStore(null, await request.json() as Record<string, unknown>)),
   http.put(`${B}/warehouse/stores/:id`, async ({ params, request }) => saveStore(String(params.id), await request.json() as Record<string, unknown>)),
+  // Contract 0.15.1541: suppliers of an item.
+  http.get(`${B}/warehouse/items/:id/suppliers`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const rows = [...(ITEM_SUP.get(String(params.id)) ?? new Map()).entries()].map(([pid, preferred]) => ({ supplier_party_id: pid, supplier: RMA_SUPPLIERS.find((x) => x.id === pid)?.name ?? pid, is_preferred: preferred, is_active: true }));
+    return HttpResponse.json({ items: rows.sort((a, b) => Number(b.is_preferred) - Number(a.is_preferred)) });
+  }),
+  http.put(`${B}/warehouse/items/:id/suppliers/:pid`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!admin()) return problem(403, 'forbidden', 'Not allowed');
+    const b = (await request.json()) as { state?: string; reason?: string };
+    if (!b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required' }] });
+    const id = String(params.id), pid = String(params.pid), m = ITEM_SUP.get(id) ?? new Map<string, boolean>();
+    if (b.state === 'removed') m.delete(pid);
+    else { if (b.state === 'preferred') for (const k of m.keys()) m.set(k, false); m.set(pid, b.state === 'preferred'); }
+    ITEM_SUP.set(id, m);
+    return HttpResponse.json({ item_id: id, supplier_party_id: pid, state: b.state });
+  }),
   // Contract 0.15.342: reorder limits and supplier returns.
+  // item 10 (migration 1491): bins per store are off by default
+  http.get(`${B}/warehouse/bins`, () => HttpResponse.json({ enabled: false, items: [] })),
   http.get(`${B}/warehouse/reorder-limits`, ({ request }) => {
     const g = guard(); if (g) return g;
     const below = new URL(request.url).searchParams.get('below') === 'true';
@@ -321,7 +365,7 @@ export const warehouseHandlers = [
       const st = W().stock.find((x) => x.item_id === id), it = W().items.find((x) => x.id === id);
       if (!it) return [];
       const available = st?.available ?? 0;
-      return [{ item_id: id, item_code: it.code, item_name: it.name_en, uom: null, reorder_level: l.level, reorder_qty: l.qty, available, below_reorder: available <= l.level, version: l.n }];
+      return [{ item_id: id, item_code: it.code, item_name: it.name_en, uom: null, reorder_level: l.level, reorder_qty: l.qty, max_level: l.max ?? null, available, below_reorder: available <= l.level, version: l.n }];
     });
     return HttpResponse.json({ items: rows.filter((r) => !below || r.below_reorder) });
   }),
@@ -331,8 +375,18 @@ export const warehouseHandlers = [
     const b = (await request.json()) as { reorder_level: number | null; reorder_qty?: number | null; reason?: string };
     if (!b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required' }] });
     const id = String(params.id), cur = LIMITS.get(id);
-    if (b.reorder_level === null) LIMITS.delete(id); else LIMITS.set(id, { level: b.reorder_level, qty: b.reorder_qty ?? null, n: (cur?.n ?? 0) + 1 });
+    if (b.reorder_level === null) LIMITS.delete(id); else LIMITS.set(id, { level: b.reorder_level, qty: b.reorder_qty ?? null, max: cur?.max ?? null, n: (cur?.n ?? 0) + 1 });
     return HttpResponse.json({ item_id: id, reorder_level: b.reorder_level, reorder_qty: b.reorder_qty ?? null, version: (cur?.n ?? 0) + 1 });
+  }),
+  http.put(`${B}/warehouse/reorder-max/:id`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!admin()) return problem(403, 'forbidden', 'Not allowed');
+    const b = (await request.json()) as { max_level: number | null; reason?: string };
+    const id = String(params.id), cur = LIMITS.get(id);
+    if (!cur) return problem(404, 'not_found', 'Not found');
+    if (!b.reason || b.reason.trim().length < 3 || (b.max_level !== null && b.max_level < cur.level)) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/max_level', code: 'out_of_range' }] });
+    LIMITS.set(id, { ...cur, max: b.max_level, n: cur.n + 1 });
+    return HttpResponse.json({ item_id: id, max_level: b.max_level, version: cur.n + 1 });
   }),
   http.get(`${B}/warehouse/rma`, ({ request }) => {
     const g = guard(); if (g) return g;
