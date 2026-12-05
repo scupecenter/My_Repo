@@ -6,6 +6,7 @@ import { useWorkflowVersions } from "@/api/workflowEditor";
 import type { WorkflowVersion } from "@/api/types";
 import { errText } from "@/components/FormDialog";
 import { InlineCell } from "@/components/InlineCell";
+import { Select } from '@/components/Select';
 
 /** F14: bulk SLA admin, a section of the Settings > SLA rules tab (owner rule: no setting twice). Lists the SLA rules of the current rule set, filters them, and bulk-edits the selected tasks.
  *  Writes go to the DRAFT workflow version through the editor door (one PUT per task, each with the version ETag in If-Match). */
@@ -199,7 +200,7 @@ export function SlaBulkAdmin() {
         </label>
         <label className="text-sm">
           {t("sla_admin.col_unit")}
-          <select
+          <Select
             className="input"
             data-testid="sla-admin-unit"
             value={unitFilter}
@@ -212,11 +213,11 @@ export function SlaBulkAdmin() {
             <option value="calendar">
               {t("wfe.sla_section.unit_calendar")}
             </option>
-          </select>
+          </Select>
         </label>
         <label className="text-sm">
           {t("sla_admin.col_pause")}
-          <select
+          <Select
             className="input"
             data-testid="sla-admin-pause"
             value={pauseFilter}
@@ -227,7 +228,7 @@ export function SlaBulkAdmin() {
             <option value="">{t("sla_admin.all")}</option>
             <option value="yes">{t("common.yes")}</option>
             <option value="no">{t("common.no")}</option>
-          </select>
+          </Select>
         </label>
       </div>
       <div className="flex flex-wrap items-end gap-2 text-sm" data-testid="sla-inline-bar">
@@ -304,7 +305,7 @@ export function SlaBulkAdmin() {
         <div className="flex flex-wrap items-end gap-2 text-sm">
           <label>
             {t("sla_admin.col_unit")}
-            <select
+            <Select
               className="input"
               data-testid="sla-bulk-unit"
               value={bulkUnit}
@@ -319,7 +320,7 @@ export function SlaBulkAdmin() {
               <option value="calendar">
                 {t("wfe.sla_section.unit_calendar")}
               </option>
-            </select>
+            </Select>
           </label>
           <label>
             {t("sla_admin.col_warning")}
@@ -335,7 +336,7 @@ export function SlaBulkAdmin() {
           </label>
           <label>
             {t("sla_admin.col_pause")}
-            <select
+            <Select
               className="input"
               data-testid="sla-bulk-pause"
               value={bulkPause}
@@ -346,7 +347,7 @@ export function SlaBulkAdmin() {
               <option value="">{t("sla_admin.keep")}</option>
               <option value="yes">{t("common.yes")}</option>
               <option value="no">{t("common.no")}</option>
-            </select>
+            </Select>
           </label>
           <label className="flex-1">
             {t("sla_admin.reason")}

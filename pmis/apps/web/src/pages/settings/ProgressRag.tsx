@@ -5,6 +5,7 @@ import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
+import { Switch } from '@/components/ui';
 
 interface Row {
   enabled: boolean;
@@ -73,16 +74,7 @@ export function ProgressRag() {
           const err = errorOf(i.code);
           return (
             <li key={i.code} className="flex flex-wrap items-center gap-3" data-testid={`progress-rag-row-${i.code}`}>
-              <label className="flex min-w-60 items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={r.enabled}
-                  aria-label={`${t("progressRag.enabled")}: ${label(i)}`}
-                  data-testid={`progress-rag-on-${i.code}`}
-                  onChange={(e) => patch(i.code, { enabled: e.target.checked })}
-                />
-                {label(i)}
-              </label>
+              <Switch label={label(i)} checked={r.enabled} aria-label={`${t("progressRag.enabled")}: ${label(i)}`} data-testid={`progress-rag-on-${i.code}`} onChange={(e) => patch(i.code, { enabled: e.target.checked })} />
               <label className="text-sm">
                 {t("progressRag.green")}
                 <input

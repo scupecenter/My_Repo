@@ -5,6 +5,7 @@ import { useMigrateSites, usePreviewMigration, useRevertMigration, useSiteMigrat
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
+import { Select } from '@/components/Select';
 
 /** Decisions 2026-11-13 (maximum flexibility): the structure of a draft (milestones, gates, their conditions), the migration of open sites and its revert. */
 
@@ -40,10 +41,10 @@ export function MigrationDialog({ version, versions, phrase, onClose }: { versio
       <p className="text-sm text-mute">{t('wfe.migrate_hint')}</p>
       <div className="flex flex-wrap items-end gap-2">
         <label className="text-sm font-semibold">{t('wfe.from_version')}
-          <select className="input mt-1 font-normal" data-testid="wfe-mig-from" value={from} onChange={(e) => { setFrom(e.target.value); preview.reset(); }}>
+          <Select className="input mt-1 font-normal" data-testid="wfe-mig-from" value={from} onChange={(e) => { setFrom(e.target.value); preview.reset(); }}>
             <option value="">{t('wfe.any_version')}</option>
             {versions.filter((x) => x.version !== version && x.status === 'published').map((x) => <option key={x.version} value={x.version}>v{x.version}</option>)}
-          </select></label>
+          </Select></label>
         <button type="button" className="btn" data-testid="wfe-mig-preview" disabled={preview.isPending} onClick={() => preview.mutate(selection)}>{t('wfe.preview')}</button>
       </div>
       {pv && (n === 0 ? <p data-testid="wfe-mig-empty" className="text-sm text-mute">{t('wfe.migrate_none')}</p> : (

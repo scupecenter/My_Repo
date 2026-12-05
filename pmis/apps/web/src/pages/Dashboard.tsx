@@ -98,6 +98,7 @@ import { GoalsPanel } from "@/components/GoalsPanel";
 import { SavedViews } from "@/components/SavedViews";
 import { UnifiedFilter } from "@/components/UnifiedFilter";
 import { decodeFilter, encodeFilter, type FilterTree } from "@/api/views";
+import { Select } from '@/components/Select';
 import {
   DASH_TABS,
   readRemembered,
@@ -1282,7 +1283,7 @@ export function Dashboard() {
         </div>
         <label className="text-sm font-semibold" title={t("dash.filters.phase_hint")}>
           {t("dash.filters.phase")}
-          <select
+          <Select
             className="input mt-1 w-auto font-normal"
             data-testid="dash-filter-phase"
             value={q.project_phase}
@@ -1294,11 +1295,11 @@ export function Dashboard() {
                 {p}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="text-sm font-semibold">
           {t("dash.filters.stream")}
-          <select
+          <Select
             className="input mt-1 w-auto font-normal"
             data-testid="dash-filter-stream"
             value={q.stream}
@@ -1310,11 +1311,11 @@ export function Dashboard() {
                 {streamName(t, i18n.language, s)}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="text-sm font-semibold">
           {t("dash.filters.view")}
-          <select
+          <Select
             className="input mt-1 w-auto font-normal"
             data-testid="dash-filter-view"
             disabled={tab !== "pmo"}
@@ -1327,7 +1328,7 @@ export function Dashboard() {
                 {name(v)}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <QuickSiteFilters tree={advTree} onChange={(tree) => setParam({ adv: encodeFilter(tree) })} />
         <label className="text-sm font-semibold">
@@ -1443,7 +1444,7 @@ export function Dashboard() {
                 <>
                   <label className="flex items-center justify-between gap-2 px-1 text-sm text-mute">
                     {t("dash.export_format")}
-                    <select
+                    <Select
                       className="input w-auto"
                       aria-label={t("dash.export_format")}
                       data-testid="dash-export-format"
@@ -1458,7 +1459,7 @@ export function Dashboard() {
                           {t(`dash.format.${f}`)}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </label>
                   <button
                     className="btn justify-start print:hidden"
