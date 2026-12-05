@@ -10,28 +10,11 @@ import { createWorker } from 'tesseract.js';
  * and shared by the batch's files.
  */
 export const OCR_MAX_BYTES = 15 * 1024 * 1024;
-/** The longest wait for one recognize() call; a call that takes longer is given up (the file is marked empty and the worker is replaced). */
-export const OCR_TIMEOUT_MS = 60_000;
+export const OCR_TIMEOUT_MS = 90_000;
 /** A scanned PDF is read for its first pages only, so one huge scan cannot hold the batch. */
 export const OCR_PDF_MAX_PAGES = 20;
 
 export const OCR_LANGS = ['eng', 'ara'];
-
-/** The language list of the OCR options (migration 1471), for example "ara+eng", as the list the worker takes. Only the languages whose data ships with the package. */
-export function ocrLangsFrom(setting: string | null | undefined): string[] {
-  const wanted = (setting ?? '').split('+').filter((l) => OCR_LANGS.includes(l));
-  return wanted.length > 0 ? [...new Set(wanted)] : OCR_LANGS;
-}
-
-/** What the pass reads: a PDF, or a raster image (not svg, gif or webp), by content type or by file name. */
-export type OcrKind = 'pdf' | 'image';
-export function ocrKindOf(name: string, mime: string): OcrKind | null {
-  const n = name.toLowerCase();
-  if (mime === 'application/pdf' || n.endsWith('.pdf')) return 'pdf';
-  if (mime.startsWith('image/') && mime !== 'image/svg+xml' && mime !== 'image/gif' && mime !== 'image/webp') return 'image';
-  if (['.png', '.jpg', '.jpeg', '.tif', '.tiff', '.bmp'].some((e) => n.endsWith(e))) return 'image';
-  return null;
-}
 
 /**
  * Where the worker finds its language data. The eng and ara traineddata (tessdata_best_int, Apache-2.0) are vendored in
@@ -52,18 +35,11 @@ export function ocrWorkerOptions(): { langPath: string; cacheMethod: 'none'; gzi
 
 export type OcrWorker = { recognize: (bytes: Buffer) => Promise<string>; terminate: () => Promise<void> };
 
-/** Gives up on a promise after ms: the caller gets a rejection named OcrTimeout (the worker is then replaced, because it may still be busy). */
-export function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
-  let t: NodeJS.Timeout | undefined;
-  const limit = new Promise<never>((_, reject) => { t = setTimeout(() => reject(Object.assign(new Error('OCR timeout'), { name: 'OcrTimeout' })), ms); });
-  return Promise.race([p, limit]).finally(() => { if (t) clearTimeout(t); });
-}
-
-export async function ocrWorkerCreate(langs: string[] = OCR_LANGS): Promise<OcrWorker> {
-  const worker = await createWorker(langs, undefined, ocrWorkerOptions());
+export async function ocrWorkerCreate(): Promise<OcrWorker> {
+  const worker = await createWorker(OCR_LANGS, undefined, ocrWorkerOptions());
   return {
     recognize: async (bytes: Buffer): Promise<string> => {
-      const { data } = await withTimeout(worker.recognize(bytes), OCR_TIMEOUT_MS);
+      const { data } = await worker.recognize(bytes);
       return (data.text ?? '').replace(/\s+/g, ' ').trim();
     },
     terminate: async (): Promise<void> => { await worker.terminate().catch(() => undefined); },
@@ -71,8 +47,8 @@ export async function ocrWorkerCreate(langs: string[] = OCR_LANGS): Promise<OcrW
 }
 
 /** The worker factory, replaceable in tests (a real worker loads the language data and is far too heavy for a suite). */
-export let ocrWorkerFactory: (langs?: string[]) => Promise<OcrWorker> = ocrWorkerCreate;
-export function ocrWorkerFactorySet(f: (langs?: string[]) => Promise<OcrWorker>): void { ocrWorkerFactory = f; }
+export let ocrWorkerFactory: () => Promise<OcrWorker> = ocrWorkerCreate;
+export function ocrWorkerFactorySet(f: () => Promise<OcrWorker>): void { ocrWorkerFactory = f; }
 export function ocrWorkerFactoryReset(): void { ocrWorkerFactory = ocrWorkerCreate; }
 
 /**

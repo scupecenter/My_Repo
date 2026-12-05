@@ -473,7 +473,10 @@ describe('hybrid mode list', () => {
       // contract 0.12.9: P4b contractor rules and the two reports
       // contract 0.15.242: the generic alert rules (apps/api: settings; migration 0342)
       // contract 0.9.2: the self-service profile (details, email change and its decision, password, two-factor self-service, enforced mark)
-      'GET /me/profile', 'GET /me/sessions', 'POST /me/sessions/revoke-others', 'POST /me/sessions/:id/revoke', 'PATCH /me/profile', 'GET /admin/document-search-index', 'PUT /admin/document-search-index/ocr-enabled', 'PUT /admin/document-search-index/ocr-options', 'GET /me/push', 'GET /me/calendar-feed', 'POST /me/calendar-feed', 'DELETE /me/calendar-feed', 'GET /me/calendar-feed/:file', 'POST /me/push/subscribe', 'POST /me/push/unsubscribe', 'GET /me/notification-prefs', 'PUT /me/notification-prefs', 'POST /me/notification-prefs/snooze', 'POST /me/notification-prefs/test', 'GET /me/notification-prefs/decisions', 'GET /admin/notification-personal', 'PUT /admin/notification-personal', 'GET /admin/notification-escalation', 'PUT /admin/notification-escalation', 'GET /admin/web-push', 'PATCH /me/preferences', 'POST /me/password', 'POST /me/email-change', 'DELETE /me/email-change',
+      'GET /me/profile', 'GET /me/sessions', 'POST /me/sessions/revoke-others', 'POST /me/sessions/:id/revoke', 'PATCH /me/profile', 'GET /admin/document-search-index', 'PUT /admin/document-search-index/ocr-enabled', 'GET /me/push', 'GET /me/calendar-feed', 'POST /me/calendar-feed', 'DELETE /me/calendar-feed', 'GET /me/calendar-feed/:file', 'POST /me/push/subscribe', 'POST /me/push/unsubscribe', 'GET /me/notification-prefs', 'PUT /me/notification-prefs', 'POST /me/notification-prefs/snooze', 'POST /me/notification-prefs/test', 'GET /me/notification-prefs/decisions', 'GET /admin/notification-personal', 'PUT /admin/notification-personal', 'GET /admin/notification-escalation', 'PUT /admin/notification-escalation', 'GET /admin/web-push', 'PATCH /me/preferences', 'POST /me/password', 'POST /me/email-change', 'DELETE /me/email-change',
+      'GET /me/profile', 'GET /me/sessions', 'POST /me/sessions/revoke-others', 'POST /me/sessions/:id/revoke', 'PATCH /me/profile', 'GET /entity-locks/overview', 'GET /admin/document-search-index', 'GET /me/push', 'GET /me/calendar-feed', 'POST /me/calendar-feed', 'DELETE /me/calendar-feed', 'GET /me/calendar-feed/:file', 'POST /me/push/subscribe', 'POST /me/push/unsubscribe', 'GET /me/notification-prefs', 'PUT /me/notification-prefs', 'POST /me/notification-prefs/snooze', 'POST /me/notification-prefs/test', 'GET /me/notification-prefs/decisions', 'GET /admin/notification-personal', 'PUT /admin/notification-personal', 'GET /admin/web-push', 'PATCH /me/preferences', 'POST /me/password', 'POST /me/email-change', 'DELETE /me/email-change',
+      'POST /me/two-factor/enrol/start', 'POST /me/two-factor/enrol/confirm', 'POST /me/two-factor/disable',
+      'GET /email-change-requests', 'POST /email-change-requests/:id/decide', 'PUT /users/:id/two-factor/enforced',
       // contract 0.10.0: the logs core
       // contract 0.11.1: the documents follow-up (Q130 to Q132)
       // contract 0.12.0 (P1): scenario applicability, scope exceptions, gate history, scenario rules, SLA sheet columns
@@ -482,6 +485,34 @@ describe('hybrid mode list', () => {
       'PUT /warehouse/pac-settings',
       'GET /warehouse/items/:id/suppliers',
       'PUT /warehouse/items/:id/suppliers/:pid',
+      'GET /warehouse/region-vendors',
+      'PUT /warehouse/region-vendors/:id',
+      'GET /warehouse/stores',
+      'GET /warehouse/stock/stores',
+      'GET /warehouse/movements/:id/pick-list',
+      'PUT /warehouse/store-bins/:item/:store',
+      'POST /warehouse/stores',
+      'PUT /warehouse/stores/:id',
+      'GET /warehouse/reorder-limits',
+      'PUT /warehouse/reorder-limits/:id',
+      'GET /warehouse/rma',
+      'GET /warehouse/rma/suppliers',
+      'GET /warehouse/rma/prefill',
+      'POST /warehouse/rma',
+      'POST /warehouse/rma/:id/status',
+      'GET /warehouse/config-gaps',
+      'POST /warehouse/quarantine-exits',
+      'GET /settings/job-registry',
+      'PUT /settings/job-registry',
+      'GET /settings/registry',
+      'GET /number-sequences',
+      'POST /number-sequences',
+      'PATCH /number-sequences/:id',
+      'POST /snags/:id/photos/:photoId/evidence',
+      'GET /snag-severities',
+      'PUT /snag-severities',
+      'GET /settings/documents-qc',
+      'PUT /settings/documents-qc',
       // contract 0.12.5 (P5): the list catalogue and the conversion of the old text of a meeting
       // contract 0.12.6 (P8): email code, phone change and its decision
       // contract 0.12.10: P4a (Q225 site change proposals)

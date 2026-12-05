@@ -3607,7 +3607,11 @@
     "bins_store": "Store",
     "bins_bin": "Bin or shelf (up to 60 characters)",
     "bins_clear_hint": "Leave the bin empty and save to clear it.",
-    "bins_column": "Bin"
+    "bins_column": "Bin",
+    "pk_set_bin": "Set bin in this store",
+    "pk_set_bin_hint": "Type the bin or shelf of this item in the document's store; leave empty and save to clear it",
+    "pk_save_bin": "Save bin",
+    "pk_reason": "Reason for the bin change"
   },
   "asb": {
     "title": "As-Built items",
