@@ -1620,6 +1620,13 @@
     "6": "السبت"
   },
   "settings": {
+    "group_work": "العمل",
+    "group_data": "البيانات",
+    "group_people": "الأشخاص",
+    "group_notifications": "الإشعارات",
+    "group_screens": "الشاشات",
+    "group_security": "الأمان",
+    "group_system": "النظام",
     "mode_show_advanced": "عرض التبويبات المتقدمة",
     "mode_hide_advanced": "إخفاء التبويبات المتقدمة",
     "mode_locked": "قفل المسؤول الاختيارات الشخصية، لذلك لم يتغير الوضع.",

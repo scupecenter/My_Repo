@@ -1620,6 +1620,13 @@
     "6": "Saturday"
   },
   "settings": {
+    "group_work": "Work",
+    "group_data": "Data",
+    "group_people": "People",
+    "group_notifications": "Notifications",
+    "group_screens": "Screens",
+    "group_security": "Security",
+    "group_system": "System",
     "mode_show_advanced": "Show advanced tabs",
     "mode_hide_advanced": "Hide advanced tabs",
     "mode_locked": "Your administrator locked personal choices, so the mode was not changed.",
