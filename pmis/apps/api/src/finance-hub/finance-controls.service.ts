@@ -30,13 +30,21 @@ export interface FinanceControls {
 export class FinanceControlsService {
   constructor(private readonly db: DbService, private readonly access: AccessService) {}
 
+
+  /** The currency the register's rules promise (G-C4, 4203): read the seeded key; fall back to the LYD the API always returned. */
+  private async registerCurrency(registerKey: 'invoices' | 'financial_advances'): Promise<string> {
+    const row = (await this.db.tx.$queryRaw<{ c: string | null }[]>(
+      Prisma.sql`SELECT rules ->> 'currency' AS c FROM register_definitions WHERE register_key = ${registerKey}`))[0];
+    return row?.c ? row.c : 'LYD';
+  }
+
   async controls(): Promise<FinanceControls> {
     const s = (await this.db.tx.$queryRaw<{ s: { match_tolerance_pct?: number; settle_warn_days?: number } | null }[]>(
       Prisma.sql`SELECT ui_features_json() -> 'sections' -> 'finance_hub' AS s`))[0]?.s ?? null;
     const tol = typeof s?.match_tolerance_pct === 'number' && s.match_tolerance_pct >= 0 ? s.match_tolerance_pct : 5;
     const grace = typeof s?.settle_warn_days === 'number' && s.settle_warn_days >= 1 ? s.settle_warn_days : 30;
     const [match, duplicates, custody] = await Promise.all([this.match(tol, null), this.duplicates(), this.custody(grace)]);
-    return { tolerance_pct: tol, grace_days: grace, currency: 'LYD', match, duplicates, custody };
+    return { tolerance_pct: tol, grace_days: grace, currency: await this.registerCurrency('invoices'), match, duplicates, custody };
   }
 
   /**
