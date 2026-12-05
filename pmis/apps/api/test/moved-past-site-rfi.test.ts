@@ -5,6 +5,7 @@ import { approve, q } from './calc-helpers';
 import { startApp, superDbRfi } from './helpers';
 import { SITE_ENTRY_GRANTS } from './tpl-stream-helpers';
 import { Actor, Site, actor, makeSite, makeTask, plainAdmin } from './wf-helpers';
+import { regRow } from './legacy-rows';
 
 /**
  * Migration 0136 (owner decision 2026-11-22): on ANY site, a manual milestone (Site RFI, MS4) the site moved past (a later task approved with an actual date)
@@ -118,7 +119,7 @@ async function expectChain(s: Site, backfilled: boolean): Promise<void> {
   expect(st[0]!.acted_by).toBeNull();
   expect(st[0]!.note).toContain('the site moved past it');
   // no permit is invented
-  expect((await q<{ n: number }>(db, 'SELECT count(*)::int AS n FROM permit_records WHERE site_id = $1', [s.id]))[0]!.n).toBe(0);
+  expect((await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM register_records WHERE register_key = 'permits_hse' AND site_id = $1`, [s.id]))[0]!.n).toBe(0);
 }
 
 describe('0136: Site RFI the site moved past is approved automatically, on any site', () => {
@@ -236,7 +237,7 @@ describe('0136: Site RFI the site moved past is approved automatically, on any s
 
   it('(f) a stop work in force on PTW - TE: Site RFI is approved (its own gate G4 is open) but G5 stays blocked, TE Completion stays locked', async () => {
     const s = await prodSite('RFS', { d10: 'open' });
-    await db.query(`INSERT INTO permit_records (site_id, region_id, permit_type, status, has_expiry, stop_work) VALUES ($1, $2, 'PTW - TE', 'Approved', false, true)`, [s.id, R]);
+    await regRow(db, 'permits_hse', s.id, R, { permit_type: 'PTW - TE', status: 'Approved', has_expiry: false, stop_work: true });
     await approve(db, s, 'D10', '2026-03-28');
     const t = await tasks(s.id);
     expect(t.MS4).toMatchObject({ state: 'approved', mmp: true });
