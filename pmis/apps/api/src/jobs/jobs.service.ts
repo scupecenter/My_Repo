@@ -32,6 +32,8 @@ export interface DailyJobResult {
   /** 0342: alert rule notifications (in-app only) written by this run */
   alertRules?: number;
   linkProposals?: number;
+  /** 4209: proposals to move a blocked date, written by this run */
+  relationShifts?: number;
   /** 0702 (L8): first-time notices to the System Admins about a module with registers and no permission grants */
   noGrantNotices?: number;
   /** 0360 (A3): expiry radar notices (in-app only) written by this run */
@@ -154,6 +156,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (ruleNotes > 0) result.alertRules = ruleNotes;
         const proposed = await this.linkTriggers();
         if (proposed > 0) result.linkProposals = proposed;
+        const shifted = await this.relationShifts();
+        if (shifted > 0) result.relationShifts = shifted;
         const noGrants = await this.noGrantNotices();
         if (noGrants > 0) result.noGrantNotices = noGrants;
         const expiring = await this.expiryRadar();
@@ -358,6 +362,17 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (n === null) {
       this.log.warn('link triggers failed');
       await this.syslog.write('error', 'link triggers failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 4209 (I-3 stage 3): relation scheduling proposes moving a blocked date, never writes (the setting is OFF until an admin turns it on). */
+  private async relationShifts(): Promise<number> {
+    const n = await this.runs.run('relation_shifts', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT relation_shifts_run() AS n`)[0]?.n ?? 0));
+    if (n === null) {
+      this.log.warn('relation shifts failed');
+      await this.syslog.write('error', 'relation shifts failed', {});
       return 0;
     }
     return n;
