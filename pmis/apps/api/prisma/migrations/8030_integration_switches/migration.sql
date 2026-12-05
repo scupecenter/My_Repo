@@ -4,24 +4,25 @@
 --
 -- WHAT. SMTP mail sending, Web Push sending and the background jobs are configured on the server (SMTP_HOST, VAPID_* and JOBS_ENABLED in the environment: secrets and the
 -- decision to run a process stay with the operator, nothing here activates a server). This adds the admin's own switch for each, in Settings: `integrations.switches` =
--- {"smtp": true, "web_push": true, "jobs": true}. A switch set to false HOLDS that integration even when the server is configured: queued mail waits (it is not claimed, not
--- logged away), no push is sent, no daily or hourly job step runs. A switch set to true changes nothing by itself: the server configuration is still needed.
--- DEFAULT. true for all three = exactly today's behaviour (the environment decides). Nothing is switched on or off by this migration.
+-- {"smtp": false, "web_push": false, "jobs": false}. A switch that is off HOLDS that integration even when the server is configured: queued mail waits (it is not claimed, not
+-- logged away), no push is sent, no daily or hourly job step runs. A switch an admin turns on changes nothing by itself: the server configuration is still needed on top.
+-- DEFAULT. OFF for all three: nothing runs until an admin turns it on in Settings (owner decision: activation of SMTP, VAPID and the jobs stays locked until then).
+-- NOTE for an installation that already runs mail or jobs: after this migration they are held until an admin switches them on (Settings > Logs > Schedules).
 -- WHO. admin_set_integration_switches: System Admin or a settings delegate for all regions, reason, If-Match version, audit `integration_switches_update`.
--- READ. integration_switch_allowed(key) is what the mail worker, the push sender and the job runner call (no signed-in person there); a missing or unreadable setting reads true.
+-- READ. integration_switch_allowed(key) is what the mail worker, the push sender and the job runner call (no signed-in person there); a missing or unreadable setting reads off.
 
 INSERT INTO settings (key, value, description, updated_at)
-VALUES ('integrations.switches', '{"smtp": true, "web_push": true, "jobs": true}'::jsonb,
-        'AUTO-ACT: the admin switches of the server integrations (smtp, web_push, jobs). false holds that integration even when the server is configured; true changes nothing by itself.', now())
+VALUES ('integrations.switches', '{"smtp": false, "web_push": false, "jobs": false}'::jsonb,
+        'AUTO-ACT: the admin switches of the server integrations (smtp, web_push, jobs). Off by default; off holds that integration even when the server is configured; on changes nothing by itself.', now())
 ON CONFLICT (key) DO NOTHING;
 
 CREATE OR REPLACE FUNCTION integration_switch_allowed(p_key text) RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v jsonb;
 BEGIN
-  IF p_key IS NULL OR p_key NOT IN ('smtp', 'web_push', 'jobs') THEN RETURN true; END IF;
+  IF p_key IS NULL OR p_key NOT IN ('smtp', 'web_push', 'jobs') THEN RETURN false; END IF;
   SELECT value INTO v FROM public.settings WHERE key = 'integrations.switches';
-  IF v IS NULL OR jsonb_typeof(v) <> 'object' OR jsonb_typeof(v -> p_key) IS DISTINCT FROM 'boolean' THEN RETURN true; END IF;
+  IF v IS NULL OR jsonb_typeof(v) <> 'object' OR jsonb_typeof(v -> p_key) IS DISTINCT FROM 'boolean' THEN RETURN false; END IF;
   RETURN (v ->> p_key)::boolean;
 END $$;
 
@@ -47,7 +48,7 @@ BEGIN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/smtp', 'required', 'Yes or no for each switch.')));
   END IF;
   INSERT INTO public.settings (key, value, description, updated_at)
-  VALUES ('integrations.switches', '{"smtp": true, "web_push": true, "jobs": true}'::jsonb, 'AUTO-ACT: the admin switches of the server integrations.', now())
+  VALUES ('integrations.switches', '{"smtp": false, "web_push": false, "jobs": false}'::jsonb, 'AUTO-ACT: the admin switches of the server integrations.', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'integrations.switches' FOR UPDATE;
   cur := public.integration_switches_json();
