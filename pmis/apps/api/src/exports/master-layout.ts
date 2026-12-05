@@ -2,7 +2,7 @@ import ExcelJS from 'exceljs';
 import { isPersonal, normHeader, type RegisterMap } from '../master-import/register-sheets';
 
 /**
- * The Site Master layout of the Master-format export (contract 0.2.2, 0.2.3, 0.15.34; CLAUDE.md "Full project export to a Master file").
+ * The Site Master layout of the Master-format export (contract 0.2.2, 0.2.3, 0.15.34; owner-answers-2026-11-04.md "Full project export to a Master file").
  * Pure helpers: which parts exist, which Master columns each part fills, the register sheet layouts (the register maps of the Master import,
  * read in reverse) and the streaming workbook writer. No database access here.
  */
