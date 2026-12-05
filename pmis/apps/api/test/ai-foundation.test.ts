@@ -158,8 +158,7 @@ describe('the client against a fake model server', () => {
   let url: string;
   beforeAll(async () => {
     server = createServer((req, res) => {
-      let n = 0;
-      req.on('data', (c: Buffer) => { n += c.length; });
+      req.on('data', () => undefined);
       req.on('end', () => {
         expect(req.headers.authorization).toBe('Bearer sk-fake');
         res.setHeader('content-type', 'text/event-stream');
