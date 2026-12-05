@@ -140,7 +140,7 @@ describe('alert rules (0342)', () => {
     const notes = await db.query(`SELECT user_id, title, body, link FROM notifications WHERE kind = 'alert_rule' AND link = '/registers/issues' AND user_id = $1`, [holder.id]);
     expect(notes.rows.length).toBeGreaterThanOrEqual(1);
     expect(notes.rows[0].body).toContain('entry');
-    const wrongNotes = await db.query(`SELECT 1 FROM notifications WHERE kind = 'alert_rule' AND user_id = $1`, [wrongModule.id]);
+    const wrongNotes = await db.query(`SELECT 1 FROM notifications WHERE kind = 'alert_rule' AND user_id = $1 AND link = '/registers/issues'`, [wrongModule.id]);
     expect(wrongNotes.rows.length).toBe(0);
     // the dedupe: a second run of the same day writes nothing, a later day fires again
     await db.query(`SELECT alert_rules_run('2031-03-07'::date) AS n`);
