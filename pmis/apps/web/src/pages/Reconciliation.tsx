@@ -25,7 +25,7 @@ const KIND_TONE: Record<string, string> = { diff: 'bg-waitBg text-waitInk', miss
 const num = (o: Record<string, unknown> | undefined, k: string): number => Number((o ?? {})[k] ?? 0);
 
 /**
- * Q1 and Q211 (contract 0.12.8): the admin-only legacy import of the real Site Master and the comparison report of the parallel run. The upload is identified
+ * Q1 and Q211 (contract 0.12.8): the admin-only legacy import of the real Site Master and the comparison report. The upload is identified
  * and compared by the server; nothing changes until an admin applies the run (reason and step-up), and then every task goes through the normal batch flow.
  */
 export function ReconciliationPage() {
