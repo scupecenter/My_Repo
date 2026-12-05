@@ -1,4 +1,4 @@
--- 1672 (FR-2, F2 record links): one store for "this record points at that record", driven by the entity_kinds catalogue (1671).
+-- 0922 (FR-2, F2 record links): one store for "this record points at that record", driven by the entity_kinds catalogue (0921).
 -- Additive only: no existing column, policy, grant or permission rule changes; the enforce switch of register_links stays as it is.
 --   1. link_types: the kinds of link (code, labels EN/AR, from kind, to kind, where it comes from). Seeded here with `register_field` (a Register links
 --      field that holds the id of another register record). Further sources (foreign keys, ids kept in other JSON, per-feature link tables) are added as
@@ -25,7 +25,7 @@ CREATE TABLE link_types (
   updated_at  timestamptz(6) NOT NULL DEFAULT now(),
   updated_by  uuid
 );
-COMMENT ON TABLE link_types IS '1672 (FR-2): the kinds of link kept in record_links. Seeded by migration; labels, active flag and order are edited in Settings > Registers > Link types through admin_save_link_type.';
+COMMENT ON TABLE link_types IS '0922 (FR-2): the kinds of link kept in record_links. Seeded by migration; labels, active flag and order are edited in Settings > Registers > Link types through admin_save_link_type.';
 INSERT INTO link_types (code, name_en, name_ar, from_kind, to_kind, source, sort_order) VALUES
   ('register_field', 'Register link field', 'حقل ربط سجل', 'register_record', 'register_record', 'register_field', 10);
 
@@ -42,7 +42,7 @@ CREATE TABLE record_links (
 );
 CREATE INDEX record_links_from ON record_links (from_kind, from_id);
 CREATE INDEX record_links_to ON record_links (to_kind, to_id);
-COMMENT ON TABLE record_links IS '1672 (FR-2): derived mirror of the links between records. Written only by record_links_sync(); the field in the source record stays the truth.';
+COMMENT ON TABLE record_links IS '0922 (FR-2): derived mirror of the links between records. Written only by record_links_sync(); the field in the source record stays the truth.';
 
 ALTER TABLE record_links ENABLE ROW LEVEL SECURITY;
 ALTER TABLE record_links FORCE ROW LEVEL SECURITY;
