@@ -34,7 +34,15 @@ export function CustomWidgetCard({ code, title }: { code: string; title: string 
             <div className="h-28 w-28 rounded-full" role="img" aria-label={t("dash.custom.by_state")} data-testid={`dash-custom-${code}-donut`}
               style={{ background: `conic-gradient(${slices!.join(",")})`, mask: "radial-gradient(circle 32px at center, transparent 98%, #000 100%)" }} />
           )}
-          {v.chart !== "none" && (
+          {v.chart === "list" && (
+            <ul className="space-y-1 text-sm" data-testid={`dash-custom-${code}-rows`}>
+              {(v.rows ?? []).length === 0 && <li className="text-mute">{t("dash.custom.no_rows")}</li>}
+              {(v.rows ?? []).map((x) => (
+                <li key={x.entity_id} className="flex items-center gap-2"><b className="mono">{x.site_code ?? "-"}</b><span className="chip">{x.state}</span><span className="text-mute">{x.updated_at.slice(0, 10)}</span></li>
+              ))}
+            </ul>
+          )}
+          {v.chart !== "none" && v.chart !== "list" && (
             <ul className="space-y-1 text-sm" data-testid={`dash-custom-${code}-states`}>
               {v.by_state.map((x) => (
                 <li key={x.state} className="flex items-center gap-2" title={`${x.state}: ${x.count}`}>
