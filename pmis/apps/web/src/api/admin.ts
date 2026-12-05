@@ -35,6 +35,8 @@ export const useAssignments = (f: { role_id: string; include_ended: boolean; fil
     queryFn: ({ pageParam }) => api.get<Page<Assignment>>('/assignments', { query: { role_id: f.role_id, include_ended: f.include_ended, filter: f.filter, limit: 100, cursor: pageParam } }),
     getNextPageParam: (last) => last.page.next_cursor ?? undefined,
   });
+export const useUnknownAssignmentModules = () =>
+  useQuery({ queryKey: ['assignments-unknown-modules'], staleTime: 60_000, queryFn: () => api.get<{ items: { module_key: string; assignments: number; users: number }[]; total: number }>('/assignments/unknown-modules') });
 export const useGroups = () => useQuery({ queryKey: ['groups'], queryFn: () => api.get<Page<Group>>('/groups').then((r) => r.items) });
 export const useGroup = (id: string | null) => useQuery({ queryKey: key('group', id), enabled: !!id, queryFn: () => api.get<GroupDetail>(`/groups/${id}`) });
 export const useMfa = (id: string) => useQuery({ queryKey: key('mfa', id), queryFn: () => api.get<MfaExemption>(`/users/${id}/mfa-exemption`) });
