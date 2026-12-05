@@ -5535,6 +5535,7 @@
     "severity_choose": "اختر…",
     "severity_missing": "بلا خطورة: تُعد حاجبة",
     "from_record": "سجل الجودة {{code}}",
+    "from_source_record": "أُنشئ تلقائيًا من السجل {{code}}",
     "found_by": "اكتشفها {{name}}",
     "fixed_by": "أصلحها {{name}}",
     "approved_by": "اعتمدها {{name}}",
