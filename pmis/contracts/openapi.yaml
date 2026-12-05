@@ -22203,7 +22203,7 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-  /sites/{id}/plans:
+  /sites/{site_id}/plans:
     parameters:
     - {$ref: '#/components/parameters/SiteId'}
     get:
@@ -32782,6 +32782,13 @@ components:
         weather_note_en: { type: string, maxLength: 500, description: 'The manual weather and access note in English (mode manual).' }
         weather_note_ar: { type: string, maxLength: 500, description: 'The manual weather and access note in Arabic (mode manual).' }
         route_link_url: { type: string, maxLength: 200, description: '0.15.863. The map link of the route planner: empty (the built-in default) or an https address with {points}. Optional in a stored section.' }
+    UiPlanMarkup:
+      type: object
+      description: '0.15.2400 (PM-1). Pins and markups on site plan sheets; `enabled` is the switch (seeded off, Settings > Screens > Interface).'
+      additionalProperties: false
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
     UiUnsavedGuard:
       type: object
       description: '0.15.262. The unsaved-changes guard: the master switch and one switch per area.'
@@ -32816,6 +32823,7 @@ components:
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         map: { $ref: '#/components/schemas/UiMap' }
+        plan_markup: { $ref: '#/components/schemas/UiPlanMarkup' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
         panel: { $ref: '#/components/schemas/UiPanel' }
         unsaved_guard: { $ref: '#/components/schemas/UiUnsavedGuard' }
@@ -32843,6 +32851,7 @@ components:
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         map: { $ref: '#/components/schemas/UiMap' }
+        plan_markup: { $ref: '#/components/schemas/UiPlanMarkup' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
         panel: { $ref: '#/components/schemas/UiPanel' }
         unsaved_guard: { $ref: '#/components/schemas/UiUnsavedGuard' }
@@ -41162,7 +41171,7 @@ components:
         page_no: {type: integer}
         x: {type: number}
         y: {type: number}
-        note: {type: string, nullable: true}
+        note: {type: [string, 'null']}
         created_by: {type: object, additionalProperties: true}
         created_at: {type: string, format: date-time}
     PlanMarkup:

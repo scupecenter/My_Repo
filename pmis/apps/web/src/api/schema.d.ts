@@ -23502,6 +23502,12 @@ export interface components {
             route_link_url?: string;
         };
         /** @description 0.15.262. The unsaved-changes guard: the master switch and one switch per area. */
+        /**
+         * @description 0.15.2400 (PM-1). Pins and markups on site plan sheets; `enabled` is the switch (seeded off, Settings > Screens > Interface).
+         */
+        UiPlanMarkup: {
+            enabled: boolean;
+        };
         UiUnsavedGuard: {
             enabled: boolean;
             settings: boolean;
@@ -23529,6 +23535,7 @@ export interface components {
             derived_dates?: components["schemas"]["UiDerivedDates"];
             field_pwa: components["schemas"]["UiFieldPwa"];
             map: components["schemas"]["UiMap"];
+            plan_markup?: components["schemas"]["UiPlanMarkup"];
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
             unsaved_guard: components["schemas"]["UiUnsavedGuard"];
@@ -23554,6 +23561,7 @@ export interface components {
             derived_dates?: components["schemas"]["UiDerivedDates"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
             map?: components["schemas"]["UiMap"];
+            plan_markup?: components["schemas"]["UiPlanMarkup"];
             finance_hub?: components["schemas"]["UiFinanceHub"];
             panel?: components["schemas"]["UiPanel"];
             unsaved_guard?: components["schemas"]["UiUnsavedGuard"];

@@ -85,12 +85,10 @@ export function Site() {
   const dispatch = useSiteDispatch(siteId);
   const planMarkup = useUiFeatures().plan_markup?.enabled === true;
   const tabs2 = ['master', 'documents', 'snags', ...(planMarkup ? ['plans'] : []), 'scope', 'activity', 'stages', 'linked', 'compare', ...(dispatch.isSuccess ? ['warehouse'] : [])];
-  const section = tabs2.includes(sp.get('tab') ?? '') ? (sp.get('tab') as 'master' | 'documents' | 'snags' | 'plans' | 'scope' | 'activity' | 'stages' | 'linked' | 'compare' | 'warehouse') : '';
-  const tabs2 = ['master', 'documents', 'snags', 'scope', 'activity', 'stages', 'linked', 'compare', ...(dispatch.isSuccess ? ['warehouse'] : [])];
   // A-07: a related-records / notification link may name one snag or document (?snag= / ?doc=) without a tab; open its section.
   const snagId = sp.get('snag');
   const docId = sp.get('doc');
-  const section = tabs2.includes(sp.get('tab') ?? '') ? (sp.get('tab') as 'master' | 'documents' | 'snags' | 'scope' | 'activity' | 'stages' | 'linked' | 'compare' | 'warehouse') : snagId ? 'snags' : docId ? 'documents' : '';
+  const section = tabs2.includes(sp.get('tab') ?? '') ? (sp.get('tab') as 'master' | 'documents' | 'snags' | 'plans' | 'scope' | 'activity' | 'stages' | 'linked' | 'compare' | 'warehouse') : snagId ? 'snags' : docId ? 'documents' : '';
   const docsTab = section !== ''; // a section other than the task grid
   const taskId = sp.get('task');
   const [ids, setIds] = useState<string[]>([]);
