@@ -4779,7 +4779,7 @@ export interface paths {
         };
         /**
          * Health for an external monitor (no session; words only)
-         * @description For a monitor outside GSDN Workspace (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.
+         * @description For a monitor outside GSDN Workspace (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours, the document store not writable, or the database behind the code's migration level); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.
          */
         get: operations["getHealth"];
         put?: never;
@@ -10867,7 +10867,7 @@ export interface paths {
         put?: never;
         /**
          * What a proposed value of a setting would change, before it is saved (0.15.941)
-         * @description A read, nothing is saved. Needs the right of the save of that setting (System Admin or a settings delegate for every region; 403 otherwise). `key` is `tasks.idle_alert` (body `{enabled, working_days}`) or `kanban.wip_limits` (body `{limits}`). 422 for a value out of range or an unknown key.
+         * @description A read, nothing is saved. Needs the right of the save of that setting (System Admin or a settings delegate for every region; 403 otherwise). `key` is `tasks.idle_alert` (body `{enabled, working_days}`), `kanban.wip_limits` (body `{limits}`) or `contractors.performance` (body `{thresholds}`, the same object the save takes). 422 for a value out of range or an unknown key.
          */
         post: operations["previewSettingImpact"];
         delete?: never;
@@ -12627,6 +12627,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/import-header-aliases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The column names a register import also accepts (DI-15) */
+        get: operations["listImportHeaderAliases"];
+        /**
+         * Create or change one written column name (reason, audited)
+         * @description Same right as the other import aliases (System Admin or a delegate of `edit` on `templates` for all regions). The name is added after the file's own names for that register column; it never changes what a file already read and never grants a right. Switched off, never deleted.
+         */
+        put: operations["saveImportHeaderAlias"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/import-intake": {
         parameters: {
             query?: never;
@@ -12701,27 +12722,6 @@ export interface paths {
          * @description System Admin or a delegate of `edit` on `templates` for all regions. A role alias with a target is `mapped`; without one it is `ambiguous` or `unmapped` and stays an import exception. A mapping never grants a right.
          */
         put: operations["saveImportAlias"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/import-header-aliases": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The column names a register import also accepts (DI-15) */
-        get: operations["listImportHeaderAliases"];
-        /**
-         * Create or change one written column name (reason, audited)
-         * @description Same right as the other import aliases (System Admin or a delegate of `edit` on `templates` for all regions). The name is added after the file's own names for that register column; it never changes what a file already read and never grants a right. Switched off, never deleted.
-         */
-        put: operations["saveImportHeaderAlias"];
         post?: never;
         delete?: never;
         options?: never;
@@ -28794,6 +28794,21 @@ export interface components {
             checks: {
                 /** @enum {string} */
                 database: "ok" | "down";
+                /**
+                 * @description The migration level the installer recorded in the database against the newest migration shipped with the code. `unmanaged`: no level recorded (a development database).
+                 * @enum {string}
+                 */
+                migrations: "ok" | "behind" | "unmanaged" | "unknown";
+                /**
+                 * @description The document store is writable (local disk) or the bucket answers (S3).
+                 * @enum {string}
+                 */
+                storage: "ok" | "failing" | "unknown";
+                /**
+                 * @description A Chromium binary for the PDF engine was found. `missing` is not a fault: the engine is optional.
+                 * @enum {string}
+                 */
+                pdf: "ok" | "missing" | "unknown";
                 /** @enum {string} */
                 mail: "ok" | "disabled" | "unverified" | "failing" | "unknown";
                 /** @enum {string} */
@@ -31199,7 +31214,7 @@ export interface components {
         };
         SettingImpactRequest: {
             /** @enum {string} */
-            key: "tasks.idle_alert" | "kanban.wip_limits" | "contractors.performance";
+            key: "tasks.idle_alert" | "kanban.wip_limits" | "contractors.performance" | "dashboard.health_bands" | "expiry.radar";
             body: {
                 [key: string]: unknown;
             };
@@ -31240,6 +31255,52 @@ export interface components {
                 limit_after: number | null;
                 over_now: boolean;
                 over_after: boolean;
+            }[];
+        };
+        /** @description 0.15.4101. The latest weekly snapshot of the health index coloured by the saved and the proposed bands (the live score is not recomputed). */
+        HealthBandsImpactPreview: {
+            /** @enum {string} */
+            key: "dashboard.health_bands";
+            current: {
+                [key: string]: unknown;
+            };
+            proposed: {
+                [key: string]: unknown;
+            };
+            /** Format: date */
+            snapshot_date?: string | null;
+            global?: {
+                [key: string]: unknown;
+            } | null;
+            regions: number;
+            now: {
+                [key: string]: number;
+            };
+            after: {
+                [key: string]: number;
+            };
+            changed: number;
+            samples: {
+                [key: string]: unknown;
+            }[];
+        };
+        /** @description 0.15.4101. Per register and date field, the records inside the notice window today with the saved and the proposed entry. */
+        ExpiryRadarImpactPreview: {
+            /** @enum {string} */
+            key: "expiry.radar";
+            enabled_now: boolean;
+            enabled_after: boolean;
+            now: number;
+            after: number;
+            items: {
+                register_key: string;
+                field: string;
+                saved: boolean;
+                proposed: boolean;
+                now: number;
+                after: number;
+                newly: number;
+                left: number;
             }[];
         };
         ContractorImpactPreview: {
@@ -50496,7 +50557,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["IdleImpactPreview"] | components["schemas"]["WipImpactPreview"] | components["schemas"]["ContractorImpactPreview"];
+                    "application/json": components["schemas"]["IdleImpactPreview"] | components["schemas"]["WipImpactPreview"] | components["schemas"]["ContractorImpactPreview"] | components["schemas"]["HealthBandsImpactPreview"] | components["schemas"]["ExpiryRadarImpactPreview"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -53723,6 +53784,60 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    listImportHeaderAliases: {
+        parameters: {
+            query?: {
+                register?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Written column names. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ImportHeaderAlias"][];
+                        can_edit: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveImportHeaderAlias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportHeaderAliasInput"];
+            };
+        };
+        responses: {
+            /** @description The written column name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportHeaderAlias"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getImportIntake: {
         parameters: {
             query?: {
@@ -53852,60 +53967,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportAlias"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    listImportHeaderAliases: {
-        parameters: {
-            query?: {
-                register?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Written column names. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: components["schemas"]["ImportHeaderAlias"][];
-                        can_edit: boolean;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    saveImportHeaderAlias: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ImportHeaderAliasInput"];
-            };
-        };
-        responses: {
-            /** @description The written column name. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ImportHeaderAlias"];
                 };
             };
             401: components["responses"]["Unauthorized"];
