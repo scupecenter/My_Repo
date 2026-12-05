@@ -1,4 +1,7 @@
+import { DashboardFlowPanel } from './dashboardFlow';
+import { useFlowSettings } from '@/api/dashboardFlow';
 import { CardToolsHost } from "@/components/CardTools";
+import { NoAccess } from "@/components/NoAccess";
 import { OnAirBoardCard } from "@/components/OnAirBoardCard";
 import { ChangeChip, PeriodCompareSelect } from "./dashboardPeriod";
 import { changeOf, compareRefDate, parseCompare } from "@/lib/periodCompare";
@@ -22,7 +25,7 @@ import { useDashDefaultFilterSettings } from "@/api/dashDefaultFilter";
 import { useDashEmptyStateSettings } from "@/api/dashEmptyState";
 import { useDashNumberFormatSettings } from "@/api/dashNumberFormat";
 import { setDashFormat, na } from "@/lib/dashFormat";
-import { useEffect, useMemo, useState, type ComponentProps, type ReactNode, Fragment } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode, Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { fmtDate } from "@/lib/time";
@@ -109,7 +112,6 @@ import {
 } from "./dashboardTabs";
 import { DateInput } from '@/components/DateInput';
 import { ShareDashboardButton } from "@/components/DashboardShare";
-import { NoAccess } from "./dashboardNoAccess";
 
 type DashMilestone = Dash["pipeline"]["nodes"][number];
 const STATUSES = [
@@ -170,7 +172,7 @@ function CountersPanel({ ex }: { ex: DashboardExtras | undefined }) {
         testid="dash-counters"
         className="print:break-inside-avoid"
       >
-        <p className="text-mute">{t("dash.counters.unavailable")}</p>
+        <NoAccess />
       </Card>
     );
   }
@@ -615,6 +617,19 @@ export function Dashboard() {
     ),
     tabsAllowed,
   );
+  const shownTabs = DASH_TABS.filter((k) => tabsAllowed.includes(k));
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  /* DB-T: the tablist keyboard pattern (WAI tabs): the arrows move between the tabs (in RTL the other way), Home and End jump to the ends;
+     the focused tab is chosen with Enter or Space (the buttons keep their click), so an arrow pass does not refetch the dashboard. */
+  const onTabsKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+    const i = shownTabs.findIndex((_, n) => tabRefs.current[n] === e.target);
+    if (i < 0) return;
+    e.preventDefault();
+    const forward = i18n.dir() === "rtl" ? e.key === "ArrowLeft" : e.key === "ArrowRight";
+    const j = e.key === "Home" ? 0 : e.key === "End" ? shownTabs.length - 1 : forward ? (i + 1) % shownTabs.length : (i - 1 + shownTabs.length) % shownTabs.length;
+    tabRefs.current[j]?.focus();
+  };
   const dashSettings = useDashboardSettings();
   const myLayouts = useMyDashboardLayouts();
   // DB-N: the cards the caller (or the global layout) has listed in the tab's saved order; only those show a no-access line when withheld
@@ -638,6 +653,8 @@ export function Dashboard() {
   const advTree = decodeFilter(sp.get("adv"));
   const refDate = q.ref_date || today;
   const dash = useDashboard(q);
+  const flowSettings = useFlowSettings();
+  const [pipelineTab, setPipelineTab] = useState<"pipeline" | "flow">("pipeline");
   const d = dash.data;
   // N-066: the same view for an earlier reference date, only read while a comparison is chosen
   const prevDash = useDashboard({ ...q, ref_date: cmp ? compareRefDate(refDate, cmp) : "" }, !!cmp && !!d);
@@ -1199,8 +1216,10 @@ export function Dashboard() {
         aria-label={t("dash.tabs.label")}
         className="flex flex-wrap gap-2 print:hidden"
         data-testid="dash-tabs"
+        onKeyDown={onTabsKeyDown}
       >
-        {DASH_TABS.filter((k) => tabsAllowed.includes(k)).map((k) => {
+        {/* DB-T: an unavailable tab is aria-disabled, not disabled: a disabled button swallows its own title, so the reason was never shown; now it reads on hover and focus, and the click is guarded instead */}
+        {shownTabs.map((k, i) => {
           const on = tab === k;
           const available =
             k === "pmo" ||
@@ -1209,13 +1228,16 @@ export function Dashboard() {
           return (
             <button
               key={k}
+              type="button"
               role="tab"
+              ref={(el) => { tabRefs.current[i] = el; }}
               aria-selected={on}
-              disabled={!available}
+              aria-disabled={!available || undefined}
+              tabIndex={on ? 0 : -1}
               title={available ? undefined : t("dash.tabs.unavailable")}
-              className={`btn ${on ? "btn-primary" : ""}`}
+              className={`btn ${on ? "btn-primary" : ""} ${available ? "" : "cursor-not-allowed opacity-50"}`}
               data-testid={`dash-tab-${k}`}
-              onClick={() => selectTab(k)}
+              onClick={() => { if (available) selectTab(k); }}
             >
               {t(`dash.tabs.${k}`)}
             </button>
@@ -2031,6 +2053,12 @@ export function Dashboard() {
                       </span>
                     }
                   >
+                    <div className="mb-3 flex gap-1" role="tablist" aria-label={t("dash.pipeline.title")} onKeyDown={(e) => { if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) { e.preventDefault(); const tabs = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')); const next = e.key === "Home" ? tabs[0] : e.key === "End" ? tabs[tabs.length - 1] : tabs.find((x) => x !== document.activeElement); next?.focus(); next?.click(); } }}>
+                      <button type="button" className="btn" role="tab" id="pipeline-view-tab" aria-controls="pipeline-card-body" tabIndex={pipelineTab === "pipeline" || !flowSettings.data?.enabled ? 0 : -1} aria-selected={pipelineTab === "pipeline" || !flowSettings.data?.enabled} onClick={() => setPipelineTab("pipeline")}>{t("dash.pipeline.title")}</button>
+                      {flowSettings.data?.enabled && <button type="button" className="btn" data-testid="dash-flow-tab" role="tab" id="pipeline-flow-tab" aria-controls="pipeline-card-body" tabIndex={pipelineTab === "flow" ? 0 : -1} aria-selected={pipelineTab === "flow"} onClick={() => setPipelineTab("flow")}>{t("dash.flow.tab")}</button>}
+                    </div>
+                    <div id="pipeline-card-body" role="tabpanel" aria-labelledby={pipelineTab === "flow" && flowSettings.data?.enabled ? "pipeline-flow-tab" : "pipeline-view-tab"}>
+                    {pipelineTab === "flow" && flowSettings.data?.enabled ? <DashboardFlowPanel query={q} stages={d.pipeline.nodes} /> : <>
                     {preview &&
                       preview !== pipeSetting && (
                         <p
@@ -2114,6 +2142,8 @@ export function Dashboard() {
                         }}
                       />
                     )}
+                    </>}
+                    </div>
                   </Card>
                 </>
               ),
@@ -3099,17 +3129,17 @@ function orderBlocks(
   const codes = orderedVisible(layout, Object.keys(blocks));
   const half = new Set(layout?.half ?? []);
   const sections = layout?.sections ?? {};
+  const renderBlock = (code: string) => (wrap ? wrap(code, blocks[code]) : blocks[code]);
   // DB-R: without half-width cards or section headings the blocks render exactly as before; with them, two columns, a full-width card or a heading spans both
-  const w = (code: string) => (wrap ? wrap(code, blocks[code]) : blocks[code]);
   if (!codes.some((c) => half.has(c) || sections[c]))
     return codes.map((code) =>
       pinFor ? (
         <div key={code} className="relative">
           {pinFor(code)}
-          {w(code)}
+          {renderBlock(code)}
         </div>
       ) : (
-        <Fragment key={code}>{w(code)}</Fragment>
+        <Fragment key={code}>{renderBlock(code)}</Fragment>
       ),
     );
   return [
@@ -3123,7 +3153,7 @@ function orderBlocks(
           )}
           <div className={`${cellClass(half.has(code))} relative`} data-testid={`dash-cell-${code}`} data-width={half.has(code) ? "half" : "full"}>
             {pinFor?.(code)}
-            {w(code)}
+            {renderBlock(code)}
           </div>
         </Fragment>
       ))}
