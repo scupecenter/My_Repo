@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { OoxmlWorkbook, SheetCell } from './ooxml-reader';
+import { limit as opsLimit } from '../ops/ops-limits';
 
 /**
  * Migration 0093 (owner decision 2026-11-12, "Everything from the one file"; CHANGELOG 135): the register sheets of the owner's Site Master (RF & Design,
@@ -44,7 +45,8 @@ const NUMBER = /^[+-]?\d+(\.\d+)?$/;
 const TRUE_WORDS = new Set(['yes', 'y', 'true', '1']);
 const FALSE_WORDS = new Set(['no', 'n', 'false', '0']);
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-const NOTE_CELLS = 25;
+/** Noted cells listed per sheet in the answer: the limit master_import.note_cells (default 25, migration 4012). */
+const noteCells = (): number => opsLimit('master_import.note_cells');
 
 /** The folder of the maps: beside the compiled file (the build copies it) or in the sources. */
 export function registerMapsDir(): string {
@@ -293,7 +295,7 @@ export function readRegisterSheets(wb: OoxmlWorkbook, maps: RegisterMap[], templ
       rows.push(row);
     }
     if (tooMany) { skip('size_or_rows_exceeded', `The sheet "${map.master_sheet}" has more than ${maxRows} rows.`); continue; }
-    for (const [code, cells] of noted) out.notes.push({ sheet: map.master_sheet, ref: map.register, code, count: cells.length, cells: cells.slice(0, NOTE_CELLS) });
+    for (const [code, cells] of noted) out.notes.push({ sheet: map.master_sheet, ref: map.register, code, count: cells.length, cells: cells.slice(0, noteCells()) });
     if (rows.length === 0) { skip('no_rows', `The sheet "${map.master_sheet}" has no data rows.`); continue; }
     out.parts.push({ register: map.register, template_id: map.template_id, sheet: map.master_sheet, rows });
   }
