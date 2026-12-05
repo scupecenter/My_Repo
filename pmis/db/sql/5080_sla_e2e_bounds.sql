@@ -156,4 +156,4 @@ BEGIN
     EXECUTE def;
   END IF;
 END $$;
-GRANT SELECT ON public.sla_e2e_bounds, public.sla_e2e_state TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.sla_e2e_bounds, public.sla_e2e_state TO pmis_reset_owner;  -- a KEEP table: the reset guard asks SELECT and UPDATE (as for link_triggers, 0629)

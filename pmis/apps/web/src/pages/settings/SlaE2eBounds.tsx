@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
 import { useSaveSlaE2eBounds, useSlaE2eBounds } from '@/api/scenario';
 import { QueryFallback } from '@/components/States';
@@ -33,6 +34,14 @@ export function SlaE2eBounds() {
   const set = (code: string, k: keyof Row, v: string) => setEdits((r) => ({ ...r, [code]: { ...rows[code], [k]: v } }));
   return (
     <section className="card space-y-3 p-4" data-testid="sla-e2e">
+      {/* Decision 11: edited bounds not yet saved are asked about before the user leaves (Save asks for the reason typed here) */}
+      <UnsavedGuard scope="settings" dirty={Object.keys(edits).length > 0} needsReason label={t('slaE2e.save')}
+        onSave={(reason) => new Promise<boolean>((res) => {
+          save.mutate({
+            version: d.version,
+            body: { reason: reason.trim(), items: d.items.map((i) => ({ sla_code: i.sla_code, min_working_days: num(rows[i.sla_code].min), max_working_days: num(rows[i.sla_code].max) })) },
+          }, { onSuccess: () => { setEdits({}); setWhy(''); res(true); }, onError: () => res(false) });
+        })} />
       <h2 className="font-bold">{t('slaE2e.title')}</h2>
       <p className="text-sm text-mute">{t('slaE2e.note')}</p>
       <div className="overflow-x-auto" tabIndex={0} aria-label={t('slaE2e.title')}>
