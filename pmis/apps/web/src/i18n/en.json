@@ -1657,6 +1657,7 @@
     "section_alerts_mail": "Mail kinds",
     "section_alerts_access-requests": "Access request notices",
     "section_alerts_outbound": "Outbound",
+    "section_alerts_video-link": "Video meeting link",
     "section_security_locks": "Lock keys",
     "section_security_support": "Support access",
     "section_security_guests": "Guest access",
@@ -6783,6 +6784,14 @@
     "note": "Who changed these settings, when, why and what. Read only: it lists the audit rows the saves already write, newest first (the last 50).",
     "empty": "No change has been saved yet.",
     "reason": "Reason"
+  },
+  "videoLink": {
+    "title": "Video meeting link",
+    "note": "One https link (Teams, Meet, Zoom or any video service) shown as Join video meeting on meeting records. Use {id} in the link to put the meeting record id in it. Off by default. Only a System Admin changes it; every change needs a reason and is audited.",
+    "enabled": "Show the video link on meetings",
+    "url": "Video meeting link (https)",
+    "invalid": "An https link without spaces is required to turn this on.",
+    "join": "Join video meeting"
   },
   "outbound": {
     "channels_title": "WhatsApp, SMS and Telegram",

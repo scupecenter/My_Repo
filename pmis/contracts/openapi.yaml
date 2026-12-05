@@ -4,6 +4,7 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.8031 (2026-12-05, AH-52): Company chat and video (migration 8031, mirror `db/sql/8031_chat_any_event_video_link.sql`). Additive. A chat destination of the outbound settings may now list any outbound kind (it was approval_due and sla_escalation only); a webhook or email destination keeps its own rule. New `GET/PUT /settings/video-link` (the setting `meetings.video_link`, OFF by default, https only, System Admin only, If-Match, reason, audited `video_link_update`; errors `invalid`, `required`) and `GET /meetings/{id}/video-link` (the link of one meeting record, null while off; an optional `{id}` in the link is replaced by the record id). The personal calendar feed carries no link by design. No table, grant or role change.
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
@@ -9583,6 +9584,73 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/video-link:
+    get:
+      tags: [settings]
+      operationId: getVideoLink
+      summary: The video meeting link setting (8031)
+      description: |
+        Migration 8031 (AH-52). OFF by default. System Admin only.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VideoLink'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setVideoLink
+      summary: Save the video meeting link (System Admin, reason, If-Match, audited)
+      description: |
+        Migration 8031. https only, up to 500 characters, no spaces; turning it on needs a link. Field errors: `invalid`, `required`.
+      x-db-path: admin_save_video_link
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/VideoLinkInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VideoLink'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /meetings/{id}/video-link:
+    get:
+      tags: [registers]
+      operationId: getMeetingVideoLink
+      summary: The video link of one meeting record (8031)
+      description: |
+        Migration 8031 (AH-52). The link, or null while the setting is off or the record is not a meeting. Any signed-in user.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The link.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url]
+                properties:
+                  url: { type: [string, 'null'] }
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /settings/partial-credit:
     get:
       tags: [settings]
@@ -30492,6 +30560,22 @@ components:
         claimed_by: {type: [object, 'null'], additionalProperties: true}
         claimed_at: {type: [string, 'null']}
         can_triage: {type: boolean}
+    VideoLinkInput:
+      type: object
+      required: [enabled, url]
+      properties:
+        enabled: { type: boolean }
+        url: { type: string, maxLength: 500 }
+    VideoLink:
+      description: 'Migration 8031. OFF until a System Admin sets an https link and turns it on.'
+      allOf:
+      - {$ref: '#/components/schemas/VideoLinkInput'}
+      - type: object
+        required: [version]
+        properties:
+          version: { type: integer, minimum: 0 }
+          updated_at: { type: [string, 'null'], format: date-time }
+          updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
     WithReason:
       type: object
       required: [reason]
