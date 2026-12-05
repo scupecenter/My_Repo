@@ -1,3 +1,5 @@
+import { useWarehouseBins } from '@/api/warehouseBins';
+import { ItemBinsButton } from '@/components/ItemBins';
 import { Lock, Pencil, Plus } from 'lucide-react';
 import { QueryFallback } from '@/components/States';
 import { EntityRelatedButton } from '@/components/EntityRelated';
@@ -20,6 +22,7 @@ import { EntityColumnLocks, EntityLockButton } from '@/components/EntityLocks';
 import { NEED_TONE } from '@/components/SiteDispatch';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { InlinePanel } from '@/components/InlinePanel';
+import { FieldNoteDialog } from './WarehouseFieldNote';
 import { SavedViews } from '@/components/SavedViews';
 import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
@@ -69,6 +72,10 @@ function Items() {
     setCv(d && d.mode === 'edit' ? Object.fromEntries(Object.entries(d.item.custom ?? {}).map(([k, v]) => [k, v === null || v === undefined ? '' : String(v)])) : {});
     setFe({}); setErr(null); setDlg(d);
   };
+  // item 10 (migration 7271): the bin per store, only while the setting is on
+  const allBins = useWarehouseBins();
+  const binsOn = allBins.data?.enabled === true;
+  const binText = (id: string) => (allBins.data?.items ?? []).filter((b) => b.item_id === id).map((b) => `${b.site_code}: ${b.bin_location}`).join(', ');
   const colLabel = (c: ItemColumn) => (i18n.language === 'ar' && c.label_ar) || c.label_en;
   const showVal = (c: ItemColumn, v: unknown) => (v === null || v === undefined || v === '' ? '—' : c.data_type === 'bool' ? t(v ? 'wh.yes' : 'wh.no') : String(v));
   const set = (k: keyof Form) => (v: string | boolean) => setF((x) => ({ ...x, [k]: v }));
@@ -127,10 +134,12 @@ function Items() {
       cell: (x) => <>{name(x)}{(() => { const pend = (x.need_rules ?? []).filter((r) => r.status !== 'confirmed').length; return pend > 0 ? <span className="chip ms-2 bg-waitBg text-waitInk" data-testid={`wh-need-pending-${x.code}`}>{t('wh.need_pending_n', { count: pend })}</span> : null; })()}</> },
     { id: 'uom', label: t('wh.uom'), w: 90, text: (x) => x.uom ?? '', cell: (x) => x.uom },
     { id: 'category', label: t('wh.category'), w: 140, text: (x) => x.category ?? '', cell: (x) => x.category ?? '—' },
+    ...(binsOn ? [{ id: 'bin', label: t('wh.bins_column'), w: 180, multi: true, text: (x: WarehouseItem) => binText(x.id), cell: (x: WarehouseItem) => <span data-testid={`wh-bin-${x.code}`}>{binText(x.id) || '—'}</span> } as StdCol<WarehouseItem>] : []),
     { id: 'serial', label: t('wh.serial'), w: 90, text: (x) => (x.serial_tracked ? t('wh.yes') : t('wh.no')), cell: (x) => (x.serial_tracked ? t('wh.yes') : t('wh.no')) },
     { id: 'expiry_date', label: t('wh.expiry_date'), w: 120, text: (x) => x.expiry_date ?? '', cell: (x) => <span data-testid={`wh-expiry-${x.code}`}>{x.expiry_date ?? '—'}</span> },
     ...cols.map((c): StdCol<WarehouseItem> => ({ id: `cv_${c.code}`, label: colLabel(c), w: 140, text: (x) => showVal(c, (x.custom ?? {})[c.code]), cell: (x) => <span data-testid={`wh-cv-${x.code}-${c.code}`}>{showVal(c, (x.custom ?? {})[c.code])}</span> })),
     { id: 'status', label: t('wh.status'), w: 110, text: (x) => t(x.is_active ? 'wh.active' : 'wh.inactive'), cell: (x) => <span className={`chip ${x.is_active ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{t(x.is_active ? 'wh.active' : 'wh.inactive')}</span> },
+    ...(binsOn ? [{ id: 'bin_edit', label: '', w: 110, action: true, text: () => '', cell: (x: WarehouseItem) => <ItemBinsButton item={{ id: x.id, code: x.code }} admin={admin} /> } as StdCol<WarehouseItem>] : []),
     { id: 'related', label: t('related.title'), w: 100, action: true, text: () => '', cell: (x) => <EntityRelatedButton kind="warehouse_item" id={x.id} testid={`wh-related-${x.code}`} /> },
     { id: 'actions', label: '', w: 260, action: true, multi: true, text: () => '', cell: (x) => admin ? <span className="flex flex-wrap justify-end gap-1">
       <button className="btn" data-testid={`wh-sup-open-${x.code}`} title={t('wh.sup_open_hint')} onClick={() => setSup({ id: x.id, code: x.code })}>{t('wh.sup_open')}</button>
@@ -237,6 +246,7 @@ function Movements({ movementId }: { movementId?: string | null }) {
   const list = useMovements(status, adv);
   const [editing, setEditing] = useState<string | null>(null);
   const [reversing, setReversing] = useState<string | null>(null);
+  const [note, setNote] = useState(false);
   // DN and RN, and the quarantine exits (Q270); the other documents (PL, OPEN, ADJ) have no site and are kept in the register.
   const items = (list.data?.items ?? []).filter((m) => m.kind === 'issue' || m.kind === 'return' || m.kind === 'quarantine_exit');
   // A-08: a ?movement= link opens the movement: expand its edit form when it is editable, and bring its row into view.
@@ -268,11 +278,12 @@ function Movements({ movementId }: { movementId?: string | null }) {
         views={<SavedViews<Record<string, unknown>> screen="warehouse-movements" value={{ status, ...(decodeFilter(adv) ? { advanced: decodeFilter(adv) } : {}) }} empty={{ status: '' }}
           onApply={(v) => { setStatus(String(v.status ?? '')); setAdv(encodeFilter((v as { advanced?: FilterTree }).advanced)); }} />}
         filter={<UnifiedFilter screen="warehouse-movements" value={decodeFilter(adv)} onChange={(tree) => setAdv(encodeFilter(tree))} onClearAll={() => setAdv('')} />}
-        extra={<select className="input w-auto" aria-label={t('wh.status')} data-testid="wh-filter-status" value={status} onChange={(e) => setStatus(e.target.value)}>
+        extra={<span className="flex items-center gap-2"><button className="btn" data-testid="wh-fn-open" onClick={() => setNote(true)}>{t('wh.fn_open')}</button><select className="input w-auto" aria-label={t('wh.status')} data-testid="wh-filter-status" value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">{t('wh.all_statuses')}</option>{['pending', 'posted', 'cancelled'].map((x) => <option key={x} value={x}>{t(`wh.st_${x}`)}</option>)}
-        </select>}
+        </select></span>}
         rowExpand={(m) => editing === m.id && m.register_record_id ? <div role="row" className="border-b border-line p-2"><MovementEdit recordId={m.register_record_id} doc={m.doc_no ?? ''} onClose={() => setEditing(null)} /></div>
           : reversing === m.id ? <div role="row" className="border-b border-line p-2"><ReverseMovement m={m} onClose={() => setReversing(null)} /></div> : null} />
+      {note && <FieldNoteDialog onClose={() => setNote(false)} />}
     </div>
   );
 }

@@ -418,7 +418,7 @@ describe('hybrid mode list', () => {
       'GET /registers/procurement/records/:id/readiness', 'POST /list-catalogues/:code/values/import', 'GET /entity-locks',
       'POST /entity-locks/columns/:x/:x', 'DELETE /entity-locks/columns/:x/:x', 'POST /entity-locks/:x/:x', 'DELETE /entity-locks/:x/:x',
       'GET /warehouse/item-columns', 'POST /warehouse/item-columns', 'PATCH /warehouse/item-columns/:code', 'GET /warehouse/items',
-      'POST /warehouse/items', 'GET /warehouse/items/:id', 'PATCH /warehouse/items/:id', 'DELETE /warehouse/items/:id', 'GET /warehouse/stock',
+      'POST /warehouse/items', 'GET /warehouse/items/:id', 'GET /warehouse/bins', 'PUT /warehouse/bins/:itemId/:siteId', 'PUT /warehouse/reorder-max/:itemId', 'GET /settings/warehouse-bins', 'PUT /settings/warehouse-bins', 'PATCH /warehouse/items/:id', 'DELETE /warehouse/items/:id', 'GET /warehouse/stock',
       'GET /warehouse/gate-log', 'POST /warehouse/gate-log', 'GET /warehouse/demand', 'GET /warehouse/movements', 'POST /warehouse/movements',
       'GET /warehouse/movements/:id', 'POST /warehouse/movements/:id/cancel', 'GET /as-built/items', 'POST /as-built/items',
       'GET /as-built/items/:id', 'PATCH /as-built/items/:id', 'POST /tasks/:id/overrides', 'POST /overrides/:override_id/revert', 'GET /me/tasks', 'GET /me/menu-counts',

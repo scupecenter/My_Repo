@@ -12,7 +12,7 @@ const W = () => db().wh;
 const tag = (v: number) => ({ headers: { ETag: `"${v}"` } });
 const SEQ_EDITS = new Map<string, Record<string, unknown>>();
 const ITEM_SUP = new Map<string, Map<string, boolean>>();
-const LIMITS = new Map<string, { level: number; qty: number | null; n: number }>();
+const LIMITS = new Map<string, { level: number; qty: number | null; max?: number | null; n: number }>();
 // 0.15.851 (N-101): the gate log and the demand of the plan (in memory, reset with the module).
 const GATE_LOG: { id: string; movement_id: string; direction: 'in' | 'out'; site_id: string; region_id: number; vehicle: string | null; driver: string | null; note: string | null; passed_at: string; record_type: string; doc_no: string | null; site_code: string | null }[] = [];
 const RMA_SUPPLIERS = [{ id: '00000000-0000-4000-8000-0000000000a1', name: 'Acme Telecom Supply' }, { id: '00000000-0000-4000-8000-0000000000a2', name: 'Delta Cables' }];
@@ -240,6 +240,8 @@ export const warehouseHandlers = [
     return HttpResponse.json({ item_id: id, supplier_party_id: pid, state: b.state });
   }),
   // Contract 0.15.342: reorder limits and supplier returns.
+  // item 10 (migration 7271): bins per store are off by default
+  http.get(`${B}/warehouse/bins`, () => HttpResponse.json({ enabled: false, items: [] })),
   http.get(`${B}/warehouse/reorder-limits`, ({ request }) => {
     const g = guard(); if (g) return g;
     const below = new URL(request.url).searchParams.get('below') === 'true';
@@ -247,7 +249,7 @@ export const warehouseHandlers = [
       const st = W().stock.find((x) => x.item_id === id), it = W().items.find((x) => x.id === id);
       if (!it) return [];
       const available = st?.available ?? 0;
-      return [{ item_id: id, item_code: it.code, item_name: it.name_en, uom: null, reorder_level: l.level, reorder_qty: l.qty, available, below_reorder: available <= l.level, version: l.n }];
+      return [{ item_id: id, item_code: it.code, item_name: it.name_en, uom: null, reorder_level: l.level, reorder_qty: l.qty, max_level: l.max ?? null, available, below_reorder: available <= l.level, version: l.n }];
     });
     return HttpResponse.json({ items: rows.filter((r) => !below || r.below_reorder) });
   }),
@@ -257,8 +259,18 @@ export const warehouseHandlers = [
     const b = (await request.json()) as { reorder_level: number | null; reorder_qty?: number | null; reason?: string };
     if (!b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required' }] });
     const id = String(params.id), cur = LIMITS.get(id);
-    if (b.reorder_level === null) LIMITS.delete(id); else LIMITS.set(id, { level: b.reorder_level, qty: b.reorder_qty ?? null, n: (cur?.n ?? 0) + 1 });
+    if (b.reorder_level === null) LIMITS.delete(id); else LIMITS.set(id, { level: b.reorder_level, qty: b.reorder_qty ?? null, max: cur?.max ?? null, n: (cur?.n ?? 0) + 1 });
     return HttpResponse.json({ item_id: id, reorder_level: b.reorder_level, reorder_qty: b.reorder_qty ?? null, version: (cur?.n ?? 0) + 1 });
+  }),
+  http.put(`${B}/warehouse/reorder-max/:id`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!admin()) return problem(403, 'forbidden', 'Not allowed');
+    const b = (await request.json()) as { max_level: number | null; reason?: string };
+    const id = String(params.id), cur = LIMITS.get(id);
+    if (!cur) return problem(404, 'not_found', 'Not found');
+    if (!b.reason || b.reason.trim().length < 3 || (b.max_level !== null && b.max_level < cur.level)) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/max_level', code: 'out_of_range' }] });
+    LIMITS.set(id, { ...cur, max: b.max_level, n: cur.n + 1 });
+    return HttpResponse.json({ item_id: id, max_level: b.max_level, version: cur.n + 1 });
   }),
   http.get(`${B}/warehouse/rma`, ({ request }) => {
     const g = guard(); if (g) return g;
@@ -363,6 +375,33 @@ export const warehouseHandlers = [
   http.get(`${B}/warehouse/demand`, () => {
     const g = guard(); if (g) return g;
     return HttpResponse.json({ days: 90, planned_sites: 0, items: [] });
+  }),
+  http.post(`${B}/warehouse/movements`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { record_type?: string; site_id?: string; reason?: string; remark?: string; lines?: { item_id: string; qty: number }[] };
+    const rb = bad(b); if (rb) return rb;
+    const isRN = b.record_type === 'te_rn' || b.record_type === 'cw_rn';
+    if (!isRN && b.record_type !== 'te_dn' && b.record_type !== 'cw_dn') return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/record_type', code: 'invalid' }] });
+    if (!b.site_id) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/site_id', code: 'required', message: 'A delivery or return note needs a site.' }] });
+    const lines = b.lines ?? [];
+    if (!lines.length) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/lines', code: 'required' }] });
+    for (let i = 0; i < lines.length; i++) {
+      const l = lines[i]!;
+      if (!W().items.find((x) => x.id === l.item_id)) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: `/lines/${i}/item_id`, code: 'unknown_item' }] });
+      if (!(l.qty > 0)) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: `/lines/${i}/qty`, code: 'not_positive' }] });
+    }
+    let site_code: string | null = null;
+    for (let i = 0; i < SITE_COUNT; i++) if (siteMeta(i).id === b.site_id) { site_code = siteMeta(i).code; break; }
+    const pref = isRN ? 'RN-2026-' : 'DN-2026-';
+    const seq = Math.max(0, ...W().movements.map((m) => m.doc_no?.startsWith(pref) ? Number(m.doc_no.slice(pref.length)) || 0 : 0)) + 1;
+    const n = W().movements.length + 1;
+    const mvt = {
+      id: uid(`wh-mv-${n}`), doc_no: `${pref}${String(seq).padStart(4, '0')}`, record_type: b.record_type, kind: isRN ? 'return' : 'issue', status: 'pending',
+      site_id: b.site_id, site_code, register_record_id: uid(`wh-mv-rec-${n}`), reserved: !isRN, version: 1, doc_no_locked: false, sequence_key: null, doc_date: '2026-11-04',
+      lines: lines.map((l) => ({ item_id: l.item_id, item_code: W().items.find((x) => x.id === l.item_id)!.code, qty: l.qty })), created_by: { id: uid('user-pm'), display_name: 'Demo User 01' }, created_at: '2026-11-04T08:00:00Z', posted_at: null,
+    } as never as (typeof W extends () => infer R ? R : never)['movements'][number];
+    W().movements.push(mvt);
+    return HttpResponse.json(mvt, { status: 201, ...tag(1) });
   }),
   http.get(`${B}/warehouse/movements`, ({ request }) => {
     const g = guard(); if (g) return g;
