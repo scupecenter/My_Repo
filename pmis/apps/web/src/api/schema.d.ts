@@ -2092,6 +2092,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/assignments/unknown-modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Module keys of current assignments that name no module (read only)
+         * @description Gap 33. Lists each module key held by a current assignment that is neither a built-in module nor a custom register (matched on the part before the first dot, like the database), with the number
+         *     of assignments and people holding it. Such a key grants nothing. Needs `admin.users` view. Nothing is changed. Writes refuse the same keys with 422 `unknown_module` (bulk-assign, bulk-update, copy).
+         */
+        get: operations["listUnknownAssignmentModules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/assignments/bulk-assign": {
         parameters: {
             query?: never;
@@ -10671,6 +10692,32 @@ export interface paths {
          *     `unknown_scope` (not an active scope flag), `duplicate` (the same contractor and scope twice). One audit row with before and after values and the reason. No record is changed.
          */
         put: operations["setWarrantyDefaultMonths"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/system-values/{group}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The system values of one group (0.15.2785)
+         * @description 0.15.2785. Every key of the group with its current value, default, limits and whether an admin set it. Needs `admin.settings` view (403 `action_forbidden`). 404 `not_found` for an unknown group. `version` is 0 until the first save and moves on every save (the ETag).
+         */
+        get: operations["getSystemValues"];
+        /**
+         * Save system values (reason, If-Match, audited)
+         * @description 0.15.2785. System Admin, or a delegation of `admin.settings` edit for all regions. Only the keys sent change. Field errors (422 `validation_failed`): `/values/<key>` with `unknown_key` or `invalid` (outside the limits of the key). One audit row `system_values_update` with the changed keys before and after, and the reason.
+         */
+        put: operations["setSystemValues"];
         post?: never;
         delete?: never;
         options?: never;
@@ -27228,6 +27275,32 @@ export interface components {
                 days: components["schemas"]["WeatherDay"][];
             }[];
         };
+        SystemValuesInput: {
+            values: {
+                [key: string]: number | boolean | (number | string)[];
+            };
+        };
+        SystemValueItem: {
+            key: string;
+            /** @enum {string} */
+            kind: "int" | "int_list" | "bool" | "text_list";
+            min?: number;
+            max?: number;
+            min_items?: number;
+            max_items?: number;
+            default: unknown;
+            value: unknown;
+            is_set: boolean;
+        };
+        /** @description 0.15.2785. The keys of one group of the System values screen. */
+        SystemValues: {
+            group: string;
+            version: number;
+            items: components["schemas"]["SystemValueItem"][];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
         WarrantyDefaultMonthsInput: {
             rows: {
                 /** Format: uuid */
@@ -34886,6 +34959,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PageEnvelope"] & {
                         items?: components["schemas"]["Assignment"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listUnknownAssignmentModules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The keys, possibly none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            module_key: string;
+                            assignments: number;
+                            users: number;
+                        }[];
+                        total: number;
                     };
                 };
             };
@@ -50395,6 +50497,68 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getSystemValues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The group. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemValues"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setSystemValues: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                group: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SystemValuesInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemValues"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
