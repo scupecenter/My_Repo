@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { useIndexTexts } from "@/api/dashboardSettings";
 import { indexBand, indexExplain, indexLabel, type IndexKind, type IndexTexts } from "@/lib/indexReading";
 
 /**
@@ -26,10 +27,12 @@ export function IndexReading({
   /** a short extra tooltip on the whole reading (the owner wording: not an EVM SPI) */
   hint?: string;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const st = useIndexTexts().data;
+  const typed = overrides ?? (st ? (i18n.language?.startsWith("ar") ? st.texts_ar : st.texts_en) : undefined);
   const n = value === null || value === undefined || value === "" ? null : Number(value);
-  const band = indexBand(n);
-  const explain = indexExplain(kind, t, overrides);
+  const band = indexBand(n, st ? { lower: st.lower, upper: st.upper } : undefined);
+  const explain = indexExplain(kind, t, typed);
   return (
     <span className={`inline-flex flex-col gap-0.5 ${className}`} data-testid={testid} title={hint}>
       <span className={`chip border border-line ${tone ?? ""}`} title={explain} data-band={band ?? "na"}>
@@ -40,7 +43,7 @@ export function IndexReading({
           <>
             <b className="ms-1 tnum" data-testid={`${testid}-value`}>{Number.isInteger(n) ? n : n.toFixed(digits)}</b>
             <span className="ms-1" data-testid={`${testid}-label`}>
-              · {indexLabel(kind, band ?? "on", t, overrides)}
+              · {indexLabel(kind, band ?? "on", t, typed)}
             </span>
           </>
         )}

@@ -296,6 +296,7 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 **SPI/CPI reading (DB-B).** Display only: no table, no endpoint. `lib/indexReading.ts`, `pages/dashboardIndexReading.tsx`. Same SPI value as before (Project Status progress vs plan index).
 **Warehouse materials flow (FINAL-H4).** Contract 0.15.1414, no migration. `GET /warehouse/materials-flow` joins posted `wh_movements` (receipt, issue, return) per item with the Contract Quantities lines (`warehouse_item_id`) and, when installed, the Site Material Reconciliation register (`installed_qty`). Flow tab of the Warehouse screen. Read only.
 
+**SPI/CPI wording (DB-B2).** Setting `dashboard.index_texts` (migration 3818, `GET/PUT /settings/dashboard/index-texts`, admin.settings edit, reason, If-Match, audit). Read by `IndexReading` for every SPI/CPI value; the RAG colours still come from `dashboard.progress_rag`. No new table.
 
 **Search over scanned files (N-090).** The exact and the typo-tolerant document-content match both read `document_texts` rows with status `done` or `ocr`. The OCR itself is the `documents.ocr` job (setting off by default); search only reads its text, region and module rules unchanged.
 
