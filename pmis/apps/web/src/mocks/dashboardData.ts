@@ -7,13 +7,13 @@ import { tripoliToday } from '@/lib/today';
  * milestones, a scenario or a cluster scales the counts, and a past date is "computed as of" unless it is one of the snapshot dates.
  */
 const REGIONS = [
-  { id: 1, name_en: 'Tripoli', name_ar: 'طرابلس', sites: 40, done: [38, 34, 30, 26, 20, 16, 12, 9, 6, 3], progress: 61.2, late: 7 },
-  { id: 2, name_en: 'Middle', name_ar: 'الوسطى', sites: 22, done: [20, 17, 14, 11, 8, 6, 4, 3, 2, 1], progress: 48.5, late: 5 },
-  { id: 3, name_en: 'WM', name_ar: 'الغربية', sites: 18, done: [17, 15, 12, 9, 7, 5, 3, 2, 1, 0], progress: 44.1, late: 3 },
-  { id: 4, name_en: 'Zawia', name_ar: 'الزاوية', sites: 20, done: [19, 16, 13, 10, 8, 6, 4, 2, 1, 1], progress: 52.8, late: 4 },
-  { id: 5, name_en: 'Benghazi', name_ar: 'بنغازي', sites: 30, done: [27, 22, 18, 14, 10, 7, 5, 3, 2, 0], progress: 39.4, late: 9 },
-  { id: 6, name_en: 'GM', name_ar: 'الجبل الأخضر', sites: 14, done: [12, 9, 7, 5, 3, 2, 1, 0, 0, 0], progress: 31.0, late: 2 },
-  { id: 7, name_en: 'Sebha', name_ar: 'سبها', sites: 16, done: [13, 10, 8, 6, 4, 2, 1, 0, 0, 0], progress: 27.6, late: 6 },
+  { id: 1, name_en: 'Region 1', name_ar: 'منطقة 1', sites: 40, done: [38, 34, 30, 26, 20, 16, 12, 9, 6, 3], progress: 61.2, late: 7 },
+  { id: 2, name_en: 'Region 2', name_ar: 'منطقة 2', sites: 22, done: [20, 17, 14, 11, 8, 6, 4, 3, 2, 1], progress: 48.5, late: 5 },
+  { id: 3, name_en: 'Region 3', name_ar: 'منطقة 3', sites: 18, done: [17, 15, 12, 9, 7, 5, 3, 2, 1, 0], progress: 44.1, late: 3 },
+  { id: 4, name_en: 'Region 4', name_ar: 'منطقة 4', sites: 20, done: [19, 16, 13, 10, 8, 6, 4, 2, 1, 1], progress: 52.8, late: 4 },
+  { id: 5, name_en: 'Region 5', name_ar: 'منطقة 5', sites: 30, done: [27, 22, 18, 14, 10, 7, 5, 3, 2, 0], progress: 39.4, late: 9 },
+  { id: 6, name_en: 'Region 6', name_ar: 'منطقة 6', sites: 14, done: [12, 9, 7, 5, 3, 2, 1, 0, 0, 0], progress: 31.0, late: 2 },
+  { id: 7, name_en: 'Region 7', name_ar: 'منطقة 7', sites: 16, done: [13, 10, 8, 6, 4, 2, 1, 0, 0, 0], progress: 27.6, late: 6 },
 ];
 const MS = [
   { code: 'MS1', en: 'Site Release', ar: 'إطلاق الموقع', stream: 'DESIGN_ACQ' }, { code: 'MS2', en: 'PRE-CW Completion', ar: 'اكتمال ما قبل الأعمال المدنية', stream: 'CW' },
