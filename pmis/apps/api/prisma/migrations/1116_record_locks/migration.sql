@@ -107,18 +107,24 @@ BEGIN
   RETURN ok;
 END $$;
 
--- Can the caller read this record? Definer-only helper (pmis_app cannot call it): entity_ref runs here without row-level security, so the caller's region scope is applied
--- explicitly with the same rule as the row-level policies (app_region_check on the record's region; a record with no region needs a session). The API also checks the record
--- as the caller before it asks for a lock state; this is the check inside the database.
+-- Can the caller read this record? Definer-only helper (pmis_app cannot call it): it reads the kind's own table without row-level security, so the caller's region scope is applied
+-- explicitly with the same rule as the row-level policies (app_region_check on the record's region; a record with no region, such as a company, needs a session). The API also
+-- checks the record as the caller before it asks for a lock state; this is the check inside the database. Self-contained: it does not depend on the entity registry (FR-1).
 CREATE OR REPLACE FUNCTION record_lock_can_read(p_kind text, p_id uuid) RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE r record;
+DECLARE r integer; n integer;
 BEGIN
   IF public.app_is_seeding() THEN RETURN true; END IF;
   IF NOT public.app_has_session() THEN RETURN false; END IF;
-  SELECT e.region_id INTO r FROM public.entity_ref(p_kind, p_id) e LIMIT 1;
-  IF NOT FOUND THEN RETURN false; END IF;
-  RETURN r.region_id IS NULL OR public.app_region_check(r.region_id);
+  IF NOT public.record_lock_kinds() ? p_kind THEN RETURN false; END IF;
+  IF p_kind = 'company' THEN
+    RETURN EXISTS (SELECT 1 FROM public.external_parties t WHERE t.id = p_id);
+  END IF;
+  EXECUTE format('SELECT t.region_id FROM public.%I t WHERE t.id = $1',
+    CASE p_kind WHEN 'site' THEN 'sites' WHEN 'task' THEN 'task_instances' WHEN 'snag' THEN 'snags' WHEN 'document' THEN 'document_slots' END) INTO r USING p_id;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n = 0 THEN RETURN false; END IF;
+  RETURN r IS NULL OR public.app_region_check(r);
 END $$;
 
 CREATE OR REPLACE FUNCTION record_lock_set(p_kind text, p_id uuid, p_locked boolean, p_reason text) RETURNS jsonb

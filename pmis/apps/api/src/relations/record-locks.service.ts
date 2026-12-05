@@ -12,6 +12,8 @@ import { DbService } from "../db/db.service";
 const putSettings = z.object({ reason: z.string().trim().min(3).max(1000), enabled: z.boolean(), excluded_kinds: z.array(z.string().max(40)).max(20) }).strict();
 const putColumn = z.object({ kind: z.string().max(40), column: z.string().max(63), locked: z.boolean(), reason: z.string().trim().min(3).max(1000) }).strict();
 const putLock = z.object({ locked: z.boolean(), reason: z.string().trim().min(3).max(1000) }).strict();
+/** The table of each lockable kind (constants, never user input). The record is read from here as the caller, so row-level security decides what they can open. */
+const LOCK_TABLES: Readonly<Record<string, string>> = { site: "sites", company: "external_parties", task: "task_instances", snag: "snags", document: "document_slots" };
 
 interface SettingJson { enabled: boolean; excluded_kinds: string[]; kinds: string[]; version: number; updated_at: string | null; updated_by: string | null }
 
@@ -78,13 +80,15 @@ export class RecordLocksService {
     return r[0]!.j;
   }
 
-  /** The record must be one the caller can open (entity_ref reads it as the caller) and of a kind that has this lock. */
+  /** The record must be one the caller can open (read from the kind's own table as the caller, so row-level security applies) and of a kind that has this lock. */
   private async target(kind: string, id: string): Promise<SettingJson> {
     if (!/^[a-z][a-z0-9_]{1,40}$/.test(kind)) throw problems.validation([{ path: "/kind", code: "invalid", message: "Not a kind of record." }]);
     if (!uuidSchema.safeParse(id).success) throw problems.validation([{ path: "/id", code: "invalid", message: "id is a uuid." }]);
     const s = await this.setting();
     if (!s.kinds.includes(kind)) throw problems.notFound();
-    const r = await this.db.tx.$queryRaw<{ id: string | null }[]>(Prisma.sql`SELECT id::text AS id FROM entity_ref(${kind}::text, ${id}::uuid)`);
+    const table = Object.hasOwn(LOCK_TABLES, kind) ? LOCK_TABLES[kind] : undefined;
+    if (!table) throw problems.notFound();
+    const r = await this.db.tx.$queryRaw<{ id: string | null }[]>(Prisma.sql`SELECT t.id::text AS id FROM ${Prisma.raw(table)} t WHERE t.id = ${id}::uuid`);
     if (!r[0]?.id) throw problems.notFound();
     return s;
   }
