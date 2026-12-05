@@ -10669,6 +10669,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hse/incidents/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The HSE incident module switch and its rate settings (0.15.2300)
+         * @description Needs the `incidents` view right. `enabled` is false until a system admin switches the module on in Settings.
+         */
+        get: operations["getHseIncidentsConfig"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hse/incidents/rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Incident rates by month, site, region, severity or type (0.15.2300)
+         * @description Approved, current records of Incidents & Security inside the caller's regions. Recordable = type and severity both in the Settings lists. rate = recordable x rate_base_hours / hours (null without hours). 404 while the module is off.
+         */
+        get: operations["getHseIncidentRates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hse/incidents/exposure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Hours worked per site and month (0.15.2300) */
+        get: operations["listHseExposure"];
+        /**
+         * Set the hours of a site and month (0.15.2300)
+         * @description System admin, or data entry on Incidents & Security in the region of the site (403 `action_forbidden` otherwise). One row per site and month; a second call replaces it.
+         */
+        put: operations["setHseExposure"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hse/incidents/exposure/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove an hours row (0.15.2300) */
+        delete: operations["removeHseExposure"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hse/incidents/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The setting hse.incidents (0.15.2300)
+         * @description Needs `admin.settings` view. `version` is the ETag.
+         */
+        get: operations["getHseIncidentsSettings"];
+        /**
+         * Save the setting hse.incidents (reason, If-Match, audited)
+         * @description System Admin, or a delegation of `admin.settings` edit. Only the keys sent change. `recordable_*` and `lost_time_types` must be codes of the lists IncidentType and IncidentSeverity. One audit row `hse_incidents_settings_update`.
+         */
+        put: operations["setHseIncidentsSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/warranty-default-months": {
         parameters: {
             query?: never;
@@ -16950,6 +17052,60 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        HseIncidentsConfig: {
+            enabled?: boolean;
+            rate_base_hours?: number;
+            recordable_types?: string[];
+            recordable_severities?: string[];
+            lost_time_types?: string[];
+            overdue_notice?: {
+                warn_days?: number;
+                repeat_days?: number;
+            };
+        };
+        HseIncidentsSettings: components["schemas"]["HseIncidentsConfig"] & {
+            version: number;
+        };
+        HseRates: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** @enum {string} */
+            group_by: "site" | "region" | "month" | "severity" | "type";
+            rate_base_hours: number;
+            items: {
+                group_key: string;
+                label: string;
+                incidents: number;
+                recordable: number;
+                injured: number;
+                lost_days: number;
+                hours: number;
+                rate: number | null;
+            }[];
+        };
+        HseExposureInput: {
+            /** Format: uuid */
+            site_id: string;
+            /** Format: date */
+            month: string;
+            hours: number;
+            note?: string;
+        };
+        HseExposureList: {
+            items: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                site_id: string;
+                site_code: string;
+                /** Format: date */
+                month: string;
+                hours: number;
+                note: string | null;
+            }[];
+        };
         /** @description 0.15.731. The API token setting (`security.api_tokens`, migration 0890). */
         ApiTokenSetting: {
             enabled: boolean;
@@ -50545,6 +50701,192 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ForecastWindow"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getHseIncidentsConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switch and the rules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HseIncidentsConfig"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getHseIncidentRates: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                group_by?: "site" | "region" | "month" | "severity" | "type";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HseRates"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listHseExposure: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rows inside the caller's regions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HseExposureList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setHseExposure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HseExposureInput"];
+            };
+        };
+        responses: {
+            /** @description The row id. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    removeHseExposure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getHseIncidentsSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HseIncidentsSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setHseIncidentsSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["HseIncidentsConfig"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HseIncidentsSettings"];
                 };
             };
             401: components["responses"]["Unauthorized"];

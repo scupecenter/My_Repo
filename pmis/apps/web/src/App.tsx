@@ -1,3 +1,4 @@
+import { HseIncidents } from './pages/HseIncidents';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -168,6 +169,7 @@ function staffRoutes() {
         <Route path="sites/new" element={<NewSite />} />
         <Route path="sites/:siteId" element={<Site />} />
         <Route path="menu/:id" element={<MenuGroup />} />
+        <Route path="hse/incidents" element={<HseIncidents />} />
         <Route path="registers/:key" element={<RegisterPage />} />
         {/* V5: a record on its own page (the person chose so in Settings > Screens > Records) */}
         <Route path="registers/:key/records/:id" element={<RegisterRecordPage />} />

@@ -31,7 +31,7 @@ describe('incidents register', () => {
     expect(def?.site_scoped).toBe(true);
     expect(def?.fields.map((f) => f.code)).toEqual(expect.arrayContaining(['incident_date', 'incident_type', 'severity', 'cause', 'injured_count', 'items_affected', 'root_cause', 'corrective_action', 'closed_date']));
     const lists = await db.query(`SELECT catalogue_code, count(*)::int AS n FROM list_values WHERE catalogue_code IN ('IncidentType', 'IncidentSeverity', 'IncidentCause') GROUP BY 1 ORDER BY 1`);
-    expect(lists.rows).toEqual([{ catalogue_code: 'IncidentCause', n: 5 }, { catalogue_code: 'IncidentSeverity', n: 4 }, { catalogue_code: 'IncidentType', n: 5 }]);
+    expect(lists.rows).toEqual([{ catalogue_code: 'IncidentCause', n: 5 }, { catalogue_code: 'IncidentSeverity', n: 4 }, { catalogue_code: 'IncidentType', n: 7 }]);
     const tpl = await db.query(`SELECT 1 FROM template_definitions WHERE template_id = 'TPL-INCIDENTS' AND register_key = 'incidents'`);
     expect(tpl.rowCount).toBe(1);
   });

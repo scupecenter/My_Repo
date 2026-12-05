@@ -602,6 +602,13 @@ const fcView = () => ({ ...fcState });
 /** The default warranty months by contractor and scope (contract 0.15.1366, GR-4): the setting warranty.default_months, empty until the first save. */
 type WdmRow = { contractor: string | null; scope: string | null; months: number };
 let wdmState = { version: 0, rows: [] as WdmRow[], updated_at: null as string | null, updated_by: null as null };
+/** The HSE incident module (contract 0.15.2300, N-125): the setting hse.incidents (off by default), the exposure hours and a small canned set of approved incidents for the rates. */
+type HseCfg = { enabled: boolean; rate_base_hours: number; recordable_types: string[]; recordable_severities: string[]; lost_time_types: string[]; overdue_notice: { warn_days: number; repeat_days: number } };
+let hseState: HseCfg & { version: number } = { version: 0, enabled: false, rate_base_hours: 200000, recordable_types: ['Injury', 'Safety Incident'], recordable_severities: ['Moderate', 'Major', 'Critical'], lost_time_types: ['Injury', 'Safety Incident'], overdue_notice: { warn_days: 3, repeat_days: 1 } };
+let hseExposure: { id: string; site_id: string; site_code: string; month: string; hours: number; note: string | null }[] = [];
+const HSE_INCIDENTS = [
+  { date: '2026-03-10', sev: 'Major', typ: 'Injury', injured: 1, lost: 4 }, { date: '2026-03-21', sev: 'Minor', typ: 'Near-Miss', injured: 0, lost: 0 }, { date: '2026-04-02', sev: 'Moderate', typ: 'Safety Incident', injured: 2, lost: 0 },
+];
 /** The weather overlay (contract 0.15.2770, N-136): the setting weather.config, OFF until an admin saves it. */
 type WxCfg = { enabled: boolean; provider: 'open_meteo' | 'met_no'; days: number; refresh_minutes: number; rain_mm: number; wind_kmh: number; heat_c: number };
 let wxState: WxCfg & { version: number; updated_at: string | null; updated_by: null } = { enabled: false, provider: 'open_meteo', days: 3, refresh_minutes: 180, rain_mm: 10, wind_kmh: 40, heat_c: 42, version: 0, updated_at: null, updated_by: null };
@@ -1048,6 +1055,51 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     wdmState = { ...wdmState, version: wdmState.version + 1, rows: b.rows!, updated_at: new Date().toISOString() };
     return HttpResponse.json({ ...wdmState }, tag(wdmState.version));
+  }),
+  // ------------------------------------------------------------------ HSE incidents (contract 0.15.2300, N-125)
+  http.get(`${B}/hse/incidents/config`, () => { const g = guard(); if (g) return g; const c: Record<string, unknown> = { ...hseState }; delete c.version; return HttpResponse.json(c); }),
+  http.get(`${B}/hse/incidents/settings`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ...hseState }, tag(hseState.version)); }),
+  http.put(`${B}/hse/incidents/settings`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, hseState.version); if (p) return p;
+    const { reason, ...b } = (await request.json()) as Partial<HseCfg> & { reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if ((reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (b.rate_base_hours !== undefined && (!(b.rate_base_hours >= 1) || b.rate_base_hours > 100000000)) errs.push({ path: '/rate_base_hours', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    hseState = { ...hseState, ...b, version: hseState.version + 1 };
+    return HttpResponse.json({ ...hseState }, tag(hseState.version));
+  }),
+  http.get(`${B}/hse/incidents/rates`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!hseState.enabled) return problem(404, 'not_found', 'The HSE incident module is switched off in Settings.');
+    const u = new URL(request.url).searchParams; const from = u.get('from') ?? ''; const to = u.get('to') ?? ''; const gb = u.get('group_by') ?? 'month';
+    const rows = HSE_INCIDENTS.filter((i) => i.date >= from && i.date <= to);
+    const key = (i: (typeof HSE_INCIDENTS)[number]) => (gb === 'month' ? i.date.slice(0, 7) : gb === 'severity' ? i.sev : gb === 'type' ? i.typ : 'S-001');
+    const keys = [...new Set(rows.map(key))].sort();
+    const items = keys.map((k) => {
+      const m = rows.filter((i) => key(i) === k); const rec = m.filter((i) => hseState.recordable_types.includes(i.typ) && hseState.recordable_severities.includes(i.sev)).length;
+      const hours = gb === 'month' ? hseExposure.filter((e) => e.month.slice(0, 7) === k).reduce((a, e) => a + e.hours, 0) : hseExposure.reduce((a, e) => a + e.hours, 0);
+      return { group_key: k, label: k, incidents: m.length, recordable: rec, injured: m.reduce((a, i) => a + i.injured, 0), lost_days: m.reduce((a, i) => a + i.lost, 0), hours, rate: hours > 0 ? Math.round((rec * hseState.rate_base_hours / hours) * 100) / 100 : null };
+    });
+    return HttpResponse.json({ from, to, group_by: gb, rate_base_hours: hseState.rate_base_hours, items });
+  }),
+  http.get(`${B}/hse/incidents/exposure`, () => { const g = guard(); if (g) return g; if (!hseState.enabled) return problem(404, 'not_found', 'The HSE incident module is switched off in Settings.'); return HttpResponse.json({ items: hseExposure }); }),
+  http.put(`${B}/hse/incidents/exposure`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!hseState.enabled) return problem(404, 'not_found', 'The HSE incident module is switched off in Settings.');
+    const b = (await request.json()) as { site_id: string; month: string; hours: number; note?: string };
+    if (!(b.hours >= 0)) return fields({ path: '/hours', code: 'invalid' });
+    const month = `${b.month.slice(0, 7)}-01`; const old = hseExposure.find((e) => e.site_id === b.site_id && e.month === month);
+    const row = { id: old?.id ?? `hse-exp-${hseExposure.length + 1}`, site_id: b.site_id, site_code: 'S-001', month, hours: b.hours, note: b.note ?? null };
+    hseExposure = old ? hseExposure.map((e) => (e === old ? row : e)) : [...hseExposure, row];
+    return HttpResponse.json({ id: row.id });
+  }),
+  http.delete(`${B}/hse/incidents/exposure/:id`, ({ params }) => {
+    const g = needAdmin(); if (g) return g;
+    hseExposure = hseExposure.filter((e) => e.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
   }),
   // ------------------------------------------------------------------ weather overlay (contract 0.15.2770, N-136)
   http.get(`${B}/settings/weather`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ...wxState }, tag(wxState.version)); }),

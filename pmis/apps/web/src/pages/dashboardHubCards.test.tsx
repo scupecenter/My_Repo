@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
@@ -6,7 +7,7 @@ import { HubCardsCard } from './dashboardHubCards';
 
 const na = { available: false };
 const ops = (over: Record<string, unknown>) => ({ approvals: na, warehouse_pending: na, quality: na, permits_hse: na, compare: na, finance: na, ...over }) as unknown as DashboardOps;
-const show = (o: DashboardOps | undefined) => render(<MemoryRouter><HubCardsCard ops={o} /></MemoryRouter>);
+const show = (o: DashboardOps | undefined) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><HubCardsCard ops={o} /></MemoryRouter></QueryClientProvider>);
 
 describe('HubCardsCard (FINAL-D1)', () => {
   it('draws nothing while the answer is loading', () => {
