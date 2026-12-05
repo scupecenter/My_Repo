@@ -276,6 +276,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/contractor-performance'],
   ['put', '/settings/contractor-performance'],
   // Contract 0.15.269: the manual partial-credit entries of the progress editor (apps/api: settings; migration 0543).
+  ['get', '/settings/video-link'],
+  ['put', '/settings/video-link'],
+  ['get', '/meetings/{id}/video-link'],
   ['get', '/settings/partial-credit'],
   ['put', '/settings/partial-credit'],
   // Contract 0.15.242: the generic alert rules (apps/api: settings; migration 0342).

@@ -12,6 +12,9 @@ import { uid } from './ids';
 import { SITE_COUNT, siteMeta } from './sites';
 
 const B = API_BASE;
+type VideoCfg = { version: number; enabled: boolean; url: string };
+const vidCfg = () => ((db().cfg as { videoLink?: VideoCfg }).videoLink ??= { version: 0, enabled: false, url: '' });
+const vidJson = () => ({ ...vidCfg(), updated_at: null, updated_by: null });
 const REGIONS: Record<string, number> = { tripoli: 1, 'tripoli area': 1, middle: 2, 'middle area': 2, wm: 3, zawia: 4, 'zawia area': 4, benghazi: 5, 'benghazi area': 5, gm: 6, sebha: 7, 'sebha area': 7, 'سبها': 7, 'طرابلس': 1 };
 const SCENARIOS = ['new_build', 'expansion', 'hot_swap', 'cold_swap', 'relocation'];
 const ALLOWED = new Set(['site_code', 'region', 'region_id', 'name', 'name_ar', 'owner_site_id', 'cluster_code', 'delivery_scenario', 'site_scenario', 'site_type', 'project_phase', 'delivery_batch',
@@ -192,4 +195,25 @@ export const siteCreationHandlers = [
     touch(d);
     return tagged(d);
   }),
+  http.get(`${B}/settings/video-link`, () => { const g = guard(); if (g) return g; if (viewer()?.key !== 'pm') return problem(403, 'action_forbidden', 'System Admin only'); const j = vidJson(); return HttpResponse.json(j, { headers: { ETag: `"${j.version}"` } }); }),
+  http.put(`${B}/settings/video-link`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (viewer()?.key !== 'pm') return problem(403, 'action_forbidden', 'System Admin only');
+    const h = request.headers.get('If-Match');
+    if (!h) return problem(428, 'precondition_required', 'If-Match is required');
+    if (Number(h.replace(/"/g, '')) !== vidCfg().version) return problem(412, 'precondition_failed', 'Changed by someone else; reload');
+    const b = (await request.json().catch(() => ({}))) as { reason?: string; enabled?: boolean; url?: string };
+    const errs: { path: string; code: string; message: string }[] = [];
+    const url = (b.url ?? '').trim();
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required', message: 'required' });
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required', message: 'required' });
+    if (url !== '' && !/^https:\/\/[^\s]+$/i.test(url)) errs.push({ path: '/url', code: 'invalid', message: 'https only' });
+    if (b.enabled && url === '') errs.push({ path: '/url', code: 'required', message: 'required' });
+    if (errs.length) return problem(422, 'validation_failed', 'Validation failed', { errors: errs });
+    Object.assign(vidCfg(), { enabled: b.enabled, url, version: vidCfg().version + 1 });
+    save();
+    const j = vidJson();
+    return HttpResponse.json(j, { headers: { ETag: `"${j.version}"` } });
+  }),
+  http.get(`${B}/meetings/:id/video-link`, ({ params }) => { const g = guard(); if (g) return g; const c = vidCfg(); return HttpResponse.json({ url: c.enabled && c.url ? c.url.replace('{id}', String(params.id)) : null }); }),
 ];

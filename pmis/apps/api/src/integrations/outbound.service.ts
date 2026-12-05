@@ -239,7 +239,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     const url = decryptSecret(this.key(), d.destination_id, d.secret_enc).toString("utf8");
     const bad = chatUrlProblem(url) ?? (await checkWebhookUrl(url));
     if (bad) return { ok: false, http: null, error: bad };
-    const title = String((d.payload as { title?: unknown } | null)?.title ?? "").slice(0, 300);
+    const title = String((d.payload as { title?: unknown } | null)?.title || (d.payload as { kind?: unknown } | null)?.kind || "").slice(0, 300);
     const res = await fetch(url, {
       method: "POST",
       redirect: "manual",

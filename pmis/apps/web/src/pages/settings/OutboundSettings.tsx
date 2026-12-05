@@ -21,7 +21,9 @@ type Dlg =
  * Settings, Alerts, Outbound (contract 0.15.475, D8): sends chosen in-app notification kinds to an https webhook (HMAC-signed) or an email address. OFF by default and
  * blocked by the disable_export lock. The payload carries the kind, the title, the ids and the link only. A webhook secret is write-only. Every change has a reason and an audit row.
  */
-const CHAT_EVENTS = ["approval_due", "sla_escalation"];
+/** AH-52: a chat destination may listen to any kind; webhook and email keep the kinds that are not chat-only (approval_due, sla_escalation stay chat-only). */
+const CHAT_ONLY_EVENTS = ["approval_due", "sla_escalation"];
+export const eventAllowed = (kind: "webhook" | "email" | "chat", e: string) => kind === "chat" || !CHAT_ONLY_EVENTS.includes(e);
 
 export function OutboundSettings() {
   const { t } = useTranslation();
@@ -201,7 +203,7 @@ export function OutboundSettings() {
           <div className="space-y-2">
             <label className="block text-sm">
               {t("outbound.kind")}
-              <select className="input mt-1 w-48" data-testid="outbound-kind" value={kind} disabled={!!dlg.dest} onChange={(e) => { const k = e.target.value === "email" ? "email" : e.target.value === "chat" ? "chat" : "webhook"; setKind(k); setEvents((v) => v.filter((x) => CHAT_EVENTS.includes(x) === (k === "chat"))); }}>
+              <select className="input mt-1 w-48" data-testid="outbound-kind" value={kind} disabled={!!dlg.dest} onChange={(e) => { const k = e.target.value === "email" ? "email" : e.target.value === "chat" ? "chat" : "webhook"; setKind(k); setEvents((v) => v.filter((x) => eventAllowed(k, x))); }}>
                 <option value="webhook">{t("outbound.kind_webhook")}</option>
                 <option value="email">{t("outbound.kind_email")}</option>
                 <option value="chat" data-testid="outbound-kind-chat">{t("outbound.kind_chat")}</option>
@@ -226,7 +228,7 @@ export function OutboundSettings() {
             <div className="text-sm">
               {t("outbound.events")}
               <div className="mt-1 grid grid-cols-1 gap-1 sm:grid-cols-2">
-                {s.event_kinds.filter((e) => CHAT_EVENTS.includes(e) === (kind === "chat")).map((e) => (
+                {s.event_kinds.filter((e) => eventAllowed(kind, e)).map((e) => (
                   <label key={e} className="flex items-center gap-2 text-xs">
                     <input type="checkbox" data-testid={`outbound-event-${e}`} checked={events.includes(e)} onChange={() => toggle(e)} />
                     {t(`outbound.event_${e}`)}

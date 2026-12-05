@@ -6048,6 +6048,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/video-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The video meeting link setting (8031)
+         * @description Migration 8031 (AH-52). OFF by default. System Admin only.
+         */
+        get: operations["getVideoLink"];
+        /**
+         * Save the video meeting link (System Admin, reason, If-Match, audited)
+         * @description Migration 8031. https only, up to 500 characters, no spaces; turning it on needs a link. Field errors: `invalid`, `required`.
+         */
+        put: operations["setVideoLink"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/meetings/{id}/video-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The video link of one meeting record (8031)
+         * @description Migration 8031 (AH-52). The link, or null while the setting is off or the record is not a meeting. Any signed-in user.
+         */
+        get: operations["getMeetingVideoLink"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/partial-credit": {
         parameters: {
             query?: never;
@@ -21332,6 +21376,17 @@ export interface components {
             } | null;
             claimed_at?: string | null;
             can_triage: boolean;
+        };
+        VideoLinkInput: {
+            enabled: boolean;
+            url: string;
+        };
+        /** @description Migration 8031. OFF until a System Admin sets an https link and turns it on. */
+        VideoLink: components["schemas"]["VideoLinkInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
         };
         WithReason: {
             reason: components["schemas"]["Reason"];
@@ -42404,6 +42459,87 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getVideoLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideoLink"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setVideoLink: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["VideoLinkInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideoLink"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getMeetingVideoLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The link. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        url: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     getPartialCredit: {
