@@ -6,7 +6,7 @@ import { createRec, PROC, team } from './reg-helpers';
 import type { Team } from './reg-helpers';
 
 /**
- * Migration 4130 (CP-03): a doc_sequences row may belong to one register and one of its text fields. On record creation the
+ * Migration 8006 (CP-03): a doc_sequences row may belong to one register and one of its text fields. On record creation the
  * register_records trigger fills the numbered field with the next number of the active sequence when it is empty; a typed number
  * always wins; a register without an active sequence is untouched. The admin door creates the sequence with register_key and
  * number_field (an active text field of the register), with a reason, audited.
@@ -38,7 +38,7 @@ const createSeq = async (body: Record<string, unknown> = {}) => adminApi.api.cal
 /** The valid Procurement payload without its number (the trigger must fill it), and with one typed (the trigger must not touch it). */
 const NO_NO = { scope: 'CW', delivery: 'Outsourced', pr_date: '2026-01-05', order_status: 'Open' };
 
-describe('register number sequences (4130)', () => {
+describe('register number sequences (8006)', () => {
   it('refuses a register sequence with an unknown register, an unknown field or a form kind', async () => {
     expect((await createSeq({ key: 'CP03-BAD-REG', register_key: 'no_such' })).status).toBe(422);
     expect((await createSeq({ key: 'CP03-BAD-FLD', number_field: 'no_such' })).status).toBe(422);

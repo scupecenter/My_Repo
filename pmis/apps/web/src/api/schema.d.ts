@@ -27956,7 +27956,7 @@ export interface components {
             /** @example DN-CW-TR */
             key: string;
             form_kind?: components["schemas"]["FormKind"] | null;
-            /** @description CP-03 (4130): set with number_field for a register sequence; the numbered field of a new record of this register is filled with the next number when it is empty (a typed number wins; no active sequence = typed as before). */
+            /** @description CP-03 (8006): set with number_field for a register sequence; the numbered field of a new record of this register is filled with the next number when it is empty (a typed number wins; no active sequence = typed as before). */
             register_key?: string | null;
             /** @description An active text field of the register. */
             number_field?: string | null;
@@ -56073,7 +56073,7 @@ export interface operations {
                      * @enum {string}
                      */
                     record_type?: "te_dn" | "cw_dn" | "te_rn" | "cw_rn" | "pl" | "open" | "adj";
-                    /** @description CP-03 (4130): a register sequence. Not with form_kind or record_type; region_id optional. */
+                    /** @description CP-03 (8006): a register sequence. Not with form_kind or record_type; region_id optional. */
                     register_key?: string;
                     /** @description Required with register_key: an active text field of the register. */
                     number_field?: string;
