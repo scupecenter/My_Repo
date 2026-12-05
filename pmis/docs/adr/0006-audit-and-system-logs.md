@@ -1,7 +1,7 @@
 # ADR 0006: The Audit Log and the System Log
 
 - Status: Accepted (tech-lead). Item 3 adds columns: request to database-engineer.
-- Related: CLAUDE.md "The Audit Log records every user action…", non-functional requirements (audit 10 years, system log 12 months); stories LG-01..LG-05; migration 0002; schema `audit_log`, `system_log`.
+- Related: owner-answers-2026-11-04.md "The Audit Log records every user action…", non-functional requirements (audit 10 years, system log 12 months); stories LG-01..LG-05; migration 0002; schema `audit_log`, `system_log`.
 
 ## Context
 The Audit Log records every user action with before and after values. It is append-only, nobody can edit it, and it is kept for 10 years and never deleted. The System/Error Log is separate and is purged after 12 months. Migration 0002 already blocks UPDATE, DELETE and TRUNCATE with triggers and REVOKE. The stories need a batch or bulk-action id, a "privileged" flag, step-up and MFA chips, and a delegate's "on behalf of".
