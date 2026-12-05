@@ -20030,6 +20030,7 @@ export interface components {
                 name_ar?: string | null;
                 worst_days?: number | null;
             })[];
+            list_motion?: components["schemas"]["UiListMotion"];
             regions: (components["schemas"]["PlanFreezeCounts"] & {
                 region_id: number;
             })[];
@@ -23362,12 +23363,18 @@ export interface components {
             navigation: boolean;
             pages: boolean;
         };
+        /** @description 0.15.1069: 0.15.1069: animation of list rows and cards and of counters (Settings > Screens > Interface). */
+        UiListMotion: {
+            rows?: boolean;
+            counters?: boolean;
+        };
         /** @description 0.15.185. The sections of the interface features setting; every section is complete. */
         UiFeatures: {
             avatars: components["schemas"]["UiAvatars"];
             new_badge: components["schemas"]["UiNewBadge"];
             inbox: components["schemas"]["UiInbox"];
             data_hub: components["schemas"]["UiDataHub"];
+            list_motion: components["schemas"]["UiListMotion"];
             row_quick: components["schemas"]["UiRowQuick"];
             dash_number_format: components["schemas"]["UiDashNumberFormat"];
             dash_empty_state?: components["schemas"]["UiDashEmptyState"];
