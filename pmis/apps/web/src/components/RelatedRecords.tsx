@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom';
 import { PeekLink } from './PeekLink';
 import { useTranslation } from 'react-i18next';
-import { useState } from 'react';
 import { relatedPage, useRelatedRecords } from '@/api/p4c';
+import { useRegisterLinkCatalogue } from '@/api/registerLinks';
+import { useState } from 'react';
 import type { components } from '@/api/schema';
 
 type Group = components['schemas']['RelatedRecordGroup'];
@@ -10,14 +11,22 @@ type Item = Group['items'][number];
 
 /** 0324: the records this record names and the records that name it, read from the link fields (one reader on the server, nothing stored).
  *  Shown only when there is something to show; a group the caller may not read is not sent. */
-export function RelatedRecords({ registerKey, entityId }: { registerKey: string; entityId: string }) {
+export function RelatedRecords({ registerKey, entityId, siteId, siteCode }: { registerKey: string; entityId: string; siteId?: string | null; siteCode?: string | null }) {
   const { t } = useTranslation();
   const q = useRelatedRecords(registerKey, entityId);
   const groups = q.data ?? [];
+  // L6: every active declared link that points at this register can start a new record of the other register with the link already filled
+  const incoming = (useRegisterLinkCatalogue().data?.links ?? []).filter((l) => l.to_register === registerKey && l.enabled !== false);
   // LH-2: the pages loaded with "Show more", by group
   const [more, setMore] = useState<Record<string, Item[]>>({});
   const [busy, setBusy] = useState('');
-  if (q.isError || groups.length === 0) return null;
+  if (q.isError || (groups.length === 0 && incoming.length === 0)) return null;
+  const newUrl = (from: string, field: string) => {
+    const p = new URLSearchParams({ record: 'new', link_field: field, link_to: entityId });
+    if (siteId) { p.set('link_site', siteId); if (siteCode) p.set('link_site_code', siteCode); }
+    p.set('link_label', `${t(`related.register.${registerKey}`, { defaultValue: registerKey })}${siteCode ? ` (${siteCode})` : ''}`);
+    return `/registers/${from}?${p.toString()}`;
+  };
   const load = async (g: Group, gk: string) => {
     setBusy(gk);
     try { const next = await relatedPage(registerKey, entityId, gk, g.items.length + (more[gk]?.length ?? 0)); setMore((m) => ({ ...m, [gk]: [...(m[gk] ?? []), ...next] })); } finally { setBusy(''); }
@@ -47,6 +56,15 @@ export function RelatedRecords({ registerKey, entityId }: { registerKey: string;
           );
         })}
       </ul>
+      {incoming.length > 0 && (
+        <div className="flex flex-wrap gap-2" data-testid="reg-related-new">
+          {incoming.map((l) => (
+            <Link key={`${l.from_register}-${l.field}`} className="btn" to={newUrl(l.from_register, l.field)} data-testid={`reg-related-new-${l.from_register}-${l.field}`}>
+              {t('related.new_linked', { register: t(`related.register.${l.from_register}`, { defaultValue: l.from_register }) })}
+            </Link>
+          ))}
+        </div>
+      )}
     </section>
   );
 }
