@@ -6868,6 +6868,11 @@
     "mean": "Mean weekly gain",
     "linear": "Fitted straight line"
   },
+  "pasteLimit": {
+    "title": "Table paste limit",
+    "note": "The most cells one paste or fill in a table may write at once (50 to 5000, default 500). A larger paste is refused with a message, nothing is partly written. Own save, reason and audit row.",
+    "max_cells": "Most cells per paste"
+  },
   "weather": {
     "title": "Weather",
     "none_yet": "No forecast for this site yet. It appears after the next refresh.",
