@@ -1,4 +1,4 @@
--- 7112_lock_check (contract 0.15.7112, U-09 step 5): one lock check by kind. Mirror: apps/api/prisma/migrations/7112_lock_check/migration.sql (kept identical).
+-- 7114_lock_check (contract 0.15.7112, U-09 step 5): one lock check by kind. Mirror: apps/api/prisma/migrations/7114_lock_check/migration.sql (kept identical).
 --
 -- Additive. No table or data move, no new permission key, no role, no access widening. After the one read model (locks_open, 4814) and the one door (lock_set, 4814)
 -- this is the one check: lock_check(kind, target, data, custom) sends the question to the check that already owns the kind, same answer, same error:

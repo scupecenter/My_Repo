@@ -8,6 +8,6 @@
 - `locks_open` gains `site_workflow_open` (view only, nothing moves). Test in `u09-locks-one-view.test.ts`: Open through `lock_set`, listed, locked again, gone.
 - Remaining after this: the site sequencing check, a column-lock door by kind, the one lock screen over `locks_open`.
 
-## Step 5: one check by kind (migration 7112)
+## Step 5: one check by kind (migration 7114)
 - `lock_check(kind, target, data, custom)` routes to the owning check (reg_lock_check / ent_lock_check / swl_site_locked); tests in `u09-locks-one-view.test.ts` (DB, CI).
 - Remaining after this: a column-lock door by kind, the one lock screen over `locks_open`.

@@ -114,7 +114,7 @@ describe('Open sites in locks_open (4837)', () => {
   });
 });
 
-describe('one check by kind (7112)', () => {
+describe('one check by kind (7114)', () => {
   it('a locked register record refuses lock_check for a non-admin and passes again after the unlock', async () => {
     await db.query('BEGIN');
     const rec = (await db.query(`SELECT id, register_key, version FROM register_records WHERE is_current LIMIT 1`)).rows[0] as { id: string; register_key: string; version: number | null } | undefined;
