@@ -7038,8 +7038,19 @@
       "cpi.ahead": "CPI، تحت الميزانية",
       "cpi.on": "CPI، ضمن الميزانية",
       "cpi.behind": "CPI، فوق الميزانية",
-      "cpi.explain": "CPI، الشرح"
+      "cpi.explain": "CPI، الشرح",
+      "score.green.label": "الدرجة، جيد، التسمية",
+      "score.green.explain": "الدرجة، جيد، الشرح",
+      "score.amber.label": "الدرجة، متابعة، التسمية",
+      "score.amber.explain": "الدرجة، متابعة، الشرح",
+      "score.red.label": "الدرجة، ضعيف، التسمية",
+      "score.red.explain": "الدرجة، ضعيف، الشرح"
     }
+  },
+  "scoreReading": {
+    "green": { "label": "جيد", "explain": "عند خط الأخضر المحدد في الإعدادات أو فوقه: على المسار." },
+    "amber": { "label": "تنبيه", "explain": "بين خطي الكهرماني والأخضر في الإعدادات: يحتاج متابعة." },
+    "red": { "label": "ضعيف", "explain": "تحت خط الكهرماني في الإعدادات: يلزم تحرك فوري." }
   },
   "tabActivities": {
     "title": "أنشطة تبويبات اللوحة",

@@ -6,7 +6,7 @@ import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
 
-const KEYS = ["spi.ahead", "spi.on", "spi.behind", "spi.explain", "cpi.ahead", "cpi.on", "cpi.behind", "cpi.explain"] as const;
+const KEYS = ["spi.ahead", "spi.on", "spi.behind", "spi.explain", "cpi.ahead", "cpi.on", "cpi.behind", "cpi.explain", "score.green.label", "score.green.explain", "score.amber.label", "score.amber.explain", "score.red.label", "score.red.explain"] as const;
 
 /** Both edges are numbers above 0 up to 10 and the lower edge is below the upper edge. */
 export function edgesInvalid(lower: number, upper: number): boolean {

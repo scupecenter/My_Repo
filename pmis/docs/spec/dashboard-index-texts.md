@@ -8,3 +8,7 @@ Part 1 (`dashboard-index-reading.md`) shows every SPI and CPI value with a label
 - `IndexReading` reads the setting itself, so every place that shows SPI or CPI (Project Status chip, S-curve, the CPI card that follows) uses the same edges and wording.
 - Covered: edges, labels, explanations, EN and AR. Excluded: the RAG colours (still from Settings > Dashboard thresholds), stored history. No permission logic changed.
 - Rollout: applies to all SPI/CPI readings (Project Status, S-curve). The CPI card and finance hub lines pick it up when they use `IndexReading`.
+
+## Merge order note (2026-12-03)
+
+The copy of migration 3818_dash_index_texts on this branch is older than the one on #1049 (feat/dash-index-wording, updated 2026-12-02). Rebase or merge this branch after #1049 merges, and keep #1049's version of 3818 (the db/sql mirror and the prisma migration dir together).
