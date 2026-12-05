@@ -1,6 +1,6 @@
 import '@/i18n';
 import { act, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { daysUntil, dueTone, relativeDue } from '@/lib/relativeDue';
 import { setExtra } from '@/lib/uiExtras';
 import { RelDue } from './RelDue';
@@ -8,7 +8,7 @@ import { RelDue } from './RelDue';
 /** Item 4: relative due dates with colours. */
 const today = new Date(2026, 10, 28, 23, 30);
 const ymd = (d: number) => { const x = new Date(2026, 10, 28 + d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
-afterEach(() => { act(() => setExtra('relative_due', true)); });
+afterEach(() => { act(() => setExtra('relative_due', true)); vi.useRealTimers(); });
 
 describe('relative due dates', () => {
   it('counts calendar days, even late in the evening', () => {
@@ -30,6 +30,9 @@ describe('relative due dates', () => {
     expect(relativeDue(3, 'ar')).toMatch(/3|٣/);
   });
   it('shows the chip with its tone, hides for a finished task, a bad date and when switched off', () => {
+    // RelDue reads the real clock; pin it to the `today` the ymd() dates are built from so the test is deterministic on any date.
+    vi.useFakeTimers();
+    vi.setSystemTime(today);
     const { rerender } = render(<RelDue date={ymd(-2)} />);
     expect(screen.getByTestId('rel-due')).toHaveAttribute('data-tone', 'late');
     expect(screen.getByTestId('rel-due')).toHaveTextContent('2 days ago');
