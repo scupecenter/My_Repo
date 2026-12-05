@@ -1,5 +1,5 @@
--- 5068_notification_channel_kinds_after_chat (contract 0.15.5068, N-063): the union of 4038 and 5066.
--- Mirror: db/sql/5068_notification_channel_kinds_after_chat.sql (kept byte-identical).
+-- 5070_notification_channel_kinds_after_chat (contract 0.15.5070, N-063): the union of 4038 and 5066.
+-- Mirror: db/sql/5070_notification_channel_kinds_after_chat.sql (kept byte-identical).
 --
 -- 4038 added the messenger channel kinds (whatsapp, sms, telegram, mock); 5066 then re-created the kind CHECK and
 -- admin_save_outbound_destination with (webhook, email, chat) only, which dropped the channel kinds again. This
