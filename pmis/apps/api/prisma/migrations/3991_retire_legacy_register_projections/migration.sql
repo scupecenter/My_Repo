@@ -12,7 +12,7 @@
 --      p4a_feed_rf and p4a_feed_acquisition lose their typed-table INSERT (their site side effects stay, the acquisition sign-off read moves to
 --      register_records); p4a_feed_readiness and p4a_feed_as_built are pure projections and are dropped with their dispatch arms; trigger zz_p4a_feed
 --      is recreated without readiness_handover and as_built.
---   3. Reader repoint inside SQL: the readiness branch of view site360_master_values reads register_records.
+--   3. Reader repoint inside SQL: the readiness branch of view site_master_values reads register_records.
 --   4. Lists in step: site_merge_tables() loses the ten retired tables (issues stays until part 2); data_reset_plan() and data_reset_core() lose the
 --      eleven names (patched in place, anchor-checked, the 1629 pattern).
 --   3f. The F5 same-site snag rule moves to the register layer: reg_validate_catalog_base refuses a Quality record whose data names
@@ -165,10 +165,10 @@ CREATE TRIGGER zz_p4a_feed AFTER UPDATE OF state ON register_records
   EXECUTE FUNCTION p4a_feed_on_approved();
 
 -- ---------------------------------------------------------------------------------------------------------------------
--- 3. The one SQL reader inside a view: the readiness branch of site360_master_values reads the register (0121, Master EW5/FK5). The latest
+-- 3. The one SQL reader inside a view: the readiness branch of site_master_values reads the register (0121, Master EW5/FK5). The latest
 --    definition (0132) is re-stated with the branch repointed; the column list is unchanged.
 -- ---------------------------------------------------------------------------------------------------------------------
-CREATE OR REPLACE VIEW site360_master_values WITH (security_invoker = true) AS
+CREATE OR REPLACE VIEW site_master_values WITH (security_invoker = true) AS
 SELECT x.site_id, x.ord, x.value, 'site'::text AS kind, NULL::text AS register_key,
   'site'::text AS src_kind, NULL::text AS src_ref, NULL::uuid AS src_id, x.field AS src_field
 FROM (
@@ -193,7 +193,7 @@ FROM (
   WHERE s.is_active
 ) x
 UNION ALL
--- task-backed columns (0121: read from site360_task_cells; the source is the instance whose value is shown)
+-- task-backed columns (0121: read from site_master_task_cells; the source is the instance whose value is shown)
 SELECT t.site_id, t.ord,
   CASE WHEN bool_or(t.projection = 'latest') THEN max(t.value) ELSE min(t.value) END AS value,
   'task'::text AS kind,
@@ -204,7 +204,7 @@ SELECT t.site_id, t.ord,
        ELSE (array_agg(t.task_id ORDER BY t.value ASC NULLS LAST, t.task_id))[1] END AS src_id,
   CASE WHEN bool_or(t.projection = 'latest') THEN (array_agg(t.field_key ORDER BY t.value DESC NULLS LAST, t.task_id))[1]
        ELSE (array_agg(t.field_key ORDER BY t.value ASC NULLS LAST, t.task_id))[1] END AS src_field
-FROM site360_task_cells t
+FROM site_master_task_cells t
 GROUP BY t.site_id, t.ord
 UNION ALL
 -- register-owned columns: the current record of the site in the source register (its external party, or a field of its data)
@@ -259,7 +259,7 @@ FROM (
   ORDER BY pr.site_id, coalesce(pr.po_wo_date, pr.pr_date) NULLS LAST, pr.id
 ) f
 JOIN sites s ON s.id = f.site_id AND s.is_active
-CROSS JOIN LATERAL (VALUES (36, site360_party_name(f.party_id), 'party_id'), (37, site360_team_name(f.team_id), 'team_id')) AS v(ord, value, field)
+CROSS JOIN LATERAL (VALUES (36, site_master_party_name(f.party_id), 'party_id'), (37, site_master_team_name(f.team_id), 'team_id')) AS v(ord, value, field)
 UNION ALL
 -- BW GECOL Status (0119): the workbook formula (Master!BW5 over GECOL!R) from the GECOL scope AC and the approved GECOL record of the site
 SELECT s.id, 75,
@@ -437,7 +437,7 @@ WHERE p.permit_type = 'Access - TE' AND p.status = 'Approved' AND p.valid_from I
 GROUP BY p.site_id
 UNION ALL
 -- 0121: CE Vendor Team: the team of the first order of scope "TE Installation" that is neither cancelled nor rejected (Master!CE5)
-SELECT f.site_id, 83, site360_team_name(f.team_id), 'register'::text, 'procurement'::text,
+SELECT f.site_id, 83, site_master_team_name(f.team_id), 'register'::text, 'procurement'::text,
   'register'::text, 'register'::text, f.register_record_id, 'team_id'::text
 FROM (
   SELECT DISTINCT ON (pr.site_id) pr.site_id, pr.team_id, pr.register_record_id
@@ -460,7 +460,7 @@ SELECT c.site_id, 104, trim_scale(c.value::numeric - a.rsl::numeric)::text, 'reg
   'derived'::text, 'register'::text, a.id, 'rsl'::text
 FROM (
   SELECT DISTINCT ON (tc.site_id) tc.site_id, btrim(tc.value) AS value
-  FROM site360_task_cells tc
+  FROM site_master_task_cells tc
   WHERE tc.letter = 'CY' AND tc.value ~ '^\s*-?[0-9]+(\.[0-9]+)?\s*$'
   ORDER BY tc.site_id, tc.task_id
 ) c
@@ -480,9 +480,9 @@ SELECT w.site_id, 111,
   'derived'::text, 'task'::text, w.task_id, 'window_start, window_end'::text
 FROM (
   SELECT tc.site_id, (array_agg(tc.task_id ORDER BY tc.task_id))[1] AS task_id,
-    max(site360_date(tc.value)) FILTER (WHERE tc.letter = 'DD') AS s,
-    max(site360_date(tc.value)) FILTER (WHERE tc.letter = 'DE') AS e
-  FROM site360_task_cells tc
+    max(site_master_date(tc.value)) FILTER (WHERE tc.letter = 'DD') AS s,
+    max(site_master_date(tc.value)) FILTER (WHERE tc.letter = 'DE') AS e
+  FROM site_master_task_cells tc
   WHERE tc.letter IN ('DD', 'DE')
   GROUP BY tc.site_id
 ) w
@@ -493,8 +493,8 @@ SELECT s.id, 112, cal_add_workdays(dp.d, coalesce(r.max_working_days, 0))::text,
   'derived'::text, 'task'::text, dp.task_id, 'actual_date + S-5'::text
 FROM sites s
 JOIN (
-  SELECT DISTINCT ON (tc.site_id) tc.site_id, tc.task_id, site360_date(tc.value) AS d
-  FROM site360_task_cells tc
+  SELECT DISTINCT ON (tc.site_id) tc.site_id, tc.task_id, site_master_date(tc.value) AS d
+  FROM site_master_task_cells tc
   WHERE tc.letter = 'DP'
   ORDER BY tc.site_id, tc.value DESC NULLS LAST, tc.task_id
 ) dp ON dp.site_id = s.id
@@ -530,8 +530,8 @@ CROSS JOIN LATERAL (VALUES
   (144, nullif(c.cluster_code, ''), 'cluster_id'),
   (147, CASE
      WHEN nullif(c.cluster_code, '') IS NULL THEN 'Missing Cluster ID'
-     ELSE CASE (SELECT count(DISTINCT s2.id) FROM sites s2 JOIN site360_task_cells e ON e.site_id = s2.id AND e.letter = 'EP'
-                WHERE s2.cluster_id = s.cluster_id AND s2.is_active AND site360_date(e.value) IS NOT NULL)
+     ELSE CASE (SELECT count(DISTINCT s2.id) FROM sites s2 JOIN site_master_task_cells e ON e.site_id = s2.id AND e.letter = 'EP'
+                WHERE s2.cluster_id = s.cluster_id AND s2.is_active AND site_master_date(e.value) IS NOT NULL)
             WHEN 0 THEN 'No Source' WHEN 1 THEN 'Valid' ELSE 'Multiple Sources' END
    END, 'cluster_id, EP')
 ) AS v(ord, value, field)
@@ -543,11 +543,11 @@ SELECT rr.site_id, v.ord, v.value, 'register'::text, 'readiness_handover'::text,
   'register'::text, 'register'::text, rr.id, v.field
 FROM (SELECT DISTINCT ON (entity_id) * FROM public.register_records WHERE register_key = 'readiness_handover' AND state = 'approved' ORDER BY entity_id, version DESC) rr
 JOIN sites s ON s.id = rr.site_id AND s.is_active
-CROSS JOIN LATERAL (SELECT site360_date(rr.data ->> 'hoto_package_actual_date') AS h, site360_date(rr.data ->> 'access_keys_handover_date') AS k) d
+CROSS JOIN LATERAL (SELECT site_master_date(rr.data ->> 'hoto_package_actual_date') AS h, site_master_date(rr.data ->> 'access_keys_handover_date') AS k) d
 CROSS JOIN LATERAL (VALUES
   (153, CASE WHEN d.h BETWEEN DATE '2020-01-01' AND DATE '2035-12-31' AND d.k BETWEEN DATE '2020-01-01' AND DATE '2035-12-31'
              THEN greatest(d.h, d.k)::text END, 'hoto_package_actual_date, access_keys_handover_date'),
-  (167, site360_date(rr.data ->> 'obligations_closure_date')::text, 'obligations_closure_date')
+  (167, site_master_date(rr.data ->> 'obligations_closure_date')::text, 'obligations_closure_date')
 ) AS v(ord, value, field)
 WHERE v.value IS NOT NULL
 UNION ALL
@@ -556,8 +556,8 @@ UNION ALL
 SELECT b.site_id, v.ord, v.value, 'task'::text, NULL::text,
   'derived'::text, 'task'::text, b.task_id, v.field
 FROM (
-  SELECT DISTINCT ON (tc.site_id, tc.letter) tc.site_id, tc.letter, tc.task_id, site360_date(tc.value) AS d
-  FROM site360_task_cells tc
+  SELECT DISTINCT ON (tc.site_id, tc.letter) tc.site_id, tc.letter, tc.task_id, site_master_date(tc.value) AS d
+  FROM site_master_task_cells tc
   WHERE tc.letter IN ('BV', 'EL')
   ORDER BY tc.site_id, tc.letter, tc.value DESC NULLS LAST, tc.task_id
 ) b
@@ -583,8 +583,8 @@ FROM (
 ) d
 JOIN sites s ON s.id = d.site_id AND s.is_active
 CROSS JOIN LATERAL (VALUES
-  (CASE d.record_type WHEN 'cw' THEN 170 ELSE 175 END, site360_date(d.data ->> 'rfd_date')::text, 'rfd_date'),
-  (CASE d.record_type WHEN 'cw' THEN 173 ELSE 178 END, site360_date(d.data ->> 'work_end_date')::text, 'work_end_date')
+  (CASE d.record_type WHEN 'cw' THEN 170 ELSE 175 END, site_master_date(d.data ->> 'rfd_date')::text, 'rfd_date'),
+  (CASE d.record_type WHEN 'cw' THEN 173 ELSE 178 END, site_master_date(d.data ->> 'work_end_date')::text, 'work_end_date')
 ) AS v(ord, value, field)
 WHERE v.value IS NOT NULL
 UNION ALL
@@ -1241,12 +1241,23 @@ DO $$
 DECLARE def text; new_def text; old text; new text;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  old := $a$    'baseline_entries', 'change_requests', 'rf_design_records', 'acquisition_candidates', 'procurement_records', 'gecol_records', 'hlc_records',
-    'hlc_pr_links', 'hlc_legacy_migrations', 'permit_records', 'quality_inspections', 'issues', 'risks', 'readiness_handover', 'as_built_records',
-    'meetings', 'meeting_actions', 'warehouse_serials', 'warehouse_site_qty',$a$;
-  new := $a$    'baseline_entries', 'change_requests',
-    'hlc_pr_links', 'hlc_legacy_migrations', 'issues', 'risks',
-    'warehouse_serials', 'warehouse_site_qty',$a$;
+  old := $a$    ('rf_design_records', 'delete', 'rf_design', 'coalesce((SELECT x.parts FROM pg_temp.reset_rec x WHERE x.id = t.register_record_id), CASE WHEN public.data_reset_narrow() IS NULL THEN ARRAY[''rf_design''] ELSE ''{}''::text[] END)'), ('acquisition_candidates', 'delete', 'acquisition', 'coalesce((SELECT x.parts FROM pg_temp.reset_rec x WHERE x.id = t.register_record_id), CASE WHEN public.data_reset_narrow() IS NULL THEN ARRAY[''acquisition''] ELSE ''{}''::text[] END)'),
+    ('procurement_records', 'delete', 'procurement', 'coalesce((SELECT x.parts FROM pg_temp.reset_rec x WHERE x.id = t.register_record_id), CASE WHEN public.data_reset_narrow() IS NULL THEN ARRAY[''procurement''] ELSE ''{}''::text[] END)'), ('assignment_readiness', 'delete', 'procurement', 'coalesce((SELECT x.parts FROM pg_temp.reset_ent x WHERE x.entity_id = t.procurement_entity_id), CASE WHEN public.data_reset_narrow() IS NULL THEN ARRAY[''procurement''] ELSE ''{}''::text[] END)'),
+    ('gecol_records', 'delete', 'gecol', 'coalesce((SELECT x.parts FROM pg_temp.reset_rec x WHERE x.id = t.register_record_id), CASE WHEN public.data_reset_narrow() IS NULL THEN ARRAY[''gecol''] ELSE ''{}''::text[] END)'),
+    ('hlc_records', 'delete', 'hlc', 'coalesce((SELECT x.parts FROM pg_temp.reset_rec x WHERE x.id = t.register_record_id), CASE WHEN public.data_reset_narrow() IS NULL THEN ARRAY[''hlc''] ELSE ''{}''::text[] END)'), ('hlc_legacy_migrations', 'delete', 'hlc', 'coalesce((SELECT x.parts FROM pg_temp.reset_rec x WHERE x.id = t.hlc_record_id), CASE WHEN public.data_reset_narrow() IS NULL THEN ARRAY[''hlc''] ELSE ''{}''::text[] END)'),
+    ('hlc_pr_links', 'delete', '*', 'coalesce((SELECT r.parts FROM pg_temp.reset_rec r WHERE r.id = t.hlc_record_id), ARRAY[''hlc'']) || CASE WHEN public.data_reset_narrow() IS NULL THEN ARRAY[''procurement''] ELSE coalesce((SELECT e.parts FROM pg_temp.reset_ent e WHERE e.entity_id = t.procurement_entity_id), ''{}''::text[]) END'),
+    ('permit_records', 'delete', 'permits', 'coalesce((SELECT x.parts FROM pg_temp.reset_rec x WHERE x.id = t.register_record_id), CASE WHEN public.data_reset_narrow() IS NULL THEN ARRAY[''permits''] ELSE ''{}''::text[] END)'),
+    ('quality_inspections', 'delete', 'quality', 'ARRAY[''quality'']'), ('snags', 'delete', 'quality', 'ARRAY[''quality'']'),
+    ('snag_photos', 'delete', 'quality', 'ARRAY[''quality'']'), ('snag_level_voters', 'delete', 'quality', 'ARRAY[''quality'']'),
+    ('issues', 'delete', 'issues', 'coalesce((SELECT x.parts FROM pg_temp.reset_rec x WHERE x.id = t.register_record_id), CASE WHEN public.data_reset_narrow() IS NULL THEN ARRAY[''issues''] ELSE ''{}''::text[] END)'), ('risks', 'delete', 'risks', 'coalesce((SELECT x.parts FROM pg_temp.reset_rec x WHERE x.id = t.register_record_id), CASE WHEN public.data_reset_narrow() IS NULL THEN ARRAY[''risks''] ELSE ''{}''::text[] END)'),
+    ('readiness_handover', 'delete', 'readiness', 'coalesce((SELECT x.parts FROM pg_temp.reset_rec x WHERE x.id = t.register_record_id), CASE WHEN public.data_reset_narrow() IS NULL THEN ARRAY[''readiness''] ELSE ''{}''::text[] END)'), ('as_built_records', 'delete', 'as_built', 'ARRAY[''as_built'']'),
+    ('meetings', 'delete', 'meetings', 'ARRAY[''meetings'']'), ('meeting_actions', 'delete', 'meetings', 'ARRAY[''meetings'']'),$a$;
+  new := $a$    ('assignment_readiness', 'delete', 'procurement', 'coalesce((SELECT x.parts FROM pg_temp.reset_ent x WHERE x.entity_id = t.procurement_entity_id), CASE WHEN public.data_reset_narrow() IS NULL THEN ARRAY[''procurement''] ELSE ''{}''::text[] END)'),
+    ('hlc_legacy_migrations', 'delete', 'hlc', 'coalesce((SELECT x.parts FROM pg_temp.reset_rec x WHERE x.id = t.hlc_record_id), CASE WHEN public.data_reset_narrow() IS NULL THEN ARRAY[''hlc''] ELSE ''{}''::text[] END)'),
+    ('hlc_pr_links', 'delete', '*', 'coalesce((SELECT r.parts FROM pg_temp.reset_rec r WHERE r.id = t.hlc_record_id), ARRAY[''hlc'']) || CASE WHEN public.data_reset_narrow() IS NULL THEN ARRAY[''procurement''] ELSE coalesce((SELECT e.parts FROM pg_temp.reset_ent e WHERE e.entity_id = t.procurement_entity_id), ''{}''::text[]) END'),
+    ('snags', 'delete', 'quality', 'ARRAY[''quality'']'),
+    ('snag_photos', 'delete', 'quality', 'ARRAY[''quality'']'), ('snag_level_voters', 'delete', 'quality', 'ARRAY[''quality'']'),
+    ('issues', 'delete', 'issues', 'coalesce((SELECT x.parts FROM pg_temp.reset_rec x WHERE x.id = t.register_record_id), CASE WHEN public.data_reset_narrow() IS NULL THEN ARRAY[''issues''] ELSE ''{}''::text[] END)'), ('risks', 'delete', 'risks', 'coalesce((SELECT x.parts FROM pg_temp.reset_rec x WHERE x.id = t.register_record_id), CASE WHEN public.data_reset_narrow() IS NULL THEN ARRAY[''risks''] ELSE ''{}''::text[] END)'),$a$;
   IF (length(def) - length(replace(def, old, ''))) / length(old) <> 1 THEN
     RAISE EXCEPTION 'data_reset_plan: the legacy register projection list was not found exactly once (3991)';
   END IF;
