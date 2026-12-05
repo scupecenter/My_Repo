@@ -678,7 +678,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   const fitText = (id: string, r: (typeof items)[number]): FitSample | null => {
     if (id.startsWith("f:")) {
       const c = fieldCols.find((x) => `f:${x.code}` === id);
-      const txt = c ? showValue(c, r.data[c.code], i18n.language, t) : "";
+      const txt = c ? showValue(c, r.data[c.code], i18n.language, t, undefined, { row: r.data }) : "";
       return txt === ", " ? null : txt;
     }
     switch (id) {
@@ -708,7 +708,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   const liveRules = tbl.rules?.filter((r) => formatCols.some((c) => c.id === r.col));
   const fmtOf = (r: (typeof items)[number], id: string) => {
     const c = fieldCols.find((x) => `f:${x.code}` === id);
-    return c ? { v: r.data[c.code] as unknown, shown: showValue(c, r.data[c.code], i18n.language, t) } : { v: undefined, shown: undefined };
+    return c ? { v: r.data[c.code] as unknown, shown: showValue(c, r.data[c.code], i18n.language, t, undefined, { row: r.data }) } : { v: undefined, shown: undefined };
   };
   const cellFmt = (id: string, r: (typeof items)[number]) => {
     const x = fmtOf(r, id);
@@ -719,8 +719,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     if (id.startsWith("f:")) {
       const c = fieldCols.find((x) => `f:${x.code}` === id);
       if (!c) return <Empty />;
-      const txt = showValue(c, r.data[c.code], i18n.language, t);
-      return txt === "-" ? <Empty /> : <FieldValue f={c} v={r.data[c.code]} colors={tbl.display.colors} testid={`reg-cell-${r.id}-${c.code}`} />;
+      const txt = showValue(c, r.data[c.code], i18n.language, t, undefined, { row: r.data });
+      return txt === "-" ? <Empty /> : <FieldValue f={c} v={r.data[c.code]} row={r.data} colors={tbl.display.colors} testid={`reg-cell-${r.id}-${c.code}`} />;
     }
     switch (id) {
       case "site":
