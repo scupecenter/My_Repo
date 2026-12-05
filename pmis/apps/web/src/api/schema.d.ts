@@ -17341,6 +17341,13 @@ export interface components {
             company_id?: string;
             /** @enum {string} */
             group_by?: "state" | "region" | "record_type" | "site_code";
+            /** @description Code of one column of the report: the rows are sorted by it (numbers as numbers, text with numeric collation, empty values last, stable). 422 when the report has no such column. */
+            sort_by?: string;
+            /**
+             * @description Ascending when omitted.
+             * @enum {string}
+             */
+            sort_dir?: "asc" | "desc";
         };
         ReportSendInput: {
             recipients: string[];
@@ -17354,6 +17361,13 @@ export interface components {
             company_id?: string;
             /** @enum {string} */
             group_by?: "state" | "region" | "record_type" | "site_code";
+            /** @description Code of one column of the report: the rows are sorted by it (numbers as numbers, text with numeric collation, empty values last, stable). 422 when the report has no such column. */
+            sort_by?: string;
+            /**
+             * @description Ascending when omitted.
+             * @enum {string}
+             */
+            sort_dir?: "asc" | "desc";
         };
         ReportSendResult: {
             /** Format: uuid */

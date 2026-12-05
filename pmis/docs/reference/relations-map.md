@@ -277,9 +277,7 @@ Team overlay: the Sites calendar reads task_instances (planned date, claimant) t
 
 **Report builder (`/reports`).** No new relations; a report is a saved view (`register-<key>`) run through `POST /exports/master` (`view` block) or scheduled through `PUT /exports/schedules` (`spec.view`); the Data hub links to it. Export grant, regions and field rules are re-checked on every run.
 
-
 **Typo-tolerant search (N-090, 0.15.865).** `GET /search` falls back to pg_trgm similarity (`SearchGroup.fuzzy`) when a group has no exact match; the indexes are the existing trigram GIN ones, no table or setting.
-
 
 2026-11-28 (0.15.480, migration 0621): `plan_freezes` x `plan_freeze_rows` hold a named frozen copy of the approved baseline date of every active site's milestones (no foreign key to `sites`, so a later re-baseline never rewrites a freeze; the variance report joins `sites` and `task_instances` on read). Both tables are registered in the data reset plan as a sites delete. See `docs/customer/plan-baselines.md`.
 
