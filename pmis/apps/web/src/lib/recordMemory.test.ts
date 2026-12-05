@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { exportRecordMemory, hydrateRecordMemory, setRecordMemoryPersist } from './recordMemory';
 import { PINNED_RECORDS_MAX, RECENT_RECORDS_MAX, clearRecentRecords, recordChanged, resetRecordMemory, siteSignature, togglePinRecord, visitRecord, type RecRef } from './recordMemory';
 
 const rec = (n: number): RecRef => ({ kind: 'site', id: `id-${n}`, code: `TR${n}`, name: `Site ${n}`, path: `/sites/id-${n}` });
@@ -43,5 +44,26 @@ describe('pins, recents and the changed dot', () => {
     clearRecentRecords();
     expect(snapshot().recent).toHaveLength(0);
     expect(snapshot().pins).toHaveLength(1);
+  });
+});
+
+describe('UX-13 phase 3: server side record memory', () => {
+  beforeEach(() => { resetRecordMemory(); setRecordMemoryPersist(null); });
+  it('sends every change to the persist hook, and a hydrate from the server does not send it back', () => {
+    const persist = vi.fn();
+    setRecordMemoryPersist(persist);
+    visitRecord(rec(1), 's');
+    expect(persist).toHaveBeenCalledTimes(1);
+    expect(persist.mock.calls[0]![0].recent[0].id).toBe('id-1');
+    hydrateRecordMemory({ pins: [rec(2)], recent: [rec(3), { kind: 'x' }], seen: { 'id-2': 'sig', bad: 5 } });
+    expect(persist).toHaveBeenCalledTimes(1);
+    expect(snapshot().pins.map((p) => p.id)).toEqual(['id-2']);
+    expect(snapshot().recent.map((p) => p.id)).toEqual(['id-3']);
+    setRecordMemoryPersist(null);
+  });
+  it('exports nothing when the memory is empty', () => {
+    expect(exportRecordMemory()).toBeNull();
+    visitRecord(rec(1), 's');
+    expect(exportRecordMemory()?.recent).toHaveLength(1);
   });
 });
