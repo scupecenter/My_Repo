@@ -2,13 +2,18 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { components } from '@/api/schema';
 import { buildGantt, pos, whatIf } from '@/lib/gantt';
+import { loadPref, savePref } from '@/lib/localPref';
 import { SiteNetwork } from './SiteNetwork';
 
 type SiteDetail = components['schemas']['SiteDetail'];
 
+const BARS_KEY = 'pmis.site.gantt.bars';
+
 /** Read-only timeline of the stages: baseline (hollow), planned (outline) and actual (filled) dates, the dependency between each stage and the one it waits for, and a line for today. No editing: a date changes only through the existing change and approval flow. */
 export function SiteGantt({ site, today }: { site: SiteDetail; today?: string }) {
   const { t, i18n } = useTranslation();
+  // per-viewer choice, remembered: bars with the duration of each stage (default) or the dates only
+  const [bars, setBars] = useState<boolean>(() => loadPref<boolean>(BARS_KEY, true));
   const [view, setView] = useState<'timeline' | 'network'>('timeline'); // C-092: the layout choice of the card
   const m = buildGantt(site.pipeline, today ?? new Date().toISOString().slice(0, 10));
   const [wiCode, setWiCode] = useState('');
@@ -42,6 +47,10 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
       {view === 'network' && <SiteNetwork model={m} />}
       <p className="mb-2 mt-1 text-xs text-mute">{view === 'network' ? t('gantt.network_legend') : t('gantt.legend')}</p>
       {view === 'timeline' && (<>
+      <label className="mb-2 inline-flex items-center gap-1.5 text-xs">
+        <input type="checkbox" className="accent-[var(--accent)]" checked={bars} onChange={(e) => { setBars(e.target.checked); savePref(BARS_KEY, e.target.checked); }} data-testid="gantt-bars-toggle" />
+        {t('gantt.bars')}
+      </label>
       {crit.finish !== null && crit.codes.length > 0 && (
         <p className="mb-2 rounded border border-line bg-card2 px-2 py-1 text-xs" data-testid="gantt-critical-summary" title={t('gantt.critical_tip')}>
           <span className="font-semibold">{t('gantt.critical')}</span>{' '}
@@ -91,6 +100,13 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
                       className={`absolute top-1/2 h-0.5 -translate-y-1/2 ${dep.conflict ? 'bg-late' : 'bg-accent/40'}`}
                       style={{ left: `${lo}%`, width: `${hi - lo}%` }}
                     />
+                  )}
+                  {bars && r.bar && r.bar.days > 0 && (
+                    <span data-testid={`gantt-bar-${r.code}`} title={t('gantt.bar_days', { count: r.bar.days })} className="absolute top-1/2 h-2.5 -translate-y-1/2 rounded bg-accent/25"
+                      style={{ left: `${pos(m, r.bar.from)}%`, width: `${pos(m, r.bar.to) - pos(m, r.bar.from)}%` }} />
+                  )}
+                  {bars && r.bar && r.bar.days > 0 && (
+                    <span aria-hidden className="absolute top-1/2 z-10 -translate-y-1/2 ps-1 text-[10px] text-mute" style={{ left: `${pos(m, r.bar.to)}%` }}>{t('gantt.bar_days_short', { count: r.bar.days })}</span>
                   )}
                   {dot(r.baseline, 'border-2 border-mute bg-card', t('gantt.baseline'))}
                   {dot(r.planned, 'border-2 border-accent bg-card', t('gantt.planned'))}

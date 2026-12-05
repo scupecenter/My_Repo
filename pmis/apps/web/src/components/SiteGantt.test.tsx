@@ -15,6 +15,16 @@ describe('SiteGantt', () => {
     expect(screen.getByTestId('gantt-conflicts')).toBeTruthy();
     expect(screen.getByTestId('gantt-today')).toBeTruthy();
   });
+  it('draws a bar for the duration of a stage, and the viewer can switch the bars off', () => {
+    const site = { pipeline: [node('A', undefined, '2026-02-10'), node('B', '2026-03-01'), node('C', '2026-02-20')] } as never;
+    render(<SiteGantt site={site} today="2026-02-25" />);
+    expect(screen.queryByTestId('gantt-bar-A')).toBeNull();
+    expect(screen.getByTestId('gantt-bar-B')).toBeTruthy();
+    expect(screen.queryByTestId('gantt-bar-C')).toBeNull();
+    fireEvent.click(screen.getByTestId('gantt-bars-toggle'));
+    expect(screen.queryByTestId('gantt-bar-B')).toBeNull();
+    fireEvent.click(screen.getByTestId('gantt-bars-toggle'));
+  });
   it('renders nothing without dates', () => {
     const { container } = render(<SiteGantt site={{ pipeline: [node('A')] } as never} />);
     expect(container.innerHTML).toBe('');
