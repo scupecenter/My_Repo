@@ -23390,7 +23390,7 @@ export interface components {
             charts: components["schemas"]["UiCharts"];
             my_day: components["schemas"]["UiMyDay"];
             layout_switch: components["schemas"]["UiLayoutSwitch"];
-            field_first: components["schemas"]["UiFieldFirst"];
+            field_first?: components["schemas"]["UiFieldFirst"];
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];

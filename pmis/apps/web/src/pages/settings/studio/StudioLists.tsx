@@ -1,3 +1,4 @@
+import { IconSegmented } from '@/components/IconSegmented';
 import { ArrowDown, ArrowUp, Check, Diamond, Pencil, RotateCcw, Save, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -191,8 +192,7 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
               <option value="">{t('studioLists.all_ms')}</option>{c.milestones.map((m) => <option key={m.code} value={m.code}>{m.code} {c.nm(m)}</option>)}</select></label>
         )}
         <label className="text-sm"><span className="sr-only">{t('studioLists.status')}</span>
-          <select className="input min-h-10 w-auto" data-testid="studio-filter-status" value={status} onChange={(e) => setStatus(e.target.value as typeof status)}>
-            <option value="active">{t('studioLists.st_active')}</option><option value="inactive">{t('studioLists.st_inactive')}</option><option value="all">{t('studioLists.st_all')}</option></select></label>
+          <IconSegmented label={t('studioLists.status')} testid="studio-filter-status" value={status} onChange={(v) => setStatus(v as typeof status)} items={[{ id: 'active', label: t('studioLists.st_active'), testid: 'studio-filter-status-active' }, { id: 'inactive', label: t('studioLists.st_inactive'), testid: 'studio-filter-status-inactive' }, { id: 'all', label: t('studioLists.st_all'), testid: 'studio-filter-status-all' }]} /></label>
         {c.isDraft && <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4" data-testid="studio-filter-edited" checked={onlyEdited} onChange={(e) => setOnlyEdited(e.target.checked)} />{t('studioLists.only_edited')}</label>}
       </div>
 

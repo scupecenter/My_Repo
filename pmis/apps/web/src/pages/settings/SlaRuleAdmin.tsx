@@ -1,3 +1,4 @@
+import { IconSegmented } from "@/components/IconSegmented";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -216,18 +217,7 @@ export function SlaBulkAdmin() {
         </label>
         <label className="text-sm">
           {t("sla_admin.col_pause")}
-          <select
-            className="input"
-            data-testid="sla-admin-pause"
-            value={pauseFilter}
-            onChange={(e) =>
-              setPauseFilter(e.target.value as "" | "yes" | "no")
-            }
-          >
-            <option value="">{t("sla_admin.all")}</option>
-            <option value="yes">{t("common.yes")}</option>
-            <option value="no">{t("common.no")}</option>
-          </select>
+          <IconSegmented label={t("sla_admin.col_pause")} testid="sla-admin-pause" value={pauseFilter} onChange={(v) => setPauseFilter(v as "" | "yes" | "no")} items={[{ id: "", label: t("sla_admin.all"), testid: "sla-admin-pause-none" }, { id: "yes", label: t("common.yes"), testid: "sla-admin-pause-yes" }, { id: "no", label: t("common.no"), testid: "sla-admin-pause-no" }]} />
         </label>
       </div>
       <div className="flex flex-wrap items-end gap-2 text-sm" data-testid="sla-inline-bar">
@@ -335,18 +325,7 @@ export function SlaBulkAdmin() {
           </label>
           <label>
             {t("sla_admin.col_pause")}
-            <select
-              className="input"
-              data-testid="sla-bulk-pause"
-              value={bulkPause}
-              onChange={(e) =>
-                setBulkPause(e.target.value as "" | "yes" | "no")
-              }
-            >
-              <option value="">{t("sla_admin.keep")}</option>
-              <option value="yes">{t("common.yes")}</option>
-              <option value="no">{t("common.no")}</option>
-            </select>
+            <IconSegmented label={t("sla_admin.col_pause")} testid="sla-bulk-pause" value={bulkPause} onChange={(v) => setBulkPause(v as "" | "yes" | "no")} items={[{ id: "", label: t("sla_admin.keep"), testid: "sla-bulk-pause-none" }, { id: "yes", label: t("common.yes"), testid: "sla-bulk-pause-yes" }, { id: "no", label: t("common.no"), testid: "sla-bulk-pause-no" }]} />
           </label>
           <label className="flex-1">
             {t("sla_admin.reason")}

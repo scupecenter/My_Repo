@@ -297,6 +297,7 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 
 **Layout switcher as icons (1042, LI-8).** No new table and no new link: the section `layout_switch` of the setting `ui.features` sets how `LayoutPanel` shows the view modes (icon buttons or the list in the panel).
 
+**Segmented choices (LI-8 follow-up).** No new table and no new link: seven selects use `IconSegmented`; values and handlers are unchanged.
 **Search over scanned files (N-090).** The exact and the typo-tolerant document-content match both read `document_texts` rows with status `done` or `ocr`. The OCR itself is the `documents.ocr` job (setting off by default); search only reads its text, region and module rules unchanged.
 
 **Phone layout (0946, UX-5).** No new table and no new link: the section `field_first` {tab_bar, pull_refresh, one_hand} of the setting `ui.features` switches the shell's phone layout; the tabs come from the menu the person already has and the refresh reuses the reads of the page.

@@ -1,3 +1,4 @@
+import { IconSegmented } from '@/components/IconSegmented';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -73,10 +74,12 @@ export function SitesBulkEdit({ menu, rows, onClose, onRefresh }: { menu: SiteMa
                       </label>
                       {clear ? <p className="mt-1 text-xs text-mute" data-testid="bulk-edit-clear-hint">{t('sites.wide_bulk_clear_note')}</p> : <>
                       <label className="block text-sm font-semibold" htmlFor="bulk-edit-value">{t('sites.wide_bulk_value')}</label>
-                      {kind === 'list' || kind === 'boolean' ? (
+                      {kind === 'boolean' ? (
+                        <IconSegmented label={t('sites.wide_bulk_value')} testid="bulk-edit-value" value={draft} onChange={setDraft} items={[{ id: 'true', label: t('common.yes'), testid: 'bulk-edit-value-true' }, { id: 'false', label: t('common.no'), testid: 'bulk-edit-value-false' }]} />
+                      ) : kind === 'list' ? (
                         <select id="bulk-edit-value" data-testid="bulk-edit-value" data-input={kind} className="input w-full" value={draft} onChange={(e) => setDraft(e.target.value)}>
                           <option value="">{t('sites.wide_bulk_choose')}</option>
-                          {kind === 'boolean' ? <><option value="true">{t('common.yes')}</option><option value="false">{t('common.no')}</option></> : options.map((o) => <option key={o.value} value={o.value}>{label(o)}</option>)}
+                          {options.map((o) => <option key={o.value} value={o.value}>{label(o)}</option>)}
                         </select>
                       ) : (
                         kind === 'date'

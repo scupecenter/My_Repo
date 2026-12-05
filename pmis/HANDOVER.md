@@ -103,6 +103,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Training mode banner | `docs/plans/2026-11-29-training-mode.md` | Banner only (confirmed by the owner, 2026-11-29): clear full-width strip, top-bar pill, live-system wording, admin link to the switch; no data, mail or permission change. |
 | Configuration changes (config diff) | `docs/plans/2026-11-29-config-diff.md` | Read-only diff of setting changes from the audit log; no migration. |
 | Layout switcher as icons | `docs/plans/2026-11-29-layout-switch.md` | ui.features section layout_switch (migration 1042, contract 0.15.1042): icon buttons for the view modes, display only |
+| Segmented choices | `docs/plans/2026-11-29-segmented-choices.md` | Yes/No/All selects replaced by `IconSegmented` in 7 places; no setting, no migration, look only |
 | Installer health gate (P2) | `tools/install/health-gate.sh`, `apps/api/src/health/health-checks.ts` | /health reports migrations, storage and pdf; the installer records the schema level as gsdn.migration_level and the health gate stops install and update when database, migrations or storage are not ok; no migration, contract 0.15.897 history line only. |
 | Phone layout | `docs/plans/2026-11-29-field-first.md` | Bottom tab bar, pull to refresh, one-hand shortcuts on phones; ui.features section field_first (migration 0946, contract 0.15.946) |
 
