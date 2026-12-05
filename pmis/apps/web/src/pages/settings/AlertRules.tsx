@@ -196,11 +196,11 @@ export function AlertRules() {
                   <td className="p-1" data-testid={`ar-last-${r.code}`}>
                     {runs.isPending ? '…' : run ? t('alertRules.last_run', { at: fmtDateTime(run.run_at, i18n.language), count: run.fired }) : t('alertRules.never_run')}
                     {' '}
-                    <button className="btn px-2 py-0.5 text-xs" data-testid={`ar-log-${r.code}`} onClick={() => setOpenLog(openLog === r.code ? null : r.code)}>
+                    <button type="button" className="btn px-2 py-0.5 text-xs" data-testid={`ar-log-${r.code}`} onClick={() => setOpenLog(openLog === r.code ? null : r.code)}>
                       {openLog === r.code ? t('alertRules.log_hide') : t('alertRules.log')}
                     </button>
                   </td>
-                  <td className="p-1"><button className="btn" data-testid={`ar-edit-${r.code}`} onClick={() => setF(toForm(r))}>{t('common.edit')}</button></td>
+                  <td className="p-1"><button type="button" className="btn" data-testid={`ar-edit-${r.code}`} onClick={() => setF(toForm(r))}>{t('common.edit')}</button></td>
                 </tr>
                 {openLog === r.code && (
                   <tr className="border-t border-line">
@@ -213,7 +213,7 @@ export function AlertRules() {
           {rules.length === 0 && <tr><td colSpan={7} className="p-2 text-center text-mute" data-testid="ar-empty">{t('alertRules.empty')}</td></tr>}
         </tbody>
       </table>
-      {!v && <button className="btn btn-accent" data-testid="ar-new" onClick={() => setF(EMPTY)}>{t('alertRules.new')}</button>}
+      {!v && <button type="button" className="btn btn-accent" data-testid="ar-new" onClick={() => setF(EMPTY)}>{t('alertRules.new')}</button>}
       {v && (
         <fieldset className="space-y-3 rounded border border-line p-3" data-testid="ar-form">
           <legend className="text-sm font-semibold">{v.id ? t('alertRules.edit') : t('alertRules.new')}</legend>
@@ -396,8 +396,8 @@ export function AlertRules() {
           </div>
           {['/code', '/kind', '/params/register_key', '/params/date_field', '/params/days_before', '/params/state', '/params/days', '/params/field_code', '/params/min_rows', '/params/party_type', '/params/min_late_days', '/params/min_snags', '/params/points', '/params/min_rejections', '/params/factor', '/params/kpi', '/params/op', '/params/value', '/audience', '/title_en', '/title_ar', '/body_en', '/body_ar', '/link', '/locked'].map((p) => <span key={p}>{fe(p)}</span>)}
           <div className="flex gap-2">
-            <button className="btn btn-accent" data-testid="ar-save" disabled={bad || busy} onClick={() => setAskReason(true)}>{t('common.save')}</button>
-            <button className="btn" data-testid="ar-cancel" onClick={() => setF(null)}>{t('common.cancel')}</button>
+            <button type="button" className="btn btn-accent" data-testid="ar-save" disabled={bad || busy} onClick={() => setAskReason(true)}>{t('common.save')}</button>
+            <button type="button" className="btn" data-testid="ar-cancel" onClick={() => setF(null)}>{t('common.cancel')}</button>
           </div>
         </fieldset>
       )}

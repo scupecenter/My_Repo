@@ -1581,7 +1581,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       )}
       <ShownFooter shown={real.length} filtered={total} />
       {list.hasNextPage && (
-        <button
+        <button type="button"
           className="btn mt-3"
           data-testid="register-more"
           disabled={list.isFetchingNextPage}

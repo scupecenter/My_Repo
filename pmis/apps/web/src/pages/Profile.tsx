@@ -439,7 +439,7 @@ function EmailSection({ p }: { p: MyProfile }) {
         <div className="space-y-2 rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="pf-email-pending">
           <p>{t('profile.email_pending', { email: pending.new_email, date: fmtDateTime(pending.requested_at, i18n.language) })}</p>
           <EmailVerify pending={pending} />
-          <button className="btn mt-2" data-testid="pf-email-cancel" disabled={cancel.isPending} onClick={() => cancel.mutate(undefined, { onSuccess: () => toast(t('profile.email_cancelled')) })}>{t('profile.email_cancel')}</button>
+          <button type="button" className="btn mt-2" data-testid="pf-email-cancel" disabled={cancel.isPending} onClick={() => cancel.mutate(undefined, { onSuccess: () => toast(t('profile.email_cancelled')) })}>{t('profile.email_cancel')}</button>
           <Err id="pf-email-cancel-error" msg={cancel.isError ? errText(cancel.error, t) : null} />
         </div>
       )}
@@ -530,7 +530,7 @@ function PhoneSection({ p }: { p: MyProfile }) {
       {pending && (
         <div className="rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="pf-phone-pending">
           <p>{t('profile.phone_pending', { phone: shown(pending.new_phone), date: fmtDateTime(pending.requested_at, i18n.language) })}</p>
-          <button className="btn mt-2" data-testid="pf-phone-cancel" disabled={cancel.isPending} onClick={() => cancel.mutate(undefined, { onSuccess: () => toast(t('profile.phone_cancelled')) })}>{t('profile.phone_cancel')}</button>
+          <button type="button" className="btn mt-2" data-testid="pf-phone-cancel" disabled={cancel.isPending} onClick={() => cancel.mutate(undefined, { onSuccess: () => toast(t('profile.phone_cancelled')) })}>{t('profile.phone_cancel')}</button>
           <Err id="pf-phone-cancel-error" msg={cancel.isError ? errText(cancel.error, t) : null} />
         </div>
       )}
@@ -630,8 +630,8 @@ function TwoFactorSection({ p }: { p: MyProfile }) {
       {mode === 'enrol' ? <SelfEnrol enrolment={start.data} startError={startErr} onDone={stop} />
         : mode === 'disable' ? <SelfDisable onDone={() => setMode('idle')} />
           : <div className="flex flex-wrap gap-2">
-              {tf.can_enable && <button className="btn btn-accent" data-testid="pf-tf-enable" onClick={begin}><ShieldCheck size={16} />{t('profile.tf_enable')}</button>}
-              {tf.can_disable && <button className="btn" data-testid="pf-tf-disable" onClick={() => setMode('disable')}><ShieldOff size={16} />{t('profile.tf_disable')}</button>}
+              {tf.can_enable && <button type="button" className="btn btn-accent" data-testid="pf-tf-enable" onClick={begin}><ShieldCheck size={16} />{t('profile.tf_enable')}</button>}
+              {tf.can_disable && <button type="button" className="btn" data-testid="pf-tf-disable" onClick={() => setMode('disable')}><ShieldOff size={16} />{t('profile.tf_disable')}</button>}
             </div>}
       {tf.can_enable && mode === 'idle' && <p className="text-xs text-mute">{t('profile.tf_enable_note')}</p>}
       {tf.state === 'on' && local && mode === 'idle' && <TwoFactorCard session={session.data} />}
@@ -659,7 +659,7 @@ function SelfEnrol({ enrolment: e, startError, onDone }: { enrolment: TwoFactorE
   if (!e) {
     return (
       <div className="space-y-2" data-testid="pf-tf-enrol-wait">
-        {err ? <><Err id="pf-tf-enrol-error" msg={err} /><button className="btn" data-testid="pf-tf-enrol-back" onClick={onDone}>{t('common.cancel')}</button></> : <p className="text-sm text-mute">{t('profile.tf_starting')}</p>}
+        {err ? <><Err id="pf-tf-enrol-error" msg={err} /><button type="button" className="btn" data-testid="pf-tf-enrol-back" onClick={onDone}>{t('common.cancel')}</button></> : <p className="text-sm text-mute">{t('profile.tf_starting')}</p>}
       </div>
     );
   }

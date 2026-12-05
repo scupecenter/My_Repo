@@ -28,7 +28,7 @@ function Detail({ r, onClose }: { r: FieldChange; onClose: () => void }) {
     <div className="flex h-full flex-col" data-testid="fc-drawer-body">
       <header className="flex items-start gap-2 border-b border-line p-4">
         <div className="flex-1"><Dialog.Title className="font-bold">{field}</Dialog.Title><Dialog.Description className="text-sm text-mute">{r.entity_label}</Dialog.Description></div>
-        <Dialog.Close asChild><button className="btn px-2" aria-label={t('common.close')} data-testid="fc-drawer-close" onClick={onClose}><X size={16} /></button></Dialog.Close>
+        <Dialog.Close asChild><button type="button" className="btn px-2" aria-label={t('common.close')} data-testid="fc-drawer-close" onClick={onClose}><X size={16} /></button></Dialog.Close>
       </header>
       <div className="flex-1 space-y-3 overflow-y-auto p-4 text-sm">
         <div className="flex items-center gap-2 text-base font-semibold" dir="auto"><span className="mono">{valueText(r.old_value)}</span><ArrowRight size={16} className="rtl:rotate-180" aria-hidden /><span className="mono">{valueText(r.new_value)}</span></div>

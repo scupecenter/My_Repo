@@ -53,7 +53,7 @@ export function CustomWidgets({ addOpen, onAddClose }: { addOpen: boolean; onAdd
             <li key={w.code} className="flex flex-wrap items-center gap-2" data-testid={`custom-widget-${w.code}`}>
               <b>{(i18n.language === "ar" && w.name_ar) || w.name_en}</b>
               <span className="text-mute">{regName(w.register_key)} / {t(`customWidgets.measure.${w.measure}`)}</span>
-              <button className="btn text-xs" title={t("customWidgets.remove_hint")} data-testid={`custom-widget-remove-${w.code}`} onClick={() => setRemoving(w.code)}>{t("customWidgets.remove")}</button>
+              <button type="button" className="btn text-xs" title={t("customWidgets.remove_hint")} data-testid={`custom-widget-remove-${w.code}`} onClick={() => setRemoving(w.code)}>{t("customWidgets.remove")}</button>
             </li>
           ))}
         </ul>

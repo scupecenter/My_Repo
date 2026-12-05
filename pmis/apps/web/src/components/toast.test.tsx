@@ -7,7 +7,7 @@ import { ResetResultDialog } from './ResetResultDialog';
 
 function Fire({ kind, text }: { kind?: 'ok' | 'err'; text: string }) {
   const toast = useToast();
-  return <button onClick={() => toast(text, kind)}>fire</button>;
+  return <button type="button" onClick={() => toast(text, kind)}>fire</button>;
 }
 
 describe('standard toast', () => {

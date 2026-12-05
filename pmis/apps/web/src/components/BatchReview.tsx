@@ -116,7 +116,7 @@ export function BatchToolbar({ show, onShow, counts, query, onQuery, sort, onSor
       </label>
       <div role="tablist" aria-label={t('batchReview.filters')} className="flex flex-wrap gap-1">
         {tabs.map((s) => (
-          <button key={s} role="tab" aria-selected={show === s} data-testid={`batch-show-${s}`} className={`btn px-3 py-1 text-xs ${show === s ? 'btn-primary' : ''}`} onClick={() => onShow(s)}>
+          <button type="button" key={s} role="tab" aria-selected={show === s} data-testid={`batch-show-${s}`} className={`btn px-3 py-1 text-xs ${show === s ? 'btn-primary' : ''}`} onClick={() => onShow(s)}>
             {t(`batchReview.show_${s}`)} <span className="mono opacity-80" data-testid={`batch-show-count-${s}`}>{counts[s]}</span>
           </button>
         ))}

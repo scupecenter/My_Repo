@@ -52,7 +52,7 @@ export function ExportLog({ canSchedule }: { canSchedule: boolean }) {
                 <td className="p-2 text-mute">{e.row_count ?? '—'}</td>
                 <td className="p-2 text-mute"><bdi>{e.status === 'done' ? when(e.expires_at) : '—'}</bdi></td>
                 <td className="p-2 text-end">
-                  {e.status === 'done' && <button className="btn" data-testid={`exlog-download-${e.id}`} aria-label={t('export.download')} title={t('export.download')} onClick={() => void dl(e)}><Download size={14} aria-hidden /></button>}
+                  {e.status === 'done' && <button type="button" className="btn" data-testid={`exlog-download-${e.id}`} aria-label={t('export.download')} title={t('export.download')} onClick={() => void dl(e)}><Download size={14} aria-hidden /></button>}
                 </td>
               </tr>
             ))}

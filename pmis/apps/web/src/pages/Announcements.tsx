@@ -84,7 +84,7 @@ export function Announcements() {
     <div data-testid="page-announcements">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="me-auto"><h1 className="text-2xl font-bold">{t('nav.announcements')}</h1><p className="text-mute">{t('ann.subtitle')}</p></div>
-        <button className="btn btn-accent" data-testid="ann-new-open" onClick={() => setCreating(true)}><Megaphone size={16} />{t('ann.new')}</button>
+        <button type="button" className="btn btn-accent" data-testid="ann-new-open" onClick={() => setCreating(true)}><Megaphone size={16} />{t('ann.new')}</button>
       </div>
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">

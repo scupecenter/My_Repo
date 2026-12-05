@@ -376,7 +376,7 @@ export function DashboardSettings() {
         </p>
       )}
       <UnsavedGuard scope="settings" dirty={!!draft && !invalid} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: s.version, body: { ...toInput(cur), reason } }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
-      <button
+      <button type="button"
         className="btn btn-accent"
         data-testid="dsettings-save"
         disabled={!draft || invalid}
@@ -435,7 +435,7 @@ function PartialCreditCard() {
       <p className="text-sm" data-testid="partial-credit-state">
         {s.enabled ? t("dashSettings.partial_credit_on") : t("dashSettings.partial_credit_off")}
       </p>
-      <button className="btn" data-testid="partial-credit-change" onClick={() => setOpen(true)}>
+      <button type="button" className="btn" data-testid="partial-credit-change" onClick={() => setOpen(true)}>
         {s.enabled ? t("dashSettings.partial_credit_turn_off") : t("dashSettings.partial_credit_turn_on")}
       </button>
       {open && (

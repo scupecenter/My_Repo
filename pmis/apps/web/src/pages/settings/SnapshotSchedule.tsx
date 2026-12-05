@@ -80,7 +80,7 @@ export function SnapshotSchedule() {
           )
         }
       />
-      <button
+      <button type="button"
         className="btn btn-accent"
         data-testid="snapshot-schedule-save"
         disabled={draft === null || !changed}

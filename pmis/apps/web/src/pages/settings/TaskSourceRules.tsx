@@ -94,7 +94,7 @@ export function TaskSourceRules() {
           ) : (
             <label className="text-sm font-semibold">{t('taskSrc.values')}<input className="input mt-1 font-normal" data-testid="tsr-new-values" value={n.cond_values} onChange={(e) => setN({ ...n, cond_values: e.target.value })} /></label>
           ))}
-          <button className="btn" data-testid="tsr-new-add" disabled={!addable}
+          <button type="button" className="btn" data-testid="tsr-new-add" disabled={!addable}
             onClick={() => {
               setRows([...list, { register_key: n.register_key, task_code: n.task_code, date_field: n.date_field, data_eq: {}, data_in: n.cond_field ? { [n.cond_field]: vals } : {}, sort_order: 0, is_active: true }]);
               setN({ register_key: '', task_code: '', date_field: '', cond_field: '', cond_values: '' });
@@ -103,7 +103,7 @@ export function TaskSourceRules() {
       )}
       {Object.entries(errs).map(([p, c]) => <p key={p} role="alert" className="text-xs text-lateInk">{p}: {t(`fieldError.${c}`, { defaultValue: c })}</p>)}
       <p className="mono text-xs text-mute" data-testid="tsr-version">{t('scopeMatch.version', { version: q.data.version })}</p>
-      <button className="btn btn-accent" data-testid="tsr-save" disabled={!can || !rows} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      <button type="button" className="btn btn-accent" data-testid="tsr-save" disabled={!can || !rows} onClick={() => setOpen(true)}>{t('common.save')}</button>
       <UnsavedGuard scope="settings" dirty={!!rows} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate(body(reason), { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="tsr-dialog" title={t('taskSrc.title')} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}

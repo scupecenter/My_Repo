@@ -29,7 +29,7 @@ export function PmDuePanel({ registerKey, onCreated }: { registerKey: string; on
         {due.map((s) => (
           <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 text-sm" data-testid={`pm-due-${s.id}`}>
             <span>{(ar && s.name_ar) || s.name_en} <span className="chip bg-waitBg text-waitInk tnum" dir="ltr">{s.next_due}</span></span>
-            <button className="btn" data-testid={`pm-create-${s.id}`} disabled={gen.isPending}
+            <button type="button" className="btn" data-testid={`pm-create-${s.id}`} disabled={gen.isPending}
               onClick={() => gen.mutate(s.id, { onSuccess: (r) => { toast(t("pm.created")); onCreated?.(r.record_id); }, onError: (e) => toast(errText(e, t), "err") })}>
               {t("pm.create_draft")}
             </button>

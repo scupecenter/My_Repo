@@ -9,13 +9,13 @@ function Grid({ onOpen, onEdit, onNew }: { onOpen: (n: string) => void; onEdit: 
   return (
     <div>
       <RowActions />
-      <button data-testid="item-new" onClick={onNew}>new</button>
+      <button type="button" data-testid="item-new" onClick={onNew}>new</button>
       <div role="list">
         {['a', 'b'].map((n) => (
           <div key={n} role="listitem" tabIndex={0} className="gx-row" data-testid={`r-${n}`} onClick={() => onOpen(n)}>
             <input type="checkbox" aria-label={`sel-${n}`} onClick={(e) => e.stopPropagation()} />
             <div data-col="code">code {n}</div>
-            {n === 'a' && <button data-testid="item-edit" onClick={(e) => { e.stopPropagation(); onEdit(); }}>edit</button>}
+            {n === 'a' && <button type="button" data-testid="item-edit" onClick={(e) => { e.stopPropagation(); onEdit(); }}>edit</button>}
           </div>
         ))}
       </div>

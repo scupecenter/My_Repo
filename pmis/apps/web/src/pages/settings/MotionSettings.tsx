@@ -66,7 +66,7 @@ export function MotionSettings() {
         >
           {t("motion.preview")}
         </div>
-        <button className="btn" data-testid="motion-replay" onClick={() => setReplay((n) => n + 1)}>
+        <button type="button" className="btn" data-testid="motion-replay" onClick={() => setReplay((n) => n + 1)}>
           {t("motion.replay")}
         </button>
       </div>

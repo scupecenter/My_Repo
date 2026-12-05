@@ -53,7 +53,7 @@ function UploadPolicy() {
       </fieldset>
       <p className="text-sm" data-testid="upload-policy-current">{t('importsSettings.policy_current', { policy: t(`importsSettings.policy_${cur.policy}`) })}</p>
       {cur.can_edit
-        ? <button className="btn btn-accent" data-testid="upload-policy-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('importsSettings.policy_save')}</button>
+        ? <button type="button" className="btn btn-accent" data-testid="upload-policy-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('importsSettings.policy_save')}</button>
         : <p className="text-sm text-mute" data-testid="upload-policy-readonly">{t('importsSettings.readonly')}</p>}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="upload-policy-dialog" title={t('importsSettings.policy_title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
@@ -100,7 +100,7 @@ function MatchSettings() {
       <p className="text-xs text-mute">{t('importsSettings.match_hint', { auto: cur.defaults.auto, review: cur.defaults.review, gap: cur.defaults.gap })}</p>
       {invalid && <p role="alert" className="text-sm text-lateInk" data-testid="match-error">{t('importsSettings.match_range')}</p>}
       {cur.can_edit
-        ? <button className="btn btn-accent" data-testid="match-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
+        ? <button type="button" className="btn btn-accent" data-testid="match-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
         : <p className="text-sm text-mute" data-testid="match-readonly">{t('importsSettings.readonly')}</p>}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="match-dialog" title={t('importsSettings.match_title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
@@ -115,7 +115,7 @@ function MatchSettings() {
             {(['site', 'contractor', 'user'] as const).map((k) => <option key={k} value={k}>{t(`importsSettings.match_kind_${k}`)}</option>)}
           </select>
           <textarea className="input min-h-20 w-72" data-testid="match-names" aria-label={t('importsSettings.match_names')} placeholder={t('importsSettings.match_names')} value={names} onChange={(e) => setNames(e.target.value)} />
-          <button className="btn" data-testid="match-run" disabled={!list.length || test.isPending} onClick={() => test.mutate({ kind, values: list })}>{t('importsSettings.match_run')}</button>
+          <button type="button" className="btn" data-testid="match-run" disabled={!list.length || test.isPending} onClick={() => test.mutate({ kind, values: list })}>{t('importsSettings.match_run')}</button>
         </div>
         {test.isError && <p role="alert" className="text-sm text-lateInk" data-testid="match-test-error">{errText(test.error, t)}</p>}
         {test.data && (
@@ -171,7 +171,7 @@ function ImportsThreshold() {
         {cur.updated_by && when ? t('importsSettings.updated', { name: cur.updated_by.display_name, id: cur.updated_by.employee_id ?? '', when }) : t('importsSettings.never')}
       </p>
       {cur.can_edit
-        ? <button className="btn btn-accent" data-testid="imports-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
+        ? <button type="button" className="btn btn-accent" data-testid="imports-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
         : <p className="text-sm text-mute" data-testid="imports-readonly">{t('importsSettings.readonly')}</p>}
       <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, async_rows: n, reason }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (
@@ -218,7 +218,7 @@ export function TemplateNoticeCard() {
         {invalid && <p role="alert" className="mt-1 text-sm text-lateInk" data-testid="tplnotice-error">{t('importsSettings.range', { min: cur.min, max: cur.max })}</p>}
       </div>
       {cur.can_edit
-        ? <button className="btn btn-accent" data-testid="tplnotice-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
+        ? <button type="button" className="btn btn-accent" data-testid="tplnotice-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
         : <p className="text-sm text-mute" data-testid="tplnotice-readonly">{t('importsSettings.readonly')}</p>}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="tplnotice-dialog" title={t('tplNoticeSettings.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}

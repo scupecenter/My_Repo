@@ -1069,7 +1069,7 @@ export function Dashboard() {
               : t("dash.error")
           }
           action={
-            <button
+            <button type="button"
               className="btn"
               data-testid="dash-retry"
               onClick={() => void dash.refetch()}
@@ -1219,7 +1219,7 @@ export function Dashboard() {
             !d ||
             (d.filters.views ?? []).some((v) => v.code === tabView(k));
           return (
-            <button
+            <button type="button"
               key={k}
               type="button"
               role="tab"
@@ -1359,7 +1359,7 @@ export function Dashboard() {
         >
           {t(barSticky ? "dash.compare.sticky_on" : "dash.compare.sticky_off")}
         </button>
-        <button
+        <button type="button"
           className="btn"
           data-testid="dash-today"
           disabled={!q.ref_date}
@@ -1370,7 +1370,7 @@ export function Dashboard() {
         <span className="ms-auto flex flex-wrap items-center gap-2">
           {defFilter.enabled && userId && <DefaultFilterBar user={userId} sp={sp} banner={defFilter.banner} onClear={() => setParam({ region_id: "", cluster_code: "", scenario: "", project_phase: "", adv: "", stream: "", view: "" })} />}
           {activeFilters > 0 && (
-            <button
+            <button type="button"
               className="btn"
               data-testid="dash-reset"
               onClick={() =>
@@ -1416,7 +1416,7 @@ export function Dashboard() {
                 <MonitorPlay size={16} />
                 {t("dash.tv")}
               </Link>
-              <button
+              <button type="button"
                 className="btn justify-start"
                 data-testid="dash-copy-link"
                 title={t("dash.copy_link_hint")}
@@ -1460,7 +1460,7 @@ export function Dashboard() {
                       ))}
                     </select>
                   </label>
-                  <button
+                  <button type="button"
                     className="btn justify-start print:hidden"
                     data-testid="dash-print"
                     disabled={gate.exportLocked}
@@ -1470,7 +1470,7 @@ export function Dashboard() {
                     <Printer size={16} />
                     {t("dash.print")}
                   </button>
-                  <button
+                  <button type="button"
                     className="btn btn-primary justify-start"
                     data-testid="dash-export"
                     disabled={exporting || !d}
@@ -1495,7 +1495,7 @@ export function Dashboard() {
                 (k) => k.date === s,
               )?.kind;
               return (
-                <button
+                <button type="button"
                   key={s}
                   className={`chip border border-line ${refDate === s ? "bg-accentSoft text-accentText" : "bg-card"}`}
                   data-testid={`dash-snapshot-${s}`}
@@ -1554,7 +1554,7 @@ export function Dashboard() {
         <EmptyState
           title={emptyCfg.empty_actions && activeFilters > 0 ? t("dash.empty_filtered") : t("dash.empty_no_sites")}
           action={emptyCfg.empty_actions && activeFilters > 0 ? (
-            <button className="btn" data-testid="dash-empty-clear" onClick={() => setParam({ ref_date: "", region_id: "", cluster_code: "", scenario: "", project_phase: "", adv: "", stream: "", view: "", cmp: "" })}>
+            <button type="button" className="btn" data-testid="dash-empty-clear" onClick={() => setParam({ ref_date: "", region_id: "", cluster_code: "", scenario: "", project_phase: "", adv: "", stream: "", view: "", cmp: "" })}>
               <RotateCcw size={16} />
               {t("dash.reset")}
             </button>

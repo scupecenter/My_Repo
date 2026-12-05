@@ -30,7 +30,7 @@ export function TemplateMappingPanel() {
       <p className="mb-3 text-sm text-mute">{t('tmap.subtitle')}</p>
       <div role="tablist" className="mb-3 flex gap-1 overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap">
         {TABS.map((x) => (
-          <button key={x} role="tab" aria-selected={tab === x} data-testid={`tmap-tab-${x}`} className={`btn px-3 py-1 text-sm ${tab === x ? 'btn-primary' : ''}`}
+          <button type="button" key={x} role="tab" aria-selected={tab === x} data-testid={`tmap-tab-${x}`} className={`btn px-3 py-1 text-sm ${tab === x ? 'btn-primary' : ''}`}
             onClick={() => setSp((p) => { const n = new URLSearchParams(p); n.set('tab', x); return n; }, { replace: true })}>{t(`tmap.tab_${x}`)}</button>
         ))}
       </div>
@@ -49,7 +49,7 @@ function FieldsTab() {
     <section>
       <div className="mb-2 flex items-center gap-2">
         <p className="text-sm text-mute">{t('tmap.fields_hint')}</p>
-        {m.data.can_edit && <button className="btn btn-primary ms-auto px-2 py-1 text-xs" data-testid="tmap-add" onClick={() => setEdit({ field_type: 'text', read_only: false })}>{t('tmap.add')}</button>}
+        {m.data.can_edit && <button type="button" className="btn btn-primary ms-auto px-2 py-1 text-xs" data-testid="tmap-add" onClick={() => setEdit({ field_type: 'text', read_only: false })}>{t('tmap.add')}</button>}
       </div>
       <div className="card overflow-x-auto">
         <table className="w-full min-w-[860px] text-sm" data-testid="tmap-fields">
@@ -64,7 +64,7 @@ function FieldsTab() {
                 <td className="p-2 text-mute">{f.scenarios?.length ? f.scenarios.map((s) => t(`scenario.${s}`, { defaultValue: s })).join(', ') : t('tmap.all_scenarios')}</td>
                 <td className="p-2">{f.projection ? t(`tmap.proj_${f.projection}`) : '—'}</td>
                 <td className="p-2">{f.read_only ? t('tmap.grey') : t('tmap.typed')}</td>
-                <td className="p-2">{m.data.can_edit && <button className="btn px-2 py-1 text-xs" data-testid={`tmap-edit-${f.task_code}-${f.field_key}`} onClick={() => setEdit(f)}>{t('common.edit')}</button>}</td>
+                <td className="p-2">{m.data.can_edit && <button type="button" className="btn px-2 py-1 text-xs" data-testid={`tmap-edit-${f.task_code}-${f.field_key}`} onClick={() => setEdit(f)}>{t('common.edit')}</button>}</td>
               </tr>
             ))}
           </tbody>
@@ -130,9 +130,9 @@ function FieldDialog({ field, onClose }: { field: Partial<TemplateTaskField>; on
             </div>
           )}
           <div className="flex justify-end gap-2">
-            <button className="btn" onClick={onClose}>{t('common.cancel')}</button>
-            <button className="btn" data-testid="tmap-test" disabled={reason.trim().length < 3 || save.isPending} onClick={() => run(true)}>{t('tmap.test')}</button>
-            <button className="btn btn-primary" data-testid="tmap-save" disabled={reason.trim().length < 3 || save.isPending} onClick={() => run(false)}>{t('common.save')}</button>
+            <button type="button" className="btn" onClick={onClose}>{t('common.cancel')}</button>
+            <button type="button" className="btn" data-testid="tmap-test" disabled={reason.trim().length < 3 || save.isPending} onClick={() => run(true)}>{t('tmap.test')}</button>
+            <button type="button" className="btn btn-primary" data-testid="tmap-save" disabled={reason.trim().length < 3 || save.isPending} onClick={() => run(false)}>{t('common.save')}</button>
           </div>
           </DraftRegion>
         </Dialog.Content>
@@ -168,7 +168,7 @@ function AliasesTab({ kind }: { kind: Exclude<Tab, 'fields' | 'review'> }) {
                 <td className="p-2">{a.target_name ?? '—'}</td>
                 <td className="p-2"><span className={`chip ${a.status === 'mapped' ? 'bg-doneBg text-doneInk' : 'bg-lateBg text-lateInk'}`}>{t(`tmap.status_${a.status}`)}</span></td>
                 <td className="p-2 text-mute">{a.note ?? ''}</td>
-                <td className="p-2">{list.data.can_edit && <button className="btn px-2 py-1 text-xs" data-testid={`tmap-alias-edit-${a.alias}`} onClick={() => pick(a)}>{t('common.edit')}</button>}</td>
+                <td className="p-2">{list.data.can_edit && <button type="button" className="btn px-2 py-1 text-xs" data-testid={`tmap-alias-edit-${a.alias}`} onClick={() => pick(a)}>{t('common.edit')}</button>}</td>
               </tr>
             ))}
           </tbody>

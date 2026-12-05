@@ -61,7 +61,7 @@ export function FinanceBudgets() {
             </select></label>
         </div>
       )}
-      {!ro && <button className="btn btn-accent" data-testid="fb-save" disabled={bad || !lines} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+      {!ro && <button type="button" className="btn btn-accent" data-testid="fb-save" disabled={bad || !lines} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="fb-dialog" title={t('fbudget.title')} busy={set.isPending}
           error={set.isError && !Object.keys(errs).length ? errText(set.error, t) : null}

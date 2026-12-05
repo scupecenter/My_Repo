@@ -42,8 +42,8 @@ export function ChangePreviewProvider({ children }: { children: ReactNode }) {
             </table>
             {(view?.changes.length ?? 0) > MAX_ROWS && <p className="text-xs text-mute">{t('changePreview.more', { count: (view?.changes.length ?? 0) - MAX_ROWS })}</p>}
             <div className="flex justify-end gap-2">
-              <button className="btn" data-testid="change-preview-back" onClick={() => finish(false)}>{t('changePreview.back')}</button>
-              <button className="btn btn-accent" data-testid="change-preview-confirm" onClick={() => finish(true)}>{t('changePreview.confirm')}</button>
+              <button type="button" className="btn" data-testid="change-preview-back" onClick={() => finish(false)}>{t('changePreview.back')}</button>
+              <button type="button" className="btn btn-accent" data-testid="change-preview-confirm" onClick={() => finish(true)}>{t('changePreview.confirm')}</button>
             </div>
           </Dialog.Content>
         </Dialog.Portal>

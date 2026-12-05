@@ -277,7 +277,7 @@ export function TwoFactorCard({ session }: { session: Session | undefined }) {
         <>
           <p className="text-sm font-semibold" data-testid="recovery-remaining">{t('twoFactor.card_remaining', { count: tf.recovery_codes_remaining })}</p>
           {tf.recovery_codes_remaining <= 3 && <p className="text-sm text-waitInk" data-testid="recovery-low">{t('twoFactor.card_low')}</p>}
-          <button className="btn" data-testid="recovery-regenerate" onClick={() => setOpen(true)}>{t('twoFactor.regen_open')}</button>
+          <button type="button" className="btn" data-testid="recovery-regenerate" onClick={() => setOpen(true)}>{t('twoFactor.regen_open')}</button>
           <p className="text-xs text-mute">{t('twoFactor.card_note')}</p>
         </>
       )}

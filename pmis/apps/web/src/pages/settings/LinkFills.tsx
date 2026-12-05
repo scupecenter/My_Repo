@@ -73,7 +73,7 @@ export function LinkFills() {
               <option value="">{t('linkFills.pick')}</option>
               {targets.map((f) => <option key={f.code} value={f.code}>{lname(f)}</option>)}
             </select></label>
-          <button className="btn" data-testid="lf-new-add" disabled={!addable}
+          <button type="button" className="btn" data-testid="lf-new-add" disabled={!addable}
             onClick={() => {
               if (!sel) return;
               setRows([...list, { register_key: sel.register_key, link_field: sel.link_field, source_field: n.source_field, target_field: n.target_field, sort_order: 0, is_active: true }]);
@@ -83,7 +83,7 @@ export function LinkFills() {
       )}
       {Object.entries(errs).map(([p, c]) => <p key={p} role="alert" className="text-xs text-lateInk">{p}: {t(`fieldError.${c}`, { defaultValue: c })}</p>)}
       <p className="mono text-xs text-mute" data-testid="lf-version">{t('scopeMatch.version', { version: q.data.version })}</p>
-      <button className="btn btn-accent" data-testid="lf-save" disabled={!can || !rows} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      <button type="button" className="btn btn-accent" data-testid="lf-save" disabled={!can || !rows} onClick={() => setOpen(true)}>{t('common.save')}</button>
       <UnsavedGuard scope="settings" dirty={!!rows} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate(body(reason), { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="lf-dialog" title={t('linkFills.title')} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}
