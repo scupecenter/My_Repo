@@ -147,15 +147,20 @@ export interface MapContext {
   colour?: (tokenName: string) => string;
 }
 
-export interface MapMark { site: SiteMapItem; light: Light; category: string; colour: string; pulse: boolean }
+/** DAY1-3 (owner 2026-11-26): the On-Air sites also pulse, softly and slowly; above this many the map keeps them steady so it stays light. */
+export const AIR_PULSE_MAX = 300;
 
-/** How each drawn site looks: only sites with valid coordinates. Pulses only while in progress and when motion is allowed. */
+export interface MapMark { site: SiteMapItem; light: Light; category: string; colour: string; pulse: boolean; airPulse: boolean }
+
+/** How each drawn site looks: only sites with valid coordinates. In progress pulses (a fast ripple); On-Air pulses softly (a slow ring); both only when motion is allowed. */
 export function marks(items: SiteMapItem[], ctx: Pick<MapContext, 'by' | 'streams' | 'milestones' | 'reducedMotion' | 'colour'>): MapMark[] {
   const col = ctx.colour ?? token;
-  return items.filter((s) => s.has_coordinates).map((s) => {
+  const drawn = items.filter((s) => s.has_coordinates);
+  const airOk = !ctx.reducedMotion && drawn.filter((s) => lightOf(s) === 'on_air').length <= AIR_PULSE_MAX;
+  return drawn.map((s) => {
     const light = lightOf(s);
     const category = categoryOf(s, ctx.by);
-    return { site: s, light, category, colour: col(categoryToken(category, ctx.streams, ctx.milestones)), pulse: light === 'progress' && !ctx.reducedMotion };
+    return { site: s, light, category, colour: col(categoryToken(category, ctx.streams, ctx.milestones)), pulse: light === 'progress' && !ctx.reducedMotion, airPulse: light === 'on_air' && airOk };
   });
 }
 
@@ -163,7 +168,7 @@ const esc = (x: string): string => x.replace(/[&<>"']/g, (c) => ({ '&': '&amp;',
 
 /**
  * The ECharts option of the map: the bundled outline of the country (geo, pan and zoom), city labels, one tower per site and its light. In progress = an
- * effect-scatter ripple (or, with reduced motion, a steady halo); On-Air, On Hold, not started and cancelled = a steady dot. A late site (late tasks or
+ * effect-scatter ripple (or, with reduced motion, a steady halo); On-Air = a steady green dot with a slow soft ring; On Hold, not started and cancelled = a steady dot. A late site (late tasks or
  * behind its baseline) has a red ring and a slightly larger light. No tile layer: nothing is fetched.
  */
 export function buildMapOption(ms: MapMark[], ctx: MapContext): Record<string, unknown> {
@@ -174,7 +179,8 @@ export function buildMapOption(ms: MapMark[], ctx: MapContext): Record<string, u
     symbolSize: m.site.late ? size + 3 : size,
     itemStyle: { color: m.colour, borderColor: m.site.late ? late : sea, borderWidth: m.site.late ? 2 : 1 },
   });
-  const steady = ms.filter((m) => !m.pulse);
+  const steady = ms.filter((m) => !m.pulse && !m.airPulse);
+  const air = ms.filter((m) => m.airPulse);
   const pulsing = ms.filter((m) => m.pulse);
   const halo = ctx.reducedMotion ? ms.filter((m) => m.light === 'progress') : [];
   const series: Record<string, unknown>[] = [
@@ -193,6 +199,10 @@ export function buildMapOption(ms: MapMark[], ctx: MapContext): Record<string, u
       id: 'pulse', type: 'effectScatter', coordinateSystem: 'geo', z: 4, showEffectOn: 'render', rippleEffect: { brushType: 'fill', scale: 3.2, period: 2.8, number: 2 },
       data: pulsing.map((m) => point(m)),
     }] : []),
+    ...(air.length ? [{
+      id: 'air-pulse', type: 'effectScatter', coordinateSystem: 'geo', z: 4, showEffectOn: 'render', rippleEffect: { brushType: 'stroke', scale: 2.4, period: 4.6, number: 1 },
+      data: air.map((m) => point(m)),
+    }] : []),
   ];
   return {
     animation: !ctx.reducedMotion,
@@ -204,4 +214,11 @@ export function buildMapOption(ms: MapMark[], ctx: MapContext): Record<string, u
     },
     series,
   };
+}
+
+/** N-094: the "navigate" link of a site: a `geo:` link that opens the phone's own map app at the site. Nothing is sent to a web service; null when the coordinates are missing or out of range. */
+export function navigateHref(lat: number | null | undefined, lon: number | null | undefined): string | null {
+  if (typeof lat !== 'number' || typeof lon !== 'number' || !Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
+  return `geo:${lat.toFixed(6)},${lon.toFixed(6)}`;
 }
