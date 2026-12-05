@@ -33,6 +33,8 @@ afterAll(async () => {
 });
 
 describe("users list at scale", () => {
+  // The 60 s harness timeout is not the budget: the budget is LIMIT_MS (15 s) per page, checked below. Four calls on a busy shared runner
+  // (one warm + three timed, each 5-6 s on CI) already fill the 30 s default, so the harness killed the test before the budget could judge it.
   it("returns a page of 200 fast, in name order, with cursor and total", async () => {
     await admin.api.call("get", `/users?limit=5`); // warm the app (connections, plans) so a cold shared runner does not count
     // best of three: a shared CI runner can stall one request; a real slowdown slows all three
@@ -53,7 +55,7 @@ describe("users list at scale", () => {
     expect((res.body.page as { next_cursor: string | null }).next_cursor).not.toBeNull();
     expect(ms, `took ${ms} ms`).toBeLessThan(LIMIT_MS);
     console.log(`users list, 4000 extra users, page of 200: ${ms} ms`);
-  });
+  }, 60_000);
 
   it("the unfiltered page is as fast", async () => {
     let ms = Infinity;
@@ -65,5 +67,5 @@ describe("users list at scale", () => {
     }
     expect(res.status).toBe(200);
     expect(ms, `took ${ms} ms`).toBeLessThan(LIMIT_MS);
-  });
+  }, 60_000);
 });
