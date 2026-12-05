@@ -25,6 +25,14 @@ const save = (links: unknown, reason = 'test save', version: number | null = nul
 
 interface CatLink { from_register: string; field: string; to_register: string; target_record_type: string | null; label_fields: string[]; enabled: boolean; }
 
+/** A refused statement aborts the transaction, so each one runs in a savepoint that is rolled back. */
+const refused = async (run: () => Promise<unknown>, match?: RegExp): Promise<void> => {
+  await db.query('SAVEPOINT refusal');
+  if (match) await expect(run()).rejects.toThrow(match);
+  else await expect(run()).rejects.toThrow();
+  await db.query('ROLLBACK TO SAVEPOINT refusal');
+};
+
 describe('register link labels admin against the database (4332)', () => {
   it('register_link_label_fields_ok checks the syntax against the fields of the target register', async () => {
     await db.query('BEGIN');
@@ -48,7 +56,7 @@ describe('register link labels admin against the database (4332)', () => {
     await beginAs(db, adminId);
     const j = (await catalogue()).rows[0].j as { links: CatLink[]; version: number; can_edit: boolean };
     const w = j.links.find((l) => l.from_register === 'warehouse' && l.field === 'procurement_order_id');
-    expect(w).toMatchObject({ to_register: 'procurement', label_fields: ['po_wo_no', 'pr_no'] });
+    expect(w).toMatchObject({ to_register: 'procurement', label_fields: ['po_wo_no|pr_no', '@party'] });
     expect(typeof j.version).toBe('number');
     expect(j.can_edit).toBe(true);
     await db.query('ROLLBACK');
@@ -79,14 +87,14 @@ describe('register link labels admin against the database (4332)', () => {
     await beginAs(db, adminId);
     const before = (await catalogue()).rows[0].j as { links: CatLink[]; version: number };
     const bad = (patch: Record<string, unknown>) => before.links.map((l) => l.from_register === 'warehouse' && l.field === 'procurement_order_id' ? { ...l, ...patch } : l);
-    await expect(save(bad({ label_fields: ['not_a_field'] }))).rejects.toThrow(/label_fields/);
-    await expect(save(bad({ label_fields: [] }))).rejects.toThrow();
-    await expect(save(bad({ target_record_type: 'no_such_type' }))).rejects.toThrow(/unknown_record_type/);
-    await expect(save(bad({ label_fields: ['pr_no'] }), 'stale', before.version + 5)).rejects.toThrow(/precondition_failed/);
-    await expect(save(before.links)).rejects.toThrow(/already these/);
+    await refused(() => save(bad({ label_fields: ['not_a_field'] })), /label_fields/);
+    await refused(() => save(bad({ label_fields: [] })));
+    await refused(() => save(bad({ target_record_type: 'no_such_type' })), /unknown_record_type/);
+    await refused(() => save(bad({ label_fields: ['pr_no'] }), 'stale', before.version + 5), /precondition_failed/);
+    await refused(() => save(before.links), /already these/);
     // a refused list changes nothing
     const w = (await catalogue()).rows[0].j as { links: CatLink[]; version: number };
-    expect(w.links.find((l) => l.from_register === 'warehouse' && l.field === 'procurement_order_id')?.label_fields).toEqual(['po_wo_no', 'pr_no']);
+    expect(w.links.find((l) => l.from_register === 'warehouse' && l.field === 'procurement_order_id')?.label_fields).toEqual(['po_wo_no|pr_no', '@party']);
     expect(w.version).toBe(before.version);
     await db.query('ROLLBACK');
   });
@@ -106,7 +114,7 @@ describe('register link labels admin against the database (4332)', () => {
     await db.query('BEGIN');
     await beginAs(db, adminId);
     const cur = (await catalogue()).rows[0].j as { links: CatLink[]; version: number };
-    await expect(save(cur.links.filter((l) => !(l.from_register === 'dismantle' && l.field === 'closing_rn_id')))).rejects.toThrow(/no_delete/);
+    await refused(() => save(cur.links.filter((l) => !(l.from_register === 'dismantle' && l.field === 'closing_rn_id'))), /no_delete/);
     await db.query('ROLLBACK');
   });
 
@@ -114,7 +122,7 @@ describe('register link labels admin against the database (4332)', () => {
     await db.query('BEGIN');
     const plain = await makeUser(db);
     await beginAs(db, plain.id);
-    await expect(save([], 'x')).rejects.toThrow();
+    await refused(() => save([], 'x'));
     await db.query('ROLLBACK');
   });
 });

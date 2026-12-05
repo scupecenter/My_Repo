@@ -32,7 +32,7 @@ describe('register link labels admin (4332)', () => {
     expect(sql).toContain('ANY (d.record_types)');
     expect(sql).toContain("'unknown_record_type'");
     expect(sql).toContain('register_link_label_fields_ok(o.target_register');
-    expect(sql).toContain("'a|b, field>key, @party");
+    expect(sql).toContain('(a|b, field>key, @party');
   });
 
   it('validates only what changes, so the seeded lists pass through', () => {
