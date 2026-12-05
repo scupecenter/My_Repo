@@ -14,7 +14,7 @@ export interface AttendanceSite { site_id: string; site_code: string; latitude: 
 export interface AttendanceShift { code: string; start: string; end: string; grace_min?: number; name_en?: string | null; name_ar?: string | null }
 export interface AttendanceConfig {
   version: number; enabled: boolean; radius_m: number; site_radius: Record<string, number>; beyond_radius: 'refuse' | 'mark_off_site'; off_site_approval: boolean;
-  accuracy_floor_m: number; shifts: AttendanceShift[]; shift_assign: Record<string, string>; holiday_clock_in: 'allow' | 'flag';
+  accuracy_floor_m: number; shifts: AttendanceShift[]; shift_assign: Record<string, string>; holiday_clock_in: 'allow' | 'flag'; approval_sla_hours: number; approval_notify: boolean;
 }
 export type AttendanceConfigInput = Partial<Omit<AttendanceConfig, 'version'>>;
 export interface AttendanceDaily {
@@ -32,6 +32,12 @@ export interface AttendanceExceptionItem extends AttendanceEntry { reasons: Atte
 export const useAttendanceExceptions = (from: string, to: string) => useQuery({ queryKey: ['attendance', 'exceptions', from, to], queryFn: () => api.get<{ from: string; to: string; items: AttendanceExceptionItem[] }>('/admin/attendance/exceptions', { query: { from, to } }) });
 export const useAttendanceDaily = (date: string) => useQuery({ queryKey: ['attendance', 'daily', date], queryFn: () => api.get<AttendanceDaily>('/admin/attendance/daily', { query: { date } }) });
 export const useAttendanceHolidays = (year: number) => useQuery({ queryKey: ['attendance', 'holidays', year], queryFn: () => api.get<AttendanceHolidays>('/admin/attendance/holidays', { query: { year: String(year) } }) });
+export interface AttendanceApprovalItem extends AttendanceEntry { age_hours: number | null; overdue: boolean; decided_by_name: string | null; decided_at: string | null; decision_note: string | null }
+export interface AttendanceApprovals { status: 'pending' | 'decided' | 'all'; sla_hours: number; pending: number; overdue: number; items: AttendanceApprovalItem[] }
+export const useAttendanceApprovals = (status: 'pending' | 'decided', from: string, to: string) => useQuery({
+  queryKey: ['attendance', 'approvals', status, from, to],
+  queryFn: () => api.get<AttendanceApprovals>('/admin/attendance/approvals', { query: status === 'pending' ? { status } : { status, from, to } }),
+});
 
 const useInvalidate = () => { const qc = useQueryClient(); return () => { void qc.invalidateQueries({ queryKey: ['attendance'] }); }; };
 export const useClockIn = () => { const inv = useInvalidate(); return useMutation<AttendanceEntry, ApiError, AttendancePosition>({ mutationFn: (body) => api.post('/me/attendance/clock-in', { body }), onSettled: inv }); };
@@ -58,3 +64,10 @@ export const useAdjustAttendance = () => {
   });
 };
 export const attendanceCsvUrl = (apiBase: string, month: string) => `${apiBase}/admin/attendance/payroll.csv?month=${encodeURIComponent(month)}`;
+export const useDecideManyAttendance = () => {
+  const inv = useInvalidate();
+  return useMutation<{ decided: number; items: AttendanceEntry[] }, ApiError, { ids: string[]; approve: boolean; note: string }>({
+    mutationFn: (body) => api.post('/admin/attendance/entries/decide-many', { body }),
+    onSettled: inv,
+  });
+};

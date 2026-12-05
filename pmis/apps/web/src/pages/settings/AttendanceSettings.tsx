@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { API_BASE } from '@/api/client';
 import { attendanceCsvUrl, useAttendanceHolidays, useAdjustAttendance, useAttendanceConfig, useAttendanceDaily, useAttendanceExceptions, useDecideAttendance, useSaveAttendanceConfig, type AttendanceConfig, type AttendanceEntry } from '@/api/attendance';
+import { AttendanceApprovals } from './AttendanceApprovals';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -20,6 +21,7 @@ export function AttendanceSettings() {
       <ConfigCard key={q.data.version} c={q.data} />
       <ShiftsCard key={`s${q.data.version}`} c={q.data} />
       <HolidaysCard />
+      <AttendanceApprovals />
       <ExceptionsCard />
       <DailyCard />
       <PayrollCard />

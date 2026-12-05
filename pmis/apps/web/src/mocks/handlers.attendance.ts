@@ -5,7 +5,7 @@ import type { AttendanceConfig, AttendanceEntry } from '@/api/attendance';
 import { guard, problem } from './handlers';
 
 const B = API_BASE;
-const DEFAULT: AttendanceConfig = { version: 0, enabled: false, radius_m: 50, site_radius: {}, beyond_radius: 'refuse', off_site_approval: false, accuracy_floor_m: 100, shift_assign: {}, holiday_clock_in: 'allow', shifts: [{ code: 'day', start: '08:00', end: '16:00', grace_min: 15 }] };
+const DEFAULT: AttendanceConfig = { version: 0, enabled: false, radius_m: 50, site_radius: {}, beyond_radius: 'refuse', off_site_approval: false, accuracy_floor_m: 100, shift_assign: {}, holiday_clock_in: 'allow', approval_sla_hours: 48, approval_notify: true, shifts: [{ code: 'day', start: '08:00', end: '16:00', grace_min: 15 }] };
 let cfg: AttendanceConfig = { ...DEFAULT };
 let entries: AttendanceEntry[] = [];
 let n = 0;
@@ -13,6 +13,16 @@ let n = 0;
 export const MOCK_ATT_SITE = { site_id: '00000000-0000-4000-8000-0000000000a1', site_code: 'ATT-001', latitude: 32.8872, longitude: 13.1913 };
 /** The mock plan of the open task: inside today's dates unless a test moves it. */
 export const plan: { inside: boolean; reason: 'no_plan' | 'outside_dates' } = { inside: true, reason: 'outside_dates' };
+/** A test seeds a punch that waits for a decision. */
+export const seedPending = (n: number): string[] => {
+  const ids: string[] = [];
+  for (let i = 0; i < n; i += 1) {
+    const now = new Date().toISOString(); const id = `00000000-0000-4000-8000-00000000d${String(i).padStart(3, '0')}`; ids.push(id);
+    entries.push({ id, user_id: 'u', display_name: `Mock person ${i + 1}`, site_id: MOCK_ATT_SITE.site_id, site_code: MOCK_ATT_SITE.site_code, task_id: null, shift_code: 'day', local_date: now.slice(0, 10), in_at: now, out_at: null, raw_in_at: now, raw_out_at: null,
+      in_distance_m: 400, in_radius_m: 50, in_on_site: false, in_accuracy_m: 8, out_distance_m: null, out_on_site: null, out_accuracy_m: null, approval: 'pending', adjusted: false, open: true });
+  }
+  return ids;
+};
 export const resetAttendanceMock = (): void => { cfg = { ...DEFAULT }; entries = []; n = 0; plan.inside = true; };
 
 const dist = (aLat: number, aLon: number, bLat: number, bLon: number): number => {
@@ -86,6 +96,22 @@ export const attendanceHandlers = [
   }),
   http.get(`${B}/admin/attendance/payroll`, ({ request }) => { const g = guard(); if (g) return g; return HttpResponse.json({ month: new URL(request.url).searchParams.get('month'), rows: [] }); }),
   http.get(`${B}/admin/attendance/payroll.csv`, () => { const g = guard(); if (g) return g; return new HttpResponse('\uFEFFuser_id\r\n', { headers: { 'Content-Type': 'text/csv' } }); }),
+  http.get(`${B}/admin/attendance/approvals`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const status = new URL(request.url).searchParams.get('status') ?? 'pending';
+    const pend = entries.filter((e) => e.approval === 'pending');
+    const items = (status === 'pending' ? pend : entries.filter((e) => e.approval === 'approved' || e.approval === 'rejected')).map((e) => ({ ...e, age_hours: e.approval === 'pending' ? 1 : null, overdue: false, decided_by_name: e.approval === 'pending' ? null : 'Mock admin', decided_at: null, decision_note: null }));
+    return HttpResponse.json({ status, sla_hours: cfg.approval_sla_hours, pending: pend.length, overdue: 0, items });
+  }),
+  http.post(`${B}/admin/attendance/entries/decide-many`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { ids: string[]; approve: boolean };
+    const hit = b.ids.map((id) => entries.find((x) => x.id === id));
+    if (hit.some((e) => !e)) return problem(404, 'not_found', 'The entry does not exist.');
+    if (hit.some((e) => e!.approval !== 'pending')) return problem(412, 'precondition_failed', 'This entry is not waiting for a decision.');
+    hit.forEach((e) => { e!.approval = b.approve ? 'approved' : 'rejected'; });
+    return HttpResponse.json({ decided: hit.length, items: hit });
+  }),
   http.post(`${B}/admin/attendance/entries/:id/decide`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     const b = (await request.json()) as { approve: boolean };
