@@ -679,7 +679,7 @@
     "hidden": "Not visible to you",
     "inactive": "Inactive",
     "loading": "Loading…",
-    "unavailable": "Card unavailable"
+    "unavailable": "Card unavailable", "openUser": "Open account"
   },
   "changePreview": {
     "title": "Review the change",
