@@ -2,15 +2,15 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { components } from '@/api/schema';
 import { useSiteTaskEdges, useSiteTasks } from '@/api/sites';
-import { criticalPath, criticalStages, rollUpStageEdges, type CpNode } from '@/lib/criticalPath';
-import { buildGantt, pos, rowDay, whatIf, type GanttDep, type GanttModel } from '@/lib/gantt';
+import { criticalPath, criticalStages, rollUpStageEdges, taskGraph, type CpNode } from '@/lib/criticalPath';
+import { buildGantt, orderByStages, pos, rowDay, whatIf, type GanttDep, type GanttModel } from '@/lib/gantt';
 import { SiteNetwork } from './SiteNetwork';
 import { SiteTaskGantt } from './SiteTaskGantt';
 
 type SiteDetail = components['schemas']['SiteDetail'];
 
 /** Read-only timeline of the stages: baseline (hollow), planned (outline) and actual (filled) dates, the dependency between each stage and the one it waits for, and a line for today. No editing: a date changes only through the existing change and approval flow. */
-interface Rolled { edges: { from: string; to: string }[]; crit: Set<string> }
+interface Rolled { edges: { from: string; to: string }[]; crit: Set<string>; order: string[] }
 
 export function SiteGantt(props: { site: SiteDetail; today?: string; tasks?: { critical: boolean } }) {
   // The task queries need the app query client, so they run only in the child, only when the task Gantt is on.
@@ -24,16 +24,8 @@ function SiteGanttWithTasks({ site, today, tasks }: { site: SiteDetail; today?: 
   const grid = useSiteTasks(site.id, null, true);
   const rolled: Rolled | null = useMemo(() => {
     if (!grid.data || !edgesQ.data) return null;
-    const stageOf = new Map<string, string>();
-    const nodes: CpNode[] = [];
-    for (const st of grid.data.stages ?? []) {
-      for (const x of st.tasks) {
-        stageOf.set(x.task_code, st.code);
-        nodes.push({ code: x.task_code, start: x.sla?.start_date ?? null, end: x.actual_date ?? x.planned_date ?? x.sla?.due_date ?? null });
-      }
-    }
-    const of = (c: string) => stageOf.get(c) ?? null;
-    return { edges: rollUpStageEdges(edgesQ.data.edges, of), crit: criticalStages(edgesQ.data.edges, of, criticalPath(nodes, edgesQ.data.edges)) };
+    const g = taskGraph(grid.data.stages ?? [], edgesQ.data.edges);
+    return { edges: g.stageEdges, crit: g.criticalStageSet, order: (grid.data.stages ?? []).map((st) => st.code) };
   }, [grid.data, edgesQ.data]);
   return <SiteGanttBody site={site} today={today} tasks={tasks} rolled={rolled} />;
 }
@@ -51,7 +43,8 @@ function SiteGanttBody({ site, today, tasks, rolled }: { site: SiteDetail; today
       const fa = a ? rowDay(a) : null; const fb = b ? rowDay(b) : null;
       return fa !== null && fb !== null ? { from: e.from, to: e.to, fromDay: fa, toDay: fb, conflict: fb < fa } : null;
     }).filter((d): d is GanttDep => d !== null);
-    return { ...built, deps };
+    // grouping stage 2: the rows follow the task grid's stage order (one row source); the dates stay the pipeline's
+    return { ...built, rows: orderByStages(built.rows, rolled.order), deps };
   }, [built, rolled]);
   const [wiCode, setWiCode] = useState('');
   const [wiDays, setWiDays] = useState(0);

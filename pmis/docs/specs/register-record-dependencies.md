@@ -26,3 +26,7 @@ On the site Timeline, show how the site's register records wait for each other, 
 ## Checklist when built
 
 Covered and excluded places with reasons in the PR body, EN/AR keys, API and web tests, HANDOVER line, contract bullet under "## Versions", Arabic changelog fragment, docs line. Fresh migration/contract number scan against every open PR head right before the build; the next free number at last report is 1473 (item 29 holds 1472).
+
+## Grouping consolidation
+
+Spec at `docs/specs/gantt-grouping-consolidation.md` (stages 1-2 built, stage 3 spec only).

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useSiteTaskEdges, useSiteTasks } from '@/api/sites';
-import { criticalPath, isoDay, type CpNode } from '@/lib/criticalPath';
+import { isoDay, taskGraph } from '@/lib/criticalPath';
 
 const ROW = 28; // px: every row (stage heading or task) has the same height so the dependency lines can be placed by row index
 
@@ -19,7 +19,8 @@ export function SiteTaskGantt({ siteId, canCritical, today }: { siteId: string; 
   const edgesQ = useSiteTaskEdges(siteId, true);
   const [crit, setCrit] = useState(false);
   const model = useMemo(() => {
-    const rows: Row[] = []; const nodes: CpNode[] = []; const names = new Map<string, string>(); const slaDue = new Map<string, number>();
+    const g = taskGraph(grid.data?.stages ?? [], edgesQ.data?.edges ?? []);
+    const rows: Row[] = []; const names = new Map<string, string>(); const slaDue = new Map<string, number>();
     for (const st of grid.data?.stages ?? []) {
       const live = st.tasks.filter((x) => x.state !== 'na' && x.state !== 'skipped');
       if (!live.length) continue;
@@ -28,11 +29,11 @@ export function SiteTaskGantt({ siteId, canCritical, today }: { siteId: string; 
         const label = (i18n.language === 'ar' && x.name_ar) || x.name_en;
         rows.push({ kind: 'task', key: x.task_code, label: `${x.task_code} ${label}`, code: x.task_code, state: x.state });
         names.set(x.task_code, label);
-        nodes.push({ code: x.task_code, start: x.sla?.start_date ?? null, end: x.actual_date ?? x.planned_date ?? x.sla?.due_date ?? null });
         const due = isoDay(x.sla?.due_date);
         if (due !== null) slaDue.set(x.task_code, due);
       }
     }
+    const cp = g.cp;
     // Item 28: a task bar links to the register record it reads from (register_fields[].source, contract 0.4.9), when that record exists.
     const links = new Map<string, string>();
     for (const st of grid.data?.stages ?? []) {
@@ -41,7 +42,6 @@ export function SiteTaskGantt({ siteId, canCritical, today }: { siteId: string; 
         if (src?.record_id) links.set(x.task_code, `/registers/${src.register_key}?record=${src.record_id}`);
       }
     }
-    const cp = criticalPath(nodes, edgesQ.data?.edges ?? []);
     const days = Object.values(cp.tasks).flatMap((x) => [x.start, x.end]);
     days.push(...slaDue.values());
     const td = isoDay(today);
