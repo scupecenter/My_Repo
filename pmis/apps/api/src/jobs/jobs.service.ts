@@ -225,6 +225,9 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       return null;
     }
     const result: PolicyTickResult = { ...counts };
+    // AUTO (migration 8023): Library forms listed in the setting library.auto_generate are generated for sites whose trigger task is open; same hourly step, own job switch and job_runs row
+    const generated = await this.libraryAutoGenerate();
+    if (generated > 0) result.libraryDocuments = generated;
     if (due) {
       const approvals = await this.approvalDigest();
       if (approvals > 0) result.approvalDigests = approvals;
@@ -235,6 +238,21 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     }
     return result;
   }
+  /** 8023: automatic Library documents (setting library.auto_generate, off by default). One job_runs row `library_auto_generate`; a failure is logged and leaves the other steps alone. */
+  private async libraryAutoGenerate(): Promise<number> {
+    if (!(await this.jobEnabled('library_auto_generate'))) return 0;
+    const n = await this.runs.run('library_auto_generate', async (tx) => {
+      const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('pmis.library_auto_generate')) AS ok`;
+      if (!lock[0]?.ok) return 0;
+      return Number((await tx.$queryRaw<{ n: number }[]>`SELECT lib_auto_generate_run() AS n`)[0]?.n ?? 0);
+    });
+    if (n === null) {
+      this.log.warn('library auto generate failed');
+      return 0;
+    }
+    return n;
+  }
+
   /** 0714 (item 12): the daily digest of what changed for each person, in-app only. Idempotent: a later run of the same day writes nothing twice. */
   private async dailyDigest(): Promise<number> {
     if (!(await this.jobEnabled('daily_digest'))) return 0;
