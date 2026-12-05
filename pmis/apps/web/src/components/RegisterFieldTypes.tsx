@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
 import { usePicker } from '@/api/sites';
+import { useWhItems } from '@/api/warehouse';
 import type { Page, RecordRefs, RegisterField, RegisterFieldColumn, SiteListItem } from '@/api/types';
 import { DateInput } from '@/components/DateInput';
 
@@ -84,6 +85,61 @@ export function MultiSiteInput({ id, value, onChange, ctx, disabled }: { id: str
             </ul>
           )}
         </div>
+      )}
+    </div>
+  );
+}
+
+/** One site (a record's site): a small search of the Site Register that stores the site id; the refs give the code back. */
+export function SiteInput({ id, value, onChange, ctx, disabled }: { id: string; value: unknown; onChange: (v: string | null) => void; ctx?: FieldCtx; disabled?: boolean }) {
+  const { t } = useTranslation();
+  const [q, setQ] = useState('');
+  const [code, setCode] = useState<string | null>(null);
+  const res = useQuery({ queryKey: ['site-search', q], enabled: q.trim().length >= 2, queryFn: () => api.get<Page<SiteListItem>>('/sites', { query: { q: q.trim(), limit: 8 } }) });
+  const cur = typeof value === 'string' ? value : '';
+  if (cur) return (
+    <span className="flex items-center gap-2" data-testid={`${id}-chosen`}><span className="chip bg-openBg text-openInk mono">{code ?? ctx?.refs?.sites?.[cur] ?? cur}</span>
+      {!disabled && <button type="button" className="btn px-2 py-0.5 text-xs" data-testid={`${id}-clear`} onClick={() => { setCode(null); onChange(null); }}>{t('common.clear')}</button>}</span>
+  );
+  return (
+    <div className="relative">
+      <input id={id} data-testid={id} className="input" placeholder={t('registers.site_search')} value={q} disabled={disabled} onChange={(e) => setQ(e.target.value)} />
+      {q.trim().length >= 2 && (
+        <ul className="card absolute inset-x-0 z-10 mt-1 max-h-48 overflow-y-auto text-sm">
+          {(res.data?.items ?? []).map((s) => <li key={s.id}><button type="button" data-testid={`${id}-opt-${s.site_code}`} className="w-full p-2 text-start hover:bg-hover"
+            onClick={() => { setCode(s.site_code); onChange(s.id); setQ(''); }}><b className="mono">{s.site_code}</b> {s.name}</button></li>)}
+          {res.isSuccess && !res.data.items.length && <li className="p-2 text-mute">{t('picker.none')}</li>}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** One warehouse item: search by code or name and store the item id (the refs give the code and name back). */
+export function WarehouseItemInput({ id, value, onChange, ctx, disabled }: { id: string; value: unknown; onChange: (v: string | null) => void; ctx?: FieldCtx; disabled?: boolean }) {
+  const { t, i18n } = useTranslation();
+  const [q, setQ] = useState('');
+  const [picked, setPicked] = useState<{ code: string; name: string } | null>(null);
+  const res = useWhItems({ q: q.trim(), include_inactive: false }, q.trim().length >= 2);
+  const cur = typeof value === 'string' ? value : '';
+  if (cur) {
+    const ref = ctx?.refs?.warehouse_items?.[cur];
+    const text = picked ? `${picked.code} — ${picked.name}` : ref ? `${ref.item_code} — ${ref.name}` : cur;
+    return (
+      <span className="flex items-center gap-2" data-testid={`${id}-chosen`}><span className="chip bg-openBg text-openInk">{text}</span>
+        {!disabled && <button type="button" className="btn px-2 py-0.5 text-xs" data-testid={`${id}-clear`} onClick={() => { setPicked(null); onChange(null); }}>{t('common.clear')}</button>}</span>
+    );
+  }
+  return (
+    <div className="relative">
+      <input id={id} data-testid={id} className="input" placeholder={t('picker.search')} value={q} disabled={disabled} onChange={(e) => setQ(e.target.value)} />
+      {q.trim().length >= 2 && (
+        <ul className="card absolute inset-x-0 z-10 mt-1 max-h-48 overflow-y-auto text-sm">
+          {(res.data?.items ?? []).map((it) => { const name = (i18n.language === 'ar' && it.name_ar) || it.name_en || ''; return (
+            <li key={it.id}><button type="button" data-testid={`${id}-opt-${it.code}`} className="w-full p-2 text-start hover:bg-hover"
+              onClick={() => { setPicked({ code: it.code, name }); onChange(it.id); setQ(''); }}><b className="mono">{it.code}</b> <span className="text-mute">{name}</span></button></li> ); })}
+          {res.isSuccess && !res.data.items.length && <li className="p-2 text-mute">{t('picker.none')}</li>}
+        </ul>
       )}
     </div>
   );
@@ -210,7 +266,9 @@ export function showTyped(f: RegisterField, v: unknown, lang: string, t: ReturnT
     case 'multi_site': return Array.isArray(v) ? (v.length ? v.map((s) => refs?.sites?.[s as string] ?? String(s)).join(', ') : t('fieldTypes.project_wide')) : null;
     case 'multi_list': return Array.isArray(v) ? v.map((x) => { const o = f.options?.find((y) => y.value === x); return o ? label(lang, o) : String(x); }).join(', ') : null;
     case 'warehouse_item': return typeof v === 'string' ? (refs?.warehouse_items?.[v] ? `${refs.warehouse_items[v].item_code} — ${refs.warehouse_items[v].name}` : v) : null;
-    case 'file': return typeof v === 'string' ? (refs?.files?.[v] ?? t('fieldTypes.file_missing')) : null;
+    case 'site': return typeof v === 'string' ? (refs?.sites?.[v] ?? v) : null;
+    case 'file':
+    case 'document': return typeof v === 'string' ? (refs?.files?.[v] ?? t('fieldTypes.file_missing')) : null;
     case 'child_list': return Array.isArray(v) ? t('fieldTypes.rows', { count: v.length }) : null;
     default: return null;
   }
