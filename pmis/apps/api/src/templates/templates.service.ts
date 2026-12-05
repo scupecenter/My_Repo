@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { hiddenCustomCodes } from '../registers/hidden-custom';
 import { Prisma } from '../generated/prisma/client';
 import ExcelJS from 'exceljs';
 import { AccessService } from '../access/access.service';
@@ -441,6 +442,9 @@ export class TemplatesService {
       ORDER BY r.entity_id, r.is_current DESC, r.version_no DESC`);
     rows.sort((a, b) => (a.site_code ?? '').localeCompare(b.site_code ?? '', 'en') || a.entity_id.localeCompare(b.entity_id));
     const page = rows.slice(0, maxPrefillRows());
+    // a custom field the caller's field rules mark hidden is left empty in the prefilled file
+    const ce = await this.db.tx.$queryRaw<{ custom_entity: string | null }[]>(Prisma.sql`SELECT custom_entity FROM template_definitions WHERE register_key = ${key} AND custom_entity IS NOT NULL LIMIT 1`);
+    const hiddenCustom = await hiddenCustomCodes(this.db, ce[0]?.custom_entity);
 
     // ids that the file shows as names / employee IDs
     const teamIds = new Set<string>(), userIds = new Set<string>();
@@ -489,7 +493,7 @@ export class TemplatesService {
             v = (v as Record<string, unknown>[]).map((row) => Object.entries(row).filter(([k]) => k !== 'id').map(([k, x]) => `${k}: ${k === 'owner' ? person(x) : String(x)}`).join(' | ')).join('\n');
           }
           out[c.code] = v;
-        } else if (c.kind === 'custom') out[c.code] = r.custom[c.code];
+        } else if (c.kind === 'custom') out[c.code] = hiddenCustom.has(c.code) ? null : r.custom[c.code];
       }
       return out;
     });
