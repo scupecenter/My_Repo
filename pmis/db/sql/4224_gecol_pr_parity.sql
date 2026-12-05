@@ -3,7 +3,7 @@
 --
 -- SWITCH. registers.gecol_parity {enabled, guard_approval, version}, seeded OFF (owner decision pending: parity or a deliberate difference). Changed only through
 -- admin_save_gecol_parity (reason, If-Match, audit); the generic settings door refuses the key (guarded key).
---   enabled        : a GECOL record in entry gets procurement_record_id and pr_no from the site's scope-GECOL requests, as the HLC record does (reg_hlc_link_pr).
+--   enabled        : Procurement accepts scope GECOL (the Q56 refusal in register_definitions.rules is lifted; switching off restores it), and a GECOL record in entry gets procurement_record_id and pr_no from the site's scope-GECOL requests, as the HLC record does (reg_hlc_link_pr).
 --   guard_approval : a GECOL record is approved only when every required request is approved (the HLC rule, without the HLC exception path).
 -- G-B12 (derive.rules): the two gecol_* rules follow the declared link and fall back to the site (as hlc_*), only while they still hold the untouched 0363 values.
 -- Ready-notify of the GECOL flow is a rule row of registers.ready_notify (migration 4216), not built again here.
@@ -93,6 +93,12 @@ BEGIN
   INSERT INTO public.settings (key, value, description, updated_by, updated_at)
   VALUES ('registers.gecol_parity', after, 'Grid power purchase requests like optical fiber (see migration 4224).', public.app_actor(), now())
   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at;
+  -- Procurement refuses scope GECOL (rules.refused_scopes, Q56), so no grid power request could exist. The switch lifts that refusal while on and restores it when off.
+  IF (after ->> 'enabled')::boolean THEN
+    UPDATE public.register_definitions SET rules = jsonb_set(rules, '{refused_scopes}', coalesce(rules -> 'refused_scopes', '{}'::jsonb) - 'GECOL') WHERE register_key = 'procurement' AND rules ? 'refused_scopes';
+  ELSE
+    UPDATE public.register_definitions SET rules = jsonb_set(rules, '{refused_scopes}', coalesce(rules -> 'refused_scopes', '{}'::jsonb) || '{"GECOL": "gecol"}'::jsonb) WHERE register_key = 'procurement';
+  END IF;
   PERFORM public.log_audit_write('gecol_parity_update', 'setting', 'registers.gecol_parity', before, after, btrim(p_reason));
   RETURN after;
 END $$;
@@ -215,7 +221,7 @@ END $$;
 
 CREATE OR REPLACE FUNCTION gecol_pr_view(p_record uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE r public.register_records%ROWTYPE; links uuid[]; s record; req jsonb;
+DECLARE r public.register_records%ROWTYPE; links uuid[]; s record; req jsonb; cand jsonb;
 BEGIN
   SELECT * INTO r FROM public.register_records x WHERE x.id = p_record AND x.register_key = 'gecol' AND public.app_region_read(x.is_global, x.region_id);
   IF NOT FOUND OR r.site_id IS NULL THEN RETURN NULL; END IF;
@@ -224,8 +230,14 @@ BEGIN
   SELECT coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('entity_id', x.entity_id, 'record_id', x.record_id, 'pr_no', x.pr_no, 'pr_date', x.pr_date,
            'approved', x.approved, 'state', x.state, 'linked', x.linked)) ORDER BY x.pr_date NULLS LAST, x.pr_no), '[]'::jsonb)
     INTO req FROM public.gecol_pr_set(r.site_id, links) x;
+  SELECT coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('entity_id', c.entity_id, 'record_id', c.id, 'pr_no', c.data ->> 'pr_no', 'pr_date', c.data ->> 'pr_date',
+           'state', c.state, 'cancelled', public.proc_order_cancelled(c.data ->> 'order_status'), 'linked', c.entity_id = ANY (links))) ORDER BY c.data ->> 'pr_date', c.id), '[]'::jsonb)
+    INTO cand
+    FROM (SELECT DISTINCT ON (p.entity_id) p.* FROM public.register_records p
+          WHERE p.register_key = 'procurement' AND p.site_id = r.site_id AND p.state <> 'voided' AND p.data ->> 'scope' = 'GECOL'
+          ORDER BY p.entity_id, p.is_current DESC, p.version_no DESC) c;
   RETURN jsonb_build_object('enabled', coalesce((public.gecol_parity_cfg() ->> 'enabled')::boolean, false), 'linked_explicitly', cardinality(links) > 0,
-    'complete', s.complete, 'required', s.n, 'approved', s.n_approved, 'items', req);
+    'complete', s.complete, 'required', s.n, 'approved', s.n_approved, 'items', req, 'candidates', cand);
 END $$;
 
 -- approval guard: folded into p4b_gecol_approval (existing BEFORE trigger), only while both switches are on and at least one request is required

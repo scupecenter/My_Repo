@@ -36,6 +36,15 @@ export class P4cService {
     return this.registers.get(auth, 'hlc', id);
   }
 
+  /** PUT /registers/gecol/records/{id}/purchase-requests (If-Match): the grid power twin of the HLC route (4224). */
+  async setGecolPurchaseRequests(auth: AuthContext, id: string, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
+    const version = parseIfMatch(ifMatch);
+    const body = parse(linksSchema, raw);
+    await this.registers.get(auth, 'gecol', id);
+    await this.registers.call<unknown>(auth, Prisma.sql`SELECT gecol_set_pr_links(${id}::uuid, ${version}::int, ${body.procurement_entity_ids}::uuid[]) AS r`);
+    return this.registers.get(auth, 'gecol', id);
+  }
+
   /** GET /registers/dismantle/order-options?site_id=&record_type= : the approved, active orders of the site for the part (CW Dismantle / TE Dismantle). */
   async dismantleOrderOptions(auth: AuthContext, q: Record<string, unknown>): Promise<{ items: unknown[] }> {
     await this.access.requireRegions('dismantle', 'view');

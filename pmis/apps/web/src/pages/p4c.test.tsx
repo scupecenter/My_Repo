@@ -86,6 +86,27 @@ describe('Q150: the HLC purchase requests of an HLC record', () => {
   });
 });
 
+describe('G-B13: the grid power purchase requests of a GECOL record', () => {
+  it('shows the (empty) required set and refuses a request of another scope', async () => {
+    await signIn('pm');
+    const site_id = siteIdOf(6);
+    // Procurement refuses scope GECOL until the switch in Settings lifts it (Q56), so the set is empty here
+    const cw = await api.post<RegisterRecord>('/registers/procurement/records', { body: { site_id, data: { scope: 'CW', delivery: 'Outsourced', pr_no: 'GPR-T-CW', pr_date: '2026-10-01', order_status: 'Open' } } });
+    const rec = await api.post<RegisterRecord>('/registers/gecol/records', { body: { site_id, data: {} } });
+    expect(rec.purchase_requests).toMatchObject({ enabled: false, linked_explicitly: false, required: 0, complete: false });
+    const saved = await api.put<RegisterRecord>(`/registers/gecol/records/${rec.id}/purchase-requests`, { version: rec.version, body: { procurement_entity_ids: [] } });
+    expect(saved.purchase_requests).toMatchObject({ linked_explicitly: false });
+    expect(await errCode(api.put(`/registers/gecol/records/${rec.id}/purchase-requests`, { version: saved.version, body: { procurement_entity_ids: [cw.entity_id] } }))).toBe('422:validation_failed');
+  });
+  it('shows the panel on the GECOL form', async () => {
+    await signIn('pm');
+    const site_id = siteIdOf(6);
+    const rec = await api.post<RegisterRecord>('/registers/gecol/records', { body: { site_id, data: {} } });
+    renderApp(<Routed />, at('gecol', `?record=${rec.id}`));
+    expect(await screen.findByTestId('reg-gecol-prs', {}, { timeout: 15000 })).toBeInTheDocument();
+  });
+});
+
 describe('Q114: the Dismantle contractor comes from the Procurement order', () => {
   it('lists the active orders of the part and shows the contractor of the one chosen', async () => {
     await signIn('pm');

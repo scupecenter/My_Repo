@@ -9,6 +9,7 @@ import type { RegisterRecord } from './types';
  */
 type S = components['schemas'];
 export type HlcPurchaseRequests = S['HlcPurchaseRequests'];
+export type GecolPurchaseRequests = S['GecolPurchaseRequests'];
 export type HlcLegacyMigration = S['HlcLegacyMigration'];
 export type DismantleOrderOption = S['DismantleOrderOption'];
 export type GecolOrderWarnings = S['GecolOrderWarnings'];
@@ -23,6 +24,16 @@ export function useSetHlcPurchaseRequests() {
     mutationFn: ({ record, ids }) => api.put(`/registers/hlc/records/${record.id}/purchase-requests`, { version: record.version, body: { procurement_entity_ids: ids } }),
     onSuccess: (r) => qc.setQueryData(['register-record', 'hlc', r.id], r),
     onSettled: () => void qc.invalidateQueries({ queryKey: ['register-records', 'hlc'] }),
+  });
+}
+
+/** PUT /registers/gecol/records/{id}/purchase-requests (If-Match = record version): the grid power twin. */
+export function useSetGecolPurchaseRequests() {
+  const qc = useQueryClient();
+  return useMutation<RegisterRecord, ApiError, { record: RegisterRecord; ids: string[] }>({
+    mutationFn: ({ record, ids }) => api.put(`/registers/gecol/records/${record.id}/purchase-requests`, { version: record.version, body: { procurement_entity_ids: ids } }),
+    onSuccess: (r) => qc.setQueryData(['register-record', 'gecol', r.id], r),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['register-records', 'gecol'] }),
   });
 }
 

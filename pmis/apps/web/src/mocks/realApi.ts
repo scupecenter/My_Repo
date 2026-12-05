@@ -683,6 +683,7 @@ export const REAL_API_AUTH_USERS = [
   ['delete', '/tasks/:task_id/checklist/:item_id'],
   ['delete', '/matrix/cells/:id'],
   ['put', '/registers/hlc/records/:id/purchase-requests'],
+  ['put', '/registers/gecol/records/:id/purchase-requests'],
   ['get', '/registers/dismantle/order-options'],
   ['get', '/registers/dismantle/rn-options'],
   ['get', '/registers/warehouse/order-options'],
