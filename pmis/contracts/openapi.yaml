@@ -39,6 +39,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.4231 (2026-12-03): one export door with a kind registry (U-07; no migration). Additive. New `POST /exports` (`startExport`) `{kind, format?, params?}` starts any export of the registry `GET /exports/kinds` (`listExportKinds`): the async kinds (`master`, `weekly_pack`, `site_pack`, `zip`, `media`, `audit_log`, `security_log`) answer 202 with their job of `document_export_jobs` as today, the sync kinds (`dashboard`, `daily_plan`, `error_report`, `announcement_answers`) answer 200 with the file. New `GET /exports` (`listExports`): the caller's own jobs across kinds; new `GET /exports/{export_id}/download` (`downloadExport`): one download route for every async kind, keeping the per-kind owner rule (requester only; the documents zip also a System Admin) and its audit. The door carries the `disable_export` lock; each kind keeps its existing permission, owner, audit and expiry behaviour, and every existing endpoint is unchanged. No table, grant, role or permission change.
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
     - 0.15.4991 (2026-12-04): Uplink Site Not Ready as an issue cause, automatic for every in-delivery site (no migration; plan `docs/plans/2026-12-04-uplink-not-ready-issues.md`). Additive. `GET /issues/stopped-rows` also returns, for an active site that is not finished and not On-Air, a row when its uplink site (a site code of the file) is not On-Air: `why` `uplink_not_ready`, category `Telecom`, reason `Uplink Site Not Ready`. One row per site: a site that also has a late or blocked task keeps that row and gets `uplink_not_ready` true with `uplink_site_code` and `uplink_site_name`. `IssueStoppedRow.task_code`, `stage_code` and the task name fields can be null on an uplink-only row; `counts.uplink_not_ready` is new. Computed, never stored; no table, setting, route or permission change.
@@ -5906,6 +5907,103 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /exports:
+    post:
+      tags: [exports]
+      operationId: startExport
+      summary: '0.15.4231 (U-07). The one export door: start any kind of the registry (`GET /exports/kinds`)'
+      description: |
+        One door for every export. An async kind (`master`, `weekly_pack`, `site_pack`, `zip`, `media`, `audit_log`, `security_log`) answers 202 with its job of
+        `document_export_jobs`, exactly as its own endpoint does today; a sync kind (`dashboard`, `daily_plan`, `error_report`, `announcement_answers`) answers 200 with
+        the file. `params` is the kind's own body or query, validated by the existing handler, and every kind keeps its own permission, owner, lock, audit and expiry
+        behaviour. The door carries the `disable_export` lock (403 `export_locked` while on). The per-feature endpoints are unchanged.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ExportStartRequest' }
+      responses:
+        '202':
+          description: Job started (async kind).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Job' }
+        '200':
+          description: The file (sync kind), with `Content-Disposition`.
+          headers:
+            Content-Disposition: { schema: { type: string } }
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    get:
+      tags: [exports]
+      operationId: listExports
+      summary: "0.15.4231 (U-07). The caller's own export jobs across every async kind"
+      description: 'Own rows only (the owner read of `docs/spec/export-owner-checks.md`), newest first, within the retention window; `kind` narrows to one door kind.'
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - { name: kind, in: query, schema: { type: string, enum: [master, weekly_pack, site_pack, zip, media, audit_log, security_log] } }
+      responses:
+        '200':
+          description: Jobs, newest first.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageEnvelope'
+                  - type: object
+                    properties:
+                      items: { type: array, items: { $ref: '#/components/schemas/ExportDoorJob' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /exports/kinds:
+    get:
+      tags: [exports]
+      operationId: listExportKinds
+      summary: '0.15.4231 (U-07). The export kind registry (any signed-in user)'
+      responses:
+        '200':
+          description: The kinds the door accepts, with mode, labels, formats and the permission area of each.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/ExportKindInfo' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /exports/{export_id}/download:
+    get:
+      tags: [exports]
+      operationId: downloadExport
+      summary: '0.15.4231 (U-07). The one download route for a finished job of any async kind'
+      description: |
+        The job's own service answers, so the per-kind owner rule and audit row are exactly what they are through the per-feature route: Master, media and the log
+        exports are the requester's own (anyone else 404); the documents zip also allows a System Admin. Carries the `disable_export` lock.
+      parameters:
+        - name: export_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The file of the job.
+          headers:
+            Content-Disposition: { schema: { type: string } }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '410': { $ref: '#/components/responses/Gone' }
   /exports/zip:
     post:
       tags: [documents]
@@ -27770,6 +27868,47 @@ components:
         progress: { type: number, minimum: 0, maximum: 1 }
         result_file_id: { type: [string, 'null'], format: uuid }
         result: { type: object, additionalProperties: true }
+        error: { $ref: '#/components/schemas/Problem' }
+        created_at: { type: string, format: date-time }
+        finished_at: { type: [string, 'null'], format: date-time }
+    ExportKindInfo:
+      type: object
+      description: '0.15.4231 (U-07). One kind of the export registry: what the door `POST /exports` accepts.'
+      required: [key, mode, label_en, label_ar, module, notify]
+      properties:
+        key: { type: string, enum: [master, weekly_pack, site_pack, zip, media, audit_log, security_log, dashboard, daily_plan, error_report, announcement_answers] }
+        mode: { type: string, enum: [async, sync], description: 'async: a job of `document_export_jobs` (202); sync: the file in the answer (200).' }
+        label_en: { type: string }
+        label_ar: { type: string }
+        formats: { type: [array, 'null'], items: { type: string } }
+        module: { type: string, description: 'The permission area the existing handler of the kind enforces.' }
+        job_kind: { type: [string, 'null'], description: 'The `scope.kind` of the job row for an async kind.' }
+        notify: { type: boolean, description: 'Hook for the notification writer (U-03): on done the owner is told. No behaviour today.' }
+    ExportStartRequest:
+      type: object
+      description: "0.15.4231 (U-07). `params` is the kind's own body or query object, validated by the existing handler exactly as through its own endpoint: the Master body for `master`, `{pack: true}` is implied for `weekly_pack`, `{site_id, parts?}` for `site_pack`, the zip scope for `zip`, the media selection for `media`, the log filters for `audit_log`/`security_log`, the dashboard or daily-plan query for `dashboard`/`daily_plan`, `{run_id}` for `error_report`, `{announcement_id}` for `announcement_answers`."
+      required: [kind]
+      properties:
+        kind: { type: string, enum: [master, weekly_pack, site_pack, zip, media, audit_log, security_log, dashboard, daily_plan, error_report, announcement_answers] }
+        format: { type: string, description: "One of the kind's `formats`; the handler applies its default when omitted." }
+        params: { type: object, additionalProperties: true }
+    ExportDoorJob:
+      type: object
+      description: '0.15.4231 (U-07). A job of any async kind as the door lists it; `kind` is the door key (a Master pack shows as `weekly_pack` or `site_pack`).'
+      required: [id, kind, status]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [master, weekly_pack, site_pack, zip, media, audit_log, security_log, unknown] }
+        status: { type: string, enum: [queued, running, done, failed] }
+        progress: { type: number }
+        result:
+          type: object
+          properties:
+            export_id: { type: string }
+            file_count: { type: [integer, 'null'] }
+            size_bytes: { type: [integer, 'null'] }
+            expires_at: { type: [string, 'null'], format: date-time }
+            download_path: { type: string, description: 'The one download route: `/exports/{id}/download`.' }
         error: { $ref: '#/components/schemas/Problem' }
         created_at: { type: string, format: date-time }
         finished_at: { type: [string, 'null'], format: date-time }

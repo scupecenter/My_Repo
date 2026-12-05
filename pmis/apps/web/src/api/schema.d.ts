@@ -3618,6 +3618,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 0.15.4231 (U-07). The caller's own export jobs across every async kind
+         * @description Own rows only (the owner read of `docs/spec/export-owner-checks.md`), newest first, within the retention window; `kind` narrows to one door kind.
+         */
+        get: operations["listExports"];
+        put?: never;
+        /**
+         * 0.15.4231 (U-07). The one export door: start any kind of the registry (`GET /exports/kinds`)
+         * @description One door for every export. An async kind (`master`, `weekly_pack`, `site_pack`, `zip`, `media`, `audit_log`, `security_log`) answers 202 with its job of
+         *     `document_export_jobs`, exactly as its own endpoint does today; a sync kind (`dashboard`, `daily_plan`, `error_report`, `announcement_answers`) answers 200 with
+         *     the file. `params` is the kind's own body or query, validated by the existing handler, and every kind keeps its own permission, owner, lock, audit and expiry
+         *     behaviour. The door carries the `disable_export` lock (403 `export_locked` while on). The per-feature endpoints are unchanged.
+         */
+        post: operations["startExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exports/kinds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 0.15.4231 (U-07). The export kind registry (any signed-in user) */
+        get: operations["listExportKinds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exports/{export_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 0.15.4231 (U-07). The one download route for a finished job of any async kind
+         * @description The job's own service answers, so the per-kind owner rule and audit row are exactly what they are through the per-feature route: Master, media and the log
+         *     exports are the requester's own (anyone else 404); the documents zip also allows a System Admin. Carries the `disable_export` lock.
+         */
+        get: operations["downloadExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/exports/zip": {
         parameters: {
             query?: never;
@@ -18449,6 +18514,58 @@ export interface components {
             result_file_id?: string | null;
             result?: {
                 [key: string]: unknown;
+            };
+            error?: components["schemas"]["Problem"];
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            finished_at?: string | null;
+        };
+        /** @description 0.15.4231 (U-07). One kind of the export registry: what the door `POST /exports` accepts. */
+        ExportKindInfo: {
+            /** @enum {string} */
+            key: "master" | "weekly_pack" | "site_pack" | "zip" | "media" | "audit_log" | "security_log" | "dashboard" | "daily_plan" | "error_report" | "announcement_answers";
+            /**
+             * @description async: a job of `document_export_jobs` (202); sync: the file in the answer (200).
+             * @enum {string}
+             */
+            mode: "async" | "sync";
+            label_en: string;
+            label_ar: string;
+            formats?: string[] | null;
+            /** @description The permission area the existing handler of the kind enforces. */
+            module: string;
+            /** @description The `scope.kind` of the job row for an async kind. */
+            job_kind?: string | null;
+            /** @description Hook for the notification writer (U-03): on done the owner is told. No behaviour today. */
+            notify: boolean;
+        };
+        /** @description 0.15.4231 (U-07). `params` is the kind's own body or query object, validated by the existing handler exactly as through its own endpoint: the Master body for `master`, `{pack: true}` is implied for `weekly_pack`, `{site_id, parts?}` for `site_pack`, the zip scope for `zip`, the media selection for `media`, the log filters for `audit_log`/`security_log`, the dashboard or daily-plan query for `dashboard`/`daily_plan`, `{run_id}` for `error_report`, `{announcement_id}` for `announcement_answers`. */
+        ExportStartRequest: {
+            /** @enum {string} */
+            kind: "master" | "weekly_pack" | "site_pack" | "zip" | "media" | "audit_log" | "security_log" | "dashboard" | "daily_plan" | "error_report" | "announcement_answers";
+            /** @description One of the kind's `formats`; the handler applies its default when omitted. */
+            format?: string;
+            params?: {
+                [key: string]: unknown;
+            };
+        };
+        /** @description 0.15.4231 (U-07). A job of any async kind as the door lists it; `kind` is the door key (a Master pack shows as `weekly_pack` or `site_pack`). */
+        ExportDoorJob: {
+            id: string;
+            /** @enum {string} */
+            kind: "master" | "weekly_pack" | "site_pack" | "zip" | "media" | "audit_log" | "security_log" | "unknown";
+            /** @enum {string} */
+            status: "queued" | "running" | "done" | "failed";
+            progress?: number;
+            result?: {
+                export_id?: string;
+                file_count?: number | null;
+                size_bytes?: number | null;
+                /** Format: date-time */
+                expires_at?: string | null;
+                /** @description The one download route: `/exports/{id}/download`. */
+                download_path?: string;
             };
             error?: components["schemas"]["Problem"];
             /** Format: date-time */
@@ -37961,6 +38078,126 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listExports: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description Opaque cursor from `page.next_cursor`. */
+                cursor?: components["parameters"]["Cursor"];
+                kind?: "master" | "weekly_pack" | "site_pack" | "zip" | "media" | "audit_log" | "security_log";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Jobs, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageEnvelope"] & {
+                        items?: components["schemas"]["ExportDoorJob"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    startExport: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportStartRequest"];
+            };
+        };
+        responses: {
+            /** @description The file (sync kind), with `Content-Disposition`. */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description Job started (async kind). */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listExportKinds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The kinds the door accepts, with mode, labels, formats and the permission area of each. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items?: components["schemas"]["ExportKindInfo"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    downloadExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                export_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file of the job. */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            410: components["responses"]["Gone"];
         };
     };
     startZipExport: {
