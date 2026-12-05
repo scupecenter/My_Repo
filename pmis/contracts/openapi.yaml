@@ -239,7 +239,7 @@ info:
     - 0.15.930 (2026-11-29): two more alert kinds for decision 4 (migration 1086, mirror `db/sql/1086_alert_dlp_result_kinds.sql`). Additive. `dlp_ending` {days_before 0..365}: active sites whose final-acceptance task (B15, D18) is open and whose DLP end date is within the days. `result_failed` {register_key, field_code, fail_values, snag_field?}: once per current record whose result field holds a failing value and has no snag linked; it asks the audience to raise the snag and opens nothing itself. Notifications only.
     - 0.15.829 (2026-11-29): training mode banner (N-095, migration 0829). New GET and PUT /settings/training-mode (System Admin writes, with a reason, a step-up and If-Match; audited training_mode_update). Additive; it changes no data, mail or permission.
     - 0.15.801 (2026-11-28): anomaly alerts (dashboard item 6 of the 20-item list; migration 0801, mirror `db/sql/800_anomaly_alerts.sql`). Additive. Three new alert kinds for the generic alert rules (notifications only, no endpoint added): `region_progress_drop` (params `points`, `days`), `stuck_site` (param `days`) and `contractor_rejection_spike` (params `days`, `min_rejections`, `factor`). The kind enum of `AlertRule` and `AlertRuleInput` grows; `GET /settings/alert-rules` lists the three kinds in its catalogue.
-    - 0.15.1074 (2026-11-30): dashboard hub tiles (FINAL-D1; migration 1235, mirror `db/sql/1234_dash_hub_cards.sql`). Additive. The card `hub_cards` joins the card catalogue of Settings, Screens, Dashboard. No endpoint or schema change: the card reads the numbers of `GET /dashboard/ops`.
+    - 0.15.1074 (2026-11-30): dashboard hub tiles (FINAL-D1; migration 1235, mirror `db/sql/1235_dash_hub_cards.sql`). Additive. The card `hub_cards` joins the card catalogue of Settings, Screens, Dashboard. No endpoint or schema change: the card reads the numbers of `GET /dashboard/ops`.
     - 0.15.1073 (2026-11-30): the dashboard shows a loading skeleton while the first answer arrives (FINAL-D5, part). Browser only; no path, schema or rule changes, the contract is unchanged.
     - 0.15.1291 (2026-11-30): the site map shows a message when no site can be drawn (SUP-15). Browser only; no path, schema or rule changes, the contract is unchanged.
     - 0.15.1239 (2026-11-30): the team safety certificates join the dashboard alerts strip (FINAL-D3 follow-up; migration 1239, mirror `db/sql/1239_dash_strip_team_certs.sql`). Additive, read only. `AlertsStrip.team_certs` (`{expired, soon, lead_days}` or null): active contractor teams whose safety certificate expired or ends within `contractor_rules.safety_cert_lead_days`, for a caller who may view the Contractors register (limited to the regions of that register for a regional caller), null otherwise. One definer function `dash_strip_team_certs()` wraps the read (external_teams is definer-only); no table, setting, grant or permission change besides EXECUTE on that function.
@@ -484,6 +484,9 @@ info:
     - 0.15.1414 (2026-12-01): FINAL-H4, the materials flow per item. Additive, no migration. `GET /warehouse/materials-flow` (BOQ, ordered, received, issued, returned, installed and the differences; derived, read only, null without the Warehouse register). Shown as the Flow tab of the Warehouse screen.
     - 0.15.1450 (2026-12-01): the expiry radar entries carry three optional per-source options, `enabled`, `recipients` (matrix, responsible or both) and `repeat_days` (0 = off), on `GET` and `PUT /settings/expiry-radar` (REN-1 step 1; migration 1450, mirror `db/sql/1450_expiry_radar_sources.sql`). A reminder goes only to people who already have access to the record, else the Matrix holders, else the System Admins. Five new sources are added off. A register may have more than one date field (the same register key in several rows, each field once) and `overdue_days` adds an optional notice after the date. Additive.
 
+    - 0.15.1380 (2026-11-30): the rate limiter keeps its windows in PostgreSQL instead of the API process (S-4, migration 1380, mirror `db/sql/1380_rate_limit_store.sql`). No route, schema or response shape changes. The table `rate_limit_events` (key, kind, at_ms) holds the counted attempts and failed sign-ins; limit values stay in Settings > Security > Limits. If the database cannot be read, the limited routes answer a server error instead of running without a limit.
+
+    - 0.15.4967 (2026-12-01): test-only diagnostic of the dashboard export time (no migration, no path, no schema change). Additive and informational; the label is a history entry only.
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
     - **Staff registry** (`staff-registry`): search, hover card with visibility applied, create, update, deactivate, reactivate, template import, field-visibility settings.
@@ -512,6 +515,8 @@ security:
   - cookieAuth: []
     csrfHeader: []
 tags:
+  - name: time
+    description: "Weekly timesheets (ENG-12, 0.15.1452). Off until Settings > Screens > Time tracking is switched on."
   - name: messages
     description: "Threads between an employee and their direct manager; a System Admin may write to anyone (ADR 0013)."
   - name: announcements
@@ -16970,6 +16975,85 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /time/week:
+    get:
+      tags: [time]
+      operationId: getTimeWeek
+      summary: My timesheet week (0.15.1452, ENG-12)
+      description: 0.15.1452. The signed-in person's entries for the week that starts on `start` (YYYY-MM-DD), the tasks they can log on, and the week state (`open`, `submitted`, `approved`, `returned`). 404 while Settings > Screens > Time tracking is off.
+      parameters:
+        - {name: start, in: query, required: true, schema: {type: string, format: date}}
+      responses:
+        '200': {description: The week., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /time/entries:
+    put:
+      tags: [time]
+      operationId: putTimeEntry
+      summary: Set the minutes of one task and day (0.15.1452, ENG-12)
+      description: 0.15.1452. `minutes` 0 removes the entry. 422 over the daily maximum or without a required note; 409 `week_locked` once the week is submitted or approved.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: false, required: [task_id, day, minutes], properties: {task_id: {type: string, format: uuid}, day: {type: string, format: date}, minutes: {type: integer, minimum: 0, maximum: 1440}, note: {type: string, maxLength: 200}, billable: {type: boolean}}}}}}
+      responses:
+        '200': {description: The entry., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {description: The request is not valid (problem+json with `errors`).}
+  /time/week/submit:
+    post:
+      tags: [time]
+      operationId: submitTimeWeek
+      summary: Submit the week (0.15.1452, ENG-12)
+      description: 0.15.1452. Locks the week for the person; 422 `empty_week` with no entries. Writes an audit row.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: false, required: [week_start], properties: {week_start: {type: string, format: date}}}}}}
+      responses:
+        '200': {description: The week., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {description: The request is not valid (problem+json with `errors`).}
+  /time/week/decide:
+    post:
+      tags: [time]
+      operationId: decideTimeWeek
+      summary: Approve or return a submitted week (0.15.1452, ENG-12)
+      description: 0.15.1452. Needs approvals.approve in every region the entries touch. A return needs a note. Not for your own week. Writes an audit row.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: false, required: [person_id, week_start, approve], properties: {person_id: {type: string, format: uuid}, week_start: {type: string, format: date}, approve: {type: boolean}, note: {type: string, maxLength: 500}}}}}}
+      responses:
+        '200': {description: Decided., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /time/timer/start:
+    post:
+      tags: [time]
+      operationId: startTimeTimer
+      summary: Start the timer on a task (0.15.1452, ENG-12)
+      description: 0.15.1452. Needs the setting `allow_timer`. One running timer per person; 409 `timer_running`. A manual row for the same task and day keeps its minutes; the elapsed time is added at stop. Writes an audit row.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: false, required: [task_id], properties: {task_id: {type: string, format: uuid}, note: {type: string, maxLength: 200}}}}}}
+      responses:
+        '200': {description: The entry id., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /time/timer/stop:
+    post:
+      tags: [time]
+      operationId: stopTimeTimer
+      summary: Stop the running timer (0.15.1452, ENG-12)
+      description: 0.15.1452. The elapsed whole minutes (at least 1, capped at what is left of the daily maximum) are added to the entry. 404 `timer_not_running` with no running timer.
+      responses:
+        '200': {description: Stopped., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /time/team:
+    get:
+      tags: [time]
+      operationId: getTimeTeam
+      summary: Submitted weeks of other people you may see (0.15.1452, ENG-12)
+      description: 0.15.1452. Rows follow row level security (the grant `time.view` in the region of the entries empty without it).
+      responses:
+        '200': {description: The weeks., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /settings/start-checklist:
     get:
       tags: [settings]
