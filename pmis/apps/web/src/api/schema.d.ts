@@ -11484,6 +11484,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Background jobs in one list (0.15.3925)
+         * @description 0.15.3925. Newest first, one status set (`queued`, `running`, `done`, `failed`, `cancelled`, `expired`). Default: the caller's own export, import batch and Master
+         *     import apply jobs. `scope=all` adds everyone's jobs, scheduled job runs, log integrity runs and data reset requests (id, status and times only) for a caller
+         *     with the log-read right (System Admin or admin.system_log view); for anyone else it is ignored. `kind` is a comma list that narrows the result.
+         */
+        get: operations["listMyJobs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/job-registry": {
         parameters: {
             query?: never;
@@ -18563,7 +18585,7 @@ export interface components {
             /** Format: date-time */
             created_at: string;
             /** @enum {string} */
-            status: "queued" | "running" | "done" | "failed" | "expired";
+            status: "queued" | "running" | "done" | "failed" | "cancelled" | "expired";
             regions: components["schemas"]["RegionId"][];
             /** Format: date */
             as_of?: string;
@@ -26488,6 +26510,30 @@ export interface components {
             /** Format: date-time */
             updated_at: string | null;
             updated_by_name: string | null;
+        };
+        /** @description 0.15.3925. The caller's own background jobs. */
+        MyJobs: {
+            items: components["schemas"]["MyJob"][];
+        };
+        MyJob: {
+            /** @description zip_export, audit_export, security_export, master_export, media_export, export, import_submit, import_decide, master_import_apply, job_run, log_integrity, data_reset. */
+            kind: string;
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "queued" | "running" | "done" | "failed" | "cancelled" | "expired";
+            progress: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            finished_at: string | null;
+            /** Format: date-time */
+            expires_at: string | null;
+            error: string | null;
+            /** @description The job name (job_run) or the log (log_integrity). */
+            label: string | null;
+            /** Format: uuid */
+            owner_id: string | null;
         };
         /** @description 0.15.1097. The scheduler registry door. */
         JobRegistry: {
@@ -51996,6 +52042,33 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listMyJobs: {
+        parameters: {
+            query?: {
+                /** @description Comma list of job kinds, for example `zip_export,master_export`. */
+                kind?: string;
+                limit?: number;
+                scope?: "mine" | "all";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The jobs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyJobs"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
             422: components["responses"]["Unprocessable"];
         };
     };
