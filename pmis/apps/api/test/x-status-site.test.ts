@@ -151,7 +151,7 @@ describe('A1-18 status update links (migration 5130, switch 5146)', () => {
     expect(c.status).toBe(201);
     expect(c.body).toMatchObject({ site: { id: site.id, site_code: site.code }, task: { id: task, task_code: 'A1' }, issue: { id: issue, title: 'Link test issue' } });
     const posted = await audits('status_update_post', c.body.id);
-    expect(posted[0].after).toMatchObject({ site_id: site.id, task_id: task, issue_id: issue });
+    expect(posted[0]!.after).toMatchObject({ site_id: site.id, task_id: task, issue_id: issue });
     // a reader of the region sees the resolved links
     const r = readerA;
     const one = await r.api.call('get', `/status-updates?region_id=${A}&limit=200`);
@@ -194,8 +194,8 @@ describe('A1-18 status update links (migration 5130, switch 5146)', () => {
     expect(e2.status).toBe(200);
     expect(e2.body).toMatchObject({ site: null, task: null, issue: null });
     const edited = await audits('status_update_edit', c.body.id);
-    expect(edited[1].before).toMatchObject({ site_id: site.id, task_id: task, issue_id: issue });
-    expect(edited[1].after).toMatchObject({ site_id: null, task_id: null, issue_id: null });
+    expect(edited[1]!.before).toMatchObject({ site_id: site.id, task_id: task, issue_id: issue });
+    expect(edited[1]!.after).toMatchObject({ site_id: null, task_id: null, issue_id: null });
     // a bad link on edit is a 422 and changes nothing
     const e3 = await l.api.call('patch', url, { task_id: '00000000-0000-4000-8000-000000000099' }, { 'If-Match': '"3"' });
     expect(e3.status).toBe(422);
