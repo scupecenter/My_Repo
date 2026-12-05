@@ -4,6 +4,9 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.1654 (2026-11-28): the link health panel (L3; migration 1654, mirror `db/sql/1654_link_health.sql`). Additive, read only. New `GET /registers/links/health` (`getRegisterLinkHealth`, System Admin, the database refuses anyone else with 403): per active declared link the records (`rows`), those with a value (`with_value`), the dangling ids (`orphan_rows`, same rule as 0.15.512), the records with no value (`empty_rows`) and up to 20 example records of each kind (`orphans`, `empties`). Nothing is changed by the call; a record is fixed through its own form. No table, grant, role or permission change.
+    - 0.15.1114 (m166 part 2, migration 1114, mirror `db/sql/1114_report_contact_attachments.sql`): a file on a report sent to a company contact, and its Settings options. The setting `reports.company_contacts` gains `text_enabled` (default true), `attachments_enabled` (default false), `allowed_types` (default `[pdf]`, from a closed catalogue `file_types`), `allow_upload` (default false), `allow_executables` (default false) and `max_attachment_kb` (default 5120, 100 to 10240). `ReportContactSend` gains `format` (`text`, `pdf`, `xlsx`, `upload`; default `text`); `preview` and `send` also accept `multipart/form-data` with a `file` for `upload` (contact_ids as a JSON list). The preview answers the form and the attachment name, size and source; new `POST /reports/company-contacts/preview-file` returns the generated file a send would attach. The type, size, name and first bytes are checked against the Settings, and an executable extension anywhere in the name is refused unless `allow_executables` is on. The mail door carries one stored file per mail (`mail_attachments`, no application grant, deleted with its mail). Additive; no existing role, row-level rule or grant changes.
+    - 0.15.1113 (m166, migration 1113, mirror `db/sql/1113_report_company_contacts.sql`): reports to company contacts. Setting `reports.company_contacts` (off by default; System Admin, reason, step-up, If-Match, audited) with `GET`/`PUT /settings/report-contacts`; `GET /reports/company-contacts/options`, `POST /reports/company-contacts/preview` and `POST /reports/company-contacts/send`. Recipients are active `company_contacts` of the company chosen by id; a typed address is never accepted. The caller needs the view and edit rights of Contractors (or System Admin). The mail kind `report_company_contact` is refused as `external_not_allowed` unless the Mail policy sets it to `internal_external` (its recipient always counts as external, also when no internal domain is listed). New ErrorCode `feature_off` (409). Additive.
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
@@ -15113,6 +15116,39 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/links/health:
+    get:
+      tags: [registers]
+      operationId: getRegisterLinkHealth
+      summary: Health of the declared links, with example records to fix (0.15.1654)
+      description: |
+        0.15.1654 (L3, migration 1654). For each active link of `register_links`: `rows`, `with_value`, `orphan_rows` (the id is no current record of the target), `empty_rows` and up to 20 example records (`orphans` with the dangling `value`, `empties`). Read only. System Admin only (the database refuses anyone else with 403).
+      responses:
+        '200':
+          description: One item per active link.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [register_key, field_code, target_register, rows, with_value, orphan_rows, empty_rows, orphans, empties]
+                      properties:
+                        register_key: {type: string}
+                        field_code: {type: string}
+                        target_register: {type: string}
+                        rows: {type: integer}
+                        with_value: {type: integer}
+                        orphan_rows: {type: integer}
+                        empty_rows: {type: integer}
+                        orphans: {type: array, items: {type: object, additionalProperties: true}}
+                        empties: {type: array, items: {type: object, additionalProperties: true}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /registers/links/orphans:
     get:
       tags: [registers]
@@ -17146,6 +17182,155 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/report-contacts:
+    get:
+      tags: [settings]
+      operationId: getReportContactsSetting
+      summary: The setting for reports to company contacts (m166)
+      description: '0.15.1113. System Admin only (403 `action_forbidden`). `enabled` is false until an admin turns it on; `reports` are the report codes allowed to go to contacts.'
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportContactsSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setReportContactsSetting
+      summary: Save the setting (System Admin, step-up, reason, If-Match, audited)
+      description: '0.15.1113. Field errors (422 `validation_failed`): `/enabled`, `/reports[/i]` (`unknown_report`, `duplicate`), `unknown_key`. Audited as `report_contacts_update`.'
+      x-step-up: true
+      x-db-path: admin_save_report_contacts
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                required: [enabled, reports]
+                properties:
+                  enabled: {type: boolean}
+                  reports: {type: array, maxItems: 20, items: {type: string}}
+                  text_enabled: {type: boolean}
+                  attachments_enabled: {type: boolean}
+                  allowed_types: {type: array, maxItems: 30, items: {type: string}}
+                  allow_upload: {type: boolean}
+                  allow_executables: {type: boolean}
+                  max_attachment_kb: {type: integer, minimum: 100, maximum: 10240}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportContactsSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /reports/company-contacts/options:
+    get:
+      tags: [reports]
+      operationId: listReportContactOptions
+      summary: The contacts of a company that can receive a report (m166)
+      description: '0.15.1113. While the switch is off the answer is `enabled` false with no contacts. Otherwise the caller needs the view and edit rights of Contractors (403 `action_forbidden`); only active contacts with an email are listed.'
+      parameters:
+      - {name: party_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The picker.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportContactOptions'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /reports/company-contacts/preview:
+    post:
+      tags: [reports]
+      operationId: previewReportToContacts
+      summary: The exact text and addresses a send would use (sends nothing)
+      description: '0.15.1113. 409 `feature_off` while the switch is off; 422 `not_allowed` for a report that is not listed in the setting, `contact_not_allowed` for a contact that is not an active contact of the company with an email.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportContactSend'}
+          multipart/form-data:
+            schema: {type: object, required: [party_id, report, contact_ids], properties: {party_id: {type: string}, report: {type: string}, contact_ids: {type: string, description: 'A JSON list of contact ids.'}, format: {type: string}, file: {type: string, format: binary}}}
+      responses:
+        '200':
+          description: The preview.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportContactPreview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/company-contacts/preview-file:
+    post:
+      tags: [reports]
+      operationId: previewReportFileToContacts
+      summary: The PDF a send would attach (sends nothing)
+      description: '0.15.1114. Body as the preview with `format` pdf. 409 `feature_off`; 422 `format_off`, `pdf_unavailable`, `contact_not_allowed`.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportContactSend'}
+      responses:
+        '200':
+          description: The PDF.
+          content:
+            application/pdf:
+              schema: {type: string, format: binary}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/company-contacts/send:
+    post:
+      tags: [reports]
+      operationId: sendReportToContacts
+      summary: Send a report to contacts of a company
+      description: |
+        0.15.1113. `confirm` must be true. The mail goes through the mail door and the Mail policy: each result is `queued` or `suppressed` (with `reason`, for example `external_not_allowed`).
+        One audit row per recipient (`report_company_contact_send`). With `format` pdf, xlsx or upload (0.15.1114) one file is attached, checked against the Settings.
+      x-db-path: report_contact_send
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/ReportContactSend'}
+              - type: object
+                required: [confirm]
+                properties:
+                  confirm: {type: boolean, enum: [true]}
+          multipart/form-data:
+            schema: {type: object, required: [party_id, report, contact_ids, confirm], properties: {party_id: {type: string}, report: {type: string}, contact_ids: {type: string, description: 'A JSON list of contact ids.'}, format: {type: string}, confirm: {type: string, enum: ['true']}, file: {type: string, format: binary}}}
+      responses:
+        '200':
+          description: The result per recipient.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportContactSendResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /time/week:
     get:
       tags: [time]
@@ -27477,6 +27662,7 @@ components:
       type: string
       enum:
         - validation_failed
+        - feature_off
         - gone
         - conflict
         - unauthenticated
@@ -35631,6 +35817,70 @@ components:
             properties:
               enabled: { type: boolean }
               mode: { type: string, enum: [inherit, internal_only, internal_external] }
+    ReportContactsSetting:
+      description: '0.15.1113. The setting `reports.company_contacts`.'
+      type: object
+      required: [enabled, reports, text_enabled, attachments_enabled, allowed_types, allow_upload, allow_executables, max_attachment_kb, file_types, catalogue, version]
+      properties:
+        enabled: {type: boolean}
+        reports: {type: array, items: {type: string}}
+        text_enabled: {type: boolean}
+        attachments_enabled: {type: boolean}
+        allowed_types: {type: array, items: {type: string}}
+        allow_upload: {type: boolean}
+        allow_executables: {type: boolean}
+        max_attachment_kb: {type: integer}
+        file_types: {type: object, additionalProperties: {type: string, enum: [document, image, archive, executable]}, description: 'Closed catalogue: extension to group.'}
+        catalogue: {type: array, items: {type: string}, description: 'The report codes that can be allowed.'}
+        version: {type: integer, minimum: 0}
+        updated_at: {type: string, format: date-time, nullable: true}
+        updated_by: {type: object, nullable: true, properties: {id: {type: string, format: uuid}, display_name: {type: string}}}
+    ReportContactOptions:
+      type: object
+      required: [enabled, reports, text_enabled, attachments_enabled, allowed_types, allow_upload, pdf_available, max_attachment_kb, contacts]
+      properties:
+        enabled: {type: boolean}
+        reports: {type: array, items: {type: string}}
+        text_enabled: {type: boolean}
+        attachments_enabled: {type: boolean}
+        allowed_types: {type: array, items: {type: string}}
+        allow_upload: {type: boolean}
+        pdf_available: {type: boolean}
+        max_attachment_kb: {type: integer}
+        contacts:
+          type: array
+          items:
+            type: object
+            required: [id, name, email, is_primary]
+            properties: {id: {type: string, format: uuid}, name: {type: string}, role: {type: string, nullable: true}, email: {type: string}, is_primary: {type: boolean}}
+    ReportContactSend:
+      type: object
+      required: [party_id, report, contact_ids]
+      properties:
+        party_id: {type: string, format: uuid}
+        report: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$'}
+        contact_ids: {type: array, minItems: 1, maxItems: 10, items: {type: string, format: uuid}}
+        format: {type: string, enum: [text, pdf, xlsx, upload], default: text}
+    ReportContactPreview:
+      type: object
+      required: [subject, body, format, attachment, recipients]
+      properties:
+        format: {type: string, enum: [text, pdf, xlsx, upload]}
+        attachment: {type: object, nullable: true, required: [filename, size_bytes, source], properties: {filename: {type: string}, size_bytes: {type: integer}, source: {type: string, enum: [generated, upload]}}}
+        subject: {type: string}
+        body: {type: string}
+        recipients: {type: array, items: {type: object, required: [id, name, email], properties: {id: {type: string, format: uuid}, name: {type: string}, email: {type: string}}}}
+    ReportContactSendResult:
+      type: object
+      required: [sent, results]
+      properties:
+        sent: {type: integer}
+        results:
+          type: array
+          items:
+            type: object
+            required: [contact_id, name, email, result]
+            properties: {contact_id: {type: string, format: uuid}, name: {type: string}, email: {type: string}, result: {type: string}, reason: {type: string, nullable: true}}
     MailPolicy:
       description: '0.15.261. The setting `mail.policy`.'
       allOf:

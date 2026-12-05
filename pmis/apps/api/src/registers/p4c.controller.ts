@@ -80,6 +80,12 @@ export class P4cController {
     return this.p4c.invoiceSupplierOptions(auth);
   }
 
+  /** L3: the link health of every declared link, with example records to fix (System Admin). */
+  @Get('links/health')
+  registerLinkHealth(@Auth() auth: AuthContext) {
+    return this.p4c.registerLinkHealth(auth);
+  }
+
   /** L8: the relations map of a site (read only). */
   @Get('site-relations/:site_id')
   siteRelations(@Auth() auth: AuthContext, @Param('site_id') siteId: string) {
