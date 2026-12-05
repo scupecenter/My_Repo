@@ -174,6 +174,7 @@ function CountersPanel({ ex }: { ex: DashboardExtras | undefined }) {
         className="print:break-inside-avoid"
       >
         <SharedNoAccess />
+        <NoAccess />
       </Card>
     );
   }
