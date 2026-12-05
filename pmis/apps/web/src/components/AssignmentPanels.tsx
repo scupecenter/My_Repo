@@ -4,6 +4,7 @@ import { ApiError } from '@/api/client';
 import { useExtendBooking, useFleetAvailability, useReadiness, useTopUp } from '@/api/fleet';
 import type { RegisterRecord } from '@/api/types';
 import { registerErrorMessage } from '@/lib/registerErrors';
+import { fmtMoney } from '@/lib/money';
 import { PeoplePicker } from './PeoplePicker';
 import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
@@ -145,11 +146,11 @@ export function AdvanceChildren({ record, onDone }: { record: RegisterRecord; on
 
 /** Derived balance: "hidden" (never 0) when the server withheld the amounts (Q512). */
 export function Balance({ record }: { record: RegisterRecord }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const d = record.data as { balance?: number | null; amounts_hidden?: boolean };
   const hidden = d.amounts_hidden === true || d.balance == null;
   return (
     <p className="text-sm" data-testid="reg-balance"><span className="text-mute">{t('fleet.balance')} </span>
-      <span className="mono font-semibold" data-hidden={hidden || undefined}>{hidden ? t('fleet.hidden') : `${d.balance} LYD`}</span></p>
+      <span className="mono font-semibold" data-hidden={hidden || undefined}>{hidden ? t('fleet.hidden') : fmtMoney(d.balance as number, i18n.language)}</span></p>
   );
 }
