@@ -4,6 +4,7 @@ import { ApiError } from '@/api/client';
 import { useReportContactsSetting, useSetReportContacts } from '@/api/reportContacts';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useToast } from '@/components/Toast';
 
 interface Draft { enabled: boolean; reports: string[]; text_enabled: boolean; attachments_enabled: boolean; allowed_types: string[]; allow_upload: boolean; allow_executables: boolean; max_attachment_kb: number }
@@ -32,6 +33,7 @@ export function ReportContactsSettings() {
   const toggle = (code: string, on: boolean) => setDraft({ ...d, reports: on ? [...d.reports.filter((x) => x !== code), code] : d.reports.filter((x) => x !== code) });
   return (
     <section className="card space-y-3 p-4" data-testid="page-report-contacts">
+      <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} />
       <h2 className="font-bold">{t('reportContacts.title')}</h2>
       <p className="text-sm text-mute">{t('reportContacts.note')}</p>
       <p className="mono text-xs text-mute" data-testid="report-contacts-version">{t('scopeMatch.version', { version: cur.version })}{dirty && <span className="chip ms-2">{t('scopeMatch.unsaved')}</span>}</p>
