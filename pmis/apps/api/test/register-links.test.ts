@@ -281,6 +281,12 @@ describe('save warnings (migration 0858, L7)', () => {
        VALUES (gen_random_uuid(), 1, 'permits_hse', $1, $2, 'approved', true,
                jsonb_build_object('permit_type', $3::text, 'status', 'Approved', 'valid_from', '2020-01-01', 'valid_to', '2020-12-31', 'has_expiry', true), now(), 3)`,
       [site.id, REGION, `${PREFIX}-PT`]);
+    // the typed permit_records table is written too while it exists, so the test runs before and after U-18 retires it
+    if ((await db.query(`SELECT to_regclass('public.permit_records') IS NOT NULL AS t`)).rows[0].t) {
+      await db.query(
+        `INSERT INTO permit_records (site_id, region_id, permit_type, status, valid_from, valid_to, has_expiry) VALUES ($1, $2, $3, 'Approved', '2020-01-01', '2020-12-31', true)`,
+        [site.id, REGION, `${PREFIX}-PT`]);
+    }
     const before = (await db.query(`SELECT count(*)::int AS c FROM register_records WHERE register_key = 'permits_hse'`)).rows[0].c;
     const w = (await db.query(`SELECT register_save_warnings('procurement', $1::uuid, '{}'::jsonb) AS j`, [site.id])).rows[0].j as { warnings: { kind: string; permit_type?: string }[] };
     expect(w.warnings.some((x) => x.kind === 'permit_expired' && x.permit_type === `${PREFIX}-PT`)).toBe(true);
@@ -337,6 +343,12 @@ describe('save warnings (migration 1626, L7)', () => {
        VALUES (gen_random_uuid(), 1, 'permits_hse', $1, $2, 'approved', true,
                jsonb_build_object('permit_type', $3::text, 'status', 'Approved', 'valid_from', '2020-01-01', 'valid_to', '2020-12-31', 'has_expiry', true), now(), 3)`,
       [site.id, REGION, `${PREFIX}-PT`]);
+    // the typed permit_records table is written too while it exists, so the test runs before and after U-18 retires it
+    if ((await db.query(`SELECT to_regclass('public.permit_records') IS NOT NULL AS t`)).rows[0].t) {
+      await db.query(
+        `INSERT INTO permit_records (site_id, region_id, permit_type, status, valid_from, valid_to, has_expiry) VALUES ($1, $2, $3, 'Approved', '2020-01-01', '2020-12-31', true)`,
+        [site.id, REGION, `${PREFIX}-PT`]);
+    }
     const before = (await db.query(`SELECT count(*)::int AS c FROM register_records WHERE register_key = 'permits_hse'`)).rows[0].c;
     const w = (await db.query(`SELECT register_save_warnings('procurement', $1::uuid, '{}'::jsonb) AS j`, [site.id])).rows[0].j as { warnings: { kind: string; permit_type?: string }[] };
     expect(w.warnings.some((x) => x.kind === 'permit_expired' && x.permit_type === `${PREFIX}-PT`)).toBe(true);
