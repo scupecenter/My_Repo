@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
 import { superDb } from './helpers';
 
-/** R-3 21a (migration 4107): cost and schedule impact on a change. */
+/** R-3 21a (migration 8063): cost and schedule impact on a change. */
 let db: PgClient;
 beforeAll(async () => {
   db = await superDb();
