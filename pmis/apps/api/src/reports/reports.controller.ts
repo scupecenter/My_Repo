@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Res, StreamableFile } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, Res, StreamableFile } from '@nestjs/common';
 import type { Response } from 'express';
 import { Auth } from '../auth/decorators';
 import type { AuthContext } from '../auth/auth.types';
@@ -15,6 +15,22 @@ export class ReportsController {
   @Get('reports/library')
   library() {
     return this.svc.library();
+  }
+
+  @Get('reports/deliveries')
+  deliveries(@Query('limit') limit?: string) {
+    return this.svc.deliveries(limit ? Math.min(Math.max(parseInt(limit, 10) || 50, 1), 200) : undefined);
+  }
+
+  @Get('reports/deliveries/:id/snapshot')
+  snapshot(@Param('id') id: string) {
+    return this.svc.snapshot(id);
+  }
+
+  /** Send by email to system users (step 4a): saves a snapshot, logs each recipient, queues a text mail with a link and no data. */
+  @Post('reports/:key/send')
+  send(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown) {
+    return this.svc.send(auth, key, body);
   }
 
   @Post('reports/:key/run')
