@@ -1,5 +1,7 @@
 # Export jobs and blank forms: explicit owner and permission checks
 
+Status (checked against main 2026-12-04): built, code found: `apps/api/src/documents/documents.controller.ts`, `apps/api/test/document-library.test.ts`.
+
 Owner-approved security change, 2026-11-30. A second layer in code over row-level security (RLS). No role or permission is changed, and the RLS policies are not touched.
 
 ## Spec
