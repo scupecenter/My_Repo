@@ -9,6 +9,7 @@ import { etagHeader } from '../common/etag';
 import { DocumentsService, HARD_MAX_BYTES } from './documents.service';
 import { LibraryService } from './library.service';
 import { ZipService } from './zip.service';
+import { UploadCapInterceptor } from '../common/upload-cap.interceptor';
 
 const upload = () => FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: HARD_MAX_BYTES, files: 1, fields: 10, parts: 12 } });
 type Uploaded = { buffer: Buffer; originalname: string } | undefined;
@@ -39,7 +40,7 @@ export class DocumentsController {
 
   @Post('tasks/:id/slots/:slotId/files')
   @HttpCode(201)
-  @UseInterceptors(upload())
+  @UseInterceptors(upload(), UploadCapInterceptor)
   uploadFile(@Auth() auth: AuthContext, @Param('id') id: string, @Param('slotId') slotId: string, @UploadedFile() file: Uploaded, @Body() body: Record<string, unknown> | undefined) {
     return this.docs.upload(auth, id, slotId, file, body);
   }
@@ -63,7 +64,7 @@ export class DocumentsController {
 
   @Post('registers/:key/records/:id/slots/:slotId/files')
   @HttpCode(201)
-  @UseInterceptors(upload())
+  @UseInterceptors(upload(), UploadCapInterceptor)
   uploadRecordFile(
     @Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string, @Param('slotId') slotId: string, @UploadedFile() file: Uploaded,
     @Body() body: Record<string, unknown> | undefined,
@@ -84,7 +85,7 @@ export class DocumentsController {
 
   @Post('photo-slots/daily-plan/files')
   @HttpCode(201)
-  @UseInterceptors(upload())
+  @UseInterceptors(upload(), UploadCapInterceptor)
   uploadDailyPlanPhoto(@UploadedFile() file: Uploaded, @Body() body: Record<string, unknown> | undefined) {
     return this.docs.uploadDailyPlanPhoto(file, body);
   }
@@ -101,7 +102,7 @@ export class DocumentsController {
 
   @Post('photo-slots/status-update/files')
   @HttpCode(201)
-  @UseInterceptors(upload())
+  @UseInterceptors(upload(), UploadCapInterceptor)
   uploadStatusUpdatePhoto(@UploadedFile() file: Uploaded, @Body() body: Record<string, unknown> | undefined) {
     return this.docs.uploadStatusUpdatePhoto(file, body);
   }
@@ -205,7 +206,7 @@ export class LibraryController {
 
   @Post(':id/blank-form')
   @HttpCode(200)
-  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 21 * 1024 * 1024, files: 1, fields: 5, parts: 7 } }))
+  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 21 * 1024 * 1024, files: 1, fields: 5, parts: 7 } }), UploadCapInterceptor)
   async attachBlank(
     @Auth() auth: AuthContext, @Param('id') id: string, @Headers('if-match') ifMatch: string | undefined, @UploadedFile() file: Uploaded,
     @Body() body: Record<string, unknown> | undefined, @Res({ passthrough: true }) res: Response,

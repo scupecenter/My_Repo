@@ -8,6 +8,7 @@ import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { IdempotencyService } from '../common/idempotency.service';
 import { SnagsService } from './snags.service';
+import { UploadCapInterceptor } from '../common/upload-cap.interceptor';
 
 const photoUpload = () => FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 200 * 1024 * 1024 + 1024, files: 1, fields: 10, parts: 12 } });
 type Uploaded = { buffer: Buffer; originalname: string } | undefined;
@@ -84,7 +85,7 @@ export class SnagsController {
 
   @Post('snags/:id/photos')
   @HttpCode(201)
-  @UseInterceptors(photoUpload())
+  @UseInterceptors(photoUpload(), UploadCapInterceptor)
   photo(@Auth() auth: AuthContext, @Param('id') id: string, @UploadedFile() file: Uploaded, @Body() body: Record<string, unknown> | undefined, @Headers('idempotency-key') key: string | undefined) {
     // 0.15.340 (field PWA): a queued photo that is replayed after a lost response returns the first answer instead of a second photo
     const sha = file ? createHash('sha256').update(file.buffer).digest('hex') : null;

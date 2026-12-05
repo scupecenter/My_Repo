@@ -6,6 +6,8 @@ import type { AuthContext } from '../auth/auth.types';
 import { Auth, Public } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { LoginPageDto, LoginPagePublicDto, LoginPageService } from './login-page.service';
+
+import { UploadCapInterceptor } from '../common/upload-cap.interceptor';
 import { downloadHeaders } from '../documents/naming';
 
 /**
@@ -41,7 +43,7 @@ export class LoginPageController {
 
   /** 0828: upload a background image into slot 1 to 6 (multipart `file` + `reason`); same types and size as the workspace logo. */
   @Put('background/:slot')
-  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 262144 + 4096, files: 1, fields: 5, parts: 8 } }))
+  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 262144 + 4096, files: 1, fields: 5, parts: 8 } }), UploadCapInterceptor)
   async putBackground(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Param('slot', ParseIntPipe) slot: number, @UploadedFile() file: { mimetype: string; buffer: Buffer } | undefined, @Body() body: Record<string, unknown> | undefined, @Res({ passthrough: true }) res: Response): Promise<LoginPageDto> {
     const r = await this.svc.putBackground(auth, ifMatch, slot, file, body?.reason);
     res.setHeader('ETag', etagHeader(r.version));
