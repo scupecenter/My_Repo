@@ -327,6 +327,12 @@ export default async function setup(): Promise<() => Promise<void>> {
   const mcsDb = await buildDatabase(adminUrl, mcs, appPassword);
   process.env.TEST_DATABASE_URL_MCS = mcsDb.appUrl;
   process.env.TEST_SUPER_URL_MCS = mcsDb.superUrl;
+  // The time tracking database (migrations 1452 and 1840, ENG-12): the suites switch the ui.features section time_tracking and count the time entries of
+  // their fixtures, and a parallel suite writing ui.features makes the enable PUT lose the version race (428), so they share no database.
+  const tm = `${dbName}_tm`;
+  const tmDb = await buildDatabase(adminUrl, tm, appPassword);
+  process.env.TEST_DATABASE_URL_TM = tmDb.appUrl;
+  process.env.TEST_SUPER_URL_TM = tmDb.superUrl;
   process.env.TEST_DATABASE_URL = main.appUrl;
   process.env.TEST_SUPER_URL = main.superUrl;
   process.env.TEST_DATABASE_URL_SOLO = one.appUrl;
@@ -388,6 +394,7 @@ export default async function setup(): Promise<() => Promise<void>> {
     await a.query(`DROP DATABASE IF EXISTS ${f20k} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${drst} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${mcs} WITH (FORCE)`);
+    await a.query(`DROP DATABASE IF EXISTS ${tm} WITH (FORCE)`);
     await a.end();
   };
 }

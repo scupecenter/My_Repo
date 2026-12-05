@@ -1,6 +1,6 @@
 import { Client as AppClient, type Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { beginAs, makeAdmin, makeUser, superDb } from './helpers';
+import { beginAs, makeAdmin, makeUser, superDbTm } from './helpers';
 import { addAssignment, makeSite, makeTask, newRole } from './wf-helpers';
 
 /** Migration 1840: the rates setting, the totals function, and the one policy on time_entries. */
@@ -8,7 +8,7 @@ let db: PgClient;
 let adminId: string;
 let userId: string;
 beforeAll(async () => {
-  db = await superDb();
+  db = await superDbTm();
   adminId = (await makeAdmin(db)).id;
   userId = (await makeUser(db)).id;
 });
@@ -54,7 +54,7 @@ describe('hourly rates and labor totals (1840)', () => {
     let site: string;
     let task: string;
     beforeAll(async () => {
-      appDb = new AppClient({ connectionString: process.env.TEST_DATABASE_URL });
+      appDb = new AppClient({ connectionString: process.env.TEST_DATABASE_URL_TM });
       await appDb.connect();
       a = (await makeUser(db, { status: 'active' })).id;
       b = (await makeUser(db, { status: 'active' })).id;

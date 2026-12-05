@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { startApp, superDb } from './helpers';
+import { startApp, superDbTm } from './helpers';
 import { G } from './reg-helpers';
 import { actor, makeSite, makeTask, plainAdmin } from './wf-helpers';
 
@@ -14,8 +14,8 @@ let app: NestExpressApplication;
 let db: PgClient;
 
 beforeAll(async () => {
-  app = await startApp();
-  db = await superDb();
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_TM as string });
+  db = await superDbTm();
 });
 afterAll(async () => {
   await db.end();
