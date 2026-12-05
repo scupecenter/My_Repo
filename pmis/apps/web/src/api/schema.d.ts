@@ -8014,6 +8014,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/imports/recalculate-derivatives": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recalculate derived values after an import is applied (imports.recalculate_derivatives)
+         * @description 0.15.7290 (migration 7290). Every signed-in user may read it. `default` (on): after an internal import (a template or Master import) is applied, the derived (computed) values of its records are recalculated from the imported inputs. `external` (off by default): the same for an external import. `registers` overrides the default per register key. `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.
+         */
+        get: operations["getImportsRecalculateDerivatives"];
+        /**
+         * Change the recalculation of derived values after an import (reason, If-Match, audited)
+         * @description 0.15.7290. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden`). A register key that does not exist is 422 (`unknown_register`), a reason and If-Match are required. Saving the values in force is 409 `invalid_transition`. Audited as `imp_recalculate_derivatives_update` with the values before and after.
+         */
+        put: operations["setImportsRecalculateDerivatives"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/template-change-notice": {
         parameters: {
             query?: never;
@@ -25270,6 +25294,31 @@ export interface components {
             default: "first" | "last";
             registers: {
                 [key: string]: "first" | "last";
+            };
+            reason: string;
+        };
+        /** @description 0.15.7290. The setting `imports.recalculate_derivatives`. */
+        ImportsRecalculateDerivatives: {
+            /** @description Recalculate after an internal import (on by default). */
+            default: boolean;
+            /** @description Recalculate after an external import (off by default). */
+            external: boolean;
+            /** @description Register key to on or off; a register not listed uses `default`. */
+            registers: {
+                [key: string]: boolean;
+            };
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        ImportsRecalculateDerivativesInput: {
+            default: boolean;
+            external: boolean;
+            registers: {
+                [key: string]: boolean;
             };
             reason: string;
         };
@@ -46042,6 +46091,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DuplicateRowsSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getImportsRecalculateDerivatives: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportsRecalculateDerivatives"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setImportsRecalculateDerivatives: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportsRecalculateDerivativesInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportsRecalculateDerivatives"];
                 };
             };
             401: components["responses"]["Unauthorized"];
