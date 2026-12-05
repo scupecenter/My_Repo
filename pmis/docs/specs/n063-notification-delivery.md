@@ -2,6 +2,8 @@
 
 Status: spec for review, then built in small draft batches in this PR chain. Decision of 30 Nov 2026 (user decision, relayed): build it complete with all options, ending at activation.
 
+Carrier check (2026-12-04, against main and open PR heads): no migration 1005 exists on main or in any open PR head. Related outbound work: migration 612 on main, kinds extended in #1615 and #1649 (open), chat webhooks in #1812 (open). The delivery foundation described here is not built.
+
 ## Goal
 Everything needed to send a notification through a messenger channel is built, tested with a mock and switched off. Activation is only Settings: enter the channel key, choose the provider settings, turn the channel on. No new code at activation.
 
