@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { ProblemException } from '../common/problem';
 import type { DbService } from '../db/db.service';
 
