@@ -22203,7 +22203,7 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-  /sites/{id}/plans:
+  /sites/{site_id}/plans:
     parameters:
     - {$ref: '#/components/parameters/SiteId'}
     get:
@@ -32782,6 +32782,13 @@ components:
         weather_note_en: { type: string, maxLength: 500, description: 'The manual weather and access note in English (mode manual).' }
         weather_note_ar: { type: string, maxLength: 500, description: 'The manual weather and access note in Arabic (mode manual).' }
         route_link_url: { type: string, maxLength: 200, description: '0.15.863. The map link of the route planner: empty (the built-in default) or an https address with {points}. Optional in a stored section.' }
+    UiPlanMarkup:
+      type: object
+      description: '0.15.2400 (PM-1). Pins and markups on site plan sheets; `enabled` is the switch (seeded off, Settings > Screens > Interface).'
+      additionalProperties: false
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
     UiUnsavedGuard:
       type: object
       description: '0.15.262. The unsaved-changes guard: the master switch and one switch per area.'
@@ -32816,6 +32823,7 @@ components:
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         map: { $ref: '#/components/schemas/UiMap' }
+        plan_markup: { $ref: '#/components/schemas/UiPlanMarkup' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
         panel: { $ref: '#/components/schemas/UiPanel' }
         unsaved_guard: { $ref: '#/components/schemas/UiUnsavedGuard' }
@@ -32843,6 +32851,7 @@ components:
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         map: { $ref: '#/components/schemas/UiMap' }
+        plan_markup: { $ref: '#/components/schemas/UiPlanMarkup' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
         panel: { $ref: '#/components/schemas/UiPanel' }
         unsaved_guard: { $ref: '#/components/schemas/UiUnsavedGuard' }
@@ -38007,6 +38016,7 @@ components:
       properties:
         new_version_inherit: { type: boolean, description: 'Q229: a new version of an approved register record keeps the approval of its unchanged document slots (default false: every approved slot goes back to L2).' }
         exif_tolerance_hours: { type: integer, minimum: 0, maximum: 168, description: 'Q232: tolerance of the EXIF date of a fix photo (default 24).' }
+        geofence_radius_m: { type: integer, minimum: 50, maximum: 5000, description: 'MB-03: a snag photo taken farther than this from the registered site point is flagged outside the geofence (default 300 m). Accepted either way.' }
         exif_time_zone: { type: string, readOnly: true, description: 'The time zone the EXIF wall clock is read in.' }
         scan:
           type: object
@@ -38042,7 +38052,8 @@ components:
         unknown_capture_date: { type: boolean, description: 'No EXIF date: accepted with a flag for the reviewer.' }
         in_app_camera: { type: boolean }
         distance_m: { type: [number, 'null'] }
-        geofence_ok: { type: [boolean, 'null'] }
+        geofence_ok: { type: [boolean, 'null'], description: 'MB-03: inside the geofence, outside (flag for the reviewer), or null when the photo or the site has no point.' }
+        geofence_radius_m: { type: integer, description: 'The radius in force when the photo was uploaded.' }
         uploaded_by: { $ref: '#/components/schemas/UserRef' }
         uploaded_at: { type: string, format: date-time }
     Snag:
@@ -41160,7 +41171,7 @@ components:
         page_no: {type: integer}
         x: {type: number}
         y: {type: number}
-        note: {type: string, nullable: true}
+        note: {type: [string, 'null']}
         created_by: {type: object, additionalProperties: true}
         created_at: {type: string, format: date-time}
     PlanMarkup:
