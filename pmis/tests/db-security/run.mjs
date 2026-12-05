@@ -290,6 +290,11 @@ function buildDatabase() {
   let r = q(`DROP DATABASE IF EXISTS ${cfg.db} WITH (FORCE); CREATE DATABASE ${cfg.db};`);
   if (r.status !== 0) setupFail('create database', r);
 
+  // On a fresh server the role does not exist yet (migration 0003 creates pmis_migrator);
+  // create it first so the grant below can proceed (ports the run-local.mjs pre-creation).
+  r = q(`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_migrator') THEN CREATE ROLE pmis_migrator NOLOGIN; END IF; END $$;`);
+  if (r.status !== 0) setupFail('create pmis_migrator', r);
+
   // The migrations run as a member of pmis_migrator, the documented deployment role (0003). The superuser gets the
   // membership here, as a deployment would with GRANT pmis_migrator TO <deploy_login>.
   r = q(`GRANT pmis_migrator TO ${cfg.superUser};`);
