@@ -62,6 +62,7 @@ import { NumberSequences } from './NumberSequences';
 import { Studio } from './studio/Studio';
 import { SiteMasterColumns } from './SiteMasterColumns';
 import { RegisterPageSizeCard } from './RegisterPageSizeCard';
+import { RegisterDefaultSortCard } from './RegisterDefaultSortCard';
 import { DashboardSettings } from './DashboardSettings';
 import { GoalsSettings } from './GoalsSettings';
 import { Identity } from './Identity';
@@ -369,7 +370,7 @@ export function SettingsRoutes() {
         </Route>
         <Route path="registers" element={<TabFrame tab="registers" />}>
           <Route index element={<Navigate to="columns" replace />} />
-          <Route path="columns" element={<><RegisterPageSizeCard /><RegisterColumns /></>} />
+          <Route path="columns" element={<><RegisterPageSizeCard /><RegisterDefaultSortCard /><RegisterColumns /></>} />
           <Route path="custom" element={<CustomRegisters />} />
           <Route path="lists" element={<Lists />} />
           <Route path="recycle" element={<RecycleBinScreen />} />

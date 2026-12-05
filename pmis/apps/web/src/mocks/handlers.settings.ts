@@ -1,3 +1,4 @@
+import { setRegisterSortOldest } from './registerDefaultSort';
 import type { FlowSettings } from '@/api/dashboardFlow';
 import { threadCfg } from './commentThreads';
 // MSW handlers for phase 3b: work calendar, rules, freeze, DLP, idle days, notification policy, log retention,
@@ -620,6 +621,9 @@ const fmView = () => ({ ...fmState });
 // register page size (contract 0.15.4070, SET-DEEP-21): the setting registers.page_size, default 100 (the size the code used before)
 let rpsState = { page_size: 100, version: 0, updated_at: null as string | null };
 const rpsView = () => ({ ...rpsState });
+// register default sort (contract 0.15.4074, SET-PROP-8): the setting registers.default_sort, default newest (the order the code used before)
+let rdsState = { sort: 'newest', version: 0, updated_at: null as string | null };
+const rdsView = () => ({ ...rdsState });
 let bandsState = { version: 0, green: 85, amber: 70, updated_at: null as string | null, updated_by: null as null };
 const bandsView = () => ({ ...bandsState });
 /** Outbound notifications (contract 0.15.475): the switch is OFF by default, no destination, version 0 until the first save. */
@@ -1018,6 +1022,21 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     rpsState = { page_size: b.page_size!, version: rpsState.version + 1, updated_at: new Date().toISOString() };
     return HttpResponse.json(rpsView(), tag(rpsState.version));
+  }),
+  // ------------------------------------------------------------------ register default sort (contract 0.15.4074, SET-PROP-8)
+  http.get(`${B}/settings/register-default-sort`, () => { const g = guard(); if (g) return g; return HttpResponse.json(rdsView(), tag(rdsState.version)); }),
+  http.put(`${B}/settings/register-default-sort`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, rdsState.version); if (p) return p;
+    const b = (await request.json()) as { sort?: string; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if (b.sort !== 'newest' && b.sort !== 'oldest') errs.push({ path: '/sort', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    rdsState = { sort: b.sort!, version: rdsState.version + 1, updated_at: new Date().toISOString() };
+    setRegisterSortOldest(b.sort === 'oldest');
+    return HttpResponse.json(rdsView(), tag(rdsState.version));
   }),
   // ------------------------------------------------------------------ change log of the dashboard and goals settings (contract 0.15.433, settings review gap 6)
   http.get(`${B}/settings/change-log`, ({ request }) => {

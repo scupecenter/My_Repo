@@ -10088,6 +10088,13 @@
     "bounds": "rows a page, 10 to 500",
     "updated": "Last change: {{at}}"
   },
+  "registerDefaultSort": {
+    "title": "Register default sort",
+    "note": "The order of every register record list, by creation time. Newest first is the order used before this setting.",
+    "newest": "Newest first",
+    "oldest": "Oldest first",
+    "updated": "Last change: {{at}}"
+  },
   "recycleBin": {
     "title": "Recycle bin",
     "note": "Voided register records can be restored for {{days}} days after they were voided. A restored record returns as a draft and goes through the workflow again. Nothing is deleted.",

@@ -856,6 +856,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/change-log'],
   ['get', '/settings/register-page-size'],
   ['put', '/settings/register-page-size'],
+  ['get', '/settings/register-default-sort'],
+  ['put', '/settings/register-default-sort'],
   ['get', '/settings/goals'],
   ['put', '/settings/goals'],
   ['get', '/goals/progress'],

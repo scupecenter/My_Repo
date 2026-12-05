@@ -10484,6 +10484,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/register-default-sort": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The organization default sort of a register's records list (SET-PROP-8)
+         * @description 0.15.4074. One key `registers.default_sort`: `newest` (the default and today's behaviour) or `oldest`, by creation time. Any signed-in person reads it:
+         *     the records list of every register does. Written under Settings > Registers > Columns.
+         */
+        get: operations["getRegisterDefaultSort"];
+        /**
+         * Save the register default sort (reason, If-Match, audited)
+         * @description 0.15.4074. System Admin, or a delegation of `admin.settings` edit for all regions. Field errors: `invalid` (`/sort`), `required`.
+         */
+        put: operations["setRegisterDefaultSort"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/derive-rules": {
         parameters: {
             query?: never;
@@ -27660,6 +27685,20 @@ export interface components {
         };
         /** @description 0.15.4070 (SET-DEEP-21). Unset key means page_size 100, version 1, no updated_at/updated_by. */
         RegisterPageSize: components["schemas"]["RegisterPageSizeInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        RegisterDefaultSortInput: {
+            /**
+             * @description Creation-time order of a register records list.
+             * @enum {string}
+             */
+            sort: "newest" | "oldest";
+        };
+        /** @description 0.15.4074 (SET-PROP-8). Unset key means sort newest, version 1, no updated_at/updated_by. */
+        RegisterDefaultSort: components["schemas"]["RegisterDefaultSortInput"] & {
             version: number;
             /** Format: date-time */
             updated_at?: string | null;
@@ -50196,6 +50235,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RegisterPageSize"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getRegisterDefaultSort: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterDefaultSort"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setRegisterDefaultSort: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["RegisterDefaultSortInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterDefaultSort"];
                 };
             };
             401: components["responses"]["Unauthorized"];
