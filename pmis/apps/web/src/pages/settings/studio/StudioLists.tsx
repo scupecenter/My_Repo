@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp, Check, Diamond, Pencil, RotateCcw, Save, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useStudioBatch, type StudioBatch } from '@/api/workflowEditor';
+import { useStudioBatch, useBulkTaskPatch, type StudioBatch } from '@/api/workflowEditor';
 import { useToast } from '@/components/Toast';
 import { useErr } from '../wf/useErr';
 import type { G, M, P } from '../wf/model';
@@ -51,6 +51,15 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
   const toast = useToast();
   const err = useErr();
   const batch = useStudioBatch(version, c.etag);
+  // C3-07: the same patch across many selected tasks (the table view's bulk edit). Per-row editing above changes one
+  // row at a time; a name makes no sense in bulk, so the bulk fields are the ones that can be shared: active,
+  // counts toward the milestone, and the milestone itself. One reason, then one PATCH per task (the hook carries the
+  // ETag forward, so a failure mid-way stops before the next task); the server's own guards still apply per task.
+  const bulk = useBulkTaskPatch(version, c.etag);
+  const [sel, setSel] = useState<ReadonlySet<string>>(new Set());
+  const [bulkField, setBulkField] = useState<'is_active' | 'counts_toward_milestone' | 'stage_code'>('is_active');
+  const [bulkValue, setBulkValue] = useState('true');
+  const [bulkStage, setBulkStage] = useState('');
   const [pend, setPend] = useState<Pending>(EMPTY);
   const [ms, setMs] = useState('');
   const [status, setStatus] = useState<'active' | 'inactive' | 'all'>('active');
@@ -130,6 +139,19 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
     return null;
   };
   const wrong = bad();
+  const applyBulk = () => {
+    const codes = [...sel];
+    if (!codes.length) return;
+    if (bulkField === 'stage_code' && !bulkStage) return;
+    const patch = bulkField === 'stage_code' ? { stage_code: bulkStage } : { [bulkField]: bulkValue === 'true' };
+    c.askReason({
+      title: t('studioLists.bulk_title', { count: codes.length }), hint: t('studioLists.bulk_hint'),
+      run: (reason, cb) => bulk.mutate({ codes, patch, reason }, {
+        onSuccess: () => { setSel(new Set()); cb.onSuccess(); },
+        onError: (e) => { toast(err(e)); cb.onError(e); },
+      }),
+    });
+  };
   const saveAll = () => c.askReason({
     title: t('studioLists.save_title', { count: n }), hint: t('studioLists.save_hint'),
     run: (reason, cb) => batch.mutate(build(reason), {
@@ -193,10 +215,35 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
       )}
       {!c.can.edit && <p className="text-sm text-mute" data-testid="studio-lists-readonly">{why}</p>}
 
+      {kind === 'tasks' && sel.size > 0 && (
+        <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg border border-accent bg-card2 p-2 text-sm" data-testid="studio-bulk">
+          <span className="font-semibold" data-testid="studio-bulk-count">{t('studioLists.bulk_n', { count: sel.size })}</span>
+          <label className="flex items-center gap-1"><span>{t('studioLists.bulk_field')}</span>
+            <select className="input min-h-9 w-auto" data-testid="studio-bulk-field" value={bulkField} onChange={(e) => setBulkField(e.target.value as typeof bulkField)}>
+              <option value="is_active">{t('studioLists.bulk_is_active')}</option>
+              <option value="counts_toward_milestone">{t('studioLists.bulk_counts')}</option>
+              <option value="stage_code">{t('studio.milestone')}</option>
+            </select></label>
+          {bulkField === 'stage_code' ? (
+            <select className="input min-h-9 w-auto" data-testid="studio-bulk-stage" value={bulkStage} onChange={(e) => setBulkStage(e.target.value)}>
+              <option value="">{t('studioLists.bulk_pick_stage')}</option>
+              {c.milestones.map((m) => <option key={m.code} value={m.code}>{m.code} {c.nm(m)}</option>)}
+            </select>
+          ) : (
+            <select className="input min-h-9 w-auto" data-testid="studio-bulk-value" value={bulkValue} onChange={(e) => setBulkValue(e.target.value)}>
+              <option value="true">{t('common.yes')}</option>
+              <option value="false">{t('common.no')}</option>
+            </select>
+          )}
+          <button type="button" className="btn btn-accent min-h-9" data-testid="studio-bulk-apply" disabled={dis || bulk.isPending || (bulkField === 'stage_code' && !bulkStage)} onClick={applyBulk}>{t('studioLists.bulk_apply')}</button>
+          <button type="button" className="btn min-h-9" data-testid="studio-bulk-clear" onClick={() => setSel(new Set())}>{t('studioLists.bulk_clear')}</button>
+        </div>
+      )}
+
       <div className="overflow-x-auto">
         {kind === 'tasks' && (
           <table className="w-full text-sm" data-testid="studio-table-tasks">
-            <thead><tr className="border-b border-line bg-card2 text-mute">{th('order', t('studioLists.order'), 'w-24')}{th('code', t('studioLists.code'))}{th('ms', t('studio.milestone'))}{th('name', t('wfe.name_en'))}<th className="px-2 py-2 text-start font-semibold">{t('wfe.name_ar')}</th>{th('sla_min', t('wfe.sla_min'))}{th('sla_max', t('wfe.sla_max'))}{th('weight', t('studioLists.weight'))}<th className="w-12" /></tr></thead>
+            <thead><tr className="border-b border-line bg-card2 text-mute"><th scope="col" className="w-10 px-2 py-2"><span className="sr-only">{t('studioLists.bulk_select')}</span></th>{th('order', t('studioLists.order'), 'w-24')}{th('code', t('studioLists.code'))}{th('ms', t('studio.milestone'))}{th('name', t('wfe.name_en'))}<th className="px-2 py-2 text-start font-semibold">{t('wfe.name_ar')}</th>{th('sla_min', t('wfe.sla_min'))}{th('sla_max', t('wfe.sla_max'))}{th('weight', t('studioLists.weight'))}<th className="w-12" /></tr></thead>
             <tbody>
               {taskRows.map((p) => {
                 const it = c.sw.get(p.task_code);
@@ -204,6 +251,7 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
                 const byOrder = sort.key === 'order' && sort.dir === 1 && !ms && !q;
                 return (
                   <tr key={p.task_code} data-testid={`studio-trow-${p.task_code}`} className={`border-b border-line ${p.is_active === false ? 'opacity-60' : ''} ${c.edited.has(p.task_code) ? 'bg-waitBg/30' : ''}`}>
+                    <td className="px-2 py-1"><input type="checkbox" className="h-4 w-4" aria-label={t('studioLists.bulk_select_row', { code: p.task_code })} data-testid={`studio-select-${p.task_code}`} checked={sel.has(p.task_code)} disabled={dis} onChange={(e) => setSel((s) => { const n = new Set(s); if (e.target.checked) n.add(p.task_code); else n.delete(p.task_code); return n; })} /></td>
                     <td className="px-1 py-1">
                       <span className="flex items-center gap-1">
                         <button type="button" className="btn min-h-9 min-w-9 px-1" aria-label={t('studioLists.up', { code: p.task_code })} data-testid={`studio-up-${p.task_code}`} disabled={!c.can.struct || c.can.busy || !byOrder || i <= 0} title={!c.can.struct ? why ?? undefined : undefined} onClick={() => move(p, -1)}><ArrowUp size={14} aria-hidden /></button>
