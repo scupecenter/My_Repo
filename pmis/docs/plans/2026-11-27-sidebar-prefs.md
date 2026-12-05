@@ -1,5 +1,7 @@
 # الشريط الجانبي الشخصي (البند 4) — 0242 / 0.15.231
 
+Status (checked against main 2026-12-04): appears built, 5 of 5 identifiers and paths it names exist in the code.
+
 موافقة المالك 2026-11-27 على مقترح التحسينات: «يختار المستخدم ما يظهر في شريطه وترتيبه وأسلوب شاراته، ويُحفظ في ملف تعريفه» (مع تثبيت الاختصارات).
 
 ## القرارات
@@ -15,3 +17,7 @@
 
 - وحدة الواجهة: `lib/sidebarPrefs.test.ts` (الترشيح والترتيب والتراكب)؛ مكوّن: `sidebar.test.tsx` (إخفاء/ترتيب/تثبيت/شارة نقطة/انتقال المفضلات).
 - الخادم: `ui-identity.test.ts` (حفظ وتدقيق واستقلال عن الأبعاد، الرفضات، القفل)؛ والباب تحقق محليًا على PostgreSQL حقيقي قبل الرفع.
+
+## Addendum: menu mode (migration 0527)
+
+`ui_prefs.sidebar.mode` is `pinned` (default, not stored) or `autohide`. Order of precedence in the Shell: the click on the pin button in this session, the profile mode, the pin kept in this browser, the menu style of the appearance profile. The pin button now also saves the mode in the profile. Auto-hide opens on hover, focus, Ctrl+B (not while typing in a field) and touch; Escape or a touch elsewhere closes it. Profile > Sidebar has the selector.

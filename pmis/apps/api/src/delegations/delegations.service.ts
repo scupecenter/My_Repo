@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -10,10 +10,11 @@ import { oneParam, Query, TS_TEXT } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { DELEGABLE_RIGHTS, grantsFromRights, rightsFromGrants, TOP_LEVEL_KEYS } from '../permissions/catalogue';
+import { customModuleKeys } from '../permissions/custom-modules';
 
 const STATES = ['active', 'scheduled', 'expired', 'revoked', 'all'] as const;
 const reason = z.string().trim().min(3).max(1000);
-const regionId = z.number().int().min(1).max(7);
+const regionId = z.number().int().min(1).max(99);
 const instant = z.string().datetime({ offset: true });
 
 const inputSchema = z.object({
@@ -22,7 +23,7 @@ const inputSchema = z.object({
   target_id: z.guid().optional(),
   scope: z.enum(['full', 'partial']),
   rights: z.array(z.enum(DELEGABLE_RIGHTS as [string, ...string[]])).min(1).max(DELEGABLE_RIGHTS.length).optional(),
-  region_codes: z.array(regionId).max(7).default([]),
+  region_codes: z.array(regionId).max(99).default([]),
   module_codes: z.array(z.string().min(1).max(60)).max(100).default([]),
   allow_redelegate: z.boolean().default(false),
   valid_from: instant,
@@ -117,7 +118,8 @@ export class DelegationsService {
     const validTo = b.valid_to ? new Date(b.valid_to) : null;
     if (validTo && validTo <= validFrom) errors.push({ path: '/valid_to', code: 'invalid', message: 'valid_to must be after valid_from.' });
     if (b.module_codes.length > 0) {
-      b.module_codes.forEach((m, i) => { if (!TOP_LEVEL_KEYS.has(m)) errors.push({ path: `/module_codes/${i}`, code: 'unknown_module', message: `Unknown module ${m}.` }); });
+      const custom = await customModuleKeys(this.db);
+      b.module_codes.forEach((m, i) => { if (!TOP_LEVEL_KEYS.has(m) && !custom.has(m)) errors.push({ path: `/module_codes/${i}`, code: 'unknown_module', message: `Unknown module ${m}.` }); });
       errors.push({ path: '/module_codes', code: 'not_supported', message: 'A delegation cannot be limited to modules yet: the database stores rights and regions only.' });
     }
     if (new Set(b.region_codes).size !== b.region_codes.length) errors.push({ path: '/region_codes', code: 'duplicate', message: 'A region appears twice.' });

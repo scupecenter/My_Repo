@@ -3,7 +3,7 @@
 NestJS 11, TypeScript strict, Prisma 6 client, PostgreSQL 16. Built so far: local sign-in (ADR 0012), `/me`, users and groups
 administration. Contract: `../../contracts/openapi.yaml` (0.3.0). Every route not in that list answers problem+json 404 `not_found`.
 
-## Commands (Node 22, npm)
+## Commands (Node 24, npm)
 
 ```
 npm ci                 # installs and generates the Prisma client (postinstall)
@@ -44,3 +44,13 @@ npm test
 2. `TxInterceptor`: one transaction per request; the first statement is `app_begin` (migration 0069): a context signed with `PMIS_CONTEXT_KEY` and the transaction id, from which the database derives the regions and the admin status itself (`src/db/session-context.ts`).
 3. Handlers call the database functions (`idm_*`, `auth_local_*`); the API never writes identity tables itself.
 4. `ProblemFilter` turns every error into application/problem+json with `request_id`.
+
+## Project files
+
+| File | Holds |
+|---|---|
+| `package.json`, `package-lock.json` | Dependencies and scripts. |
+| `tsconfig.json`, `tsconfig.build.json` | TypeScript settings for type-check and for the build. |
+| `eslint.config.mjs` | Lint rules. |
+| `vitest.config.mts` | The test run configuration used by `npm test`. |
+

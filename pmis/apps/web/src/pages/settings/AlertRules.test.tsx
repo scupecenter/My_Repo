@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
@@ -105,5 +105,148 @@ describe('Settings, alert rules', () => {
     expect(screen.getByTestId('ar-days')).toHaveAttribute('placeholder');
     await u.selectOptions(screen.getByTestId('ar-kind'), 'invoice_due_soon');
     expect(screen.getByTestId('ar-days')).toBeInTheDocument();
+  });
+  it('date_approaching picks a register, one of its date fields and the days ahead, in English and Arabic', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    page();
+    await u.click(await screen.findByTestId('ar-new'));
+    await u.selectOptions(screen.getByTestId('ar-kind'), 'date_approaching');
+    expect(screen.getByTestId('ar-date-field')).toBeInTheDocument();
+    await u.selectOptions(screen.getByTestId('ar-register'), 'issues');
+    expect(screen.getByRole('option', { name: 'Target Date' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Review Date' })).toBeNull();
+    await u.selectOptions(screen.getByTestId('ar-date-field'), 'target_date');
+    expect(screen.getByTestId('ar-days')).toBeInTheDocument();
+  });
+
+  it('offers the orphans alert kind with a register, a field and the minimum rows', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    page();
+    await u.click(await screen.findByTestId('ar-new'));
+    await u.selectOptions(screen.getByTestId('ar-kind'), 'link_orphans');
+    expect(screen.getByTestId('ar-min-rows')).toHaveValue(1);
+    expect(screen.queryByTestId('ar-field-code')).toBeNull();
+    await u.selectOptions(screen.getByTestId('ar-register'), 'issues');
+    expect(screen.getByTestId('ar-field-code')).toBeInTheDocument();
+  });
+
+  it('offers the empty-link reminder with the same register, field and minimum rows form', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    page();
+    await u.click(await screen.findByTestId('ar-new'));
+    await u.selectOptions(screen.getByTestId('ar-kind'), 'link_empty');
+    expect(screen.getByTestId('ar-min-rows')).toHaveValue(1);
+    await u.selectOptions(screen.getByTestId('ar-register'), 'issues');
+    expect(screen.getByTestId('ar-field-code')).toBeInTheDocument();
+  });
+
+  it('offers the consistency alert kind with the same register, field and minimum rows', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    page();
+    await u.click(await screen.findByTestId('ar-new'));
+    await u.selectOptions(screen.getByTestId('ar-kind'), 'link_conflict');
+    expect(screen.getByTestId('ar-min-rows')).toHaveValue(1);
+    await u.selectOptions(screen.getByTestId('ar-register'), 'issues');
+    expect(screen.getByTestId('ar-field-code')).toBeInTheDocument();
+  });
+
+  it('offers the DLP ending kind with its days and the failed result kind with its register, field and values', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    page();
+    await u.click(await screen.findByTestId('ar-new'));
+    await u.selectOptions(screen.getByTestId('ar-kind'), 'dlp_ending');
+    expect(screen.getByTestId('ar-days')).toHaveValue(30);
+    await u.selectOptions(screen.getByTestId('ar-kind'), 'result_failed');
+    await u.selectOptions(screen.getByTestId('ar-register'), 'issues');
+    expect(screen.getByTestId('ar-fail-values')).toBeInTheDocument();
+    expect(screen.getByTestId('ar-snag-field')).toBeInTheDocument();
+    // automatic snag: off by default, its fields appear only when switched on, and the type and severity are then required
+    expect(screen.getByTestId('ar-auto-snag')).not.toBeChecked();
+    expect(screen.queryByTestId('ar-as-type')).toBeNull();
+    await u.click(screen.getByTestId('ar-auto-snag'));
+    expect(screen.getByTestId('ar-as-type')).toBeInTheDocument();
+    expect(screen.getByTestId('ar-as-severity')).toBeInTheDocument();
+    expect(screen.getByTestId('ar-auto-snag-note')).toBeInTheDocument();
+  });
+
+  it('offers the three anomaly kinds with their own params and sends them', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    page();
+    await u.click(await screen.findByTestId('ar-new'));
+    await u.selectOptions(screen.getByTestId('ar-kind'), 'region_progress_drop');
+    expect(screen.getByTestId('ar-points')).toHaveValue(2);
+    expect(screen.getByTestId('ar-days')).toHaveValue(7);
+    await u.selectOptions(screen.getByTestId('ar-kind'), 'stuck_site');
+    expect(screen.getByTestId('ar-days')).toHaveValue(14);
+    expect(screen.queryByTestId('ar-points')).toBeNull();
+    await u.selectOptions(screen.getByTestId('ar-kind'), 'contractor_rejection_spike');
+    expect(screen.getByTestId('ar-min-rej')).toHaveValue(3);
+    expect(screen.getByTestId('ar-factor')).toHaveValue(2);
+    await u.clear(screen.getByTestId('ar-factor'));
+    await u.type(screen.getByTestId('ar-factor'), '0');
+    await u.type(screen.getByTestId('ar-code'), 'rej-spike');
+    await u.type(screen.getByTestId('ar-title_en'), 'T');
+    await u.type(screen.getByTestId('ar-title_ar'), 'ع');
+    await u.type(screen.getByTestId('ar-body_en'), 'B');
+    await u.type(screen.getByTestId('ar-body_ar'), 'ن');
+    expect(screen.getByTestId('ar-save')).toBeDisabled();
+    await u.clear(screen.getByTestId('ar-factor'));
+    await u.type(screen.getByTestId('ar-factor'), '2');
+    expect(screen.getByTestId('ar-save')).toBeEnabled();
+  });
+
+  it('offers the SLA breach kind with a party type, the minimum days late and the minimum late snags', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    page();
+    await u.click(await screen.findByTestId('ar-new'));
+    await u.selectOptions(screen.getByTestId('ar-kind'), 'sla_breach');
+    expect(screen.getByTestId('ar-min-late-days')).toHaveValue(1);
+    expect(screen.getByTestId('ar-min-snags')).toHaveValue(1);
+    expect(screen.getByTestId('ar-party-type')).toHaveValue('');
+  });
+
+  it('AT-02: shows the last run of each rule and opens its firing log with the targets linked', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    page();
+    await screen.findByTestId('ar-row-weekly-status-missing');
+    // the runs endpoint carries the last run of the rule (fired 3 on 2026-11-28 in the mock)
+    await waitFor(() => expect(screen.getByTestId('ar-last-weekly-status-missing')).toHaveTextContent('3 target(s)'));
+    expect(screen.getByTestId('ar-last-weekly-status-missing')).toHaveTextContent('Last run');
+    await u.click(screen.getByTestId('ar-log-weekly-status-missing'));
+    expect(await screen.findByTestId('ar-log-out-weekly-status-missing')).toHaveTextContent('issues.risk_entity_id');
+    // a link-health target (register.field) links to the register whose links broke
+    expect(screen.getByRole('link', { name: 'issues.risk_entity_id' })).toHaveAttribute('href', '/registers/issues');
+    await u.click(screen.getByTestId('ar-log-weekly-status-missing'));
+    expect(screen.queryByTestId('ar-log-out-weekly-status-missing')).toBeNull();
+  });
+
+  it('AT-02: a rule with no runs reads as never run', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    page();
+    await u.click(await screen.findByTestId('ar-new'));
+    await u.type(screen.getByTestId('ar-code'), 'never-fired');
+    await u.selectOptions(screen.getByTestId('ar-kind'), 'record_idle');
+    await u.selectOptions(screen.getByTestId('ar-register'), 'issues');
+    await u.type(screen.getByTestId('ar-state'), 'open');
+    await u.clear(screen.getByTestId('ar-days'));
+    await u.type(screen.getByTestId('ar-days'), '30');
+    await u.type(screen.getByTestId('ar-title_en'), 'Never fired');
+    await u.type(screen.getByTestId('ar-title_ar'), 'لم تنطلق');
+    await u.type(screen.getByTestId('ar-body_en'), 'Record {{record}} idle {{days}} days.');
+    await u.type(screen.getByTestId('ar-body_ar'), 'السجل {{record}} خامد {{days}} يوم.');
+    await u.click(screen.getByTestId('ar-save'));
+    await u.type(await screen.findByTestId('ar-dialog-reason'), 'Watch idle issues');
+    await u.click(screen.getByTestId('ar-dialog-submit'));
+    expect(await screen.findByTestId('ar-row-never-fired')).toBeInTheDocument();
+    expect(screen.getByTestId('ar-last-never-fired')).toHaveTextContent('Has not run yet');
   });
 });

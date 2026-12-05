@@ -2,7 +2,7 @@ import ExcelJS from 'exceljs';
 import { isPersonal, normHeader, type RegisterMap } from '../master-import/register-sheets';
 
 /**
- * The Site Master layout of the Master-format export (contract 0.2.2, 0.2.3, 0.15.34; CLAUDE.md "Full project export to a Master file").
+ * The Site Master layout of the Master-format export (contract 0.2.2, 0.2.3, 0.15.34; owner-answers-2026-11-04.md "Full project export to a Master file").
  * Pure helpers: which parts exist, which Master columns each part fills, the register sheet layouts (the register maps of the Master import,
  * read in reverse) and the streaming workbook writer. No database access here.
  */
@@ -11,7 +11,7 @@ export const PART_KEYS = [
   'sites', 'milestones', 'tasks', 'project_status',
   'procurement', 'gecol', 'hlc', 'permits_hse', 'warehouse', 'quality', 'issues', 'risks', 'change_control', 'readiness_handover', 'as_built', 'meetings', 'contractors',
   'rf_design', 'acquisition', 'dismantle', 'car_dispatcher', 'financial_advances',
-  'incidents', 'lessons_learned', 'invoices', 'deliverables',
+  'incidents', 'lessons_learned', 'invoices', 'deliverables', 'tools_equipment', 'contract_boq', 'warranty_dlp',
 ] as const;
 export type PartKey = (typeof PART_KEYS)[number];
 
@@ -36,7 +36,7 @@ const DEFAULT_SHEETS: Partial<Record<PartKey, string>> = {
   quality: 'Quality Inspections', change_control: 'Change Control', readiness_handover: 'Readiness & Handover', warehouse: 'Warehouse', issues: 'Issue Log',
   meetings: 'Meetings', contractors: 'Contractors', dismantle: 'Dismantle', procurement: 'PR-PO', gecol: 'GECOL', hlc: 'HLC', permits_hse: 'Permits & HSE',
   risks: 'Risk Register', as_built: 'As-Built', rf_design: 'RF & Design', acquisition: 'Acquisition',
-  car_dispatcher: 'Car Dispatcher', financial_advances: 'Financial Advances', incidents: 'Incidents', lessons_learned: 'Lessons Learned', invoices: 'Invoices', deliverables: 'Deliverables',
+  car_dispatcher: 'Car Dispatcher', financial_advances: 'Financial Advances', incidents: 'Incidents', lessons_learned: 'Lessons Learned', invoices: 'Invoices', deliverables: 'Deliverables', tools_equipment: 'Tools & Equipment', contract_boq: 'Contract Quantities (BOQ)', warranty_dlp: 'Warranty / DLP Tracker',
 };
 
 export function partSheet(key: PartKey, map: RegisterMap | undefined): string {

@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
 import { ProblemException, problems } from '../common/problem';
+import { oneParam, Query } from '../common/query';
 import { DbService } from '../db/db.service';
 import { COLUMNS_SQL } from '../site-master/site-master-columns-sql';
 import { buildMenu, SITE_MASTER_MENUS, type SiteMasterColumnRow, type SiteMasterMenu } from '../site-master/site-master-sections';
@@ -40,6 +41,21 @@ import {
  * field is not an error (the data changes), it matches nothing.
  */
 const CAP = 500;
+
+/**
+ * 0.15.368: the `project_phase` quick filter of the dashboard (a comma-separated list of phase values of `sites.project_phase`, as the filter tree
+ * offers them under the field `project_phase`). Parsed and checked here so every dashboard endpoint (the engine, the ops and extras sections and
+ * Project Status) reads it the same way. It only narrows, like the filter tree; 1 to 24 values, each 1 to 60 characters, else 422.
+ */
+export function phaseParam(q: Query): string[] | undefined {
+  const raw = oneParam(q, 'project_phase');
+  if (raw === undefined) return undefined;
+  const phases = raw.split(',').map((x) => x.trim());
+  if (phases.some((x) => x.length === 0 || x.length > 60) || phases.length > 24 || new Set(phases).size !== phases.length) {
+    throw problems.validation([{ path: '/project_phase', code: 'invalid', message: 'project_phase is 1 to 24 distinct phase values, comma-separated, each 1 to 60 characters.' }]);
+  }
+  return phases;
+}
 
 const SCENARIOS = ['new_build', 'expansion', 'hot_swap', 'cold_swap', 'relocation'];
 const SITE_STATUSES = ['not_started', 'in_progress', 'on_hold', 'completed', 'cancelled'];
@@ -92,6 +108,7 @@ const G = {
   custom: { key: 'custom', label_en: 'Custom fields', label_ar: 'حقول مخصصة' },
   task: { key: 'task', label_en: 'Task', label_ar: 'المهمة' },
   record: { key: 'record', label_en: 'Record', label_ar: 'السجل' },
+  related: { key: 'related', label_en: 'Related records', label_ar: 'السجلات المرتبطة' },
   fields: { key: 'fields', label_en: 'Fields', label_ar: 'الحقول' },
   dates: { key: 'dates', label_en: 'Dates', label_ar: 'التواريخ' },
 } as const satisfies Record<string, FilterGroupInfo>;
@@ -150,7 +167,7 @@ const siteMasterMenu = (screen: string): SiteMasterMenu | null => {
   const m = /^site-master-([a-z_]{2,20})$/.exec(screen)?.[1];
   return m && SITE_MASTER_MENU_KEYS.includes(m) ? (m as SiteMasterMenu) : null;
 };
-/** Admin list screens with a filter builder (pilot) and the module grant of their list endpoint. */
+/** Admin list screens with a filter builder and the module grant of their list endpoint. */
 const ADMIN_SCREENS: Record<string, string> = { users: 'admin.users', assignments: 'admin.users' };
 const isSitesLike = (screen: string): boolean => screen === 'sites' || screen === 'sites-stream' || screen === 'dashboard' || siteMasterMenu(screen) !== null;
 
@@ -218,7 +235,7 @@ export class FilterCatalogService {
   }
 
   /**
-   * The module grant a pilot admin screen (users, assignments) needs, or null for the other screens. These lists have no saved views and no region scope: their
+   * The module grant an admin list screen (users, assignments) needs, or null for the other screens. These lists have no saved views and no region scope: their
    * own list endpoint asks for the module view grant, and the filter fields ask for the same one, so a filter never reaches a list the caller cannot open.
    */
   static adminModuleOf(screen: string): string | null {
@@ -310,6 +327,19 @@ export class FilterCatalogService {
           G.milestones,
         ),
       );
+    }
+    // N-089: fields of the records related to the site (the same rows the caller may read: row-level security applies inside the subquery)
+    const open = Prisma.sql`('entry', 'in_review', 'in_approval')`;
+    out.push(
+      field('rel_records_open', 'Open register records (all registers)', 'سجلات مفتوحة (كل السجلات)', 'number', Prisma.sql`(SELECT count(*) FROM register_records rr WHERE rr.site_id = s.id AND rr.state IN ${open})::numeric`, undefined, G.related),
+      field('rel_records_approved', 'Approved register records (all registers)', 'سجلات معتمدة (كل السجلات)', 'number', Prisma.sql`(SELECT count(*) FROM register_records rr WHERE rr.site_id = s.id AND rr.state = 'approved' AND rr.is_current)::numeric`, undefined, G.related),
+      field('rel_records_returned', 'Records returned for correction', 'سجلات أُعيدت للتصحيح', 'number', Prisma.sql`(SELECT count(*) FROM register_records rr WHERE rr.site_id = s.id AND rr.state IN ${open} AND rr.return_count > 0)::numeric`, undefined, G.related),
+    );
+    const regs = await this.db.tx.$queryRaw<{ register_key: string; name_en: string; name_ar: string | null }[]>`
+      SELECT register_key, name_en, name_ar FROM register_definitions WHERE is_active AND enabled AND site_scoped ORDER BY sort_order, register_key LIMIT 60`;
+    for (const rg of regs.filter((x) => CODE.test(`rel_open_${x.register_key}`))) {
+      out.push(field(`rel_open_${rg.register_key}`, `Open records: ${rg.name_en}`, `سجلات مفتوحة: ${rg.name_ar ?? rg.name_en}`, 'number',
+        Prisma.sql`(SELECT count(*) FROM register_records rr WHERE rr.site_id = s.id AND rr.register_key = ${rg.register_key} AND rr.state IN ${open})::numeric`, undefined, G.related));
     }
     const custom = await this.db.tx.$queryRaw<
       {
@@ -573,6 +603,8 @@ export class FilterCatalogService {
         field('version', 'Version', 'الإصدار', 'number', Prisma.sql`s.version`, undefined, doc),
         field('file_name', 'File name', 'اسم الملف', 'text', Prisma.sql`s.file_name`, undefined, doc),
         field('candidate_label', 'Candidate', 'المرشح', 'text', Prisma.sql`s.candidate_label`, undefined, doc),
+        field('signed', 'Signed copy', 'نسخة موقعة', 'bool', Prisma.sql`s.signed`, undefined, doc),
+        field('stamped', 'Stamped copy', 'نسخة مختومة', 'bool', Prisma.sql`s.stamped`, undefined, doc),
         field('task_code', 'Task code', 'رمز المهمة', 'text', Prisma.sql`s.task_code`, undefined, G.task),
         field('uploaded_at', 'Upload date', 'تاريخ الرفع', 'date', Prisma.sql`(s.uploaded_at AT TIME ZONE 'Africa/Tripoli')::date`, undefined, G.dates),
         field('approved_at', 'Approval date', 'تاريخ الاعتماد', 'date', Prisma.sql`s.approved_at`, undefined, G.dates),
@@ -943,16 +975,21 @@ export class FilterCatalogService {
   /** Like fromQuery, with the JOINs the compiled condition needs (site-master-<menu>: one derived table per Master column used); the list adds them to its FROM clause. */
   async compile(screen: FilterScreen, q: Record<string, unknown>): Promise<{ where: Prisma.Sql | null; joins: Prisma.Sql }> {
     const tree: FilterGroup | null = parseFilterParam(q.filter);
-    if (!tree || tree.items.length === 0) return { where: null, joins: Prisma.empty };
-    const cat = await this.catalog(screen);
-    const keys = treeFields(tree);
-    const hidden = await this.hidden(screen, keys);
-    const where = compileFilter(tree, cat, hidden);
-    const joins = keys.map((k) => cat.get(k)?.join).filter((j): j is Prisma.Sql => j !== undefined);
-    return {
-      where,
-      joins: joins.length ? Prisma.join(joins, ' ') : Prisma.empty,
-    };
+    // 0.15.368: on the dashboard screen the `project_phase` quick filter is ANDed with the tree, so the engine's site set and every section narrow alike
+    const phases = screen === 'dashboard' ? phaseParam(q) : undefined;
+    if ((!tree || tree.items.length === 0) && !phases) return { where: null, joins: Prisma.empty };
+    let where: Prisma.Sql | null = null;
+    let joins: Prisma.Sql = Prisma.empty;
+    if (tree && tree.items.length > 0) {
+      const cat = await this.catalog(screen);
+      const keys = treeFields(tree);
+      const hidden = await this.hidden(screen, keys);
+      where = compileFilter(tree, cat, hidden);
+      const js = keys.map((k) => cat.get(k)?.join).filter((j): j is Prisma.Sql => j !== undefined);
+      joins = js.length ? Prisma.join(js, ' ') : Prisma.empty;
+    }
+    if (phases) where = where === null ? Prisma.sql`s.project_phase = ANY(${phases}::text[])` : Prisma.sql`(${where}) AND s.project_phase = ANY(${phases}::text[])`;
+    return { where, joins };
   }
 
   /**

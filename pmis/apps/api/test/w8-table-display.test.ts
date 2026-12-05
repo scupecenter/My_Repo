@@ -35,13 +35,13 @@ afterAll(async () => {
 const etag = (res: { headers: Record<string, unknown> }): string => String(res.headers.etag);
 const codes = (res: { body: any }): string[] => (res.body.errors ?? []).map((e: { path: string; code: string }) => `${e.path}:${e.code}`).sort();
 const put = (who: Actor, body: unknown, tag?: string) => who.api.call('put', '/settings/table-display', body, tag === undefined ? {} : { 'If-Match': tag });
-const GOOD = { size: 'lg', align: 'center', density: 'normal', wrap: true, zebra: false };
+const GOOD = { size: 'lg', align: 'center', density: 'normal', wrap: true, zebra: false, groupbar: false, rangeedit: false, select_all_max: 2000 };
 
 describe('W8: Settings > Display (table display defaults)', () => {
   it('every signed-in user reads the defaults (the seed before any save) with an ETag', async () => {
     const res = await plain.api.call('get', '/settings/table-display');
     expect(res.status).toBe(200);
-    expect(Object.keys(res.body.defaults).sort()).toEqual(['align', 'density', 'size', 'wrap', 'zebra']);
+    expect(Object.keys(res.body.defaults).sort()).toEqual(['align', 'density', 'groupbar', 'rangeedit', 'select_all_max', 'size', 'wrap', 'zebra']);
     expect(etag(res)).toBe(`"${res.body.version}"`);
   });
 
@@ -72,6 +72,67 @@ describe('W8: Settings > Display (table display defaults)', () => {
     expect(back.status).toBe(200);
   });
 
+  it('N-054: rangeedit is optional in a PUT (an older client), reads as on when missing, and must be true or false', async () => {
+    const cur = await admin.api.call('get', '/settings/table-display');
+    expect(cur.body.defaults.rangeedit).toBe(true);
+    const base = { size: 'md', align: 'start', density: 'comfortable', wrap: false, zebra: true, groupbar: true };
+    const bad = await put(admin, { defaults: { ...base, rangeedit: 'yes' }, reason: 'Bad value' }, etag(cur));
+    expect(bad.status).toBe(422);
+    expect(codes(bad)).toEqual(['/defaults/rangeedit:invalid']);
+    const old = await put(admin, { defaults: base, reason: 'Older client without rangeedit' }, etag(cur));
+    expect(old.status).toBe(200);
+    expect(old.body.defaults.rangeedit).toBe(true);
+    const off = await put(admin, { defaults: { ...base, rangeedit: false }, reason: 'Range editing off' }, etag(old));
+    expect(off.status).toBe(200);
+    expect(off.body.defaults.rangeedit).toBe(false);
+    const back = await put(admin, { defaults: { ...base, rangeedit: true }, reason: 'Back to the default' }, etag(off));
+    expect(back.status).toBe(200);
+  });
+
+  it('Item 9: groupbar is optional in a PUT (an older client), reads as on when missing, and must be true or false', async () => {
+    const cur = await admin.api.call('get', '/settings/table-display');
+    expect(cur.body.defaults.groupbar).toBe(true);
+    const bad = await put(admin, { defaults: { size: 'md', align: 'start', density: 'comfortable', wrap: false, zebra: true, groupbar: 'yes' }, reason: 'Bad value' }, etag(cur));
+    expect(bad.status).toBe(422);
+    expect(codes(bad)).toEqual(['/defaults/groupbar:invalid']);
+    const old = await put(admin, { defaults: { size: 'md', align: 'start', density: 'comfortable', wrap: false, zebra: true }, reason: 'Older client without groupbar' }, etag(cur));
+    expect(old.status).toBe(200);
+    expect(old.body.defaults.groupbar).toBe(true);
+    const off = await put(admin, { defaults: { size: 'md', align: 'start', density: 'comfortable', wrap: false, zebra: true, groupbar: false }, reason: 'Group summary off' }, etag(old));
+    expect(off.status).toBe(200);
+    expect(off.body.defaults.groupbar).toBe(false);
+    const back = await put(admin, { defaults: { size: 'md', align: 'start', density: 'comfortable', wrap: false, zebra: true, groupbar: true }, reason: 'Back to the default' }, etag(off));
+    expect(back.status).toBe(200);
+  });
+
+  it('align takes start, center and end (contract 0.15.4990) and refuses anything else', async () => {
+    const cur = await admin.api.call('get', '/settings/table-display');
+    const base = { size: 'md', density: 'comfortable', wrap: false, zebra: true, groupbar: true };
+    const bad = await put(admin, { defaults: { ...base, align: 'right' }, reason: 'Bad value' }, etag(cur));
+    expect(bad.status).toBe(422);
+    expect(codes(bad)).toEqual(['/defaults/align:invalid']);
+    const end = await put(admin, { defaults: { ...base, align: 'end' }, reason: 'Align text to the end' }, etag(cur));
+    expect(end.status).toBe(200);
+    expect(end.body.defaults.align).toBe('end');
+    const back = await put(admin, { defaults: { ...base, align: 'start' }, reason: 'Back to the default' }, etag(end));
+    expect(back.status).toBe(200);
+    expect(back.body.defaults.align).toBe('start');
+  });
+
+  it('N-059: select_all_max is optional in a PUT, reads 2000 by default, and must be a whole number from 100 to 5000', async () => {
+    const cur = await admin.api.call('get', '/settings/table-display');
+    expect(cur.body.defaults.select_all_max).toBe(2000);
+    const base = { size: 'md', align: 'start', density: 'comfortable', wrap: false, zebra: true, groupbar: true };
+    const bad = await put(admin, { defaults: { ...base, select_all_max: 50 }, reason: 'Too small' }, etag(cur));
+    expect(bad.status).toBe(422);
+    expect(codes(bad)).toEqual(['/defaults/select_all_max:invalid']);
+    const ok = await put(admin, { defaults: { ...base, select_all_max: 3000 }, reason: 'Allow more rows' }, etag(cur));
+    expect(ok.status).toBe(200);
+    expect(ok.body.defaults.select_all_max).toBe(3000);
+    const back = await put(admin, { defaults: { ...base, select_all_max: 2000 }, reason: 'Back to the default' }, etag(ok));
+    expect(back.status).toBe(200);
+  });
+
   it('the setting cannot be written around its door (the app role changes nothing; the guard trigger refuses)', async () => {
     const before = (await db.query("SELECT value FROM settings WHERE key = 'table.display'")).rows[0]?.value;
     try { await db.query("SET ROLE pmis_app; UPDATE settings SET value = '{}' WHERE key = 'table.display'"); } catch { /* refused */ }
@@ -84,10 +145,10 @@ describe('W8: Settings > Display (table display defaults)', () => {
   });
 
   it('a saved view keeps the Display options and the middle density; unknown Display keys are refused', async () => {
-    const ok = await plain.api.call('post', '/saved-views', { screen_key: 'sites', name: 'W8 display', filters: {}, columns: { density: 'normal', display: { size: 'sm', align: 'center', wrap: true, zebra: false } } });
+    const ok = await plain.api.call('post', '/saved-views', { screen_key: 'sites', name: 'W8 display', filters: {}, columns: { density: 'normal', display: { size: 'sm', align: 'center', wrap: true, zebra: false, groupbar: false } } });
     expect(ok.status).toBe(201);
     const got = await plain.api.call('get', `/saved-views/${ok.body.id}`);
-    expect(got.body.columns).toMatchObject({ density: 'normal', display: { size: 'sm', align: 'center', wrap: true, zebra: false } });
+    expect(got.body.columns).toMatchObject({ density: 'normal', display: { size: 'sm', align: 'center', wrap: true, zebra: false, groupbar: false } });
     const bad = await plain.api.call('post', '/saved-views', { screen_key: 'sites', name: 'W8 bad', columns: { display: { font: 'x' } } });
     expect(bad.status).toBe(422);
   });

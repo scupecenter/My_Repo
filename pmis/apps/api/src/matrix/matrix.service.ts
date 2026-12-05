@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -10,6 +10,7 @@ import { ProblemException, problems } from '../common/problem';
 import { oneParam, Query } from '../common/query';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { MODULES } from '../permissions/catalogue';
 import { accountStatus } from '../workflow/task-view.service';
 
 const reason = z.string().trim().min(3).max(1000);
@@ -28,8 +29,6 @@ const patchSchema = z.object({
   }).strict()).max(300).optional(),
   reason,
 }).strict().refine((b) => (b.stage_levels?.length ?? 0) + (b.cells?.length ?? 0) > 0, { message: 'Change at least one cell or level count.', path: [] });
-
-export type MatrixPatchBody = z.infer<typeof patchSchema>;
 
 interface UserRefDto { id: string; display_name: string; employee_id: string | null }
 interface AssigneeDto {
@@ -59,6 +58,8 @@ export interface MatrixCoverageRow {
 export interface MatrixCoverageDto {
   workflow_version: number; as_of: string; regions: { id: number; code: string; name_en: string; name_ar: string | null }[];
   summary: { cells: number; ok: number; empty: number; no_active_holder: number }; rows: MatrixCoverageRow[];
+  /** 0702 (L8): modules with registers and no permission grant in any profile, so nobody can open them until an admin grants them. */
+  modules_without_grants: { module_key: string; name_en: string; registers: { register_key: string; name_en: string; name_ar: string | null }[] }[];
 }
 interface CoverageSqlRow { kind: string; code: string; name_en: string; name_ar: string | null; module: string; ord: number; region_id: number; level: number; source: 'region' | 'default' | 'none'; assignees: number; holders: number }
 export interface MatrixDto { workflow_version: number; version: number; stages: MatrixRowDto[] }
@@ -359,7 +360,25 @@ export class MatrixService {
       summary[status] += 1;
       byRow.set(key, row);
     }
-    return { workflow_version: wf.version, as_of: new Date().toISOString(), regions, summary, rows: [...byRow.values()] };
+    const bare = (await tx.$queryRaw<{ j: { module_key: string; registers: { register_key: string; name_en: string; name_ar: string | null }[] }[] }[]>(Prisma.sql`SELECT modules_without_grants_json() AS j`))[0]!.j;
+    const modules_without_grants = bare.map((m) => ({ module_key: m.module_key, name_en: MODULES.find((x) => x.key === m.module_key)?.name_en ?? m.module_key, registers: m.registers }));
+    return { workflow_version: wf.version, as_of: new Date().toISOString(), regions, summary, rows: [...byRow.values()], modules_without_grants };
+  }
+
+  /** GET /matrix/levels (FR-7 phase 1, migration 1167): the one read model of the approval levels; the function checks the admin gate itself. */
+  async levelOverview(): Promise<Record<string, unknown>> {
+    await this.db.tx.$executeRaw`SAVEPOINT matrix_levels`;
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(Prisma.sql`SELECT level_engine_overview() AS r`);
+      await this.db.tx.$executeRaw`RELEASE SAVEPOINT matrix_levels`;
+      return (rows[0] as { r: Record<string, unknown> }).r;
+    } catch (e) {
+      if (e instanceof ProblemException) throw e;
+      const p = mapDbError(e);
+      if (!p) throw e;
+      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT matrix_levels`;
+      throw p;
+    }
   }
 
   /**

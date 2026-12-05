@@ -86,7 +86,7 @@ const SEVERITIES_SEED: SnagSeverity[] = [
 ];
 let severities = { items: SEVERITIES_SEED.map((x) => ({ ...x })), version: 1 };
 const SETTINGS_SEED: DocumentsQcSettings = {
-  new_version_inherit: false, exif_tolerance_hours: 24, exif_time_zone: 'Africa/Tripoli',
+  new_version_inherit: false, exif_tolerance_hours: 24, geofence_radius_m: 300, exif_time_zone: 'Africa/Tripoli',
   scan: { mode: 'clamd', on_failure: 'fail_closed', uploads: true, generated_exports: false, zip_leaves_out_unscanned: true }, version: 1, updated_at: null,
 };
 let qcSettings: DocumentsQcSettings = { ...SETTINGS_SEED };
@@ -210,7 +210,7 @@ export const qcHandlers = [
     if (b.identity) {
       const idn = b.identity, site = detail(siteIndex(id)), m = siteMeta(siteIndex(id));
       const bad = (path: string, code: string) => errs.push({ path: `/identity/${path}`, code });
-      for (const k of Object.keys(idn)) if (!['name', 'name_ar', 'latitude', 'longitude', 'region_id', 'cluster_code', 'site_code'].includes(k)) bad(k, 'unknown_field');
+      for (const k of Object.keys(idn)) if (!['name', 'name_ar', 'address', 'latitude', 'longitude', 'region_id', 'cluster_code', 'site_code'].includes(k)) bad(k, 'unknown_field');
       if ('site_code' in idn) bad('site_code', 'immutable');                                 // the Site ID never changes
       if ('name' in idn) {
         const v = String(idn.name ?? '').trim();
@@ -221,6 +221,14 @@ export const qcHandlers = [
         const v = idn.name_ar === null ? '' : String(idn.name_ar).trim(), was = site.name_ar ?? '';
         if (v.length > 200) bad('name_ar', 'too_long'); else if (v === was) bad('name_ar', 'unchanged');
         else drafts.push({ field: 'name_ar', old_value: was || '(none)', new_value: v || '(none)' });
+      }
+      if ('address' in idn) {
+        if (typeof idn.address !== 'string' && idn.address !== null) bad('address', 'invalid');
+        else {
+          const v = idn.address === null ? '' : String(idn.address).trim(), was = site.address ?? '';
+          if (v.length > 500) bad('address', 'too_long'); else if (v === was) bad('address', 'unchanged');
+          else drafts.push({ field: 'address', old_value: was || '(none)', new_value: v || '(none)' });
+        }
       }
       if ('latitude' in idn || 'longitude' in idn) {
         const lat = idn.latitude, lon = idn.longitude;
@@ -409,11 +417,13 @@ export const qcHandlers = [
     if (m === 'missing') return problem(428, 'precondition_required', 'If-Match is required');
     if (m !== qcSettings.version) return problem(412, 'precondition_failed', 'The settings changed');
     const b = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-    const unknown = Object.keys(b).filter((k) => !['reason', 'new_version_inherit', 'exif_tolerance_hours'].includes(k));
+    const unknown = Object.keys(b).filter((k) => !['reason', 'new_version_inherit', 'exif_tolerance_hours', 'geofence_radius_m'].includes(k));
     if (unknown.length) return fields(...unknown.map((k) => ({ path: `/${k}`, code: 'unknown_key' })));
     const h = b.exif_tolerance_hours;
     if (h !== undefined && (typeof h !== 'number' || !Number.isInteger(h) || h < 0 || h > 168)) return fields({ path: '/exif_tolerance_hours', code: 'out_of_range' });
-    qcSettings = { ...qcSettings, ...(typeof b.new_version_inherit === 'boolean' ? { new_version_inherit: b.new_version_inherit } : {}), ...(typeof h === 'number' ? { exif_tolerance_hours: h } : {}),
+    const gr = b.geofence_radius_m;
+    if (gr !== undefined && (typeof gr !== 'number' || !Number.isInteger(gr) || gr < 50 || gr > 5000)) return fields({ path: '/geofence_radius_m', code: 'out_of_range' });
+    qcSettings = { ...qcSettings, ...(typeof gr === 'number' ? { geofence_radius_m: gr } : {}), ...(typeof b.new_version_inherit === 'boolean' ? { new_version_inherit: b.new_version_inherit } : {}), ...(typeof h === 'number' ? { exif_tolerance_hours: h } : {}),
       version: qcSettings.version + 1, updated_at: new Date().toISOString() };
     return HttpResponse.json(qcSettings, { headers: { ETag: `"${qcSettings.version}"` } });
   }),

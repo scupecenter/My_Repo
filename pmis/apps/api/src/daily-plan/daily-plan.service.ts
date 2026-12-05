@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import ExcelJS from 'exceljs';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
@@ -87,6 +87,14 @@ export class DailyPlanService {
     return this.one(Prisma.sql`SELECT daily_plan_json(${date(d)}::date, ${regions(q)}::integer[]) AS j`);
   }
 
+  /** GET /daily-plans/needs-action?region_id= : the Create-plan candidates (0.15.805, migration 0826). The closed rule - completed by the
+      workflow's final milestone and no open problem - is computed live in dp_needs_action; the discipline default is a view, not a permission. */
+  needsAction(q: Query): Promise<J> {
+    const r = oneParam(q, 'region_id');
+    if (r === undefined) throw problems.validation([{ path: '/region_id', code: 'required', message: 'A region id is required.' }]);
+    return this.one(Prisma.sql`SELECT dp_needs_action(${region(r)}::integer) AS j`);
+  }
+
   /** PATCH /daily-plans/{date}/regions/{region_id}/sites/{site_id} */
   saveRow(d: string, r: string, site: string, ifMatch: string | undefined, body: unknown): Promise<J> {
     const version = parseIfMatch(ifMatch);
@@ -131,6 +139,28 @@ export class DailyPlanService {
     return this.one(Prisma.sql`SELECT dp_unlock(${region(r)}::integer, ${date(d)}::date, ${reason}::text, ${version}::integer) AS j`);
   }
 
+  /** Migration 0567: the audit trail of one plan day (rows changed, added, removed, locks) with the field changes. GET /daily-plans/{date}/regions/{region_id}/history */
+  history(d: string, r: string): Promise<J[]> {
+    return this.one(Prisma.sql`SELECT dp_plan_history(${region(r)}::integer, ${date(d)}::date) AS j`);
+  }
+
+  /** Migration 0567: claim and triage state of a plan day (target: region + date). */
+  triage(d: string, r: string): Promise<J> {
+    return this.one(Prisma.sql`SELECT dp_plan_triage_get(${region(r)}::integer, ${date(d)}::date) AS j`);
+  }
+
+  claim(d: string, r: string, claim: boolean): Promise<J> {
+    return this.one(Prisma.sql`SELECT dp_plan_claim(${region(r)}::integer, ${date(d)}::date, ${claim}::boolean) AS j`);
+  }
+
+  decide(d: string, r: string, body: unknown): Promise<J> {
+    const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
+    const extra = Object.keys(b).filter((k) => k !== 'state' && k !== 'note');
+    if (extra.length) throw problems.validation(extra.map((k) => ({ path: `/${k}`, code: 'unknown_key', message: 'Unknown key.' })));
+    const state = typeof b.state === 'string' ? b.state : '';
+    const note = typeof b.note === 'string' ? b.note : '';
+    return this.one(Prisma.sql`SELECT dp_plan_triage(${region(r)}::integer, ${date(d)}::date, ${state}::text, ${note}::text) AS j`);
+  }
 
   /**
    * POST /daily-plans/import (0564, 3b): the approved xlsx template TPL-DAILY-PLAN only. The guards of the other template imports apply (size limit of the upload

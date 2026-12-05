@@ -11,8 +11,13 @@ const B = API_BASE;
 const W = () => db().wh;
 const tag = (v: number) => ({ headers: { ETag: `"${v}"` } });
 const SEQ_EDITS = new Map<string, Record<string, unknown>>();
+const ITEM_SUP = new Map<string, Map<string, boolean>>();
 const LIMITS = new Map<string, { level: number; qty: number | null; n: number }>();
-const RMAS: { id: string; rma_no: string; item_id: string; item_code: string; item_name: string; qty: number; supplier: string; status: string; reason: string; movement_id: null; sent_on: string; resolved_on: null; resolution_note: null; version: number; created_at: string }[] = [];
+// 0.15.851 (N-101): the gate log and the demand of the plan (in memory, reset with the module).
+const GATE_LOG: { id: string; movement_id: string; direction: 'in' | 'out'; site_id: string; region_id: number; vehicle: string | null; driver: string | null; note: string | null; passed_at: string; record_type: string; doc_no: string | null; site_code: string | null }[] = [];
+const RMA_SUPPLIERS = [{ id: '00000000-0000-4000-8000-0000000000a1', name: 'Acme Telecom Supply' }, { id: '00000000-0000-4000-8000-0000000000a2', name: 'Delta Cables' }];
+const RMAS: { id: string; rma_no: string; item_id: string; item_code: string; item_name: string; qty: number; supplier: string; supplier_party_id: string | null; status: string; reason: string; movement_id: string | null; sent_on: string; resolved_on: null; resolution_note: null; version: number; created_at: string }[] = [];
+const PAC = { src: 'as_built' as 'as_built' | 'net', n: 0 };
 const VENDORS = new Map<number, { v: string | null; n: number }>();
 const admin = () => viewer()?.key === 'pm';
 const has = (q: string, ...s: (string | null | undefined)[]) => !q || s.join(' ').toLowerCase().includes(q.toLowerCase());
@@ -28,7 +33,50 @@ const bad = (b: Body) => String(b.reason ?? '').trim().length < 3 ? problem(422,
 type MockCol = { code: string; label_en: string; label_ar: string | null; data_type: string; required: boolean; section: string | null; sort_order: number; in_templates: boolean; in_exports: boolean; in_list_filters: boolean; is_active: boolean; version: number; has_values: boolean };
 const itemCols: MockCol[] = [];
 
+/** 0565: the entity locks of the Warehouse and the Daily Plan (in memory, reset with the module). */
+const ENT_LOCKS: { id: string; kind: string; target_id: string; reason: string; locked_at: string; locked_by: string | null; label: string | null }[] = [];
+const ENT_COLS: { id: string; kind: string; field: string; reason: string; locked_at: string; locked_by: string | null }[] = [];
+
 export const warehouseHandlers = [
+  http.get(`${B}/entity-locks`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const kind = new URL(request.url).searchParams.get('kind');
+    return HttpResponse.json({ records: ENT_LOCKS.filter((l) => !kind || l.kind === kind), columns: ENT_COLS.filter((c) => !kind || c.kind === kind) });
+  }),
+  http.post(`${B}/entity-locks/columns/:kind/:field`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!admin()) return problem(403, 'forbidden', 'Not allowed');
+    const b = (await request.json()) as Body; const e = bad(b); if (e) return e;
+    if (ENT_COLS.some((c) => c.kind === params.kind && c.field === params.field)) return problem(409, 'invalid_transition', 'This column is already locked.');
+    ENT_COLS.push({ id: crypto.randomUUID(), kind: String(params.kind), field: String(params.field), reason: String(b.reason), locked_at: new Date().toISOString(), locked_by: null });
+    return HttpResponse.json({ kind: params.kind, field: params.field, locked: true });
+  }),
+  http.delete(`${B}/entity-locks/columns/:kind/:field`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!admin()) return problem(403, 'forbidden', 'Not allowed');
+    const b = (await request.json()) as Body; const e = bad(b); if (e) return e;
+    const i = ENT_COLS.findIndex((c) => c.kind === params.kind && c.field === params.field);
+    if (i < 0) return problem(409, 'invalid_transition', 'This column is not locked.');
+    ENT_COLS.splice(i, 1);
+    return HttpResponse.json({ kind: params.kind, field: params.field, locked: false });
+  }),
+  http.post(`${B}/entity-locks/:kind/:id`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!admin()) return problem(403, 'forbidden', 'Not allowed');
+    const b = (await request.json()) as Body; const e = bad(b); if (e) return e;
+    if (ENT_LOCKS.some((l) => l.kind === params.kind && l.target_id === params.id)) return problem(409, 'invalid_transition', 'This record is already locked.');
+    ENT_LOCKS.push({ id: crypto.randomUUID(), kind: String(params.kind), target_id: String(params.id), reason: String(b.reason), locked_at: new Date().toISOString(), locked_by: null, label: null });
+    return HttpResponse.json({ kind: params.kind, id: params.id, locked: true });
+  }),
+  http.delete(`${B}/entity-locks/:kind/:id`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!admin()) return problem(403, 'forbidden', 'Not allowed');
+    const b = (await request.json()) as Body; const e = bad(b); if (e) return e;
+    const i = ENT_LOCKS.findIndex((l) => l.kind === params.kind && l.target_id === params.id);
+    if (i < 0) return problem(409, 'invalid_transition', 'This record is not locked.');
+    ENT_LOCKS.splice(i, 1);
+    return HttpResponse.json({ kind: params.kind, id: params.id, locked: false });
+  }),
   http.get(`${B}/warehouse/item-columns`, ({ request }) => {
     const g = guard(); if (g) return g;
     const all = new URL(request.url).searchParams.get('include_inactive') === 'true';
@@ -74,6 +122,14 @@ export const warehouseHandlers = [
     W().items.push(row);
     return HttpResponse.json(row, { status: 201, ...tag(1) });
   }),
+  // 0567: the audit trail of one item (mock: one earlier edit of the name)
+  http.get(`${B}/warehouse/items/:id/history`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!admin()) return problem(403, 'forbidden', 'Not allowed');
+    const it = W().items.find((x) => x.id === params.id);
+    if (!it) return problem(404, 'not_found', 'Item not found');
+    return HttpResponse.json([{ id: `h-${it.id}`, at: '2026-11-01T08:00:00Z', action: 'warehouse_item_save', actor: { display_name: 'Mock admin' }, reason: 'Earlier edit', changes: [{ field: 'name_en', from: `${it.name_en ?? ''} (old)`, to: it.name_en ?? '' }] }]);
+  }),
   http.patch(`${B}/warehouse/items/:id`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     if (!admin()) return problem(403, 'forbidden', 'Not allowed');
@@ -101,9 +157,10 @@ export const warehouseHandlers = [
     if (!it) return problem(404, 'not_found', 'Item not found');
     const s = stale(request, it.version); if (s) return s;
     if ((new URL(request.url).searchParams.get('reason') ?? '').trim().length < 3) return problem(422, 'validation_failed', 'Reason is required');
-    if (W().inUse.includes(it.code) || W().stock.some((x) => x.item_code === it.code) || it.as_built_item_code) return problem(409, 'item_in_use', 'Item has data: deactivate it instead');
-    W().items.splice(W().items.indexOf(it), 1);
-    return HttpResponse.json({ id: it.id, deleted: true });
+    // 0565: hide, never delete (is_active false, the version moves)
+    if (ENT_LOCKS.some((l) => l.kind === 'wh_item' && l.target_id === it.id)) return problem(403, 'register_locked', 'This record is locked');
+    it.is_active = false; it.version += 1;
+    return HttpResponse.json({ id: it.id, deleted: true, hidden: true });
   }),
   http.get(`${B}/warehouse/stock`, ({ request }) => {
     const g = guard(); if (g) return g;
@@ -111,6 +168,13 @@ export const warehouseHandlers = [
     return page(W().stock.filter((s) => has(q, s.item_code, s.item_name)));
   }),
   // Contract 0.12.1 (P7): the TE dispatch (D6) and the owner data still missing (Q107).
+  http.get(`${B}/warehouse/materials-flow`, () => HttpResponse.json({
+    orders_included: true, installed_included: true, items: 2, flagged: 1, truncated: false,
+    rows: [
+      { item_id: 'i-1', item_code: 'CBL-01', name: 'Fiber cable 24F', name_ar: null, unit: 'm', boq: 1000, ordered: 1000, received: 1200, issued: 1100, returned: 50, installed: 900, on_hand_site: 1050, flags: ['received_over_boq', 'not_installed'] },
+      { item_id: 'i-2', item_code: 'ODF-02', name: 'ODF 24 port', name_ar: null, unit: 'pc', boq: 10, ordered: 10, received: 10, issued: 8, returned: 0, installed: 8, on_hand_site: 8, flags: [] },
+    ],
+  })),
   http.get(`${B}/warehouse/dispatch-status`, ({ request }) => {
     const g = guard(); if (g) return g;
     const st = new URL(request.url).searchParams.get('need_status');
@@ -128,6 +192,20 @@ export const warehouseHandlers = [
     const g = guard(); if (g) return g;
     return HttpResponse.json(W().gaps);
   }),
+  // RG-ASB (migration 2912): where the CW PAC form takes its quantities.
+  http.get(`${B}/warehouse/pac-settings`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ qty_source: PAC.src, version: PAC.n });
+  }),
+  http.put(`${B}/warehouse/pac-settings`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!admin()) return problem(403, 'forbidden', 'Not allowed');
+    const b = (await request.json()) as { qty_source?: string; reason?: string };
+    if (!b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required' }] });
+    if (b.qty_source !== 'as_built' && b.qty_source !== 'net') return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/qty_source', code: 'invalid' }] });
+    PAC.src = b.qty_source; PAC.n += 1;
+    return HttpResponse.json({ qty_source: PAC.src, version: PAC.n });
+  }),
   http.get(`${B}/warehouse/region-vendors`, () => {
     const g = guard(); if (g) return g;
     return HttpResponse.json({ items: [1, 2, 3, 4, 5, 6, 7].map((r) => ({ region_id: r, region_name: `Region ${r}`, wl_vendor: VENDORS.get(r)?.v ?? null, version: VENDORS.get(r)?.n ?? 0 })) });
@@ -143,6 +221,23 @@ export const warehouseHandlers = [
     const gaps = W().gaps.regions_without_wl_vendor.filter((r: number) => r !== id);
     W().gaps.regions_without_wl_vendor = b.wl_vendor ? gaps : [...gaps, id].sort();
     return HttpResponse.json({ region_id: id, wl_vendor: b.wl_vendor ?? null, version: (cur?.n ?? 0) + 1 });
+  }),
+  // Contract 0.15.1541: suppliers of an item.
+  http.get(`${B}/warehouse/items/:id/suppliers`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const rows = [...(ITEM_SUP.get(String(params.id)) ?? new Map()).entries()].map(([pid, preferred]) => ({ supplier_party_id: pid, supplier: RMA_SUPPLIERS.find((x) => x.id === pid)?.name ?? pid, is_preferred: preferred, is_active: true }));
+    return HttpResponse.json({ items: rows.sort((a, b) => Number(b.is_preferred) - Number(a.is_preferred)) });
+  }),
+  http.put(`${B}/warehouse/items/:id/suppliers/:pid`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!admin()) return problem(403, 'forbidden', 'Not allowed');
+    const b = (await request.json()) as { state?: string; reason?: string };
+    if (!b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required' }] });
+    const id = String(params.id), pid = String(params.pid), m = ITEM_SUP.get(id) ?? new Map<string, boolean>();
+    if (b.state === 'removed') m.delete(pid);
+    else { if (b.state === 'preferred') for (const k of m.keys()) m.set(k, false); m.set(pid, b.state === 'preferred'); }
+    ITEM_SUP.set(id, m);
+    return HttpResponse.json({ item_id: id, supplier_party_id: pid, state: b.state });
   }),
   // Contract 0.15.342: reorder limits and supplier returns.
   http.get(`${B}/warehouse/reorder-limits`, ({ request }) => {
@@ -170,12 +265,22 @@ export const warehouseHandlers = [
     const st = new URL(request.url).searchParams.get('status');
     return HttpResponse.json({ items: RMAS.filter((r) => !st || r.status === st) });
   }),
+  http.get(`${B}/warehouse/rma/suppliers`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: RMA_SUPPLIERS }); }),
+  http.get(`${B}/warehouse/rma/prefill`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const item = new URL(request.url).searchParams.get('item_id');
+    const last = RMAS.find((r) => r.item_id === item);
+    return HttpResponse.json({ movement: item ? { movement_id: '00000000-0000-4000-8000-0000000000b1', qty: 3, at: '2026-11-26T09:00:00Z' } : null, supplier: last?.supplier ?? null, supplier_party_id: last?.supplier_party_id ?? null });
+  }),
   http.post(`${B}/warehouse/rma`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    const b = (await request.json()) as { item_id: string; qty: number; supplier: string; reason: string };
+    const b = (await request.json()) as { item_id: string; qty: number; supplier?: string; reason: string; supplier_party_id?: string | null; movement_id?: string | null };
+    const party = b.supplier_party_id ? RMA_SUPPLIERS.find((x) => x.id === b.supplier_party_id) : undefined;
+    if (b.supplier_party_id && !party) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/supplier_party_id', code: 'unknown_supplier' }] });
+    const sup = (b.supplier ?? '').trim() || party?.name || '';
     const it = W().items.find((x) => x.id === b.item_id);
-    if (!it || !(b.qty > 0) || !b.supplier?.trim() || (b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/item_id', code: 'invalid' }] });
-    const r = { id: `00000000-0000-4000-8000-${String(RMAS.length + 1).padStart(12, '0')}`, rma_no: `RMA-${String(RMAS.length + 1).padStart(5, '0')}`, item_id: it.id, item_code: it.code, item_name: it.name_en, qty: b.qty, supplier: b.supplier.trim(), status: 'sent', reason: b.reason, movement_id: null, sent_on: '2026-11-27', resolved_on: null, resolution_note: null, version: 1, created_at: '2026-11-27T10:00:00Z' } as (typeof RMAS)[number];
+    if (!it || !(b.qty > 0) || !sup || (b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/item_id', code: 'invalid' }] });
+    const r = { id: `00000000-0000-4000-8000-${String(RMAS.length + 1).padStart(12, '0')}`, rma_no: `RMA-${String(RMAS.length + 1).padStart(5, '0')}`, item_id: it.id, item_code: it.code, item_name: it.name_en, qty: b.qty, supplier: sup, supplier_party_id: party?.id ?? null, status: 'sent', reason: b.reason, movement_id: b.movement_id ?? null, sent_on: '2026-11-27', resolved_on: null, resolution_note: null, version: 1, created_at: '2026-11-27T10:00:00Z' } as (typeof RMAS)[number];
     RMAS.unshift(r);
     return HttpResponse.json(r, { status: 201 });
   }),
@@ -235,6 +340,29 @@ export const warehouseHandlers = [
     } as never as (typeof W extends () => infer R ? R : never)['movements'][number];
     W().movements.push(mvt);
     return HttpResponse.json(mvt, { status: 201, ...tag(1) });
+  }),
+  http.get(`${B}/warehouse/gate-log`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const u = new URL(request.url).searchParams, site = u.get('site_id'), dir = u.get('direction');
+    const items = GATE_LOG.filter((x) => (!site || x.site_id === site) && (!dir || x.direction === dir));
+    return HttpResponse.json({ items, page: { limit: items.length, next_cursor: null } });
+  }),
+  http.post(`${B}/warehouse/gate-log`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = await request.json() as { movement_id?: string; direction?: string; vehicle?: string; driver?: string; note?: string };
+    const mv = W().movements.find((m) => m.id === b.movement_id);
+    const errs: { path: string; code: string }[] = [];
+    for (const k of Object.keys(b)) if (!['movement_id', 'direction', 'vehicle', 'driver', 'note', 'passed_at'].includes(k)) errs.push({ path: `/${k}`, code: 'unknown_field' });
+    if (!mv || mv.status !== 'posted') errs.push({ path: '/movement_id', code: 'not_found' });
+    if (b.direction !== 'in' && b.direction !== 'out') errs.push({ path: '/direction', code: 'not_in_list' });
+    if (errs.length) return problem(422, 'validation_failed', 'Validation failed', { errors: errs });
+    const row = { id: uid('gate'), movement_id: mv!.id, direction: b.direction as 'in' | 'out', site_id: mv!.site_id ?? siteMeta(1).id, region_id: 1, vehicle: b.vehicle ?? null, driver: b.driver ?? null, note: b.note ?? null, passed_at: new Date().toISOString(), record_type: mv!.record_type!, doc_no: mv!.doc_no ?? null, site_code: mv!.site_code ?? null };
+    GATE_LOG.unshift(row);
+    return HttpResponse.json(row, { status: 201 });
+  }),
+  http.get(`${B}/warehouse/demand`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ days: 90, planned_sites: 0, items: [] });
   }),
   http.get(`${B}/warehouse/movements`, ({ request }) => {
     const g = guard(); if (g) return g;
