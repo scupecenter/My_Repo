@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
 import { mapDbError } from "../common/db-errors";
@@ -14,6 +14,8 @@ import {
 export interface UserLayout {
   order: string[];
   hidden: string[];
+  half: string[];
+  sections: Record<string, string>;
   version: number;
 }
 export interface UserTemplate {
@@ -63,7 +65,7 @@ export class DashboardUserWidgetsService {
     const t = parse(tabSchema, tab);
     const b = parse(layoutSaveSchema, raw);
     return this.run<UserLayout & { tab: string }>(
-      Prisma.sql`SELECT dash_my_layout_save(${t}::text, ${b.order}::text[], ${b.hidden}::text[], ${b.version}::int) AS r`,
+      Prisma.sql`SELECT dash_my_layout_save(${t}::text, ${b.order}::text[], ${b.hidden}::text[], ${b.version}::int, ${b.half}::text[], ${JSON.stringify(b.sections)}::jsonb) AS r`,
     );
   }
 

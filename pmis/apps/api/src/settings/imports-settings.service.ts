@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import { parseIfMatch } from '../common/etag';
@@ -7,6 +7,26 @@ import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 
 const putSchema = z.object({ reason: z.string().trim().min(3).max(1000), async_rows: z.number().int().min(10).max(500) }).strict();
+
+const matchSchema = z.object({
+  reason: z.string().trim().min(3).max(1000),
+  auto: z.number().int().min(50).max(100),
+  review: z.number().int().min(10).max(100),
+  gap: z.number().int().min(0).max(50),
+}).strict();
+
+const matchTestSchema = z.object({ kind: z.enum(['site', 'contractor', 'user']), values: z.array(z.string().max(200)).min(1).max(50) }).strict();
+
+interface MatchJson {
+  auto: number;
+  review: number;
+  gap: number;
+  defaults: { auto: number; review: number; gap: number };
+  updated_at: string | null;
+  updated_by: string | null;
+  version: number;
+  can_edit: boolean;
+}
 
 const policySchema = z.object({ reason: z.string().trim().min(3).max(1000), policy: z.enum(['enforce', 'accept_incomplete']) }).strict();
 
@@ -87,5 +107,32 @@ export class ImportsSettingsService {
     const b = parse(putSchema, raw);
     const r = await this.db.tx.$queryRaw<{ j: ImportsJson }[]>(Prisma.sql`SELECT admin_set_imports_async_rows(${b.async_rows}::int, ${b.reason}::text, ${version}::int) AS j`);
     return this.dto(r[0]!.j);
+  }
+
+  private async matchDto(j: MatchJson) {
+    return { auto: j.auto, review: j.review, gap: j.gap, defaults: j.defaults, updated_at: j.updated_at, updated_by: await this.who(j.updated_by), version: j.version, can_edit: j.can_edit };
+  }
+
+  /** GET /settings/imports/match (DI-2, migration 0931): the score thresholds of the match engine. */
+  async getMatch() {
+    const r = await this.db.tx.$queryRaw<{ j: MatchJson }[]>(Prisma.sql`SELECT imports_match_json() AS j`);
+    return this.matchDto(r[0]!.j);
+  }
+
+  /** PUT /settings/imports/match */
+  async putMatch(ifMatch: string | undefined, raw: unknown) {
+    await this.access.requireAdmin('settings', 'edit');
+    const version = parseIfMatch(ifMatch);
+    const b = parse(matchSchema, raw);
+    const r = await this.db.tx.$queryRaw<{ j: MatchJson }[]>(Prisma.sql`
+      SELECT admin_set_imports_match(${b.auto}::int, ${b.review}::int, ${b.gap}::int, ${b.reason}::text, ${version}::int) AS j`);
+    return this.matchDto(r[0]!.j);
+  }
+
+  /** POST /settings/imports/match/test: try up to 50 written names against the engine (templates edit for all regions). Writes nothing. */
+  async testMatch(raw: unknown) {
+    const b = parse(matchTestSchema, raw);
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT data_match_test(${b.kind}::text, ${JSON.stringify(b.values)}::jsonb) AS j`);
+    return r[0]!.j;
   }
 }

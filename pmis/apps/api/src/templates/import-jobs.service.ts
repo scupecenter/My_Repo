@@ -1,16 +1,11 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { DocumentsService } from '../documents/documents.service';
 import { applyContext, jobContext } from '../logs/context';
 import { JobRunsService } from '../logs/job-runs.service';
 
-/**
- * Rows per chunk of a New sites batch: each chunk is one transaction, about 2 s for 25 New Build sites (migration 0074), far below the 30 s request limit.
- * Since 0075 the database chooses the size by the kind of batch when the API passes none (imp_async_chunk_size: New sites 25, register rows 50, stream rows 25).
- */
-export const IMPORT_CHUNK_ROWS = 25;
 /** The limit of one chunk transaction (a chunk normally takes a few seconds). */
 export const IMPORT_CHUNK_TIMEOUT_MS = 120_000;
 /** How often the resume job looks for batches left in `processing` (an API restart, a lost process). */
