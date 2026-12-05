@@ -3,14 +3,10 @@ import { QueryFallback } from './States';
 import type { SiteDispatch as Dispatch } from '@/api/types';
 import { useSiteDispatch } from '@/api/warehouse';
 import { StandardTable, type StdCol } from './StandardTable';
+import { toneFor, type StateKind } from '@/lib/stateKinds';
 
 /** D6 (migration 0053): the two values are shown side by side and never merged. */
-export const NEED_TONE: Record<string, string> = {
-  complete: 'bg-doneBg text-doneInk',
-  short: 'bg-lateBg text-lateInk',
-  pending_configuration: 'bg-waitBg text-waitInk',
-  not_applicable: 'bg-lockBg text-lockInk',
-};
+export const NEED_KIND: Record<string, StateKind> = { complete: 'done', short: 'late', pending_configuration: 'waiting', not_applicable: 'neutral' };
 
 export function DispatchSummary({ d }: { d: Dispatch }) {
   const { t } = useTranslation();
@@ -23,7 +19,7 @@ export function DispatchSummary({ d }: { d: Dispatch }) {
       </div>
       <div className="card p-3">
         <p className="text-sm font-semibold">{t('wh.need_status')}</p>
-        <p><span className={`chip ${NEED_TONE[d.need_status]}`} data-testid="dispatch-need-status" data-status={d.need_status}>{t(`wh.ns_${d.need_status}`)}</span>
+        <p><span className={`chip ${toneFor(NEED_KIND, d.need_status)}`} data-testid="dispatch-need-status" data-status={d.need_status}>{t(`wh.ns_${d.need_status}`)}</span>
           {d.router_only && <span className="chip ms-2 bg-lockBg text-lockInk">{t('wh.router_only')}</span>}</p>
         <p className="text-xs text-mute">{t('wh.need_status_hint')}</p>
       </div>
@@ -47,7 +43,7 @@ export function SiteDispatchPanel({ siteId }: { siteId: string }) {
     { id: 'delivered', label: t('wh.delivered'), w: 110, text: (l) => num(l.delivered), cell: (l) => num(l.delivered) },
     { id: 'short', label: t('wh.short'), w: 100, text: (l) => num(l.short), cell: (l) => num(l.short) },
     { id: 'status', label: t('wh.status'), w: 240, multi: true, text: (l) => t(`wh.ns_${l.line_status}`) + (l.missing ? ` ${t(`wh.miss_${l.missing}`)}` : ''),
-      cell: (l) => <><span className={`chip ${NEED_TONE[l.line_status]}`}>{t(`wh.ns_${l.line_status}`)}</span>{l.missing && <span className="ms-2 text-xs text-mute" data-testid={`dispatch-missing-${l.need_group}`}>{t(`wh.miss_${l.missing}`)}</span>}</> },
+      cell: (l) => <><span className={`chip ${toneFor(NEED_KIND, l.line_status)}`}>{t(`wh.ns_${l.line_status}`)}</span>{l.missing && <span className="ms-2 text-xs text-mute" data-testid={`dispatch-missing-${l.need_group}`}>{t(`wh.miss_${l.missing}`)}</span>}</> },
   ];
   return (
     <div data-testid="site-dispatch">

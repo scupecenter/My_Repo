@@ -3,10 +3,11 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useContractorCompanies } from '@/api/registers';
 import { useAllCompanyCompliance, useAllCompanyOnboarding, useBulkCompanyOnboarding, useCompanyOnboardingItems, type OnboardingState } from '@/api/companies';
-import { CompanyTemplatesBar, ONBOARDING_STATES, stateChip } from '@/components/CompanyOnboarding';
+import { CompanyTemplatesBar, ONBOARDING_STATES, ONB_STATE_KIND } from '@/components/CompanyOnboarding';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { registerErrorMessage } from '@/lib/registerErrors';
+import { toneFor } from '@/lib/stateKinds';
 
 /**
  * The Onboarding tab of the Companies page (Companies K4): the list of companies with the document and onboarding chips, the pick-and-act bar (set one checklist item to one status for the companies
@@ -63,7 +64,7 @@ export function CompaniesOnboarding() {
                   <td><Link className="text-link hover:underline" to={`/companies/${c.id}`}>{c.name}</Link></td>
                   <td className="text-mute">{c.type}</td>
                   <td>{d && d.status !== 'ok' ? <span className="rounded-full bg-lateBg px-2 py-0.5 text-xs font-semibold text-lateInk">{t(`companyDocs.chip_${d.status}`, { count: d.status === 'expired' ? d.expired : d.status === 'missing' ? d.missing : d.expiring })}</span> : <span className="text-mute">—</span>}</td>
-                  <td>{p && p.status !== 'none' ? <span data-testid={`company-onb-progress-${c.id}`} className={`rounded-full px-2 py-0.5 text-xs font-semibold ${stateChip[p.status]}`}>{t(`companyOnb.progress`, { approved: p.approved, total: p.total })}</span> : <span className="text-mute">—</span>}</td>
+                  <td>{p && p.status !== 'none' ? <span data-testid={`company-onb-progress-${c.id}`} className={`rounded-full px-2 py-0.5 text-xs font-semibold ${toneFor(ONB_STATE_KIND, p.status)}`}>{t(`companyOnb.progress`, { approved: p.approved, total: p.total })}</span> : <span className="text-mute">—</span>}</td>
                 </tr>
               );
             })}
