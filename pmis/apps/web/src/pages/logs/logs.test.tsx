@@ -346,6 +346,20 @@ describe('Security alerts', () => {
 });
 
 describe('Job runs and deployments', () => {
+  it('shows what a run did as an expandable detail with a link to the screen it worked on (ML-07)', async () => {
+    await signIn('pm');
+    server.use(http.get(`${API_BASE}/admin/job-runs`, () => HttpResponse.json({ items: [
+      { id: 'jr-1', name: 'alert_rules', started_at: '2026-12-05T00:00:00Z', finished_at: '2026-12-05T00:00:02Z', outcome: 'ok', rows: 3, error: null, host: 'pmis-app', detail: { rules_fired: 2, notifications_written: 3 } },
+      { id: 'jr-2', name: 'log_purge', started_at: '2026-12-05T00:01:00Z', finished_at: '2026-12-05T00:01:01Z', outcome: 'ok', rows: 0, error: null, detail: null, host: null },
+    ], page: { limit: 50, next_cursor: null, total: 2 } })));
+    renderApp(<JobRuns />);
+    const d = await screen.findByTestId('job-detail-jr-1');
+    expect(d).toHaveTextContent('rules_fired');
+    expect(d).toHaveTextContent('pmis-app');
+    expect(screen.getByTestId('job-detail-link-jr-1').getAttribute('href')).toBe('/settings/alerts/rules');
+    expect(screen.queryByTestId('job-detail-jr-2')).toBeNull();
+  });
+
   it('lists job runs with outcomes and pages', async () => {
     await signIn('pm');
     const u = userEvent.setup();

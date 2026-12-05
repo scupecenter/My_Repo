@@ -80,6 +80,19 @@ describe('request context reaches the database', () => {
     expect(Number((await db.query(`SELECT count(*) FROM job_runs WHERE name = 'security_alerts'`)).rows[0].count)).toBe(before + 1);
     expect(runs.rows[0].outcome).toBe('ok');
     expect(runs.rows[0].finished_at).not.toBeNull();
+    // ML-07: the run keeps what it did
+    expect(runs.rows[0].detail).toMatchObject({ alerts_raised: expect.any(Number) });
+  });
+
+  it('a job that returns a detail has it stored on its run, and a bare count leaves the detail empty (ML-07)', async () => {
+    const jr = app.get(JobRunsService);
+    await jr.run('ml07_detail_test', async () => ({ n: 3, detail: { rules_fired: 2 } }));
+    await jr.run('ml07_plain_test', async () => 5);
+    const a = (await db.query(`SELECT rows, detail, outcome FROM job_runs WHERE name = 'ml07_detail_test' ORDER BY started_at DESC LIMIT 1`)).rows[0];
+    expect(a).toMatchObject({ outcome: 'ok', rows: '3', detail: { rules_fired: 2 } });
+    const b = (await db.query(`SELECT rows, detail FROM job_runs WHERE name = 'ml07_plain_test' ORDER BY started_at DESC LIMIT 1`)).rows[0];
+    expect(b.rows).toBe('5');
+    expect(b.detail).toBeNull();
   });
 });
 
