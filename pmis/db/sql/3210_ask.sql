@@ -94,9 +94,22 @@ BEGIN
   RETURN public.ask_features_state();
 END $$;
 
+-- Door block (the 0072/0148 pattern): owned by pmis_definer, PUBLIC revoked, EXECUTE for pmis_definer, and for pmis_app as the API door.
+ALTER FUNCTION public.ask_features() OWNER TO pmis_definer;
+REVOKE ALL ON FUNCTION public.ask_features() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.ask_features() TO pmis_definer;
 GRANT EXECUTE ON FUNCTION public.ask_features() TO pmis_app;
+ALTER FUNCTION public.ask_open() OWNER TO pmis_definer;
+REVOKE ALL ON FUNCTION public.ask_open() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.ask_open() TO pmis_definer;
 GRANT EXECUTE ON FUNCTION public.ask_open() TO pmis_app;
+ALTER FUNCTION public.ask_features_state() OWNER TO pmis_definer;
+REVOKE ALL ON FUNCTION public.ask_features_state() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.ask_features_state() TO pmis_definer;
 GRANT EXECUTE ON FUNCTION public.ask_features_state() TO pmis_app;
+ALTER FUNCTION public.admin_set_ask_features(jsonb, text, integer) OWNER TO pmis_definer;
+REVOKE ALL ON FUNCTION public.admin_set_ask_features(jsonb, text, integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.admin_set_ask_features(jsonb, text, integer) TO pmis_definer;
 GRANT EXECUTE ON FUNCTION public.admin_set_ask_features(jsonb, text, integer) TO pmis_app;
 
 -- the key changes only through its audited door (the guarded-settings pattern of 0072/0148); an UPDATE is guarded on the old and the new key

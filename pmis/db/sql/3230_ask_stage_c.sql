@@ -26,5 +26,8 @@ BEGIN
     ) s);
 END $$;
 
+-- Door block (the 0072/0148 pattern): owned by pmis_definer, PUBLIC revoked, EXECUTE for pmis_definer, and for pmis_app as the API door.
+ALTER FUNCTION public.ask_alert_digest(integer) OWNER TO pmis_definer;
 REVOKE ALL ON FUNCTION public.ask_alert_digest(integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.ask_alert_digest(integer) TO pmis_definer;
 GRANT EXECUTE ON FUNCTION public.ask_alert_digest(integer) TO pmis_app;
