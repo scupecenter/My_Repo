@@ -16,6 +16,16 @@ export function typeSummary<T extends Scored>(items: T[], typeOf: (id: string) =
   return [...by.entries()].map(([type, list]) => ({ type, count: list.length, avg: avgTotal(list) })).sort((a, b) => b.count - a.count || a.type.localeCompare(b.type));
 }
 
+/**
+ * The trades present (the specializations of a company's active teams: Tower RT, Fiber, Survey, ...), with the number of companies and their average. A company with teams
+ * of two trades is counted under both. Companies with no team specialization are not in any trade tab (they stay in the type tabs and in All).
+ */
+export function tradeSummary<T extends Scored>(items: T[], tradesOf: (id: string) => string[]): { trade: string; count: number; avg: number | null }[] {
+  const by = new Map<string, T[]>();
+  for (const i of items) for (const tr of tradesOf(i.party_id)) by.set(tr, [...(by.get(tr) ?? []), i]);
+  return [...by.entries()].map(([trade, list]) => ({ trade, count: list.length, avg: avgTotal(list) })).sort((a, b) => b.count - a.count || a.trade.localeCompare(b.trade));
+}
+
 /** Best first, a company without a total last. */
 export const bestFirst = <T extends Scored>(items: T[]): T[] => [...items].sort((a, b) => (b.total ?? -1) - (a.total ?? -1) || a.name.localeCompare(b.name));
 

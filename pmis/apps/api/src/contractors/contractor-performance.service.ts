@@ -25,7 +25,7 @@ export interface Thresholds {
 interface ThresholdsJson { thresholds: Thresholds; updated_at: string | null; updated_by: string | null; version: number; can_edit: boolean }
 
 interface Row {
-  party_id: string; name: string; type: string; is_active: boolean;
+  party_id: string; name: string; type: string; trades: string[]; is_active: boolean;
   issues_total: number; issues_open: number; delay_days: number;
   snags_total: number; snags_open: number; snags_overdue: number; snags_returned: number;
   quality_total: number; quality_failed: number;
@@ -127,9 +127,11 @@ export class ContractorPerformanceService {
       o AS (SELECT pr.party_id, count(*)::int AS total,
                    (count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM cfg, unnest(cfg.cl) x WHERE public.p4b_norm(x) = public.p4b_norm(pr.order_status))))::int AS open
             FROM procurement_records pr WHERE pr.party_id IS NOT NULL ${inPhase('pr.site_id')} GROUP BY pr.party_id),
+      tr AS (SELECT party_id, array_agg(DISTINCT specialization ORDER BY specialization) AS trades FROM external_teams
+             WHERE is_active AND coalesce(btrim(specialization), '') <> '' GROUP BY party_id),
       c AS (SELECT party_id, (count(*))::int AS active, min(end_date) FILTER (WHERE end_date IS NOT NULL) AS end_date
             FROM external_party_contracts WHERE status = 'active' GROUP BY party_id)
-      SELECT p.id::text AS party_id, p.name, p.type::text AS type, p.is_active,
+      SELECT p.id::text AS party_id, p.name, p.type::text AS type, coalesce(tr.trades, ARRAY[]::text[]) AS trades, p.is_active,
         coalesce(iss.total, 0) AS issues_total, coalesce(iss.open, 0) AS issues_open, coalesce(iss.delay, 0) AS delay_days,
         coalesce(sn.total, 0) AS snags_total, coalesce(sn.open, 0) AS snags_open, coalesce(sn.overdue, 0) AS snags_overdue, coalesce(sn.returned, 0) AS snags_returned,
         coalesce(q.total, 0) AS quality_total, coalesce(q.failed, 0) AS quality_failed,
@@ -138,7 +140,7 @@ export class ContractorPerformanceService {
         to_char(coalesce(c.end_date, p.contract_end), 'YYYY-MM-DD') AS contract_end,
         (coalesce(c.end_date, p.contract_end) - CURRENT_DATE)::int AS days_left
       FROM external_parties p LEFT JOIN iss ON iss.party_id = p.id LEFT JOIN sn ON sn.party_id = p.id LEFT JOIN q ON q.party_id = p.id
-        LEFT JOIN o ON o.party_id = p.id LEFT JOIN c ON c.party_id = p.id
+        LEFT JOIN o ON o.party_id = p.id LEFT JOIN c ON c.party_id = p.id LEFT JOIN tr ON tr.party_id = p.id
       WHERE p.is_active
       ORDER BY p.name`);
     const items = rows.map((r) => {
@@ -147,7 +149,7 @@ export class ContractorPerformanceService {
       const fail = pctLevel(r.quality_failed, r.quality_total, t.quality_fail_pct, t.min_sample);
       const expiry = expiryLevel(r.days_left, t.contract_expiry_days);
       return {
-        party_id: r.party_id, name: r.name, type: r.type,
+        party_id: r.party_id, name: r.name, type: r.type, trades: r.trades,
         delay_days: r.delay_days, issues_total: r.issues_total, issues_open: r.issues_open,
         snags: { total: r.snags_total, open: r.snags_open, overdue: r.snags_overdue, overdue_pct: overdue.pct, overdue_level: overdue.level,
                  returned: r.snags_returned, returned_pct: returned.pct, returned_level: returned.level },
