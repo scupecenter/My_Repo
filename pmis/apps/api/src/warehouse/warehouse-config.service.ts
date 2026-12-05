@@ -58,7 +58,7 @@ const seqPatch = z
     path: [],
   });
 const vendorPut = z
-  .object({ wl_vendor: z.enum(["Cambium", "Intracom"]).nullable(), reason })
+  .object({ wl_vendor: z.string().trim().min(1).max(60).nullable(), reason })
   .strict();
 const limitPut = z
   .object({

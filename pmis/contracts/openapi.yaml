@@ -475,6 +475,7 @@ info:
     - 0.15.1089 (2026-11-29): the table link picker gets the task catalogue and gate rules as sources (LS-1 items 8, 9, migration 1089, mirror `db/sql/1089_table_link_sources_more.sql`). No new route and no schema change: `target_source` can also be task_definition or phase_gate. Additive.
     - 0.15.1082 (2026-11-29): Links for deliverables, tools and equipment, daily plan and risks (LS-1 item 1, migration 1082, mirror `db/sql/1082_contractor_links.sql`). No new route and no schema change: optional link fields and rows in `register_links` (enforce off). Additive.
     - 0.15.1097 (2026-11-30): the notification pipeline (FR-8, migration 1097, mirror `db/sql/1097_notify_pipeline.sql`). Additive. One writer `notify(event, entity, entity_id, recipients, title, body, link)` for in-app notifications; the policy and personal trigger layers (0530, 0583) still govern every insert. The scheduler registry `job_registry` lists the named ticks of the one scheduler loop, switched from Logs > Job runs with new GET/PUT /settings/job-registry (System Admin or an all-regions delegate of admin.settings, reason, If-Match, audited `job_registry_update`; a tick is toggled, never added or deleted) and new GET /settings/registry, the read-only catalogue of the settings keys. Additive only; no permission change.
+    - 0.15.912 (audit B1, migration 0912): the WL vendor of a region (`PUT /warehouse/region-vendors/{id}`) and of a need rule (`quantity_rule.wl_vendor`) is a value of the WLVendor list (Settings > Registers > Lists) instead of the fixed pair Cambium / Intracom. The schema field is a string (maxLength 60); the server checks it against the active list values and answers 422 `not_in_list` otherwise. Existing values keep their meaning. Additive.
     - 0.15.1081 (2026-11-29): Links for acquisition, RF design and readiness handover (LS-1 item 1, migration 1081, mirror `db/sql/1081_site_chain_links.sql`). No new route and no schema change: optional link fields and rows in `register_links` (enforce off). Additive.
 
     - 0.15.367 (2026-11-27): phase scope on the dashboard (migration 0524, mirror `db/sql/523_dash_ops_phase.sql`). Additive and read only. `GET /dashboard/ops` gains the section `phase_scope` (`DashboardOpsPhaseScope`): the registered, not cancelled sites per project phase (`sites.project_phase`) with the sites on air (approved On-Air task), the progress and the derived target, plus `monthly_on_air_auto`, the monthly On-Air target derived from the scope (sites not yet on air over the months left to the latest planned date of the On-Air task). Every figure is computed from the sites; nothing is typed. Needs the dashboard view; no amounts. `GET` and `PUT /settings/dashboard-target-policy` (`DashboardTargetPolicy`): the manual override of the typed dashboard targets, off by default, turned on only with a reason, a step-up and If-Match, audited `dashboard_target_policy_update`; while off the typed numbers are kept but not used and the targets are derived from the scope (`phase_scope.monthly_on_air_auto.source` says which). The `on_air_vs_target` figure uses the target in force.
@@ -20703,7 +20704,7 @@ paths:
               - type: object
                 required: [wl_vendor]
                 properties:
-                  wl_vendor: {type: [string, 'null'], enum: [Cambium, Intracom, null]}
+                  wl_vendor: {type: [string, 'null'], maxLength: 60}
       responses:
         '200':
           description: Saved.
@@ -37279,7 +37280,7 @@ components:
       description: 'How the units of a site are counted (D58). Null = by the need unit name.'
       properties:
         per: { type: string, enum: [te_site, rf_sector, mw_half_link], description: 'te_site = 1 per TE site; rf_sector = the Sectors of the approved RF & Design record; mw_half_link = 1 when the MW Far-end of the site is set, plus the sites whose Far-end is this site.' }
-        wl_vendor: { type: string, enum: [Cambium, Intracom], description: 'rf_sector only: the WL vendor of the region must be this one (0 otherwise; unknown while the region has no vendor).' }
+        wl_vendor: { type: string, maxLength: 60, description: 'rf_sector only: the WL vendor of the region must be this one (0 otherwise; unknown while the region has no vendor).' }
         group: { type: string, pattern: '^[A-Z0-9][A-Z0-9_-]{0,39}$', description: 'Items of one group are alternatives (for example the three router models); default the item code.' }
     NeedAppliesWhen:
       type: [object, 'null']
@@ -37483,7 +37484,7 @@ components:
       properties:
         region_id: { $ref: '#/components/schemas/RegionId' }
         region_name: { type: string }
-        wl_vendor: { type: [string, 'null'], enum: [Cambium, Intracom, null] }
+        wl_vendor: { type: [string, 'null'], maxLength: 60 }
         version: { type: integer, description: '0 = never set.' }
     WarehouseConfigGaps:
       type: object
