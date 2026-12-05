@@ -40,6 +40,7 @@ export const whLandedHandlers = [
     if (!h) return problem(428, 'precondition_required', 'If-Match is required');
     if (Number(h.replace(/"/g, '')) !== state.version) return problem(412, 'precondition_failed', 'The setting changed; reload and retry');
     const b = (await request.json()) as Partial<WhLandedState> & { reason?: string };
+    if (b.method != null && !['value', 'qty', 'weight'].includes(String(b.method))) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/method', code: 'not_in_list' }] });
     const e = reasonBad(b.reason); if (e) return e;
     state = { ...state, enabled: b.enabled ?? state.enabled, post_valuation: b.post_valuation ?? state.post_valuation, method: b.method ?? state.method, kinds: b.kinds ?? state.kinds, currency: b.currency ?? state.currency, version: state.version + 1, updated_at: new Date().toISOString(), can_edit: true };
     return HttpResponse.json(state, tag(state.version));
@@ -51,6 +52,7 @@ export const whLandedHandlers = [
   http.put(`${B}/warehouse/inbound/shipments/:id/costs`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     if (!admin()) return problem(403, 'forbidden', 'Not allowed');
+    if (!state.enabled) return problem(422, 'disabled', 'The landed cost switch is off');
     const b = (await request.json()) as { items?: WhCostItem[]; reason?: string };
     const e = reasonBad(b.reason); if (e) return e;
     costs.set(String(params.id), b.items ?? []);
@@ -59,6 +61,7 @@ export const whLandedHandlers = [
   http.post(`${B}/warehouse/inbound/shipments/:id/costs/recompute`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     if (!admin()) return problem(403, 'forbidden', 'Not allowed');
+    if (!state.enabled) return problem(422, 'disabled', 'The landed cost switch is off');
     const e = reasonBad(((await request.json()) as { reason?: string }).reason); if (e) return e;
     return HttpResponse.json(view(String(params.id)));
   }),

@@ -16,7 +16,7 @@ describe('warehouse landed cost settings', () => {
   }, 30_000);
 
   it('needs a valid body, the version and a reason', async () => {
-    await signIn('admin');
+    await signIn('pm');
     const cur = await api.get<{ version: number }>('/warehouse/inbound/landed-cost-settings');
     const ok = { enabled: false, method: 'qty', kinds: ['freight'], currency: 'LYD', post_valuation: false };
     expect(await errCode(api.put('/warehouse/inbound/landed-cost-settings', { version: cur.version, body: { ...ok, reason: 'x' } }))).toMatch(/^422:/);
@@ -28,7 +28,7 @@ describe('warehouse landed cost settings', () => {
   }, 30_000);
 
   it('refuses cost lines while the switch is off', async () => {
-    await signIn('admin');
+    await signIn('pm');
     expect(await errCode(api.put('/warehouse/inbound/shipments/00000000-0000-0000-0000-000000000001/costs', { body: { items: [], reason: 'switched off' } }))).toMatch(/^4\d\d:/);
   }, 30_000);
 });
