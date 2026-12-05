@@ -9832,7 +9832,7 @@
       "unknown_site": "A site was not found."
     }
   },
-  "activity": {"title": "Activity", "filter": "Filter the activity", "kind_all": "All", "kind_comment": "Comments", "kind_step": "Workflow", "kind_change": "Field changes", "empty": "No activity yet."},
+  "activity": {"title": "Activity", "filter": "Filter the activity", "kind_all": "All", "kind_comment": "Comments", "kind_step": "Workflow", "kind_change": "Field changes", "empty": "No activity yet.", "kind_link": "Links", "kind_history": "Workflow", "kind_lock": "Locks", "link_added": "Linked to {{kind}}", "lock_locked": "Locked", "lock_unlocked": "Unlocked"},
   "linkOrphans": {
     "badge_clean": "No orphans",
     "badge_orphans": "{{n}} orphan(s)",
