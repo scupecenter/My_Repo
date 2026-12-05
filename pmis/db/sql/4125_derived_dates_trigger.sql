@@ -23,7 +23,12 @@ DECLARE
   old_v date;
 BEGIN
   IF TG_OP = 'UPDATE' AND NEW.data IS NOT DISTINCT FROM OLD.data THEN RETURN NEW; END IF;
-  SELECT s.value -> 'sections' -> 'derived_dates' INTO cfg FROM public.settings s WHERE s.key = 'ui.features';
+  -- one source of the defaults: derived_dates_cfg() (4215, server derived dates, defaults on since 4222) when it exists, else the stored setting alone
+  IF to_regprocedure('public.derived_dates_cfg()') IS NOT NULL THEN
+    EXECUTE 'SELECT public.derived_dates_cfg()' INTO cfg;
+  ELSE
+    SELECT s.value -> 'sections' -> 'derived_dates' INTO cfg FROM public.settings s WHERE s.key = 'ui.features';
+  END IF;
   cfg := coalesce(cfg, '{}'::jsonb);
 
   IF NEW.register_key = 'warranty_dlp' THEN
