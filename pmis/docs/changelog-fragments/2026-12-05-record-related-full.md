@@ -1,0 +1,1 @@
+- Related records (migration 4147, G-B16): table links and the optical-fiber PR set appear in the Related panel; items may carry an href the web links to.

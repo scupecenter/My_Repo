@@ -10695,7 +10695,11 @@
       "quality": "Quality",
       "car_dispatcher": "Car dispatcher",
       "financial_advances": "Financial advances",
-      "risks": "Risks"
+      "risks": "Risks",
+      "hlc": "Optical fiber (HLC)",
+      "cluster": "Clusters",
+      "company_contact": "Company contacts",
+      "document_slot": "Documents"
     }
   },
   "goals": {
