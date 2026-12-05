@@ -1363,6 +1363,9 @@
     "empty": "No assignments.",
     "total": "{{count}} assignments",
     "load_more": "Load more",
+    "unknown_title": "{{count}} module key(s) in current assignments name no module",
+    "unknown_note": "They grant nothing. Fix them with a bulk update; nothing is changed automatically.",
+    "unknown_counts": "{{assignments}} assignment(s), {{users}} person(s)",
     "title_page": "Assignments",
     "subtitle": "Who holds which role. Pick a role, select many people, preview, then confirm.",
     "select_row": "Select row"
@@ -1773,6 +1776,7 @@
     "section_data_changes": "Configuration changes",
     "section_data_training": "Training mode",
     "section_data_schedules": "Schedules",
+    "section_data_values": "System values",
     "section_data_file-limits": "Files and exports limits",
     "section_registers_meeting-carry": "Carry open actions"
   },
@@ -11237,6 +11241,19 @@
     "carried_to": "Carried to: {{title}} ({{date}})",
     "recurrence": "Recurrence of",
     "recurrence_title": "The previous occurrence of this record"
+  },
+  "systemValues": {
+    "group_timing": "Timing",
+    "group_timing_note": "Numbers the system already used. The value in force before is the default, so nothing changes until you save.",
+    "key_invitations_expiry_hours": "Invitation link validity (hours)",
+    "hint_invitations_expiry_hours": "From {{min}} to {{max}}. Default {{def}}.",
+    "key_drafts_retention_days": "Keep drafts (days)",
+    "hint_drafts_retention_days": "From {{min}} to {{max}}. A draft not saved again in this time is removed. Default {{def}}.",
+    "key_dashboard_snapshot_catchup_days": "Snapshot catch-up (days)",
+    "hint_dashboard_snapshot_catchup_days": "From {{min}} to {{max}}. A weekly or month-end dashboard snapshot missed within this many days is taken by the daily job. Default {{def}}.",
+    "key_mail_retry_minutes": "Mail retry waits (minutes)",
+    "hint_mail_retry_minutes": "{{min_items}} to {{max_items}} numbers separated by commas, each from {{min}} to {{max}}. One wait before each new attempt of a failed mail; after the last one the mail is given up. Default {{def}}.",
+    "invalid": "A value is outside its limits."
   },
   "fileLimits": {
     "title": "Files and exports limits",
