@@ -1,8 +1,10 @@
+import { SwitchRow } from '@/components/SwitchRow';
 import { Lock } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePutUiLogo, useSetUiIdentity, useSetUiLogoDisplay, useSetUiLogoEnabled, useUiIdentity } from '@/api/settings';
+import { fieldDefault, useSettingDefaults } from '@/api/settingsDefaults';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { BRAND_SWATCHES, BRANDS, type Brand } from '@/lib/brands';
@@ -46,6 +48,7 @@ export function Identity() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const q = useUiIdentity(), set = useSetUiIdentity();
+  const defs = useSettingDefaults();
   const putLogo = usePutUiLogo(), setLogo = useSetUiLogoEnabled(), setDisplay = useSetUiLogoDisplay();
   const [display, setDisplayDraft] = useState<{ login: boolean; fav: boolean } | null>(null);
   const [draft, setDraft] = useState<{ brand: Brand; allow: boolean; defaults: Appearance } | null>(null);
@@ -100,10 +103,7 @@ export function Identity() {
           ))}
         </div>
       </fieldset>
-      <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-1" data-testid="identity-allow" checked={v.allow} disabled={ro} onChange={(e) => setDraft({ ...v, allow: e.target.checked })} />
-        <span><span className="font-semibold">{t('identity.allow')}</span><span className="block text-xs text-mute">{t(v.allow ? 'identity.allow_on' : 'identity.allow_off')}</span></span>
-      </label>
+      <SwitchRow label={t('identity.allow')} hint={t(v.allow ? 'identity.allow_on' : 'identity.allow_off')} checked={v.allow} def={fieldDefault<boolean>(defs.data, 'ui.identity', 'allow_user_choice')} disabled={ro} testid="identity-allow" onChange={(on) => setDraft({ ...v, allow: on })} />
       <fieldset data-testid="identity-logo">
         <legend className="mb-1 text-sm font-semibold">{t('identity.logo_title')}</legend>
         <p className="mb-2 text-xs text-mute">{t('identity.logo_note')}</p>
@@ -129,16 +129,8 @@ export function Identity() {
         {cur.logo && (
           <div className="mt-3 space-y-1" data-testid="identity-logo-public">
             <p className="text-xs text-mute">{t('identity.logo_public_note')}</p>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" data-testid="identity-logo-login" checked={cur.logo.show_on_login} disabled={ro || !cur.logo.enabled}
-                onChange={(e) => setDisplayDraft({ login: e.target.checked, fav: cur.logo!.use_as_favicon })} />
-              {t('identity.logo_login')}
-            </label>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" data-testid="identity-logo-favicon" checked={cur.logo.use_as_favicon} disabled={ro || !cur.logo.enabled}
-                onChange={(e) => setDisplayDraft({ login: cur.logo!.show_on_login, fav: e.target.checked })} />
-              {t('identity.logo_favicon')}
-            </label>
+            <SwitchRow label={t('identity.logo_login')} checked={cur.logo.show_on_login} disabled={ro || !cur.logo.enabled} testid="identity-logo-login" onChange={(on) => setDisplayDraft({ login: on, fav: cur.logo!.use_as_favicon })} />
+            <SwitchRow label={t('identity.logo_favicon')} checked={cur.logo.use_as_favicon} disabled={ro || !cur.logo.enabled} testid="identity-logo-favicon" onChange={(on) => setDisplayDraft({ login: cur.logo!.show_on_login, fav: on })} />
             {!cur.logo.enabled && <p className="text-xs text-mute" data-testid="identity-logo-public-off">{t('identity.logo_public_off')}</p>}
           </div>
         )}
@@ -162,7 +154,7 @@ export function Identity() {
       </p>
       {ro
         ? <p className="text-sm text-mute" data-testid="identity-readonly">{t('identity.readonly')}</p>
-        : <button className="btn btn-accent" data-testid="identity-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+        : <button className="btn btn-accent" data-testid="identity-save" data-sui-save="" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, default_brand: v.brand, allow_user_choice: v.allow, defaults: v.defaults, reason }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="identity-dialog" title={t('identity.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}

@@ -1,3 +1,4 @@
+import { SwitchRow } from '@/components/SwitchRow';
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -8,6 +9,7 @@ import {
   useSetOutboundEnabled,
   type OutboundDestination,
 } from "@/api/outbound";
+import { fieldDefault, useSettingDefaults } from "@/api/settingsDefaults";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
@@ -27,6 +29,7 @@ export function OutboundSettings() {
   const { t } = useTranslation();
   const toast = useToast();
   const q = useOutbound();
+  const defs = useSettingDefaults();
   const dq = useOutboundDeliveries();
   const setEnabled = useSetOutboundEnabled();
   const save = useSaveOutboundDestination();
@@ -248,10 +251,7 @@ export function OutboundSettings() {
                 </div>
               </div>
             )}
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" data-testid="outbound-active" checked={active} onChange={(e) => setActive(e.target.checked)} />
-              {t("outbound.active")}
-            </label>
+            <SwitchRow label={t("outbound.active")} checked={active} def={fieldDefault<boolean>(defs.data, "integrations.outbound_enabled")} testid="outbound-active" onChange={setActive} />
           </div>
         </FormDialog>
       )}

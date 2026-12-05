@@ -854,6 +854,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/dashboard/flow'],
   ['put', '/settings/dashboard/flow'],
   ['get', '/settings/change-log'],
+  ['get', '/settings/defaults'],
   ['get', '/settings/goals'],
   ['put', '/settings/goals'],
   ['get', '/goals/progress'],
