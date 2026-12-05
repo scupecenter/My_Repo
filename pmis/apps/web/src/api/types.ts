@@ -309,4 +309,7 @@ export type ApiToken = S['ApiToken'];
 
 export type SiteStageTimes = S['SiteStageTimes'];
 export type StageTimesReport = S['StageTimesReport'];
+export type Whiteboard = S['Whiteboard'];
+export type WhiteboardNote = S['WhiteboardNote'];
+export type WhiteboardSettings = S['WhiteboardSettings'];
 export type SiteCompare = S['SiteCompare'];

@@ -343,6 +343,8 @@ import { DuplicateRowsSettingsController } from './settings/duplicate-rows-setti
 import { DuplicateRowsSettingsService } from './settings/duplicate-rows-settings.service';
 import { EntityLocksController } from './entity-locks/entity-locks.controller';
 import { EntityLocksService } from './entity-locks/entity-locks.service';
+import { WhiteboardController } from './whiteboard/whiteboard.controller';
+import { WhiteboardService } from './whiteboard/whiteboard.service';
 
 import { CustomWidgetsController } from './dashboard/custom-widgets.controller';
 import { CustomWidgetsService } from './dashboard/custom-widgets.service';
@@ -416,6 +418,7 @@ GuestAccessController,
       LibraryMenuController, // 0.15.70 (0151, W5): Library > Forms and Archive
       DataHubController, // 0.15.311 (0400): Data hub landing page
       FinanceHubController, // 0.15.361 (0406): Finance hub landing page
+      WhiteboardController, // 0.15.835 (whiteboards)
       FinanceBudgetController, // 0.15.673 (0673): budget and cost tracking
     ],
     providers: [
@@ -492,6 +495,7 @@ GuestAccessService,
       { provide: APP_INTERCEPTOR, useClass: TxInterceptor },
       { provide: APP_INTERCEPTOR, useClass: ExportLockInterceptor }, // 0.15.190 (0290): after TxInterceptor, so the lock is read inside the request transaction
       { provide: APP_FILTER, useClass: ProblemFilter },
+      WhiteboardService, // 0.15.835
     ],
   })
   class AppModule {}
