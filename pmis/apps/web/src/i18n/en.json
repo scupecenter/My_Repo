@@ -401,6 +401,7 @@
     "recycle_bin": "Recycle bin",
     "group_admin": "Administration",
     "my_work": "My Work",
+    "my_records": "My records",
     "approvals": "Approvals",
     "sites": "Site Master",
     "dashboard": "Dashboard",
@@ -614,6 +615,17 @@
     "empty_body": "No task is assigned to you in your regions.",
     "go_approvals": "Approvals",
     "ics": "Calendar file (.ics)"
+  },
+  "myRecords": {
+    "title": "My records",
+    "hello": "Hello {{name}}. Your records across all registers, newest first.",
+    "assigned": "Assigned to me",
+    "awaiting": "Waiting on others",
+    "created": "Created by me",
+    "nothing": "Nothing here",
+    "empty_title": "You are all caught up",
+    "empty_body": "No record needs you in your registers.",
+    "updated": "Last modified"
   },
   "approvals": {
     "standin_text": "You have {{count}} approvals waiting. Going away? Name a stand-in.",
@@ -1208,6 +1220,7 @@
     "sites": "Sites",
     "approvals": "Approvals",
     "my_work": "My Work",
+    "my_records": "My records",
     "dashboard": "Dashboard",
     "procurement": "Procurement",
     "warehouse": "Warehouse",
