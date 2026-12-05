@@ -39,7 +39,63 @@ const deriveJson = () => {
     registers: REGISTER_DEFS.map((d) => ({ register_key: d.register_key, fields: d.fields.map((f) => ({ code: f.code, label_en: f.label_en, label_ar: f.label_ar ?? null })) })) };
 };
 
+type PickRow = { register_key: string; link_field: string; field: string; source_field: string; enabled: boolean };
+const pickCfg = () => ((db().cfg as { pickFills?: { version: number; rows: PickRow[] } }).pickFills ??= { version: 0, rows: [] });
+const mockLinksOf = (key: string): { field: string; target_register: string }[] => {
+  const l: { field: string; target_register: string }[] = [];
+  if (ORDER_LINKS[key]) l.push({ field: ORDER_LINKS[key]!, target_register: 'procurement' });
+  if (key === 'financial_advances') l.push({ field: 'advance_id', target_register: 'financial_advances' });
+  return l;
+};
+const pickJson = () => {
+  const c = pickCfg();
+  return { rows: c.rows, version: c.version, updated_at: null, updated_by: null,
+    registers: REGISTER_DEFS.map((d) => ({ register_key: d.register_key, links: mockLinksOf(d.register_key), fields: d.fields.map((f) => ({ code: f.code, label_en: f.label_en, label_ar: f.label_ar ?? null })) })) };
+};
+
 export const p4cHandlers = [
+  http.get(`${B}/settings/pick-fills`, () => { const g = guard(); if (g) return g; const j = pickJson(); return HttpResponse.json(j, { headers: { ETag: `"${j.version}"` } }); }),
+  http.put(`${B}/settings/pick-fills`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!isAdmin()) return problem(403, 'action_forbidden', 'Administrators only');
+    const m = ifMatch(request, pickCfg().version); if (m) return m;
+    const b = await body<{ reason?: string; rows?: PickRow[] } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = [];
+    for (const k of Object.keys(b)) if (!['reason', 'rows'].includes(k)) errs.push({ path: `/${k}`, code: 'unknown_key' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (!Array.isArray(b.rows) || b.rows.length > 100) errs.push({ path: '/rows', code: 'invalid' });
+    else b.rows.forEach((r, i) => {
+      const def = REGISTER_DEFS.find((d) => d.register_key === r.register_key);
+      const link = mockLinksOf(r.register_key).find((l) => l.field === r.link_field);
+      if (!def) errs.push({ path: `/rows/${i}/register_key`, code: 'unknown_register' });
+      else if (!link) errs.push({ path: `/rows/${i}/link_field`, code: 'unknown_link' });
+      else {
+        if (r.field === r.link_field || !def.fields.some((f) => f.code === r.field)) errs.push({ path: `/rows/${i}/field`, code: 'unknown_field' });
+        if (!REGISTER_DEFS.find((d) => d.register_key === link.target_register)?.fields.some((f) => f.code === r.source_field)) errs.push({ path: `/rows/${i}/source_field`, code: 'unknown_field' });
+      }
+      if (b.rows!.findIndex((x) => x.register_key === r.register_key && x.link_field === r.link_field && x.field === r.field) !== i) errs.push({ path: `/rows/${i}/field`, code: 'duplicate' });
+    });
+    if (errs.length) return fields(...errs);
+    Object.assign(pickCfg(), { rows: b.rows, version: pickCfg().version + 1 });
+    save();
+    const j = pickJson();
+    return HttpResponse.json(j, { headers: { ETag: `"${j.version}"` } });
+  }),
+  http.get(`${B}/registers/:key/pick-fill/:field`, ({ request, params }) => {
+    const g = guard(); if (g) return g;
+    const id = new URL(request.url).searchParams.get('entity_id');
+    const target = (R().records as MockRecord[]).find((o) => o.entity_id === id && o.state === 'approved');
+    const values: Record<string, unknown> = {};
+    if (target) for (const r of pickCfg().rows) {
+      const v = target.data[r.source_field];
+      if (r.enabled && r.register_key === params.key && r.link_field === params.field && v !== undefined && v !== null && v !== '') values[r.field] = v;
+    }
+    const preview: Record<string, unknown> = {};
+    if (target) for (const r of deriveCfg().rules) {
+      if (r.enabled !== false && r.target_register === params.key && r.link_field === params.field && r.source_register === target.register_key && r.source !== 'external_party' && target.data[String(r.source)]) preview[String(r.output)] = target.data[String(r.source)];
+    }
+    return HttpResponse.json({ values, preview });
+  }),
   http.put(`${B}/registers/hlc/records/:id/purchase-requests`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     const r = R().records.find((x) => x.id === params.id && x.register_key === 'hlc');

@@ -1684,6 +1684,7 @@
     "section_registers_columns": "Register columns",
     "section_registers_contractors": "Contractor rules",
     "section_registers_derive": "Derived values (between registers)",
+    "section_registers_pick-fills": "Fill on pick",
     "section_registers_gecol": "GECOL order warnings",
     "section_registers_issue-map": "Issue category by task",
     "section_registers_team-scope": "Team / scope match",
@@ -2804,6 +2805,9 @@
     "contractor_company": "Contractor company",
     "contractor_hint": "Pick from the companies with an active contract. The contract is checked against the scope at submit.",
     "prefilled": "Prefilled",
+    "pick_preview": "Shown after save (from the linked record):",
+    "pick_filled": "Filled from the linked record",
+    "pick_filled_hint": "Taken from the record you picked. You can change it. It is saved with the form.",
     "prefilled_hint": "Filled from the default set in Settings; change it if it does not apply."
   },
   "regErrors": {
@@ -7064,6 +7068,19 @@
     "partial_credit_turn_on": "Turn on",
     "partial_credit_turn_off": "Turn off"
   },
+  "pickFills": {
+    "title": "Fill on pick",
+    "note": "When a person picks a linked record in a register form, the empty fields listed here are filled from the chosen field of that record. Only empty fields are filled, the values stay editable and nothing is saved until the form is saved. Only the configured fields of the linked record are read, and only if the person may read it. Each fill is audited. Off by default: with no rows nothing is filled.",
+    "off": "Off. No field is filled when a link is picked.",
+    "enabled": "On",
+    "register": "In register",
+    "link": "When this link is picked",
+    "source_field": "Take this field of the linked record",
+    "field": "Fill this empty field",
+    "add": "Add a row",
+    "remove": "Remove",
+    "duplicate": "One row per link and field."
+  },
   "deriveRules": {
     "title": "Derived values between registers",
     "note": "A register can show a value taken from another register (for example the contractor of a GECOL record from Procurement). Only the configured value is shown, never the source record. It is computed when the record is read and is not stored. People who may see the target record see the value even without access to the source register. Each rule is audited when it is read.",
@@ -8524,7 +8541,19 @@
     "partial": "Saving stopped after {{done}} writes. The rest is still waiting here.",
     "bad_row": "Check {{code}}: the English name is empty or the SLA minimum is above the maximum.",
     "save_first": "Save or discard the changes waiting in the lists first.",
-    "hint": "Click a cell to edit it. Enter keeps the change, Escape cancels it. The pen opens the full form for conditions, links and documents."
+    "hint": "Click a cell to edit it. Enter keeps the change, Escape cancels it. The pen opens the full form for conditions, links and documents.",
+    "bulk_title": "Change {{count}} selected tasks",
+    "bulk_hint": "The same change is applied to every selected task, one after the other, with one reason. It stops at the first refusal.",
+    "bulk_selected": "{{count}} selected",
+    "bulk_counts": "Counts toward the milestone",
+    "bulk_active": "Active",
+    "bulk_stage": "Move to milestone",
+    "bulk_keep": "No change",
+    "bulk_pending": "Save or discard the edits waiting in the table first.",
+    "bulk_clear": "Clear selection",
+    "bulk_apply": "Apply to selected",
+    "bulk_all": "Select all tasks in the list",
+    "bulk_row": "Select task {{code}}"
   },
   "handoverWarn": {
     "title": "Open items on this site",
