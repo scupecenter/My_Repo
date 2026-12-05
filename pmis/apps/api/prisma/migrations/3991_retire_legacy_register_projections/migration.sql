@@ -12,7 +12,8 @@
 --      p4a_feed_rf and p4a_feed_acquisition lose their typed-table INSERT (their site side effects stay, the acquisition sign-off read moves to
 --      register_records); p4a_feed_readiness and p4a_feed_as_built are pure projections and are dropped with their dispatch arms; trigger zz_p4a_feed
 --      is recreated without readiness_handover and as_built.
---   3. Reader repoint inside SQL: the readiness branch of view site_master_values reads register_records.
+--   3. Reader repoint inside SQL: every typed-table branch of the readers (view site_master_values and its readiness branch, v_purchase_requests, and the
+--      procurement, gecol, hlc and permit readers of 3d) now reads register_records.
 --   4. Lists in step: site_merge_tables() loses the ten retired tables (issues stays until part 2); data_reset_plan() and data_reset_core() lose the
 --      eleven names (patched in place, anchor-checked, the 1629 pattern).
 --   3f. The F5 same-site snag rule moves to the register layer: reg_validate_catalog_base refuses a Quality record whose data names
@@ -156,23 +157,23 @@ END $$;
 DROP FUNCTION public.p4a_feed_readiness(uuid);
 DROP FUNCTION public.p4a_feed_as_built(uuid);
 
-CREATE OR REPLACE FUNCTION p4a_feed_on_approved() RETURNS trigger
+CREATE OR REPLACE FUNCTION public.p4a_feed_on_approved_record(p_id uuid, p_key text, p_site uuid) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
-  CASE NEW.register_key
-    WHEN 'change_control' THEN PERFORM public.p4a_feed_change(NEW.id);
-    WHEN 'rf_design' THEN IF NEW.site_id IS NOT NULL THEN PERFORM public.p4a_feed_rf(NEW.id); END IF;
-    WHEN 'acquisition' THEN IF NEW.site_id IS NOT NULL THEN PERFORM public.p4a_feed_acquisition(NEW.id); END IF;
-    WHEN 'issues', 'risks' THEN PERFORM public.p4a_feed_issue_risk(NEW.id);
+  CASE p_key
+    WHEN 'change_control' THEN PERFORM public.p4a_feed_change(p_id);
+    WHEN 'rf_design' THEN IF p_site IS NOT NULL THEN PERFORM public.p4a_feed_rf(p_id); END IF;
+    WHEN 'acquisition' THEN IF p_site IS NOT NULL THEN PERFORM public.p4a_feed_acquisition(p_id); END IF;
+    WHEN 'issues', 'risks' THEN PERFORM public.p4a_feed_issue_risk(p_id);
     ELSE NULL;
   END CASE;
-  RETURN NULL;
 END $$;
+ALTER FUNCTION public.p4a_feed_on_approved_record(uuid, text, uuid) OWNER TO pmis_definer;
+REVOKE ALL ON FUNCTION public.p4a_feed_on_approved_record(uuid, text, uuid) FROM PUBLIC;
+-- Row-trigger budget: the feed no longer has its own trigger (zz_p4a_feed, 0062); it runs inside the register_records AFTER INSERT OR UPDATE trigger function
+-- (patched at the end of section 4b), on the same condition: the state became approved on one of the five registers.
 DROP TRIGGER zz_p4a_feed ON public.register_records;
-CREATE TRIGGER zz_p4a_feed AFTER UPDATE OF state ON register_records
-  FOR EACH ROW WHEN (NEW.state = 'approved' AND OLD.state IS DISTINCT FROM 'approved'
-                     AND NEW.register_key IN ('change_control', 'rf_design', 'acquisition', 'issues', 'risks'))
-  EXECUTE FUNCTION p4a_feed_on_approved();
+DROP FUNCTION public.p4a_feed_on_approved();
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 3. The one SQL reader inside a view: the readiness branch of site_master_values reads the register (0121, Master EW5/FK5). The latest
@@ -710,6 +711,7 @@ CREATE OR REPLACE FUNCTION gate_eval(p_site uuid, p_gate text, OUT status text, 
 RETURNS record LANGUAGE plpgsql STABLE SET search_path = pg_catalog, public AS $$
 DECLARE
   s public.sites%ROWTYPE; g public.phase_gate_rules%ROWTYPE; m record; cond jsonb; g0 date; d date; nd date; i integer; rs jsonb; blocked boolean;
+  v2 boolean;
   ptype text; best date; b date; w record; k integer;
 BEGIN
   reasons := '[]'::jsonb; shifted := false;
@@ -726,6 +728,7 @@ BEGIN
     RETURN;
   END IF;
   g0 := m.ms_date; base_date := g0; d := g0;
+  SELECT wd.version >= 2 INTO v2 FROM public.workflow_definitions wd WHERE wd.id = s.workflow_version_id;
   FOR i IN 1..20 LOOP
     nd := g0; blocked := false; rs := '[]'::jsonb;
     FOR cond IN SELECT * FROM jsonb_array_elements(coalesce(g.conditions, '[]'::jsonb)) LOOP
@@ -804,8 +807,8 @@ BEGIN
         rs := rs || jsonb_build_array(jsonb_build_object('kind', 'condition_not_met', 'ref_code', ptype, 'message', 'The condition type ' || coalesce(cond ->> 'type', '?') || ' is not supported.', 'count', NULL));
       END IF;
     END LOOP;
-    EXIT WHEN nd = d;
-    d := nd;
+    EXIT WHEN nd = d OR v2;
+    d := CASE WHEN v2 THEN g0 ELSE nd END;
   END LOOP;
   reasons := rs;
   -- 0127: a gate a historical load approved directly has moved past (an admin override of kind historical_gate_open, revertible) is open whatever its
@@ -828,6 +831,7 @@ BEGIN
       reasons := reasons || jsonb_build_array(jsonb_build_object('kind', 'suspension', 'ref_code', NULL, 'message', 'The site is suspended since ' || w.suspended_from::text || ' and has no approved resumption.', 'count', NULL));
       RETURN;
     END IF;
+    IF v2 THEN EXIT; END IF;
     d := w.resumed_on; shifted := true;
   END LOOP;
   gate_date := d;
@@ -1311,29 +1315,25 @@ END $$;
 --     procurement record are the rows the calculation reads now, so the refresh moves to register_records: only a record that is approved (or was
 --     approved before this change) can alter what the calculation sees, a draft step never refreshes. Same function owner and grants as
 --     calc_after_register_change.
-CREATE OR REPLACE FUNCTION calc_after_register_record_change() RETURNS trigger
+CREATE OR REPLACE FUNCTION public.calc_after_register_record_change(p_op text, p_old public.register_records, p_new public.register_records) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE
   v_old_counts boolean := false;
   v_new_counts boolean := false;
 BEGIN
-  IF TG_OP IN ('UPDATE', 'DELETE') THEN
-    v_old_counts := OLD.state = 'approved' AND (OLD.register_key = 'permits_hse' OR coalesce(OLD.data ->> 'scope', '') = 'HLC');
+  IF p_op = 'UPDATE' AND p_old.state IS NOT DISTINCT FROM p_new.state AND p_old.data IS NOT DISTINCT FROM p_new.data
+     AND p_old.site_id IS NOT DISTINCT FROM p_new.site_id THEN RETURN; END IF;
+  IF p_op = 'UPDATE' THEN
+    v_old_counts := p_old.register_key IN ('permits_hse', 'procurement') AND p_old.state = 'approved' AND (p_old.register_key = 'permits_hse' OR coalesce(p_old.data ->> 'scope', '') = 'HLC');
   END IF;
-  IF TG_OP IN ('INSERT', 'UPDATE') THEN
-    v_new_counts := NEW.state = 'approved' AND (NEW.register_key = 'permits_hse' OR coalesce(NEW.data ->> 'scope', '') = 'HLC');
-  END IF;
-  IF v_old_counts AND OLD.site_id IS NOT NULL THEN PERFORM public.calc_refresh_site(OLD.site_id); END IF;
-  IF v_new_counts AND NEW.site_id IS NOT NULL AND (NOT v_old_counts OR NEW.site_id IS DISTINCT FROM OLD.site_id OR TG_OP = 'INSERT') THEN PERFORM public.calc_refresh_site(NEW.site_id); END IF;
-  RETURN NULL;
+  v_new_counts := p_new.register_key IN ('permits_hse', 'procurement') AND p_new.state = 'approved' AND (p_new.register_key = 'permits_hse' OR coalesce(p_new.data ->> 'scope', '') = 'HLC');
+  IF v_old_counts AND p_old.site_id IS NOT NULL THEN PERFORM public.calc_refresh_site(p_old.site_id); END IF;
+  IF v_new_counts AND p_new.site_id IS NOT NULL AND (NOT v_old_counts OR p_new.site_id IS DISTINCT FROM p_old.site_id OR p_op = 'INSERT') THEN PERFORM public.calc_refresh_site(p_new.site_id); END IF;
 END $$;
-ALTER FUNCTION calc_after_register_record_change() OWNER TO pmis_definer;
-REVOKE ALL ON FUNCTION calc_after_register_record_change() FROM PUBLIC;
-
-CREATE TRIGGER calc_permit_hlc_record_change AFTER INSERT OR UPDATE OF state, data, site_id ON public.register_records
-  FOR EACH ROW WHEN (NEW.register_key IN ('permits_hse', 'procurement')) EXECUTE FUNCTION calc_after_register_record_change();
-CREATE TRIGGER calc_permit_hlc_record_delete AFTER DELETE ON public.register_records
-  FOR EACH ROW WHEN (OLD.register_key IN ('permits_hse', 'procurement')) EXECUTE FUNCTION calc_after_register_record_change();
+ALTER FUNCTION public.calc_after_register_record_change(text, public.register_records, public.register_records) OWNER TO pmis_definer;
+REVOKE ALL ON FUNCTION public.calc_after_register_record_change(text, public.register_records, public.register_records) FROM PUBLIC;
+-- Row-trigger budget (docs/ops/trigger-budget.json): this rule runs inside the existing register_records insert/update trigger (outbound_on_register_record, patched at the end of
+-- section 4b) and, for a delete, in the one statement trigger z_reg_after_delete (a statement trigger is not a row trigger). No row trigger is added for it.
 
 -- 3g. sla_resolve_start_pre_0076 (reached through sla_resolve_start and sla_resolve_start_pre_0145): the PR:<scope> start event read the
 --     procurement projection; it reads the approved procurement register records now (earliest PR date of the scope on the site). Rest unchanged.
@@ -1444,26 +1444,60 @@ BEGIN
   END LOOP;
 END $$;
 
-CREATE OR REPLACE FUNCTION wh_installed_on_as_built_record() RETURNS trigger
+CREATE OR REPLACE FUNCTION public.wh_installed_on_as_built_record(p_op text, p_old public.register_records, p_new public.register_records) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
-  IF TG_OP = 'DELETE' THEN
-    IF OLD.site_id IS NOT NULL THEN PERFORM public.wh_sync_site_installed(OLD.site_id); END IF;
-  ELSE
-    IF NEW.site_id IS NOT NULL THEN PERFORM public.wh_sync_site_installed(NEW.site_id); END IF;
-    IF TG_OP = 'UPDATE' AND OLD.site_id IS NOT NULL AND OLD.site_id IS DISTINCT FROM NEW.site_id THEN PERFORM public.wh_sync_site_installed(OLD.site_id); END IF;
-  END IF;
-  RETURN NULL;
+  IF p_new.register_key IS DISTINCT FROM 'as_built' THEN RETURN; END IF;
+  IF p_op = 'UPDATE' AND p_old.data IS NOT DISTINCT FROM p_new.data AND p_old.state IS NOT DISTINCT FROM p_new.state AND p_old.is_current IS NOT DISTINCT FROM p_new.is_current
+     AND p_old.voided_at IS NOT DISTINCT FROM p_new.voided_at AND p_old.site_id IS NOT DISTINCT FROM p_new.site_id THEN RETURN; END IF;
+  IF p_new.site_id IS NOT NULL THEN PERFORM public.wh_sync_site_installed(p_new.site_id); END IF;
+  IF p_op = 'UPDATE' AND p_old.site_id IS NOT NULL AND p_old.site_id IS DISTINCT FROM p_new.site_id THEN PERFORM public.wh_sync_site_installed(p_old.site_id); END IF;
 END $$;
-ALTER FUNCTION wh_installed_on_as_built_record() OWNER TO pmis_definer;
-REVOKE ALL ON FUNCTION wh_installed_on_as_built_record() FROM PUBLIC;
+ALTER FUNCTION public.wh_installed_on_as_built_record(text, public.register_records, public.register_records) OWNER TO pmis_definer;
+REVOKE ALL ON FUNCTION public.wh_installed_on_as_built_record(text, public.register_records, public.register_records) FROM PUBLIC;
 
 DROP TRIGGER wh_installed_on_as_built ON public.as_built_records;
 DROP FUNCTION public.wh_installed_on_as_built();
-CREATE TRIGGER wh_installed_on_as_built_rec AFTER INSERT OR UPDATE OF data, state, is_current, voided_at, site_id ON public.register_records
-  FOR EACH ROW WHEN (NEW.register_key = 'as_built') EXECUTE FUNCTION public.wh_installed_on_as_built_record();
-CREATE TRIGGER wh_installed_on_as_built_del AFTER DELETE ON public.register_records
-  FOR EACH ROW WHEN (OLD.register_key = 'as_built') EXECUTE FUNCTION public.wh_installed_on_as_built_record();
+-- A delete: one statement trigger (not a row trigger) refreshes the calculation and the installed quantity of every site the deleted rows touched, after the rows are gone.
+CREATE OR REPLACE FUNCTION public.reg_after_delete_effects() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE r record;
+BEGIN
+  FOR r IN SELECT DISTINCT o.site_id FROM old_rows o WHERE o.site_id IS NOT NULL AND o.register_key IN ('permits_hse', 'procurement') AND o.state = 'approved'
+             AND (o.register_key = 'permits_hse' OR coalesce(o.data ->> 'scope', '') = 'HLC') LOOP
+    PERFORM public.calc_refresh_site(r.site_id);
+  END LOOP;
+  FOR r IN SELECT DISTINCT o.site_id FROM old_rows o WHERE o.site_id IS NOT NULL AND o.register_key = 'as_built' LOOP
+    PERFORM public.wh_sync_site_installed(r.site_id);
+  END LOOP;
+  RETURN NULL;
+END $$;
+ALTER FUNCTION public.reg_after_delete_effects() OWNER TO pmis_definer;
+REVOKE ALL ON FUNCTION public.reg_after_delete_effects() FROM PUBLIC;
+CREATE TRIGGER z_reg_after_delete AFTER DELETE ON public.register_records
+  REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION public.reg_after_delete_effects();
+
+-- Insert and update: both rules run inside the existing register_records AFTER INSERT OR UPDATE trigger function (z_outbound_record, 0860), patched in place from its live text,
+-- anchored and idempotent, same owner and rights. They run first, before the outbound-event early returns.
+DO $$
+DECLARE def text; pos int;
+BEGIN
+  def := pg_get_functiondef('public.outbound_on_register_record()'::regprocedure);
+  IF position('calc_after_register_record_change' IN def) = 0 THEN
+    pos := position(E'\nBEGIN\n' IN def);
+    IF pos = 0 THEN RAISE EXCEPTION '3991: outbound_on_register_record has no BEGIN to patch'; END IF;
+    EXECUTE left(def, pos + 6)
+      || E'  IF TG_OP = \'INSERT\' THEN\n'
+      || E'    PERFORM public.calc_after_register_record_change(\'INSERT\', NULL, NEW);\n'
+      || E'    PERFORM public.wh_installed_on_as_built_record(\'INSERT\', NULL, NEW);\n'
+      || E'  ELSE\n'
+      || E'    PERFORM public.calc_after_register_record_change(\'UPDATE\', OLD, NEW);\n'
+      || E'    PERFORM public.wh_installed_on_as_built_record(\'UPDATE\', OLD, NEW);\n'
+      || E'    IF NEW.state = \'approved\' AND OLD.state IS DISTINCT FROM \'approved\' THEN PERFORM public.p4a_feed_on_approved_record(NEW.id, NEW.register_key, NEW.site_id); END IF;\n'
+      || E'  END IF;\n'
+      || substr(def, pos + 7);
+  END IF;
+END $$;
 
 -- the existing data is recomputed from the register once
 SELECT public.wh_sync_all_installed();
