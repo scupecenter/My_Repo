@@ -11488,6 +11488,31 @@
       "unknown_site": "A site was not found."
     }
   },
+  "companyMerge": {
+    "title": "Merge duplicate companies",
+    "note": "Merge a duplicate company into the one that stays. The rows of the duplicate (contacts, documents, contracts, teams, onboarding, score adjustments, the records and tasks that name it) move to the company that stays, the duplicate is hidden and points at it, and the merge is written to the audit log with the counts. Nothing is deleted: a team with the same name and an onboarding item both companies have stay on the hidden duplicate. The two companies must have the same type; GECOL and HLC parties cannot be merged. System Admin only.",
+    "keep": "Company that stays",
+    "duplicate": "Duplicate company",
+    "preview": "Preview",
+    "moves": "Moves to the company that stays",
+    "stays": "Stays on the hidden duplicate",
+    "clashes": "Rows both companies have",
+    "clashes_note": "The primary contact of the company that stays wins unless you pick the duplicate's. The losing contact is not deleted: it moves as a normal contact.",
+    "primary_contact": "Primary contact",
+    "method": "Resolution method",
+    "m_keep": "Keep the one of the company that stays",
+    "m_duplicate": "Use the duplicate's",
+    "merge": "Merge",
+    "done": "{{dup}} was merged into {{keep}} and is now hidden.",
+    "conflict": {
+      "same_party": "Pick two different companies.",
+      "unknown_party": "A company was not found.",
+      "different_type": "The two companies have different types.",
+      "system_party": "A GECOL or HLC party cannot be merged.",
+      "keep_hidden": "The company that stays is hidden.",
+      "duplicate_already_hidden": "The duplicate is already hidden or merged."
+    }
+  },
   "activity": {"title": "Activity", "filter": "Filter the activity", "kind_all": "All", "kind_comment": "Comments", "kind_step": "Workflow", "kind_change": "Field changes", "empty": "No activity yet."},
   "linkOrphans": {
     "badge_clean": "No orphans",
