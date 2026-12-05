@@ -29,7 +29,6 @@ export function DocumentSearchIndex() {
           </div>))}
       </dl>
       <p className="text-sm text-mute" data-testid="dsi-last">{d.last_extracted_at ? t('dsi.last', { at: fmtDateTime(d.last_extracted_at, i18n.language) }) : t('dsi.never')}</p>
-      <p className="text-sm text-mute" data-testid="dsi-last">{d.last_extracted_at ? t('dsi.last', { at: new Date(d.last_extracted_at).toLocaleString(i18n.language) }) : t('dsi.never')}</p>
       <OcrCard enabled={d.ocr_enabled} version={d.ocr_version} done={d.ocr_done} pending={d.ocr_pending} />
     </div>
   );
