@@ -493,6 +493,7 @@ info:
 
     - 0.15.851 (2026-11-29): ISDP material gate log and demand from the plan (work item N-101; migration 0851, mirror `db/sql/851_gate_log_demand.sql`). Additive. (1) `GET /warehouse/gate-log` (`GateLogList`) and `POST /warehouse/gate-log` (`GateLogInput`): one row each time a posted delivery or return note passes the gate of its site, in or out, with vehicle, driver and note; the write needs the warehouse create grant of the movement's region and is audited (`warehouse_gate_log`); the list reads under the warehouse region scope. (2) `GET /warehouse/demand` (`WarehouseDemand`, `days` 1-365, default 90): the confirmed material need of the sites with open planned tasks in the window, aggregated per need group from the existing need lines, with the short quantities; read only. No permission or role change.
     - 0.15.1190 (2026-11-29): where the dashboard progress curve reads its figures is a Settings choice (migration 1190, mirror `db/sql/1190_curve_source.sql`). Additive. `GET /settings/dashboard/curve-source` (`getCurveSource`, needs `dashboard.view`) and `PUT /settings/dashboard/curve-source` (`setCurveSource`, `admin.settings` edit for all regions, reason, If-Match, audited as `curve_source_update`): the new setting `dashboard.curve_source`, `snapshots` (default, the former behaviour), `tasks` (computed from task data) or `tasks_reports` (task data plus the Site Daily Reports once that register is present). New `GET /dashboard/progress-curve` (`getProgressCurve`, needs `dashboard.view`): weekly points of planned and actual progress computed on read from task data, with the typed central values (manual values and manual plan points) left out and the weights of the rest renormalised; empty with `snapshots`. The typed values stay in Project Status as an override. Nothing is stored or rewritten. No new table.
+    - 0.15.1191 (2026-11-29): the progress curve can read the Site Daily Reports (stacked on the daily reports register). Additive. `GET /dashboard/progress-curve` with the setting `dashboard.curve_source` at `tasks_reports`: the latest approved report of a site replaces its task-derived progress when it is newer than the site's last approved task date; each point carries `source` and `report_sites`. No new table, no migration.
     - 0.15.1293 (2026-12-01): spec only for the dashboard Compare with places left out of DB-P10 (DB-P10b; no migration, no path, no schema change). The planned optional `ref_date` of `GET /dashboard/ops` is not part of this label.
     - 0.15.1517 (2026-12-01): supplier link on the supplier return (RMA) and a prefill (WH-11; migration 1517, mirror `db/sql/1517_wh_rma_supplier_party.sql`). Additive. `POST /warehouse/rma` takes an optional `supplier_party_id` (active supplier party; the supplier text is filled from its name when empty, and is no longer required when a party is given); `WarehouseRma` gains `supplier_party_id`. New `GET /warehouse/rma/suppliers` (the picker list) and `GET /warehouse/rma/prefill?item_id` (the latest returned-to-supplier exit of the item and the last supplier; read only). New column `wh_rma.supplier_party_id`; the EXECUTE of `wh_rma_create` moves to its 7-argument form (same role, no new door); no permission change.
     - 0.15.1360 (2026-12-01): the dashboard calculation reads the setting partial credit once per call (migration 1360, mirror `db/sql/1360_dash_overview_perf.sql`). Additive and internal: no path, no schema change, same figures.
@@ -23517,7 +23518,7 @@ paths:
       operationId: getProgressCurve
       summary: The progress curve computed from task data (0.15.1190)
       description: |
-        0.15.1190. Weekly points (the last `weeks` weeks, default 12, 2 to 26, ending today) of actual and planned progress, each computed on read by the Project Status engine for that week with the typed central values (manual values and manual plan points) left out and the weights of the rest renormalised. With the setting `dashboard.curve_source` at `snapshots` the answer has no points and the card keeps reading `GET /project-status/snapshots`. `reports_applied` is false until the Site Daily Reports are part of the figure. Needs `dashboard.view`. Nothing is stored.
+        0.15.1190. Weekly points (the last `weeks` weeks, default 12, 2 to 26, ending today) of actual and planned progress, each computed on read by the Project Status engine for that week with the typed central values (manual values and manual plan points) left out and the weights of the rest renormalised. With the setting `dashboard.curve_source` at `snapshots` the answer has no points and the card keeps reading `GET /project-status/snapshots`. With `tasks_reports` the latest approved Site Daily Report of a site (field `actual_progress`) up to the week date replaces that site's task-derived progress when the report is dated after the site's last approved task date; the project figure moves by the mean difference over the sites in scope. Each point carries `source` and `report_sites`. `reports_applied` is true when the register is present. Needs `dashboard.view`. Nothing is stored.
       parameters:
       - {name: region_id, in: query, schema: {type: integer, minimum: 1, maximum: 7}}
       - {name: weeks, in: query, schema: {type: integer, minimum: 2, maximum: 26}}
@@ -27811,7 +27812,7 @@ components:
     ExportPartKey:
       type: string
       description: Part key. Every register key used by `/registers` (including `dismantle`), plus the four non-register parts.
-      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, contract_boq, warranty_dlp, site_daily_reports, sites, milestones, tasks, project_status, rf_design, acquisition]
+      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, site_daily_reports, contract_boq, warranty_dlp, sites, milestones, tasks, project_status, rf_design, acquisition]
     ExportPart:
       type: object
       required: [key, label_en, label_ar, master_sheet]
@@ -33467,7 +33468,7 @@ components:
     # ---------------------------------------------------------- registers (B11) and Dismantle
     RegisterKey:
       type: string
-      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, contract_boq, warranty_dlp, site_daily_reports]
+      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, site_daily_reports, contract_boq, warranty_dlp]
     RegisterField:
       type: object
       required: [code, label_en, type]
@@ -36765,9 +36766,11 @@ components:
           type: array
           items:
             type: object
-            required: [date, progress_pct, planned_pct]
+            required: [date, progress_pct, planned_pct, source, report_sites]
             properties:
               date: { type: string, format: date }
+              source: { type: string, enum: [tasks, tasks_reports], description: 'Which source fed this week: tasks, or tasks_reports when at least one site was fed by a daily report.' }
+              report_sites: { type: integer, minimum: 0, description: 'The number of sites whose progress for this week came from a daily report.' }
               progress_pct: { type: number }
               planned_pct: { type: [number, 'null'] }
     ForecastMethod:

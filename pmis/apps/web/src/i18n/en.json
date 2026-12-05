@@ -489,9 +489,9 @@
     "invoices": "Invoices",
     "deliverables": "Deliverables",
     "tools_equipment": "Tools & Equipment",
+    "site_daily_reports": "Site Daily Report",
     "contract_boq": "Contract Quantities (BOQ)",
     "warranty_dlp": "Warranty / DLP Tracker",
-    "site_daily_reports": "Site Daily Report",
     "incidents": "Incidents & Security"
   },
   "toast": {
@@ -4815,6 +4815,10 @@
     "scurve": {
       "title": "Progress curve",
       "hint": "Planned against actual of the saved weekly snapshots, the weekly velocity and the date the curve reaches 100% at that velocity. Read only.",
+      "src_snapshots": "Source: saved weekly snapshots.",
+      "src_tasks": "Source: task data (planned dates against approved dates).",
+      "src_tasks_reports": "Source: task data plus the daily reports. Latest week: {{count}} site(s) taken from a daily report, the rest from task data.",
+      "src_fallback": "No computed weeks yet, so the saved snapshots are shown.",
       "open_project_status": "Open Project Status",
       "actual": "Actual",
       "planned": "Planned",
