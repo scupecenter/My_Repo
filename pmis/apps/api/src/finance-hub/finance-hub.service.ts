@@ -43,7 +43,7 @@ const INV_STATES = ['Received', 'UnderReview', 'Approved', 'Disputed'] as const;
 const DEFAULTS = { settle_warn_days: 30, aging_days: [30, 60] as number[] };
 
 /**
- * The Finance hub landing page (owner decision D57, 2026-11-27): read-only summary cards over the two separate registers. Every row counted is a row
+ * The Finance hub landing page (recorded decision D57, 2026-11-27): read-only summary cards over the two separate registers. Every row counted is a row
  * the register screen would show the caller: the register's own module and region visibility (wf_actor_regions through AccessService, like the
  * registers list) and the latest version only. Advance amounts follow fin_amounts_visible(), the rule the register itself applies (0.15.103): the
  * open-balance total covers only the advances whose amounts the caller may see, and is null when there is no such advance, so the card never leaks

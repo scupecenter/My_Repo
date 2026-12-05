@@ -1,4 +1,4 @@
--- The gate-lock exempt list and the team / scope match of Procurement (migration 0043, owner decision 2026-11-02 and Q97). The application role reads
+-- The gate-lock exempt list and the team / scope match of Procurement (migration 0043, recorded decision 2026-11-02 and Q97). The application role reads
 -- the three match tables but never writes them: the only writer is admin_save_team_scope_match (System Admin or a delegation of admin.settings edit
 -- for all regions, a reason, the version, an audit row). The check function behind the Procurement trigger is not callable from the application role.
 -- The exempt list lives in settings, whose row-level policies let only a holder of settings.edit change it.

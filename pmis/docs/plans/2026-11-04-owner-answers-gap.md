@@ -11,6 +11,7 @@ Classes:
 - **A**: the answer confirms what is built, or the default. No work.
 - **B**: the answer differs from what is built. The change is listed with a rough size (S, M or L).
 - **C**: the answer needs data the owner has not given yet.
+- **D**: the answer is unclear or conflicts with CLAUDE.md, an earlier recorded decision or another answer.
 - **D**: the answer is unclear or conflicts with owner-answers-2026-11-04.md, an earlier owner decision or another answer.
 
 Counts: **A 21, B 78, C 4, D 5** (108 in total). 14 of the B items also need owner data (listed in section 3), and 5 B items have a follow-up question on part of the answer (section 4).
@@ -75,6 +76,7 @@ Where the table says "verified", the behaviour was checked in the migration or s
 | Q150 | B (M) | Several HLC PRs are allowed. The execution record links the PRs that cover it. C3 closes when every PR required for the approved scope is approved. Never pick the first or the latest blindly. | Built: the first submitted closes C3 (Q93), and the record links the latest approval. Change it (P4c). |
 | Q151 | B (S) | Configurable warning order for GECOL (request ≤ survey ≤ layout sub ≤ layout appr …; installation ≤ acceptance ≤ Power-On; billing per contract). C-2 negative stays blocking. | Add warnings to `reg_warnings` for GECOL (P4c). **The order needs GECOL team confirmation (C).** |
 | Q155 | A | Display name, phone, language and theme self-editable. Arabic name later with the registry. Position, team and region stay with the admin. | As built (0044). |
+| Q156 | D | A phone change needs a fresh step-up and, without number verification, goes through an admin path. | This conflicts with the recorded decision of 2026-11-02 (CLAUDE.md: the user edits their own phone). See D156. |
 | Q156 | D | A phone change needs a fresh step-up and, without number verification, goes through an admin path. | This conflicts with the owner decision of 2026-11-02 (owner-answers-2026-11-04.md: the user edits their own phone). See D156. |
 | Q157 | A | Admin-only for M365 accounts for now. Later the tenant id plus object id is the stable link and email follows Entra. | As built (403). |
 | Q158 | B (M) | Tell the account holder in-app, email both the old and new address when mail exists, and verify the new address before activation. | No mail service and no verification of the new address. Build after the P9 mail service (P8). |
@@ -353,7 +355,7 @@ Where the table says "verified", the behaviour was checked in the migration or s
 
 ## 4. D list: follow-up questions
 
-**D0. Status of the file.** The preface says these are advisory proposals written without the code. Are they binding owner decisions?
+**D0. Status of the file.** The preface says these are advisory proposals written without the code. Are they binding recorded decisions?
 - (a) Yes, all of them: build them.
 - (b) Yes, except the items in D4b–D230b below.
 - (c) No: each package needs a separate sign-off.
@@ -388,6 +390,7 @@ Where the table says "verified", the behaviour was checked in the migration or s
 - (b) Add a certificate expiry field to teams, as information only.
 - (c) Add certificates, and make an expired one block new assignments.
 
+**D156 (Q156 vs CLAUDE.md My profile, recorded decision 2026-11-02). Phone change.** CLAUDE.md says the user edits their own phone; it is built that way, audited, with no step-up. The answer says a sign-in phone change needs a fresh step-up and, while there is no number verification, goes through an admin path.
 **D156 (Q156 vs owner-answers-2026-11-04.md My profile, owner decision 2026-11-02). Phone change.** owner-answers-2026-11-04.md says the user edits their own phone; it is built that way, audited, with no step-up. The answer says a sign-in phone change needs a fresh step-up and, while there is no number verification, goes through an admin path.
 - (a) Keep self-edit and add a password step-up.
 - (b) Make the phone change a request approved by an admin (like the email).
@@ -414,7 +417,7 @@ Where the table says "verified", the behaviour was checked in the migration or s
 
 | Item | Decision |
 |---|---|
-| D0 | **All answers are binding owner decisions.** Build them. |
+| D0 | **All answers are binding recorded decisions.** Build them. |
 | D4b | Tentative holidays **count** as holidays now, with a **"tentative date" badge** on the affected due dates; corrected when confirmed. |
 | D6 | **Both:** the date of the latest TE DN for the Master comparison (Q65), and a need-based complete / short status inside Workspace. |
 | D16 | **Draft label only on the factors not yet approved** (all except D and I). |

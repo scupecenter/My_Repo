@@ -12,7 +12,7 @@ let seq = 0;
 const uniq = (): string => `${process.pid}${Date.now().toString(36)}${(seq++).toString(36)}`;
 
 /**
- * Migration 0076 (owner decisions Q495 to Q516): field assignments in Procurement, the Car Dispatcher, Financial Advances and the MOB tasks.
+ * Migration 0076 (recorded decisions Q495 to Q516): field assignments in Procurement, the Car Dispatcher, Financial Advances and the MOB tasks.
  * Region 7 and the register-cell lock of the other register suites (770101).
  */
 let app: NestExpressApplication;

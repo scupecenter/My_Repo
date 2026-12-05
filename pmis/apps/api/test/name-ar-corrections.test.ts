@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { superDbPstd } from './helpers';
 
 /**
- * Migration 0549 (0.15.269, owner decision 2026-11-27): the owner-approved Arabic names of the 45 Project Status
+ * Migration 0549 (0.15.269, recorded decision 2026-11-27): the owner-approved Arabic names of the 45 Project Status
  * weight items, over the 0546 backfill. Every item of the published set and of the draft set carries exactly the
  * approved name_ar; Latin acronyms sit at the end in parentheses.
  */
