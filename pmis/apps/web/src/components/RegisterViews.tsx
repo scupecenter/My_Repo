@@ -363,8 +363,7 @@ export function RegisterCalendar({ def, records, field, onOpen, partial, admin =
   const items = records.map((r) => {
     const titleField = def.fields.find((y) => y.in_list && y.code !== field.code && r.data[y.code] !== undefined && r.data[y.code] !== null && r.data[y.code] !== '');
     const label = [r.site_code, titleField ? valueText(titleField, r.data[titleField.code], lang, t) : ''].filter(Boolean).join(' ') || r.id;
-    return { id: r.id, label, date: String(r.data[field.code] ?? '').slice(0, 10), late: false,
-      movable: !!r.allowed_actions?.includes('edit') && !field.read_only && (!!admin || (!field.locked && !r.locked)) };
+    return { id: r.id, label, date: String(r.data[field.code] ?? '').slice(0, 10), late: false };
   });
   return (
     <section className="card p-3" data-testid="register-calendar-card" aria-label={t('calview.title')}>
