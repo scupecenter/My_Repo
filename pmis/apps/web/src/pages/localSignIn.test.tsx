@@ -411,6 +411,8 @@ describe('hybrid mode list', () => {
       'GET /warehouse/dispatch-status',
       'GET /warehouse/materials-flow',
       'GET /warehouse/dispatch-status/:id',
+      'GET /warehouse/pac-settings',
+      'PUT /warehouse/pac-settings',
       'GET /warehouse/region-vendors',
       'PUT /warehouse/region-vendors/:id',
       'GET /warehouse/items/:id/suppliers',

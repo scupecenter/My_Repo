@@ -413,6 +413,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/warehouse/dispatch-status'],
   ['get', '/warehouse/materials-flow'],
   ['get', '/warehouse/dispatch-status/:id'],
+  ['get', '/warehouse/pac-settings'],
+  ['put', '/warehouse/pac-settings'],
   ['get', '/warehouse/region-vendors'],
   ['put', '/warehouse/region-vendors/:id'],
   ['get', '/warehouse/items/:id/suppliers'],
