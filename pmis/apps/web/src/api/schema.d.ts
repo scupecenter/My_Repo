@@ -24787,6 +24787,10 @@ export interface components {
             version: number;
         };
         /** @description 0.12.11 (Q150), HLC records only. `items` = the required requests (the named ones, or every submitted one while none is named; cancelled ones left out); `candidates` = every HLC request of the site the L1 may name. */
+        MyRecord: components["schemas"]["RegisterRecord"] & {
+            /** @description FT-26 (0.15.4270): why the record is in the caller's queue — assigned: a user column of the record holds the caller, or the record is pinned to the caller; awaiting: the caller submitted it last and it now sits at a later level; created: the caller's own open records. */
+            queue_bucket: "assigned" | "awaiting" | "created";
+        };
         HlcPurchaseRequests: {
             linked_explicitly: boolean;
             /** @description Every required request has an approved version with an HLC approval date (C3 closes). */
