@@ -68,7 +68,8 @@ describe('transaction timeouts (SET-DEEP-5, migration 1247)', () => {
     expect((await putOps({ values: { 'exports.tx_seconds': 119 }, reason: REASON }, tag)).status).toBe(422);
     expect((await putOps({ values: { 'tx.data_reset_seconds': 21601 }, reason: REASON }, tag)).status).toBe(422);
     expect((await putOps({ values: { 'tx.jobs_seconds': 60.5 }, reason: REASON }, tag)).status).toBe(422);
-    expect(await audits()).toHaveLength(0);
+    // scoped by reason: other suites write ops_limits_update rows to the shared database
+    expect((await audits()).filter((a) => a.reason === REASON)).toHaveLength(0);
   });
 
   it('a saved value reaches SQL, the cache and the audit; a key that is left out goes back to its default', async () => {
