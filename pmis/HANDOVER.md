@@ -14,6 +14,8 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 
 > **N-136 (2026-12-02):** the weather overlay is built behind an off switch (Settings > Screens > Weather, migration 2770, contract 0.15.2770, spec `docs/specs/n136-weather-overlay.md`). It adds one cache table, `site_weather`, and a job that calls a free weather source (Open-Meteo for non-commercial use, or MET Norway). The owner decides which source fits the organisation's licence before turning it on.
 
+> **Grid power P0 fields (2026-12-05, migration 4132):** the `gecol` register records capacity (kW/kVA/voltage/phase), utility references (application, quotation, account), meter type, tariff and power-on reading, connection fee, deposit and payment reference, an evidence file, the contractor as a link to `contractors`, and its own status `gecol_status` (list `GecolStatus`, pending and open in Settings). Plan: `docs/plans/2026-12-05-gecol-p0-fields.md`.
+
 ## 1. Read in this order
 1. `owner-answers-2026-11-04.md`: the binding rules and every owner decision. If code and this file disagree, this file wins until an ADR changes it.
 2. `CHANGELOG.md`: why and when each rule changed, newest first. Add an entry with every PR.
