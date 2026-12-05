@@ -354,6 +354,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | Table | Decision | Reason |
 |---|---|---|
 | workflow_definitions | KEEP | Workflow versions. |
+| inbound_sources | KEEP | Inbound webhook sources of Settings > Alerts > Inbound (migration 8050): label, people, secret hash, link. Configuration, never deleted by a reset. |
 | workflow_streams | KEEP | Streams of a version. |
 | workflow_views | KEEP | Stream views. |
 | workflow_view_members | KEEP | Stream view members. |
@@ -478,6 +479,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | job_runs | KEEP | Job runs (append-only). |
 | deployments | KEEP | Deployment log. |
 | mail_outbox | KEEP | Outgoing mail log with its own retention purge; see Open. |
+| inbound_events | KEEP | Journal of inbound webhook calls (migration 8050), accepted and rejected, with its own 90-day purge. A log, never deleted by a reset. |
 | status_transitions | KEEP | Approved state transitions (append-only by design, derived from step ledgers); see Open. |
 | status_updates | KEEP | Weekly status updates by region or team (append-only by design, never removed); see Open. |
 | data_reset_requests | KEEP | The requests of the Settings reset (migration 0146): who asked, who approved, who ran, the backup, the result. Evidence, never deleted. |

@@ -221,7 +221,8 @@ BEGIN
 END $$;
 
 -- Data reset: sources are configuration (KEEP), events a log. data_reset_plan() is patched in place, idempotently.
-GRANT SELECT, UPDATE, DELETE ON inbound_sources, inbound_events TO pmis_reset_owner;
+-- Both tables are KEEP in a reset: SELECT and UPDATE only (UPDATE because LOCK ... IN SHARE MODE needs it), no DELETE.
+GRANT SELECT, UPDATE ON inbound_sources, inbound_events TO pmis_reset_owner;
 DO $$
 DECLARE def text; n1 text := '''workflow_definitions'', '; n2 text := '''mail_outbox'', ';
 BEGIN
