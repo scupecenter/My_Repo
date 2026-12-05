@@ -727,6 +727,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/registers/:key/fields/:code/default'],
   ['put', '/registers/:key/fields/:code/prefill-from-last'], // 0.15.731 (B3)
   ['delete', '/registers/:key/fields/:code'],
+  ['post', '/registers/:key/fields/:code/hide'], // 8071 (DAY1-50 phase 2)
+  ['post', '/registers/:key/fields/:code/unhide'],
   ['post', '/registers/:key/sections'],
   ['patch', '/registers/:key/sections/:id'],
   ['delete', '/registers/:key/sections/:id'],

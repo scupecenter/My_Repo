@@ -24,6 +24,7 @@ type State = {
   version: number;
 };
 const S: Record<string, State> = {};
+const PREV: Record<string, Record<string, boolean>> = {};
 const PROTECTED = new Set(["pr_no"]);
 const USED = new Set(["request_date"]);
 const TYPE_OF: Record<string, RegisterColumn["type"]> = {
@@ -308,6 +309,29 @@ export const registerColumnHandlers = [
       s.fields = s.fields.filter((f) => f !== c);
       return HttpResponse.json({ mode: "deleted", code: c.code });
     },
+  ),
+  // 8071 (DAY1-50 phase 2): hide with a recorded reason (the switches are remembered and put back on restore); values stay.
+  ...(["hide", "unhide"] as const).map((verb) =>
+    http.post(`${B}/registers/:key/fields/:code/${verb}`, async ({ params, request }) => {
+      const g = guard();
+      if (g) return g;
+      if (!isAdmin()) return forbidden();
+      const c = state(String(params.key))?.fields.find((f) => f.code === params.code);
+      if (!c) return problem(404, "not_found", "The column does not exist.");
+      const body = (await request.json()) as { reason?: string };
+      if (!reasonOk(body)) return invalid("/reason", "required");
+      if (verb === "hide") {
+        if (!c.is_active) return invalid("/code", "inactive");
+        if (c.hidden_at) return invalid("/code", "already_hidden");
+        PREV[`${params.key}:${c.code}`] = { in_list: c.in_list, in_filter: c.in_filter, in_template: c.in_template, in_export: c.in_export };
+        Object.assign(c, { in_list: false, in_filter: false, in_export: false, in_template: false, hidden_reason: (body.reason ?? "").trim(), hidden_at: new Date().toISOString(), hidden_by: null });
+      } else {
+        if (!c.hidden_at) return invalid("/code", "not_hidden");
+        Object.assign(c, PREV[`${params.key}:${c.code}`] ?? { in_list: true, in_filter: true, in_template: true, in_export: true }, { hidden_reason: null, hidden_at: null, hidden_by: null });
+      }
+      c.version += 1;
+      return HttpResponse.json({ code: c.code, version: c.version, hidden: verb === "hide" });
+    }),
   ),
   http.put(`${B}/registers/:key/fields-order`, async ({ params, request }) => {
     const g = guard();
