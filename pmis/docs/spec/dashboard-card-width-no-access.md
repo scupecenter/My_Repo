@@ -1,5 +1,7 @@
 # Dashboard card width and sections (DB-R) and the no-access line (DB-N)
 
+Status (checked against main 2026-12-04): built, code found: `apps/web/src/pages/dashboardNoAccess.tsx`, `db/sql/1290_dash_card_widths.sql`.
+
 Display only. No grant, role, permission, visibility or audit change; the data of every card is still filtered by the caller's own rights.
 
 ## Width (DB-R, migration 1290, contract 0.15.1290)
