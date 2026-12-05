@@ -106,7 +106,7 @@ export function AsBuiltItems() {
             {Fld({ k: 'name_ar', label: t('wh.name_ar'), dir: 'rtl' })}
             {Fld({ k: 'unit', label: t('asb.unit') })}
             {Fld({ k: 'warehouse_item_code', label: t('asb.link'), list: 'asb-wh-codes' })}
-            <datalist id="asb-wh-codes">{(wh.data?.items ?? []).map((w) => <option key={w.id} value={w.code}>{w.name_en}</option>)}</datalist>
+            <datalist id="asb-wh-codes">{(wh.data ?? []).map((w) => <option key={w.id} value={w.code}>{w.name_en}</option>)}</datalist>
           </>}
         </FormDialog>
       )}

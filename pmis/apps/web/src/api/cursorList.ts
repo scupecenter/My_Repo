@@ -1,4 +1,4 @@
-import { useInfiniteQuery, type QueryKey } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, type QueryKey } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { api } from './client';
 import type { Page } from './types';
@@ -11,18 +11,21 @@ export const PAGE_MAX = 200;
  * `data` stays a flat array so a screen that read the old single page keeps working; `hasMore`, `loadMore` and `total` feed <LoadMore />.
  * `total` is the server's count when it sends one (announcements do), else undefined.
  */
-export function useCursorList<T>(queryKey: QueryKey, path: string, query: Record<string, string | number | boolean | undefined>, opts: { enabled?: boolean } = {}) {
+export function useCursorList<T, P extends Page<T> = Page<T>>(queryKey: QueryKey, path: string, query: Record<string, string | number | boolean | undefined>, opts: { enabled?: boolean; keepPrevious?: boolean } = {}) {
   const q = useInfiniteQuery({
     queryKey,
     enabled: opts.enabled,
+    ...(opts.keepPrevious ? { placeholderData: keepPreviousData } : {}),
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) => api.get<Page<T>>(path, { query: { ...query, limit: PAGE_MAX, ...(pageParam ? { cursor: pageParam } : {}) } }),
+    queryFn: ({ pageParam }) => api.get<P>(path, { query: { ...query, limit: PAGE_MAX, ...(pageParam ? { cursor: pageParam } : {}) } }),
     getNextPageParam: (last) => last.page.next_cursor ?? undefined,
   });
   const data = useMemo(() => q.data?.pages.flatMap((p) => p.items), [q.data]);
-  const total = q.data?.pages[q.data.pages.length - 1]?.page.total;
+  /** The newest page: a counted list (CountedPage) reads its counts and search echo from it. */
+  const last = q.data?.pages[q.data.pages.length - 1] as P | undefined;
+  const total = last?.page.total;
   return {
-    data, total, isSuccess: q.isSuccess, isLoading: q.isLoading, isError: q.isError, error: q.error, refetch: q.refetch,
+    data, total, last, isSuccess: q.isSuccess, isLoading: q.isLoading, isError: q.isError, error: q.error, refetch: q.refetch,
     hasMore: !!q.hasNextPage, loadMore: () => void q.fetchNextPage(), loadingMore: q.isFetchingNextPage, loadError: q.isFetchNextPageError,
   };
 }
