@@ -6,7 +6,7 @@ import { G, PROC, createRec, recPath, team } from './reg-helpers';
 import { actor, makeSite, makeTask } from './wf-helpers';
 
 /**
- * WF-07 (0.15.8049, migration 8049): the author edits a comment for 15 minutes and every replaced text is kept.
+ * WF-07 (0.15.8032, migration 8032): the author edits a comment for 15 minutes and every replaced text is kept.
  * Author only (403), inside the window (409), a stranger gets 404, a comment is never deleted. Region 7, shared with nobody else.
  */
 const REGION = 7;

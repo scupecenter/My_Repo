@@ -187,7 +187,7 @@ export class TasksController {
     await this.workflow.react(auth, id, reactionEmoji(body), false);
   }
 
-  // 0.15.8049 (WF-07): the author edits a comment for 15 minutes; the replaced text is kept in its history.
+  // 0.15.8032 (WF-07): the author edits a comment for 15 minutes; the replaced text is kept in its history.
   @Put('comments/:id')
   editComment(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
     return this.workflow.editComment(auth, id, body);

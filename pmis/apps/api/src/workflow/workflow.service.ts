@@ -103,7 +103,7 @@ export interface CommentDto {
   parent_id: string | null;
   cell_key: string | null;
   created_at: Date;
-  /** 0.15.8049 (WF-07): the time of the last edit by the author, or null; and every text the edits replaced, oldest first */
+  /** 0.15.8032 (WF-07): the time of the last edit by the author, or null; and every text the edits replaced, oldest first */
   edited_at: Date | null;
   edit_history: { body: string; replaced_at: string }[];
 }
@@ -393,7 +393,7 @@ export class WorkflowService {
     }
   }
 
-  /** 0.15.8049 (WF-07): the author rewrites a comment inside 15 minutes; the replaced text is kept. Task and register comments alike. */
+  /** 0.15.8032 (WF-07): the author rewrites a comment inside 15 minutes; the replaced text is kept. Task and register comments alike. */
   async editComment(auth: AuthContext, commentId: string, rawBody: unknown): Promise<CommentDto> {
     const body = parse(commentEditSchema, rawBody);
     try {

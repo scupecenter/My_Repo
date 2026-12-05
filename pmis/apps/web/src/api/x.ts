@@ -69,7 +69,7 @@ export function useSetCommentThreadSettings() {
     onSettled: () => void qc.invalidateQueries({ queryKey: ['comment-thread-settings'] }),
   });
 }
-/** WF-07 (0.15.8049): the author edits a comment inside 15 minutes; the earlier text is kept. */
+/** WF-07 (0.15.8032): the author edits a comment inside 15 minutes; the earlier text is kept. */
 export function useCommentEdit(queryKey: unknown[]) {
   const qc = useQueryClient();
   return useMutation<unknown, ApiError, { commentId: string; body: string }>({

@@ -84,7 +84,7 @@ export function MentionBox({ onSend, pending, label, suffix = '' }: { onSend: (b
  * fields the box offers). Resolving the first comment closes the thread. Both are on by default and switched in Settings > Notifications > Comment threads.
  */
 export type CommentSendOpts = { parent_id?: string; cell_key?: string };
-/** WF-07 (0.15.8049): the author edits a comment for 15 minutes; the server decides, this only hides the button once the window has passed. */
+/** WF-07 (0.15.8032): the author edits a comment for 15 minutes; the server decides, this only hides the button once the window has passed. */
 export const COMMENT_EDIT_MS = 15 * 60 * 1000;
 export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggleResolved, onEdit, editError, error, heading, cells }: {
   items: Comment[] | undefined; loaded: boolean; pending: boolean; onSend: (body: string, mentionIds: string[], opts?: CommentSendOpts) => void;

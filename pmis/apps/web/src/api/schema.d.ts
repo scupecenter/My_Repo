@@ -16295,7 +16295,7 @@ export interface paths {
         };
         get?: never;
         /**
-         * Edit a comment you wrote, within 15 minutes (0.15.8049, WF-07)
+         * Edit a comment you wrote, within 15 minutes (0.15.8032, WF-07)
          * @description Only the author, and only until 15 minutes after the comment was written (403 `action_forbidden` for anyone else, 409 `invalid_transition` after the window, 404 for a comment the caller cannot read). The replaced text is kept in `edit_history` and the change is audited (before and after text). Mentions, replies, the field and reactions of the comment are unchanged. A comment is never deleted. Task and register comments alike.
          */
         put: operations["editComment"];
@@ -19985,10 +19985,10 @@ export interface components {
             created_at: string;
             /**
              * Format: date-time
-             * @description 0.15.8049 (WF-07). The time of the last edit by the author; null when the comment was never edited.
+             * @description 0.15.8032 (WF-07). The time of the last edit by the author; null when the comment was never edited.
              */
             edited_at?: string | null;
-            /** @description 0.15.8049 (WF-07). Every text the edits replaced, oldest first. Empty when the comment was never edited. */
+            /** @description 0.15.8032 (WF-07). Every text the edits replaced, oldest first. Empty when the comment was never edited. */
             edit_history?: {
                 body: string;
                 /** Format: date-time */

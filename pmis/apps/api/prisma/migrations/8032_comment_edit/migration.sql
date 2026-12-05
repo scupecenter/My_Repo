@@ -1,4 +1,4 @@
--- Workflow WF-07: the author of a comment can edit it for 15 minutes, and every earlier text is kept (migration 8049, contract 0.15.8049).
+-- Workflow WF-07: the author of a comment can edit it for 15 minutes, and every earlier text is kept (migration 8032, contract 0.15.8032).
 -- Owner decision (Ahmed, 19:28): 15 minutes with the edit history kept. Comments stay undeletable (stories-workflow.md).
 -- No new table: the history is a column of the comment itself (`edit_history`, oldest first, one entry per edit with the text it replaced and the time of the edit),
 -- and `edited_at` is the time of the last edit. A comment never edited reads as before (`edited_at` null, empty history).

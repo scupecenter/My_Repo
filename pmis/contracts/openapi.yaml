@@ -42,7 +42,7 @@ info:
     ## Versions
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
-    - 0.15.8049 (2026-12-05): WF-07, the author of a comment edits it for 15 minutes and the replaced texts are kept (migration 8049, mirror `db/sql/8049_comment_edit.sql`; plan `docs/plans/2026-12-05-comment-edit-15min.md`). Additive. `PUT /comments/{comment_id}` takes `{body}` and returns the comment. `Comment` gains `edited_at` (null when never edited) and `edit_history` (each replaced text with the time it was replaced, oldest first). Author only (403 `action_forbidden`), inside 15 minutes of writing (409 `invalid_transition`), a comment the caller cannot read is 404. No new table.
+    - 0.15.8032 (2026-12-05): WF-07, the author of a comment edits it for 15 minutes and the replaced texts are kept (migration 8032, mirror `db/sql/8032_comment_edit.sql`; plan `docs/plans/2026-12-05-comment-edit-15min.md`). Additive. `PUT /comments/{comment_id}` takes `{body}` and returns the comment. `Comment` gains `edited_at` (null when never edited) and `edit_history` (each replaced text with the time it was replaced, oldest first). Author only (403 `action_forbidden`), inside 15 minutes of writing (409 `invalid_transition`), a comment the caller cannot read is 404. No new table.
     - 0.15.4991 (2026-12-04): Uplink Site Not Ready as an issue cause, automatic for every in-delivery site (no migration; plan `docs/plans/2026-12-04-uplink-not-ready-issues.md`). Additive. `GET /issues/stopped-rows` also returns, for an active site that is not finished and not On-Air, a row when its uplink site (a site code of the file) is not On-Air: `why` `uplink_not_ready`, category `Telecom`, reason `Uplink Site Not Ready`. One row per site: a site that also has a late or blocked task keeps that row and gets `uplink_not_ready` true with `uplink_site_code` and `uplink_site_name`. `IssueStoppedRow.task_code`, `stage_code` and the task name fields can be null on an uplink-only row; `counts.uplink_not_ready` is new. Computed, never stored; no table, setting, route or permission change.
     - 0.15.4990 (2026-12-04): the table text alignment option takes a third value, `end` (migration 4990, mirror `db/sql/4990_table_align_end.sql`; plan `docs/plans/2026-12-04-table-align-end.md`). Additive. `TableDisplay.align` (GET/PUT `/settings/table-display`) and the `display.align` of a saved view accept `start`, `center` or `end`; a stored value reads as before. The option moves the data rows and the column headers together. `admin_set_table_display` is changed in place; no table, no route, no permission change.
     - 0.15.1625 (2026-12-01): suggested links on save (L2; migration 1625, mirror `db/sql/1625_link_suggest.sql`). Additive, read only. New `GET /registers/{key}/link-suggest/{field}?site_id=&hint=` (`getRegisterLinkSuggest`): up to 3 records to propose for an empty declared link field, from the same candidates and under the same rights as the picker (`link-options`); ranked exact text of `hint` (a number typed in the record), contains, same site, most recent, each with its `reason`. Nothing is saved; the web form fills the field on one click. No table, grant, role or permission change.
@@ -24887,7 +24887,7 @@ paths:
     put:
       tags: [tasks]
       operationId: editComment
-      summary: Edit a comment you wrote, within 15 minutes (0.15.8049, WF-07)
+      summary: Edit a comment you wrote, within 15 minutes (0.15.8032, WF-07)
       description: Only the author, and only until 15 minutes after the comment was written (403 `action_forbidden` for anyone else, 409 `invalid_transition` after the window, 404 for a comment the caller cannot read). The replaced text is kept in `edit_history` and the change is audited (before and after text). Mentions, replies, the field and reactions of the comment are unchanged. A comment is never deleted. Task and register comments alike.
       x-db-path: comment_edit
       requestBody:
@@ -29202,10 +29202,10 @@ components:
         parent_id: { type: [string, 'null'], format: uuid, description: '0.15.833 (0833). The first comment of the thread this one answers; null for a first comment. One level only.' }
         cell_key: { type: [string, 'null'], maxLength: 80, description: '0.15.833 (0833). The field of the record the comment is about (a register field code or a task field such as actual_date); null for a comment on the whole record. A reply keeps the field of its thread.' }
         created_at: { type: string, format: date-time }
-        edited_at: { type: [string, 'null'], format: date-time, description: '0.15.8049 (WF-07). The time of the last edit by the author; null when the comment was never edited.' }
+        edited_at: { type: [string, 'null'], format: date-time, description: '0.15.8032 (WF-07). The time of the last edit by the author; null when the comment was never edited.' }
         edit_history:
           type: array
-          description: '0.15.8049 (WF-07). Every text the edits replaced, oldest first. Empty when the comment was never edited.'
+          description: '0.15.8032 (WF-07). Every text the edits replaced, oldest first. Empty when the comment was never edited.'
           items:
             type: object
             required: [body, replaced_at]

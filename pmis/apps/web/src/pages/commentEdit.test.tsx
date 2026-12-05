@@ -11,7 +11,7 @@ const mk = (id: string, authorId: string, createdMsAgo: number, over: Partial<Co
   created_at: new Date(Date.now() - createdMsAgo).toISOString(), ...over,
 });
 
-/** WF-07 (0.15.8049): the author edits a comment for 15 minutes and the earlier texts stay visible. The server is the judge of the window. */
+/** WF-07 (0.15.8032): the author edits a comment for 15 minutes and the earlier texts stay visible. The server is the judge of the window. */
 describe('Comment edit', () => {
   it('offers Edit to the author inside 15 minutes only, saves the new text, and hides it for others and after the window', async () => {
     await signIn('pm');
