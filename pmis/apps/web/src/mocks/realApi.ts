@@ -872,8 +872,6 @@ export const REAL_API_AUTH_USERS = [
   ['delete', '/daily-plans/:date/regions/:regionId/claim'],
   ['post', '/daily-plans/:date/regions/:regionId/triage'],
   ['get', '/warehouse/items/:id/history'],
-  ['get', '/settings/training-assignment'],
-  ['put', '/settings/training-assignment'],
   ['post', '/daily-plans/:date/regions/:regionId/sites'],
   ['patch', '/daily-plans/:date/regions/:regionId/sites/:siteId'],
   ['delete', '/daily-plans/:date/regions/:regionId/sites/:siteId'],
