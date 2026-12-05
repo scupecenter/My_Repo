@@ -63,7 +63,7 @@ export class MyWorkService {
       OR (k.rule::text <> 'all_members' AND wf_is_eligible(t.id, k.kind, ${me}::uuid)
           AND (t.ball_in_court_user_id IS NULL OR NOT wf_is_eligible(t.id, k.kind, t.ball_in_court_user_id))),
       false)`; // never null, so NOT mine is a plain boolean
-    const conds: Prisma.Sql[] = [Prisma.sql`t.state IN ('open', 'entry', 'in_review', 'in_approval')`, Prisma.sql`k.kind IS NOT NULL`];
+    const conds: Prisma.Sql[] = [Prisma.sql`t.state IN ('open', 'entry', 'in_review', 'in_approval')`, Prisma.sql`k.kind IS NOT NULL`, Prisma.sql`s.overall_status <> 'cancelled'`]; // SC-2: tasks of a cancelled site drop out of My Work, derived live from the site
     if (regions !== null) conds.push(Prisma.sql`t.region_id = ANY(${regions}::int[])`);
     if (bucket === 'waiting') {
       conds.push(Prisma.sql`t.state IN ('in_review', 'in_approval')`);

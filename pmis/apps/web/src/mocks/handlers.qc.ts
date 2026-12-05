@@ -5,7 +5,7 @@ import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
 import type { DocumentSlot, SiteDetail } from '@/api/types';
 import type { DocumentsQcSettings, Snag, SnagSeverity, SnagType } from '@/api/qc';
-import { db, stepUpValid, viewer } from './db';
+import { db, stepUpValid, viewer, mockExtraGrants } from './db';
 import { guard, problem, stepUp } from './handlers';
 import { rejectReason } from './handlers.documents';
 import { uid } from './ids';
@@ -23,7 +23,10 @@ const isPm = () => viewer()?.key === 'pm';
 const siteCustom = new Map<string, { custom: Record<string, unknown>; version: number }>();
 /** Contract 0.15.6: direct admin edits of a site (mock store; the real API audits them). */
 type MockEdit = { id: string; entity: 'site'; site_id: string; task_id: null; kind: 'site_edit' | 'gate_moved_past_open'; reason: string; before: Record<string, unknown>; after: Record<string, unknown>; created_at: string; reverted_at: string | null; revertible: boolean; acted_by?: { id: string; display_name: string } };   // 0.15.43: no acted_by for a rule override
+const mockHasEditSiteCode = () => mockExtraGrants.some((g) => g.module_key === 'sites.edit_site_code' && g.action === 'administer');
+
 export const siteAdminEdits: MockEdit[] = [];
+export const siteCodeChanges: { site_id: string; new_code: string; reason: string }[] = [];
 // contract 0.12.10 (Q225): near_airport changes the permits, so it is changed by a Change Control proposal, never by PATCH
 const SITE_FIELDS = [{ code: 'near_airport', label_en: 'Near an airport', label_ar: 'قريب من مطار', type: 'bool' as const, section: 'Site', required: false, requires_approval: true }];
 /** Change Control drafts opened by POST /sites/{id}/change-proposals (mock store). */
@@ -155,6 +158,13 @@ export const qcHandlers = [
     return HttpResponse.json(qcSiteDetail(detail(siteIndex(id))), { headers: { ETag: `"${next.version}"` } });
   }),
 
+  // ---- SC-1: the open work a Cancellation leaves behind (display only), and the Change Site ID path (System Admin with the edit-Site-ID grant; reason, step-up, If-Match).
+  http.get(`${B}/sites/:id/cancel-impact`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const id = params.id as string, i = siteIndex(id);
+    if (i < 0) return problem(404, 'not_found', 'Site not found');
+    return HttpResponse.json({ site_id: id, site_code: detail(i).site_code, overall_status: 'in_progress', open_tasks: 4, open_snags: 2, registers: [{ register_key: 'procurement', name_en: 'Procurement', name_ar: 'المشتريات', count: 3 }] });
+  }),
   // ---- Contract 0.15.6: the direct admin edit of a site and its revert (a System Admin only; reason and step-up).
   http.post(`${B}/sites/:id/admin-edits`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
@@ -174,6 +184,24 @@ export const qcHandlers = [
     const edit: MockEdit = { id: crypto.randomUUID(), entity: 'site', site_id: id, task_id: null, kind: 'site_edit', reason: b.reason.trim(), before, after, created_at: new Date().toISOString(), reverted_at: null, revertible: true, acted_by: { id: viewer()!.key, display_name: viewer()!.key } };
     siteAdminEdits.push(edit);
     return HttpResponse.json({ changed: true, override_id: edit.id, fields: Object.keys(after) });
+  }),
+
+  // ---- Contract 0.15.4071: change the Site ID (System Admin + the right sites.edit_site_code; reason and step-up).
+  http.post(`${B}/sites/:id/change-code`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const id = params.id as string;
+    if (siteIndex(id) < 0) return problem(404, 'not_found', 'Site not found');
+    if (!isPm()) return problem(403, 'action_forbidden', 'The right to change a Site ID is required (sites.edit_site_code).');
+    if (!mockHasEditSiteCode()) return problem(403, 'action_forbidden', 'The right to change a Site ID is required (sites.edit_site_code).');
+    if (!stepUpValid()) return stepUp();
+    const b = (await request.json().catch(() => ({}))) as { new_code?: string; reason?: string };
+    if (!b.new_code || b.new_code.trim() === '') return fields({ path: '/new_code', code: 'required' });
+    if (!b.reason || b.reason.trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!/^[A-Za-z0-9-]{3,40}$/.test(b.new_code.trim())) return fields({ path: '/new_code', code: 'invalid' });
+    const other = Array.from({ length: 40 }, (_, n) => n).map((n) => ({ n, d: n === siteIndex(id) ? null : detail(n) })).find((x) => x.d && x.d.site_code === b.new_code!.trim());
+    if (other?.d) return problem(409, 'duplicate_active_site', 'An active site holds this Site ID', { existing_id: other.d.id, existing_code: other.d.site_code, existing_name_en: other.d.name, existing_name_ar: other.d.name_ar ?? null });
+    siteCodeChanges.push({ site_id: id, new_code: b.new_code.trim().toUpperCase(), reason: b.reason.trim() });
+    return HttpResponse.json({ changed: true });
   }),
   http.post(`${B}/overrides/:oid/revert`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
@@ -450,6 +478,7 @@ export const qcHandlers = [
 
 /** Test helper: an empty snag store and no edited site field. */
 export function resetQcMocks() {
+  siteCodeChanges.length = 0;
   SNAGS.clear(); siteCustom.clear(); recSlots.clear(); siteProposals.length = 0; siteAdminEdits.length = 0;
   severities = { items: SEVERITIES_SEED.map((x) => ({ ...x })), version: 1 };
   qcSettings = { ...SETTINGS_SEED };

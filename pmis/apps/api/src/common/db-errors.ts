@@ -61,6 +61,16 @@ export function mapWfError(message: string): ProblemException | null {
   switch (m[1]) {
     case 'not_found':
       return new ProblemException(404, 'not_found', { detail: detail ?? 'The task does not exist or is not visible to you.' });
+    case 'duplicate_active_site': {
+      const ex: Record<string, unknown> = {};
+      for (const k of ['existing_id', 'existing_code', 'existing_name_en', 'existing_name_ar']) {
+        if (typeof extra[k] === 'string') ex[k] = extra[k];
+      }
+      return new ProblemException(409, 'duplicate_active_site', {
+        detail: detail ?? 'An active site has this Site ID.',
+        extra: Object.keys(ex).length > 0 ? ex : undefined,
+      });
+    }
     case 'duplicate':
       return new ProblemException(409, 'duplicate', {
         detail: detail ?? 'It exists already.',

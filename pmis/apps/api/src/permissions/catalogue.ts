@@ -144,6 +144,9 @@ export const RIGHT_GRANTS: Record<string, Grant[]> = {
   // P10 (Q117): share saved views with others (sv_share_scope), and manage everyone's shared views (sv_is_manager).
   'views.share': [['views', 'create']],
   'views.manage': [['views', 'administer']],
+  // 0.15.4071: change the Site ID of a site. site_admin_change_code checks this grant directly, without the admin bypass, so a System Admin
+  // needs it too; granted to nobody by default.
+  'sites.edit_site_code': [['sites.edit_site_code', 'administer']],
 };
 
 export const DELEGABLE_RIGHTS = Object.keys(RIGHT_GRANTS);

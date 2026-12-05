@@ -28,6 +28,7 @@ const EXCLUDED: Record<string, string> = {
   'components/AnnouncementPopup.tsx': 'drafts are per announcement and live inside the popup dialog',
   'components/CardTools.tsx': 'the editing flag only opens a small note panel (a note kept in this browser, 500 characters at most) with its own Save and Cancel buttons; nothing is sent to the server',
   // OPEN GAPS found by this scan, still to be wired (listed so the test stays honest; remove the entry when wired). None left: SlaRules and NavLayoutEditor are wired.
+  'components/SiteChangeCode.tsx': 'an inline two-field form on the site page, not a drawer or a route: Cancel closes it and nothing is saved until Apply',
   'pages/settings/RecycleBin.tsx': 'row selector for a FormDialog',
   'pages/settings/FinanceReadersPanel.tsx': 'the draft seeds a FormDialog, which guards its own typed input',
 };
