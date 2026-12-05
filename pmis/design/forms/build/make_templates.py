@@ -37,7 +37,7 @@ table.t tr, table.kv tr, .sig td{ break-inside:avoid; page-break-inside:avoid; }
 def foot(label):
     return ""
 
-LABELS = {'DN':'GSDN CW DN','RN':'GSDN CW RN','PAC':'GSDN CW PAC','FAC':'GSDN CW FAC'}
+LABELS = {'DN':'CW DN','RN':'CW RN','PAC':'CW PAC','FAC':'CW FAC'}
 def V(x): return ('v', x)
 SIG = ('blank',)
 def CB(x): return ('cb', x)
@@ -151,7 +151,7 @@ def build_move(name, ref_label):
     tail = fill_all(tail, tq)
     # keep remarks+signatures together
     tail = '<div class="keep">' + tail + '</div>'
-    body = pre + sec2 + tail + foot('GSDN CW &middot; %s' % name)
+    body = pre + sec2 + tail + foot('CW &middot; %s' % name)
     # sheet wrapper: pre starts with <div class="sheet">; close it
     body += '</div>'
     write(name, head, body)
@@ -190,7 +190,7 @@ def build_pac():
       '{{#each boq}}<tr><td class="c">{{no}}</td><td>{{item_code}}</td><td>{{description}}</td><td class="c">{{uom}}</td><td class="c">{{qty}}</td><td>{{remark}}</td></tr>{{/each}}'
       '{{#each blank_rows}}<tr class="blank"><td class="c">{{no}}</td><td></td><td></td><td></td><td></td><td></td></tr>{{/each}}</tbody></table>')
     rem = '<div class="keep"><div style="margin-top:8px;font-size:11px"><b style="color:#005088">Remarks:</b></div><div class="fta v-box" style="min-height:120px" dir="auto">{{pac.final_remarks}}</div></div>'
-    body = a + chk + snag + boq + rem + foot('GSDN CW Acceptance &middot; PAC') + '</div>'
+    body = a + chk + snag + boq + rem + foot('CW Acceptance &middot; PAC') + '</div>'
     write('PAC', head, body)
 
 # ---------------------------------------------------------------- FAC
@@ -204,7 +204,7 @@ def build_fac():
          V('signatories.project_manager.name'), V('signatories.project_manager.date'), SIG]
     body = fill_all(body, q)
     i = body.index('<div class="keep">\n<div class="foot">')
-    body = body[:i] + foot('GSDN CW Acceptance &middot; FAC')
+    body = body[:i] + foot('CW Acceptance &middot; FAC')
     body = body.rstrip() + '</div>'
     write('FAC', head, body)
 

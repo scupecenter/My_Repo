@@ -313,7 +313,7 @@ describe('0134: a gate the site moved past is open, MW alignment is N/A without 
             await db.query(`SELECT set_config('pmis.nmw_task', $1, true), set_config('pmis.hgd_gate', $2, true)`, [d8, `${s.id}:G5`]);
           }
           await db.query(`SET LOCAL ROLE ${role}`);
-          await expect(db.query(sql)).rejects.toThrow(/written only through wf_\* functions|written only by GSDN Workspace/);
+          await expect(db.query(sql)).rejects.toThrow(/written only through wf_\* functions|written only by PMIS/);
         } finally {
           await db.query('ROLLBACK');
         }

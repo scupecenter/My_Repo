@@ -64,6 +64,7 @@ import { SiteMasterColumns } from './SiteMasterColumns';
 import { DashboardSettings } from './DashboardSettings';
 import { GoalsSettings } from './GoalsSettings';
 import { Identity } from './Identity';
+import { ProductName } from './ProductName';
 import { SecurityLocks } from './SecurityLocks';
 import { SecurityPages } from './SecurityPages';
 import { FileLimitsSettings } from './FileLimitsSettings';
@@ -313,7 +314,7 @@ export function SettingsRoutes() {
         <Route index element={<Navigate to="sla" replace />} />
         <Route path="all" element={<SettingsIndex />} />
         <Route path="access" element={<AccessHub />} />
-        <Route path="identity" element={<><WhereUsed id="identity" /><Identity /></>} />
+        <Route path="identity" element={<><WhereUsed id="identity" /><Identity /><ProductName /></>} />
         <Route path="screens" element={<TabFrame tab="screens" />}>
           <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<><DashboardScreenSettings /><DashboardSettings /><DashNumberFormatSettings /><DashEmptyStateSettings /><DashDefaultFilterSettings /><DashCompareAllSettings /><DashKeyboardSettings /><DashPrintSettings /></>} />

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# GSDN Workspace: reset the PROJECT DATA of a server, keeping users, accounts and configuration (owner request, scope approved 2026-11-23).
+# Workspace: reset the PROJECT DATA of a server, keeping users, accounts and configuration (scope of 2026-11-23).
 # The contract (every table, KEEP / DELETE / MIXED, with the reason) is docs/ops/data-reset.md; the database part is reset-project-data.sql, a
 # wrapper of data_reset_core (migration 0146). With two or more System Admins the same reset is also offered in Settings > Data reset (four eyes).
 #
 # Run as root on the server:
 #   sudo bash pmis/tools/data-reset/reset-project-data.sh                       dry run (the default): counts per table, changes nothing
-#   sudo bash pmis/tools/data-reset/reset-project-data.sh --execute --reason "Owner request 2026-11-23: start the real data load"
+#   sudo bash pmis/tools/data-reset/reset-project-data.sh --execute --reason "Start the real data load"
 #   sudo bash pmis/tools/data-reset/reset-project-data.sh --parts issues,risks        dry run of a chosen scope (migration 0152)
 #
 # --parts a,b,c resets only the chosen parts (codes of data_reset_parts(), docs/ops/data-reset.md "Parts"); the database adds every part that depends
@@ -113,7 +113,7 @@ trap cleanup EXIT
 # ------------------------------------------------------------------------------------------------------------------------------------------------
 # Dry run (always first)
 # ------------------------------------------------------------------------------------------------------------------------------------------------
-echo "GSDN Workspace project data reset: database $DB_NAME (port $DB_PORT), documents in $STORAGE_DIR"
+echo "PMIS project data reset: database $DB_NAME (port $DB_PORT), documents in $STORAGE_DIR"
 echo
 psql_su -v execute=false -v parts="$PARTS" < "$SQL_FILE" > "$WORK/plan.txt" || die "The dry run failed (see the message above). Nothing was changed."
 print_plan "$WORK/plan.txt"
