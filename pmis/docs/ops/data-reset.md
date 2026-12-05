@@ -467,6 +467,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 |---|---|---|
 | audit_log | KEEP | Audit Log, 10 years, never deleted. Grows by the reset row only. |
 | audit_log_chain | KEEP | Its hash chain. Grows by the reset row only. |
+| audit_log_archive | KEEP | Append-only archive of purged Audit Log rows (1844); written by the nightly purge only, read by a System Admin through the audited reader. A reset leaves it untouched. |
 | audit_field_changes | KEEP | Field-level rows of the Audit Log. |
 | security_log | KEEP | Sign-in and security log. Grows by one `session_ended` row per ended session. |
 | security_log_chain | KEEP | Its hash chain. |
