@@ -304,6 +304,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/document-search-index/ocr-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save the OCR options of scanned documents (System Admin)
+         * @description 0.15.1471 (migration 1471, `admin_save_document_ocr_options`): languages, pages per PDF, largest file and files per run of the OCR pass. System Admin only, a reason and If-Match (`ocr_options_version` of the status answer), audited. The switch stays with `ocr-enabled`.
+         */
+        put: operations["setDocumentSearchOcrOptions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/login": {
         parameters: {
             query?: never;
@@ -3719,26 +3739,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/matrix/levels": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * How every kind of record is approved, in one shape (read only, admin)
-         * @description 0.15.1172 (FR-7 phase 1, migration 1167). The two fixed levels and, for the workflow tasks and each register, the number of active matrix cells that use each rule at the entry and approve level. Read only. Same gate as `GET /matrix/simulate`.
-         */
-        get: operations["getLevelOverview"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/matrix/coverage": {
         parameters: {
             query?: never;
@@ -4949,26 +4949,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/finance-hub/controls": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Finance controls over the existing registers (0.15.1065)
-         * @description 3-way match per order, duplicate invoices and the custody report per person. Derived and read only. Each part is null when the caller cannot view its register and reads only the rows the register screen would show.
-         */
-        get: operations["getFinanceControls"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/finance-hub/summary": {
         parameters: {
             query?: never;
@@ -6072,7 +6052,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/alert-rules/{id}/dry-run": {
+    "/settings/entity-locks": {
         parameters: {
             query?: never;
             header?: never;
@@ -6080,10 +6060,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * What an alert rule would send now, nothing is sent (0.15.1478)
-         * @description 0.15.1478 (migration 1478): System Admin. Evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back, so nothing is sent and no journal row stays. Works for a switched-off rule too. Targets already notified in the current period are not counted again.
+         * Whether sites and documents can be locked (0.15.1470)
+         * @description 0.15.1470 (migration 1470): the settings `locks.site.enabled` and `locks.document.enabled`, both off by default. System Admin only.
          */
-        get: operations["getAlertRuleDryRun"];
+        get: operations["getEntityLockSettings"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6092,19 +6072,21 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/alert-rules/{id}/log": {
+    "/settings/entity-locks/{kind}": {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                kind: "site" | "document";
+            };
             cookie?: never;
         };
+        get?: never;
         /**
-         * The log of one alert rule (0.15.1478)
-         * @description 0.15.1478 (migration 1478): System Admin. The last 50 runs and the last 50 firings of the rule, newest first.
+         * Switch locks of sites or documents on or off (0.15.1470)
+         * @description 0.15.1470 (migration 1470, `admin_save_entity_lock_setting`): System Admin only, a reason and If-Match (the version of that kind). Audited.
          */
-        get: operations["getAlertRuleLog"];
-        put?: never;
+        put: operations["putEntityLockSetting"];
         post?: never;
         delete?: never;
         options?: never;
@@ -6701,66 +6683,6 @@ export interface paths {
          * @description K5 (migration 0878). Points within plus or minus `adjust_bound` of the settings; 0 clears it. System Admin, or a delegate of `settings` edit for all regions.
          */
         post: operations["setCompanyScoreAdjustment"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/reports/company-score/freeze": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Freeze the score of every active company as one month
-         * @description K7 (migration 1181). Stores total, base, rank, factor lines and adjustment of each active company under `period` (YYYY-MM, not in the future). A month already frozen for a company is skipped and never changed. System Admin, or a delegate of `settings` edit for all regions; reason required; audited as `company_score_freeze`.
-         */
-        post: operations["freezeCompanyScore"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/reports/company-score/history": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The ranking as frozen for one month
-         * @description K7 (migration 1181). Needs `contractors` view. `period` is YYYY-MM (400 otherwise). Best rank first.
-         */
-        get: operations["getCompanyScoreHistoryOfMonth"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/companies/{party_id}/score/history": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Frozen monthly scores of one company with the trend
-         * @description K7 (migration 1181). Needs `contractors` view. Newest month first; each row has `change` and `direction` (up, down, flat, none) against the month before.
-         */
-        get: operations["getCompanyScoreHistory"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7705,7 +7627,7 @@ export interface paths {
          *     menu entry is hidden for everyone else). The plan is the one list of the operator script and of this page (`data_reset_plan`): every table with its decision and the
          *     rows that would be deleted and kept now. `backup` is the latest successful database backup recorded in the System Log (source `backup`, level `info`, written by
          *     `infra/backup/db-backup.sh`); a run is refused unless it is younger than `settings.backup_max_age_hours`. `single_admin` is true while fewer than two System Admins
-         *     are active: then no request can be made and the reset is done on the server with `tools/data-reset/reset-project-data.sh`. `request` is the open request, `last_request`
+         *     are active: then no request can be made and the reset is done on the server with `infra/scripts/reset-project-data.sh`. `request` is the open request, `last_request`
          *     the latest closed one (with its result and the restore instructions on the page). `storage` tells whether the documents are on local disk (the only store the file move
          *     supports) or in S3/MinIO (a run is then refused, 409 `storage_not_supported`).
          */
@@ -8755,142 +8677,6 @@ export interface paths {
          *     before and after. Reading and changing the lock keys is never locked, so an admin can always turn a lock off again.
          */
         put: operations["setSecurityLocks"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/access-explanation": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Why a user holds a (module, action) grant (0.15.899)
-         * @description The sources that grant the action to the user, in plain rows: System Admin membership, each active assignment whose profile grants match (role, profiles,
-         *     grants, regions), and each effective delegation that covers it (grantor, grants, regions, full). A user asks about themself; asking about someone else needs
-         *     System Admin (403 `action_forbidden`). N-092, read-only part (migration 0899).
-         */
-        get: operations["getAccessExplanation"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/access-review": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Who can use a module, with which actions (System Admin only) (0.15.899)
-         * @description Every active user with at least one action in the module (or System Admin membership), with the actions. Read-only; it reports, it changes nothing.
-         *     N-092, read-only part (migration 0899).
-         */
-        get: operations["getAccessReview"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/view-log-settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Which sensitive reads the who-viewed log records (System Admin only) (0.15.899)
-         * @description The `security.view_log` setting (migration 0899). Empty `entity_types` by default: nothing is recorded until a System Admin turns types on.
-         */
-        get: operations["getViewLogSettings"];
-        /**
-         * Set which sensitive reads are recorded (System Admin, reason, step-up, If-Match, audited) (0.15.899)
-         * @description System Admin only (403 `action_forbidden` otherwise). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required.
-         *     Allowed values: `staff`, `site`, `audit` (422 `invalid` otherwise). Saving the setting already in force is 409 `invalid_transition`.
-         *     Audited `security_view_log_update` with before and after.
-         */
-        put: operations["setViewLogSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/view-log": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The who-viewed log rows (System Admin only) (0.15.899)
-         * @description The recent `record_view` rows (newest first, at most 500), optionally one entity type. Rows exist only for the types the setting records.
-         *     N-092, read-only part (migration 0899).
-         */
-        get: operations["getViewLog"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/security-pages-access": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * May the caller open the security settings pages? (0.15.893)
-         * @description Every signed-in user may read it; it answers `may_view` only. The web hides Settings > Security when it is false. N-050 (migration 0893).
-         */
-        get: operations["getSecurityPagesAccess"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/security-role-access": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The roles allowed to open the security settings pages (0.15.893)
-         * @description System Admin or a delegate of `settings` edit (403 `action_forbidden` otherwise). Lists every active role with its `allowed` flag (setting `security.settings_roles`, empty by default). N-050 (migration 0893).
-         */
-        get: operations["getSecurityRoleAccess"];
-        /**
-         * Set the roles allowed to open the security settings pages (System Admin, reason, step-up, If-Match, audited) (0.15.893)
-         * @description System Admin only (403 `action_forbidden` otherwise, a delegate included). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412)
-         *     are required. Every id must be an active role (422 `unknown`). Saving the list already in force is 409 `invalid_transition`. Audited
-         *     `security_settings_roles_update` with before and after. N-050 (migration 0893).
-         */
-        put: operations["setSecurityRoleAccess"];
         post?: never;
         delete?: never;
         options?: never;
@@ -13579,41 +13365,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/warehouse/stores": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Stores of the regions the caller may read (contract 0.15.1540) */
-        get: operations["listWarehouseStores"];
-        put?: never;
-        /** Create a store (System Admin or a delegate of warehouse.items.edit for all regions) */
-        post: operations["createWarehouseStore"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/warehouse/stores/{store_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Change or switch off a store (a store is never deleted) */
-        put: operations["putWarehouseStore"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/warehouse/reorder-limits": {
         parameters: {
             query?: never;
@@ -14073,7 +13824,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                kind: "wh_item" | "wh_movement" | "daily_plan_row";
+                kind: "wh_item" | "wh_movement" | "daily_plan_row" | "site";
                 field: string;
             };
             cookie?: never;
@@ -14097,7 +13848,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                kind: "wh_item" | "wh_movement" | "daily_plan" | "daily_plan_row";
+                kind: "wh_item" | "wh_movement" | "daily_plan" | "daily_plan_row" | "site" | "document";
                 target_id: string;
             };
             cookie?: never;
@@ -14262,6 +14013,23 @@ export interface paths {
          * @description Covers `qty` from the lots of the item, the oldest expiry first (a lot without a date last). A suggestion only, nothing is reserved. `short` is what the lots cannot cover.
          */
         get: operations["suggestStockLots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/movements/{id}/pick-list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pick list of a movement (contract 0.15.1595) */
+        get: operations["getPickList"];
         put?: never;
         post?: never;
         delete?: never;
@@ -17072,6 +16840,317 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/matrix/levels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How every kind of record is approved, in one shape (read only, admin)
+         * @description 0.15.1172 (FR-7 phase 1, migration 1167). The two fixed levels and, for the workflow tasks and each register, the number of active matrix cells that use each rule at the entry and approve level. Read only. Same gate as `GET /matrix/simulate`.
+         */
+        get: operations["getLevelOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance-hub/controls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Finance controls over the existing registers (0.15.1065)
+         * @description 3-way match per order, duplicate invoices and the custody report per person. Derived and read only. Each part is null when the caller cannot view its register and reads only the rows the register screen would show.
+         */
+        get: operations["getFinanceControls"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/alert-rules/{id}/dry-run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What an alert rule would send now, nothing is sent (0.15.1478)
+         * @description 0.15.1478 (migration 1478): System Admin. Evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back, so nothing is sent and no journal row stays. Works for a switched-off rule too. Targets already notified in the current period are not counted again.
+         */
+        get: operations["getAlertRuleDryRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/alert-rules/{id}/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The log of one alert rule (0.15.1478)
+         * @description 0.15.1478 (migration 1478): System Admin. The last 50 runs and the last 50 firings of the rule, newest first.
+         */
+        get: operations["getAlertRuleLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/company-score/freeze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Freeze the score of every active company as one month
+         * @description K7 (migration 1181). Stores total, base, rank, factor lines and adjustment of each active company under `period` (YYYY-MM, not in the future). A month already frozen for a company is skipped and never changed. System Admin, or a delegate of `settings` edit for all regions; reason required; audited as `company_score_freeze`.
+         */
+        post: operations["freezeCompanyScore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/company-score/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The ranking as frozen for one month
+         * @description K7 (migration 1181). Needs `contractors` view. `period` is YYYY-MM (400 otherwise). Best rank first.
+         */
+        get: operations["getCompanyScoreHistoryOfMonth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/{party_id}/score/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Frozen monthly scores of one company with the trend
+         * @description K7 (migration 1181). Needs `contractors` view. Newest month first; each row has `change` and `direction` (up, down, flat, none) against the month before.
+         */
+        get: operations["getCompanyScoreHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/access-explanation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Why a user holds a (module, action) grant (0.15.899)
+         * @description The sources that grant the action to the user, in plain rows: System Admin membership, each active assignment whose profile grants match (role, profiles,
+         *     grants, regions), and each effective delegation that covers it (grantor, grants, regions, full). A user asks about themself; asking about someone else needs
+         *     System Admin (403 `action_forbidden`). N-092, read-only part (migration 0899).
+         */
+        get: operations["getAccessExplanation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/access-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who can use a module, with which actions (System Admin only) (0.15.899)
+         * @description Every active user with at least one action in the module (or System Admin membership), with the actions. Read-only; it reports, it changes nothing.
+         *     N-092, read-only part (migration 0899).
+         */
+        get: operations["getAccessReview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/view-log-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which sensitive reads the who-viewed log records (System Admin only) (0.15.899)
+         * @description The `security.view_log` setting (migration 0899). Empty `entity_types` by default: nothing is recorded until a System Admin turns types on.
+         */
+        get: operations["getViewLogSettings"];
+        /**
+         * Set which sensitive reads are recorded (System Admin, reason, step-up, If-Match, audited) (0.15.899)
+         * @description System Admin only (403 `action_forbidden` otherwise). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required.
+         *     Allowed values: `staff`, `site`, `audit` (422 `invalid` otherwise). Saving the setting already in force is 409 `invalid_transition`.
+         *     Audited `security_view_log_update` with before and after.
+         */
+        put: operations["setViewLogSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/view-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The who-viewed log rows (System Admin only) (0.15.899)
+         * @description The recent `record_view` rows (newest first, at most 500), optionally one entity type. Rows exist only for the types the setting records.
+         *     N-092, read-only part (migration 0899).
+         */
+        get: operations["getViewLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/security-pages-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * May the caller open the security settings pages? (0.15.893)
+         * @description Every signed-in user may read it; it answers `may_view` only. The web hides Settings > Security when it is false. N-050 (migration 0893).
+         */
+        get: operations["getSecurityPagesAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/security-role-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The roles allowed to open the security settings pages (0.15.893)
+         * @description System Admin or a delegate of `settings` edit (403 `action_forbidden` otherwise). Lists every active role with its `allowed` flag (setting `security.settings_roles`, empty by default). N-050 (migration 0893).
+         */
+        get: operations["getSecurityRoleAccess"];
+        /**
+         * Set the roles allowed to open the security settings pages (System Admin, reason, step-up, If-Match, audited) (0.15.893)
+         * @description System Admin only (403 `action_forbidden` otherwise, a delegate included). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412)
+         *     are required. Every id must be an active role (422 `unknown`). Saving the list already in force is 409 `invalid_transition`. Audited
+         *     `security_settings_roles_update` with before and after. N-050 (migration 0893).
+         */
+        put: operations["setSecurityRoleAccess"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/stores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stores of the regions the caller may read (contract 0.15.1540) */
+        get: operations["listWarehouseStores"];
+        put?: never;
+        /** Create a store (System Admin or a delegate of warehouse.items.edit for all regions) */
+        post: operations["createWarehouseStore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/stores/{store_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change or switch off a store (a store is never deleted) */
+        put: operations["putWarehouseStore"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/api-tokens": {
         parameters: {
             query?: never;
@@ -17144,39 +17223,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** @description 0.15.731. The API token setting (`security.api_tokens`, migration 0890). */
-        ApiTokenSetting: {
-            enabled: boolean;
-            max_days: number;
-            max_per_user: number;
-            scopes: string[];
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-            /** @description The ETag value. */
-            version: number;
-            can_edit: boolean;
-        };
-        /** @description 0.15.731. A personal API token. The secret is never part of it. */
-        ApiToken: {
-            /** Format: uuid */
-            id: string;
-            name: string;
-            prefix: string;
-            scopes: string[];
-            /** Format: date-time */
-            expires_at: string;
-            /** Format: date-time */
-            created_at: string;
-            /** Format: date-time */
-            last_used_at?: string | null;
-            /** Format: date-time */
-            revoked_at?: string | null;
-            revoke_reason?: string | null;
-            owner?: components["schemas"]["UserRef"] | null;
-            /** @enum {string} */
-            state: "active" | "expired" | "revoked";
-        };
         LinkFillField: {
             code: string;
             label_en: string;
@@ -17245,7 +17291,7 @@ export interface components {
         };
         LabelLink: {
             /** @enum {string} */
-            kind: "site" | "register_record" | "task" | "document";
+            kind: "site" | "register_record";
             /** Format: uuid */
             ref_id: string;
             /** @description The register key; only for a register_record. */
@@ -18331,8 +18377,36 @@ export interface components {
             ocr_version: number;
             /** @description 0.15.892: files whose text came from OCR. */
             ocr_done: number;
-            /** @description 0.15.892: clean-scan image files and text-less scanned PDF files still to OCR (switch on or off). */
+            /** @description 0.15.892: clean-scan image files and text-less scanned PDF files still to OCR (switch on or off). 0.15.1471: within the largest-file option. */
             ocr_pending: number;
+            ocr_options?: components["schemas"]["DocumentSearchOcrOptionValues"];
+            /** @description 0.15.1471: the version of the OCR options, sent as If-Match to `PUT /admin/document-search-index/ocr-options`. */
+            ocr_options_version?: number;
+        };
+        DocumentSearchOcrOptionValues: {
+            /**
+             * @description 0.15.1471: the OCR languages (default ara+eng).
+             * @enum {string}
+             */
+            langs: "ara" | "eng" | "ara+eng" | "eng+ara";
+            /** @description Pages read per scanned PDF (default 20). */
+            max_pages: number;
+            /** @description Largest file read, in MB (default 15). */
+            max_mb: number;
+            /** @description Files read per run (default 20). */
+            batch: number;
+        };
+        DocumentSearchOcrOptions: {
+            /** @enum {string} */
+            langs: "ara" | "eng" | "ara+eng" | "eng+ara";
+            max_pages: number;
+            max_mb: number;
+            batch: number;
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            /** Format: uuid */
+            updated_by: string | null;
         };
         DocumentSearchOcrSettings: {
             enabled: boolean;
@@ -18839,6 +18913,56 @@ export interface components {
         OverallStatus: "not_started" | "in_progress" | "on_hold" | "completed" | "cancelled";
         /** @enum {string|null} */
         ScopeFlag: "yes" | "na" | null;
+        /** @description 0.15.1497. One serial: its status, its history and its Tools & Equipment record. */
+        SerialLookup: {
+            serial_no: string;
+            /**
+             * @description The stored status in the words of the serial control: In Stock, Dispatched = issued, Returned = faulty (quarantine), Written Off = scrapped.
+             * @enum {string}
+             */
+            state: "in_stock" | "issued" | "faulty" | "scrapped" | "returned_to_supplier" | "other";
+            /** @description The stored status text. */
+            status?: string | null;
+            item: {
+                /** Format: uuid */
+                id: string;
+                code: string;
+                name: string;
+            };
+            site_code?: string | null;
+            pl_invoice_no?: string | null;
+            dn_no?: string | null;
+            rn_no?: string | null;
+            return_condition?: string | null;
+            /** Format: date */
+            dispatch_date?: string | null;
+            /** @description Every document that is not cancelled and names the serial, oldest first. A pending document is listed with its pending status. */
+            history: {
+                /** Format: uuid */
+                movement_id: string;
+                record_type?: string | null;
+                kind: string;
+                /** @enum {string} */
+                status: "pending" | "posted";
+                doc_no?: string | null;
+                site_code?: string | null;
+                condition?: string | null;
+                /** Format: date-time */
+                at: string;
+            }[];
+            /** @description The current Tools & Equipment record with the same Serial No., null when none or when the caller cannot see that register. */
+            equipment?: null | {
+                /** Format: uuid */
+                record_id: string;
+                equipment_no?: string | null;
+                /** Format: uuid */
+                site_id?: string | null;
+                site_code?: string | null;
+                /** Format: date */
+                next_due_date?: string | null;
+                custodian?: components["schemas"]["UserRef"] | null;
+            };
+        };
         Session: {
             authenticated: boolean;
             csrf_token: string;
@@ -19499,6 +19623,27 @@ export interface components {
             code: string;
             /** @enum {string} */
             state: "done" | "current" | "late" | "na" | "planned" | "not_in_workflow";
+        };
+        /** @description 0.15.1510. One lot of a movement line. */
+        StockMovementLot: {
+            lot_no: string;
+            /** Format: date */
+            expiry_date?: string | null;
+            qty: number;
+        };
+        /** @description 0.15.1594. Stock of one item in one store. */
+        StoreStockRow: {
+            /** Format: uuid */
+            item_id: string;
+            item_code: string;
+            item_name: string;
+            uom?: string | null;
+            /** Format: uuid */
+            store_id: string | null;
+            store_code?: string | null;
+            on_hand: number;
+            reserved: number;
+            available: number;
         };
         Stream: {
             /** @description Stable code, for example DESIGN_ACQ, CW, TE, CLOSURE. */
@@ -23612,8 +23757,8 @@ export interface components {
             id: string;
             code: string;
             /** @enum {string} */
-            kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "sla_breach" | "link_empty" | "dlp_ending" | "result_failed" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike" | "link_conflict";
-            /** @description Per kind: sla_breach {party_type?, min_late_days?, min_snags?}, link_empty {register_key?, field_code?, min_rows 1..100000}, dlp_ending {days_before 0..365}, result_failed {register_key, field_code, fail_values[1..20], snag_field?, auto_snag? {snag_type, severity, scope CW|TE} (1368, off when absent)}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}, link_conflict {register_key?, field_code?, min_rows 1..100000} (1477). */
+            kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "sla_breach" | "link_empty" | "dlp_ending" | "result_failed" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike";
+            /** @description Per kind: sla_breach {party_type?, min_late_days?, min_snags?}, link_empty {register_key?, field_code?, min_rows 1..100000}, dlp_ending {days_before 0..365}, result_failed {register_key, field_code, fail_values[1..20], snag_field?}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}. */
             params: {
                 [key: string]: unknown;
             };
@@ -23639,7 +23784,7 @@ export interface components {
         AlertRuleInput: {
             code: string;
             /** @enum {string} */
-            kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "sla_breach" | "link_empty" | "dlp_ending" | "result_failed" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike" | "link_conflict";
+            kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "sla_breach" | "link_empty" | "dlp_ending" | "result_failed" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike";
             params: {
                 [key: string]: unknown;
             };
@@ -24041,6 +24186,20 @@ export interface components {
             /** @description 0.14.2 (Q440). Who confirmed it; null while it is not confirmed. */
             official_confirmed_by?: components["schemas"]["UserRef"] | null;
         };
+        /** @description 0.15.1497. The warehouse valuation setting (`warehouse.valuation`, migration 1497). */
+        WarehouseValuation: {
+            /** @description false until a System Admin turns it on. */
+            enabled: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        WarehouseValuationInput: components["schemas"]["WithReason"] & {
+            enabled: boolean;
+        };
         WeekendDaysRequest: components["schemas"]["WithReason"] & {
             calendar_code?: string;
             /** @description 0 = Sunday. Default [5, 6]. */
@@ -24401,7 +24560,7 @@ export interface components {
             effective_from: string;
         };
         /** @enum {string} */
-        RegisterColumnType: "text" | "long_text" | "number" | "currency" | "percentage" | "date" | "datetime" | "yes_no" | "list" | "multi_list" | "user" | "multi_user" | "site" | "multi_site" | "external_party" | "warehouse_item" | "email" | "phone" | "link" | "document" | "computed" | "auto_number" | "scan" | "child_list";
+        RegisterColumnType: "text" | "long_text" | "number" | "currency" | "percentage" | "date" | "datetime" | "yes_no" | "list" | "multi_list" | "user" | "multi_user" | "site" | "multi_site" | "external_party" | "warehouse_item" | "email" | "phone" | "link" | "document" | "computed" | "auto_number" | "child_list";
         /** @description Settings of an `auto_number` column: a new record without a value gets prefix, the year when `yearly`, and the next number padded to `pad` digits (the highest used with the same head plus one, at least `start`). */
         RegisterColumnAutoNumber: {
             /** @default  */
@@ -25208,6 +25367,21 @@ export interface components {
             po_wo_date?: string;
             order_status?: string;
             external_party?: components["schemas"]["ExternalPartyRef"];
+        };
+        /** @description 0.15.1510. The warehouse lots option (setting `warehouse.lots`, migration 1510). Off by default. */
+        WarehouseLots: {
+            /** @description false (default): no lots anywhere. true: a receipt line and a delivery note line may carry lots, the stock is read per lot and the expiry radar notices lots. */
+            enabled: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            /** @description A System Admin only. */
+            can_edit: boolean;
+        };
+        WarehouseLotsInput: components["schemas"]["WithReason"] & {
+            enabled: boolean;
         };
         /** @description 0.15.91. An approved, active Procurement order a warehouse receipt may name. */
         WarehouseOrderOption: {
@@ -26295,36 +26469,6 @@ export interface components {
             uploaded_files: boolean;
             generated_documents: boolean;
         };
-        /** @description 0.15.893. May the caller open the security settings pages (N-050, migration 0893). */
-        SecurityPagesAccess: {
-            /** @description true for a System Admin, a settings editor, or a holder of an allowed role. */
-            may_view: boolean;
-        };
-        /** @description 0.15.893. One role of the security pages allowlist. */
-        SecurityRoleAccessRole: {
-            /** Format: uuid */
-            id: string;
-            code: string;
-            name_en: string;
-            name_ar?: string | null;
-            /** @description true: holders of this role may open the security settings pages although they only view. */
-            allowed: boolean;
-        };
-        /** @description 0.15.893. The security pages allowlist (setting `security.settings_roles`, migration 0893). */
-        SecurityRoleAccess: {
-            roles: components["schemas"]["SecurityRoleAccessRole"][];
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-            /** @description The ETag value. */
-            version: number;
-            /** @description A System Admin only. */
-            can_edit: boolean;
-        };
-        SecurityRoleAccessInput: components["schemas"]["WithReason"] & {
-            /** @description Every id must be an active role. */
-            allowed_role_ids: string[];
-        };
         /** @description 0.15.190. The admin lock keys (setting `security.locks`, migration 0290). */
         SecurityLocks: {
             /** @description true: no feature may create a public link (checked by `SecurityLocksService.assertSharingAllowed`). */
@@ -26342,57 +26486,6 @@ export interface components {
         SecurityLocksInput: components["schemas"]["WithReason"] & {
             block_public_sharing: boolean;
             disable_export: boolean;
-        };
-        /** @description 0.15.899. Why a user holds a (module, action) grant (migration 0899). */
-        AccessExplanation: {
-            user: components["schemas"]["UserRef"] | null;
-            module: string;
-            action: string;
-            /** @description The same answer `app_has_permission` gives. */
-            allowed: boolean;
-            sources: Record<string, never>[];
-        };
-        /** @description 0.15.899. The active users with at least one action in a module (migration 0899). */
-        AccessReview: {
-            module: string;
-            users: {
-                user: components["schemas"]["UserRef"] | null;
-                system_admin: boolean;
-                actions: string[];
-            }[];
-        };
-        /** @description 0.15.899. Which sensitive reads the who-viewed log records (setting `security.view_log`, migration 0899). */
-        ViewLogSettings: {
-            /** @description Empty by default: nothing is recorded. */
-            entity_types: ("staff" | "site" | "audit")[];
-            /** @description The values the setting accepts. */
-            allowed_types: string[];
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-            /** @description The ETag value. */
-            version: number;
-            /** @description A System Admin only. */
-            can_edit: boolean;
-        };
-        ViewLogSettingsInput: components["schemas"]["WithReason"] & {
-            entity_types: ("staff" | "site" | "audit")[];
-        };
-        /** @description 0.15.899. The recent who-viewed rows (migration 0899). */
-        ViewLog: {
-            rows: {
-                /** Format: date-time */
-                at: string;
-                actor: components["schemas"]["UserRef"] | null;
-                /** @description staff, site or audit. */
-                entity_type: string;
-                entity_id?: string | null;
-                /** Format: uuid */
-                site_id?: string | null;
-                region_id?: number | null;
-            }[];
-            /** @description The types currently recorded. */
-            entity_types: string[];
         };
         /** @description 0.15.191. The support access setting (`security.support_access`, migration 0291). */
         SupportAccessSetting: {
@@ -26488,70 +26581,6 @@ export interface components {
             /** @description The ETag value. */
             version: number;
             can_edit: boolean;
-        };
-        /** @description 0.15.1497. The warehouse valuation setting (`warehouse.valuation`, migration 1497). */
-        WarehouseValuation: {
-            /** @description false until a System Admin turns it on. */
-            enabled: boolean;
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-            /** @description The ETag value. */
-            version: number;
-            can_edit: boolean;
-        };
-        WarehouseValuationInput: components["schemas"]["WithReason"] & {
-            enabled: boolean;
-        };
-        /** @description 0.15.1497. One serial: its status, its history and its Tools & Equipment record. */
-        SerialLookup: {
-            serial_no: string;
-            /**
-             * @description The stored status in the words of the serial control: In Stock, Dispatched = issued, Returned = faulty (quarantine), Written Off = scrapped.
-             * @enum {string}
-             */
-            state: "in_stock" | "issued" | "faulty" | "scrapped" | "returned_to_supplier" | "other";
-            /** @description The stored status text. */
-            status?: string | null;
-            item: {
-                /** Format: uuid */
-                id: string;
-                code: string;
-                name: string;
-            };
-            site_code?: string | null;
-            pl_invoice_no?: string | null;
-            dn_no?: string | null;
-            rn_no?: string | null;
-            return_condition?: string | null;
-            /** Format: date */
-            dispatch_date?: string | null;
-            /** @description Every document that is not cancelled and names the serial, oldest first. A pending document is listed with its pending status. */
-            history: {
-                /** Format: uuid */
-                movement_id: string;
-                record_type?: string | null;
-                kind: string;
-                /** @enum {string} */
-                status: "pending" | "posted";
-                doc_no?: string | null;
-                site_code?: string | null;
-                condition?: string | null;
-                /** Format: date-time */
-                at: string;
-            }[];
-            /** @description The current Tools & Equipment record with the same Serial No., null when none or when the caller cannot see that register. */
-            equipment?: null | {
-                /** Format: uuid */
-                record_id: string;
-                equipment_no?: string | null;
-                /** Format: uuid */
-                site_id?: string | null;
-                site_code?: string | null;
-                /** Format: date */
-                next_due_date?: string | null;
-                custodian?: components["schemas"]["UserRef"] | null;
-            };
         };
         PasskeySettingInput: components["schemas"]["WithReason"] & {
             enabled: boolean;
@@ -26818,6 +26847,22 @@ export interface components {
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        /** @description 0.15.1510. The stock of one lot of an item. */
+        LotLevel: {
+            /** Format: uuid */
+            item_id: string;
+            item_code: string;
+            item_name: string;
+            uom?: string | null;
+            lot_no: string;
+            /** Format: date */
+            expiry_date?: string | null;
+            /** @description Posted receipts of the lot minus posted delivery notes. */
+            on_hand: number;
+            /** @description Pending delivery notes naming the lot. */
+            reserved: number;
+            available: number;
         };
         /** @description 0.14.2 (Q441). The setting `mail.notification_kinds` and the kinds it may name. */
         MailNotificationKinds: {
@@ -28505,6 +28550,8 @@ export interface components {
             uom: string | null;
             reorder_level: number;
             reorder_qty: number | null;
+            /** @description 0.15.1493: optional top stock level (migration 1491); the suggested order quantity is max_level minus available. Saved with PUT /warehouse/reorder-max/{itemId}. */
+            max_level?: number | null;
             available: number;
             below_reorder: boolean;
             version: number;
@@ -28591,44 +28638,6 @@ export interface components {
             /** @description 0.15.1510: optional lots of a PL, OPEN or DN line, only while the option `warehouse.lots` is on (422 `lots_off` otherwise). They add up to at most `qty`; the rest stays unlotted. A DN names only lots a posted receipt brought, and not more than the lot holds (422 `insufficient_lot`). */
             lots?: components["schemas"]["StockMovementLot"][];
         };
-        /** @description 0.15.1510. One lot of a movement line. */
-        StockMovementLot: {
-            lot_no: string;
-            /** Format: date */
-            expiry_date?: string | null;
-            qty: number;
-        };
-        /** @description 0.15.1510. The warehouse lots option (setting `warehouse.lots`, migration 1510). Off by default. */
-        WarehouseLots: {
-            /** @description false (default): no lots anywhere. true: a receipt line and a delivery note line may carry lots, the stock is read per lot and the expiry radar notices lots. */
-            enabled: boolean;
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-            /** @description The ETag value. */
-            version: number;
-            /** @description A System Admin only. */
-            can_edit: boolean;
-        };
-        WarehouseLotsInput: components["schemas"]["WithReason"] & {
-            enabled: boolean;
-        };
-        /** @description 0.15.1510. The stock of one lot of an item. */
-        LotLevel: {
-            /** Format: uuid */
-            item_id: string;
-            item_code: string;
-            item_name: string;
-            uom?: string | null;
-            lot_no: string;
-            /** Format: date */
-            expiry_date?: string | null;
-            /** @description Posted receipts of the lot minus posted delivery notes. */
-            on_hand: number;
-            /** @description Pending delivery notes naming the lot. */
-            reserved: number;
-            available: number;
-        };
         StockMovement: {
             /**
              * Format: uuid
@@ -28713,20 +28722,6 @@ export interface components {
                 /** @description A serial-tracked item names one serial per unit, each in quarantine (status Returned) and in no other pending exit. Other items name none. */
                 serials?: string[];
             }[];
-        };
-        /** @description 0.15.1594. Stock of one item in one store. */
-        StoreStockRow: {
-            /** Format: uuid */
-            item_id: string;
-            item_code: string;
-            item_name: string;
-            uom?: string | null;
-            /** Format: uuid */
-            store_id: string | null;
-            store_code?: string | null;
-            on_hand: number;
-            reserved: number;
-            available: number;
         };
         StockMovementInput: {
             /**
@@ -30271,34 +30266,6 @@ export interface components {
                 te?: components["schemas"]["UserDashboardTab"];
             };
         };
-        LevelRuleCounts: {
-            any_one: number;
-            all_members: number;
-        };
-        LevelOverviewRow: {
-            kind?: string;
-            label_en?: string;
-            label_ar?: string;
-            rows?: number;
-            register_key?: string;
-            name_en?: string;
-            name_ar?: string;
-            enabled?: boolean;
-            entry: components["schemas"]["LevelRuleCounts"];
-            approve: components["schemas"]["LevelRuleCounts"];
-        };
-        LevelOverview: {
-            fixed_levels: number;
-            levels: {
-                level: number;
-                /** @enum {string} */
-                kind: "entry" | "approve";
-                label_en: string;
-                label_ar: string;
-            }[];
-            tasks: components["schemas"]["LevelOverviewRow"];
-            registers: components["schemas"]["LevelOverviewRow"][];
-        };
         /** @description 0.15.585: PUT /me/dashboard-layout/{tab} body. */
         UserDashboardLayoutSave: {
             order: string[];
@@ -30410,7 +30377,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            entity_type: "site" | "register_record" | "task" | "document";
+            entity_type: "site" | "register_record";
             /**
              * Format: uuid
              * @description The site id, or the record entity id (stable across versions).
@@ -31059,6 +31026,10 @@ export interface components {
             /** Format: date-time */
             updated_at: string | null;
             updated_by: components["schemas"]["UserRef"] | null;
+        };
+        EntityLockSettings: {
+            site: components["schemas"]["PartialCreditSettings"];
+            document: components["schemas"]["PartialCreditSettings"];
         };
         /** @description 0.12.7 (Q177): Actual / Planned over the items that have a plan, with the share of the weight they cover. */
         PartialPlanIndex: {
@@ -32096,6 +32067,148 @@ export interface components {
                 is_active?: boolean;
             }[];
         };
+        /** @description 0.15.731. The API token setting (`security.api_tokens`, migration 0890). */
+        ApiTokenSetting: {
+            enabled: boolean;
+            max_days: number;
+            max_per_user: number;
+            scopes: string[];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        /** @description 0.15.731. A personal API token. The secret is never part of it. */
+        ApiToken: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            prefix: string;
+            scopes: string[];
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            last_used_at?: string | null;
+            /** Format: date-time */
+            revoked_at?: string | null;
+            revoke_reason?: string | null;
+            owner?: components["schemas"]["UserRef"] | null;
+            /** @enum {string} */
+            state: "active" | "expired" | "revoked";
+        };
+        /** @description 0.15.893. May the caller open the security settings pages (N-050, migration 0893). */
+        SecurityPagesAccess: {
+            /** @description true for a System Admin, a settings editor, or a holder of an allowed role. */
+            may_view: boolean;
+        };
+        /** @description 0.15.893. One role of the security pages allowlist. */
+        SecurityRoleAccessRole: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name_en: string;
+            name_ar?: string | null;
+            /** @description true: holders of this role may open the security settings pages although they only view. */
+            allowed: boolean;
+        };
+        /** @description 0.15.893. The security pages allowlist (setting `security.settings_roles`, migration 0893). */
+        SecurityRoleAccess: {
+            roles: components["schemas"]["SecurityRoleAccessRole"][];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            /** @description A System Admin only. */
+            can_edit: boolean;
+        };
+        SecurityRoleAccessInput: components["schemas"]["WithReason"] & {
+            /** @description Every id must be an active role. */
+            allowed_role_ids: string[];
+        };
+        /** @description 0.15.899. Why a user holds a (module, action) grant (migration 0899). */
+        AccessExplanation: {
+            user: components["schemas"]["UserRef"] | null;
+            module: string;
+            action: string;
+            /** @description The same answer `app_has_permission` gives. */
+            allowed: boolean;
+            sources: Record<string, never>[];
+        };
+        /** @description 0.15.899. The active users with at least one action in a module (migration 0899). */
+        AccessReview: {
+            module: string;
+            users: {
+                user: components["schemas"]["UserRef"] | null;
+                system_admin: boolean;
+                actions: string[];
+            }[];
+        };
+        /** @description 0.15.899. Which sensitive reads the who-viewed log records (setting `security.view_log`, migration 0899). */
+        ViewLogSettings: {
+            /** @description Empty by default: nothing is recorded. */
+            entity_types: ("staff" | "site" | "audit")[];
+            /** @description The values the setting accepts. */
+            allowed_types: string[];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            /** @description A System Admin only. */
+            can_edit: boolean;
+        };
+        ViewLogSettingsInput: components["schemas"]["WithReason"] & {
+            entity_types: ("staff" | "site" | "audit")[];
+        };
+        /** @description 0.15.899. The recent who-viewed rows (migration 0899). */
+        ViewLog: {
+            rows: {
+                /** Format: date-time */
+                at: string;
+                actor: components["schemas"]["UserRef"] | null;
+                /** @description staff, site or audit. */
+                entity_type: string;
+                entity_id?: string | null;
+                /** Format: uuid */
+                site_id?: string | null;
+                region_id?: number | null;
+            }[];
+            /** @description The types currently recorded. */
+            entity_types: string[];
+        };
+        LevelRuleCounts: {
+            any_one: number;
+            all_members: number;
+        };
+        LevelOverviewRow: {
+            kind?: string;
+            label_en?: string;
+            label_ar?: string;
+            rows?: number;
+            register_key?: string;
+            name_en?: string;
+            name_ar?: string;
+            enabled?: boolean;
+            entry: components["schemas"]["LevelRuleCounts"];
+            approve: components["schemas"]["LevelRuleCounts"];
+        };
+        LevelOverview: {
+            fixed_levels: number;
+            levels: {
+                level: number;
+                /** @enum {string} */
+                kind: "entry" | "approve";
+                label_en: string;
+                label_ar: string;
+            }[];
+            tasks: components["schemas"]["LevelOverviewRow"];
+            registers: components["schemas"]["LevelOverviewRow"][];
+        };
     };
     responses: {
         /** @description Malformed request. */
@@ -32824,6 +32937,47 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    setDocumentSearchOcrOptions: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    langs?: "ara" | "eng" | "ara+eng" | "eng+ara";
+                    max_pages?: number;
+                    max_mb?: number;
+                    batch?: number;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentSearchOcrOptions"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     setDocumentSearchOcrEnabled: {
@@ -38508,28 +38662,6 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    getLevelOverview: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The overview. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LevelOverview"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     getMatrixCoverage: {
         parameters: {
             query?: {
@@ -40729,28 +40861,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
-    getFinanceControls: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The controls. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FinanceControls"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     getFinanceHubSummary: {
         parameters: {
             query?: never;
@@ -42794,72 +42904,65 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
-    getAlertRuleDryRun: {
+    getEntityLockSettings: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                id: string;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The preview. */
+            /** @description The two settings. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        /** Format: uuid */
-                        rule_id: string;
-                        would_fire: number;
-                        notifications: number;
-                        targets: {
-                            period_key: string;
-                            target: string;
-                        }[];
-                    };
+                    "application/json": components["schemas"]["EntityLockSettings"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
         };
     };
-    getAlertRuleLog: {
+    putEntityLockSetting: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
             path: {
-                id: string;
+                kind: "site" | "document";
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    reason: string;
+                };
+            };
+        };
         responses: {
-            /** @description The log. */
+            /** @description Saved. */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        runs: {
-                            /** Format: date-time */
-                            run_at: string;
-                            fired: number;
-                        }[];
-                        fires: {
-                            /** Format: date-time */
-                            fired_at: string;
-                            period_key: string;
-                            target: string;
-                        }[];
-                    };
+                    "application/json": components["schemas"]["PartialCreditSettings"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     getAlertRuleRuns: {
@@ -44012,86 +44115,6 @@ export interface operations {
             };
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
-        };
-    };
-    freezeCompanyScore: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    period: string;
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Frozen: `period`, `written`, `skipped`. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getCompanyScoreHistoryOfMonth: {
-        parameters: {
-            query: {
-                period: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The frozen ranking. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    getCompanyScoreHistory: {
-        parameters: {
-            query?: {
-                months?: number;
-            };
-            header?: never;
-            path: {
-                party_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The history. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            403: components["responses"]["Forbidden"];
         };
     };
     getCompanyScoreSettings: {
@@ -47731,217 +47754,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SecurityLocks"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    getAccessExplanation: {
-        parameters: {
-            query: {
-                user_id: string;
-                module: string;
-                action: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The explanation. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AccessExplanation"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getAccessReview: {
-        parameters: {
-            query: {
-                module: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The review. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AccessReview"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    getViewLogSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The setting. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewLogSettings"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    setViewLogSettings: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ViewLogSettingsInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewLogSettings"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    getViewLog: {
-        parameters: {
-            query?: {
-                entity_type?: "staff" | "site" | "audit";
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The rows. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewLog"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    getSecurityPagesAccess: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The caller's access. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SecurityPagesAccess"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    getSecurityRoleAccess: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The roles and the version. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SecurityRoleAccess"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    setSecurityRoleAccess: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SecurityRoleAccessInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SecurityRoleAccess"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -56132,92 +55944,6 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    listWarehouseStores: {
-        parameters: {
-            query?: {
-                include_inactive?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The stores, by code. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: components["schemas"]["WarehouseStore"][];
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    createWarehouseStore: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WarehouseStoreInput"];
-            };
-        };
-        responses: {
-            /** @description Created. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WarehouseStore"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    putWarehouseStore: {
-        parameters: {
-            query?: never;
-            header?: {
-                "If-Match"?: string;
-            };
-            path: {
-                store_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WarehouseStoreInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WarehouseStore"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     listReorderLimits: {
         parameters: {
             query?: {
@@ -57208,7 +56934,7 @@ export interface operations {
     listEntityLocks: {
         parameters: {
             query?: {
-                kind?: "wh_item" | "wh_movement" | "daily_plan" | "daily_plan_row";
+                kind?: "wh_item" | "wh_movement" | "daily_plan" | "daily_plan_row" | "site" | "document";
             };
             header?: never;
             path?: never;
@@ -57223,6 +56949,11 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @description 0.15.1470: whether locks of sites and documents are switched on in Settings. */
+                        enabled?: {
+                            site?: boolean;
+                            document?: boolean;
+                        };
                         records: {
                             /** Format: uuid */
                             id: string;
@@ -57255,7 +56986,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "wh_item" | "wh_movement" | "daily_plan_row";
+                kind: "wh_item" | "wh_movement" | "daily_plan_row" | "site";
                 field: string;
             };
             cookie?: never;
@@ -57290,7 +57021,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "wh_item" | "wh_movement" | "daily_plan_row";
+                kind: "wh_item" | "wh_movement" | "daily_plan_row" | "site";
                 field: string;
             };
             cookie?: never;
@@ -57325,7 +57056,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "wh_item" | "wh_movement" | "daily_plan" | "daily_plan_row";
+                kind: "wh_item" | "wh_movement" | "daily_plan" | "daily_plan_row" | "site" | "document";
                 target_id: string;
             };
             cookie?: never;
@@ -57362,7 +57093,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "wh_item" | "wh_movement" | "daily_plan" | "daily_plan_row";
+                kind: "wh_item" | "wh_movement" | "daily_plan" | "daily_plan_row" | "site" | "document";
                 target_id: string;
             };
             cookie?: never;
@@ -57717,6 +57448,57 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPickList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The lines in walking order. `bins` is empty while the setting warehouse.bins.enabled is off. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        movement_id: string;
+                        doc_no?: string | null;
+                        record_type?: string;
+                        kind: string;
+                        status: string;
+                        /** Format: uuid */
+                        site_id?: string | null;
+                        site_code?: string | null;
+                        /** Format: uuid */
+                        store_id?: string | null;
+                        store_code?: string | null;
+                        bins_enabled: boolean;
+                        lines: {
+                            /** Format: uuid */
+                            item_id: string;
+                            item_code: string;
+                            description: string;
+                            uom?: string | null;
+                            qty: number;
+                            bins: {
+                                site_code: string;
+                                bin_location: string;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listStoreStock: {
@@ -61868,7 +61650,7 @@ export interface operations {
     listLabelLinks: {
         parameters: {
             query: {
-                kind: "site" | "register_record" | "task" | "document";
+                kind: "site" | "register_record";
                 ref_id?: string;
             };
             header?: never;
@@ -61979,7 +61761,7 @@ export interface operations {
                         /** Format: uuid */
                         label_id: string;
                         /** @enum {string} */
-                        kind: "site" | "register_record" | "task" | "document";
+                        kind: "site" | "register_record";
                         /** Format: uuid */
                         ref_id: string;
                         on: boolean;
@@ -62017,7 +61799,7 @@ export interface operations {
                         /** Format: uuid */
                         label_id: string;
                         /** @enum {string} */
-                        kind: "site" | "register_record" | "task" | "document";
+                        kind: "site" | "register_record";
                         /** Format: uuid */
                         ref_id: string;
                         on: boolean;
@@ -62583,6 +62365,495 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    getLevelOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The overview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LevelOverview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getFinanceControls: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The controls. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceControls"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getAlertRuleDryRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The preview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        rule_id: string;
+                        would_fire: number;
+                        notifications: number;
+                        targets: {
+                            period_key: string;
+                            target: string;
+                        }[];
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getAlertRuleLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The log. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        runs: {
+                            /** Format: date-time */
+                            run_at: string;
+                            fired: number;
+                        }[];
+                        fires: {
+                            /** Format: date-time */
+                            fired_at: string;
+                            period_key: string;
+                            target: string;
+                        }[];
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    freezeCompanyScore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    period: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Frozen: `period`, `written`, `skipped`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getCompanyScoreHistoryOfMonth: {
+        parameters: {
+            query: {
+                period: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The frozen ranking. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getCompanyScoreHistory: {
+        parameters: {
+            query?: {
+                months?: number;
+            };
+            header?: never;
+            path: {
+                party_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The history. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getAccessExplanation: {
+        parameters: {
+            query: {
+                user_id: string;
+                module: string;
+                action: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The explanation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessExplanation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAccessReview: {
+        parameters: {
+            query: {
+                module: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The review. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessReview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getViewLogSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewLogSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setViewLogSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ViewLogSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewLogSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getViewLog: {
+        parameters: {
+            query?: {
+                entity_type?: "staff" | "site" | "audit";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewLog"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getSecurityPagesAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's access. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityPagesAccess"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getSecurityRoleAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The roles and the version. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityRoleAccess"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setSecurityRoleAccess: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecurityRoleAccessInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityRoleAccess"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listWarehouseStores: {
+        parameters: {
+            query?: {
+                include_inactive?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stores, by code. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["WarehouseStore"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createWarehouseStore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WarehouseStoreInput"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseStore"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    putWarehouseStore: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                store_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WarehouseStoreInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseStore"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getApiTokenSetting: {

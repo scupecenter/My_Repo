@@ -1,0 +1,149 @@
+-- 5104_wh_lots_radar_reset: two lines of work that the lots migration (1510) and its twin (3822) differ in, carried into one small migration.
+--   1. expiry_radar_notify(): the version with the 1450 source options (enabled, recipients, repeat_days, overdue_days, `<key>#<field>` entries)
+--      AND the lots part. The 1510 body was written before 1450 and puts the older radar back when it runs after 1450. This is the body of 3822, unchanged.
+--   2. data_reset_plan(): wh_movement_lots empties with the warehouse part (refuses with an error when the anchor row is not found exactly once, as the 3822 original did).
+-- Additive. No role, policy, permission key or table access changes beyond the reset role reading the table, as for every other table.
+-- Mirror: db/sql/5104_wh_lots_radar_reset.sql (same number, byte-identical).
+
+CREATE OR REPLACE FUNCTION expiry_radar_notify(p_day date DEFAULT NULL) RETURNS integer
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  d date := coalesce(p_day, public.cal_today());
+  cfg jsonb; reg record; rec record; lead integer; leads integer[]; tier integer; days_left integer;
+  v_title text; v_rule text; v_rep integer; v_over integer; v_on boolean; n integer := 0; u record; cell uuid; lvl text; rows_n integer; wrec record; rg record;
+BEGIN
+  SELECT value INTO cfg FROM public.settings WHERE key = 'expiry.radar';
+  IF cfg IS NULL OR jsonb_typeof(cfg) <> 'object' OR coalesce((cfg ->> 'enabled')::boolean, true) IS NOT TRUE OR jsonb_typeof(cfg -> 'registers') <> 'object' THEN RETURN 0; END IF;
+  -- 1450: an entry key is the register key, or `<register key>#<field>` for a second date field of the same register.
+  FOR reg IN SELECT split_part(e.key, '#', 1) AS register_key, e.value AS v FROM jsonb_each(cfg -> 'registers') e LOOP
+    IF jsonb_typeof(reg.v) <> 'object' OR jsonb_typeof(reg.v -> 'lead_days') <> 'array' OR coalesce(reg.v ->> 'field', '') !~ '^[a-z][a-z0-9_]{0,40}$' THEN CONTINUE; END IF;
+    SELECT coalesce(array_agg(x::integer ORDER BY x::integer), ARRAY[]::integer[]) INTO leads
+      FROM jsonb_array_elements_text(reg.v -> 'lead_days') x WHERE x ~ '^[0-9]{1,3}$';
+    IF coalesce(array_length(leads, 1), 0) = 0 THEN CONTINUE; END IF;
+    -- 1450 (REN-1): per-source options of the entry. `enabled` (default true, so the entries that exist keep working), `recipients` (matrix, responsible or both; default matrix,
+    -- the behaviour before 1450) and `repeat_days` (0 = off, the default: a record gets one notice per lead step; N = also a new notice every N days once inside the smallest lead).
+    v_on := CASE WHEN jsonb_typeof(reg.v -> 'enabled') = 'boolean' THEN (reg.v ->> 'enabled')::boolean ELSE true END;
+    IF v_on IS NOT TRUE THEN CONTINUE; END IF;
+    v_rule := CASE WHEN reg.v ->> 'recipients' IN ('matrix', 'responsible', 'both') THEN reg.v ->> 'recipients' ELSE 'matrix' END;
+    v_rep := CASE WHEN reg.v ->> 'repeat_days' ~ '^[0-9]{1,3}$' THEN (reg.v ->> 'repeat_days')::integer ELSE 0 END;
+    v_over := CASE WHEN reg.v ->> 'overdue_days' ~ '^[0-9]{1,3}$' THEN (reg.v ->> 'overdue_days')::integer ELSE 0 END;
+    -- 1367: warehouse items. The entry `warehouse` reads warehouse_items.expiry_date (central stock, no region); the holders are those of the Matrix row of the
+    -- `warehouse` register in each region. Active items only. Same one-notice-per-step rule and the same title form as the register branch.
+    IF reg.register_key = 'warehouse' THEN
+      IF reg.v ->> 'field' IS DISTINCT FROM 'expiry_date' THEN CONTINUE; END IF;
+      FOR wrec IN
+        SELECT i.id, i.item_code, i.expiry_date AS dt FROM public.warehouse_items i
+        WHERE i.is_active AND i.expiry_date BETWEEN d AND d + leads[array_length(leads, 1)]
+      LOOP
+        days_left := wrec.dt - d;
+        tier := NULL;
+        FOREACH lead IN ARRAY leads LOOP IF lead >= days_left THEN tier := lead; EXIT; END IF; END LOOP;
+        IF tier IS NULL THEN CONTINUE; END IF;
+        v_title := 'Expiry in ' || tier::text || ' days or less: Warehouse item ' || wrec.item_code || ' (' || to_char(wrec.dt, 'YYYY-MM-DD') || ')';
+        FOR rg IN SELECT x.id FROM public.regions x ORDER BY x.id LOOP
+          FOREACH lvl IN ARRAY ARRAY['entry', 'review', 'approve'] LOOP
+            cell := public.reg_cell_row('warehouse', rg.id, lvl);
+            IF cell IS NULL THEN CONTINUE; END IF;
+            FOR u IN SELECT DISTINCT e.user_id FROM public.reg_eligible_cell(cell, rg.id, public.reg_module('warehouse'), 'entry') e LOOP
+              INSERT INTO public.notifications (user_id, channel, kind, title, body, link)
+              SELECT u.user_id, 'in_app', 'expiry_radar', v_title,
+                     days_left::text || ' day(s) left (expiry_date ' || to_char(wrec.dt, 'YYYY-MM-DD') || '). Open the item to check the stock or update the date.',
+                     '/warehouse'
+              WHERE NOT EXISTS (SELECT 1 FROM public.notifications nt WHERE nt.user_id = u.user_id AND nt.kind = 'expiry_radar' AND nt.title = v_title);
+              GET DIAGNOSTICS rows_n = ROW_COUNT;
+              n := n + rows_n;
+            END LOOP;
+          END LOOP;
+        END LOOP;
+      END LOOP;
+      -- 1510: lots with stock left, when the setting warehouse.lots is on: one notice per lot, date and step, same dedupe and the same holders.
+      IF public.wh_lots_enabled() THEN
+        FOR wrec IN
+          SELECT t.item_id AS id, i.item_code, t.lot_no, t.expiry_date AS dt FROM (
+            SELECT lo.item_id, lo.lot_no, lo.expiry_date,
+                   sum(CASE WHEN m.kind = 'receipt' AND m.status = 'posted' THEN lo.qty WHEN m.kind = 'issue' THEN -lo.qty ELSE 0 END) AS left_qty
+              FROM public.wh_movement_lots lo JOIN public.wh_movements m ON m.id = lo.movement_id
+             WHERE m.status <> 'cancelled' AND m.kind IN ('receipt', 'issue') AND lo.expiry_date BETWEEN d AND d + leads[array_length(leads, 1)]
+             GROUP BY lo.item_id, lo.lot_no, lo.expiry_date) t JOIN public.warehouse_items i ON i.id = t.item_id
+          WHERE i.is_active AND t.left_qty > 0
+        LOOP
+          days_left := wrec.dt - d;
+          tier := NULL;
+          FOREACH lead IN ARRAY leads LOOP IF lead >= days_left THEN tier := lead; EXIT; END IF; END LOOP;
+          IF tier IS NULL THEN CONTINUE; END IF;
+          v_title := 'Expiry in ' || tier::text || ' days or less: Warehouse item ' || wrec.item_code || ' lot ' || wrec.lot_no || ' (' || to_char(wrec.dt, 'YYYY-MM-DD') || ')';
+          FOR rg IN SELECT x.id FROM public.regions x ORDER BY x.id LOOP
+            FOREACH lvl IN ARRAY ARRAY['entry', 'review', 'approve'] LOOP
+              cell := public.reg_cell_row('warehouse', rg.id, lvl);
+              IF cell IS NULL THEN CONTINUE; END IF;
+              FOR u IN SELECT DISTINCT e.user_id FROM public.reg_eligible_cell(cell, rg.id, public.reg_module('warehouse'), 'entry') e LOOP
+                INSERT INTO public.notifications (user_id, channel, kind, title, body, link)
+                SELECT u.user_id, 'in_app', 'expiry_radar', v_title,
+                       days_left::text || ' day(s) left for lot ' || wrec.lot_no || ' (expiry ' || to_char(wrec.dt, 'YYYY-MM-DD') || '). Open the stock to check it.',
+                       '/warehouse'
+                WHERE NOT EXISTS (SELECT 1 FROM public.notifications nt WHERE nt.user_id = u.user_id AND nt.kind = 'expiry_radar' AND nt.title = v_title);
+                GET DIAGNOSTICS rows_n = ROW_COUNT;
+                n := n + rows_n;
+              END LOOP;
+            END LOOP;
+          END LOOP;
+        END LOOP;
+      END IF;
+      CONTINUE;
+    END IF;
+    FOR rec IN
+      SELECT r.id, r.register_key, r.region_id, (r.data ->> (reg.v ->> 'field'))::date AS dt, public.reg_label(r.id) AS label, r.created_by
+      FROM public.register_records r
+      WHERE r.register_key = reg.register_key AND r.is_current AND r.state = 'approved'
+        AND (r.data ->> (reg.v ->> 'field')) ~ '^\d{4}-\d{2}-\d{2}$'
+        AND (r.data ->> (reg.v ->> 'field'))::date BETWEEN d - v_over AND d + leads[array_length(leads, 1)]
+    LOOP
+      days_left := rec.dt - d;
+      tier := NULL;
+      IF days_left >= 0 THEN
+        FOREACH lead IN ARRAY leads LOOP IF lead >= days_left THEN tier := lead; EXIT; END IF; END LOOP;
+        IF tier IS NULL THEN CONTINUE; END IF;
+        v_title := 'Expiry in ' || tier::text || ' days or less: ' || rec.label || ' (' || to_char(rec.dt, 'YYYY-MM-DD') || ')';
+        IF v_rep > 0 AND days_left <= leads[1] THEN v_title := v_title || ' [reminder ' || (days_left / v_rep)::text || ']'; END IF;
+      ELSE
+        -- the optional overdue step: one notice per record and date, up to overdue_days after the date
+        v_title := 'Expired: ' || rec.label || ' (' || to_char(rec.dt, 'YYYY-MM-DD') || ')';
+      END IF;
+      FOR u IN SELECT x.user_id FROM public.reminder_recipients_checked(rec.register_key, rec.region_id, rec.created_by, v_rule) x LOOP
+        INSERT INTO public.notifications (user_id, channel, kind, title, body, link)
+        SELECT u.user_id, 'in_app', 'expiry_radar', v_title,
+               CASE WHEN days_left >= 0 THEN days_left::text || ' day(s) left (' ELSE (-days_left)::text || ' day(s) ago (' END || (reg.v ->> 'field') || ' ' || to_char(rec.dt, 'YYYY-MM-DD') || '). Open the record to renew or update it.',
+               '/registers/' || rec.register_key || '/records/' || rec.id::text
+        WHERE NOT EXISTS (SELECT 1 FROM public.notifications nt WHERE nt.user_id = u.user_id AND nt.kind = 'expiry_radar' AND nt.title = v_title);
+        GET DIAGNOSTICS rows_n = ROW_COUNT;
+        n := n + rows_n;
+      END LOOP;
+    END LOOP;
+  END LOOP;
+  RETURN n;
+END $$;
+
+DO $$
+DECLARE def text; anchor text := '(''wh_movement_lines'', ''delete'', ''warehouse'', ''ARRAY[''warehouse'']''),'; hits int;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''wh_movement_lots''' IN def) = 0 THEN
+    hits := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
+    IF hits <> 1 THEN RAISE EXCEPTION 'data_reset_plan: expected one wh_movement_lines row to patch, found %', hits; END IF;
+    def := replace(def, anchor, anchor || ' (''wh_movement_lots'', ''delete'', ''warehouse'', ''ARRAY[''warehouse'']''),');
+    EXECUTE def;
+  END IF;
+END $$;
+
+GRANT SELECT, UPDATE ON public.wh_movement_lots TO pmis_reset_owner;
+
+-- The door of the radar (SECURITY DEFINER): owner, no PUBLIC, definer and app as in 0360.
+DO $$
+BEGIN
+  ALTER FUNCTION expiry_radar_notify(date) OWNER TO pmis_definer;
+  REVOKE ALL ON FUNCTION expiry_radar_notify(date) FROM PUBLIC;
+  GRANT EXECUTE ON FUNCTION expiry_radar_notify(date) TO pmis_definer;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION expiry_radar_notify(date) TO pmis_app;
+  END IF;
+END $$;
