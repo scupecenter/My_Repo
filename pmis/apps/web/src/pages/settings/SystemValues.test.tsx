@@ -53,6 +53,30 @@ describe('System values, timing (Settings > Data)', () => {
     expect(await errCode(api.get('/settings/system-values/nope'))).toBe('404:not_found');
   }, T);
 
+  it('calc switches: defaults, a bad code is refused, a list and a switch save', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    open();
+    const manual = await screen.findByTestId('sv-calc_milestone_manual');
+    expect(manual).toHaveValue('MS4');
+    expect(screen.getByTestId('sv-calc_baseline_include_d1')).toBeChecked();
+    expect(screen.getByTestId('sv-calc_milestone_ge_gate')).toHaveValue('');
+    expect(screen.getByTestId('sv-calc_gate_lock_exempt_tasks')).toHaveValue('C1, C2, C3, C4, D1, B14, B15, D18, E2, E3');
+    await u.clear(manual);
+    await u.type(manual, 'ms4, X9');
+    expect(screen.getByTestId('sv-calc-invalid')).toBeInTheDocument();
+    expect(screen.getByTestId('sv-calc-save')).toBeDisabled();
+    await u.clear(manual);
+    await u.type(manual, 'ms4, ms6');
+    await u.click(screen.getByTestId('sv-calc_baseline_include_d1'));
+    await u.click(screen.getByTestId('sv-calc-save'));
+    await u.type(await screen.findByTestId('sv-calc-dialog-reason'), 'MS6 is pre-filled too');
+    await u.click(screen.getByTestId('sv-calc-dialog-submit'));
+    await waitFor(() => expect(screen.getByTestId('sv-calc_baseline_include_d1')).not.toBeChecked());
+    const cfg = await api.get<{ items: { key: string; value: unknown }[] }>('/settings/system-values/calc');
+    expect(cfg.items.find((i) => i.key === 'calc.milestone_manual')!.value).toEqual(['MS4', 'MS6']);
+  }, T);
+
   it('checks values against the limits of the key', () => {
     const it = { key: 'x', kind: 'int', min: 1, max: 5, default: 2, value: 2, is_set: false } as const;
     expect(itemInvalid(it, 5)).toBe(false);
@@ -63,5 +87,10 @@ describe('System values, timing (Settings > Data)', () => {
     expect(itemInvalid(l, [])).toBe(true);
     expect(itemInvalid(l, [1, 2, 3])).toBe(true);
     expect(itemInvalid(l, [0])).toBe(true);
+    const c = { key: 'z', kind: 'text_list', pattern: '^MS[0-9]+$', min_items: 0, max_items: 3, default: [], value: [], is_set: false } as const;
+    expect(itemInvalid(c, [])).toBe(false);
+    expect(itemInvalid(c, ['MS1', 'MS2'])).toBe(false);
+    expect(itemInvalid(c, ['MS1', 'MS1'])).toBe(true);
+    expect(itemInvalid(c, ['X'])).toBe(true);
   });
 });
