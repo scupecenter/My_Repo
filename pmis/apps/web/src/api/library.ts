@@ -39,14 +39,6 @@ export function useGenerateDocument() {
   });
 }
 
-export function useVoidDocument() {
-  const qc = useQueryClient();
-  return useMutation<LibraryGeneratedDocument, ApiError, { id: string; reason: string }>({
-    mutationFn: ({ id, reason }) => api.post(`/library/generated/${id}/void`, { body: { reason } }),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['library-archive'] }); void qc.invalidateQueries({ queryKey: ['library-rows'] }); },
-  });
-}
-
 /** The stored copy of a generated document, as text (the server audits every read with its purpose). */
 export const generatedHtml = (id: string, purpose: 'view' | 'print') => fetchText(`/library/generated/${id}/download`, { purpose });
 export const downloadGenerated = (id: string) => downloadFile(`/library/generated/${id}/download`, { purpose: 'download' });
