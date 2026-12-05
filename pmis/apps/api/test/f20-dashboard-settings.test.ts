@@ -241,6 +241,38 @@ describe("F20 dashboard settings (contract 0.15.24)", () => {
     }
   });
 
+  it("SPI and CPI wording (contract 0.15.1054): default edges, admin-only write, order and key rules, version, audit, empty text drops back to built-in", async () => {
+    const admin = await plainAdmin(app, db);
+    const g: Team = await team(app, db, "gecol", "gecol", 7);
+    const cur = await admin.api.call("get", "/settings/dashboard/index-texts");
+    expect(cur.status).toBe(200);
+    expect(Number(cur.body.lower)).toBe(0.95);
+    expect(Number(cur.body.upper)).toBe(1.05);
+    const etag = cur.headers.etag as string;
+    const put = (b: object, h: Record<string, string> = { "If-Match": etag }) => admin.api.call("put", "/settings/dashboard/index-texts", b, h);
+    const ok = { lower: 0.9, upper: 1.1, texts_en: { "spi.ahead": "Running early", "spi.on": "" }, texts_ar: {}, reason: "Owner wording" };
+    expect((await g.entry.api.call("put", "/settings/dashboard/index-texts", ok, { "If-Match": etag })).status).toBe(403);
+    expect((await admin.api.call("put", "/settings/dashboard/index-texts", ok)).status).toBe(428);
+    expect((await put(ok, { "If-Match": '"999"' })).status).toBe(412);
+    expect((await put({ ...ok, lower: 1.2 })).status).toBe(422);
+    expect((await put({ ...ok, texts_en: { "nope.key": "x" } })).status).toBe(422);
+    expect((await put({ ...ok, texts_en: { "cpi.on": "x".repeat(201) } })).status).toBe(422);
+    expect((await put({ ...ok, reason: "" })).status).toBe(422);
+    try {
+      const saved = await put(ok);
+      expect(saved.status).toBe(200);
+      expect(Number(saved.body.lower)).toBe(0.9);
+      expect(saved.body.texts_en["spi.ahead"]).toBe("Running early");
+      expect(saved.body.texts_en["spi.on"]).toBeUndefined();
+      expect((await put(ok)).status).toBe(412);
+      const au = await q(db, `SELECT 1 FROM audit_log WHERE action = 'dash_index_texts_update' AND entity_id = 'dashboard.index_texts'`);
+      expect(au.length).toBeGreaterThan(0);
+    } finally {
+      const now = await admin.api.call("get", "/settings/dashboard/index-texts");
+      await admin.api.call("put", "/settings/dashboard/index-texts", { lower: 0.95, upper: 1.05, texts_en: {}, texts_ar: {}, reason: "test reset to the default" }, { "If-Match": now.headers.etag as string });
+    }
+  });
+
   it("weekly snapshot day (contract 0.15.430): reads the default Thursday, admin-only write, range rule, audit, stored snapshots untouched", async () => {
     const admin = await plainAdmin(app, db);
     const g: Team = await team(app, db, "gecol", "gecol", 7);
