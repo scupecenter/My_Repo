@@ -195,7 +195,7 @@ export function SlaBulkAdmin() {
         },
       });
     } catch (e) {
-      throw new Error(errText(e, t));
+      throw new Error(errText(e, t), { cause: e });
     }
     setMsg(t("sla_admin.inline_saved", { task: r.task_code }));
     await qc.invalidateQueries({ queryKey: ["sla-admin-rules"] });
