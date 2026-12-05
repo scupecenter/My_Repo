@@ -160,6 +160,8 @@ import { DashboardFinanceService } from './dashboard/dashboard-finance.service';
 import { DelayPeriodsController } from './dashboard/delay-periods.controller';
 import { DelayPeriodsService } from './dashboard/delay-periods.service';
 import { TaskChecklistController } from './workflow/task-checklist.controller';
+import { MilestonesController } from './milestones/milestones.controller';
+import { MilestonesService } from './milestones/milestones.service';
 import { TimeController } from './time/time.controller';
 import { TimeService } from './time/time.service';
 import { TaskChecklistService } from './workflow/task-checklist.service';
@@ -370,6 +372,7 @@ GuestAccessController,
       DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
       IssuesTrendController, // 0.15.869 (own line)
       TaskChecklistController, // 0.15.887 (own line)
+      MilestonesController, // 0.15.4255 (own line)
       TimeController, // 0.15.1452 (own line)
       WarehouseStockCardController, // 0.15.593 (own line)
       OnAirBoardController, // 0.15.896 (own line)
@@ -438,6 +441,7 @@ GuestAccessService,
       CapacityService, HealthChecks,
       PartialCreditService, // 0.15.269 progress standards
       TaskChecklistService, // 0.15.887 (own line)
+      MilestonesService, // 0.15.4255 (own line)
       TimeService, // 0.15.1452 (own line)
       MediaExportService, // media export (own line)
       DashboardFinanceService, // 0.15.206 (own line)
