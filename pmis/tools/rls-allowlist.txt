@@ -82,3 +82,5 @@ link_types # link-type catalogue; no grant to pmis_app, read and written only th
 file_sources # file-source catalogue; global reference rows, read-only to pmis_app, written through admin_save_file_source (0923_file_sources)
 record_locks # record locks; no grant to pmis_app, definer functions only (1116_record_locks)
 record_column_locks # column locks; no grant to pmis_app, definer functions only (1117_record_column_locks)
+entity_kinds # entity-kind catalogue; read-only to pmis_app, written through admin_save_entity_kind (0921_entity_kinds)
+entity_features # entity-feature catalogue; read-only to pmis_app, written through admin_save_entity_feature (0924_entity_features)
