@@ -112,10 +112,10 @@ await p.click('[data-act=mfaclear]');await reason('Enrolled');await p.click('#ro
 await p.click('[data-act=mfaset]');await p.click('#mf-r');await reason('Until revoked test');await p.click('#rok2');await mfa();ok('exemption until revoked has no end date',await ev(()=>PMIS.MFAX['1204']&&PMIS.MFAX['1204'].until===''));await ev(()=>{delete PMIS.MFAX['1204']});
 /* ---- 6 workflow freeze */
 await ev(()=>PMIS.go('settings?tab=workflow'));await wait(100);ok('freeze shown and structural buttons disabled',/frozen/.test(await p.innerText('#page'))&&await p.locator('[data-act=wfstruct]').first().isDisabled());await shot('20-workflow-freeze');
-await p.click('[data-act=wfadd]');ok('B8 warning on adding a counting task, explicit confirm in the parallel run',/may move later than the Master/.test(await p.innerText('#modal'))&&await p.locator('#wa-k').count()===1);
+await p.click('[data-act=wfadd]');ok('B8 warning on adding a counting task, explicit confirm in the freeze window',/may move later than the Master/.test(await p.innerText('#modal'))&&await p.locator('#wa-k').count()===1);
 await p.fill('#wa-n','Extra step');await reason('Owner request');await p.click('#rok2');ok('counting task needs explicit confirmation',/Confirm that the milestone date may move/.test(await p.innerText('#rerr2')));await p.check('#wa-k');await p.click('#rok2');await wait(100);
 ok('added task tagged "caused by an added task"',await ev(()=>PMIS.ADDED.length===1&&PMIS.ADDED[0].counts)&&/Caused by an added task/.test(await p.innerText('#page')));
-await p.click('[data-act=wflift]');await reason('Pilot defect needs a milestone change');await p.click('#rok2');await mfa();ok('lift freeze needs reason + step-up and is audited',await ev(()=>!!PMIS.FREEZE.lifted&&PMIS.audit[0].action==='Freeze lifted'));ok('structural buttons enabled after lift',await p.locator('[data-act=wfstruct]').first().isEnabled());
+await p.click('[data-act=wflift]');await reason('Defect needs a milestone change');await p.click('#rok2');await mfa();ok('lift freeze needs reason + step-up and is audited',await ev(()=>!!PMIS.FREEZE.lifted&&PMIS.audit[0].action==='Freeze lifted'));ok('structural buttons enabled after lift',await p.locator('[data-act=wfstruct]').first().isEnabled());
 await ev(()=>{PMIS.FREEZE.lifted=null});
 /* ---- 7 DLP */
 await ev(()=>PMIS.go('settings?tab=dlp'));await wait(100);ok('DLP defaults CW 3 / TE 12',await ev(()=>PMIS.DLP.cw===3&&PMIS.DLP.te===12));const pac0=await p.innerText('table.t');
