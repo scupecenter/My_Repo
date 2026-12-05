@@ -233,6 +233,8 @@ import { SettingsScreensController } from './settings/settings-screens.controlle
 import { SettingsScreensService } from './settings/settings-screens.service';
 import { AlertRulesController } from './settings/alert-rules.controller';
 import { AlertRulesService } from './settings/alert-rules.service';
+import { SnapshotsController } from './settings/snapshots.controller';
+import { SnapshotsService } from './settings/snapshots.service';
 import { LinkTriggersController } from './settings/link-triggers.controller';
 import { LinkTriggersService } from './settings/link-triggers.service';
 import { HistoricalWaiverController } from './settings/historical-waiver.controller';
@@ -363,7 +365,8 @@ OpsLimitsController,
 StartChecklistController,
       JobRegistryController, LinkFillsController,
       WeeklyDraftController, 
-LinkTriggersController, 
+LinkTriggersController,
+      SnapshotsController, // U-10 (own line) 
 GuestAccessController,
       CapacityController,
       PartialCreditController, // 0.15.269 progress standards
@@ -433,9 +436,11 @@ OpsLimitsService,
 StartChecklistService,
       JobRegistryService, LinkFillsService,
       WeeklyDraftService, 
-LinkTriggersService, 
+LinkTriggersService,
+      SnapshotsService, // U-10 (own line) 
 GuestAccessService,
       CapacityService, HealthChecks,
+HealthChecks, 
       PartialCreditService, // 0.15.269 progress standards
       TaskChecklistService, // 0.15.887 (own line)
       TimeService, // 0.15.1452 (own line)
