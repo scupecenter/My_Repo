@@ -349,6 +349,14 @@ export const xHandlers = [
     });
     return HttpResponse.json({ task_id: t.id, state: t.state, blocked: items.length > 0, items });
   }),
+  http.get(`${B}/reports/team-calendar`, () => {
+    const g = guard(); if (g) return g;
+    if (!['pm', 'reviewer'].includes(viewer()?.key ?? '')) return problem(403, 'module_forbidden', 'You cannot use reports');
+    return HttpResponse.json({ items: [
+      { task_id: uid('9001'), site_id: uid('9101'), site_code: 'TR101', name_en: 'Survey', date: '2026-03-10', late: false, holder: { id: uid('9201'), display_name: 'Sara', employee_id: null } },
+      { task_id: uid('9002'), site_id: uid('9102'), site_code: 'TR102', name_en: 'Install', date: '2026-03-10', late: false, holder: null },
+    ] });
+  }),
   http.get(`${B}/reports/workload`, ({ request }) => {
     const g = guard(); if (g) return g;
     if (!['pm', 'reviewer'].includes(viewer()?.key ?? '')) return problem(403, 'module_forbidden', 'You cannot use reports');
