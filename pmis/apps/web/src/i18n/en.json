@@ -10928,6 +10928,8 @@
     "kind_dlp_ending_help": "Fires for every active site whose final-acceptance task (B15 or D18) is still open and whose DLP end date falls within the days chosen. Placeholders: {{site}}, {{region}}, {{days}}, {{date}}, {{task}}.",
     "dlp_days": "Days before the DLP end",
     "dlp_hint": "0 to 365. The DLP end is the date the final-acceptance task starts counting from.",
+    "kind_quality_blocking": "Quality record blocks the site",
+    "kind_quality_blocking_help": "Fires once for every open Quality record that blocks its site: an unreleased Hold point (ITP), an NCR that is not closed, or an open Major or unrated snag (RG-QI, D33). It takes no parameters and changes nothing itself. Placeholders: {{record}}, {{site}}, {{reason}}.",
     "kind_result_failed": "A failed result needs a snag",
     "kind_result_failed_help": "Fires once for every record of the register whose result field holds one of the failing values (a failed test, a rejected NCR) and, when a snag field is named, has no snag linked yet. It tells the audience to raise the snag or issue; it opens nothing itself. Placeholders: {{record}}, {{register}}, {{result}}.",
     "result_field": "Result field",

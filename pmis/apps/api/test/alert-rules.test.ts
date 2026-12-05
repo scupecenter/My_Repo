@@ -515,3 +515,36 @@ describe('stock_below_reorder draft_pr param (0631)', () => {
     await db.query('ROLLBACK');
   });
 });
+
+describe('quality_blocking alert rule (2913, RG-QI D33)', () => {
+  it('takes no params, and fires once per open record that blocks: an unreleased Hold point, an open NCR, an open Major or unrated snag', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    await db.query('SAVEPOINT s');
+    await expect(save(rule(`${PREFIX}-qb-bad`, { kind: 'quality_blocking', params: { days: 3 } }), 'bad')).rejects.toThrow(/params/);
+    await db.query('ROLLBACK TO s');
+    const r = await save(rule(`${PREFIX}-qb`, { kind: 'quality_blocking', params: {}, title_en: 'Blocks {{record}}', title_ar: 'يمنع {{record}}', body_en: '{{site}} {{reason}}', body_ar: '{{site}} {{reason}}' }), 'add the quality rule');
+    const site = await makeSite(db, REGION, { prefix: PREFIX.toUpperCase() });
+    let n = 0;
+    const ins = async (type: string, data: Record<string, string>) => (await db.query(
+      `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data)
+       VALUES (gen_random_uuid(), 'quality', $5, $1, $2, false, true, 'entry', 1, 3, 0, $3, $4::jsonb) RETURNING id`,
+      [site.id, REGION, adminId, JSON.stringify({ record_code: `${PREFIX}-qb-${++n}`, ...data }), type])).rows[0].id as string;
+    const hold = await ins('itp', { point_type: 'Hold' });
+    const releasedHold = await ins('itp', { point_type: 'Hold', closed_date: '2031-03-01' });
+    const witness = await ins('itp', { point_type: 'Witness' });
+    const ncr = await ins('ncr', {});
+    const closedNcr = await ins('ncr', { closed_date: '2031-03-01' });
+    const major = await ins('snag', { severity: 'Major' });
+    const unrated = await ins('snag', {});
+    const minor = await ins('snag', { severity: 'Minor' });
+    const na = await ins('ncr', { result: 'N/A' });
+    await db.query(`SELECT alert_rules_run('2031-03-21'::date) AS n`);
+    const id = r.rows[0].j.id as string;
+    for (const x of [hold, ncr, major, unrated]) expect(await targetFires(id, 'once', x)).toBe(1);
+    for (const x of [releasedHold, witness, closedNcr, minor, na]) expect(await targetFires(id, 'once', x)).toBe(0);
+    await db.query(`SELECT alert_rules_run('2031-03-28'::date) AS n`);
+    expect(await targetFires(id, 'once', hold)).toBe(1);
+    await db.query('ROLLBACK');
+  });
+});
