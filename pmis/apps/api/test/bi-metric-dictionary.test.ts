@@ -20,7 +20,7 @@ function svc(keys: string[]) {
       $executeRaw: async () => 1,
     },
   };
-  return { s: new BiFeedService(db as never, source) };
+  return { s: new BiFeedService(db as never, source, { forScope: async () => new Set<string>() } as never) };
 }
 
 describe('BI metric dictionary', () => {
@@ -41,7 +41,7 @@ describe('BI metric dictionary', () => {
   it('passes the gate like every read', async () => {
     const source: BiDatasetSource = { async list() { return []; }, async read() { throw new Error('no'); } };
     const db = { tx: { $queryRaw: async () => { throw new Error('rate_limited'); }, $executeRaw: async () => 1 } };
-    const s = new BiFeedService(db as never, source);
+    const s = new BiFeedService(db as never, source, { forScope: async () => new Set<string>() } as never);
     await expect(s.dictionary(auth)).rejects.toThrow('rate_limited');
   });
 });
