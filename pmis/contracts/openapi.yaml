@@ -16742,23 +16742,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-  /settings/gap-settings/export-link-days:
-    put:
-      tags: [settings]
-      operationId: setGapExportLinkDays
-      summary: Edit how long a document export download lives
-      description: |
-        0.15.4004. Edits `documents.export_link_days` (seeded 7 by migration 4004) through the audited door `admin_set_export_link_days` (`admin.settings` edit for all regions, a step-up, a reason). 1 to 90 days. Audit row `settings_gap_update`.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/GapKnobBody'}
-      responses:
-        '200': {description: All the gap settings after the change., content: {application/json: {schema: {$ref: '#/components/schemas/GapSettings'}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/gap-settings/address-send-cap:
     put:
       tags: [settings]
@@ -36490,7 +36473,7 @@ components:
         off: {type: integer, minimum: 0}
     GapSettings:
       type: object
-      required: [approval_digest, manual_items_roles, form_blank_rows, master_order_status_derived, trip_settings, om_team_assigned, calc_timezone, exclude_overrides, audit_entity_modules, audit_full_reader_roles, audit_team_lead_roles, export_link_days, address_send_per_hour]
+      required: [approval_digest, manual_items_roles, form_blank_rows, master_order_status_derived, trip_settings, om_team_assigned, calc_timezone, exclude_overrides, audit_entity_modules, audit_full_reader_roles, audit_team_lead_roles, address_send_per_hour]
       properties:
         approval_digest:
           type: object
@@ -36529,7 +36512,6 @@ components:
         audit_entity_modules: {type: object, additionalProperties: {type: string}}
         audit_full_reader_roles: {type: array, items: {type: string}}
         audit_team_lead_roles: {type: array, items: {type: string}}
-        export_link_days: {type: integer}
         address_send_per_hour: {type: integer}
     GapKnobBody:
       type: object

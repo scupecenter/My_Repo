@@ -56,7 +56,6 @@ export function SettingsOther() {
       <AuditMapCard key={`amap-${JSON.stringify(d.audit_entity_modules)}`} d={d} card={card} saveBtn={saveBtn} t={t} />
       <ListCard key={`afull-${d.audit_full_reader_roles.join('|')}`} id="afull" value={d.audit_full_reader_roles} slug="audit-full-reader-roles" card={card} saveBtn={saveBtn} t={t} />
       <ListCard key={`alead-${d.audit_team_lead_roles.join('|')}`} id="alead" value={d.audit_team_lead_roles} slug="audit-team-lead-roles" card={card} saveBtn={saveBtn} t={t} />
-      <KnobCard key={`xlink-${d.export_link_days}`} id="xlink" slug="export-link-days" value={d.export_link_days} min={1} max={90} card={card} saveBtn={saveBtn} t={t} />
       <KnobCard key={`mcap-${d.address_send_per_hour}`} id="mcap" slug="address-send-cap" value={d.address_send_per_hour} min={1} max={1000} card={card} saveBtn={saveBtn} t={t} />
       {pending && (
         <FormDialog open onClose={() => setPending(null)} testid="other-dialog" busy={put.isPending} error={put.isError ? errText(put.error, t) : null}

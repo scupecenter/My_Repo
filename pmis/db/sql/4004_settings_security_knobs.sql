@@ -1,44 +1,38 @@
--- 4004_settings_security_knobs (door-wiring audit follow-up, owner decision 2026-12-04): two hardcoded security-adjacent constants
---   become guarded settings with their current values as defaults.
---   documents.export_link_days (7): how long a finished document export download lives (037 wrote now() + interval '7 days').
+-- 4004_settings_security_knobs (door-wiring audit follow-up, owner decision 2026-12-04): a hardcoded security-adjacent constant becomes a guarded setting with its current value as default.
 --   mail.address_send_per_hour (20): how many mails one person may send to arbitrary addresses per hour (054/066 wrote >= 20).
---   Both change only through their audited doors (admin.settings edit for all regions plus a reason; audit row settings_gap_update),
+--   The export download lifetime (037 wrote now() + interval '7 days') is the Ops limit export.download_days (Settings > Security > Limits), the one authoritative knob; no second setting here.
+--   The setting changes only through its audited door (admin.settings edit for all regions plus a reason; audit row settings_gap_update),
 --   and the settings_guarded_keys triggers of 0072 keep direct writes out.
 
 INSERT INTO public.settings (key, value, description, updated_at) VALUES
-  ('documents.export_link_days', '7', 'Days a finished document export download lives before its link stops working.', now()),
   ('mail.address_send_per_hour', '20', 'Mails one person may send to arbitrary addresses per hour (anti bulk-mail).', now())
 ON CONFLICT (key) DO NOTHING;
 
--- The export download lifetime follows the setting.
--- doc_job_update is patched by its stored text (the literal 7 days becomes the limit); owner, grants and the rest of its body stay.
--- Order-independent: when another migration already replaced the literal (the other export-lifetime setting), this one leaves the function alone.
+-- The export download lifetime is the Ops limit export.download_days (1 to 30, default 7). Two patches of stored function text, anchored and idempotent,
+-- order-independent with the other migrations that register the same limit (they skip when it is already there).
+DO $$
+DECLARE
+  d text;
+  anchor text := 'jsonb_build_object(''key'', ''idempotency.max_entries''';
+  entry text := E'jsonb_build_object(''key'', ''export.download_days'', ''group'', ''exports'', ''unit'', ''days'', ''default'', 7, ''min'', 1, ''max'', 30),\n    ';
+BEGIN
+  d := pg_get_functiondef('public.ops_limits_catalogue()'::regprocedure);
+  IF position('export.download_days' IN d) > 0 THEN RETURN; END IF;
+  IF position(anchor IN d) = 0 THEN RAISE EXCEPTION 'ops_limits_catalogue(): the anchor key was not found'; END IF;
+  EXECUTE replace(d, anchor, entry || anchor);
+END $$;
+
+-- doc_job_update: the literal 7 days becomes the limit; owner, grants and the rest of its body stay.
 DO $$
 DECLARE d text;
 BEGIN
   d := pg_get_functiondef('public.doc_job_update(uuid, text, numeric, integer, bigint, text, text)'::regprocedure);
-  IF position('documents.export_link_days' IN d) > 0 THEN RETURN; END IF;
+  IF position('export.download_days' IN d) > 0 THEN RETURN; END IF;
   IF position('now() + interval ''7 days''' IN d) = 0 THEN RAISE NOTICE 'doc_job_update: the 7 days literal is already replaced by another migration, left alone'; RETURN; END IF;
-  EXECUTE replace(d, 'now() + interval ''7 days''', 'now() + (coalesce((public.calc_setting(''documents.export_link_days'', ''7''::jsonb) #>> ''{}'')::int, 7) || '' days'')::interval');
+  EXECUTE replace(d, 'now() + interval ''7 days''', 'now() + (public.ops_limit(''export.download_days'') || '' days'')::interval');
 END $$;
 
--- 1. documents.export_link_days (1..90).
-CREATE OR REPLACE FUNCTION admin_set_export_link_days(p_days integer, p_reason text) RETURNS jsonb
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE before_ jsonb;
-BEGIN
-  PERFORM public.calc_require_admin('admin.settings', true);
-  PERFORM public.calc_require_reason(p_reason);
-  IF p_days IS NULL OR p_days < 1 OR p_days > 90 THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/days', 'out_of_range', 'From 1 to 90 days.')));
-  END IF;
-  before_ := public.calc_setting('documents.export_link_days', '7'::jsonb);
-  UPDATE public.settings SET value = to_jsonb(p_days), updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE key = 'documents.export_link_days';
-  PERFORM public.log_audit_write('settings_gap_update', 'setting', 'documents.export_link_days', jsonb_build_object('value', before_), jsonb_build_object('value', to_jsonb(p_days)), btrim(p_reason));
-  RETURN jsonb_build_object('days', p_days);
-END $$;
-
--- 2. mail.address_send_per_hour (1..1000).
+-- mail.address_send_per_hour (1..1000).
 CREATE OR REPLACE FUNCTION admin_set_address_send_cap(p_cap integer, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE before_ jsonb;
@@ -72,18 +66,16 @@ BEGIN
 END $$;
 
 CREATE TRIGGER b_settings_knobs_guard BEFORE INSERT ON settings FOR EACH ROW
-  WHEN (NEW.key IN ('documents.export_link_days', 'mail.address_send_per_hour')) EXECUTE FUNCTION settings_guarded_keys();
+  WHEN (NEW.key = 'mail.address_send_per_hour') EXECUTE FUNCTION settings_guarded_keys();
 CREATE TRIGGER b_settings_knobs_guard_update BEFORE UPDATE ON settings FOR EACH ROW
-  WHEN (OLD.key IN ('documents.export_link_days', 'mail.address_send_per_hour')
-     OR NEW.key IN ('documents.export_link_days', 'mail.address_send_per_hour')) EXECUTE FUNCTION settings_guarded_keys();
+  WHEN (OLD.key = 'mail.address_send_per_hour' OR NEW.key = 'mail.address_send_per_hour') EXECUTE FUNCTION settings_guarded_keys();
 CREATE TRIGGER b_settings_knobs_guard_delete BEFORE DELETE ON settings FOR EACH ROW
-  WHEN (OLD.key IN ('documents.export_link_days', 'mail.address_send_per_hour')) EXECUTE FUNCTION settings_guarded_keys();
+  WHEN (OLD.key = 'mail.address_send_per_hour') EXECUTE FUNCTION settings_guarded_keys();
 
 DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY[
-    'admin_set_export_link_days(integer, text)',
     'admin_set_address_send_cap(integer, text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
@@ -91,8 +83,7 @@ BEGIN
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     FOREACH f IN ARRAY ARRAY[
-      'admin_set_export_link_days(integer, text)',
-      'admin_set_address_send_cap(integer, text)'] LOOP
+        'admin_set_address_send_cap(integer, text)'] LOOP
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
     END LOOP;
   END IF;

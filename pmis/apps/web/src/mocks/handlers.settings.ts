@@ -606,7 +606,6 @@ interface GapState {
   audit_entity_modules: Record<string, string>;
   audit_full_reader_roles: string[];
   audit_team_lead_roles: string[];
-  export_link_days: number;
   address_send_per_hour: number;
 }
 const gapSeed = (): GapState => ({
@@ -621,7 +620,6 @@ const gapSeed = (): GapState => ({
   audit_entity_modules: { task: 'sites', site: 'sites', snag: 'quality', setting: 'settings' },
   audit_full_reader_roles: ['PM'],
   audit_team_lead_roles: ['RFD_ACQ_TL', 'CW_TL', 'TE_TL'],
-  export_link_days: 7,
   address_send_per_hour: 20,
 });
 let gapStateValue = gapSeed();
@@ -1236,7 +1234,7 @@ export const settingsHandlers = [
       else st.audit_team_lead_roles = b.items as string[];
       return HttpResponse.json(st, tag(st.approval_digest.version + st.trip_settings.version));
     })),
-  ...([['export-link-days', 'export_link_days', 1, 90], ['address-send-cap', 'address_send_per_hour', 1, 1000]] as const).map(([slug, field, lo, hi]) =>
+  ...([['address-send-cap', 'address_send_per_hour', 1, 1000]] as const).map(([slug, field, lo, hi]) =>
     http.put(`${B}/settings/gap-settings/${slug}`, async ({ request }) => {
       const g = needAdmin(); if (g) return g;
       const b = await body<{ value?: unknown; reason?: string } & Record<string, unknown>>(request);

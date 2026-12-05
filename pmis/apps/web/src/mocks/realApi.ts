@@ -840,7 +840,6 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/gap-settings/audit-entity-modules'],
   ['put', '/settings/gap-settings/audit-full-reader-roles'],
   ['put', '/settings/gap-settings/audit-team-lead-roles'],
-  ['put', '/settings/gap-settings/export-link-days'],
   ['put', '/settings/gap-settings/address-send-cap'],
   ['get', '/settings/warranty-default-months'],
   ['put', '/settings/warranty-default-months'],
