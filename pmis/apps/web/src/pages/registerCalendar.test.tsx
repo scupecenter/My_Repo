@@ -1,12 +1,13 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import type { RegisterDefinition, RegisterField, RegisterRecord } from '@/api/types';
 import { api } from '@/api/client';
 import { siteIdOf } from '@/mocks/sites';
-import { layoutsOf } from '@/components/RegisterViews';
+import { RegisterCalendar, layoutsOf } from '@/components/RegisterViews';
 import { renderApp, signIn } from '@/test/utils';
+import { dragTo } from '@/test/dnd';
 import { RegisterPage } from './Register';
 
 vi.mock('@/components/EChart', () => ({ EChart: ({ label, testid }: { label: string; testid?: string }) => <div role="img" aria-label={label} data-testid={testid} /> }));
@@ -53,6 +54,35 @@ describe('V2 register calendar', () => {
     expect(where()).toContain('layout=calendar');
   }, T);
 
+  it('E13: a drag to another day goes to the page save with the date field; a record the user may not edit is refused and nothing is saved', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    renderApp(<App />, { route: '/registers/procurement?layout=calendar' });
+    await screen.findByTestId('register-calendar');
+    await toMonth(u, /September 2026/);
+    const cells = within(screen.getByRole('grid')).getAllByRole('gridcell');
+    const from = cells.find((c) => c.getAttribute('data-date') === '2026-09-02')!;
+    const to = cells.find((c) => c.getAttribute('data-date') === '2026-09-03')!;
+    await dragTo(within(from).getByTestId('register-calendar-item'), to);
+    // this record has no edit action for this user: the refusal shows and the item stays on its day
+    expect(await screen.findByText(/cannot edit this record/i)).toBeInTheDocument();
+    expect(within(from).getAllByTestId('register-calendar-item')).toHaveLength(1);
+  }, T);
+
+  it('E13: an editable record moved to another day calls onMove with the date field and the day', async () => {
+    const def = { register_key: 'x', name_en: 'X', name_ar: 'X', module_key: 'x', site_scoped: false, fields: [{ code: 'd1', name_en: 'D', name_ar: 'D', type: 'date' }, { code: 'n', name_en: 'N', name_ar: 'N', type: 'text', in_list: true }] } as unknown as RegisterDefinition;
+    const rec = { id: 'r1', state: 'draft', data: { d1: '2026-09-02', n: 'AA1' }, allowed_actions: ['edit'], locked: false } as unknown as RegisterRecord;
+    const onMove = vi.fn();
+    renderApp(<RegisterCalendar def={def} records={[rec]} field={def.fields[0]} onOpen={() => {}} onMove={onMove} />);
+    const u = userEvent.setup();
+    await toMonth(u, /September 2026/);
+    const cells = within(screen.getByRole('grid')).getAllByRole('gridcell');
+    const from = cells.find((c) => c.getAttribute('data-date') === '2026-09-02')!;
+    const to = cells.find((c) => c.getAttribute('data-date') === '2026-09-05')!;
+    await dragTo(within(from).getByTestId('register-calendar-item'), to);
+    expect(onMove).toHaveBeenCalledWith(rec, 'd1', '2026-09-05');
+  }, T);
+
   it('dragging a draft record to another day saves the date field through the normal edit path', async () => {
     const u = userEvent.setup();
     await signIn('pm');
@@ -63,13 +93,11 @@ describe('V2 register calendar', () => {
     await toMonth(u, /September 2026/);
     const cellOf = (d: string) => within(screen.getByRole('grid')).getAllByRole('gridcell').find((c) => c.getAttribute('data-date') === d)!;
     const chipEl = await waitFor(() => {
-      const c = within(cellOf('2026-09-20')).getAllByTestId('register-calendar-item').find((x) => x.getAttribute('draggable') === 'true');
+      const c = within(cellOf('2026-09-20')).getAllByTestId('register-calendar-item').find((x) => x.textContent?.includes('SB107'));
       expect(c).toBeTruthy();
       return c!;
     }, { timeout: 10_000 });
-    const dt = { data: {} as Record<string, string>, setData(k: string, v: string) { this.data[k] = v; }, getData(k: string) { return this.data[k] ?? ''; } };
-    fireEvent.dragStart(chipEl, { dataTransfer: dt });
-    fireEvent.drop(cellOf('2026-09-25'), { dataTransfer: dt });
+    await dragTo(chipEl, cellOf('2026-09-25'));
     await waitFor(async () => {
       const saved = await api.get<RegisterRecord>(`/registers/procurement/records/${made.id}`);
       expect(saved.data.pr_date).toBe('2026-09-25');
