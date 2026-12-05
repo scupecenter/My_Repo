@@ -62,5 +62,12 @@ describe('goals routes', () => {
     const admin = await loggedIn(app, await makeAdmin(db));
     const r = await admin.call('get', '/registers/no_such_register/records/00000000-0000-4000-8000-000000000000/page');
     expect([403, 404]).toContain(r.status);
+    // a real record of another register: the page of a gecol record is not reachable through the risks path
+    const rec = await db.query(`SELECT entity_id, register_key FROM register_records LIMIT 1`);
+    if (rec.rows[0]) {
+      const other = rec.rows[0].register_key === 'gecol' ? 'hlc' : 'gecol';
+      const x = await admin.call('get', `/registers/${other}/records/${rec.rows[0].entity_id}/page`);
+      expect(x.status).toBe(404);
+    }
   });
 });
