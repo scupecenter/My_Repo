@@ -13,7 +13,7 @@ export const usePmSchedules = () =>
 
 export function useSetPmSchedules() {
   const qc = useQueryClient();
-  return useMutation<PmSchedules, ApiError, { version: number; body: { schedules: PmScheduleInput[]; reason: string } }>({
+  return useMutation<PmSchedules, ApiError, { version: number; body: { schedules: PmScheduleInput[]; notify_due?: boolean; reason: string } }>({
     mutationFn: ({ version, body }) => api.put("/settings/pm-schedules", { version, body }),
     onSettled: () => void qc.invalidateQueries({ queryKey: ["pmSchedules"] }),
   });

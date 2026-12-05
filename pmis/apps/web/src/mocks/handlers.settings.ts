@@ -676,7 +676,7 @@ const MATRIX_COVERAGE = {
 
 /** Preventive-maintenance schedules (contract 0.15.161): the list in memory; "Create draft" only moves the next due date (the mock saves no record). */
 type MockPm = { id: string; name_en: string; name_ar?: string | null; register_key: string; site_id?: string | null; record_type?: string | null; data: Record<string, unknown>; every: number; unit: 'week' | 'month'; next_due: string; active?: boolean; last_generated_at?: string; last_record_id?: string };
-let pmState = { version: 0, schedules: [] as MockPm[], updated_at: null as string | null, updated_by: null as null | { id: string; display_name: string } };
+let pmState = { version: 0, notify_due: false, schedules: [] as MockPm[], updated_at: null as string | null, updated_by: null as null | { id: string; display_name: string } };
 const PM_CATALOGUE = { registers: [{ key: 'procurement', name_en: 'Procurement', name_ar: 'المشتريات', site_scoped: false }], units: ['week', 'month'] };
 const pmView = () => ({ ...pmState, today: tripoliToday(), catalogue: PM_CATALOGUE });
 
@@ -815,8 +815,8 @@ export const settingsHandlers = [
   http.get(`${B}/settings/pm-schedules`, () => { const g = guard(); if (g) return g; return HttpResponse.json(pmView(), tag(pmState.version)); }),
   http.put(`${B}/settings/pm-schedules`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
-    const b = (await request.json()) as { schedules: MockPm[] };
-    pmState = { ...pmState, version: pmState.version + 1, schedules: b.schedules.map((x) => ({ ...x, last_generated_at: pmState.schedules.find((o) => o.id === x.id)?.last_generated_at, last_record_id: pmState.schedules.find((o) => o.id === x.id)?.last_record_id })), updated_at: new Date().toISOString() };
+    const b = (await request.json()) as { schedules: MockPm[]; notify_due?: boolean };
+    pmState = { ...pmState, version: pmState.version + 1, notify_due: b.notify_due ?? pmState.notify_due, schedules: b.schedules.map((x) => ({ ...x, last_generated_at: pmState.schedules.find((o) => o.id === x.id)?.last_generated_at, last_record_id: pmState.schedules.find((o) => o.id === x.id)?.last_record_id })), updated_at: new Date().toISOString() };
     return HttpResponse.json(pmView(), tag(pmState.version));
   }),
   http.post(`${B}/pm-schedules/:id/generate`, ({ params }) => {

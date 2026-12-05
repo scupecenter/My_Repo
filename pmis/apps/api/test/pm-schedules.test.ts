@@ -91,4 +91,32 @@ describe("pm schedules (contract 0.15.161)", () => {
     const other = await team(app, db, "procurement", "procurement", 1);
     expect((await other.entry.api.call("post", "/pm-schedules/gecol-monthly/generate")).status).toBe(404);
   });
+  it("the automatic notice is OFF by default, switches on with the schedules, keeps through Create draft, and never creates a record", async () => {
+    const admin = await plainAdmin(app, db);
+    const g: Team = await team(app, db, "gecol", "gecol", 7);
+    const cur = await admin.api.call("get", "/settings/pm-schedules");
+    expect(cur.body.notify_due).toBe(false);
+    const sched = { id: "notice-one", name_en: "Notice check", register_key: "gecol", site_id: g.site.id, data: GECOL, every: 1, unit: "month", next_due: "2026-01-01", active: true };
+    // off: the job function writes nothing
+    const off = await admin.api.call("put", "/settings/pm-schedules", { reason: "pm notice", schedules: [sched] }, { "If-Match": cur.headers.etag as string });
+    expect(off.status).toBe(200);
+    expect(off.body.notify_due).toBe(false);
+    expect((await db.query("SELECT pm_due_notice_run() AS n")).rows[0]?.n).toBe(0);
+    // a value that is not true or false is refused
+    expect((await admin.api.call("put", "/settings/pm-schedules", { reason: "pm notice", schedules: [sched], notify_due: "yes" }, { "If-Match": off.headers.etag as string })).status).toBe(422);
+    // on: one notice per person of the module and schedule and due date, a second run adds nothing, no record is created
+    const before = (await db.query("SELECT count(*)::int AS n FROM register_records WHERE register_key = 'gecol'")).rows[0]?.n;
+    const on = await admin.api.call("put", "/settings/pm-schedules", { reason: "pm notice", schedules: [sched], notify_due: true }, { "If-Match": off.headers.etag as string });
+    expect(on.body.notify_due).toBe(true);
+    const first = (await db.query("SELECT pm_due_notice_run() AS n")).rows[0]?.n as number;
+    expect(first).toBeGreaterThan(0);
+    expect((await db.query("SELECT pm_due_notice_run() AS n")).rows[0]?.n).toBe(0);
+    expect((await db.query("SELECT count(*)::int AS n FROM register_records WHERE register_key = 'gecol'")).rows[0]?.n).toBe(before);
+    // the switch survives a Create draft and a save that leaves it out
+    expect((await g.entry.api.call("post", "/pm-schedules/notice-one/generate")).status).toBe(201);
+    const after = await admin.api.call("get", "/settings/pm-schedules");
+    expect(after.body.notify_due).toBe(true);
+    const keep = await admin.api.call("put", "/settings/pm-schedules", { reason: "pm notice", schedules: [sched] }, { "If-Match": after.headers.etag as string });
+    expect(keep.body.notify_due).toBe(true);
+  });
 });
