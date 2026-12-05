@@ -59,7 +59,7 @@ export class FleetService {
   }
 
   /**
-   * POST /field-trips (0.15.803, migration 0824): a vehicle and/or advance request from any plan step or visit. The matrix decides who may request
+   * POST /field-trips (0.15.803, migration 8015): a vehicle and/or advance request from any plan step or visit. The matrix decides who may request
    * (the task's data-entry holder when a task is the origin; the region's Daily Plan entry holder otherwise) inside field_trip_request(); the API
    * only validates the shape. A field trip asks for vehicle days and money: same step-up as extend/top-up.
    */
