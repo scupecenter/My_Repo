@@ -9481,6 +9481,8 @@
     "manual_value": "غُيّر يدويًا (القيمة التلقائية: {{auto}})",
     "reason_needed": "السبب مطلوب",
     "edit_row": "تعديل {{site}}",
+    "copy_next": "نسخ {{site}} إلى يوم العمل التالي",
+    "copied_next": "تم نسخ {{site}} إلى {{date}}.",
     "remove_row": "حذف {{site}}",
     "removed": "حُذف الموقع من الخطة.",
     "saved": "حُفظ.",

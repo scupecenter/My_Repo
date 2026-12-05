@@ -19,6 +19,7 @@ import { LoadingSkeleton } from '@/components/States';
 import { EntityColumnLocks, EntityLockButton } from '@/components/EntityLocks';
 import { NEED_TONE } from '@/components/SiteDispatch';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { RequiredMark } from '@/components/RequiredMark';
 import { InlinePanel } from '@/components/InlinePanel';
 import { SavedViews } from '@/components/SavedViews';
 import { StandardTable, type StdCol } from '@/components/StandardTable';
@@ -32,8 +33,8 @@ import { ReorderLimits, SupplierReturns } from './WarehouseLogistics';
 import { ItemSuppliersDialog } from './WarehouseItemSuppliers';
 import { MaterialsFlowTab } from './WarehouseFlow';
 
+type Dlg = { mode: 'new'; from?: WarehouseItem } | { mode: 'edit' | 'off' | 'del'; item: WarehouseItem } | null;
 type Tab = 'items' | 'movements' | 'stock' | 'flow' | 'reorder' | 'rma' | 'dispatch' | 'gate' | 'demand' | 'gaps';
-type Dlg = { mode: 'new' } | { mode: 'edit' | 'off' | 'del'; item: WarehouseItem } | null;
 type Rule = NonNullable<WarehouseItem['need_rules']>[number];
 type Form = { code: string; name_en: string; name_ar: string; uom: string; category: string; serial_tracked: boolean; code_source: string; expiry_date: string; rules: Rule[] };
 const EMPTY: Form = { code: '', name_en: '', name_ar: '', uom: '', category: '', serial_tracked: false, code_source: 'internal_provisional', expiry_date: '', rules: [] };
@@ -65,8 +66,8 @@ function Items() {
   const items = list.data?.items ?? [];
   const close = () => { setDlg(null); setFe({}); setErr(null); };
   const open = (d: Dlg) => {
-    setF(d && d.mode === 'edit' ? { code: d.item.code, name_en: d.item.name_en ?? '', name_ar: d.item.name_ar ?? '', uom: d.item.uom ?? '', category: d.item.category ?? '', serial_tracked: !!d.item.serial_tracked, code_source: d.item.code_source ?? 'internal_provisional', expiry_date: d.item.expiry_date ?? '', rules: d.item.need_rules ?? [] } : EMPTY);
-    setCv(d && d.mode === 'edit' ? Object.fromEntries(Object.entries(d.item.custom ?? {}).map(([k, v]) => [k, v === null || v === undefined ? '' : String(v)])) : {});
+    setF(d && d.mode === 'new' && d.from ? { ...EMPTY, name_en: d.from.name_en ?? '', name_ar: d.from.name_ar ?? '', uom: d.from.uom ?? '', category: d.from.category ?? '', serial_tracked: !!d.from.serial_tracked, code_source: d.from.code_source ?? 'internal_provisional' } : d && d.mode === 'edit' ? { code: d.item.code, name_en: d.item.name_en ?? '', name_ar: d.item.name_ar ?? '', uom: d.item.uom ?? '', category: d.item.category ?? '', serial_tracked: !!d.item.serial_tracked, code_source: d.item.code_source ?? 'internal_provisional', expiry_date: d.item.expiry_date ?? '', rules: d.item.need_rules ?? [] } : EMPTY);
+    setCv(d && d.mode === 'new' && d.from ? Object.fromEntries(Object.entries(d.from.custom ?? {}).map(([k, v]) => [k, v === null || v === undefined ? '' : String(v)])) : d && d.mode === 'edit' ? Object.fromEntries(Object.entries(d.item.custom ?? {}).map(([k, v]) => [k, v === null || v === undefined ? '' : String(v)])) : {});
     setFe({}); setErr(null); setDlg(d);
   };
   const colLabel = (c: ItemColumn) => (i18n.language === 'ar' && c.label_ar) || c.label_en;
@@ -114,7 +115,7 @@ function Items() {
     });
   };
   const Fld = ({ k, label, dir, disabled }: { k: 'code' | 'name_en' | 'name_ar' | 'uom' | 'category'; label: string; dir?: string; disabled?: boolean }) => (
-    <label className="block text-sm font-semibold">{label}
+    <label className="block text-sm font-semibold">{label}{(k === 'code' || k === 'name_en' || k === 'uom') && <RequiredMark />}
       <input className="input mt-1 font-normal" dir={dir} data-testid={`wh-f-${k}`} disabled={disabled} value={f[k]} onChange={(e) => set(k)(e.target.value)} />
       {fe[k] && <span role="alert" data-testid={`wh-error-${k}`} className="mt-1 block font-normal text-lateInk">{fe[k]}</span>}
     </label>
@@ -137,6 +138,7 @@ function Items() {
       <button className="btn" data-testid={`wh-history-${x.code}`} onClick={() => setHist(x)}>{t('history.open')}</button>
       {x.is_active && <>
       <button className="btn" data-testid={`wh-edit-${x.code}`} onClick={() => open({ mode: 'edit', item: x })}>{t('wh.edit')}</button>
+      <button className="btn" data-testid={`wh-dup-${x.code}`} onClick={() => open({ mode: 'new', from: x })}>{t('rowActions.duplicate')}</button>
       <button className="btn" data-testid={`wh-off-${x.code}`} onClick={() => open({ mode: 'off', item: x })}>{t('wh.deactivate')}</button>
       {x.deletable && <button className="btn" data-testid={`wh-del-${x.code}`} onClick={() => open({ mode: 'del', item: x })}>{t('wh.delete')}</button>}</>}
       <EntityLockButton kind="wh_item" id={x.id} testid={`wh-lock-${x.code}`} /></span> : null },

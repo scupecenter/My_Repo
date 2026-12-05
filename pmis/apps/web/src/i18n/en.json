@@ -9381,6 +9381,8 @@
     "manual_value": "Changed by hand (auto value: {{auto}})",
     "reason_needed": "Reason needed",
     "edit_row": "Edit {{site}}",
+    "copy_next": "Copy {{site}} to the next working day",
+    "copied_next": "{{site}} copied to {{date}}.",
     "remove_row": "Remove {{site}}",
     "removed": "Site removed from the plan.",
     "saved": "Saved.",
