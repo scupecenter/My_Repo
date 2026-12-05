@@ -2,7 +2,7 @@ import { roleMeaning, roleMeaningOn } from '@/lib/roleMeaning';
 import { ROLE_CODE_RE, isBuiltInRoleCode } from '@/lib/roleCodes';
 import { Copy, Plus } from 'lucide-react';
 import { useState } from 'react';
-import { EmptyState, QueryFallback } from '@/components/States';
+import { QueryFallback } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { useCreateRole, useProfiles, useRolePatch, useRoles } from '@/api/admin';
 import { useMe } from '@/api/hooks';
