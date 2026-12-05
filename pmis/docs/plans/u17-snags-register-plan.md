@@ -9,3 +9,6 @@ Functions and a view only; test in `u17-snags-register.test.ts` (DB, CI). Next: 
 
 ## Step 6: approval votes (migration 4839)
 Three functions; test in `u17-snags-register.test.ts` (DB, CI). Next: photo files, then the route and screen switch.
+
+## Step 7: photo files (migration 4840)
+One view and one function; test in `u17-snags-register.test.ts` (DB, CI). Next: the route and screen switch, off by default.
