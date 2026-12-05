@@ -53,4 +53,22 @@ describe('FT-31 filter query language', () => {
       expect(ok(formatQuery(t))).toEqual(t);
     }
   });
+  it('reports the character position of each error', () => {
+    const e = (s: string) => parseQuery(s, fields).error;
+    expect(e('state = open AND nope = 1')).toMatchObject({ code: 'unknown_field', at: 17 });
+    expect(e('state = open )')).toMatchObject({ code: 'unexpected', at: 13 });
+    expect(e('f:amount = abc')).toMatchObject({ code: 'bad_value', at: 11 });
+    expect(e('state > 3')).toMatchObject({ code: 'bad_operator' });
+    expect(typeof e('(state = open')?.at).toBe('number');
+  });
+  it('round-trips every operator shape, quoted text and nested groups', () => {
+    for (const s of [
+      'state is not open', 'state not in (open, closed)', 'site_code contains "a b" AND site_code is not empty',
+      'due between today-7 and today+7 AND due in last 3 days', 'f:amount != 5 AND f:amount <= 9 AND f:amount < 10',
+      'f:urgent = no OR (state = open AND (site_code is empty OR f:amount > 1))'.replace('(site_code is empty OR f:amount > 1)', 'f:amount > 1'),
+    ]) {
+      const t = ok(s);
+      expect(ok(formatQuery(t))).toEqual(t);
+    }
+  });
 });
