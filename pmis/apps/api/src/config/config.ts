@@ -44,6 +44,7 @@ const schema = z.object({
   VAPID_PRIVATE_KEY: z.string().optional(),
   VAPID_SUBJECT: z.string().optional(),
   // Outbound mail (owner answer Q167, migration 0055). Off when SMTP_HOST is empty: the queue then records what it would have sent.
+  MAIL_PROVIDER: z.enum(['smtp', 'outlook']).optional(),
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().int().min(1).max(65535).optional(),
   SMTP_USER: z.string().optional(),
@@ -55,6 +56,13 @@ const schema = z.object({
   SMTP_ALLOW_PLAIN_AUTH: z.enum(['true', 'false']).optional(),
   SMTP_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).optional(),
   SMTP_HELO_NAME: z.string().optional(),
+  // Outbound mail through Microsoft 365 (AH-52): with MAIL_PROVIDER=outlook the outbox worker sends through Microsoft Graph sendMail instead of the
+  // SMTP relay. The app registration needs the application permission Mail.Send; the secret never reaches a log or a screen.
+  OUTLOOK_TENANT_ID: z.string().optional(),
+  OUTLOOK_CLIENT_ID: z.string().optional(),
+  OUTLOOK_CLIENT_SECRET: z.string().optional(),
+  OUTLOOK_SENDER: z.string().optional(),
+  OUTLOOK_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).optional(),
   // Base of the links in mails, for example https://pmis.aljeel.local (no trailing slash). Empty: the links stay relative.
   APP_BASE_URL: z.string().optional(),
   APP_URL: z.string().optional(),
@@ -80,6 +88,8 @@ export interface StorageConfig {
 
 export interface MailConfig {
   enabled: boolean;
+  /** `smtp` (the internal relay, the default) or `outlook` (Microsoft 365 through Microsoft Graph sendMail). */
+  provider: 'smtp' | 'outlook';
   host: string;
   port: number;
   /** starttls (upgrade on the plain port, refused when the server does not offer it), tls (implicit TLS, port 465) or none. */
@@ -93,6 +103,18 @@ export interface MailConfig {
   caFile?: string;
   timeoutMs: number;
   heloName: string;
+  /** Set only when provider is `outlook`. */
+  outlook?: OutlookMailConfig;
+}
+
+/** Microsoft 365 mail (AH-52): the app registration that sends, and the mailbox it sends as. */
+export interface OutlookMailConfig {
+  tenantId: string;
+  clientId: string;
+  clientSecret: string;
+  /** The mailbox (user id or address) the mail is sent as. */
+  sender: string;
+  timeoutMs: number;
 }
 
 export interface WebPushConfig {
@@ -157,13 +179,31 @@ function webPushFrom(v: z.infer<typeof schema>): WebPushConfig {
 
 function mailFrom(v: z.infer<typeof schema>): MailConfig {
   const e = (x: string | undefined): string | undefined => (x && x.trim() !== '' ? x.trim() : undefined);
+  if ((v.MAIL_PROVIDER ?? 'smtp') === 'outlook') {
+    const problems: string[] = [];
+    const tenantId = e(v.OUTLOOK_TENANT_ID);
+    const clientId = e(v.OUTLOOK_CLIENT_ID);
+    const clientSecret = v.OUTLOOK_CLIENT_SECRET && v.OUTLOOK_CLIENT_SECRET !== '' ? v.OUTLOOK_CLIENT_SECRET : undefined;
+    const sender = e(v.OUTLOOK_SENDER) ? parseFrom(v.OUTLOOK_SENDER as string) : null;
+    if (!tenantId) problems.push('OUTLOOK_TENANT_ID is required when MAIL_PROVIDER=outlook');
+    if (!clientId) problems.push('OUTLOOK_CLIENT_ID is required when MAIL_PROVIDER=outlook');
+    if (!clientSecret) problems.push('OUTLOOK_CLIENT_SECRET is required when MAIL_PROVIDER=outlook');
+    if (!sender) problems.push('OUTLOOK_SENDER must be an address or "Name <address>" when MAIL_PROVIDER=outlook');
+    if (problems.length) throw new Error(`Invalid configuration:\n${problems.map((p) => `  ${p}`).join('\n')}`);
+    const timeoutMs = v.OUTLOOK_TIMEOUT_MS ?? 15_000;
+    return {
+      enabled: true, provider: 'outlook', host: '', port: 443, tls: 'tls', fromAddress: (sender as { address: string }).address,
+      fromHeader: (sender as { header: string }).header, rejectUnauthorized: true, timeoutMs, heloName: 'pmis.localdomain',
+      outlook: { tenantId: tenantId as string, clientId: clientId as string, clientSecret: clientSecret as string, sender: (sender as { address: string }).address, timeoutMs },
+    };
+  }
   const host = e(v.SMTP_HOST);
   const tls = v.SMTP_TLS ?? (v.SMTP_PORT === 465 ? 'tls' : 'starttls');
   const base = {
     host: host ?? '', port: v.SMTP_PORT ?? (tls === 'tls' ? 465 : 587), tls, rejectUnauthorized: v.SMTP_TLS_REJECT_UNAUTHORIZED !== 'false',
     caFile: e(v.SMTP_CA_FILE), timeoutMs: v.SMTP_TIMEOUT_MS ?? 15_000, heloName: e(v.SMTP_HELO_NAME) ?? 'pmis.localdomain',
   } as const;
-  if (!host) return { ...base, enabled: false, fromAddress: '', fromHeader: '' };
+  if (!host) return { ...base, enabled: false, provider: 'smtp', fromAddress: '', fromHeader: '' };
   const problems: string[] = [];
   const from = e(v.SMTP_FROM) ? parseFrom(v.SMTP_FROM as string) : null;
   if (!from) problems.push('SMTP_FROM must be an address or "Name <address>" when SMTP_HOST is set');
@@ -175,7 +215,7 @@ function mailFrom(v: z.infer<typeof schema>): MailConfig {
   }
   if (!/^[A-Za-z0-9.-]{1,253}$/.test(base.heloName)) problems.push('SMTP_HELO_NAME must be a host name');
   if (problems.length) throw new Error(`Invalid configuration:\n${problems.map((p) => `  ${p}`).join('\n')}`);
-  return { ...base, enabled: true, user, pass, fromAddress: (from as { address: string }).address, fromHeader: (from as { header: string }).header };
+  return { ...base, enabled: true, provider: 'smtp', user, pass, fromAddress: (from as { address: string }).address, fromHeader: (from as { header: string }).header };
 }
 
 function storageFrom(v: z.infer<typeof schema>): StorageConfig {
