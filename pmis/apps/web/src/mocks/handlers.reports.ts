@@ -97,7 +97,7 @@ export const reportsHandlers = [
     if (!ITEMS.some((i) => i.key === b.report_key)) return problem(404, 'not_found', 'Not found');
     if (!b.recipients?.length || (b.cadence === 'weekly' && b.weekday === undefined) || (b.cadence === 'monthly' && b.day_of_month === undefined)) return problem(422, 'validation_failed', 'Check the cadence and the recipients.');
     const item: ReportSchedule = { id: b.id ?? `00000000-0000-4000-8000-${String(SCHEDULES.length + 101).padStart(12, '0')}`, name: b.name, report_key: b.report_key, params: b.params ?? {}, recipients: b.recipients, note: b.note ?? null,
-      cadence: b.cadence, weekday: b.weekday ?? null, day_of_month: b.day_of_month ?? null, enabled: b.enabled ?? true, owner_id: '00000000-0000-4000-8000-0000000000aa', last_run_at: null, last_error: null, last_delivery_id: null, next_due_at: new Date(Date.now() + 86_400_000).toISOString() };
+      cadence: b.cadence, weekday: b.weekday ?? null, day_of_month: b.day_of_month ?? null, enabled: b.enabled ?? true, owner_id: '00000000-0000-4000-8000-0000000000aa', last_run_at: null, last_error: null, last_delivery_id: null, alert: b.alert ?? null, last_alert_hit: null, last_alert_value: null, next_due_at: new Date(Date.now() + 86_400_000).toISOString() };
     SCHEDULES = b.id ? SCHEDULES.map((x) => (x.id === b.id ? item : x)) : [...SCHEDULES, item];
     return HttpResponse.json(item);
   }),

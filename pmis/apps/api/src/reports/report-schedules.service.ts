@@ -28,9 +28,20 @@ const itemSchema = z.object({
   weekday: z.number().int().min(0).max(6).optional(),
   day_of_month: z.number().int().min(1).max(28).optional(),
   enabled: z.boolean().optional(),
+  alert: z.object({ metric: z.string().min(1).max(40), op: z.enum(['gt', 'gte', 'lt', 'lte']), value: z.number().finite().min(-1e12).max(1e12) }).strict().nullable().optional(),
 }).strict();
+export type ReportAlert = { metric: string; op: 'gt' | 'gte' | 'lt' | 'lte'; value: number };
+/** The alert condition on a run: the metric is `count` (rows) or the total of a number column. A metric the report does not have never fires. */
+export function alertValue(run: { totals: { count: number; sums: Record<string, number> } }, a: ReportAlert): number | null {
+  const v = a.metric === 'count' ? run.totals.count : run.totals.sums[a.metric];
+  return typeof v === 'number' ? v : null;
+}
+export function alertHit(v: number | null, a: ReportAlert): boolean {
+  if (v === null) return false;
+  return a.op === 'gt' ? v > a.value : a.op === 'gte' ? v >= a.value : a.op === 'lt' ? v < a.value : v <= a.value;
+}
 
-interface DueRow { id: string; owner_id: string; name: string; report_key: string; params: Record<string, unknown>; recipients: string[]; note: string | null; next_due_at: string }
+interface DueRow { id: string; owner_id: string; name: string; report_key: string; params: Record<string, unknown>; recipients: string[]; note: string | null; alert?: ReportAlert | null; next_due_at: string }
 const EVERY_MS = 60 * 60 * 1000;
 
 /**
@@ -65,8 +76,11 @@ export class ReportSchedulesService implements OnApplicationBootstrap, OnModuleD
     const b = parse(itemSchema, raw);
     if (!reportByKey(b.report_key)) throw problems.notFound();
     try {
-      const rows = await this.db.tx.$queryRaw<{ r: unknown }[]>(Prisma.sql`SELECT report_schedule_save(${JSON.stringify(b)}::jsonb) AS r`);
-      return rows[0]!.r;
+      const { alert, ...item } = b;
+      const rows = await this.db.tx.$queryRaw<{ r: { id: string } }[]>(Prisma.sql`SELECT report_schedule_save(${JSON.stringify(item)}::jsonb) AS r`);
+      const saved = rows[0]!.r;
+      const out = await this.db.tx.$queryRaw<{ r: unknown }[]>(Prisma.sql`SELECT report_schedule_alert_set(${saved.id}::uuid, ${JSON.stringify(alert ?? null)}::jsonb) AS r`);
+      return out[0]!.r;
     } catch (e) {
       throw mapDbError(e) ?? e;
     }
@@ -106,6 +120,17 @@ export class ReportSchedulesService implements OnApplicationBootstrap, OnModuleD
             const auth = { user: { id: s.owner_id } } as unknown as AuthContext;
             await this.db.tx.$executeRaw`SAVEPOINT report_sched`;
             try {
+              if (s.alert) {
+                const run = await this.reports.run(auth, s.report_key, s.params);
+                const v = alertValue(run, s.alert);
+                const hit = alertHit(v, s.alert);
+                await this.db.tx.$executeRaw(Prisma.sql`SELECT report_schedule_alert_result(${s.id}::uuid, ${hit}::boolean, ${v}::numeric)`);
+                if (!hit) {
+                  await this.db.tx.$executeRaw`RELEASE SAVEPOINT report_sched`;
+                  await this.db.tx.$executeRaw(Prisma.sql`SELECT report_schedule_mark(${s.id}::uuid, NULL, NULL)`);
+                  return true;
+                }
+              }
               const r = await this.reports.send(auth, s.report_key, { ...s.params, recipients: s.recipients, ...(s.note ? { note: s.note } : {}) });
               await this.db.tx.$executeRaw`RELEASE SAVEPOINT report_sched`;
               await this.db.tx.$executeRaw(Prisma.sql`SELECT report_schedule_mark(${s.id}::uuid, ${r.id}::uuid, NULL)`);
