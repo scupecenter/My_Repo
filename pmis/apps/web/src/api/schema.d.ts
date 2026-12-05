@@ -50348,7 +50348,7 @@ export interface operations {
                 limit?: components["parameters"]["Limit"];
                 /** @description Opaque cursor from `page.next_cursor`. */
                 cursor?: components["parameters"]["Cursor"];
-                /** @description comments, links or both (comma separated): merge them into the feed (FR-6 step 2). */
+                /** @description comments, links, locks or any of them (comma separated): merge those sources into the feed (FR-6 step 2). */
                 include?: string;
             };
             header?: never;

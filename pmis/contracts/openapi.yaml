@@ -15790,7 +15790,7 @@ paths:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       - {$ref: '#/components/parameters/Limit'}
       - {$ref: '#/components/parameters/Cursor'}
-      - {name: include, in: query, required: false, description: 'comments, links or both (comma separated): merge them into the feed (FR-6 step 2).', schema: {type: string, pattern: '^(comments|links|locks)(,(comments|links|locks))*$'}}
+      - {name: include, in: query, required: false, description: 'comments, links, locks or any of them (comma separated): merge those sources into the feed (FR-6 step 2).', schema: {type: string, pattern: '^(comments|links|locks)(,(comments|links|locks))*$'}}
       responses:
         '200':
           description: Steps, oldest first.
