@@ -2,7 +2,7 @@
 
 ## Covered
 - Locks for sites and document slots through the existing locks mechanism: lock buttons on the site page and in Documents, plus an entity-locks settings screen. Off by default.
-- OCR of scanned documents: two new document-text states (`ocr`, `ocr_none`), a processing queue, and an enable setting; search reads the extracted text. Off by default and needs `tesseract` and `poppler-utils` in the production image when enabled.
+- OCR options of scanned documents on top of the N-090 pass (migration 1471): languages, pages, largest file, files per run, saved by a System Admin with a reason and If-Match. Off by default through the N-090 switch.
 
 ## Excluded
 - No new table, no new role, no change to row policies or table grants; no deployment.
