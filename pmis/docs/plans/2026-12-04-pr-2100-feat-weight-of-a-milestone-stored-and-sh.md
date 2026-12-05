@@ -1,7 +1,11 @@
-# Plan note for PR #2100: feat: weight of a milestone, stored and shown (carry of #440, D53b, migration 4383)
+# PR 2100 plan: weight of a milestone
 
-Written from the PR diff and its commits; no scope is added.
+Spec: docs/plans/specs/pr-2100-feat-weight-of-a-milestone-stored-and-sh.md
 
-Change: feat: weight of a milestone, stored and shown (carry of #440, D53b, migration 4383).
-Migration: 4383_milestone_weight (mirrored in `db/sql/`).
-Changelog fragment: `docs/changelog-fragments/2026-12-03-milestone-weight.md`.
+1. Migration 4383 and its mirror (kept byte-identical): columns, `admin_wf_milestone_weight`, the two in-place patches, ownership and grants.
+2. Route, service method and request schema in the workflow editor; contract entry and `schema.d.ts`; mock handler and mock auth list.
+3. Studio card, hook and strings in EN and AR.
+4. Tests as listed in the spec.
+5. CI is the check, including the mirror check and the RLS coverage job. If a patch anchor is missing on current main, the migration raises and the PR needs a re-anchor.
+
+Rollback: revert the commit before the migration has run anywhere. After it has run, the added columns are harmless (defaults, not read by any calculation); drop them only in a new migration.
