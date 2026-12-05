@@ -104,6 +104,8 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
           const code = (e as { statusCode?: number }).statusCode;
           outcome = code === 404 || code === 410 ? 'gone' : 'failed';
         }
+        // U-04: the delivery row first (it reads the browser's person), then the cursor
+        await this.db.client.$executeRaw(Prisma.sql`SELECT notification_delivery_push_mark(${r.sub_id}::uuid, ${r.newest}::timestamptz, ${outcome}::text)`).catch(() => undefined);
         await this.db.client.$executeRaw(Prisma.sql`SELECT push_mark(${r.sub_id}::uuid, ${r.newest}::timestamptz, ${outcome}::text)`);
         if (outcome === 'ok') sent++; else failed++;
       }
