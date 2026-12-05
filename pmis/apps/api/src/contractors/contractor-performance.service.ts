@@ -6,6 +6,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { acceptanceSettings, passRateLevel } from '../acceptance/acceptance-rules';
 
 const pct = z.object({ amber: z.number().int().min(0).max(100), red: z.number().int().min(0).max(100) }).strict();
 const days = z.object({ amber: z.number().int().min(0).max(365), red: z.number().int().min(0).max(365) }).strict();
@@ -31,6 +32,7 @@ interface Row {
   quality_total: number; quality_failed: number;
   orders_total: number; orders_open: number;
   contracts_active: number; contract_end: string | null; days_left: number | null;
+  acc_total: number; acc_passed: number;
 }
 
 const RANK: Record<Level, number> = { insufficient: 0, ok: 1, amber: 2, red: 3 };
@@ -112,8 +114,23 @@ export class ContractorPerformanceService {
       phase && phase.length
         ? Prisma.sql`AND EXISTS (SELECT 1 FROM sites psx WHERE psx.id = ${Prisma.raw(col)} AND psx.project_phase = ANY(${phase}::text[]))`
         : Prisma.empty;
+    // G-2 (migration 1421): the first-time pass rate of the acceptance tests of a contractor, only when the switch is on (default off: the report is unchanged).
+    const cfgRows = await this.db.tx.$queryRaw<{ j: { sections?: { acceptance?: unknown } } }[]>(Prisma.sql`SELECT ui_features_json() AS j`);
+    const acc = acceptanceSettings(cfgRows[0]?.j?.sections?.acceptance);
+    const accOn = acc.pass_rate_in_report;
+    const accCols = accOn
+      ? Prisma.sql`(SELECT coalesce(sum(a.total), 0)::int FROM at a WHERE a.cref IN (p.id::text, p.source_record_id::text)) AS acc_total,
+        (SELECT coalesce(sum(a.passed), 0)::int FROM at a WHERE a.cref IN (p.id::text, p.source_record_id::text)) AS acc_passed,`
+      : Prisma.sql`0 AS acc_total, 0 AS acc_passed,`;
+    const accCte = accOn
+      ? Prisma.sql`at AS (SELECT rr.data ->> 'contractor_record_id' AS cref, (count(*))::int AS total, (count(*) FILTER (WHERE rr.data ->> 'result' = 'Pass'))::int AS passed
+            FROM register_records rr
+            WHERE rr.register_key = 'acceptance_tests' AND rr.is_current AND rr.state = 'approved' AND rr.data ->> 'result' IN ('Pass', 'Fail')
+              AND app_region_read(rr.is_global, rr.region_id) AND btrim(coalesce(rr.data ->> 'retest_of_id', '')) = '' AND btrim(coalesce(rr.data ->> 'contractor_record_id', '')) <> '' ${inPhase('rr.site_id')}
+            GROUP BY 1),`
+      : Prisma.empty;
     const rows = await this.db.tx.$queryRaw<Row[]>(Prisma.sql`
-      WITH cfg AS (SELECT closed_order_statuses AS cl FROM contractor_rules LIMIT 1),
+      WITH ${accCte} cfg AS (SELECT closed_order_statuses AS cl FROM contractor_rules LIMIT 1),
       iss AS (SELECT party_id, count(*)::int AS total, (count(*) FILTER (WHERE status::text <> 'closed'))::int AS open, coalesce(sum(delay_days), 0)::int AS delay
               FROM issues WHERE party_id IS NOT NULL ${inPhase('site_id')} GROUP BY party_id),
       sn AS (SELECT responsible_party_id AS party_id, count(*)::int AS total,
@@ -134,6 +151,7 @@ export class ContractorPerformanceService {
         coalesce(sn.total, 0) AS snags_total, coalesce(sn.open, 0) AS snags_open, coalesce(sn.overdue, 0) AS snags_overdue, coalesce(sn.returned, 0) AS snags_returned,
         coalesce(q.total, 0) AS quality_total, coalesce(q.failed, 0) AS quality_failed,
         coalesce(o.total, 0) AS orders_total, coalesce(o.open, 0) AS orders_open,
+        ${accCols}
         coalesce(c.active, 0) AS contracts_active,
         to_char(coalesce(c.end_date, p.contract_end), 'YYYY-MM-DD') AS contract_end,
         (coalesce(c.end_date, p.contract_end) - CURRENT_DATE)::int AS days_left
@@ -146,6 +164,7 @@ export class ContractorPerformanceService {
       const returned = pctLevel(r.snags_returned, r.snags_total, t.snag_return_pct, t.min_sample);
       const fail = pctLevel(r.quality_failed, r.quality_total, t.quality_fail_pct, t.min_sample);
       const expiry = expiryLevel(r.days_left, t.contract_expiry_days);
+      const pass = accOn ? passRateLevel(r.acc_passed, r.acc_total, acc.pass_rate_amber, acc.pass_rate_red, t.min_sample) : null;
       return {
         party_id: r.party_id, name: r.name, type: r.type,
         delay_days: r.delay_days, issues_total: r.issues_total, issues_open: r.issues_open,
@@ -154,7 +173,8 @@ export class ContractorPerformanceService {
         quality: { total: r.quality_total, failed: r.quality_failed, fail_pct: fail.pct, fail_level: fail.level },
         orders: { total: r.orders_total, open: r.orders_open },
         contract: { active: r.contracts_active, end_date: r.contract_end, days_left: r.days_left, level: expiry },
-        level: overall([overdue.level, returned.level, fail.level, expiry]),
+        ...(pass ? { acceptance: { total: r.acc_total, passed: r.acc_passed, first_pass_pct: pass.pct, first_pass_level: pass.level } } : {}),
+        level: overall([overdue.level, returned.level, fail.level, expiry, ...(pass ? [pass.level] : [])]),
       };
     });
     const worst = (a: { level: Level }, b: { level: Level }) => RANK[b.level] - RANK[a.level];

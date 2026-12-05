@@ -343,6 +343,7 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 **On-Air board of the regions (N-115, no migration).** Read only. `GET /dashboard/on-air-board` reads the MS6 task approvals of the sites in the caller's scope (the same rows the monthly counter reads); nothing is written and nothing runs on a timer.
 
 
+**Acceptance tests follow-ups (Settings > Registers > Acceptance tests, migration 1421).** No table, column, endpoint, grant or trigger. `ui.features.acceptance` holds three switches, off by default. A failed `acceptance_tests` record opens a snag through `qc_raise_snag` (rights of the saving person) and stores its id in `snag_record_id` (link to the Quality snag). `gate_eval` reads `register_records` of `acceptance_tests` (site, approved, current, result Pass) for the gates in `gate_codes`. The contractor performance report reads the same records through `contractor_record_id` (the contractors register entity, which is `external_parties.id`) and adds `acceptance` to each item.
 **Dashboard screen settings (Settings > Screens > Dashboard).** No table, column or endpoint. It reads `GET /settings/ui-features` and resets six sections with `PUT /settings/ui-features` (the existing audited save). The browser reset touches only `dash.*` local keys.
 
 
