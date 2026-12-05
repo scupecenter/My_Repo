@@ -22,6 +22,7 @@
 | [05-upload-policy.md](05-upload-policy.md) | سياسة الرفع لاستيراد الماستر | Upload policy for the Master import (EN / AR) |
 | [compare-sites.md](compare-sites.md) | مقارنة موقعين | Compare two sites |
 | [file-limits.md](file-limits.md) | حدود الملفات والتصدير | Files and exports limits |
+| [outbound-chat.md](outbound-chat.md) | Alerts to Slack or Teams (Settings > Alerts > Outbound) |
 | [schedules.md](schedules.md) | الجداول الزمنية | Schedules |
 | [stage-times.md](stage-times.md) | الوقت في المرحلة | Time in stage |
 
@@ -109,3 +110,4 @@
 | [register-counters.md](register-counters.md) | New since your last visit: register counters |
 | [sla-clocks-warnings.md](sla-clocks-warnings.md) | SLA clocks per register, warnings and escalation |
 | [status-update-teams.md](status-update-teams.md) | Status update teams as a Settings list |
+| [weather-overlay.md](weather-overlay.md) | Weather overlay (forecast per site) |
