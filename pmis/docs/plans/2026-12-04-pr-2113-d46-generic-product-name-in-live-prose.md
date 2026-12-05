@@ -1,6 +1,10 @@
-# Plan note for PR #2113: D46: generic product name in live prose
+# PR 2113 plan: generic product name in live prose
 
-Written from the PR diff and its commits; no scope is added.
+Spec: docs/plans/specs/pr-2113-d46-generic-product-name-in-live-prose.md
 
-Change: D46: generic product name in live prose.
-Changelog fragment: `docs/changelog-fragments/2026-12-03-generic-product-name.md`.
+1. Replace the name in the six places listed in the spec; nothing else.
+2. Count the field-trips test dates from today.
+3. Add the Arabic changelog fragment.
+4. CI is the check: neutral-docs, contract lint, API tests.
+
+Rollback: revert the commit; the earlier wording returns and nothing else is affected.
