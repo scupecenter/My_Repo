@@ -1,0 +1,1 @@
+- Registers (G-C6; migration 4206): new setting `hlc.order_warnings` (Settings > Registers > HLC order warnings, `GET`/`PUT /settings/hlc-order-warnings`). Chains of HLC dates in their expected order warn the reviewer (`hlc_order`, never blocking). Seeded off until the HLC team confirms the order; the two blocking HLC rules are unchanged.

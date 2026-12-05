@@ -13,6 +13,8 @@ export type HlcLegacyMigration = S['HlcLegacyMigration'];
 export type DismantleOrderOption = S['DismantleOrderOption'];
 export type GecolOrderWarnings = S['GecolOrderWarnings'];
 export type GecolOrderWarningsInput = S['GecolOrderWarningsInput'];
+export type HlcOrderWarnings = S['HlcOrderWarnings'];
+export type HlcOrderWarningsInput = S['HlcOrderWarningsInput'];
 export type DeriveRules = S['DeriveRules'];
 export type DeriveRule = S['DeriveRule'];
 
@@ -107,6 +109,15 @@ export function useSetGecolOrderWarnings() {
   return useMutation<GecolOrderWarnings, ApiError, { version: number; body: GecolOrderWarningsInput & { reason: string } }>({
     mutationFn: ({ version, body }) => api.put('/settings/gecol-order-warnings', { version, body }),
     onSettled: () => void qc.invalidateQueries({ queryKey: ['gecolOrderWarnings'] }),
+  });
+}
+
+export const useHlcOrderWarnings = () => useQuery({ queryKey: ['hlcOrderWarnings'], queryFn: () => api.get<HlcOrderWarnings>('/settings/hlc-order-warnings') });
+export function useSetHlcOrderWarnings() {
+  const qc = useQueryClient();
+  return useMutation<HlcOrderWarnings, ApiError, { version: number; body: HlcOrderWarningsInput & { reason: string } }>({
+    mutationFn: ({ version, body }) => api.put('/settings/hlc-order-warnings', { version, body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['hlcOrderWarnings'] }),
   });
 }
 
