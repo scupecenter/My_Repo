@@ -1690,6 +1690,7 @@
     "section_documents_library": "Document Library",
     "section_documents_mail": "Mail kinds",
     "section_data_imports": "Imports",
+    "section_data_site-templates": "Site templates",
     "section_data_historical": "Historical load",
     "section_security_staff": "Staff field visibility",
     "section_security_retention": "Log retention",
@@ -7312,6 +7313,25 @@
     "discard": "Discard",
     "saved_at": "Draft saved {{at}} (not submitted)",
     "error": "The draft could not be saved. Your input is still here."
+  },
+  "siteTemplates": {
+    "title": "Site templates",
+    "note": "A template is a named set of new-site fields that are the same for a kind of site. Picking it on the New site form fills the empty fields only; the person can change them, and the site still goes through L1 entry and L2 approval. A template never carries the Site ID, names, owner site, coordinates, address or dates.",
+    "off": "No templates. The New site form shows no template list.",
+    "enabled": "On",
+    "id": "Template id",
+    "name": "Name",
+    "name_ar": "Name (Arabic)",
+    "add": "Add a template",
+    "remove": "Remove",
+    "duplicate": "One template per id and per name.",
+    "value_blank": "Not set",
+    "region": "Region",
+    "fields": "Fields this template fills",
+    "pick": "Fill from a template",
+    "pick_none": "No template",
+    "applied": "Filled from the template: {{name}}",
+    "applied_hint": "Only the empty fields were filled. Change anything you need."
   },
   "newSite": {
     "title": "New site",
