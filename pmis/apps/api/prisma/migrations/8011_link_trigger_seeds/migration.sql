@@ -1,5 +1,5 @@
--- 5068_link_trigger_seeds: F5 + F1 + F2 (deep review 2026-12-05, area 4). Notifications and proposals only; no record is ever written in place, no new table, no grant or permission change.
--- Mirror: db/sql/5068_link_trigger_seeds.sql (kept identical to prisma/migrations/5068_link_trigger_seeds/migration.sql).
+-- 8011_link_trigger_seeds: F5 + F1 + F2 (deep review 2026-12-05, area 4). Notifications and proposals only; no record is ever written in place, no new table, no grant or permission change.
+-- Mirror: db/sql/8011_link_trigger_seeds.sql (kept identical to prisma/migrations/8011_link_trigger_seeds/migration.sql).
 --
 -- F5 (critical): alert_rules_run() (0342) and alert_rules_kpi_run() (0348) iterate the enabled alert_rules rows, and the table ships empty: the only
 --   INSERTs in the repo sit inside the admin-only save functions (0342:136, 0348:138), so every kind of the closed catalogue -- including the three
