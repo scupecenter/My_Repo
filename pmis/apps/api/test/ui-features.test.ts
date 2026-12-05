@@ -49,8 +49,8 @@ const DERIVED_SEED = { warranty_end: false, equipment_next_due: false, equipment
 const FIELD_SEED = { enabled: false, cache_hours: 24, max_queue: 50, max_photo_mb: 8, sync_seconds: 60, show_distance: true, distance_unit: 'km' };
 const HUB_SEED = { widgets: { quick_bar: true, batches: true, template_changes: true, recent: true, health: true, admin: true }, badge: true, default_view: { templates: 'cards', uploads: 'table', exports: 'table', master_import: 'table' }, change_days: 45 };
 const MAP_SEED = { enabled: false, tile_url: '', min_zoom: 0, max_zoom: 18, attribution: '', center_lat: 32.9, center_lon: 13.2, default_zoom: 6, route_link_url: '' };
-const FIN_SEED = { widgets: { advances: true, invoices: true, quick_links: true, templates: true, controls: true, outstanding: true }, settle_warn_days: 30, aging_days: [30, 60], block_payment: false, match_tolerance_pct: 5 };
 const CARDS_SEED = { off: [], lines: {} };
+const FIN_SEED = { widgets: { advances: true, invoices: true, quick_links: true, templates: true, controls: true, outstanding: true }, settle_warn_days: 30, aging_days: [30, 60], block_payment: false, match_tolerance_pct: 5 };
 const GUARD_SEED = { enabled: true, settings: true, dialogs: true, drawers: true, inline: true, composers: true, navigation: true };
 const POLL_SEED = { menu_seconds: 60, presence_seconds: 30, data_hub_seconds: 60 };
 const RECORDS_SEED = { recent_max: 6 };
@@ -186,7 +186,7 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     expect(ok.body.sections).toMatchObject({ polling: POLL, records: { recent_max: 10 }, charts: { tones: TONES } });
     expect(ok.body.sections.data_hub.change_days).toBe(30);
     expect(ok.body.sections.panel).toEqual(cur.body.sections.panel);
-    const back = await putUiFeatures(admin, { sections: { polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED, data_hub: HUB_SEED }, reason: 'Back to the default' });
+    const back = await putUiFeatures(admin, { sections: { polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED, cards: CARDS_SEED, data_hub: HUB_SEED }, reason: 'Back to the default' });
     expect(back.status).toBe(200);
   });
 
@@ -216,13 +216,13 @@ describe('Settings > Screens > Interface (ui.features)', () => {
   });
   it('the cards section (0996): screens that keep the table and the two key lines, closed, saved on its own', async () => {
     const cur = await admin.api.call('get', '/settings/ui-features');
-    const bad = await put(admin, { sections: { cards: { off: ['Bad Key'], lines: { sites: ['a', 'b', 'c'] }, extra: 1 } }, reason: 'Bad cards' }, etag(cur));
+    const bad = await putUiFeatures(admin, { sections: { cards: { off: ['Bad Key'], lines: { sites: ['a', 'b', 'c'] }, extra: 1 } }, reason: 'Bad cards' });
     expect(bad.status).toBe(422);
     expect(codes(bad)).toEqual(expect.arrayContaining(['/sections/cards/off:invalid', '/sections/cards/lines:out_of_range', '/sections/cards/extra:unknown_key']));
-    const ok = await put(admin, { sections: { cards: { off: ['sites'], lines: { 'my-work': ['site', 'ball'] } } }, reason: 'Cards' }, etag(cur));
+    const ok = await putUiFeatures(admin, { sections: { cards: { off: ['sites'], lines: { 'my-work': ['site', 'ball'] } } }, reason: 'Cards' });
     expect(ok.status).toBe(200);
     expect(ok.body.sections.cards).toEqual({ off: ['sites'], lines: { 'my-work': ['site', 'ball'] } });
-    const back = await put(admin, { sections: { cards: CARDS_SEED }, reason: 'Back to the default' }, etag(ok));
+    const back = await putUiFeatures(admin, { sections: { cards: CARDS_SEED }, reason: 'Back to the default' });
     expect(back.status).toBe(200);
   });
 
