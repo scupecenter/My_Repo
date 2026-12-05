@@ -193,54 +193,6 @@ export interface paths {
         };
         /**
          * Read a personal calendar feed (secret link, no session)
-         * @description 0.15.460 (D4). `file` is the secret followed by `.ics`. An unknown, rotated or revoked link answers 404. The body is an iCalendar file of the owner's own open tasks pinned to them with a planned date and the Valid To date of their own permits; nothing else. Not cached.
-         */
-        get: operations["readMyCalendarFeed"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/me/calendar-feed": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * State of the caller's personal calendar feed
-         * @description 0.15.460 (D4). `enabled` is false until the caller turns the feed on. The secret link is never returned here (only its hash is stored).
-         */
-        get: operations["getMyCalendarFeed"];
-        put?: never;
-        /**
-         * Turn on or rotate the personal calendar feed
-         * @description 0.15.460 (D4). Makes a new secret link and shows it once in `path` (relative to the API base); a rotated link replaces the old one at once. The feed lists only the caller's own dated items.
-         */
-        post: operations["setMyCalendarFeed"];
-        /**
-         * Turn off the personal calendar feed
-         * @description 0.15.460 (D4). The link stops working at once.
-         */
-        delete: operations["revokeMyCalendarFeed"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/me/calendar-feed/{file}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read a personal calendar feed (secret link, no session)
          * @description 0.15.460 (D4). `file` is the secret followed by `.ics`. An unknown, rotated or revoked link answers 404. AI-3: an address that asks for more than 20 wrong links in a minute waits 2, 4, 8 ... up to 60 seconds and gets 429 `rate_limited` with `Retry-After` meanwhile; only wrong links count. The body is an iCalendar file of the owner's own open tasks pinned to them with a planned date and the Valid To date of their own permits; nothing else. Not cached.
          */
         get: operations["readMyCalendarFeed"];
