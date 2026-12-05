@@ -120,6 +120,7 @@ export type ViewLog = S['ViewLog'];
 export type OpsLimitItem = S['OpsLimitItem'];
 export type DownloadLocks = S['DownloadLocks'];
 export type SupportAccessSetting = S['SupportAccessSetting'];
+export type RegisterFoldState = S['RegisterFoldState'];
 export type GuestAccessSetting = S['GuestAccessSetting'];
 export type Guest = S['Guest'];
 export type NewDeviceCodeSetting = S['NewDeviceCodeSetting'];
