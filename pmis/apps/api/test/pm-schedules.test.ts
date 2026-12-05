@@ -6,8 +6,10 @@ import { GECOL, team, type Team } from "./reg-helpers";
 import { plainAdmin } from "./wf-helpers";
 
 /**
- * Preventive-maintenance schedules that create drafts only (contract 0.15.161, migration 0261). The write needs admin.settings edit, a reason and If-Match.
- * A draft is created by a person through the register's own create path (their rights apply), never by a timer, and only when the schedule is due.
+ * Preventive-maintenance schedules that create drafts only (contract 0.15.161, migration 0261; timer creation 4234, G-C10). The write needs
+ * admin.settings edit, a reason and If-Match. A draft is created by a person through the register's own create path (their rights apply), when
+ * the schedule is due: by pressing "Create draft", or, since 4234, by the daily job when the schedule opted into automatic creation
+ * (auto_create, as the named user auto_create_by). Either way the record starts in entry and goes through the normal review and approval.
  */
 let app: NestExpressApplication;
 let db: PgClient;
@@ -90,5 +92,67 @@ describe("pm schedules (contract 0.15.161)", () => {
     // a person without the register's view cannot see or generate it
     const other = await team(app, db, "procurement", "procurement", 1);
     expect((await other.entry.api.call("post", "/pm-schedules/gecol-monthly/generate")).status).toBe(404);
+  });
+
+  it("creates the due draft on the timer when a schedule opted in, as the named user, and nothing for manual-only schedules", async () => {
+    const admin = await plainAdmin(app, db);
+    const g: Team = await team(app, db, "gecol", "gecol", 7);
+    const cur = await admin.api.call("get", "/settings/pm-schedules");
+    expect(cur.status).toBe(200);
+    const etag = cur.headers.etag as string;
+    const auto = (over: Record<string, unknown> = {}) => ({
+      id: "gecol-auto",
+      name_en: "GECOL automatic check",
+      register_key: "gecol",
+      site_id: g.site.id,
+      data: GECOL,
+      every: 1,
+      unit: "month",
+      next_due: "2026-01-01",
+      active: true,
+      auto_create: true,
+      auto_create_by: g.entry.user.id,
+      ...over,
+    });
+    const body = (schedules: unknown[]) => ({ reason: "pm auto test", schedules });
+    const put = (schedules: unknown[], match: string) => admin.api.call("put", "/settings/pm-schedules", body(schedules), { "If-Match": match });
+
+    // the writer validates the timer fields: an unknown creator, a creator without auto_create, a non-boolean flag
+    const badUser = await put([auto({ auto_create_by: "00000000-0000-4000-8000-000000000000" })], etag);
+    expect(badUser.status).toBe(422);
+    expect((badUser.body.errors as { code: string; path: string }[]).map((e) => `${e.path}:${e.code}`)).toContain("/schedules/1/auto_create_by:unknown_user");
+    const badAlone = await put([auto({ auto_create: false })], etag);
+    expect(badAlone.status).toBe(422);
+    expect((badAlone.body.errors as { code: string; path: string }[]).map((e) => `${e.path}:${e.code}`)).toContain("/schedules/1/auto_create_by:not_applicable");
+    expect((await put([auto({ auto_create: "yes" })], etag)).status).toBe(422);
+
+    const ok = await put([auto()], etag);
+    expect(ok.status).toBe(200);
+    const etag2 = ok.headers.etag as string;
+
+    // the timer creates one entry draft as the named user and moves the next due date on; a second run creates nothing
+    const run1 = await db.query("SELECT pm_schedules_auto_create() AS n");
+    expect(run1.rows[0]?.n).toBe(1);
+    const rec = await db.query(
+      "SELECT id::text AS id, state::text AS state, created_by FROM register_records WHERE register_key = 'gecol' AND created_by = $1 ORDER BY created_at DESC LIMIT 1",
+      [g.entry.user.id],
+    );
+    expect(rec.rows[0]?.state).toBe("entry");
+    expect(rec.rows[0]?.created_by).toBe(g.entry.user.id);
+    const today = (await db.query("SELECT cal_today()::text AS d")).rows[0].d as string;
+    const after = await admin.api.call("get", "/settings/pm-schedules");
+    const s = (after.body.schedules as { id: string; next_due: string; last_record_id?: string }[]).find((x) => x.id === "gecol-auto");
+    expect(s?.last_record_id).toBe(rec.rows[0]?.id);
+    expect((s?.next_due as string) > today).toBe(true);
+    expect((await db.query("SELECT pm_schedules_auto_create() AS n")).rows[0]?.n).toBe(0);
+    const runAudit = await db.query("SELECT count(*)::int AS n FROM audit_log WHERE action = 'pm_schedules_auto_create'");
+    expect(runAudit.rows[0]?.n).toBeGreaterThan(0);
+
+    // a manual-only schedule due today is left alone by the timer (and keeps its manual press)
+    const manual = await put([auto(), { ...auto(), id: "gecol-manual", name_en: "GECOL manual check", auto_create: false, auto_create_by: null }], etag2);
+    expect(manual.status).toBe(200);
+    expect((await db.query("SELECT pm_schedules_auto_create() AS n")).rows[0]?.n).toBe(0);
+    const gen = await g.entry.api.call("post", "/pm-schedules/gecol-manual/generate");
+    expect(gen.status).toBe(201);
   });
 });
