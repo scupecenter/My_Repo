@@ -15,6 +15,9 @@ No separate spec document covers this slice; this note is its spec.
 ## Files
 API:
 - `apps/api/src/labels/labels.service.ts`
+- `apps/api/prisma/migrations/2041_label_kinds_more/migration.sql`
+- `db/sql/2041_label_kinds_more.sql`
+- `contracts/openapi.yaml`
 Web:
 - `apps/web/src/api/labels.ts`
 - `apps/web/src/api/schema.d.ts`
@@ -23,8 +26,13 @@ Web:
 - `apps/web/src/pages/MyLabels.tsx`
 - `apps/web/src/pages/Warehouse.tsx`
 - `apps/web/src/pages/warehouse.test.tsx`
+- `apps/web/src/i18n/ar.json`
+- `apps/web/src/i18n/en.json`
+- `apps/web/src/mocks/handlers.labels.ts`
 ## Tests
 - `apps/api/test/labels.test.ts`
 - `apps/web/src/pages/warehouse.test.tsx`
 ## Docs
+- `HANDOVER.md`
 - `docs/changelog-fragments/2026-12-01-label-kinds-more.md`
+- `docs/plans/specs/pr-2520-restack-of-1911-conflict-free-base-main.md`
