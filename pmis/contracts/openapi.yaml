@@ -116,6 +116,7 @@ info:
     - 0.15.846 (2026-11-29): Field mode shows the distance to each site and lists the nearest first (N-099; migration 0846, mirror `db/sql/846_field_nearest_sites.sql`). Additive. `UiFieldPwa` gains the optional `show_distance` (boolean, default true) and `distance_unit` (`km` or `mi`, default `km`); a stored section without them stays valid. The position of the device is read in the browser only when the person presses Nearest first and is never sent or stored. No new path, no grant or permission change.
     - 0.15.539 (2026-11-28): where a photo was taken, and panorama and drone files in the Media gallery (migration 0477, mirror `db/sql/476_media_geotag.sql`; depends on 0.15.292). Additive. New table `media_geo` (derived from the file: the GPS point of the EXIF block, the altitude, the capture time, the camera make, the pixel size and the media kind `photo`, `panorama` or `drone`; a row goes with its file; rows are visible only with the file or photo they describe). The point is read when a file is uploaded to a document slot or a QC snag (a snag photo without a point in its file keeps the device point of the in-app camera) and, for older files, by `POST /media/geo/scan` (a System Admin or an all-regions delegate of `settings` edit; up to 200 images per call; audited in the system log as `media_geo_scan`). `GET /media/items` gains `media_kind` and `geo` (`lat`, `lon`, `altitude_m`, `taken_at`, `source` exif, device or none, `make`, `model`, `width_px`, `height_px`, `distance_m` to the site, `far`), the site gains `latitude` and `longitude`, and two filters: `geo` (far, near, has, missing, unscanned) and `media_kind`. New `GET` and `PUT /media/geo/settings` (setting `media.geotag`: `enabled`, `max_distance_m` 50 to 100000, `flag_missing`, `panorama`, `panorama_min_ratio`, `panorama_min_width_px`, `drone_makes`; read by every signed-in user, changed by a System Admin or an all-regions delegate of `settings` edit with a reason, a step-up and If-Match, audited `media_geo_update`) and `GET /media/geo/status`. The file is never changed and the original download is unchanged; thumbnails still carry no location. No permission, visibility or authentication change.
     - 0.15.537 (2026-11-28): a low-stock kind for the generic alert rules (D1; migration 0475, mirror `db/sql/474_stock_low_alert_kind.sql`): `stock_below_reorder` fires weekly per active warehouse item whose available stock is at or under its reorder level (`/warehouse/reorder-limits`). No params, audience system admin or the module, no region, in-app only. Additive: the `kind` enums gain one value; no table, no reset-plan change.
+    - 0.15.5003 (2026-12-05, G-B14): optical fiber declared link switch (migration 4226, mirror `db/sql/4226_hlc_declared_link.sql`). `GET`/`PUT /settings/hlc-declared-link` (the setting `registers.hlc_declared_link`, off): an approved request picked by hand on an optical fiber record stays.
     - 0.15.781 (2026-11-28): no endpoint or field change (A5, web only, no migration). The task screen shows today as the default actual date when a task about to be submitted has none; Submit saves it with `PATCH /tasks/{id}` and then calls `POST /tasks/{id}/submit` with the new version. The rule that submit needs `actual_date` is unchanged.
     - 0.15.782 (2026-11-28): `suggestion` on `GET /tasks/{id}/delay-periods` (A6; no migration): a suggested delay period with dates prefilled and the party guessed from the task group, computed on read. A suggestion only: nothing is stored or proposed until a person submits the usual form (`POST /tasks/{id}/delay-periods`). Related: the daily delay log (#469).
     - 0.15.780 (2026-11-28): the derived risk score and level on a Risks register record (A2; migration 0780, mirror `db/sql/779_risk_score.sql`). `data.risk_score` (probability x impact, 1 to 25) and `data.risk_level` (low, medium, high or critical, the bands of the dashboard risk matrix) are added on read to every risk that has a valid probability and impact; they are read-only fields of the register (derived, never stored, never typed) and change no permission.
@@ -16132,6 +16133,57 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/hlc-declared-link:
+    get:
+      tags: [settings]
+      operationId: getHlcDeclaredLink
+      summary: The optical fiber declared link switch (0.15.5003)
+      description: |
+        0.15.5003. The setting `registers.hlc_declared_link`: with `enabled` an approved request picked by hand on an optical fiber record stays instead of being replaced by the derived value (G-B14). Off by default. Reading needs the Settings screen.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HlcDeclaredLink'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setHlcDeclaredLink
+      summary: Save the declared link switch (reason, If-Match, audited)
+      description: |
+        0.15.5003. System Admin, or a delegation of `admin.settings` edit for all regions. Field errors: `unknown_key`, `invalid`, `required`.
+      x-db-path: admin_save_hlc_declared_link
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                additionalProperties: false
+                properties:
+                  reason: {}
+                  enabled: { type: boolean }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HlcDeclaredLink'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/derive-rules:
     get:
       tags: [settings]
@@ -30492,6 +30544,13 @@ components:
         claimed_by: {type: [object, 'null'], additionalProperties: true}
         claimed_at: {type: [string, 'null']}
         can_triage: {type: boolean}
+    HlcDeclaredLink:
+      type: object
+      description: '0.15.5003 (G-B14). The setting registers.hlc_declared_link.'
+      required: [enabled, version]
+      properties:
+        enabled: { type: boolean }
+        version: { type: integer, description: 'ETag (If-Match).' }
     WithReason:
       type: object
       required: [reason]
