@@ -311,6 +311,11 @@ export const REGISTER_DEFS: RegisterDefinition[] = [
 /** The template of each register (contract 0.7.0: one `TPL-*` per register, issued by the database). Only these four have a sample upload in the mock. */
 // 0.15.240: intake triage on the Issue Log and the Change Control Log (RegisterDefinition.triage_enabled)
 for (const d of REGISTER_DEFS) if (d.register_key === 'issues' || d.register_key === 'change_control') d.triage_enabled = true;
+// 5120 (C3-19): the number columns that warn about a duplicate (migration seed; an admin switches any text column in Settings > Register columns)
+for (const [reg, code] of [['procurement', 'pr_no'], ['procurement', 'po_wo_no'], ['gecol', 'pr_no'], ['gecol', 'meter_no'], ['car_dispatcher', 'plate_no'], ['tools_equipment', 'equipment_no'], ['tools_equipment', 'serial_no'], ['invoices', 'invoice_no']] as const) {
+  const f = REGISTER_DEFS.find((d) => d.register_key === reg)?.fields.find((x) => x.code === code);
+  if (f) (f as { warn_duplicates?: boolean }).warn_duplicates = true;
+}
 export const REGISTER_TEMPLATES: Record<string, RegisterKey> = { 'TPL-PROCUREMENT': 'procurement', 'TPL-GECOL': 'gecol', 'TPL-HLC': 'hlc', 'TPL-PERMITS': 'permits_hse' };
 /** Contract 0.11.5: one Site Register template per stream, and the whole Master (kind master). */
 export const STREAM_TEMPLATES: Record<string, 'DESIGN_ACQ' | 'CW' | 'TE' | 'CLOSURE'> = { 'TPL-DESIGN-ACQ': 'DESIGN_ACQ', 'TPL-CIVIL': 'CW', 'TPL-INSTALL': 'TE', 'TPL-CLOSURE': 'CLOSURE' };

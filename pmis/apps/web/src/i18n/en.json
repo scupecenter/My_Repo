@@ -6189,7 +6189,14 @@
     "prefill_title": "Prefill {{code}} from the latest record",
     "prefill_note": "On a new record with a chosen site, the form fills this column from the latest record of that site and shows it as prefilled; the person can change it. The server never fills it in by itself (imports and API calls are unchanged).",
     "prefill_turn_on": "Switch on",
-    "prefill_turn_off": "Switch off"
+    "prefill_turn_off": "Switch off",
+    "warn_duplicates": "Duplicate warning",
+    "warn_duplicates_on": "On",
+    "warn_duplicates_edit": "Warn when another record has the same {{code}}",
+    "warn_duplicates_title": "Duplicate warning for {{code}}",
+    "warn_duplicates_note": "When on, the record form and the saved record show a soft note if another current record of this register holds the same value (trimmed, case-insensitive). It only warns: nothing is blocked and no record changes. Only text columns can be switched on.",
+    "warn_duplicates_turn_on": "Switch on",
+    "warn_duplicates_turn_off": "Switch off"
   },
   "regions": {
     "sites_count_one": "{{count}} site",
