@@ -1,9 +1,9 @@
 import { useTranslation } from "react-i18next";
-import { NoAccess } from "@/components/NoAccess";
 import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
 import { AgingRow } from "./dashboardOps";
+import { NoAccess } from "./dashboardNoAccess";
 
 type Ops = DashboardOps | undefined;
 
