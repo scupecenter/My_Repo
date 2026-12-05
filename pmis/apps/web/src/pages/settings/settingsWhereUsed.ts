@@ -64,6 +64,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'security/retention': { en: 'How long logs are kept before they are cleared.', ar: 'مدة حفظ السجلات قبل مسحها.' },
   'security/dlp': { en: 'The months of history covered by the data-leak rules on exports and downloads.', ar: 'أشهر السجل التي تغطيها قواعد منع تسرب البيانات في التصدير والتنزيل.' },
   'security/locks': { en: 'The lock keys of the security section: who can lock and unlock.', ar: 'مفاتيح القفل في قسم الأمان: من يستطيع القفل وفتح القفل.' },
+  'security/open-locks': { en: 'Every open lock in one list: record locks, column locks, warehouse and daily plan locks, and sites with the sequencing locks lifted. Read only; each lock is changed where it was set. System administrators only.', ar: 'كل الأقفال المفتوحة في قائمة واحدة: أقفال السجلات والأعمدة وأقفال المستودع والخطة اليومية والمواقع المرفوعة عنها أقفال التسلسل. للقراءة فقط، ويُغيَّر كل قفل من مكانه. لمسؤولي النظام فقط.' },
   'security/limits': { en: 'The operational limits of the system, applied across screens and jobs.', ar: 'الحدود التشغيلية للنظام، وتُطبق في الشاشات والمهام.' },
   'security/alerts': { en: 'The security alert rules and what they flag.', ar: 'قواعد تنبيهات الأمان وما تُبلغ عنه.' },
   'security/support': { en: 'Time-limited support access to the workspace.', ar: 'وصول الدعم المحدود بوقت إلى مساحة العمل.' },

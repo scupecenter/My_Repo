@@ -4,6 +4,7 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.4840 (2026-12-05): U-09 step 5, the one lock list. New `GET /locks/open` (`listOpenLocks`) reads the view `locks_open` as the caller; read only, System Admin settings view, at most 500 rows. Additive, no migration, no new permission key, role or widening; lock and unlock stay with the door of each kind.
     - 0.15.4837 (2026-12-03): U-09, the Open sites workflow setting is listed in the view `locks_open` as the kind `site_workflow_open` (migration 4837, mirror `db/sql/4837_locks_open_site_workflow.sql`; spec `docs/plans/specs/u09-locks-one-view.md` step 4). Database only, no path or schema change.
     - 0.15.4830 (2026-12-03): U-09 step 3 (migration 4830, mirror `db/sql/4830_register_column_locks_mirror.sql`). SQL only; same answers.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
@@ -21498,6 +21499,23 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /locks/open:
+    get:
+      tags: [settings]
+      operationId: listOpenLocks
+      summary: The one list of every open lock (0.15.4840)
+      description: |
+        0.15.4840. Read only. Reads the view `locks_open` as the caller (System Admin, settings view); the lock stores keep their own row-level security. `kind` narrows to one kind. At most 500 rows, newest first; `truncated` says more exist. No lock or unlock here: each kind keeps the door that owns it.
+      parameters:
+      - {name: kind, in: query, required: false, schema: {type: string, maxLength: 64}}
+      responses:
+        '200':
+          description: The open locks.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OpenLocks'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /entity-locks:
     get:
       tags: [warehouse]
@@ -26203,6 +26221,23 @@ components:
               source_field: {type: string}
               sort_order: {type: integer}
               is_active: {type: boolean}
+    OpenLocks:
+      type: object
+      required: [items, truncated]
+      properties:
+        truncated: { type: boolean }
+        items:
+          type: array
+          items:
+            type: object
+            required: [kind, target, scope, reason, locked_by, locked_at]
+            properties:
+              kind: { type: string }
+              target: { type: string }
+              scope: { type: [string, 'null'] }
+              reason: { type: [string, 'null'] }
+              locked_by: { type: [string, 'null'] }
+              locked_at: { type: string, format: date-time }
     StartChecklist:
       type: object
       required: [items, done, total]

@@ -2688,6 +2688,15 @@ export const settingsHandlers = [
     fbud = { budgets: b.budgets, version: fbud.version + 1 };
     return HttpResponse.json({ budgets: fbud.budgets, version: fbud.version, can_edit: true, updated_at: new Date().toISOString(), updated_by: null }, tag(fbud.version));
   }),
+  http.get(`${B}/locks/open`, ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const all = [
+      { kind: 'register_record', target: '5a1d0000-0000-4000-8000-0000000000a1', scope: 'risks', reason: 'Audit freeze', locked_by: null, locked_at: '2026-12-04T09:00:00.000Z' },
+      { kind: 'wh_item', target: '5a1d0000-0000-4000-8000-0000000000a2', scope: null, reason: 'Count in progress', locked_by: null, locked_at: '2026-12-03T09:00:00.000Z' },
+    ];
+    const kind = new URL(request.url).searchParams.get('kind');
+    return HttpResponse.json({ items: kind ? all.filter((x) => x.kind === kind) : all, truncated: false });
+  }),
   http.get(`${B}/settings/start-checklist`, () => {
     const g = needAdmin(); if (g) return g;
     const items = [['calendar', true, 1, 'sla/calendar'], ['holidays', true, 9, 'sla/calendar'], ['sla_rules', false, 0, 'sla/rules'], ['weights', false, 0, 'sla/weights'], ['mail_kinds', false, 0, 'alerts/mail'], ['alert_rules', false, 0, 'alerts/rules'], ['register_links', false, 0, 'registers/columns'], ['budgets', false, 0, 'screens/finance-hub'], ['staff', false, 1, 'security/staff']] as const;

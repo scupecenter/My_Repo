@@ -7,3 +7,7 @@
 ## Step 4: site workflow setting as a kind (migration 4837)
 - `locks_open` gains `site_workflow_open` (view only, nothing moves). Test in `u09-locks-one-view.test.ts`: Open through `lock_set`, listed, locked again, gone.
 - Remaining after this: the site sequencing check, a column-lock door by kind, the one lock screen over `locks_open`.
+
+## Step 5: the one lock list screen
+- `GET /locks/open` over `locks_open`, Settings > Security > Open locks, read only. See `docs/specs/u09-lock-screen.md`. No migration.
+- Remaining: the site sequencing check, a column-lock door by kind, dropping the old tables later.
