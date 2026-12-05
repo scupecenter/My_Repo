@@ -429,6 +429,34 @@ describe('the personal sidebar (0197)', () => {
     expect(JSON.parse(localStorage.getItem('pmis.nav.favs') ?? '[]')).toEqual(['approvals']);
   });
 
+  it('a pinned screen opens its group first, in the layout order, with the star as its marker (pin item 1)', async () => {
+    seedSide({ pins: ['hlc', 'gecol'] });
+    app();
+    await screen.findByTestId('nav-hlc');
+    const group = screen.getByTestId('nav-group-registers');
+    const ids = [...group.querySelectorAll('[data-testid^="nav-"]')].map((e) => e.getAttribute('data-testid'));
+    // the pinned screens lead the group in the layout's own order (gecol before hlc), ahead of dismantle, which is first without pins
+    expect(ids.indexOf('nav-gecol')).toBeGreaterThan(-1);
+    expect(ids.indexOf('nav-gecol')).toBeLessThan(ids.indexOf('nav-hlc'));
+    expect(ids.indexOf('nav-hlc')).toBeLessThan(ids.indexOf('nav-dismantle'));
+    expect(ids.indexOf('nav-dismantle')).toBeLessThan(ids.indexOf('nav-procurement'));
+    // the marker is the row's own star, pressed
+    expect(screen.getByTestId('nav-pin-gecol')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('nav-pin-dismantle')).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('pinning with the star lifts the screen to the top of its group at once', async () => {
+    seedSide({ pins: [] });
+    app();
+    await screen.findByTestId('nav-hlc');
+    await userEvent.setup().click(screen.getByTestId('nav-pin-hlc'));
+    const group = screen.getByTestId('nav-group-registers');
+    await waitFor(() => {
+      const ids = [...group.querySelectorAll('[data-testid^="nav-"]')].map((e) => e.getAttribute('data-testid'));
+      expect(ids.indexOf('nav-hlc')).toBeLessThan(ids.indexOf('nav-dismantle'));
+    });
+  });
+
   it('badge style dot: a dot instead of the number', async () => {
     seedSide({ badge_style: 'dot', pins: [] });
     app();
