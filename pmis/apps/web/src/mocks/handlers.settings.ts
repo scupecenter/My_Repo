@@ -2413,7 +2413,10 @@ export const settingsHandlers = [
       } else if (name === 'follow_more') {
         for (const k of Object.keys(o)) {
           if (!['enabled', 'snag', 'issue', 'risk'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+          else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
+        }
       } else if (name === 'row_quick') {
+        for (const k of Object.keys(o)) {
           if (!['hover_actions', 'add_key'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
           else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
         }
