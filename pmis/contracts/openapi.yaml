@@ -40,6 +40,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.1066 (2026-11-29): UX-6 step 1, the checklist of #812 inside any record (migration 1066, mirror `db/sql/1066_record_checklists.sql`). Additive: `GET`/`POST /checklists/{kind}/{entity_id}` and `PATCH`/`DELETE /checklists/{kind}/{entity_id}/{item_id}` for kind task, snag or register_record, with a derived roll-up (`pct`: done / total, or by item weights for the kinds listed in the new ui.features section `checklists.weighted_kinds`). No permission of its own: the right that reads and edits the parent record. The task routes of 0887 are unchanged.
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
     - 0.15.4991 (2026-12-04): Uplink Site Not Ready as an issue cause, automatic for every in-delivery site (no migration; plan `docs/plans/2026-12-04-uplink-not-ready-issues.md`). Additive. `GET /issues/stopped-rows` also returns, for an active site that is not finished and not On-Air, a row when its uplink site (a site code of the file) is not On-Air: `why` `uplink_not_ready`, category `Telecom`, reason `Uplink Site Not Ready`. One row per site: a site that also has a late or blocked task keeps that row and gets `uplink_not_ready` true with `uplink_site_code` and `uplink_site_name`. `IssueStoppedRow.task_code`, `stage_code` and the task name fields can be null on an uplink-only row; `counts.uplink_not_ready` is new. Computed, never stored; no table, setting, route or permission change.
@@ -24212,6 +24213,92 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /checklists/{kind}/{entity_id}:
+    parameters:
+    - {name: kind, in: path, required: true, schema: {type: string, enum: [task, snag, register_record]}}
+    - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}, description: 'The task, the snag, or the logical record (entity_id) of a register record.'}
+    get:
+      tags: [tasks]
+      operationId: listRecordChecklist
+      summary: The checklist of a record with its roll-up percent (0.15.1066, UX-6)
+      description: No right of its own. Reading needs the right that reads the parent (task and snag `sites.view`, register record the view right of the register's module, in the record's region; otherwise 404). `can_edit` says whether the caller holds the matching edit right. `pct` is done / total, or by the item weights when the kind is listed in the Settings section `checklists.weighted_kinds`; null with no items.
+      responses:
+        '200':
+          description: The items in order, with the count done and the roll-up.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordChecklist'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [tasks]
+      operationId: addRecordChecklistItem
+      summary: Add an item to the checklist of a record (0.15.1066, UX-6)
+      description: Needs the edit right of the parent (403 `action_forbidden`). At most 50 items per record. `weight` (1 to 100, default 1) counts only where the kind is weighted in Settings. Not audited, like 0887.
+      x-db-path: checklist_add
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [label]
+              properties:
+                label: {type: string, minLength: 1, maxLength: 200}
+                weight: {type: integer, minimum: 1, maximum: 100}
+      responses:
+        '201':
+          description: The new item.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordChecklistItem'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /checklists/{kind}/{entity_id}/{item_id}:
+    parameters:
+    - {name: kind, in: path, required: true, schema: {type: string, enum: [task, snag, register_record]}}
+    - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}, description: 'The task, the snag, or the logical record (entity_id) of a register record.'}
+    - {name: item_id, in: path, required: true, schema: {type: string, format: uuid}}
+    patch:
+      tags: [tasks]
+      operationId: setRecordChecklistItem
+      summary: Tick or untick an item (0.15.1066, UX-6)
+      description: Needs the edit right of the parent. Records who ticked and when; unticking clears both. Idempotent.
+      x-db-path: checklist_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [done]
+              properties:
+                done: {type: boolean}
+      responses:
+        '200':
+          description: The item.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordChecklistItem'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [tasks]
+      operationId: removeRecordChecklistItem
+      summary: Remove an item from the checklist (0.15.1066, UX-6)
+      description: Needs the edit right of the parent. The later items move up one place.
+      x-db-path: checklist_remove
+      responses:
+        '204': {description: Removed.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /tasks/{task_id}/checklist:
     parameters:
     - {name: task_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -27584,6 +27671,14 @@ components:
         awaiting_my_approval: { type: integer, description: The items waiting for my review or approval. }
         followed_changed: { type: integer, description: followed_change notifications of the last change_days days. }
         change_days: { type: integer, description: The window of followed_changed (ui.features section my_day; 1 to 30). }
+    UiChecklists:
+      type: object
+      description: '0.15.1066 (UX-6): the checklist roll-up of a record (Settings > Screens).'
+      properties:
+        weighted_kinds:
+          type: array
+          description: The record kinds whose roll-up counts the item weights; the others count each item once.
+          items: { type: string, enum: [task, snag, register_record] }
     UiDerivedDates:
       type: object
       description: '0.15.1461: item 14: dates a form can work out from other dates, and template tokens (Settings > Interface). Off by default; the person can always override.'
@@ -29188,6 +29283,28 @@ components:
               id: {type: string, format: uuid}
               display_name: {type: string}
         done_at: {type: [string, 'null'], format: date-time}
+    RecordChecklistItem:
+      allOf:
+      - $ref: '#/components/schemas/TaskChecklistItem'
+      - type: object
+        required: [weight]
+        properties:
+          weight: {type: integer, minimum: 1, maximum: 100}
+    RecordChecklist:
+      type: object
+      description: 0.15.1066 (UX-6). The checklist of a task, a snag or a register record with its roll-up.
+      required: [kind, entity_id, can_edit, done, total, pct, weighted, items]
+      properties:
+        kind: {type: string, enum: [task, snag, register_record]}
+        entity_id: {type: string, format: uuid}
+        can_edit: {type: boolean}
+        done: {type: integer, minimum: 0}
+        total: {type: integer, minimum: 0}
+        pct: {type: [number, 'null'], description: 'done / total in percent, or by weights when the kind is weighted in Settings; null with no items.'}
+        weighted: {type: boolean}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/RecordChecklistItem'}
     TaskChecklist:
       type: object
       required: [task_id, can_edit, done, total, items]
@@ -32497,6 +32614,7 @@ components:
     UiFeatures:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
+      required: [avatars, new_badge, inbox, panel, data_hub, dash_number_format, field_pwa, map, unsaved_guard, finance_hub, polling, records, charts, my_day, field_first, checklists]
       required: [avatars, new_badge, inbox, panel, data_hub, row_quick, dash_number_format, field_pwa, map, unsaved_guard, finance_hub, polling, records, charts, my_day, field_first]
       properties:
         avatars: { $ref: '#/components/schemas/UiAvatars' }
@@ -32522,6 +32640,7 @@ components:
         charts: { $ref: '#/components/schemas/UiCharts' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
+        checklists: { $ref: '#/components/schemas/UiChecklists' }
     UiFeaturesPatch:
       type: object
       additionalProperties: false
@@ -32549,6 +32668,7 @@ components:
         charts: { $ref: '#/components/schemas/UiCharts' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
+        checklists: { $ref: '#/components/schemas/UiChecklists' }
     UiFeaturesSetting:
       type: object
       required: [sections, version]

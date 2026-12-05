@@ -5598,6 +5598,12 @@
     "slow_sites": "Slowest site stages",
     "tab": "Stage times"
   },
+  "rchk": {
+    "rollup": "Checklist progress",
+    "count": "{{done}} of {{total}} done ({{pct}}%)",
+    "weight": "weight {{n}}",
+    "weight_label": "Weight (1 to 100)"
+  },
   "tchk": {
     "tab": "Checklist",
     "title": "Checklist",
@@ -10530,6 +10536,11 @@
   },
   "totals": {"label": "Totals", "sum": "Sum", "avg": "Average", "count": "Count", "min": "Min", "max": "Max", "of_rows": "Total of {{count}} loaded rows", "fn_for": "Function for the total of {{col}}"},
   "ui": {
+    "checklists_title": "Checklist roll-up",
+    "checklists_note": "A record's checklist shows the percent done. Tick a kind to count each item by its weight; the others count every item once.",
+    "checklists_kind_task": "Tasks",
+    "checklists_kind_snag": "Snags",
+    "checklists_kind_register_record": "Register records",
     "draft_found": "A draft of what you typed here was kept.",
     "draft_restore": "Restore",
     "draft_discard": "Discard",
