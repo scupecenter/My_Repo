@@ -140,7 +140,7 @@ export function OpsScurveCard({ snaps }: { snaps: { items?: ProjectStatusSnapsho
       title={t(mode === "burndown" ? "dash.scurve.burndown_title" : AGILE_MODES.includes(mode as AgileMode) ? "dash.agile.title" : "dash.scurve.title")}
       testid="dash-scurve"
       aside={
-        <Link to="/settings/weight-sets" className="text-sm text-accent hover:underline">
+        <Link to="/admin/settings/sla/weights" className="text-sm text-accent hover:underline">
           {t("dash.scurve.open_project_status")}
         </Link>
       }
