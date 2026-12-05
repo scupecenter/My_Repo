@@ -96,6 +96,12 @@ describe('automation rules (8024)', () => {
     await db.query('ROLLBACK');
   });
 
+  it('the four starter rules are OFF after a run of the job as well', async () => {
+    await db.query(`SELECT automation_rules_run('2031-03-07'::date)`);
+    const r = await db.query(`SELECT count(*)::int AS n, count(*) FILTER (WHERE enabled)::int AS on_n FROM automation_rules WHERE is_starter`);
+    expect(r.rows[0]).toMatchObject({ n: 4, on_n: 0 });
+  });
+
   it('a non-admin cannot save a rule', async () => {
     const plain = await makeUser(db, { status: 'active' });
     await db.query('BEGIN');

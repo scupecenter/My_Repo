@@ -297,7 +297,13 @@ BEGIN
             JOIN public.users ux ON ux.id = rec.ball_in_court_user_id AND ux.status = 'active' AND ux.deleted_at IS NULL AND NOT ux.is_break_glass
           WHERE r.audience ->> 'type' = 'ball_holder' AND rec.id = t.record_id
         ) x
-      ) u;
+      ) u
+      -- recipients of a group or ball-holder rule on a regional record must hold a role in that region and module (the same test as the module audience): no disclosure path past the region scope
+      WHERE r.audience ->> 'type' NOT IN ('group', 'ball_holder') OR t.region_id IS NULL
+         OR EXISTS (SELECT 1 FROM public.user_role_assignments a2
+                     WHERE a2.user_id = u.user_id AND a2.valid_from <= now() AND (a2.valid_to IS NULL OR a2.valid_to > now())
+                       AND (a2.all_modules OR EXISTS (SELECT 1 FROM public.user_role_assignment_modules m2 WHERE m2.assignment_id = a2.id AND m2.module_key = mod))
+                       AND (a2.all_regions OR EXISTS (SELECT 1 FROM public.user_role_assignment_regions y2 WHERE y2.assignment_id = a2.id AND y2.region_id = t.region_id)));
       GET DIAGNOSTICS w = ROW_COUNT;
       UPDATE public.automation_fires f SET notified = w WHERE f.rule_id = r.id AND f.period_key = t.period_key AND f.target = t.target;
       n := n + w; rf := rf + 1; rn := rn + w;
