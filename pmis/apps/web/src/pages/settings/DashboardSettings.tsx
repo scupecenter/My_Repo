@@ -23,6 +23,7 @@ import { SettingsChangeLog } from "./SettingsChangeLog";
 import { CurveSource } from "./CurveSource";
 import { ForecastMethod } from "./ForecastMethod";
 import { ForecastWindow } from "./ForecastWindow";
+import { RegistersOpenSettings } from "./RegistersOpenSettings";
 import { SnapshotSchedule } from "./SnapshotSchedule";
 import { TabActivities } from "./TabActivities";
 import { HealthBands } from "./HealthBands";
@@ -164,6 +165,7 @@ export function DashboardSettings() {
       )}
 
       <SnapshotSchedule />
+      <RegistersOpenSettings />
       <TabActivities />
       <ProgressRag />
       <CurveSource />
