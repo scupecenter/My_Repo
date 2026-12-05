@@ -58,6 +58,7 @@ export function useDraft<T extends Record<string, unknown>>(key: string | null, 
 }
 
 const time = (iso: string, lang: string) => new Date(iso).toLocaleString(localeOf(lang), { timeZone: 'Africa/Tripoli', hour: '2-digit', minute: '2-digit', day: '2-digit', month: 'short' });
+export const time = (iso: string, lang: string) => new Date(iso).toLocaleString(lang === 'ar' ? 'ar-LY' : 'en-GB', { timeZone: 'Africa/Tripoli', hour: '2-digit', minute: '2-digit', day: '2-digit', month: 'short' });
 
 /** "Last saved" indicator and the optional restore of a draft. */
 export function DraftBar<T extends Record<string, unknown>>({ draft, onRestore }: { draft: ReturnType<typeof useDraft<T>>; onRestore: (v: T) => void }) {
