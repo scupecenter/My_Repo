@@ -1035,7 +1035,20 @@
     "weekly_draft_chip": "Draft",
     "weekly_draft_copy": "Copy",
     "weekly_draft_copied": "Copied",
-    "weekly_draft_hint": "Assembled from the current site data. Edit it before any use; nothing is stored or sent."
+    "weekly_draft_hint": "Assembled from the current site data. Edit it before any use; nothing is stored or sent.",
+    "weekly_draft_milestone_current": "Current milestone",
+    "weekly_draft_milestone_next": "Next milestone",
+    "weekly_draft_progress": "Progress",
+    "weekly_draft_progress_none": "not measurable yet",
+    "weekly_draft_open_issues": "Open issues",
+    "weekly_draft_no_issues": "No open issues.",
+    "weekly_draft_stopped_at": "Stopped at",
+    "weekly_draft_not_stopped": "Not stopped.",
+    "weekly_draft_none": "none",
+    "weekly_draft_why_late": "late",
+    "weekly_draft_why_rejected": "rejected",
+    "weekly_draft_why_suspended": "suspended",
+    "weekly_draft_blocking": "{{count}} blocking task(s)"
   },
   "grid": {
     "title": "Task grid",
