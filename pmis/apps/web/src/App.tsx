@@ -46,6 +46,7 @@ import { LibraryTemplates } from '@/pages/library/Templates';
 import { ArchiveList, LibraryArchive } from '@/pages/library/Archive';
 import { LibraryMedia } from '@/pages/library/Media';
 import { LibraryKnowledge } from '@/pages/library/Knowledge';
+import { Docs } from '@/pages/Docs';
 import { ReconciliationPage } from '@/pages/Reconciliation';
 import { AsBuiltItems } from '@/pages/AsBuiltItems';
 import { MenuGroup } from './pages/MenuGroup';
@@ -188,6 +189,8 @@ function staffRoutes() {
         <Route path="library/media" element={<LibraryMedia />} />
         <Route path="library/knowledge" element={<LibraryKnowledge />} />
         <Route path="library/archive/:docCode" element={<ArchiveList />} />
+        <Route path="docs" element={<Docs />} />
+        <Route path="docs/:id" element={<Docs />} />
         <Route path="templates/batches/:batchId" element={<RegisterBatch />} />
         <Route path="templates/master-import" element={<ReconciliationPage />} />
         <Route path="templates/mapping" element={<MappingRedirect />} />
