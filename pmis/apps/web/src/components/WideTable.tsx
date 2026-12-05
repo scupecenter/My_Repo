@@ -5,7 +5,10 @@ import { ApiError } from '@/api/client';
 import { errText } from '@/components/FormDialog';
 import { EmptyState, NoResults } from '@/components/States';
 import { displayAttrs } from '@/components/TableStandard';
-import { pin, rowPad } from '@/components/TableKit';
+import { pin, rowPad, totalWidth, tracks } from '@/components/TableKit';
+import { computeTotal, fmtTotal, TOTAL_FNS, type TotalFn } from '@/lib/columnTotals';
+import { loadPref, savePref } from '@/lib/localPref';
+import { useExtra } from '@/lib/uiExtras';
 import type { Display } from '@/lib/tablePrefs';
 import { DateInput } from '@/components/DateInput';
 import { applicable, norm, parseClipboard, planFillDown, planPaste, toClipboard, type PasteItem, type Pos, type Range } from '@/lib/tablePaste';
@@ -25,6 +28,27 @@ export interface WideColumn { key: string; header: string; top?: string | null; 
  */
 export interface WideTableRow { id: string; code: string; rowNo?: number | null; key?: string }
 
+/** Totals row (the display extra `totals_row`): which columns are numeric, and the number a row has in one. `storeKey` keeps each person's choice of
+ * sum, average, count, min or max per column on the device. The row totals only the rows loaded in the table. */
+export interface WideTotals<R> { numeric: (key: string) => boolean; value: (key: string, row: R) => number | null | undefined; storeKey: string }
+
+/** One numeric column's figure at the foot of the table, with its function picker (remembered per table and column on the device). */
+export function WideTotalCell<R>({ col, label, rows, totals }: { col: string; label: string; rows: readonly R[]; totals: WideTotals<R> }) {
+  const { t, i18n } = useTranslation();
+  const k = `pmis.totals.${totals.storeKey}.${col}`;
+  const [fn, setFn] = useState<TotalFn>(() => { const v = loadPref<string>(k, 'sum'); return (TOTAL_FNS as readonly string[]).includes(v) ? (v as TotalFn) : 'sum'; });
+  const n = computeTotal(rows.map((r) => totals.value(col, r)), fn);
+  return (
+    <span className="flex items-center gap-1 whitespace-nowrap" data-testid={`wide-totals-cell-${col}`}>
+      <select className="input w-auto px-1 py-0 text-xs" aria-label={t('totals.fn_for', { col: label })} data-testid={`wide-totals-fn-${col}`} value={fn}
+        onChange={(e) => { const v = e.target.value as TotalFn; setFn(v); savePref(k, v); }}>
+        {TOTAL_FNS.map((f) => <option key={f} value={f}>{t(`totals.${f}`)}</option>)}
+      </select>
+      <span className="font-semibold tabular-nums" data-testid={`wide-totals-value-${col}`} data-fn={fn}>{fmtTotal(n, i18n.language)}</span>
+    </span>
+  );
+}
+
 /**
  * What a cell shows and whether it can be edited inline. `edit` is set only when the screen's own rules allow editing that field of that row (the
  * same rights, locks and state as its other editors); the save then goes through the screen's own save path (`onSave`). `reason` says why a
@@ -39,6 +63,8 @@ export interface WideCell {
   target?: boolean;
 }
 
+/** The wide table is LTR in both locales: the right-to-left marks the Arabic date and number formats carry would scramble 10/03/2026 into 102026/03/ there. */
+const noMarks = (v: string) => v.replace(/[\u200e\u200f\u061c]/g, '');
 const HEAD = 30; // px: height of one header row, so the second and third header rows stick right under the first
 const NUM_W = 80, ID_W = 110;
 // the two frozen identity columns (row number, site code) use TableKit's pin offsets, so they sit exactly as in every other grid
@@ -54,7 +80,7 @@ const FROZEN = [{ id: 'num', px: NUM_W, pinned: true }, { id: 'site', px: ID_W, 
  */
 export function WideTable<R extends WideTableRow>({
   testid, tableTestid, scrollTestid, label, dataMenu, idHeader, idCell, columns, rows, cell, onSave, errorText, depth, display, busy, height, sel,
-  picked, onPick, onPickAll, hasMore, loadingMore, onMore, moreTestid, loaded, filtered, onClear, emptyTestid, emptyTitle, maxPasteCells: maxPasteOverride,
+  picked, onPick, onPickAll, hasMore, loadingMore, onMore, moreTestid, loaded, filtered, onClear, emptyTestid, emptyTitle, totals, maxPasteCells: maxPasteOverride,
 }: {
   /** most cells one paste or fill may write; unset = the Display default `pastemax` (Settings > Display), else 500 */
   maxPasteCells?: number;
@@ -74,6 +100,8 @@ export function WideTable<R extends WideTableRow>({
   picked: Set<string>; onPick: (code: string) => void; onPickAll: () => void;
   hasMore: boolean; loadingMore: boolean; onMore: () => void; moreTestid: string;
   loaded: boolean; filtered: boolean; onClear: () => void; emptyTestid: string; emptyTitle: string;
+  /** totals row at the foot (display extra `totals_row`); appears only when at least one column is numeric */
+  totals?: WideTotals<R>;
 }) {
   const { t } = useTranslation();
   const maxPasteCells = maxPasteOverride ?? display?.pastemax ?? WIDE_PASTE_MAX;
@@ -161,55 +189,69 @@ export function WideTable<R extends WideTableRow>({
     }
   };
   const stick = (id: 'num' | 'site', z: number) => ({ position: 'sticky' as const, insetInlineStart: pin(FROZEN.find((c) => c.id === id)!, false, FROZEN).style?.insetInlineStart, zIndex: z });
-  const th = 'border-b border-e border-line bg-card2 px-2 text-xs font-semibold whitespace-nowrap';
+  const th = 'border-b border-e border-line bg-card2 px-2 text-xs font-semibold whitespace-nowrap overflow-hidden text-ellipsis';
   const minW = (c: WideColumn) => c.minWidth ?? 150;
-  const name = (c: WideColumn, top: number, extra = '') => (
-    <th key={c.key} scope="col" title={c.title} className={`${th} text-start ${extra}`} style={{ position: 'sticky', top, zIndex: 30, height: HEAD, minWidth: minW(c) }} data-testid={`wide-col-${c.key}`}>{c.header}</th>
+  // N-019: one column track per column (TableKit tracks): the # and Site ID columns pinned, then every data column. Header cells are placed by
+  // grid line, so a section or group spans its columns (aria-colspan) and a column without a group spans the group and name rows (aria-rowspan).
+  const trackCols = [...FROZEN, ...cols.map((c) => ({ id: c.key, px: minW(c) }))];
+  const template = tracks(trackCols, false);
+  const width = totalWidth(trackCols, false);
+  const at = new Map(cols.map((c, i) => [c.key, i + 3]));
+  // the totals row is the person's own device switch (Settings > Screens > Interface), like every display extra
+  const showTotals = useExtra('totals_row');
+  const numericCols = showTotals && totals ? cols.filter((c) => totals.numeric(c.key)) : [];
+  const place = (col: number, span: number, row: number, rows = 1) => ({ gridColumn: `${col} / span ${span}`, gridRow: `${row} / span ${rows}` });
+  const name = (c: WideColumn, row: number, extra = '', rows = 1) => (
+    <div key={c.key} role="columnheader" title={c.title} className={`${th} flex items-center text-start ${extra}`} style={{ ...place(at.get(c.key)!, 1, row, rows), minWidth: 0 }} data-testid={`wide-col-${c.key}`} {...(rows > 1 ? { 'aria-rowspan': rows, 'data-span-rows': rows } : {})}>{c.header}</div>
   );
+  let gstart = 3;
+  const groupCells = groups.map((g, i) => { const col = gstart; gstart += g.n; return { g, i, col }; });
+  let mstart = 3;
+  const midCells = mids.map((g) => { const col = mstart; mstart += g.n; return { g, col }; });
   return (
     <div className="card overflow-hidden" data-testid={testid} {...(display ? displayAttrs(display) : {})}>
       {/* dir=ltr on the scroller too: in the Arabic UI an RTL scroller would open the LTR table at its right end (the last columns) */}
       <div dir="ltr" className="overflow-auto" style={{ maxHeight: height }} data-testid={scrollTestid} onPaste={onPaste} onCopy={onCopy} onKeyDown={onGridKey}>
-        <table dir="ltr" aria-label={label} className="border-separate border-spacing-0 text-sm" data-menu={dataMenu} data-depth={levels} data-testid={tableTestid}>
-          <thead>
-            <tr style={{ height: HEAD }}>
-              <th rowSpan={levels} scope="col" className={`${th} text-center`} style={{ ...stick('num', 40), top: 0, width: NUM_W, minWidth: NUM_W }} data-testid="wide-col-num"><span className="flex items-center justify-center gap-1"><input type="checkbox" className="h-4 w-4" aria-label={t('table.select_all')} data-testid="wide-select-all" checked={rows.length > 0 && rows.every((r) => picked.has(r.key ?? r.code))} onChange={onPickAll} />#</span></th>
-              <th rowSpan={levels} scope="col" className={`${th} text-start`} style={{ ...stick('site', 40), top: 0, width: ID_W, minWidth: ID_W }} data-testid="wide-col-site">{idHeader}</th>
+        <div dir="ltr" role="table" aria-label={label} aria-colcount={cols.length + 2} className="text-sm" style={{ minWidth: width }} data-menu={dataMenu} data-depth={levels} data-testid={tableTestid}>
+          <div role="rowgroup" className="sticky top-0 z-sticky-hi grid" style={{ gridTemplateColumns: template, gridTemplateRows: `repeat(${levels}, ${HEAD}px)` }}>
+            <div role="row" style={{ display: 'contents' }}>
+              <div role="columnheader" aria-rowspan={levels} className={`${th} text-center`} style={{ ...place(1, 1, 1, levels), ...stick('num', 40) }} data-testid="wide-col-num"><span className="flex h-full items-center justify-center gap-1"><input type="checkbox" className="h-4 w-4" aria-label={t('table.select_all')} data-testid="wide-select-all" checked={rows.length > 0 && rows.every((r) => picked.has(r.key ?? r.code))} onChange={onPickAll} />#</span></div>
+              <div role="columnheader" aria-rowspan={levels} className={`${th} flex items-center text-start`} style={{ ...place(2, 1, 1, levels), ...stick('site', 40) }} data-testid="wide-col-site">{idHeader}</div>
               {levels === 1
-                ? cols.map((c) => name(c, 0))
-                : groups.map((g, i) => <th key={i} colSpan={g.n} scope="colgroup" className={`${th} text-start text-mute`} style={{ position: 'sticky', top: 0, zIndex: 30, height: HEAD }} data-testid="wide-group">{g.top}</th>)}
-            </tr>
-            {levels === 2 && <tr style={{ height: HEAD }}>{cols.map((c) => name(c, HEAD, 'font-normal'))}</tr>}
+                ? cols.map((c) => name(c, 1))
+                : groupCells.map(({ g, i, col }) => <div key={i} role="columnheader" aria-colspan={g.n} className={`${th} flex items-center text-start text-mute`} style={place(col, g.n, 1)} data-testid="wide-group">{g.top}</div>)}
+            </div>
+            {levels === 2 && <div role="row" style={{ display: 'contents' }}>{cols.map((c) => name(c, 2, 'font-normal'))}</div>}
             {levels === 3 && (
               <>
-                <tr style={{ height: HEAD }}>
-                  {mids.map((g) => {
-                    const col = cols.find((c) => c.key === g.key)!;
+                <div role="row" style={{ display: 'contents' }}>
+                  {midCells.map(({ g, col }) => {
+                    const c = cols.find((x) => x.key === g.key)!;
                     return g.mid === null
-                      ? <th key={g.key} rowSpan={2} scope="col" title={col.title} className={`${th} text-start`} style={{ position: 'sticky', top: HEAD, zIndex: 30, height: HEAD * 2, minWidth: minW(col) }} data-testid={`wide-col-${col.key}`} data-span-rows="2">{col.header}</th>
-                      : <th key={g.key} colSpan={g.n} scope="colgroup" className={`${th} text-start`} style={{ position: 'sticky', top: HEAD, zIndex: 30, height: HEAD }} data-testid="wide-subgroup" data-span={g.n}>{g.mid}</th>;
+                      ? name(c, 2, '', 2)
+                      : <div key={g.key} role="columnheader" aria-colspan={g.n} className={`${th} flex items-center text-start`} style={place(col, g.n, 2)} data-testid="wide-subgroup" data-span={g.n}>{g.mid}</div>;
                   })}
-                </tr>
-                <tr style={{ height: HEAD }}>{cols.filter((c) => !noGroup.has(c.key)).map((c) => name(c, HEAD * 2, 'font-normal'))}</tr>
+                </div>
+                <div role="row" style={{ display: 'contents' }}>{cols.filter((c) => !noGroup.has(c.key)).map((c) => name(c, 3, 'font-normal'))}</div>
               </>
             )}
-          </thead>
-          <tbody>
+          </div>
+          <div role="rowgroup">
             {rows.map((r, i) => {
               const k = r.key ?? r.code;
               const cur = !!sel && sel === k;
               const bg = cur ? 'bg-accentSoft' : i % 2 && display?.zebra !== false ? 'bg-card2' : 'bg-card';
               const n = r.rowNo ?? i + 1;
               return (
-                <tr key={r.id} data-testid={`wide-row-${k}`} data-selected={cur || undefined} className={`hover:bg-hover ${bg}`}>
-                  <td className={`border-b border-e border-line px-2 text-center text-mute ${bg}`} style={stick('num', 20)}><span className="flex items-center justify-center gap-1"><input type="checkbox" className="h-4 w-4" aria-label={t('table.select_row', { code: r.code })} data-testid={`wide-select-${k}`} checked={picked.has(k)} onChange={() => onPick(k)} /><span data-wide-row-no={n}>{n}</span></span></td>
-                  <td className={`border-b border-e border-line px-2 ${bg}`} style={stick('site', 20)}><span className="flex items-center gap-1"><b className="mono">{r.code}</b>{idCell?.(r)}</span></td>
+                <div role="row" key={r.id} style={{ gridTemplateColumns: template }} data-testid={`wide-row-${k}`} data-selected={cur || undefined} className={`grid hover:bg-hover ${bg}`}>
+                  <div role="cell" className={`border-b border-e border-line px-2 text-center text-mute ${bg}`} style={stick('num', 20)}><span className="flex items-center justify-center gap-1"><input type="checkbox" className="h-4 w-4" aria-label={t('table.select_row', { code: r.code })} data-testid={`wide-select-${k}`} checked={picked.has(k)} onChange={() => onPick(k)} /><span data-wide-row-no={n}>{n}</span></span></div>
+                  <div role="cell" className={`border-b border-e border-line px-2 ${bg}`} style={stick('site', 20)}><span className="flex items-center gap-1"><b className="mono">{r.code}</b>{idCell?.(r)}</span></div>
                   {cols.map((c, ci) => {
                     const x = cell(r, c);
-                    const shown = x.node && x.text ? x.node : <span className={x.text ? '' : 'text-mute'}>{x.text || t('sites.wide_not_entered')}</span>;
+                    const shown = x.node && x.text ? x.node : <span className={x.text ? '' : 'text-mute'}>{noMarks(x.text) || t('sites.wide_not_entered')}</span>;
                     const isEditing = !!x.edit && editing?.row === r.id && editing.col === c.key;
                     return (
-                      <td key={c.key} data-col={c.key} data-editable={x.edit ? 'true' : undefined} data-range={inRange(i, ci) || undefined} onMouseDown={(e) => mark(i, ci, e.shiftKey)} title={x.reason} className={`border-b border-e border-line px-2 ${inRange(i, ci) ? 'bg-accentSoft' : ''} ${rowPad(display?.density ?? 'comfortable')} ${display?.wrap ? 'max-w-72 whitespace-normal' : 'whitespace-nowrap'}`} data-testid={x.target ? `wide-cell-${k}-${c.key}` : undefined}>
+                      <div role="cell" key={c.key} data-col={c.key} data-editable={x.edit ? 'true' : undefined} data-range={inRange(i, ci) || undefined} onMouseDown={(e) => mark(i, ci, e.shiftKey)} title={x.reason ?? (x.text || undefined)} className={`min-w-0 ${isEditing ? 'overflow-visible' : 'overflow-hidden text-ellipsis'} border-b border-e border-line px-2 ${inRange(i, ci) ? 'bg-accentSoft' : ''} ${rowPad(display?.density ?? 'comfortable')} ${display?.wrap ? 'max-w-72 whitespace-normal' : 'whitespace-nowrap'}`} data-testid={x.target ? `wide-cell-${k}-${c.key}` : undefined}>
                         {isEditing && x.edit && editing ? (
                           <span className="flex flex-col gap-0.5">
                           <span className="flex items-center gap-1">
@@ -248,14 +290,26 @@ export function WideTable<R extends WideTableRow>({
                             {shown}<Pencil size={12} className="ms-auto text-mute opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" aria-hidden />
                           </button>
                         ) : shown}
-                      </td>
+                      </div>
                     );
                   })}
-                </tr>
+                </div>
               );
             })}
-          </tbody>
-        </table>
+          </div>
+          {numericCols.length > 0 && totals && (
+            <div role="rowgroup" className="sticky bottom-0 z-sticky-hi border-t-2 border-line bg-card" data-testid={`${tableTestid}-totals`}>
+              <div role="row" className="grid" style={{ gridTemplateColumns: template }}>
+                <div role="rowheader" className="bg-card px-2 py-1 text-end text-xs font-semibold text-mute" style={{ gridColumn: '1 / span 2', position: 'sticky', insetInlineStart: 0, zIndex: 30 }} title={t('totals.of_rows', { count: rows.length })}>{t('totals.label')}</div>
+                {cols.map((c) => (
+                  <div role="cell" key={c.key} data-col={c.key} className="min-w-0 overflow-hidden border-e border-line px-2 py-1" style={{ gridColumn: `${at.get(c.key)!} / span 1` }}>
+                    {totals.numeric(c.key) ? <WideTotalCell col={c.key} label={c.header} rows={rows} totals={totals} /> : null}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
         {loaded && !rows.length && (filtered ? <NoResults testid={emptyTestid} onClear={onClear} /> : <EmptyState testid={emptyTestid} title={emptyTitle} />)}
       </div>
       {preview && (() => {
@@ -266,14 +320,14 @@ export function WideTable<R extends WideTableRow>({
               <h2 className="mb-2 font-semibold">{t(preview.kind === 'fill' ? 'tablePaste.title_fill' : 'tablePaste.title')}</h2>
               <p className="mb-2 text-sm" data-testid="wide-paste-summary">{t('tablePaste.summary', { ok: ok.length, bad: bad.length, same: preview.items.filter((x) => x.same).length })}</p>
               {over && <p role="alert" className="mb-2 text-sm text-red-600" data-testid="wide-paste-over">{t('tablePaste.too_many', { max: maxPasteCells })}</p>}
-              <table className="mb-2 w-full text-xs"><tbody>
+              <div role="table" aria-label={t('tablePaste.title')} className="mb-2 w-full text-xs"><div role="rowgroup">
                 {preview.items.filter((x) => !x.same).slice(0, 200).map((x) => (
-                  <tr key={`${x.r}:${x.c}`} data-testid={`wide-paste-item-${x.row}-${cols[x.c]?.key}`} data-ok={x.ok}>
-                    <td className="pe-2 mono">{x.row}</td><td className="pe-2">{x.col}</td><td className="pe-2 text-mute">{x.before || '-'}</td><td className="pe-2">{x.raw}</td>
-                    <td className={x.ok ? 'text-green-700' : 'text-red-600'}>{x.ok ? t('tablePaste.ok') : x.error === 'rule' ? (x.reason ?? t('tablePaste.err_rule')) : t(`tablePaste.err_${x.error}`)}</td>
-                  </tr>
+                  <div role="row" key={`${x.r}:${x.c}`} className="flex gap-2" data-testid={`wide-paste-item-${x.row}-${cols[x.c]?.key}`} data-ok={x.ok}>
+                    <div role="cell" className="mono">{x.row}</div><div role="cell">{x.col}</div><div role="cell" className="text-mute">{x.before || '-'}</div><div role="cell">{x.raw}</div>
+                    <div role="cell" className={x.ok ? 'text-green-700' : 'text-red-600'}>{x.ok ? t('tablePaste.ok') : x.error === 'rule' ? (x.reason ?? t('tablePaste.err_rule')) : t(`tablePaste.err_${x.error}`)}</div>
+                  </div>
                 ))}
-              </tbody></table>
+              </div></div>
               {preview.error && <p role="alert" className="mb-2 text-sm text-red-600" data-testid="wide-paste-error">{preview.error}</p>}
               <div className="flex justify-end gap-2">
                 <button type="button" className="btn" disabled={preview.saving} data-testid="wide-paste-cancel" onClick={() => setPreview(null)}>{t('common.cancel')}</button>

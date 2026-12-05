@@ -35,13 +35,13 @@ afterAll(async () => {
 const etag = (res: { headers: Record<string, unknown> }): string => String(res.headers.etag);
 const codes = (res: { body: any }): string[] => (res.body.errors ?? []).map((e: { path: string; code: string }) => `${e.path}:${e.code}`).sort();
 const put = (who: Actor, body: unknown, tag?: string) => who.api.call('put', '/settings/table-display', body, tag === undefined ? {} : { 'If-Match': tag });
-const GOOD = { size: 'lg', align: 'center', density: 'normal', wrap: true, zebra: false, groupbar: false, rangeedit: false, pastemax: 800 };
+const GOOD = { size: 'lg', align: 'center', density: 'normal', wrap: true, zebra: false, groupbar: false, rangeedit: false, select_all_max: 2000, pastemax: 800 };
 
 describe('W8: Settings > Display (table display defaults)', () => {
   it('every signed-in user reads the defaults (the seed before any save) with an ETag', async () => {
     const res = await plain.api.call('get', '/settings/table-display');
     expect(res.status).toBe(200);
-    expect(Object.keys(res.body.defaults).sort()).toEqual(['align', 'density', 'groupbar', 'pastemax', 'rangeedit', 'size', 'wrap', 'zebra']);
+    expect(Object.keys(res.body.defaults).sort()).toEqual(['align', 'density', 'groupbar', 'pastemax', 'rangeedit', 'select_all_max', 'size', 'wrap', 'zebra']);
     expect(etag(res)).toBe(`"${res.body.version}"`);
   });
 
@@ -119,6 +119,34 @@ describe('W8: Settings > Display (table display defaults)', () => {
     expect(off.status).toBe(200);
     expect(off.body.defaults.groupbar).toBe(false);
     const back = await put(admin, { defaults: { size: 'md', align: 'start', density: 'comfortable', wrap: false, zebra: true, groupbar: true }, reason: 'Back to the default' }, etag(off));
+    expect(back.status).toBe(200);
+  });
+
+  it('align takes start, center and end (contract 0.15.4990) and refuses anything else', async () => {
+    const cur = await admin.api.call('get', '/settings/table-display');
+    const base = { size: 'md', density: 'comfortable', wrap: false, zebra: true, groupbar: true };
+    const bad = await put(admin, { defaults: { ...base, align: 'right' }, reason: 'Bad value' }, etag(cur));
+    expect(bad.status).toBe(422);
+    expect(codes(bad)).toEqual(['/defaults/align:invalid']);
+    const end = await put(admin, { defaults: { ...base, align: 'end' }, reason: 'Align text to the end' }, etag(cur));
+    expect(end.status).toBe(200);
+    expect(end.body.defaults.align).toBe('end');
+    const back = await put(admin, { defaults: { ...base, align: 'start' }, reason: 'Back to the default' }, etag(end));
+    expect(back.status).toBe(200);
+    expect(back.body.defaults.align).toBe('start');
+  });
+
+  it('N-059: select_all_max is optional in a PUT, reads 2000 by default, and must be a whole number from 100 to 5000', async () => {
+    const cur = await admin.api.call('get', '/settings/table-display');
+    expect(cur.body.defaults.select_all_max).toBe(2000);
+    const base = { size: 'md', align: 'start', density: 'comfortable', wrap: false, zebra: true, groupbar: true };
+    const bad = await put(admin, { defaults: { ...base, select_all_max: 50 }, reason: 'Too small' }, etag(cur));
+    expect(bad.status).toBe(422);
+    expect(codes(bad)).toEqual(['/defaults/select_all_max:invalid']);
+    const ok = await put(admin, { defaults: { ...base, select_all_max: 3000 }, reason: 'Allow more rows' }, etag(cur));
+    expect(ok.status).toBe(200);
+    expect(ok.body.defaults.select_all_max).toBe(3000);
+    const back = await put(admin, { defaults: { ...base, select_all_max: 2000 }, reason: 'Back to the default' }, etag(ok));
     expect(back.status).toBe(200);
   });
 
