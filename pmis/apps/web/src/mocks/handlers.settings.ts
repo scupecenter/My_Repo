@@ -458,6 +458,8 @@ export function cleanNavLayout(raw: unknown): { layout: unknown; errors: { path:
 /** 0.14.6: imports.async_rows (a store saved before 0.14.6 starts from the seed). */
 const IM = () => (C().imports ??= initCfg().imports);
 const TN = { enabled: true, days: 14, version: 1, updated_at: null as string | null };
+const ISW = { smtp: true, web_push: true, jobs: true, version: 1, updated_at: null as string | null };
+const iswView = () => ({ smtp: ISW.smtp, web_push: ISW.web_push, jobs: ISW.jobs, updated_at: ISW.updated_at, updated_by: null, version: ISW.version, can_edit: isAdmin() });
 const tplNoticeView = () => ({ enabled: TN.enabled, days: TN.days, default_days: 14, min: 1, max: 365, updated_at: TN.updated_at, updated_by: null, version: TN.version, can_edit: viewer()?.key === 'admin' || !!viewer()?.nav.includes('settings') });
 const importsView = () => {
   const c = IM();
@@ -1316,6 +1318,22 @@ export const settingsHandlers = [
         candidates: exact ? [{ target_id: '00000000-0000-4000-8000-000000000001', code: 'TRP-001', label: 'Tripoli Central', score: 100, reason: 'code' as const }] : [] };
     });
     return HttpResponse.json({ thresholds: { auto: MATCH.auto, review: MATCH.review, gap: MATCH.gap }, results });
+  }),
+
+  // ------------------------------------------------------------------ 8030 (AUTO-ACT): the admin switches of SMTP, Web Push and the jobs
+  http.get(`${B}/settings/integration-switches`, () => { const g = guard(); if (g) return g; return HttpResponse.json(iswView(), tag(ISW.version)); }),
+  http.put(`${B}/settings/integration-switches`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, ISW.version); if (p) return p;
+    const b = await body<{ smtp?: unknown; web_push?: unknown; jobs?: unknown; reason?: string }>(request);
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    for (const k of ['smtp', 'web_push', 'jobs'] as const) if (typeof b[k] !== 'boolean') errs.push({ path: `/${k}`, code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (ISW.smtp === b.smtp && ISW.web_push === b.web_push && ISW.jobs === b.jobs) return problem(409, 'invalid_transition', 'These values are already set.');
+    Object.assign(ISW, { smtp: b.smtp as boolean, web_push: b.web_push as boolean, jobs: b.jobs as boolean, version: ISW.version + 1, updated_at: new Date().toISOString() });
+    return HttpResponse.json(iswView(), tag(ISW.version));
   }),
 
   // ------------------------------------------------------------------ 0.15.203 (P3): the notice of a new template version (Settings, Imports)

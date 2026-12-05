@@ -7986,6 +7986,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/integration-switches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The admin switches of SMTP mail, Web Push and the background jobs (integrations.switches)
+         * @description 0.15.8030 (AUTO-ACT). Every signed-in user may read it. A switch that is false holds that integration even when the server is configured for it; true changes nothing by itself.
+         */
+        get: operations["getIntegrationSwitches"];
+        /**
+         * Change the integration switches (reason, If-Match, audited)
+         * @description 0.15.8030. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden`). A reason and If-Match are required. Saving the values already in force is 409 `invalid_transition`. Audit action `integration_switches_update`.
+         */
+        put: operations["setIntegrationSwitches"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/template-change-notice": {
         parameters: {
             query?: never;
@@ -25390,6 +25414,27 @@ export interface components {
                     reason: "code" | "alias" | "name" | "similar";
                 }[];
             }[];
+        };
+        /** @description 8030. The setting `integrations.switches`. */
+        IntegrationSwitches: {
+            /** @description false holds SMTP mail sending (queued mail waits). */
+            smtp: boolean;
+            /** @description false holds Web Push sending and new subscriptions. */
+            web_push: boolean;
+            /** @description false holds the daily job and the hourly notification step. */
+            jobs: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        IntegrationSwitchesInput: {
+            smtp: boolean;
+            web_push: boolean;
+            jobs: boolean;
+            reason: string;
         };
         /** @description 0.15.203. The setting `templates.change_notice`. */
         TemplateChangeNotice: {
@@ -45944,6 +45989,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DuplicateRowsSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getIntegrationSwitches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationSwitches"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setIntegrationSwitches: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntegrationSwitchesInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationSwitches"];
                 };
             };
             401: components["responses"]["Unauthorized"];

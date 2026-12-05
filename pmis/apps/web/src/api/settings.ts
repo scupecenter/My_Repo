@@ -367,6 +367,15 @@ export const useSetTemplateNoticeSettings = () => {
   });
 };
 
+/** 8030 (AUTO-ACT): the admin switches of SMTP mail, Web Push and the background jobs (integrations.switches). Read by everyone; changed by a System Admin or an all-regions delegate of settings, with a reason. */
+export const useIntegrationSwitches = () => useQuery({ queryKey: ['integration-switches'], queryFn: () => api.get<IntegrationSwitches>('/settings/integration-switches') });
+export const useSetIntegrationSwitches = () => {
+  const qc = useQueryClient();
+  return useMutation<IntegrationSwitches, ApiError, { version: number; smtp: boolean; web_push: boolean; jobs: boolean; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/integration-switches', { version, body }), onSettled: () => refresh(qc, 'integration-switches'),
+  });
+};
+
 /** 0.15.1: the shared layout of the side menu (nav.layout). Read by everyone; changed by a System Admin or an all-regions delegate of settings, with a reason. */
 export const useNavLayout = (enabled = true) =>
   useQuery({ queryKey: ['nav-layout'], queryFn: () => api.get<NavLayoutSetting>('/settings/nav-layout'), enabled, staleTime: 60_000 });
@@ -680,7 +689,7 @@ export function usePublishWeights(id: string) {
 
 // 0.15.85: every task with its SLA status (Settings > SLA, "Tasks and their SLA") and the explicit "no SLA" choice
 import type { SlaTaskList } from './types';
-import type { TemplateChangeNotice } from './types';
+import type { IntegrationSwitches, TemplateChangeNotice } from './types';
 export const useSlaTasks = () => useQuery({ queryKey: ['slaTasks'], queryFn: () => api.get<SlaTaskList>('/settings/sla-tasks') });
 export const useSetSlaNoSla = () => {
   const qc = useQueryClient();

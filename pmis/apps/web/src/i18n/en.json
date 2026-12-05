@@ -8986,6 +8986,14 @@
     "confirm": "Save the comment thread settings?"
   },
   "schedules": {
+    "sw_title": "Integration switches",
+    "sw_note": "A switch that is off holds that integration even when the server is set up for it: queued mail waits, no push is sent, no daily or hourly job step runs. A switch that is on changes nothing by itself: the server settings (mail host, push keys, jobs timer) still decide. Nothing is deleted when a switch is off.",
+    "sw_smtp": "Send mail (SMTP)",
+    "sw_web_push": "Send Web Push",
+    "sw_jobs": "Run the background jobs",
+    "sw_state_on": "Allowed",
+    "sw_state_off": "Held",
+    "sw_edit": "Change",
     "title": "Schedules",
     "note": "The hour each nightly job starts, in the organisation time zone. Each starts at the hour used before, so nothing changes until you save. Intervals stay in the code. The on/off switches are in Logs > Job runs.",
     "timers_off": "The job timers are switched off on this server (JOBS_ENABLED). Hours are saved but nothing runs by itself; run-now still works.",

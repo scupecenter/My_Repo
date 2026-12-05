@@ -1,0 +1,30 @@
+import { Injectable } from '@nestjs/common';
+import { DbService } from '../db/db.service';
+
+export type IntegrationKey = 'smtp' | 'web_push' | 'jobs';
+
+/**
+ * The admin switches of Settings, Integrations (migration 8030), as the mail worker, the push sender and the job runner read them. There is no signed-in person there, so this reads
+ * integration_switch_allowed(key). An answer is kept for 30 seconds. A switch that cannot be read counts as ON: the server configuration then decides, as before the switches existed.
+ * Off only HOLDS the integration (nothing is sent, nothing is claimed); it never deletes a queued mail, push or job.
+ */
+@Injectable()
+export class IntegrationGateService {
+  private readonly seen = new Map<IntegrationKey, { at: number; on: boolean }>();
+  constructor(private readonly db: DbService) {}
+
+  async allowed(key: IntegrationKey): Promise<boolean> {
+    const hit = this.seen.get(key);
+    const now = Date.now();
+    if (hit && now - hit.at < 30_000) return hit.on;
+    let on = true;
+    try {
+      const r = await this.db.client.$queryRaw<{ on: boolean }[]>`SELECT integration_switch_allowed(${key}) AS "on"`;
+      on = r[0]?.on !== false;
+    } catch {
+      on = true;
+    }
+    this.seen.set(key, { at: now, on });
+    return on;
+  }
+}
