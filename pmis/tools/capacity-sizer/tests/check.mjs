@@ -31,7 +31,7 @@ console.log('numbers sane');
 const cases = await page.evaluate(() => {
   const P = window.SIZER_PRESETS, D = window.SIZER_DEFAULTS;
   const r = {};
-  for (const k of ['pilot', 'full', 'growth']) r[k] = window.computeSizing(Object.assign({}, D, P[k]));
+  for (const k of ['small', 'full', 'growth']) r[k] = window.computeSizing(Object.assign({}, D, P[k]));
   r.defaults = window.computeSizing();
   r.empty = window.computeSizing({});
   return r;
@@ -113,7 +113,7 @@ console.log('screenshots');
 await page.evaluate(() => { localStorage.clear(); });
 await page.goto(URL0, { waitUntil: 'domcontentloaded' });
 await page.emulateMedia({ colorScheme: 'light' });
-await page.fill('#h-org', 'Aljeel IT'); await page.fill('#h-by', 'IT Planning'); await page.fill('#h-scen', 'Full rollout');
+await page.fill('#h-org', 'Aljeel IT'); await page.fill('#h-by', 'IT Planning'); await page.fill('#h-scen', 'Full');
 await page.click('#bScen');
 await page.screenshot({ path: path.join(dir, 'screenshot-ar.png'), fullPage: true });
 await page.emulateMedia({ colorScheme: 'dark' });
