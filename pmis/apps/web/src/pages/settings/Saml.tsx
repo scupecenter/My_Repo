@@ -47,7 +47,7 @@ export function SamlScreen() {
   const f = edit?.f;
   const set = <K extends keyof SamlIdpInput>(k: K, v: SamlIdpInput[K]) => edit && setEdit({ ...edit, f: { ...edit.f, [k]: v } });
   const doms = domainsOf(edit?.domains ?? '');
-  const idpBad = !f || doms.some((d) => !DOMAIN.test(d)) || !f.entity_id.trim() || !f.label.trim() || !https(f.sso_url) || (!!f.slo_url?.trim() && !https(f.slo_url)) || (!!f.certificate?.trim() ? !pem(f.certificate) : !edit?.id) || !f.email_attribute.trim() || !f.first_name_attribute.trim() || !f.last_name_attribute.trim();
+  const idpBad = !f || doms.some((d) => !DOMAIN.test(d)) || !f.entity_id.trim() || !f.label.trim() || !https(f.sso_url) || (!!f.slo_url?.trim() && !https(f.slo_url)) || (f.certificate?.trim() ? !pem(f.certificate) : !edit?.id) || !f.email_attribute.trim() || !f.first_name_attribute.trim() || !f.last_name_attribute.trim();
   return (
     <div className="space-y-4" data-testid="page-saml">
       <section className="card space-y-3 p-4" data-testid="saml-sp">
