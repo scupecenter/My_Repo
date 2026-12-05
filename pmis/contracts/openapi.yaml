@@ -577,6 +577,8 @@ tags:
     description: Versioned workflow definition and site migration (ADR 0010).
   - name: audit
     description: Read-only Audit Log (ADR 0006). Append-only hash chain; `GET /audit-log/integrity` verifies it.
+  - name: collaboration
+    description: Collaboration lane (8060). Mind maps and whiteboards with optimistic versions, comments pinned on a video, and the six feature switches in Settings.
   - name: settings
     description: |
       Read access to settings, SLA rules, weight sets, calendars and task definitions. Writes in 0.2, structural freeze, DLP months, idle-task alert, notification policy (0.2.5), log retention (0.2.5), SLA rule sets and weight sets (0.2.6, draft then publish).
@@ -14675,6 +14677,200 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /collaboration/settings:
+    get:
+      tags: [settings]
+      operationId: getCollaborationSettings
+      summary: The collaboration feature switches (8060)
+      description: |
+        The six switches of the collaboration lane (migration 8060): canvas (mind maps and whiteboards), template gallery, chat channels, video comments, calls and autonomous agents. Calls and autonomous agents are off by default.
+      x-db-path: collaboration_settings_list
+      responses:
+        '200':
+          description: The switches.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CollaborationSettingList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /collaboration/settings/{key}:
+    put:
+      tags: [settings]
+      operationId: saveCollaborationSetting
+      summary: Switch one collaboration feature on or off (System Admin, reason, audited) (8060)
+      description: |
+        System Admin only (403 `action_forbidden` otherwise). A reason of 3 or more characters is required. Switching autonomous agents off disables every agent definition. Audited `collaboration_setting_save` with before and after.
+      x-db-path: collaboration_setting_save
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, enum: [canvas, template_gallery, chat_channels, video_comments, calls, autonomous_agents]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CollaborationSettingInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CollaborationSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /collaboration/canvas:
+    get:
+      tags: [collaboration]
+      operationId: listCanvases
+      summary: The mind maps and whiteboards the caller owns or is a member of (8060)
+      description: |
+        The caller's own documents, the shared ones the caller is a member of, and every document for a System Admin. 409 `conflict` while the canvas switch is off.
+      x-db-path: canvas_list
+      responses:
+        '200':
+          description: The documents, newest change first.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CanvasList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409': {$ref: '#/components/responses/Conflict'}
+    post:
+      tags: [collaboration]
+      operationId: createCanvas
+      summary: Create a mind map or a whiteboard (audited) (8060)
+      description: |
+        Private by default. A reason of 3 or more characters is required. 409 `conflict` while the canvas switch is off.
+      x-db-path: canvas_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CanvasInput'}
+      responses:
+        '200':
+          description: Created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Canvas'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /collaboration/canvas/{id}:
+    put:
+      tags: [collaboration]
+      operationId: saveCanvas
+      summary: Save a mind map or a whiteboard (If-Match, audited) (8060)
+      description: |
+        Optimistic versioning: `If-Match` carries the version read (428 without it, 412 when it is stale). Only the owner, an editor member or a System Admin may save. A reason of 3 or more characters is required.
+      x-db-path: canvas_save
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CanvasInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Canvas'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+    delete:
+      tags: [collaboration]
+      operationId: deleteCanvas
+      summary: Delete a mind map or a whiteboard (owner or System Admin, reason, audited) (8060)
+      description: |
+        The body carries the reason (3 or more characters).
+      x-db-path: canvas_delete
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CollaborationReason'}
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema: {type: object}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /collaboration/video-comments:
+    get:
+      tags: [collaboration]
+      operationId: listVideoComments
+      summary: The comments pinned on one video (8060)
+      description: |
+        Ordered by time in the video. `media_ref` names the video (a file id or a link the team uses). 409 `conflict` while the video comments switch is off.
+      x-db-path: video_comment_list
+      parameters:
+      - {name: media_ref, in: query, required: true, schema: {type: string, minLength: 1, maxLength: 300}}
+      responses:
+        '200':
+          description: The comments.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VideoCommentList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409': {$ref: '#/components/responses/Conflict'}
+    post:
+      tags: [collaboration]
+      operationId: createVideoComment
+      summary: Comment at a time in a video, optionally pinned to a spot of the frame (8060)
+      description: |
+        `timestamp_ms` is the position in the video. `pin_x` and `pin_y` (0 to 1) pin the comment to a spot of the frame. A reply names a `parent_id` on the same video.
+      x-db-path: video_comment_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/VideoCommentInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VideoComment'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /collaboration/video-comments/{id}/resolve:
+    post:
+      tags: [collaboration]
+      operationId: resolveVideoComment
+      summary: Resolve or reopen a video comment (author or System Admin, reason) (8060)
+      description: |
+        A reason of 3 or more characters is required.
+      x-db-path: video_comment_resolve
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/VideoCommentResolveInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VideoComment'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/ops-limits:
     get:
       tags: [settings]
@@ -35553,6 +35749,103 @@ components:
             on: { type: boolean }
             text_en: { type: string, maxLength: 200 }
             text_ar: { type: string, maxLength: 200 }
+    CollaborationReason:
+      type: object
+      required: [reason]
+      additionalProperties: false
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 500 }
+    CollaborationSetting:
+      type: object
+      required: [key, enabled]
+      properties:
+        key: { type: string, enum: [canvas, template_gallery, chat_channels, video_comments, calls, autonomous_agents] }
+        enabled: { type: boolean }
+        config: { type: object, additionalProperties: true }
+        updated_at: { type: string, format: date-time }
+    CollaborationSettingList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/CollaborationSetting'}
+    CollaborationSettingInput:
+      type: object
+      required: [enabled, reason]
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
+        config: { type: object, additionalProperties: true }
+        reason: { type: string, minLength: 3, maxLength: 500 }
+    Canvas:
+      type: object
+      required: [id, kind, title, document, visibility, version]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [mind_map, whiteboard] }
+        title: { type: string }
+        document: { type: object, additionalProperties: true, description: 'A mind map holds `nodes` (id, text, parent_id, collapsed) and `edges` (from, to).' }
+        visibility: { type: string, enum: [private, shared] }
+        owner_id: { type: string, format: uuid }
+        version: { type: integer }
+        updated_at: { type: string, format: date-time }
+    CanvasList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Canvas'}
+    CanvasInput:
+      type: object
+      required: [kind, title, document, reason]
+      additionalProperties: false
+      properties:
+        kind: { type: string, enum: [mind_map, whiteboard] }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        document: { type: object, additionalProperties: true }
+        visibility: { type: string, enum: [private, shared], default: private }
+        reason: { type: string, minLength: 3, maxLength: 500 }
+    VideoComment:
+      type: object
+      required: [id, media_ref, timestamp_ms, body, resolved]
+      properties:
+        id: { type: string, format: uuid }
+        media_ref: { type: string }
+        timestamp_ms: { type: integer, minimum: 0 }
+        pin_x: { type: number, nullable: true, minimum: 0, maximum: 1 }
+        pin_y: { type: number, nullable: true, minimum: 0, maximum: 1 }
+        body: { type: string }
+        author_id: { type: string, format: uuid }
+        parent_id: { type: string, format: uuid, nullable: true }
+        resolved: { type: boolean }
+        created_at: { type: string, format: date-time }
+    VideoCommentList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/VideoComment'}
+    VideoCommentInput:
+      type: object
+      required: [media_ref, timestamp_ms, body]
+      additionalProperties: false
+      properties:
+        media_ref: { type: string, minLength: 1, maxLength: 300 }
+        timestamp_ms: { type: integer, minimum: 0 }
+        pin_x: { type: number, minimum: 0, maximum: 1 }
+        pin_y: { type: number, minimum: 0, maximum: 1 }
+        body: { type: string, minLength: 1, maxLength: 4000 }
+        parent_id: { type: string, format: uuid }
+    VideoCommentResolveInput:
+      type: object
+      required: [resolved, reason]
+      additionalProperties: false
+      properties:
+        resolved: { type: boolean }
+        reason: { type: string, minLength: 3, maxLength: 500 }
     NavLayout:
       type: object
       description: '0.15.1. The shared order of the side menu (setting `nav.layout`).'

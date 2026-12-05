@@ -78,6 +78,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'screens/dashboard': { en: 'The dashboard: targets, KPI colours, the cards of each tab and their order, health bands, custom metrics.', ar: 'لوحة المعلومات: المستهدفات وألوان المؤشرات وبطاقات كل تبويب وترتيبها وحدود الصحة والمؤشرات المخصصة.', to: '/dashboard' },
   'screens/tables': { en: 'The Display menu of the tables: default columns, density and page size.', ar: 'قائمة العرض في الجداول: الأعمدة الافتراضية والكثافة وحجم الصفحة.' },
   'screens/records': { en: 'How a record opens (page, side panel or dialog). Personal to each user.', ar: 'طريقة فتح السجل (صفحة أو لوحة جانبية أو نافذة). شخصي لكل مستخدم.' },
+  'screens/collaboration': { en: 'The Collaboration page: mind maps, comments pinned on a video, and the switches of the template gallery, chat channels, calls and autonomous agents. System administrators only.', ar: 'صفحة التعاون: الخرائط الذهنية والتعليقات المثبتة على الفيديو ومفاتيح معرض القوالب وقنوات الدردشة والمكالمات والوكلاء الآليين. مديرو النظام فقط.', to: '/collaboration' },
   'screens/daily-plan': { en: 'The My Work Daily Plan: what it lists and in what order.', ar: 'الخطة اليومية في عملي: ما تعرضه وبأي ترتيب.' },
   'screens/goals': { en: 'The goals and targets shown in the goals progress card.', ar: 'الأهداف والمستهدفات في بطاقة تقدم الأهداف.' },
   'screens/pm-schedules': { en: 'The preventive maintenance schedules and the tasks they generate.', ar: 'جداول الصيانة الوقائية والمهام التي تولدها.' },

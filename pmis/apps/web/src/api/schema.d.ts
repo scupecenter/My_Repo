@@ -9375,6 +9375,138 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/collaboration/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The collaboration feature switches (8060)
+         * @description The six switches of the collaboration lane (migration 8060): canvas (mind maps and whiteboards), template gallery, chat channels, video comments, calls and autonomous agents. Calls and autonomous agents are off by default.
+         */
+        get: operations["getCollaborationSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/collaboration/settings/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch one collaboration feature on or off (System Admin, reason, audited) (8060)
+         * @description System Admin only (403 `action_forbidden` otherwise). A reason of 3 or more characters is required. Switching autonomous agents off disables every agent definition. Audited `collaboration_setting_save` with before and after.
+         */
+        put: operations["saveCollaborationSetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/collaboration/canvas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The mind maps and whiteboards the caller owns or is a member of (8060)
+         * @description The caller's own documents, the shared ones the caller is a member of, and every document for a System Admin. 409 `conflict` while the canvas switch is off.
+         */
+        get: operations["listCanvases"];
+        put?: never;
+        /**
+         * Create a mind map or a whiteboard (audited) (8060)
+         * @description Private by default. A reason of 3 or more characters is required. 409 `conflict` while the canvas switch is off.
+         */
+        post: operations["createCanvas"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/collaboration/canvas/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save a mind map or a whiteboard (If-Match, audited) (8060)
+         * @description Optimistic versioning: `If-Match` carries the version read (428 without it, 412 when it is stale). Only the owner, an editor member or a System Admin may save. A reason of 3 or more characters is required.
+         */
+        put: operations["saveCanvas"];
+        post?: never;
+        /**
+         * Delete a mind map or a whiteboard (owner or System Admin, reason, audited) (8060)
+         * @description The body carries the reason (3 or more characters).
+         */
+        delete: operations["deleteCanvas"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/collaboration/video-comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The comments pinned on one video (8060)
+         * @description Ordered by time in the video. `media_ref` names the video (a file id or a link the team uses). 409 `conflict` while the video comments switch is off.
+         */
+        get: operations["listVideoComments"];
+        put?: never;
+        /**
+         * Comment at a time in a video, optionally pinned to a spot of the frame (8060)
+         * @description `timestamp_ms` is the position in the video. `pin_x` and `pin_y` (0 to 1) pin the comment to a spot of the frame. A reply names a `parent_id` on the same video.
+         */
+        post: operations["createVideoComment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/collaboration/video-comments/{id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolve or reopen a video comment (author or System Admin, reason) (8060)
+         * @description A reason of 3 or more characters is required.
+         */
+        post: operations["resolveVideoComment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/ops-limits": {
         parameters: {
             query?: never;
@@ -26466,6 +26598,96 @@ export interface components {
             on: boolean;
             text_en?: string;
             text_ar?: string;
+        };
+        CollaborationReason: {
+            reason: string;
+        };
+        CollaborationSetting: {
+            /** @enum {string} */
+            key: "canvas" | "template_gallery" | "chat_channels" | "video_comments" | "calls" | "autonomous_agents";
+            enabled: boolean;
+            config?: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        CollaborationSettingList: {
+            items: components["schemas"]["CollaborationSetting"][];
+        };
+        CollaborationSettingInput: {
+            enabled: boolean;
+            config?: {
+                [key: string]: unknown;
+            };
+            reason: string;
+        };
+        Canvas: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "mind_map" | "whiteboard";
+            title: string;
+            /** @description A mind map holds `nodes` (id, text, parent_id, collapsed) and `edges` (from, to). */
+            document: {
+                [key: string]: unknown;
+            };
+            /** @enum {string} */
+            visibility: "private" | "shared";
+            /** Format: uuid */
+            owner_id?: string;
+            version: number;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        CanvasList: {
+            items: components["schemas"]["Canvas"][];
+        };
+        CanvasInput: {
+            /** @enum {string} */
+            kind: "mind_map" | "whiteboard";
+            title: string;
+            document: {
+                [key: string]: unknown;
+            };
+            /**
+             * @default private
+             * @enum {string}
+             */
+            visibility: "private" | "shared";
+            reason: string;
+        };
+        VideoComment: {
+            /** Format: uuid */
+            id: string;
+            media_ref: string;
+            timestamp_ms: number;
+            pin_x?: number | null;
+            pin_y?: number | null;
+            body: string;
+            /** Format: uuid */
+            author_id?: string;
+            /** Format: uuid */
+            parent_id?: string | null;
+            resolved: boolean;
+            /** Format: date-time */
+            created_at?: string;
+        };
+        VideoCommentList: {
+            items: components["schemas"]["VideoComment"][];
+        };
+        VideoCommentInput: {
+            media_ref: string;
+            timestamp_ms: number;
+            pin_x?: number;
+            pin_y?: number;
+            body: string;
+            /** Format: uuid */
+            parent_id?: string;
+        };
+        VideoCommentResolveInput: {
+            resolved: boolean;
+            reason: string;
         };
         /** @description 0.15.1. The shared order of the side menu (setting `nav.layout`). */
         NavLayout: {
@@ -48503,6 +48725,253 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getCollaborationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switches. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollaborationSettingList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    saveCollaborationSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: "canvas" | "template_gallery" | "chat_channels" | "video_comments" | "calls" | "autonomous_agents";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollaborationSettingInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollaborationSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listCanvases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The documents, newest change first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CanvasList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    createCanvas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CanvasInput"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Canvas"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveCanvas: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CanvasInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Canvas"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    deleteCanvas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollaborationReason"];
+            };
+        };
+        responses: {
+            /** @description Deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listVideoComments: {
+        parameters: {
+            query: {
+                media_ref: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The comments. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideoCommentList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    createVideoComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VideoCommentInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideoComment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    resolveVideoComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VideoCommentResolveInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideoComment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getOpsLimits: {
