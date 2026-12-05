@@ -113,3 +113,15 @@ describe('snag photo files read by the register (4840)', () => {
     await db.query('ROLLBACK');
   });
 });
+
+describe('the register snags moves through the snag rules (4841)', () => {
+  it('refuses a record that is not a copied snag and the review action', async () => {
+    await db.query('BEGIN');
+    await db.query('SET LOCAL ROLE pmis_app');
+    await db.query(`SELECT set_config('app.user_id', $1, true)`, [adminId]);
+    await db.query(`SELECT snag_register_copy()`);
+    const rec = (await db.query(`SELECT id FROM register_records WHERE register_key = 'snags' AND data ? 'snag_id' LIMIT 1`)).rows[0];
+    if (rec) await expect(db.query(`SELECT snag_register_transition($1::uuid, NULL, 'review', NULL, false, NULL)`, [rec.id])).rejects.toBeTruthy();
+    await db.query('ROLLBACK');
+  });
+});
