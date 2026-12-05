@@ -353,7 +353,7 @@ describe('SAML SSO (4264)', () => {
     expect((await postAcs(xml, `idp:${idpId}`)).status).toBe(302);
     const list = await admin.call('get', '/settings/integrations/saml');
     const item = idpOf(list.body, idpId);
-    const enforced = await admin.call('put', `/settings/integrations/saml/idps/${idpId}`, idpBody({ enforce_sso: true }), { 'If-Match': `"${item.version}"` });
+    const enforced = await admin.call('put', `/settings/integrations/saml/idps/${idpId}`, idpBody('enforce', { enforce_sso: true }), { 'If-Match': `"${item.version}"` });
     expect(enforced.status).toBe(200);
     const denied = await request(app.getHttpServer()).post('/api/v1/auth/local/login').send({ identifier: user.email, password: user.password });
     expect(denied.status).toBe(401);

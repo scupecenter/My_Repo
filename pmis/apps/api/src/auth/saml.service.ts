@@ -228,7 +228,7 @@ export class SamlService {
     };
     try {
       const raw = form['SAMLResponse'];
-      if (typeof raw !== 'string' || raw.length < 10 || raw.length > 512_000) await fail('missing_response');
+      if (typeof raw !== 'string' || raw.length < 10 || raw.length > 512_000) return await fail('missing_response');
       let xml: string;
       try {
         xml = Buffer.from(raw, 'base64').toString('utf8');
@@ -249,7 +249,7 @@ export class SamlService {
       if (!issuer) await fail('bad_issuer');
       const idpRows = await this.db.tx.$queryRaw<{ j: IdpRow | null }[]>(Prisma.sql`SELECT saml_idp_for_issuer(${issuer}::text) AS j`);
       const idp = idpRows[0]?.j;
-      if (!idp || !idp.enabled) await fail('unknown_idp', issuer);
+      if (!idp || !idp.enabled) return await fail('unknown_idp', issuer);
       if (relayId && relayId !== idp.id) await fail('relay_mismatch', issuer);
       let assertion;
       try {
@@ -295,7 +295,7 @@ export class SamlService {
       return { token: created.token, body: await this.auth.sessionBody(authCtx) };
     } catch (e) {
       if (e instanceof ProblemException) throw e;
-      await fail('error');
+      return await fail('error');
     }
   }
 }

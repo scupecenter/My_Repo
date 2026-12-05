@@ -126,7 +126,7 @@ export function parseXml(input: string): XmlElement {
 
   function parseName(): string {
     const m = /^[A-Za-z_][A-Za-z0-9_.:-]*/.exec(src.slice(i));
-    if (!m) err(`Expected a name at offset ${i}.`);
+    if (!m) return err(`Expected a name at offset ${i}.`);
     i += m[0].length;
     return m[0];
   }
@@ -166,7 +166,7 @@ export function parseXml(input: string): XmlElement {
       i++;
       while (i < len && /\s/.test(src[i]!)) i++;
       const q = src[i];
-      if (q !== '"' && q !== "'") err(`Expected a quoted value for ${aName}.`);
+      if (q !== '"' && q !== "'") return err(`Expected a quoted value for ${aName}.`);
       i++;
       const end = src.indexOf(q, i);
       if (end < 0) err(`Unclosed value for ${aName}.`);
@@ -329,8 +329,7 @@ function verifySignature(sig: XmlElement, docs: Map<string, XmlElement>, certPem
   const signedInfo = child(sig, DS_NS, 'SignedInfo');
   if (!signedInfo) fail('bad_signature', 'The Signature has no SignedInfo.');
   const canonMethod = child(signedInfo, DS_NS, 'CanonicalizationMethod');
-  const canonAlg = canonMethod ? attr(canonMethod, 'Algorithm') : undefined;
-  if (canonAlg !== EXC_C14N) fail('bad_signature', 'Only Exclusive Canonicalization is supported.');
+  if (!canonMethod || attr(canonMethod, 'Algorithm') !== EXC_C14N) fail('bad_signature', 'Only Exclusive Canonicalization is supported.');
   const inclusive = inclusiveOf(canonMethod);
   const sigMethod = child(signedInfo, DS_NS, 'SignatureMethod');
   if (!sigMethod || attr(sigMethod, 'Algorithm') !== RSA_SHA256) fail('bad_signature', 'Only RSA-SHA256 signatures are supported.');

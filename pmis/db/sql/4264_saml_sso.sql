@@ -109,6 +109,12 @@ CREATE TRIGGER b_saml_idps_guarded BEFORE INSERT OR UPDATE OR DELETE ON public.s
 DROP TRIGGER IF EXISTS b_saml_used_assertions_guarded ON public.saml_used_assertions;
 CREATE TRIGGER b_saml_used_assertions_guarded BEFORE INSERT OR UPDATE OR DELETE ON public.saml_used_assertions FOR EACH ROW EXECUTE FUNCTION public.saml_guarded();
 
+-- Row security (RLS coverage): no policies. Every read and write goes through the SECURITY DEFINER functions below (owner pmis_definer,
+-- BYPASSRLS) or pmis_reset_owner (BYPASSRLS); the app role has no direct table grant (0873 pattern), so nothing is widened.
+ALTER TABLE public.saml_sp_config ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.saml_idps ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.saml_used_assertions ENABLE ROW LEVEL SECURITY;
+
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 2. The service-provider row
 -- ---------------------------------------------------------------------------------------------------------------------
