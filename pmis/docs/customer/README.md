@@ -1,7 +1,7 @@
 # وثائق العميل | Customer Documents
 
-> النظام في **نهاية المرحلة P0** (التصميم مكتمل)، والتنفيذ يبدأ في **P1**. الشاشات من النموذج الأولي ببيانات تجريبية مصطنعة.
-> The system is at the **end of phase P0** (design complete); implementation starts in **P1**. Screens come from the prototype with synthetic data.
+> النظام مبني: التطبيق (واجهة وخادم وقاعدة بيانات) موجود في المستودع، وسجل ما بُني هو `CHANGELOG.md` و`HANDOVER.md`. بعض الصور في الوثائق الأقدم مأخوذة من النموذج الأولي ببيانات تجريبية مصطنعة.
+> The application (web, API and database) is built. `CHANGELOG.md` and `HANDOVER.md` are the record of what exists. Some screens in the older documents come from the prototype with synthetic data.
 
 ## المتاح الآن | Available now
 
@@ -18,6 +18,12 @@
 | [06-site-map-tiles.md](06-site-map-tiles.md) | خريطة المواقع على بلاطات من خادمك | Site map on map tiles served from your own server (off by default) |
 | [08-workflow-studio-lists.md](08-workflow-studio-lists.md) | استوديو مسار العمل: القوائم والتعديل داخل الجدول | Workflow Studio: lists and editing in the table |
 | [display-extras.md](display-extras.md) | مفاتيح الميزات الصغيرة لكل جهاز | Small display features (copy link, chart download, last updated, due dates in words, totals row, private notes) and where to switch them |
+| [04-export-all-registers.md](04-export-all-registers.md) | تنزيل كل السجلات | Downloading every register (EN / AR) |
+| [05-upload-policy.md](05-upload-policy.md) | سياسة الرفع لاستيراد الماستر | Upload policy for the Master import (EN / AR) |
+| [compare-sites.md](compare-sites.md) | مقارنة موقعين | Compare two sites |
+| [file-limits.md](file-limits.md) | حدود الملفات والتصدير | Files and exports limits |
+| [schedules.md](schedules.md) | الجداول الزمنية | Schedules |
+| [stage-times.md](stage-times.md) | الوقت في المرحلة | Time in stage |
 
 ## وثائق مخططة لاحقاً | Planned later
 
@@ -27,7 +33,7 @@
 | مرجع الشيفرة للمطوّرين (يُولَّد من الشيفرة) | من P1 | Developer code reference (generated from code) | from P1 |
 | دليل التشغيل (Runbook) | P3 | Operations runbook | P3 |
 
-المصادر: `CLAUDE.md`، `CHANGELOG.md`، `docs/adr/`، `docs/spec/`، `db/erd.md`، `contracts/openapi.yaml`، `HANDOVER.md`. الإضافات المقترحة غير المؤكدة مكتوبة فيها «يُؤكَّد لاحقاً».
+المصادر: `owner-answers-2026-11-04.md`، `CHANGELOG.md`، `docs/adr/`، `docs/spec/`، `db/erd.md`، `contracts/openapi.yaml`، `HANDOVER.md`. الإضافات المقترحة غير المؤكدة مكتوبة فيها «يُؤكَّد لاحقاً».
 | [link-triggers.md](link-triggers.md) | A register change proposes a new version of a linked record, applied by its holder |
 | [approver-standin-prompt.md](approver-standin-prompt.md) | A note on Approvals asking to name a stand-in when approvals are waiting |
 | [acquisition-site-location.md](acquisition-site-location.md) | Proposing a site location from the selected acquisition candidate |
@@ -36,10 +42,9 @@
 | [site-address-change.md](site-address-change.md) | Propose a change of the site address through Change Control |
 | [comment-box-extras.md](comment-box-extras.md) | Quick text and link previews in comments |
 | [site-acceptance-pack.md](site-acceptance-pack.md) | One archive of the approved PAC, FAC and HOTO files of a site |
-
 | [gantt-critical-path.md](gantt-critical-path.md) | Critical path and finish date on the site timeline |
-| [gantt-what-if.md](gantt-what-if.md) | What-if date move on the site timeline (not saved) |
 
+| [gantt-what-if.md](gantt-what-if.md) | What-if date move on the site timeline (not saved) |
 | [comment-threads.md](comment-threads.md) | Reply under a comment and comment about one field |
 | [range-edit.md](range-edit.md) | Copy, paste and fill down a range of cells on the Site Master grid |
 | [plan-baselines.md](plan-baselines.md) | Freeze the plan and the variance of what was done against it |
@@ -48,11 +53,60 @@
 | [config-changes.md](config-changes.md) | See what changed in the settings, by whom and why |
 | [login-screen.md](login-screen.md) | Set the layout, panel, background images and frozen notice of the sign-in screen |
 | [list-motion.md](list-motion.md) | Animated rows, cards and figures |
+| [row-quick.md](row-quick.md) | Quick actions on a hovered row, key C for a new row |
 | [dash_number_format.md](dash_number_format.md) | Dashboard number format |
 | [dash_empty_state.md](dash_empty_state.md) | Dashboard empty state |
+| [table-kit-grids.md](table-kit-grids.md) | Wide table and Documents grid on the shared table kit |
 | [dash_default_filter.md](dash_default_filter.md) | Default filter of the dashboard |
 | [dash_compare_all.md](dash_compare_all.md) | One Compare with period for the dashboard |
 | [dash_keyboard.md](dash_keyboard.md) | Keyboard and still dashboard |
 | [dash_print.md](dash_print.md) | Print and export of the dashboard |
 | [dash_screen.md](dash_screen.md) | Dashboard screen settings, preview and reset |
 | [phone-layout.md](phone-layout.md) | Bottom tab bar, pull to refresh and one-hand shortcuts on a phone |
+| [pinned-rows.md](pinned-rows.md) | Pinned tasks and sites on My Work and the Daily Plan |
+| [company-ranking-by-trade.md](company-ranking-by-trade.md) | Company ranking by trade |
+| [table-paste-limit.md](table-paste-limit.md) | Paste limit for tables |
+| [dash-compare-finance-ops.md](dash-compare-finance-ops.md) | Dashboard "Compare with" on the finance and operations cards |
+| [dash-compare-map-since.md](dash-compare-map-since.md) | Dashboard map: sites that reached a milestone since the earlier date |
+| [report-center.md](report-center.md) | Report Center |
+| [record-links.md](record-links.md) | Links between records |
+| [settings-bundle-and-registry.md](settings-bundle-and-registry.md) | Settings bundle and Settings registry |
+| [bi-feed.md](bi-feed.md) | Report feed for business intelligence tools |
+| [settings-redesign.md](settings-redesign.md) | Settings screens, the new look |
+| [assistant.md](assistant.md) | Assistant |
+| [files-panel.md](files-panel.md) | Files panel |
+| [dash-cards-and-tabs.md](dash-cards-and-tabs.md) | Dashboard cards and tabs |
+| [company-status-history.md](company-status-history.md) | Company status line |
+| [calendar-drag-reschedule.md](calendar-drag-reschedule.md) | Drag to reschedule on the calendars |
+| [site-tasks-range-edit.md](site-tasks-range-edit.md) | Spreadsheet editing on the Site Tasks grid |
+| [shell-and-menus.md](shell-and-menus.md) | Navigation menu, saved views and Site Hub |
+| [finance-hub.md](finance-hub.md) | Finance Hub |
+| [warehouse.md](warehouse.md) | Warehouse |
+| [field-mode-offline-queue.md](field-mode-offline-queue.md) | Field mode offline queue |
+| [dashboard-views.md](dashboard-views.md) | Dashboard views and display |
+| [security-options.md](security-options.md) | Security options |
+| [server-preferences.md](server-preferences.md) | Your preferences follow you to any device |
+| [tables-and-lists.md](tables-and-lists.md) | Tables and lists |
+| [alerts-and-notices.md](alerts-and-notices.md) | Alerts and notices settings |
+| [gantt-timeline-plan.md](gantt-timeline-plan.md) | Gantt, timeline and the daily plan |
+| [library-and-documents.md](library-and-documents.md) | Library and documents |
+| [link-extras.md](link-extras.md) | Record links, more |
+| [imports.md](imports.md) | Imports |
+| [registers.md](registers.md) | Registers |
+| [copy-site-repeatable-tasks.md](copy-site-repeatable-tasks.md) | Copy to sites and repeatable tasks |
+| [site-cancellation.md](site-cancellation.md) | Site cancellation |
+| [time-tracking.md](time-tracking.md) | Time tracking |
+| [search-and-comments.md](search-and-comments.md) | Search and comments |
+| [calendar-feed-and-sync.md](calendar-feed-and-sync.md) | Calendar feed and sync |
+| [company-page.md](company-page.md) | One page per company |
+| [due-reminders-and-follow.md](due-reminders-and-follow.md) | Due date reminders and following items |
+| [live-updates.md](live-updates.md) | Live updates in lists and records |
+| [money-format.md](money-format.md) | One money format on screen (LYD) |
+| [personal-labels-more.md](personal-labels-more.md) | Personal labels on snags, companies and warehouse items |
+| [public-report-link.md](public-report-link.md) | Report Center: expiring read only public link |
+| [recently-removed.md](recently-removed.md) | Recently removed index in the recycle bin |
+| [record-checklists.md](record-checklists.md) | Checklists inside records, with progress |
+| [recurring-records-due-notice.md](recurring-records-due-notice.md) | Recurring records: automatic due notice |
+| [register-counters.md](register-counters.md) | New since your last visit: register counters |
+| [sla-clocks-warnings.md](sla-clocks-warnings.md) | SLA clocks per register, warnings and escalation |
+| [status-update-teams.md](status-update-teams.md) | Status update teams as a Settings list |
