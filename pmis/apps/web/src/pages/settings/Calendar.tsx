@@ -128,7 +128,7 @@ export function Calendar() {
     try {
       await change.mutateAsync({ h, patch: { date: m.date, name_en: m.name_en, ...(m.name_ar ? { name_ar: m.name_ar } : {}), kind: m.kind as Holiday['kind'], reason: inlineReason.trim() } });
       toast(t('settings.audited'));
-    } catch (e) { throw new Error(errText(e, t)); }
+    } catch (e) { throw new Error(errText(e, t), { cause: e }); }
   };
   const [importFile, setImportFile] = useState<File | null>(null);
   const file = useRef<HTMLInputElement>(null);
