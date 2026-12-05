@@ -17,7 +17,7 @@ import { CategoryPicker, ConfirmDialog, ResultDialog, categoryRows, resultSeen }
 type Dialog = 'approve' | 'cancel' | 'run' | 'retry' | 'settings' | null;
 
 /**
- * Settings > Data > Data reset (owner decisions 2026-11-24, contract 0.15.62, migration 0146). The most destructive function of the system: a System Admin
+ * Settings > Data > Data reset (decision 2026-11-24, contract 0.15.62, migration 0146). The most destructive function of the system: a System Admin
  * requests the reset of the project data (reason, step-up, the typed phrase), a DIFFERENT System Admin approves it, then one of the two runs it once a
  * successful database backup of the last hours is recorded. The plan (what is deleted and what is kept, with counts) is the same list as the operator script.
  * The server decides every right; this screen only offers what the state allows. Contract 0.15.71 (migration 0152): the requester chooses the scope (the parts),

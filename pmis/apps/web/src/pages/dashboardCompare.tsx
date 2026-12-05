@@ -14,7 +14,7 @@ const TONE: Record<Level, string> = {
 };
 
 /**
- * Item 10 (contract 0.15.207; owner approval 2026-11-26, dashboard proposals): regions and contractors side by side.
+ * Item 10 (contract 0.15.207; decision 2026-11-26, dashboard proposals): regions and contractors side by side.
  * The regions come from the dashboard regions the page already holds (so the filters and the caller's regions apply),
  * ranked by progress with the late tasks beside them; the contractors are the performance report parties, worst first.
  * No amounts anywhere. Without the contractors view right the contractors half is left out.

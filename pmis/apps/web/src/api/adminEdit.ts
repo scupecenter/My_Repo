@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
 import type { components } from './schema';
 
-/** Owner decision 2026-11-12 (2), contract 0.15.6: direct admin edits of a site and of a task date, and their revert. All three need a reason and a step-up (handled by the API client). */
+/** Decision 2026-11-12 (2), contract 0.15.6: direct admin edits of a site and of a task date, and their revert. All three need a reason and a step-up (handled by the API client). */
 type S = components['schemas'];
 export type AdminOverride = S['Override'];
 export type SiteAdminEditBody = S['SiteAdminEditRequest'];

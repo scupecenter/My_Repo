@@ -4,7 +4,7 @@ import { FormDialog } from './FormDialog';
 import { RequiredMark } from './RequiredMark';
 
 /**
- * Migration 0087 (owner decision 1 of 2026-11-12): the System Admin approves every open row of a task-stream batch as it is. The reason is mandatory (3 characters,
+ * Migration 0087 (decision 1 of 2026-11-12): the System Admin approves every open row of a task-stream batch as it is. The reason is mandatory (3 characters,
  * the same check as the server's 422); the step-up is asked by the API client when the server answers 401 step_up_required, then the request is sent again.
  */
 export function AdminApproveDialog({ open, count, busy, onClose, onSend }: { open: boolean; count: number; busy?: boolean; onClose: () => void; onSend: (reason: string) => void }) {
