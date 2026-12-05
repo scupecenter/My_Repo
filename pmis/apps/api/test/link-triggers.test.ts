@@ -82,12 +82,16 @@ describe('link rule that opens a draft (migration 3905, Q7)', () => {
     await beginAs(db, adminId);
     const fails = async (run: () => Promise<unknown>, re: RegExp) => { await db.query('SAVEPOINT s'); await expect(run()).rejects.toThrow(re); await db.query('ROLLBACK TO s'); };
     const site = await makeSite(db, REGION, { prefix: 'LDR' });
+    // The entry guard (reg_scope_entry_guard) refuses a person who is not an L1 holder of the row of the Matrix. The test records are made and approved as a
+    // job would (no acting person), the same way a batch or a job writes them; the rest of the test runs as the admin again.
     const approve = async (code: string) => {
+      await beginAs(db, null);
       const r = (await db.query(
         `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data)
          VALUES (gen_random_uuid(), $1, $2, $3, false, false, 'entry', 1, 3, 0, $4, $5::jsonb) RETURNING id, entity_id`,
         [k.target_register, site.id, REGION, adminId, JSON.stringify({ code })])).rows[0];
       await db.query(`UPDATE register_records SET is_current = true, state = 'approved' WHERE id = $1`, [r.id]);
+      await beginAs(db, adminId);
       return r as { id: string; entity_id: string };
     };
     const drafts = async (entity: string) => (await db.query(`SELECT id, state, data FROM register_records WHERE register_key = $1 AND data ->> $2 = $3`, [k.register_key, k.field_code, entity])).rows;
