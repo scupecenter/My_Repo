@@ -13968,6 +13968,50 @@ export interface paths {
         patch: operations["updateWarehouseItemColumn"];
         trace?: never;
     };
+    "/qr-labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The switch and display choices of the QR labels (0.15.1449)
+         * @description 0.15.1449. Any signed-in user. `enabled` is false until a System Admin turns it on. Non-secret: the labels carry only the ordinary page address of a record.
+         */
+        get: operations["getQrLabels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/qr-labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The QR labels setting (0.15.1449)
+         * @description 0.15.1449. System Admin only (403 `action_forbidden`).
+         */
+        get: operations["getQrLabelsSetting"];
+        /**
+         * Change the QR labels setting (0.15.1449)
+         * @description 0.15.1449. System Admin, reason, step-up, If-Match; audited as `qr_labels_update`. 422 `validation_failed` (`/enabled`, `/size`, `/register_keys[/i]` `unknown_register` or `duplicate`, `unknown_key`).
+         */
+        put: operations["setQrLabelsSetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/warehouse/items": {
         parameters: {
             query?: never;
@@ -16982,6 +17026,30 @@ export interface components {
             owner?: components["schemas"]["UserRef"] | null;
             /** @enum {string} */
             state: "active" | "expired" | "revoked";
+        };
+        QrLabelsPublic: {
+            enabled: boolean;
+            register_keys: string[];
+            warehouse_items: boolean;
+            show_names: boolean;
+            /** @enum {string} */
+            size: "small" | "medium" | "large";
+        };
+        QrLabelsSetting: {
+            enabled: boolean;
+            register_keys: string[];
+            warehouse_items: boolean;
+            show_names: boolean;
+            /** @enum {string} */
+            size: "small" | "medium" | "large";
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: {
+                /** Format: uuid */
+                id?: string;
+                display_name?: string;
+            } | null;
         };
         LinkFillField: {
             code: string;
@@ -28482,6 +28550,8 @@ export interface components {
             new_version_inherit: boolean;
             /** @description Q232: tolerance of the EXIF date of a fix photo (default 24). */
             exif_tolerance_hours: number;
+            /** @description MB-03: a snag photo taken farther than this from the registered site point is flagged outside the geofence (default 300 m). Accepted either way. */
+            geofence_radius_m?: number;
             /** @description The time zone the EXIF wall clock is read in. */
             readonly exif_time_zone?: string;
             /** @description Q195: what the virus scan covers (set on the server: MALWARE_SCAN, SCAN_FAILURE). */
@@ -28522,7 +28592,10 @@ export interface components {
             unknown_capture_date?: boolean;
             in_app_camera?: boolean;
             distance_m?: number | null;
+            /** @description MB-03: inside the geofence, outside (flag for the reviewer), or null when the photo or the site has no point. */
             geofence_ok?: boolean | null;
+            /** @description The radius in force when the photo was uploaded. */
+            geofence_radius_m?: number;
             uploaded_by?: components["schemas"]["UserRef"];
             /** Format: date-time */
             uploaded_at?: string;
@@ -56621,6 +56694,90 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getQrLabels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switch and the display choices. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QrLabelsPublic"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getQrLabelsSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QrLabelsSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setQrLabelsSetting: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    enabled: boolean;
+                    register_keys: string[];
+                    warehouse_items: boolean;
+                    show_names: boolean;
+                    /** @enum {string} */
+                    size: "small" | "medium" | "large";
+                };
+            };
+        };
+        responses: {
+            /** @description The saved setting. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QrLabelsSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];

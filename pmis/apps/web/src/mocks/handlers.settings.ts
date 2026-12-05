@@ -122,6 +122,9 @@ const targetPolicy: { manual_override: boolean; version: number; updated_at: str
   { manual_override: false, version: 1, updated_at: null, updated_by: null };
 const targetPolicyView = () => ({ ...targetPolicy, can_edit: isAdmin() });
 const needAdmin = () => guard() ?? (isAdmin() ? null : problem(403, 'action_forbidden', 'Administrators only'));
+const QL = { enabled: false, register_keys: ['tools_equipment'] as string[], warehouse_items: true, show_names: true, size: 'medium', version: 0 };
+const qlPublic = () => ({ enabled: QL.enabled, register_keys: QL.register_keys, warehouse_items: QL.warehouse_items, show_names: QL.show_names, size: QL.size });
+const qlJson = () => ({ ...qlPublic(), version: QL.version, updated_at: null, updated_by: null });
 const fields = (...errors: { path: string; code: string }[]) => problem(422, 'validation_failed', 'Validation failed', { errors });
 const reasonErr = (r?: string) => ((r ?? '').trim().length < 3 || (r ?? '').length > 1000 ? fields({ path: '/reason', code: 'required' }) : null);
 const tag = (n: number) => ({ headers: { ETag: `"${n}"` } });
@@ -2246,6 +2249,21 @@ export const settingsHandlers = [
   }),
 
   // ------------------------------------------------------------------ freeze
+  http.get(`${B}/qr-labels`, () => { const g = guard(); if (g) return g; return HttpResponse.json(qlPublic()); }),
+  http.get(`${B}/settings/qr-labels`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(qlJson(), tag(QL.version)); }),
+  http.put(`${B}/settings/qr-labels`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, QL.version); if (p) return p;
+    const b = await body<{ reason?: string; enabled?: boolean; register_keys?: string[]; warehouse_items?: boolean; show_names?: boolean; size?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (typeof b.enabled !== 'boolean' || typeof b.warehouse_items !== 'boolean' || typeof b.show_names !== 'boolean') return fields({ path: '/enabled', code: 'required' });
+    if (!['small', 'medium', 'large'].includes(String(b.size))) return fields({ path: '/size', code: 'invalid' });
+    if ((b.register_keys ?? []).some((x) => !/^[a-z][a-z0-9_]+$/.test(x))) return fields({ path: '/register_keys', code: 'unknown_register' });
+    Object.assign(QL, { enabled: b.enabled, register_keys: b.register_keys ?? [], warehouse_items: b.warehouse_items, show_names: b.show_names, size: String(b.size), version: QL.version + 1 });
+    return HttpResponse.json(qlJson(), tag(QL.version));
+  }),
   http.get(`${B}/settings/structural-freeze`, () => { const g = guard(); if (g) return g; return HttpResponse.json(C().freeze, tag(C().freeze.version)); }),
   http.put(`${B}/settings/structural-freeze`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;

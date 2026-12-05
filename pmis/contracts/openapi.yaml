@@ -64,6 +64,8 @@ info:
     - 0.15.1009 (2026-12-01): personal digest choice (FINAL-T5 (a), migration 1007, mirror `db/sql/1007_notification_digest_frequency.sql`). Additive. `NotificationPrefs.digest_frequency` (default, daily, weekly, off) and the same optional field on `PUT /me/notification-prefs`. No new endpoint, no permission change.
 
     - 0.15.1501 (2026-12-01): the team of a weekly status update is a code of the new critical list `StatusUpdateTeam` (audit B7; migration 1501, mirror `db/sql/1501_status_update_teams_list.sql`). The `team` query parameter and `StatusUpdateInput.team` lose the fixed enum `cw` / `te` and take any code of the list (seeded cw and te; admins manage the teams in Settings > Registers > Lists, a new team needs no deploy); the filter accepts an inactive code (a deactivated team keeps its updates). `x_status_post` validates against the list (`not_in_list`); the column CHECK is gone. Health, calendar kinds and label colours stay fixed.
+    - 0.15.1449 (ENG-5, migration 1449, mirror `db/sql/1449_qr_labels.sql`): printable QR labels for tools and equipment records and warehouse items, and scan-to-open. A DRAFT: the setting `qr.labels` is off by default. New `GET /qr-labels` (any signed-in user: the switch and display choices) and `GET/PUT /settings/qr-labels` (System Admin, reason, step-up, If-Match, audited as `qr_labels_update`). The code is the ordinary page address of the record, drawn in the browser; a scan gives only the rights the person already has. Additive; new rights are EXECUTE on two new functions for the application role, no table, no existing role, row-level rule or grant changes.
+    - 0.15.1448 (ENG-6, migration 1448, mirror `db/sql/1448_field_warehouse_outbox.sql`): Field mode takes warehouse delivery and return notes through its offline queue. One optional key `warehouse_outbox` (boolean, default false) in the section `field_pwa` of `ui.features`; `POST /warehouse/movements` takes the optional `Idempotency-Key` header (a replay within 24 hours returns the first answer; kept in memory like the other idempotent routes). No new route, no permission change. Additive.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
 
@@ -21445,6 +21447,68 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /qr-labels:
+    get:
+      tags: [settings]
+      operationId: getQrLabels
+      summary: The switch and display choices of the QR labels (0.15.1449)
+      description: '0.15.1449. Any signed-in user. `enabled` is false until a System Admin turns it on. Non-secret: the labels carry only the ordinary page address of a record.'
+      responses:
+        '200':
+          description: The switch and the display choices.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QrLabelsPublic'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /settings/qr-labels:
+    get:
+      tags: [settings]
+      operationId: getQrLabelsSetting
+      summary: The QR labels setting (0.15.1449)
+      description: '0.15.1449. System Admin only (403 `action_forbidden`).'
+      responses:
+        '200':
+          description: The setting.
+          headers: {ETag: {schema: {type: string}}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QrLabelsSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setQrLabelsSetting
+      summary: Change the QR labels setting (0.15.1449)
+      description: '0.15.1449. System Admin, reason, step-up, If-Match; audited as `qr_labels_update`. 422 `validation_failed` (`/enabled`, `/size`, `/register_keys[/i]` `unknown_register` or `duplicate`, `unknown_key`).'
+      parameters:
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, enabled, register_keys, warehouse_items, show_names, size]
+              additionalProperties: false
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+                enabled: {type: boolean}
+                register_keys: {type: array, maxItems: 20, items: {type: string}}
+                warehouse_items: {type: boolean}
+                show_names: {type: boolean}
+                size: {type: string, enum: [small, medium, large]}
+      responses:
+        '200':
+          description: The saved setting.
+          headers: {ETag: {schema: {type: string}}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QrLabelsSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /warehouse/items:
     get:
       tags: [warehouse]
@@ -26151,6 +26215,27 @@ components:
         revoke_reason: { type: [string, 'null'] }
         owner: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         state: { type: string, enum: [active, expired, revoked] }
+    QrLabelsPublic:
+      type: object
+      required: [enabled, register_keys, warehouse_items, show_names, size]
+      properties:
+        enabled: {type: boolean}
+        register_keys: {type: array, items: {type: string}}
+        warehouse_items: {type: boolean}
+        show_names: {type: boolean}
+        size: {type: string, enum: [small, medium, large]}
+    QrLabelsSetting:
+      type: object
+      required: [enabled, register_keys, warehouse_items, show_names, size, version]
+      properties:
+        enabled: {type: boolean}
+        register_keys: {type: array, items: {type: string}}
+        warehouse_items: {type: boolean}
+        show_names: {type: boolean}
+        size: {type: string, enum: [small, medium, large]}
+        version: {type: integer}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {type: [object, 'null'], properties: {id: {type: string, format: uuid}, display_name: {type: string}}}
     LinkFillField:
       type: object
       required: [code, label_en, field_type]
@@ -37711,6 +37796,7 @@ components:
       properties:
         new_version_inherit: { type: boolean, description: 'Q229: a new version of an approved register record keeps the approval of its unchanged document slots (default false: every approved slot goes back to L2).' }
         exif_tolerance_hours: { type: integer, minimum: 0, maximum: 168, description: 'Q232: tolerance of the EXIF date of a fix photo (default 24).' }
+        geofence_radius_m: { type: integer, minimum: 50, maximum: 5000, description: 'MB-03: a snag photo taken farther than this from the registered site point is flagged outside the geofence (default 300 m). Accepted either way.' }
         exif_time_zone: { type: string, readOnly: true, description: 'The time zone the EXIF wall clock is read in.' }
         scan:
           type: object
@@ -37746,7 +37832,8 @@ components:
         unknown_capture_date: { type: boolean, description: 'No EXIF date: accepted with a flag for the reviewer.' }
         in_app_camera: { type: boolean }
         distance_m: { type: [number, 'null'] }
-        geofence_ok: { type: [boolean, 'null'] }
+        geofence_ok: { type: [boolean, 'null'], description: 'MB-03: inside the geofence, outside (flag for the reviewer), or null when the photo or the site has no point.' }
+        geofence_radius_m: { type: integer, description: 'The radius in force when the photo was uploaded.' }
         uploaded_by: { $ref: '#/components/schemas/UserRef' }
         uploaded_at: { type: string, format: date-time }
     Snag:

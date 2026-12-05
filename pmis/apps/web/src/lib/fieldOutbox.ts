@@ -4,10 +4,9 @@
  * the fix" they pressed. Nothing here is a permission: the server checks the rights again when an action is sent.
  */
 
-export type FieldActionKind = 'snag_photo' | 'snag_submit' | (string & {});
+export type FieldActionKind = 'snag_photo' | 'snag_submit' | 'wh_movement' | (string & {});
 /** The kinds of the original snag queue; every other kind is sent by a sender registered for it (lib/fieldSync registerFieldSender). */
 export const SNAG_KINDS: readonly string[] = ['snag_photo', 'snag_submit'];
-
 
 /** A delivery or return note made on the device (ENG-6, contract 0.15.1448): sent later with POST /warehouse/movements, which checks the rights again. */
 export interface FieldMovementDraft {
@@ -17,7 +16,6 @@ export interface FieldMovementDraft {
   remark?: string;
   lines: { item_id: string; qty: number; item_label?: string }[];
 }
-
 /** waiting: queued, sent on the next sync; attention: the server refused or the world changed, the person decides; done: sent (kept briefly for the list). */
 export type FieldActionState = 'waiting' | 'attention' | 'done';
 

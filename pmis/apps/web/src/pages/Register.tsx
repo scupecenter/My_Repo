@@ -20,6 +20,7 @@ import {
   Ruler,
   FileSpreadsheet,
 } from "lucide-react";
+import { RegisterScanOpen } from "@/components/QrLabels";
 import { RegisterRiskMatrix } from "@/components/RegisterRiskMatrix";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -897,7 +898,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             />
           </Suspense>
         ) : undefined}
-        search={<SearchBox testid="register-search" value={f.q} onChange={set("q")} placeholder={t("registers.search")} />}
+        search={<><SearchBox testid="register-search" value={f.q} onChange={set("q")} placeholder={t("registers.search")} /><RegisterScanOpen registerKey={def.register_key} onText={set("q")} /></>}
         filter={viewsReady ? (
           <Suspense fallback={null}>
             <UnifiedFilter
