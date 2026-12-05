@@ -4,6 +4,7 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.4260 (2026-12-05, FT-19): shared record templates and the default per register (migration 4260, mirror `db/sql/4260_shared_record_templates.sql`). Additive. The list returns the caller's own plus the shared ones, default first; `RecordTemplate` gains `shared`, `is_default`, `owner_id` and `owner_name`; `RecordTemplateInput` gains `shared`. `POST /record-templates/{id}/share` (the owner only; unsharing clears the default) and `POST /record-templates/{id}/set-default` (a System Admin only; only a shared template can be the default, one per register and record type). A template only fills the form; the normal create still checks every right and value. No new table, no permission change.
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
@@ -24989,7 +24990,7 @@ paths:
     get:
       tags: [record-templates]
       operationId: listRecordTemplates
-      summary: The caller's own templates of one register (0.15.621)
+      summary: The caller's own templates plus the shared ones of one register (0.15.4260)
       parameters:
         - {name: register_key, in: query, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{0,80}$'}}
       responses:
@@ -25038,6 +25039,52 @@ paths:
               schema: {$ref: '#/components/schemas/RecordTemplate'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /record-templates/{id}/share:
+    post:
+      tags: [record-templates]
+      operationId: shareRecordTemplate
+      summary: Share a template with the team, or unshare it (0.15.4260)
+      description: The owner only. Unsharing clears the default when this template is the default.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [shared]
+              additionalProperties: false
+              properties:
+                shared: {type: boolean}
+      responses:
+        '200':
+          description: The template.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordTemplate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /record-templates/{id}/set-default:
+    post:
+      tags: [record-templates]
+      operationId: setDefaultRecordTemplate
+      summary: Name the default template of a register (0.15.4260)
+      description: A System Admin only. Only a shared template can be the default; the previous default of the register and record type is cleared.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The template.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordTemplate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /labels:
     get:
       tags: [labels]
@@ -26326,7 +26373,7 @@ components:
         - {type: 'null'}
     RecordTemplate:
       type: object
-      required: [id, register_key, name, record_type, data, created_at]
+      required: [id, register_key, name, record_type, data, created_at, shared, is_default, owner_id, owner_name]
       additionalProperties: false
       properties:
         id: {type: string, format: uuid}
@@ -26335,6 +26382,10 @@ components:
         record_type: {type: [string, 'null']}
         data: {type: object, additionalProperties: {$ref: '#/components/schemas/RecordTemplateValue'}}
         created_at: {type: string, format: date-time}
+        shared: {type: boolean}
+        is_default: {type: boolean}
+        owner_id: {type: string, format: uuid}
+        owner_name: {type: [string, 'null']}
     RecordTemplateInput:
       type: object
       required: [register_key, name, data]
@@ -26343,6 +26394,7 @@ components:
         register_key: {type: string, pattern: '^[a-z][a-z0-9_-]{0,80}$'}
         name: {type: string, minLength: 1, maxLength: 60}
         record_type: {type: [string, 'null']}
+        shared: {type: boolean}
         data: {type: object, maxProperties: 200, additionalProperties: {$ref: '#/components/schemas/RecordTemplateValue'}}
     StructurePolicy:
       type: object

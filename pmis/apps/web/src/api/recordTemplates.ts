@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
 import type { components } from './schema';
 
-/** Personal record templates (contract 0.15.621). Everything here is the caller's own. */
+/** Record templates (contract 0.15.621; sharing and the per-register default FT-19, contract 0.15.4260). The list is the caller's own plus the shared ones. */
 export type RecordTemplate = components['schemas']['RecordTemplate'];
 export type RecordTemplateInput = components['schemas']['RecordTemplateInput'];
 
@@ -15,5 +15,7 @@ export function useRecordTemplateOps(registerKey: string) {
   return {
     save: useMutation<RecordTemplate, ApiError, RecordTemplateInput>({ mutationFn: (body) => api.post('/record-templates', { body }), onSuccess: settle }),
     archive: useMutation<RecordTemplate, ApiError, string>({ mutationFn: (id) => api.post(`/record-templates/${id}/archive`), onSuccess: settle }),
+    share: useMutation<RecordTemplate, ApiError, { id: string; shared: boolean }>({ mutationFn: ({ id, shared }) => api.post(`/record-templates/${id}/share`, { body: { shared } }), onSuccess: settle }),
+    setDefault: useMutation<RecordTemplate, ApiError, string>({ mutationFn: (id) => api.post(`/record-templates/${id}/set-default`), onSuccess: settle }),
   };
 }
