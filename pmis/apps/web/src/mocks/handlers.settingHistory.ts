@@ -1,5 +1,6 @@
 import { HttpResponse, http } from 'msw';
 import { API_BASE } from '@/api/client';
+import { viewer } from './db';
 import { problem } from './handlers';
 
 const B = API_BASE.replace(/\/$/, '');
@@ -15,14 +16,22 @@ const rows = () => [
 
 const seed = () => ({ settings: { enabled: true, restore: true, rows: 100 }, rows: rows() });
 
+// SL-4 (0940): the switches of the history are a System Admin's (the mock admin is the pm account). Kept across calls, so a save shows in the next read.
+const isAdmin = () => viewer()?.key === 'pm';
+const state = { enabled: true, restore: true, rows: 100, version: 7 };
+const stateBody = () => ({ enabled: state.enabled, restore: state.restore, rows: state.rows, updated_at: null, updated_by: null, version: state.version, can_edit: isAdmin() });
+
 export const settingHistoryHandlers = [
-  http.get(`${B}/settings/setting-history`, () => ok(seed().settings)),
+  http.get(`${B}/settings/setting-history`, () => ok(stateBody())),
   http.put(`${B}/settings/setting-history`, async ({ request }) => {
+    if (!isAdmin()) return problem(403, 'action_forbidden', 'Administrators only');
     const raw = await request.json().catch(() => null);
     const b = (raw as { body?: Record<string, unknown> } | null)?.body;
     if (!b) return new Response(null, { status: 422 });
     if (b.rows === 0) return problem(422, 'validation_failed', 'Validation failed');
-    return ok({ ...seed().settings, ...b, version: 7 });
+    Object.assign(state, { enabled: b.enabled, restore: b.restore, rows: b.rows });
+    state.version += 1;
+    return ok(stateBody());
   }),
   http.get(`${B}/settings/history`, ({ request }) => {
     const key = new URL(request.url).searchParams.get('key');
