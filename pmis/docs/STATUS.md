@@ -1,11 +1,19 @@
 # STATUS
 
-Generated from the master list on 2026-12-04 (18:43 EET export). One row per item: current status and the pull requests carrying it. 3589 items.
+Generated from the master list on 2026-12-04 (19:18 EET export). One row per item: current status and the pull requests carrying it. 3601 items.
+
+> **Note (2026-12-04, after the 19:18 EET export):** PR states after this export are not reflected here yet. Known changes since the export: PR #791 merged; PR #1612 merged (warehouse preferred supplier, migration 1541); 16 draft PRs marked ready for review (#2230, #2232, #2236, #2237, #2238, #2243, #2249, #2255, #2229, #2231, #2233, #2235, #2226, #943, #1840, #2799). Regenerate from the master list to refresh this file.
 
 | Item | Status | PR |
 |---|---|---|
 | A11Y-FIX-2617 | In progress | #2617 open |
 | ACCESS-SCREENS-GAPS | In progress | #2611 open |
+| AGR-CHART-ENTRANCE-ANIM | In progress |  |
+| AGR-FROZEN-COLS-SITEHUB | In progress |  |
+| AGR-HEADER-ALIGN | In progress |  |
+| AGR-LINK-BEFORE-SUBMIT | In progress |  |
+| AGR-UPLINK-NOT-READY | In progress |  |
+| AGR-UPLOAD-POLICY-SETTING | In progress |  |
 | AI-1 | In progress | #1784 open, #1785 open, #1786 open, #1787 open, #1788 open, #1795 open, #1796 open, #1797 open, #1798 open, #1799 open |
 | AI-2 | In progress | #1788 open, #1795 open, #1799 open, #1811 open |
 | AI-3 | In progress | #1900 #2000 #2001 #2002 #2177 open |
@@ -2381,7 +2389,6 @@ Generated from the master list on 2026-12-04 (18:43 EET export). One row per ite
 | PR-2805 | In progress |  |
 | PR-2806 | In progress |  |
 | PR-2807 | In progress |  |
-| PR-2808 | In progress |  |
 | PR-2810 | In progress | #2810 open (draft) |
 | PR-2811 | In progress | #2811 open |
 | PR-2812 | In progress | #2812 open |
@@ -2446,6 +2453,11 @@ Generated from the master list on 2026-12-04 (18:43 EET export). One row per ite
 | PR-2893 | In progress |  |
 | PR-2894 | In progress |  |
 | PR-2895 | In progress |  |
+| PR-2896 | In progress |  |
+| PR-2897 | In progress |  |
+| PR-2898 | In progress |  |
+| PR-2899 | In progress |  |
+| PR-2900 | In progress |  |
 | PR-353 | In progress |  |
 | PR-373 | In progress |  |
 | PR-392 | In progress |  |
@@ -2615,7 +2627,6 @@ Generated from the master list on 2026-12-04 (18:43 EET export). One row per ite
 | PRROW-2805 | In progress | #2805 open |
 | PRROW-2806 | In progress | #2806 open |
 | PRROW-2807 | In progress | #2807 open |
-| PRROW-2808 | In progress | #2808 open |
 | PW-1 | In progress | #1581 open, #1587 open, #1597 open |
 | PX-07 | In progress | #2882 open (draft) |
 | Q-01 | In progress | #1090 open, #1645 open |
@@ -3174,6 +3185,7 @@ Generated from the master list on 2026-12-04 (18:43 EET export). One row per ite
 | s13k | In progress | #668 merged, #671 merged, #1817 open |
 | s13n | In progress | #1665 closed |
 | s13q | In progress | #577 merged, #797 open |
+| AGR-DOCS-REMOVE-PILOT | Done |  |
 | AUD-WRITETHROUGH-WORKVIEW-2E | Done | none |
 | AUDIT-1050-1099 | Done | no PR (audit report row, per main 05:30) |
 | AUDIT-1300-1399 | Done | no PR (audit report row, per main 05:30) |
@@ -3334,6 +3346,7 @@ Generated from the master list on 2026-12-04 (18:43 EET export). One row per ite
 | PIN-2 | Done | #1535 merged |
 | PR-2019 | Done | #2019 merged |
 | PR-2735 | Done |  |
+| PR-2808 | Done |  |
 | PR-2838 | Done | #2838 open (draft) |
 | PR-2839 | Done | #2839 open (draft) |
 | PR-2840 | Done | #2840 open (draft) |
@@ -3347,6 +3360,7 @@ Generated from the master list on 2026-12-04 (18:43 EET export). One row per ite
 | PR-2884 | Done | #2884 open (draft) |
 | PR-2885 | Done | #2885 open (draft) |
 | PRROW-2735 | Done | #2735 open |
+| PRROW-2808 | Done | #2808 open |
 | R3-17 | Done | #1026 merged |
 | R3-21 | Done | #1151 merged |
 | R3-23 | Done | #1032 merged |
