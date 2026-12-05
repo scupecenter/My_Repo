@@ -10,7 +10,3 @@
 - `pages/Dashboard.tsx`: layout, tabs and the card order only (about 390 lines).
 
 No migration, no endpoint, no setting, no text change. Checked by the existing dashboard web tests (21 files).
-
-## Card `slips` (biggest slips, SC-18)
-
-Registry code `slips`, rendered by `pages/dashboardSlips.tsx` from `GET /dashboard/slips` (see the dashboard slips spec). A table of the milestones behind their baseline: site, region, milestone, baseline, actual (or Open), slip in days, largest first, with a hover hint and the shown-of-total line. It is listed in the Settings card catalogue (migration 7203) and is OFF by default: a tab shows it only when its layout lists it (`DEFAULT_OFF_CARDS` in `pages/dashboardLayout.ts`). No new setting, role or grant.

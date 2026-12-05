@@ -13,9 +13,10 @@ import { filterSummary } from "@/lib/dashPrint";
 import { parseCompare, compareRefDate, changeOf } from "@/lib/periodCompare";
 import { useMyDashboardLayouts } from "@/api/dashboardWidgets";
 /* N-025/N-055: split out of Dashboard.tsx as a pure move; behaviour unchanged. */
-import { loadPref } from "@/lib/localPref";
+import { loadPref, savePref } from "@/lib/localPref";
+import { useFlowSettings } from "@/api/dashboardFlow";
 import { useDownloadGate } from "@/lib/downloadGate";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useMe } from "@/api/hooks";
@@ -37,8 +38,11 @@ import { useDashPrefs } from "@/lib/dashPrefs";
 import { useDashboardSettings, useProgressRag } from "@/api/dashboardSettings";
 import { ragTone } from "@/lib/progressRag";
 import { decodeFilter, encodeFilter } from "@/api/views";
-import { readRemembered, resolveTab, allowedTabs, clampTab, tabView, teamTabs, writeRemembered, type DashTab } from "./dashboardTabs";
+import { DASH_TABS, readRemembered, resolveTab, allowedTabs, clampTab, tabView, teamTabs, writeRemembered, type DashTab } from "./dashboardTabs";
 import { DashMilestone, STATUSES, FONT, DashStream, DelayItem, delayName } from "./dashboardShared";
+
+/** Decision 36 item 5: the collapsed blocks of one user, remembered in this browser per user (view preference only). */
+const collapsedKey = (userId: string | undefined) => `dash.collapsed.${userId ?? "anon"}`;
 
 export function useDashCtx() {
 
@@ -70,6 +74,19 @@ export function useDashCtx() {
   );
   const dashSettings = useDashboardSettings();
   const myLayouts = useMyDashboardLayouts();
+  const shownTabs = DASH_TABS.filter((k) => tabsAllowed.includes(k));
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  /* DB-T: the tablist keyboard pattern (WAI tabs): the arrows move between the tabs (in RTL the other way), Home and End jump to the ends;
+     the focused tab is chosen with Enter or Space (the buttons keep their click), so an arrow pass does not refetch the dashboard. */
+  const onTabsKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+    const i = shownTabs.findIndex((_, n) => tabRefs.current[n] === e.target);
+    if (i < 0) return;
+    e.preventDefault();
+    const forward = i18n.dir() === "rtl" ? e.key === "ArrowLeft" : e.key === "ArrowRight";
+    const j = e.key === "Home" ? 0 : e.key === "End" ? shownTabs.length - 1 : forward ? (i + 1) % shownTabs.length : (i - 1 + shownTabs.length) % shownTabs.length;
+    tabRefs.current[j]?.focus();
+  };
   // DB-N: the cards the caller (or the global layout) has listed in the tab's saved order; only those show a no-access line when withheld
   const savedLayout = myLayouts.data?.[tab] ?? dashSettings.data?.tabs?.[tab];
   const savedCodes = new Set<string>(savedLayout?.order ?? []);
@@ -91,6 +108,8 @@ export function useDashCtx() {
   const advTree = decodeFilter(sp.get("adv"));
   const refDate = q.ref_date || today;
   const dash = useDashboard(q);
+  const flowSettings = useFlowSettings();
+  const [pipelineTab, setPipelineTab] = useState<"pipeline" | "flow">("pipeline");
   const d = dash.data;
   // N-066: the same view for an earlier reference date, only read while a comparison is chosen
   const prevDash = useDashboard({ ...q, ref_date: cmp ? compareRefDate(refDate, cmp) : "" }, !!cmp && !!d);
@@ -123,6 +142,20 @@ export function useDashCtx() {
   const [linkCopied, setLinkCopied] = useState(false);
   const [format, setFormat] = useState<ExportFormat>(() => (loadPref<string>("dash.exportFormat", "xlsx") === "csv" ? "csv" : "xlsx"));
   const [shareOpen, setShareOpen] = useState(false);
+  // the collapsed blocks of this user ("*" = all blocks, "!code" = one block opened again after "collapse all")
+  const ckey = collapsedKey(userId);
+  const [ownCollapsed, setOwnCollapsed] = useState<{ key: string; list: string[] } | null>(null);
+  const collapsed: string[] = ownCollapsed && ownCollapsed.key === ckey ? ownCollapsed.list : loadPref<string[]>(ckey, []);
+  const setCollapsedSaved = (next: string[]) => { setOwnCollapsed({ key: ckey, list: next }); savePref(ckey, next); };
+  const isCollapsed = (code: string) => collapsed.includes(code) || (collapsed.includes("*") && !collapsed.includes(`!${code}`));
+  const toggleBlock = (code: string) => {
+    if (collapsed.includes("*")) setCollapsedSaved(collapsed.includes(`!${code}`) ? collapsed.filter((c) => c !== `!${code}`) : [...collapsed, `!${code}`]);
+    else setCollapsedSaved(collapsed.includes(code) ? collapsed.filter((c) => c !== code) : [...collapsed, code]);
+  };
+  const blockLabel = (code: string) => {
+    const c = dashSettings.data?.catalogue.cards.find((x) => x.code === code);
+    return c ? (ar && c.label_ar) || c.label_en : code;
+  };
   // the Share / Export menu closes on Escape and on a click outside it
   useEffect(() => {
     if (!shareOpen) return;
@@ -592,6 +625,6 @@ export function useDashCtx() {
     { label: t("dash.print_compare"), value: cmp ? t(`dash.compare.${cmp}`) : "" },
   ]);
 
-  return { errorView, gate, t, i18n, ar, issuesBy, setIssuesBy, toast, nav, sp, setSp, me, today, userId, tabsAllowed, tab, dashSettings, rag, q, advTree, refDate, dash, d: d as NonNullable<typeof d>, extras, ops, snaps, psByPhase, exporting, setExporting, linkCopied, setLinkCopied, format, setFormat, shareOpen, setShareOpen, preview, setPreview, canExport, setParam, selectTab, activeFilters, name, sites, doExport, statusRing, streamBars, slaBars, ownerBars, catBars, reasonBars, delayBars, gauge, delayLabel, nodes, byCode, ms, regionName, ps, spiValue, spiTone, gapTone, fc, basis, basisNote, mileKpi, barSticky, catPareto, cmp, cmpAll, cmpChip, defFilter, emptyCfg, issuesTrend, myLayouts, pd, pipeDefault, pipeSetting, pipeStyle, prevRegion, prevStream, reasonPareto, setBarSticky, sparks, trendBars, regionRow, regionLabel, printFilter, dashPrint, dashPrefs, savedCodes };
+  return { shownTabs, tabRefs, onTabsKeyDown, ckey, collapsed, setCollapsedSaved, isCollapsed, toggleBlock, blockLabel, flowSettings, pipelineTab, setPipelineTab, errorView, gate, t, i18n, ar, issuesBy, setIssuesBy, toast, nav, sp, setSp, me, today, userId, tabsAllowed, tab, dashSettings, rag, q, advTree, refDate, dash, d: d as NonNullable<typeof d>, extras, ops, snaps, psByPhase, exporting, setExporting, linkCopied, setLinkCopied, format, setFormat, shareOpen, setShareOpen, preview, setPreview, canExport, setParam, selectTab, activeFilters, name, sites, doExport, statusRing, streamBars, slaBars, ownerBars, catBars, reasonBars, delayBars, gauge, delayLabel, nodes, byCode, ms, regionName, ps, spiValue, spiTone, gapTone, fc, basis, basisNote, mileKpi, barSticky, catPareto, cmp, cmpAll, cmpChip, defFilter, emptyCfg, issuesTrend, myLayouts, pd, pipeDefault, pipeSetting, pipeStyle, prevRegion, prevStream, reasonPareto, setBarSticky, sparks, trendBars, regionRow, regionLabel, printFilter, dashPrint, dashPrefs, savedCodes };
 }
 export type DashCtx = ReturnType<typeof useDashCtx>;
