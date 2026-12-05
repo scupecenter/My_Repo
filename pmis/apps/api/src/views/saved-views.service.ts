@@ -29,7 +29,7 @@ const columnsSchema = z.object({
   // W8 item 4 (0.15.68): the Display options of the view
   display: z.object({
     size: z.enum(['sm', 'md', 'lg']).optional(),
-    align: z.enum(['start', 'center']).optional(),
+    align: z.enum(['start', 'center', 'end']).optional(),
     wrap: z.boolean().optional(),
     zebra: z.boolean().optional(),
     groupbar: z.boolean().optional(),
