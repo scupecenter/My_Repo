@@ -14656,6 +14656,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/notifications/grouped": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My in-app notifications, grouped by source record
+         * @description FT-11 (0.15.4254). The caller's visible notifications in one group per source record — a task (task_id), else a link, else one personal group — newest group first, each with its count, unread count, latest title and date, the date bucket of its latest item (today, yesterday, last_week, older; Tripoli days) and its items, newest first. Same visibility and filters as `GET /notifications`; the answer covers the 200 most recent visible notifications and returns at most `limit` groups.
+         */
+        get: operations["listNotificationGroups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notifications/{notification_id}/read": {
         parameters: {
             query?: never;
@@ -29575,6 +29595,25 @@ export interface components {
              * @description 0.4.10. Hidden from the default list until then.
              */
             snoozed_until?: string | null;
+        };
+        /**
+         * @description FT-11 (0.15.4254). One inbox row per source record: a task (key is the task id), else a link, else `personal`.
+         */
+        NotificationGroup: {
+            key: string;
+            entity_type?: string | null;
+            entity_id?: string | null;
+            /** @description App-relative path. */
+            link?: string | null;
+            /** @description The title of the group's latest notification. */
+            title: string;
+            count: number;
+            unread_count: number;
+            /** Format: date-time */
+            latest_at: string;
+            /** @description The bucket of the group's latest item, in Tripoli days. */
+            date_bucket: "today" | "yesterday" | "last_week" | "older";
+            items: components["schemas"]["Notification"][];
         };
         /**
          * @description 0.4.10 (DD6). How the action was started. Recorded in the audit row; it changes no rule or permission.
@@ -58191,6 +58230,38 @@ export interface operations {
                         items?: components["schemas"]["Notification"][];
                     }) & {
                         unread_count?: number;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listNotificationGroups: {
+        parameters: {
+            query?: {
+                unread_only?: boolean;
+                /** @description hide (default): a snoozed notification is hidden until its date. only: just the snoozed ones. include: both. */
+                snoozed?: "hide" | "only" | "include";
+                kind?: components["schemas"]["NotificationKind"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Grouped notifications. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        groups: components["schemas"]["NotificationGroup"][];
+                        unread_count: number;
                     };
                 };
             };
