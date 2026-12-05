@@ -1,3 +1,4 @@
+import { IntegrationGateService } from '../settings/integration-gate.service';
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { createHash } from 'node:crypto';
@@ -51,7 +52,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy {
   private busy: Promise<unknown> | null = null;
   private readonly cfg: MailConfig;
 
-  constructor(private readonly db: DbService, @Inject(APP_CONFIG) private readonly config: AppConfig, private readonly runs: JobRunsService) {
+  constructor(private readonly db: DbService, @Inject(APP_CONFIG) private readonly config: AppConfig, private readonly runs: JobRunsService, private readonly gate: IntegrationGateService) {
     this.cfg = config.mail ?? { enabled: false, host: '', port: 587, tls: 'starttls', fromAddress: '', fromHeader: '', rejectUnauthorized: true, timeoutMs: 15_000, heloName: 'pmis.localdomain' };
   }
 
@@ -103,6 +104,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy {
 
   private async drain(limit: number): Promise<{ claimed: number; sent: number; failed: number; logged: number }> {
     const out = { claimed: 0, sent: 0, failed: 0, logged: 0 };
+    if (!(await this.gate.allowed('smtp'))) return out;   // 8030: the admin switch holds the whole drain; queued mail waits, nothing is claimed
     let claimed: { id: string; kind: string; to_address: string; subject: string; body_text: string; attempts: number }[];
     try {
       claimed = await this.db.client.$transaction(async (tx) => {
