@@ -8,6 +8,7 @@ import { PeoplePicker } from './PeoplePicker';
 import { ScopePicker, useModuleOptions } from './ScopePicker';
 import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
+import { AssignTemplates, dateAfter, daysFromToday } from './AssignTemplates';
 
 export const LEVELS = ['view', 'entry', 'review', 'approve', 'admin'] as const;
 export const TEAMS = ['cw', 'te', 'both', 'none'] as const;
@@ -64,6 +65,18 @@ export function AssignDialog({ open, onClose, initialPeople = [], initialMode = 
 
   return (
     <FormDialog open={open} onClose={onClose} testid="assign-dialog" wide title={t('assign.title')} submitLabel={t('assign.submit')} busy={assign.isPending} error={assign.isError ? errText(assign.error, t) : null} disabled={bad || !fresh || !fresh.done.length} onSubmit={(r) => run(r, false)}>
+      <AssignTemplates
+        current={{ role_ids: roleIds, level, team, regions: reg, modules: mods, profile, valid_days: daysFromToday(to) }}
+        onApply={(b) => {
+          if (Array.isArray(b.role_ids) && b.role_ids.length) { setRoleIds(mode === 'role' ? b.role_ids.slice(0, 1) : b.role_ids); }
+          if ((LEVELS as readonly string[]).includes(b.level)) setLevel(b.level as typeof level);
+          if ((TEAMS as readonly string[]).includes(b.team)) setTeam(b.team as typeof team);
+          setReg(b.regions === 'all' || !Array.isArray(b.regions) ? 'all' : b.regions);
+          setMods(b.modules === 'all' || !Array.isArray(b.modules) ? 'all' : b.modules);
+          setProfile(typeof b.profile === 'string' ? b.profile : '');
+          setTo(typeof b.valid_days === 'number' ? dateAfter(b.valid_days) : '');
+          setPreview(null);
+        }} />
       <div role="group" aria-label={t('assign.mode')} className="flex gap-2">
         {(['role', 'person'] as const).map((m) => (
           <button key={m} type="button" data-testid={`assign-mode-${m}`} aria-pressed={mode === m} className={`btn ${mode === m ? 'btn-accent' : ''}`} onClick={() => switchMode(m)}>{t(`assign.by_${m}`)}</button>
