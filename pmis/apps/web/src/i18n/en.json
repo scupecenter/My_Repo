@@ -8113,6 +8113,8 @@
     "held_title": "With the current holders since {{date}}: {{count}} working days (weekends and holidays not counted).",
     "party_title": "External party responsible",
     "stale": "Stale",
+    "site_cancelled": "Site cancelled",
+    "site_cancelled_title": "The site of this task is cancelled. The task returns to the lists if the cancellation is withdrawn.",
     "stale_title": "No activity for {{count}} working days (limit {{limit}}).",
     "filter_stale": "Stale",
     "filter_amber": "Near the SLA limit",
