@@ -23,7 +23,7 @@ describe('Fill on pick (Settings, 5121)', () => {
     const order = (db().reg as { records: { register_key: string; entity_id: string; state: string; data: Record<string, unknown> }[] }).records.find((r) => r.register_key === 'procurement' && r.state === 'approved' && r.data.po_wo_no);
     expect(order).toBeTruthy();
     const url = '/registers/warehouse/pick-fill/procurement_order_id';
-    const read = () => api.get<{ values: Record<string, unknown> }>(url, { query: { entity_id: order!.entity_id } }).then((r) => r.values);
+    const read = () => api.get<{ values: Record<string, unknown>; preview: Record<string, unknown> }>(url, { query: { entity_id: order!.entity_id } }).then((r) => r.values);
     expect((await read())).toEqual({});
     const row = { register_key: 'warehouse', link_field: 'procurement_order_id', field: ownField(), source_field: 'po_wo_no', enabled: true };
     expect(await errCode(api.put('/settings/pick-fills', { version: 5, body: { reason: 'stale test', rows: [row] } }))).toBe('412:precondition_failed');

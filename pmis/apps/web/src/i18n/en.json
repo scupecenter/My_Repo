@@ -2805,6 +2805,7 @@
     "contractor_company": "Contractor company",
     "contractor_hint": "Pick from the companies with an active contract. The contract is checked against the scope at submit.",
     "prefilled": "Prefilled",
+    "pick_preview": "Shown after save (from the linked record):",
     "pick_filled": "Filled from the linked record",
     "pick_filled_hint": "Taken from the record you picked. You can change it. It is saved with the form.",
     "prefilled_hint": "Filled from the default set in Settings; change it if it does not apply."

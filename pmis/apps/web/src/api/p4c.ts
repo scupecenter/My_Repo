@@ -178,4 +178,4 @@ export function useSetPickFills() {
 }
 /** 5121: the configured values of the record picked in a link field, to fill the empty fields of the form. */
 export const fetchPickFill = (key: string, field: string, entityId: string) =>
-  api.get<{ values: Record<string, unknown> }>(`/registers/${key}/pick-fill/${field}`, { query: { entity_id: entityId } }).then((r) => r.values);
+  api.get<{ values: Record<string, unknown>; preview?: Record<string, unknown> }>(`/registers/${key}/pick-fill/${field}`, { query: { entity_id: entityId } });

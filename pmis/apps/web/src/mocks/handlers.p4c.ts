@@ -90,7 +90,11 @@ export const p4cHandlers = [
       const v = target.data[r.source_field];
       if (r.enabled && r.register_key === params.key && r.link_field === params.field && v !== undefined && v !== null && v !== '') values[r.field] = v;
     }
-    return HttpResponse.json({ values });
+    const preview: Record<string, unknown> = {};
+    if (target) for (const r of deriveCfg().rules) {
+      if (r.enabled !== false && r.target_register === params.key && r.link_field === params.field && r.source_register === target.register_key && r.source !== 'external_party' && target.data[String(r.source)]) preview[String(r.output)] = target.data[String(r.source)];
+    }
+    return HttpResponse.json({ values, preview });
   }),
   http.put(`${B}/registers/hlc/records/:id/purchase-requests`, async ({ params, request }) => {
     const g = guard(); if (g) return g;

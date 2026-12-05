@@ -5,6 +5,7 @@
 -- Storage: the setting `pick.fills` {version, rows:[{register_key, link_field, field, source_field, enabled}]}, no table (as `derive.rules`).
 -- Reader: pick_fill_values(register, link_field, linked record) is a narrow SECURITY DEFINER function. It returns ONLY the configured source fields of the linked record, only when
 -- the caller may read that record (app_region_read), never the record, its other fields or its documents. The API also requires the view of the target register (as the picker).
+-- Preview (F11): pick_derive_preview() returns the derived values the picked link will show after save, from the same rules as derive_values(), read-only.
 -- Writer: admin_save_pick_fills(config, reason, version): System Admin or admin.settings edit, reason, If-Match, validated against register_fields and register_links_of, audited.
 
 INSERT INTO settings (key, value, description, updated_at)
@@ -50,6 +51,43 @@ BEGIN
   IF actor IS NOT NULL AND res <> '{}'::jsonb THEN
     PERFORM public.log_audit_write('pick_fill_read', 'setting', 'pick.fills', NULL,
       jsonb_build_object('register', p_register, 'link_field', p_link_field, 'fields', (SELECT jsonb_agg(k) FROM jsonb_object_keys(res) k)), 'values filled from the linked record on pick');
+  END IF;
+  RETURN res;
+END $$;
+
+-- F11 (area 4): the preview of the derived values of a picked link. For each enabled derive rule of this register that reads this link field from the register of the picked
+-- record, the value the record will show after save, from the same rule and the same source as derive_values(); read-only in the form, the server save stays the source of truth.
+CREATE OR REPLACE FUNCTION pick_derive_preview(p_register text, p_link_field text, p_target uuid) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  cfg jsonb; rule jsonb; src record; val jsonb; res jsonb := '{}'::jsonb; actor uuid := public.app_actor();
+BEGIN
+  IF p_target IS NULL THEN RETURN res; END IF;
+  SELECT value INTO cfg FROM public.settings WHERE key = 'derive.rules';
+  IF cfg IS NULL OR jsonb_typeof(cfg -> 'rules') <> 'array' THEN RETURN res; END IF;
+  FOR rule IN SELECT * FROM jsonb_array_elements(cfg -> 'rules') LOOP
+    IF coalesce((rule ->> 'enabled')::boolean, true) IS NOT TRUE OR rule ->> 'target_register' <> p_register OR coalesce(rule ->> 'link_field', '') <> p_link_field THEN CONTINUE; END IF;
+    val := NULL;
+    IF rule ->> 'source' = 'external_party' THEN
+      SELECT p.id AS pid, p.name, p.type::text AS ptype INTO src
+        FROM public.register_records s JOIN public.external_parties p ON p.id = s.external_party_id
+        WHERE s.register_key = rule ->> 'source_register' AND (s.id = p_target OR s.entity_id = p_target) AND s.is_current AND s.state = 'approved' AND s.voided_at IS NULL
+          AND public.app_region_read(s.is_global, s.region_id)
+        ORDER BY s.approved_at DESC NULLS LAST, s.id LIMIT 1;
+      IF src.pid IS NOT NULL THEN val := jsonb_build_object('id', src.pid::text, 'name', src.name, 'type', src.ptype); END IF;
+    ELSE
+      SELECT s.data -> (rule ->> 'source') AS v INTO src
+        FROM public.register_records s
+        WHERE s.register_key = rule ->> 'source_register' AND (s.id = p_target OR s.entity_id = p_target) AND s.is_current AND s.state = 'approved' AND s.voided_at IS NULL
+          AND coalesce(s.data ->> (rule ->> 'source'), '') <> '' AND public.app_region_read(s.is_global, s.region_id)
+        ORDER BY s.approved_at DESC NULLS LAST, s.id LIMIT 1;
+      val := src.v;
+    END IF;
+    IF val IS NOT NULL THEN res := res || jsonb_build_object(rule ->> 'output', val); END IF;
+  END LOOP;
+  IF actor IS NOT NULL AND res <> '{}'::jsonb THEN
+    PERFORM public.log_audit_write('pick_fill_read', 'setting', 'derive.rules', NULL,
+      jsonb_build_object('register', p_register, 'link_field', p_link_field, 'preview', (SELECT jsonb_agg(k) FROM jsonb_object_keys(res) k)), 'derived values previewed on pick');
   END IF;
   RETURN res;
 END $$;
@@ -104,12 +142,12 @@ BEGIN
   RETURN after;
 END $$;
 
-GRANT SELECT ON settings, register_records, register_definitions, register_fields, audit_log TO pmis_definer;
+GRANT SELECT ON settings, register_records, external_parties, register_definitions, register_fields, audit_log TO pmis_definer;
 
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['pick_fills_json()', 'pick_fill_values(text,text,uuid)', 'admin_save_pick_fills(jsonb,text,integer)'] LOOP
+  FOREACH f IN ARRAY ARRAY['pick_fills_json()', 'pick_fill_values(text,text,uuid)', 'pick_derive_preview(text,text,uuid)', 'admin_save_pick_fills(jsonb,text,integer)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);

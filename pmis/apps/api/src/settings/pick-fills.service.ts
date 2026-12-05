@@ -55,8 +55,8 @@ export class PickFillsService {
     return this.dto(r[0]!.j);
   }
 
-  /** GET /registers/{key}/pick-fill/{field}?entity_id=: the configured values of the picked record, for the empty fields of the form. */
-  async values(_auth: AuthContext, key: string, field: string, q: Record<string, unknown>): Promise<{ values: Record<string, unknown> }> {
+  /** GET /registers/{key}/pick-fill/{field}?entity_id=: the configured values of the picked record, for the empty fields of the form, and the derived values (F11) the link will show after save. */
+  async values(_auth: AuthContext, key: string, field: string, q: Record<string, unknown>): Promise<{ values: Record<string, unknown>; preview: Record<string, unknown> }> {
     if (!KEY.test(key)) throw problems.validation([{ path: '/key', code: 'invalid', message: 'A register key.' }]);
     if (!KEY.test(field)) throw problems.validation([{ path: '/field', code: 'invalid', message: 'A field code.' }]);
     const id = typeof q.entity_id === 'string' ? q.entity_id : '';
@@ -67,6 +67,7 @@ export class PickFillsService {
     if (!link) throw problems.notFound('link');
     if (link.target_register) await this.access.requireRegions(link.target_register, 'view');
     const r = await this.db.tx.$queryRaw<{ v: Record<string, unknown> }[]>(Prisma.sql`SELECT pick_fill_values(${key}::text, ${field}::text, ${id}::uuid) AS v`);
-    return { values: r[0]?.v ?? {} };
+    const d = await this.db.tx.$queryRaw<{ v: Record<string, unknown> }[]>(Prisma.sql`SELECT pick_derive_preview(${key}::text, ${field}::text, ${id}::uuid) AS v`);
+    return { values: r[0]?.v ?? {}, preview: d[0]?.v ?? {} };
   }
 }

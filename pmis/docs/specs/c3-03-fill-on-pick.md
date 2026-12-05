@@ -12,6 +12,9 @@ Row: `register_key`, `link_field` (a declared link of the register), `field` (an
 - The form fills only fields that are empty at that moment, never the link itself, never overwrites typed values. Filled fields show the chip "Filled from the linked record"; editing a field removes its chip. Nothing is saved until the form is saved, and the server save stays the source of truth.
 - A failed read fills nothing and shows no error.
 
+## F11: derived preview (area 4)
+The same call also returns `preview`: for each enabled derive rule of this register that reads the picked link field from the register of the picked record, the value the record will show after save (`pick_derive_preview()`, same rules and sources as `derive_values()`: one field, or the company of the record). The form shows it read-only under the link ("Shown after save"); nothing is stored by the preview and the server save stays the source of truth. Same rights as the fill (view of both registers, a record the caller may read), audited `pick_fill_read`.
+
 ## Server
 - `pick_fills_json()`: rows, version, registers with fields and links (Settings screen; admin.settings view).
 - `admin_save_pick_fills(config, reason, version)`: System Admin or admin.settings edit, reason, If-Match, validated against `register_fields` and `register_links_of`; errors `unknown_key`, `unknown_register`, `unknown_link`, `unknown_field`, `duplicate`, `invalid`, `too_many`, `required`; audited `pick_fills_update`.

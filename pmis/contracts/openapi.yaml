@@ -15283,9 +15283,10 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [values]
+                required: [values, preview]
                 properties:
                   values: { type: object, additionalProperties: true }
+                  preview: { type: object, additionalProperties: true, description: 'F11. The derived values (by rule output name) the picked link will show after save, same rules as derive_values; read-only.' }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}

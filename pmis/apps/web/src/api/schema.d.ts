@@ -49229,6 +49229,10 @@ export interface operations {
                         values: {
                             [key: string]: unknown;
                         };
+                        /** @description F11. The derived values (by rule output name) the picked link will show after save, same rules as derive_values; read-only. */
+                        preview: {
+                            [key: string]: unknown;
+                        };
                     };
                 };
             };

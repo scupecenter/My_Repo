@@ -48,7 +48,7 @@ describe('fill on pick', () => {
     const entity = (await db.query<{ entity_id: string }>(
       `INSERT INTO register_records (entity_id, version_no, register_key, region_id, state, is_current, data, approved_at, current_level)
        VALUES (gen_random_uuid(), 1, $1, 7, 'approved', true, jsonb_build_object($2::text, 'PICK-VALUE', 'other_secret', 'HIDDEN'), now(), 3) RETURNING entity_id`, [target.register_key, from])).rows[0]!.entity_id;
-    const read = async () => (await admin.api.call('get', `/registers/${src.register_key}/pick-fill/${link.field}?entity_id=${entity}`)).body as { values: Record<string, unknown> };
+    const read = async () => (await admin.api.call('get', `/registers/${src.register_key}/pick-fill/${link.field}?entity_id=${entity}`)).body as { values: Record<string, unknown>; preview: Record<string, unknown> };
 
     const off = await put([{ ...row, enabled: false }], cur.version);
     expect(off.status).toBe(200);
@@ -57,6 +57,8 @@ describe('fill on pick', () => {
     expect(on.status).toBe(200);
     expect((await read()).values).toEqual({ [own]: 'PICK-VALUE' });
     expect(JSON.stringify(await read())).not.toContain('HIDDEN');
+    // F11: the derived preview is an object (empty when no derive rule reads this link from the picked register)
+    expect(typeof (await read()).preview).toBe('object');
     const au = await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action IN ('pick_fills_update', 'pick_fill_read')`);
     expect(au.rows[0].n).toBeGreaterThanOrEqual(2);
     expect((await admin.api.call('get', `/registers/${src.register_key}/pick-fill/${link.field}?entity_id=not-a-uuid`)).status).toBe(422);

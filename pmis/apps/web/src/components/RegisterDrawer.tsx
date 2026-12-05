@@ -271,10 +271,13 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   const sections = sectionsFor(def, data);
   // 5121 (C3-03) Fill on pick: the fields filled from the linked record on pick (only empty ones); the chip leaves when the person edits the field
   const [pickFilled, setPickFilled] = useState<Set<string>>(new Set());
+  const [pickPreview, setPickPreview] = useState<Record<string, Record<string, unknown>>>({});
   const dataNow = useRef(data);
   useEffect(() => { dataNow.current = data; });
   const onPicked = (linkField: string, entityId: string) => {
-    void fetchPickFill(key, linkField, entityId).then((vals) => {
+    void fetchPickFill(key, linkField, entityId).then((res) => {
+      const vals = res.values ?? {};
+      setPickPreview((p) => ({ ...p, [linkField]: res.preview ?? {} }));
       const cur = dataNow.current;
       const patch: Data = {};
       for (const c of Object.keys(vals ?? {})) {
@@ -511,6 +514,9 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
                         : editable && !(key === 'dismantle' && f.code === 'closing_rn_ref' && data.closing_rn_id) ? <FieldInput field={f} value={data[f.code]} onChange={(v) => set(f.code, v)} invalid={!!show} ctx={ctx} />
                         : f.type === 'child_list' ? <FieldInput field={f} value={data[f.code]} onChange={() => undefined} disabled ctx={ctx} />
                         : <div className="font-semibold whitespace-pre-line" data-testid={`reg-view-${f.code}`}>{showValue(f, data[f.code], lang, t, ctx)}</div>}
+                      {editable && Object.keys(pickPreview[f.code] ?? {}).length > 0 && data[f.code] && (
+                        <p className="mt-1 text-xs text-mute" data-testid={`reg-pickpreview-${f.code}`}>{t('registers.pick_preview')} {Object.entries(pickPreview[f.code]!).map(([k, v]) => `${k}: ${v !== null && typeof v === 'object' ? String((v as { name?: unknown }).name ?? '') : String(v)}`).join(' · ')}</p>
+                      )}
                       {editable && pickFilled.has(f.code) && <span className="chip bg-card2 text-[10px] text-mute" data-testid={`reg-pickfilled-${f.code}`} title={t('registers.pick_filled_hint')}>{t('registers.pick_filled')}</span>}
                       {editable && DUPLICATE_WARNED_FIELDS[key]?.includes(f.code) && <DuplicateNumberNote registerKey={key} field={f.code} value={data[f.code]} entityId={record?.entity_id} />}
                       {f.code === 'has_expiry' && data.has_expiry === false && <span className="chip mt-1 bg-doneBg text-doneInk" data-testid="reg-permanent">{t('registers.permanent')}</span>}
