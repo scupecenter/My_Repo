@@ -47,6 +47,15 @@ CREATE POLICY baseline_variance_snapshot_region ON public.baseline_variance_snap
 REVOKE ALL ON public.baseline_variance_snapshots FROM PUBLIC;
 GRANT SELECT, INSERT ON public.baseline_variance_snapshots TO pmis_app;
 GRANT SELECT, DELETE ON public.baseline_variance_snapshots TO pmis_reset_owner;
+-- F-3 (migration 4126, PR #2958): an approval through baseline_version_approve runs as pmis_definer and the capture trigger below is
+-- INVOKER, so the snapshot rows are inserted by pmis_definer. The same guarded grant as 4126, so either merge order works. The row policy
+-- baseline_variance_snapshot_region passes for pmis_definer (BYPASSRLS, db/sql/002_region_rls.sql).
+DO $$
+BEGIN
+  IF to_regclass('public.baseline_variance_snapshots') IS NOT NULL THEN
+    GRANT SELECT, INSERT ON public.baseline_variance_snapshots TO pmis_definer;
+  END IF;
+END $$;
 
 -- Existing dates have no recoverable approval history. Never call this an approval capture.
 INSERT INTO public.baseline_variance_snapshots(version_id,site_id,region_id,milestone_code,baseline_date,source)
