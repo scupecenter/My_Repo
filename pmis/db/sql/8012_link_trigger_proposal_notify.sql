@@ -1,6 +1,6 @@
--- 5069_link_trigger_proposal_notify: F3 (deep review 2026-12-05, area 4). Proposals and notifications only; no record is ever written in place, no new table,
+-- 8012_link_trigger_proposal_notify: F3 (deep review 2026-12-05, area 4). Proposals and notifications only; no record is ever written in place, no new table,
 -- no grant or permission change.
--- Mirror: db/sql/5069_link_trigger_proposal_notify.sql (kept identical to prisma/migrations/5069_link_trigger_proposal_notify/migration.sql).
+-- Mirror: db/sql/8012_link_trigger_proposal_notify.sql (kept identical to prisma/migrations/8012_link_trigger_proposal_notify/migration.sql).
 --
 -- F3: link_triggers_run() (0629) notifies only if no unread notification with the same title exists for the user, so one unread proposal notification
 --   swallows every later proposal's notification to that user (the guard has no proposal/target identity). Contrast alert_rule_notify (0342:157-160),

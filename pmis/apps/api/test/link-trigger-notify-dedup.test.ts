@@ -5,7 +5,7 @@ import { regCell } from './reg-helpers';
 import { makeSite } from './wf-helpers';
 
 /**
- * Migration 5069 (F3, deep review area 4): a link-trigger proposal's notification was deduplicated per user (one unread
+ * Migration 8012 (F3, deep review area 4): a link-trigger proposal's notification was deduplicated per user (one unread
  * 'Proposed update from a linked record' swallowed every later proposal's notification to that user). It is now deduplicated
  * per proposal: the body carries the target record, the field and the before -> after values, and the guard skips only an
  * unread notification with the same title AND the same body. Two different proposals to the same holder notify twice; a
