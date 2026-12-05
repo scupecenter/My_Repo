@@ -331,9 +331,11 @@ const OPS_CATALOGUE: { key: string; group: string; unit: string; default: number
   { key: 'import.max_rows', group: 'rows', unit: 'rows', default: 2000, min: 100, max: 50000 },
   { key: 'master_import.max_rows', group: 'rows', unit: 'rows', default: 5000, min: 100, max: 50000 },
   { key: 'register_import.max_rows', group: 'rows', unit: 'rows', default: 5000, min: 100, max: 50000 },
+  { key: 'register.board_max_rows', group: 'registers', unit: 'rows', default: 2000, min: 100, max: 50000 },
   { key: 'prefill.max_rows', group: 'rows', unit: 'rows', default: 5000, min: 100, max: 50000 },
   { key: 'prefill.max_sites', group: 'rows', unit: 'sites', default: 5000, min: 100, max: 50000 },
   { key: 'export.max_rows', group: 'exports', unit: 'rows', default: 100000, min: 1000, max: 1000000 },
+  { key: 'export.download_days', group: 'exports', unit: 'days', default: 7, min: 1, max: 30 },
   { key: 'idempotency.retention_hours', group: 'exports', unit: 'hours', default: 24, min: 1, max: 168 },
   { key: 'idempotency.max_entries', group: 'exports', unit: 'entries', default: 5000, min: 500, max: 100000 },
   { key: 'login.ip_attempts', group: 'sessions', unit: 'attempts', default: 10, min: 3, max: 100 },
@@ -345,6 +347,7 @@ const OPS_CATALOGUE: { key: string; group: string; unit: string; default: number
   { key: 'rate.export_per_minute', group: 'rates', unit: 'per_minute', default: 10, min: 0, max: 600 },
   { key: 'rate.import_per_minute', group: 'rates', unit: 'per_minute', default: 10, min: 0, max: 600 },
   { key: 'rate.search_per_minute', group: 'rates', unit: 'per_minute', default: 60, min: 0, max: 6000 },
+  { key: 'template.blank_rows', group: 'registers', unit: 'rows', default: 300, min: 50, max: 5000 },
   { key: 'registers.custom_max', group: 'registers', unit: 'registers', default: 20, min: 1, max: 100 },
 ];
 const opsLimits: { stored: Record<string, number>; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
@@ -569,6 +572,8 @@ let dashState = {
   targets: { sites_per_batch: null as number | null, monthly_on_air: null as number | null },
   thresholds: dashSeedThresholds as Record<string, { green: number; amber: number }>,
   tabs: { pmo: { order: [] as string[], hidden: [] as string[] }, cw: { order: [] as string[], hidden: [] as string[] }, te: { order: [] as string[], hidden: [] as string[] } },
+  ops_stale_days: 30,
+  invoice_due_soon_days: 7,
   updated_at: null as string | null,
   updated_by: null as null | { id: string; display_name: string; employee_id: string | null },
 };
@@ -864,8 +869,11 @@ export const settingsHandlers = [
   http.get(`${B}/settings/dashboard`, () => { const g = guard(); if (g) return g; return HttpResponse.json(dashView(), tag(dashState.version)); }),
   http.put(`${B}/settings/dashboard`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
-    const b = (await request.json()) as { targets: typeof dashState.targets; thresholds: typeof dashState.thresholds; tabs: typeof dashState.tabs };
-    dashState = { ...dashState, version: dashState.version + 1, targets: b.targets, thresholds: b.thresholds, tabs: b.tabs, updated_at: new Date().toISOString() };
+    const b = (await request.json()) as { targets: typeof dashState.targets; thresholds: typeof dashState.thresholds; tabs: typeof dashState.tabs; ops_stale_days?: number; invoice_due_soon_days?: number };
+    dashState = { ...dashState, version: dashState.version + 1, targets: b.targets, thresholds: b.thresholds, tabs: b.tabs,
+      ...(b.ops_stale_days !== undefined ? { ops_stale_days: b.ops_stale_days } : {}),
+      ...(b.invoice_due_soon_days !== undefined ? { invoice_due_soon_days: b.invoice_due_soon_days } : {}),
+      updated_at: new Date().toISOString() };
     return HttpResponse.json(dashView(), tag(dashState.version));
   }),
   http.get(`${B}/settings/dashboard/custom-widgets`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...cwState }, tag(cwState.version)); }),

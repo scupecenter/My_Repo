@@ -11,6 +11,10 @@ info:
 
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
+    - 0.15.2775 (2026-12-04): the L4 ops-card thresholds are dashboard settings (migration 5162, mirror `db/sql/5162_dash_ops_thresholds.sql`): `ops_stale_days` (whole, 1 to 365, default 30 as before; when an open risk or issue counts as stale) and `invoice_due_soon_days` (whole, 0 to 365, default 7 as before; when an open invoice counts as due soon). Both join `DashboardSettingsInput` and `DashboardSettings`; optional on a save, absent keeps the stored value (as `stale_idle_days`). No new path, table, permission key or role.
+    - 0.15.2776 (2026-12-04): the most records the board, map, gallery, timeline, feed and matrix layouts of a register load is the Ops limit `register.board_max_rows` (migration 5163, mirror `db/sql/5163_register_board_max_rows.sql`; rows, default 2000 as before, min 100, max 50000), edited in Settings > Security > Limits. New `GET /registers/limits` (`getRegisterLimits`, any signed-in person, read only) answers `board_max_rows`, the value the Register page loads up to (N-038 pattern). No table, permission key or role change; the `OpsLimitKey` enum gains the key.
+    - 0.15.2774 (2026-12-03): the blank validated rows of a generated register template are the Ops limit `template.blank_rows` (migration 5161, mirror `db/sql/5161_template_blank_rows.sql`; rows, default 300 as before, min 50, max 5000). No path, schema, table, permission key or role change; the `OpsLimitKey` enum gains the key.
+    - 0.15.2773 (2026-12-03): the download lifetime of a finished export is the Ops limit `export.download_days` (migration 5160, mirror `db/sql/5160_export_download_days.sql`; days, default 7 as before, min 1, max 30), edited in Settings > Security > Limits. `doc_job_update` reads `ops_limit('export.download_days')` instead of a hard-coded 7 days. No path, schema, table, permission key or role change; the `OpsLimitKey` enum gains the key.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
     - 0.15.4635 (2026-12-03): DAY1-3, the On-Air sites pulse softly on the site map (web only; no path, schema or migration change). Additive.
     - 0.15.2785 (2026-12-03): N-094, a Slack or Microsoft Teams incoming-webhook destination (migration 5066, mirror `db/sql/5066_chat_webhook.sql`). Additive. The outbound destination kind `chat` (`OutboundDestinationInput.kind`, `OutboundDestination.kind`) and the notification kinds `approval_due` and `sla_escalation` in `event_kinds`. A chat destination listens to those two kinds only (422 `validation_failed` on `/events` otherwise; no other kind may list them). Its URL is stored encrypted (the URL is the secret) and the list shows the host with a masked path. The message is `{text: <notice title>}`; no link, id or body. Same switch, `disable_export` lock, queue, retries, log and audit as 0.15.475. SMS and calendar sync are not built. No table, permission key, role or grant change; the worker door `outbound_claim` also returns the kind.
@@ -18045,6 +18049,23 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /registers/limits:
+    get:
+      tags: [registers]
+      operationId: getRegisterLimits
+      summary: The record cap the board-style layouts of a register load up to
+      description: '0.15.2776 (migration 5163): `board_max_rows` is the Ops limit `register.board_max_rows` (default 2000), the most records the board, map, gallery, timeline, feed and matrix layouts load. Any signed-in person may read it (N-038 pattern); the records themselves still need the register view right.'
+      responses:
+        '200':
+          description: Limits.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [board_max_rows]
+                properties:
+                  board_max_rows: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /registers/contractor-companies:
     get:
       tags: [registers]
@@ -35444,7 +35465,7 @@ components:
       description: '0.15.312. One operational limit.'
       required: [key, group, unit, default, min, max, value, is_default]
       properties:
-        key: { type: string, enum: [session.idle_hours, session.absolute_hours, stepup.seconds, assignments.max_rows, import.max_rows, master_import.max_rows, register_import.max_rows, prefill.max_rows, prefill.max_sites, export.max_rows, idempotency.max_entries, idempotency.retention_hours, login.ip_attempts, login.ip_window_seconds, login.ip_base_seconds, login.ip_max_seconds, login.identifier_attempts, media.thumbnails_per_minute] }
+        key: { type: string, enum: [session.idle_hours, session.absolute_hours, stepup.seconds, assignments.max_rows, import.max_rows, master_import.max_rows, register_import.max_rows, prefill.max_rows, prefill.max_sites, export.max_rows, idempotency.max_entries, idempotency.retention_hours, export.download_days, template.blank_rows, register.board_max_rows, login.ip_attempts, login.ip_window_seconds, login.ip_base_seconds, login.ip_max_seconds, login.identifier_attempts, media.thumbnails_per_minute] }
         group: { type: string, enum: [sessions, rows, exports, media] }
         unit: { type: string, enum: [hours, seconds, rows, sites, entries, attempts, per_minute] }
         default: { type: integer }
@@ -36281,6 +36302,16 @@ components:
           minimum: 1
           maximum: 30
           description: '0.15.29 (migration 0113): the working days a task may stay idle before the stale-task counter counts it (default 2). Optional on a save; absent keeps the stored value.'
+        ops_stale_days:
+          type: integer
+          minimum: 1
+          maximum: 365
+          description: '0.15.2775 (migration 5162): the days an open risk or issue stays unchanged before the L4 ops card counts it as stale (default 30). Optional on a save; absent keeps the stored value.'
+        invoice_due_soon_days:
+          type: integer
+          minimum: 0
+          maximum: 365
+          description: '0.15.2775 (migration 5162): an open invoice due within this many days counts as due soon on the L4 ops card (default 7). Optional on a save; absent keeps the stored value.'
     OutboundOverview:
       description: '0.15.475. The outbound switch and the destinations. `locked` is true while the disable_export lock is on.'
       type: object
@@ -36835,7 +36866,7 @@ components:
       allOf:
       - $ref: '#/components/schemas/DashboardSettingsInput'
       - type: object
-        required: [version, catalogue, stale_idle_days]
+        required: [version, catalogue, stale_idle_days, ops_stale_days, invoice_due_soon_days]
         properties:
           version: { type: integer, minimum: 0 }
           updated_at: { type: [string, 'null'], format: date-time }

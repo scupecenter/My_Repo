@@ -39,6 +39,7 @@ import {
   useRecordLock,
   useRecordOp,
   useRegisterDefs,
+  useRegisterLimits,
   useRegisterRecord,
   useRegisterRecords,
   useTemplates,
@@ -315,12 +316,15 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   ];
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
   // the board and the map show every record of the filters (their column counts and sites must not depend on paging), up to ALL_CAP records
+  // 0.15.2776: the cap is the Ops limit register.board_max_rows (ALL_CAP is the default until the limits answer)
+  const regLimits = useRegisterLimits();
+  const allCap = regLimits.data?.board_max_rows ?? ALL_CAP;
   const needAll = view === "vertical" && (layout === "board" || layout === "map" || layout === "gallery" || layout === "timeline" || layout === "feed" || layout === "matrix");
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = list;
   useEffect(() => {
-    if (needAll && hasNextPage && !isFetchingNextPage && items.length < ALL_CAP)
+    if (needAll && hasNextPage && !isFetchingNextPage && items.length < allCap)
       void fetchNextPage();
-  }, [needAll, hasNextPage, isFetchingNextPage, items.length, fetchNextPage]);
+  }, [needAll, hasNextPage, isFetchingNextPage, items.length, allCap, fetchNextPage]);
   // W8 item 6 (0.15.68): the counts come from the server: every record of the register the caller may see, and those matching the filters and the search
   const first = list.data?.pages[0] as CountedPage<(typeof items)[number]> | undefined;
   const total = first?.counts?.filtered ?? first?.page.total ?? items.length;

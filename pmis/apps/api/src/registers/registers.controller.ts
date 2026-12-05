@@ -4,6 +4,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { IdempotencyService } from '../common/idempotency.service';
+import { limit } from '../ops/ops-limits';
 import { RegisterTransition, RegistersService } from './registers.service';
 
 /** The register framework: Procurement, GECOL, HLC and Permits & HSE through the generic contract paths (tag registers). */
@@ -24,6 +25,12 @@ export class RegistersController {
   @Get('contractor-companies')
   contractorCompanies(@Auth() auth: AuthContext) {
     return this.registers.contractorCompanies(auth);
+  }
+
+  /** 5163 (0.15.2776): the board-style layouts record cap, so the page loads up to it (N-038 pattern). */
+  @Get('limits')
+  limits() {
+    return { board_max_rows: limit('register.board_max_rows') };
   }
 
   @Get(':key/duplicate-check')

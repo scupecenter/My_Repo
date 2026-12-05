@@ -226,6 +226,7 @@ const companyOf = (id: unknown) => { const c = MOCK_COMPANIES.find((x) => x.id =
 
 export const registerHandlers = [
   http.get(`${B}/registers/contractor-companies`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: MOCK_COMPANIES }); }),
+  http.get(`${B}/registers/limits`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ board_max_rows: 2000 }); }),
   http.get(`${B}/registers`, () => {
     const g = guard(); if (g) return g;
     const nav = viewer()!.nav;

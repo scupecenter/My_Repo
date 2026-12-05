@@ -26,6 +26,9 @@ export const dashboardSettingsPutSchema = z
     tabs: z.object({ pmo: layout, cw: layout, te: layout }).strict(),
     // 0.15.29 (migration 0113): optional; absent keeps the stored value
     stale_idle_days: z.number().int().min(1).max(30).optional(),
+    // 0.15.2775 (migration 5162): optional; absent keeps the stored value
+    ops_stale_days: z.number().int().min(1).max(365).optional(),
+    invoice_due_soon_days: z.number().int().min(0).max(365).optional(),
   })
   .strict();
 
