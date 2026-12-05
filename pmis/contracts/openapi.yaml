@@ -4,6 +4,7 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.5121 (2026-12-05, C3-03): Fill on pick (migration 8013, mirror `db/sql/8013_register_pick_fills.sql`). Additive. New `GET/PUT /settings/pick-fills` (the setting `pick.fills`, empty and OFF by default: rows of register, link field, own field, source field of the linked register; If-Match, reason, audited; field errors `unknown_key`, `unknown_register`, `unknown_link`, `unknown_field`, `duplicate`, `invalid`, `too_many`, `required`) and `GET /registers/{key}/pick-fill/{field}?entity_id=` (the configured values of the picked record; needs the view of the register and of the target; only the configured fields, only for records the caller may read; audited `pick_fill_read`). The form fills only empty fields and shows them as filled from the linked record. No grant, role or permission change.
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
@@ -15267,6 +15268,32 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/{key}/pick-fill/{field}:
+    get:
+      tags: [registers]
+      operationId: getRegisterPickFill
+      summary: The values a picked link fills (8013)
+      description: |
+        Migration 8013 (C3-03). The configured source-field values of the record `entity_id` picked in the link field, for the form to fill its empty fields. Needs the view of the register and of the target; returns only the configured fields, only of a record the caller may read. `{values: {}}` when Fill on pick has no row for the link. Audited (`pick_fill_read`).
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string}}
+      - {name: field, in: path, required: true, schema: {type: string}}
+      - {name: entity_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The values by own field code.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [values, preview]
+                properties:
+                  values: { type: object, additionalProperties: true }
+                  preview: { type: object, additionalProperties: true, description: 'F11. The derived values (by rule output name) the picked link will show after save, same rules as derive_values; read-only.' }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /registers/financial_advances/advance-options:
     get:
       tags: [registers]
@@ -16176,6 +16203,53 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/DeriveRules'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/pick-fills:
+    get:
+      tags: [settings]
+      operationId: getPickFills
+      summary: Fill on pick, the fields filled from a linked record (8013)
+      description: |
+        Migration 8013 (C3-03). Each row says which empty field of a register record is filled from which field of the linked record when the link is picked in the form. Empty and OFF by default. Reading needs the Settings screen. `registers` lists the fields and links a row may name.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PickFills'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setPickFills
+      summary: Save Fill on pick (reason, If-Match, audited)
+      description: |
+        Migration 8013. System Admin, or a delegation of `admin.settings` edit for all regions. Field errors: `unknown_key`, `unknown_register`, `unknown_link`, `unknown_field`, `duplicate`, `invalid`, `too_many`, `required`.
+      x-db-path: admin_save_pick_fills
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/PickFillsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PickFills'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
@@ -36878,6 +36952,54 @@ components:
         source: { type: string, description: '`external_party` (the company of the source record) or a field code of the source register.' }
         link_field: { type: [string, 'null'], description: 'A field of the target register that holds the record id or entity id of the source record; null = match by site only.' }
         site_fallback: { type: boolean, description: 'With a link field: when the link is empty, fall back to the latest approved source record of the same site (default false; HLC keeps it).' }
+    PickFill:
+      type: object
+      required: [register_key, link_field, field, source_field, enabled]
+      properties:
+        register_key: { type: string }
+        link_field: { type: string }
+        field: { type: string }
+        source_field: { type: string }
+        enabled: { type: boolean }
+    PickFillsInput:
+      type: object
+      required: [rows]
+      properties:
+        rows: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/PickFill' } }
+    PickFills:
+      description: 'Migration 8013. Empty seed: Fill on pick is OFF until a row is added.'
+      allOf:
+      - {$ref: '#/components/schemas/PickFillsInput'}
+      - type: object
+        required: [version, registers]
+        properties:
+          version: { type: integer, minimum: 0 }
+          updated_at: { type: [string, 'null'], format: date-time }
+          updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+          registers:
+            type: array
+            items:
+              type: object
+              required: [register_key, fields, links]
+              properties:
+                register_key: { type: string }
+                fields:
+                  type: array
+                  items:
+                    type: object
+                    required: [code, label_en]
+                    properties:
+                      code: { type: string }
+                      label_en: { type: string }
+                      label_ar: { type: [string, 'null'] }
+                links:
+                  type: array
+                  items:
+                    type: object
+                    required: [field, target_register]
+                    properties:
+                      field: { type: string }
+                      target_register: { type: string }
     DeriveRulesInput:
       type: object
       required: [rules]

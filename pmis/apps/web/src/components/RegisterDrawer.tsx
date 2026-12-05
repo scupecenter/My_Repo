@@ -33,7 +33,7 @@ import { RelatedRecords } from './RelatedRecords';
 import { AcquisitionSiteLocation } from './AcquisitionSiteLocation';
 import { SiteTaskField } from './SiteTaskField';
 import { SiteGateField } from './SiteGateField';
-import { useRegisterLinks, useRegisterSaveWarnings } from '@/api/p4c';
+import { fetchPickFill, useRegisterLinks, useRegisterSaveWarnings } from '@/api/p4c';
 import { IssueRiskSelect, RiskIssues, DismantleOrderSelect, DismantleRnSelect, HlcPurchaseRequests, OrderReceipts, RecordLinkSelect, SupplierSelect, WarehouseOrderSelect, AdvanceSelect, LinkedDerivedPreview } from './P4cPanels';
 import { useRecordSlots } from '@/api/documents';
 import { Holders } from './HolderChip';
@@ -289,7 +289,30 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   const warnable = key === 'procurement' || key === 'dismantle';
   const saveWarn = useRegisterSaveWarnings(key, site?.id, typed(data) as Record<string, unknown>, warnable && editable && (!record || record.state === 'entry'));
   const sections = sectionsFor(def, data);
-  const set = (code: string, v: unknown) => { setPrefilled((p) => { if (!p.has(code)) return p; const n = new Set(p); n.delete(code); return n; }); setData((d) => ({ ...d, [code]: v })); setDirty(true); setServer((s) => { const n = { ...s }; delete n[code]; return n; }); };
+  // 5121 (C3-03) Fill on pick: the fields filled from the linked record on pick (only empty ones); the chip leaves when the person edits the field
+  const [pickFilled, setPickFilled] = useState<Set<string>>(new Set());
+  const [pickPreview, setPickPreview] = useState<Record<string, Record<string, unknown>>>({});
+  const dataNow = useRef(data);
+  useEffect(() => { dataNow.current = data; });
+  const onPicked = (linkField: string, entityId: string) => {
+    void fetchPickFill(key, linkField, entityId).then((res) => {
+      const vals = res.values ?? {};
+      setPickPreview((p) => ({ ...p, [linkField]: res.preview ?? {} }));
+      const cur = dataNow.current;
+      const patch: Data = {};
+      for (const c of Object.keys(vals ?? {})) {
+        const v = cur[c];
+        if ((v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0)) && c !== linkField) patch[c] = vals[c];
+      }
+      const codes = Object.keys(patch);
+      if (codes.length === 0) return;
+      setData((d) => ({ ...d, ...patch }));
+      setPickFilled((p) => new Set([...p, ...codes]));
+      setServer((sv) => { const n = { ...sv }; for (const c of codes) delete n[c]; return n; });
+      setDirty(true);
+    }).catch(() => undefined);
+  };
+  const set = (code: string, v: unknown) => { setPickFilled((p) => { if (!p.has(code)) return p; const n = new Set(p); n.delete(code); return n; }); setPrefilled((p) => { if (!p.has(code)) return p; const n = new Set(p); n.delete(code); return n; }); setData((d) => ({ ...d, [code]: v })); setDirty(true); setServer((s) => { const n = { ...s }; delete n[code]; return n; }); };
   // GR-4 (0.15.1366): a new Warranty / DLP record starts with the months of Settings (contractor and scope of the site); only while the person has not typed their own
   const wdmContractor = typeof data.contractor_record_id === 'string' && data.contractor_record_id ? data.contractor_record_id : null;
   const wdm = useWarrantyMonthsFor(site?.id, wdmContractor, key === 'warranty_dlp' && !record && editable);
@@ -514,10 +537,14 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
                         : (f.code === 'procurement_order_id' || f.code === 'procurement_record_id') && ['warehouse', 'car_dispatcher', 'financial_advances', 'issues', 'quality', 'change_control', 'invoices'].includes(key)
                         ? <WarehouseOrderSelect registerKey={key as 'warehouse' | 'car_dispatcher' | 'financial_advances' | 'issues' | 'quality' | 'change_control' | 'invoices'} field={f.code} siteId={site?.id} value={data[f.code]} onChange={(v) => set(f.code, v)} onPicked={(id) => onPicked(f.code, id)} editable={editable} invalid={!!show} />
                         : key !== 'hlc' && declaredLinks?.some((l) => l.field === f.code)
-                        ? <RecordLinkSelect registerKey={key} field={f.code} siteId={site?.id} value={data[f.code]} onChange={(v) => set(f.code, v)} editable={editable} invalid={!!show} targetLabel={declaredLinks.find((l) => l.field === f.code)?.target_register || declaredLinks.find((l) => l.field === f.code)?.target_source || undefined} hint={linkHint(data, f.code)} />
+                        ? <RecordLinkSelect registerKey={key} field={f.code} siteId={site?.id} value={data[f.code]} onChange={(v) => set(f.code, v)} onPicked={(id) => onPicked(f.code, id)} editable={editable} invalid={!!show} targetLabel={declaredLinks.find((l) => l.field === f.code)?.target_register || declaredLinks.find((l) => l.field === f.code)?.target_source || undefined} hint={linkHint(data, f.code)} />
                         : editable && !(key === 'dismantle' && f.code === 'closing_rn_ref' && data.closing_rn_id) ? <FieldInput field={f} value={data[f.code]} onChange={(v) => set(f.code, v)} invalid={!!show} ctx={ctx} />
                         : f.type === 'child_list' ? <FieldInput field={f} value={data[f.code]} onChange={() => undefined} disabled ctx={ctx} />
                         : <div className="font-semibold whitespace-pre-line" data-testid={`reg-view-${f.code}`}>{showValue(f, data[f.code], lang, t, ctx)}</div>}
+                      {editable && Object.keys(pickPreview[f.code] ?? {}).length > 0 && data[f.code] && (
+                        <p className="mt-1 text-xs text-mute" data-testid={`reg-pickpreview-${f.code}`}>{t('registers.pick_preview')} {Object.entries(pickPreview[f.code]!).map(([k, v]) => `${k}: ${v !== null && typeof v === 'object' ? String((v as { name?: unknown }).name ?? '') : String(v)}`).join(' · ')}</p>
+                      )}
+                      {editable && pickFilled.has(f.code) && <span className="chip bg-card2 text-[10px] text-mute" data-testid={`reg-pickfilled-${f.code}`} title={t('registers.pick_filled_hint')}>{t('registers.pick_filled')}</span>}
                       {editable && DUPLICATE_WARNED_FIELDS[key]?.includes(f.code) && <DuplicateNumberNote registerKey={key} field={f.code} value={data[f.code]} entityId={record?.entity_id} />}
                       {editable && linkTarget && <LinkedDerivedPreview registerKey={key} linkField={f.code} targetRegister={linkTarget} value={data[f.code]} />}
                       {f.code === 'has_expiry' && data.has_expiry === false && <span className="chip mt-1 bg-doneBg text-doneInk" data-testid="reg-permanent">{t('registers.permanent')}</span>}
