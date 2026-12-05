@@ -168,6 +168,25 @@ const line = z
     qty_approved: z.number().positive().nullable().optional(),
     condition: z.enum(["Good", "Faulty", "Damaged"]).nullable().optional(),
     serials: z.array(z.string().trim().min(1).max(80)).max(5000).optional(),
+    // 0.15.3250 (inbound chain P2): the variant the line arrived as, and its packs and pallets (receipts only). All optional.
+    variant_code: z.string().trim().max(60).nullable().optional(),
+    pack_no: z.string().trim().max(60).nullable().optional(),
+    pallet_no: z.string().trim().max(60).nullable().optional(),
+    pallet_type: z.string().trim().max(60).nullable().optional(),
+    packs: z
+      .array(
+        z
+          .object({
+            pack_no: z.string().trim().max(60).nullable().optional(),
+            pallet_no: z.string().trim().max(60).nullable().optional(),
+            pallet_type: z.string().trim().max(60).nullable().optional(),
+            qty: z.number().positive().nullable().optional(),
+            serials: z.array(z.string().trim().min(1).max(80)).max(5000).optional(),
+          })
+          .strict(),
+      )
+      .max(200)
+      .optional(),
   })
   .strict();
 const movementInput = z
@@ -283,7 +302,11 @@ const MOVEMENT_SELECT = Prisma.sql`
     coalesce(m.doc_date::text, (SELECT r.data ->> 'doc_date' FROM register_records r WHERE r.entity_id = m.entity_id ORDER BY r.version_no DESC LIMIT 1)) AS doc_date,
     (m.status = 'pending' AND (m.kind = 'issue' OR (m.kind = 'adjustment' AND EXISTS (SELECT 1 FROM wh_movement_lines x WHERE x.movement_id = m.id AND x.qty < 0)))) AS reserved,
     coalesce((SELECT jsonb_agg(jsonb_build_object('item_id', l.item_id, 'item_code', w.item_code, 'description', w.name, 'uom', w.unit, 'qty', l.qty::float8,
-                'qty_approved', l.qty_approved::float8, 'condition', l.condition, 'serials', to_jsonb(l.serials)) ORDER BY l.sort_order)
+                'qty_approved', l.qty_approved::float8, 'condition', l.condition, 'serials', to_jsonb(l.serials))
+                || CASE WHEN l.variant_code IS NOT NULL THEN jsonb_build_object('variant_code', l.variant_code) ELSE '{}'::jsonb END
+                || CASE WHEN EXISTS (SELECT 1 FROM wh_line_packs k0 WHERE k0.line_id = l.id) THEN jsonb_build_object('packs', (SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
+                   'pack_no', k.pack_no, 'pallet_no', k.pallet_no, 'pallet_type', k.pallet_type, 'qty', k.qty::float8, 'serials', to_jsonb(k.serials))) ORDER BY k.sort_order)
+                   FROM wh_line_packs k WHERE k.line_id = l.id)) ELSE '{}'::jsonb END ORDER BY l.sort_order)
               FROM wh_movement_lines l JOIN warehouse_items w ON w.id = l.item_id WHERE l.movement_id = m.id), '[]'::jsonb) AS lines,
     ${Prisma.raw(TS_TEXT("m.created_at"))} AS ts
   FROM wh_movements m LEFT JOIN sites s ON s.id = m.site_id`;
