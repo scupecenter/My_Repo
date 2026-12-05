@@ -1,4 +1,6 @@
-import { Lock, Pencil, Plus } from 'lucide-react';
+import { useWarehouseBins } from '@/api/warehouseBins';
+import { ItemBinsButton } from '@/components/ItemBins';
+import { Lock, Pencil, Plus, Printer } from 'lucide-react';
 import { QueryFallback } from '@/components/States';
 import { EntityRelatedButton } from '@/components/EntityRelated';
 import { ScanButton } from '@/components/ScanButton';
@@ -15,7 +17,7 @@ import { useItemColumns, type ItemColumn } from '@/api/warehouseColumns';
 import { HistoryPanel } from '@/components/RecordTools';
 import { useItemHistory } from '@/api/history';
 import { useWarehouseLots } from '@/api/settings';
-import { useWhStores } from '@/api/warehouseStores';
+import { usePickList, useWhStores } from '@/api/warehouseStores';
 import { useOrderLines, useWarehouseOrders } from '@/api/p4c';
 import { useStockLots, useAddGateLog, useConfigGaps, useGateLog, useRegionVendors, useSaveRegionVendor, type RegionVendor, useDeleteItem, useDispatchList, useMovements, useQuarantineExit, useReverseMovement, useSaveItem, useStock, useValuation, useSetValuation, useReceive, useSerial, useWhDemand, useWhItems, type QuarantineExitBody } from '@/api/warehouse';
 import { LoadingSkeleton } from '@/components/States';
@@ -73,6 +75,10 @@ function Items() {
     setCv(d && d.mode === 'edit' ? Object.fromEntries(Object.entries(d.item.custom ?? {}).map(([k, v]) => [k, v === null || v === undefined ? '' : String(v)])) : {});
     setFe({}); setErr(null); setDlg(d);
   };
+  // item 10 (migration 1491): the bin per store, only while the setting is on
+  const allBins = useWarehouseBins();
+  const binsOn = allBins.data?.enabled === true;
+  const binText = (id: string) => (allBins.data?.items ?? []).filter((b) => b.item_id === id).map((b) => `${b.site_code}: ${b.bin_location}`).join(', ');
   const colLabel = (c: ItemColumn) => (i18n.language === 'ar' && c.label_ar) || c.label_en;
   const showVal = (c: ItemColumn, v: unknown) => (v === null || v === undefined || v === '' ? '—' : c.data_type === 'bool' ? t(v ? 'wh.yes' : 'wh.no') : String(v));
   const set = (k: keyof Form) => (v: string | boolean) => setF((x) => ({ ...x, [k]: v }));
@@ -131,6 +137,7 @@ function Items() {
       cell: (x) => <>{name(x)}{(() => { const pend = (x.need_rules ?? []).filter((r) => r.status !== 'confirmed').length; return pend > 0 ? <span className="chip ms-2 bg-waitBg text-waitInk" data-testid={`wh-need-pending-${x.code}`}>{t('wh.need_pending_n', { count: pend })}</span> : null; })()}</> },
     { id: 'uom', label: t('wh.uom'), w: 90, text: (x) => x.uom ?? '', cell: (x) => x.uom },
     { id: 'category', label: t('wh.category'), w: 140, text: (x) => x.category ?? '', cell: (x) => x.category ?? '—' },
+    ...(binsOn ? [{ id: 'bin', label: t('wh.bins_column'), w: 180, multi: true, text: (x: WarehouseItem) => binText(x.id), cell: (x: WarehouseItem) => <span data-testid={`wh-bin-${x.code}`} className="flex items-center gap-1">{binText(x.id) || '—'}<ItemBinsButton item={{ id: x.id, code: x.code }} admin={admin} /></span> } as StdCol<WarehouseItem>] : []),
     { id: 'serial', label: t('wh.serial'), w: 90, text: (x) => (x.serial_tracked ? t('wh.yes') : t('wh.no')), cell: (x) => (x.serial_tracked ? t('wh.yes') : t('wh.no')) },
     { id: 'expiry_date', label: t('wh.expiry_date'), w: 120, text: (x) => x.expiry_date ?? '', cell: (x) => <span data-testid={`wh-expiry-${x.code}`}>{x.expiry_date ?? '—'}</span> },
     ...cols.map((c): StdCol<WarehouseItem> => ({ id: `cv_${c.code}`, label: colLabel(c), w: 140, text: (x) => showVal(c, (x.custom ?? {})[c.code]), cell: (x) => <span data-testid={`wh-cv-${x.code}-${c.code}`}>{showVal(c, (x.custom ?? {})[c.code])}</span> })),
@@ -241,6 +248,7 @@ function Movements({ movementId }: { movementId?: string | null }) {
   const list = useMovements(status, adv);
   const [editing, setEditing] = useState<string | null>(null);
   const [reversing, setReversing] = useState<string | null>(null);
+  const [picking, setPicking] = useState<string | null>(null);
   // DN and RN, and the quarantine exits (Q270); the other documents (PL, OPEN, ADJ) have no site and are kept in the register.
   const items = (list.data?.items ?? []).filter((m) => m.kind === 'issue' || m.kind === 'return' || m.kind === 'quarantine_exit');
   // A-08: a ?movement= link opens the movement: expand its edit form when it is editable, and bring its row into view.
@@ -263,6 +271,7 @@ function Movements({ movementId }: { movementId?: string | null }) {
     { id: 'actions', label: '', w: 280, action: true, multi: true, text: () => '', cell: (m) => <span className="flex flex-wrap justify-end gap-1">{m.register_record_id && (m.status === 'pending'
         ? <button className="btn" data-testid={`wh-mv-edit-open-${m.doc_no ?? m.id}`} onClick={() => setEditing(m.id)}><Pencil size={14} />{t('wh.mv_edit')}</button>
         : <span className="inline-flex items-center gap-1 text-xs text-mute" data-testid={`wh-mv-lock-${m.doc_no ?? m.id}`} title={t(`wh.mv_locked_${m.status}`, { defaultValue: '' })}><Lock size={12} />{t(m.status === 'posted' ? 'wh.mv_locked_posted' : 'wh.mv_locked_cancelled')}</span>)}
+        {m.kind === 'issue' && <button className="btn" title={t('wh.pk_hint')} data-testid={`wh-mv-pick-open-${m.doc_no ?? m.id}`} onClick={() => setPicking(m.id)}>{t('wh.mv_pick')}</button>}
         {m.status === 'posted' && m.site_id && COUNTERPART[m.record_type ?? ''] && <button className="btn" data-testid={`wh-mv-reverse-open-${m.doc_no ?? m.id}`} onClick={() => setReversing(m.id)}>{t('wh.mv_reverse')}</button>}</span> },
   ];
   return (
@@ -276,6 +285,7 @@ function Movements({ movementId }: { movementId?: string | null }) {
           <option value="">{t('wh.all_statuses')}</option>{['pending', 'posted', 'cancelled'].map((x) => <option key={x} value={x}>{t(`wh.st_${x}`)}</option>)}
         </select>}
         rowExpand={(m) => editing === m.id && m.register_record_id ? <div role="row" className="border-b border-line p-2"><MovementEdit recordId={m.register_record_id} doc={m.doc_no ?? ''} onClose={() => setEditing(null)} /></div>
+          : picking === m.id ? <div role="row" className="border-b border-line p-2"><PickListPanel m={m} onClose={() => setPicking(null)} /></div>
           : reversing === m.id ? <div role="row" className="border-b border-line p-2"><ReverseMovement m={m} onClose={() => setReversing(null)} /></div> : null} />
     </div>
   );
@@ -303,6 +313,39 @@ function MovementEdit({ recordId, doc, onClose }: { recordId: string; doc: strin
         <input className="input mt-1 font-normal" data-testid="wh-mv-edit-remark" value={val('remark')} onChange={(e) => setF({ ...f, remark: e.target.value })} /></label>
       <p className="text-xs text-mute">{t('wh.mv_lines_note')}</p>
     </InlinePanel>
+  );
+}
+
+/** Contract 0.15.1595: read-only pick list of a delivery document, in walking order by bin; prints from the browser. */
+function PickListPanel({ m, onClose }: { m: StockMovement; onClose: () => void }) {
+  const { t } = useTranslation();
+  const q = usePickList(m.id);
+  const d = q.data;
+  return (
+    <div data-testid="wh-pick" className="space-y-2 print:text-black">
+      <div className="flex items-center justify-between gap-2">
+        <b>{t('wh.pk_title', { doc: m.doc_no ?? '' })}</b>
+        <span className="flex gap-1 print:hidden">
+          <button className="btn" data-testid="wh-pick-print" onClick={() => window.print()}><Printer size={14} />{t('wh.pk_print')}</button>
+          <button className="btn" data-testid="wh-pick-close" onClick={onClose}>{t('wh.pk_close')}</button>
+        </span>
+      </div>
+      {q.isLoading && <p className="text-sm text-mute">…</p>}
+      {q.isError && <p className="text-sm text-bad" role="alert">{errText(q.error, t)}</p>}
+      {d && (<>
+        <p className="text-sm text-mute">{d.store_code && <>{t('wh.pk_store')}: <b className="mono" data-testid="wh-pick-store">{d.store_code}</b> · </>}{d.site_code && <>{t('wh.pk_site')}: <b className="mono">{d.site_code}</b> · </>}{t('wh.pk_walk')}</p>
+        {d.lines.length === 0 ? <p className="text-sm" data-testid="wh-pick-none">{t('wh.pk_none')}</p> : (
+          <table className="w-full text-sm" data-testid="wh-pick-table">
+            <thead><tr className="text-start"><th className="text-start">{t('wh.pk_bin')}</th><th className="text-start">{t('wh.pk_item')}</th><th className="text-start">{t('wh.pk_qty')}</th></tr></thead>
+            <tbody>{d.lines.map((l) => (
+              <tr key={l.item_id} data-testid={`wh-pick-line-${l.item_code}`}>
+                <td className="mono">{l.bins.length ? l.bins.map((b) => `${b.bin_location} (${b.site_code})`).join(', ') : '—'}</td>
+                <td><b className="mono">{l.item_code}</b> {l.description}</td>
+                <td>{l.qty}{l.uom ? ` ${l.uom}` : ''}</td>
+              </tr>))}</tbody>
+          </table>)}
+      </>)}
+    </div>
   );
 }
 
@@ -586,8 +629,9 @@ function StockLots() {
   const { t, i18n } = useTranslation();
   const q = useStockLots();
   const d = q.data;
+  const [nowMs] = useState(() => Date.now());
   if (!d || !d.enabled || d.items.length === 0) return null;
-  const soon = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+  const soon = new Date(nowMs + 30 * 86400000).toISOString().slice(0, 10);
   const today = new Date().toISOString().slice(0, 10);
   return (
     <section className="card mt-3 p-3" data-testid="wh-lots">
