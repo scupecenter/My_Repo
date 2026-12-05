@@ -6,6 +6,8 @@ The state of the GECOL and HLC links is the state on main when this was written;
 
 2026-11-28 (0.15.824, migration 0593): the progress engine also reads (derived, no constraint) `sites` × `task_instances` × the weight set in force to build the per-site complexity coefficient `_dscf`, which scales the cross-site Project Status figures; see `docs/spec/rules.md` §6.2.
 2026-11-28 (0.15.825): the weekly status draft endpoint reads (derived, no constraint, nothing stored) `sites` × `stage_definitions` × `task_instances` × `task_definitions` × `issues` × `issue_task_map` plus the SLA colour of 0.15.87 to assemble the per-site weekly status draft; see `docs/specs/b5-weekly-site-status-draft.md`.
+2026-12-01 (spec only): the Library side-tree File Explorer view (spec `docs/plans/specs/library-tree-view.md`) reads its trees from data the pages already load: Archive document type > region > site, Media site > date, Forms stream > form, Site documents document type > status. No new link, no constraint, nothing stored.
+
 
 ## 1. Two kinds of link
 
