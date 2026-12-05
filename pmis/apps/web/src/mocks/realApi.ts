@@ -738,6 +738,8 @@ export const REAL_API_AUTH_USERS = [
   ['delete', '/registers/:key/records/:id/lock'],
   ['post', '/registers/:key/columns/:field/lock'],
   ['delete', '/registers/:key/columns/:field/lock'],
+  ['get', '/registers/:key/records/totals'],
+  ['get', '/registers/:key/columns/:col/values'],
   ['get', '/search'],
   ['post', '/search/site-ids'],
   ['get', '/settings/site-merge/preview'],
