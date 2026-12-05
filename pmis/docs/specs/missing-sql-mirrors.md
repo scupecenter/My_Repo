@@ -6,7 +6,7 @@ Status: built in this PR (no migration; contract line 0.15.4638 only). Spec kept
 Parent assignment 2026-12-03: a scan of every migration on main found the folders without a db/sql mirror; add the missing ones as byte-identical copies under the #1975 naming rule (db/sql/<number>_<name>.sql, same number and name as the migration folder), with a test proving the mirrors match.
 
 ## What was built
-- `db/sql/422_section_ar.sql`: byte-identical copy of migration `0422_section_ar` (added by #459 without a mirror).
+- `db/sql/0422_section_ar.sql`: byte-identical copy of migration `0422_section_ar` (added by #459 without a mirror).
 - `apps/api/test/mirror-files.test.ts`: every migration folder has a mirror file (by its own name or a documented drifted one), and `422_section_ar.sql` is byte-identical to its migration.
 
 ## Decisions recorded
