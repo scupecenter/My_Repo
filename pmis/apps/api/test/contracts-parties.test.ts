@@ -8,6 +8,7 @@ import { G, GECOL, PROC, approveAll, createRec, patch, post, recPath, regCell, t
 import type { Team } from './reg-helpers';
 import { actor, addAssignment, makeSite, plainAdmin } from './wf-helpers';
 import type { Actor } from './wf-helpers';
+import { regRow } from './legacy-rows';
 
 /**
  * Work package P4b (migration 0061): owner answers Q110 and Q142 to Q147 of 2026-11-04 and the owner decision D145b.
@@ -629,7 +630,7 @@ describe('Q145 and D145b: the mismatch report and the daily alerts', () => {
     await db.query(`DELETE FROM external_team_specializations WHERE team_id = $1`, [tm]);
     await db.query(`INSERT INTO external_team_specializations (team_id, code) VALUES ($1, 'SURVEY')`, [tm]);
     const ptw = (await q<{ code: string }>(db, `SELECT code FROM permit_types WHERE kind = 'ptw' AND is_active ORDER BY code LIMIT 1`))[0]!.code;
-    await db.query(`INSERT INTO permit_records (site_id, region_id, permit_type, status, valid_from, valid_to, stop_work) VALUES ($1, $2, $3, 'Approved', '2025-12-01', '2034-12-31', true)`, [t.site.id, R, ptw]);
+    await regRow(db, 'permits_hse', t.site.id, R, { permit_type: ptw, status: 'Approved', valid_from: '2025-12-01', valid_to: '2034-12-31', stop_work: true });
     const viewer = await actor(app, db, { grants: G('procurement', 'view'), regions: [R], modules: null });
     const rep = await viewer.api.call('get', '/reports/team-scope-mismatch');
     expect(rep.status).toBe(200);

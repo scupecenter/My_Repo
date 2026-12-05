@@ -44,11 +44,13 @@ const sources = async (api: Api, s: Site, menu?: string): Promise<Map<string, Ce
   return new Map((res.body.cells as Cell[]).map((c) => [c.letter, c]));
 };
 /** A register record version of the site (approved unless told otherwise); returns its id. */
-const record = async (s: Site, key: string, type: string | null, data: Record<string, unknown>, state = 'approved'): Promise<string> =>
-  (await db.query(
-    `INSERT INTO register_records (entity_id, version_no, register_key, record_type, site_id, region_id, state, is_current, data, approved_at, current_level)
-     VALUES (gen_random_uuid(), 1, $1, $2, $3, $4, $5, true, $6::jsonb, now(), 3) RETURNING id`,
-    [key, type, s.id, s.region, state, JSON.stringify(data)])).rows[0].id as string;
+const record = async (s: Site, key: string, type: string | null, data: Record<string, unknown>, state = 'approved'): Promise<string> => {
+  const { party_id: party, ...rest } = data as { party_id?: string };   // the party of an order is the external_party_id column of the record
+  return (await db.query(
+    `INSERT INTO register_records (entity_id, version_no, register_key, record_type, site_id, region_id, state, is_current, data, approved_at, current_level, external_party_id)
+     VALUES (gen_random_uuid(), 1, $1, $2, $3, $4, $5, true, $6::jsonb, now(), 3, $7) RETURNING id`,
+    [key, type, s.id, s.region, state, JSON.stringify(rest), party ?? null])).rows[0].id as string;
+};
 const setTask = async (id: string, set: string, args: unknown[] = []): Promise<void> => {
   await db.query(`UPDATE task_instances SET ${set} WHERE id = $1`, [id, ...args]);
 };
@@ -89,24 +91,22 @@ describe('the columns that were always blank now have a source', () => {
     const b5 = await makeTask(db, s, 'B5', 'approved');
     await setTask(b5, `submitted_date = DATE '2026-02-03', approved_date = DATE '2026-02-05'`);
     // TE access permit (the CW one stays in AL)
-    const permitRec = await record(s, 'permits_hse', null, { permit_type: 'Access - TE' });
-    await db.query(`INSERT INTO permit_records (site_id, region_id, permit_type, status, valid_from, valid_to, register_record_id, record_version) VALUES
-      ($1, 1, 'Access - TE', 'Approved', DATE '2026-03-09', DATE '2034-12-31', $2, 1), ($1, 1, 'Access - TE', 'Approved', DATE '2026-03-20', DATE '2034-12-31', NULL, NULL),
-      ($1, 1, 'Access - CW', 'Approved', DATE '2026-01-01', DATE '2034-12-31', NULL, NULL)`, [s.id, permitRec]);
+    // 3991: the permit records are the register records (the earliest approved Access - TE counts; an approved Access - CW stays in AL)
+    const permitRec = await record(s, 'permits_hse', null, { permit_type: 'Access - TE', status: 'Approved', valid_from: '2026-03-09', valid_to: '2034-12-31' });
+    await record(s, 'permits_hse', null, { permit_type: 'Access - TE', status: 'Approved', valid_from: '2026-03-20', valid_to: '2034-12-31' });
+    await record(s, 'permits_hse', null, { permit_type: 'Access - CW', status: 'Approved', valid_from: '2026-01-01', valid_to: '2034-12-31' });
     // TE Installation order with a team; a rejected earlier one does not count
     const party = (await db.query(`INSERT INTO external_parties (name, type, is_active) VALUES ($1, 'te_vendor', true) RETURNING id`, [`${TAG}-vendor`])).rows[0].id;
     const team = (await db.query(`INSERT INTO external_teams (party_id, name) VALUES ($1, $2) RETURNING id`, [party, `${TAG} TE team`])).rows[0].id;
     const teamRej = (await db.query(`INSERT INTO external_teams (party_id, name) VALUES ($1, $2) RETURNING id`, [party, `${TAG} rejected team`])).rows[0].id;
-    const ordRec = await record(s, 'procurement', null, { scope: 'TE Installation' });
-    await db.query(`INSERT INTO procurement_records (site_id, region_id, scope, order_status, party_id, team_id, po_wo_date, register_record_id, record_version) VALUES
-      ($1, 1, 'TE Installation', 'Rejected', $2, $3, DATE '2026-01-01', NULL, NULL), ($1, 1, 'TE Installation', 'Active', $2, $4, DATE '2026-02-01', $5, 1)`,
-    [s.id, party, teamRej, team, ordRec]);
+    await record(s, 'procurement', null, { scope: 'TE Installation', order_status: 'Rejected', party_id: party, team_id: teamRej, po_wo_date: '2026-01-01' });
+    const ordRec = await record(s, 'procurement', null, { scope: 'TE Installation', order_status: 'Active', party_id: party, team_id: team, po_wo_date: '2026-02-01' });
     // CW PAC and TE PAC dates for the DLP columns
     const b13 = await makeTask(db, s, 'B13', 'approved', { actualDate: '2026-02-01' });
     await makeTask(db, s, 'MS7', 'approved', { actualDate: '2026-03-15' });
     // readiness: the HOTO package valid date is the later of the two dates
+    // 3991: the projection table is retired; the view reads the approved register record directly
     const rdy = await record(s, 'readiness_handover', null, { hoto_package_actual_date: '2026-06-01', access_keys_handover_date: '2026-06-03', obligations_closure_date: '2026-09-30' });
-    await db.query(`INSERT INTO readiness_handover (site_id, region_id, hoto_package_date, obligations_closure_date, register_record_id, record_version) VALUES ($1, 1, DATE '2026-06-01', DATE '2026-09-30', $2, 1)`, [s.id, rdy]);
     // Dismantle: the CW part has an RFD and a work end date; the TE part is still a draft with an RFD only
     const cwPart = await record(s, 'dismantle', 'cw', { rfd_date: '2026-07-01', work_start_date: '2026-07-05', work_end_date: '2026-07-09' });
     const tePart = await record(s, 'dismantle', 'te', { rfd_date: '2026-07-02' }, 'entry');
