@@ -334,6 +334,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/audit-log'],
   ['post', '/audit-log/exports'],
   ['get', '/audit-log/exports/:id/download'],
+  ['post', '/audit-log/archive/exports'],
+  ['get', '/audit-log/archive/exports/:id/download'],
   ['get', '/audit-log/field-changes'],
   ['get', '/audit-log/field-history'],
   ['get', '/audit-log/integrity'],
