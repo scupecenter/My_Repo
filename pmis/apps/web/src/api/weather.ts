@@ -25,8 +25,9 @@ export function useSetWeatherConfig() {
 }
 
 /** The cached forecast of every site the person can see. While the overlay is off the answer says so and the screens draw nothing. */
-export const useWeatherForecast = () =>
+export const useWeatherForecast = (enabled = true) =>
   useQuery({
+    enabled,
     queryKey: ["weatherForecast"],
     queryFn: () => api.get<WeatherForecast>("/weather/forecast"),
     staleTime: 5 * 60_000,

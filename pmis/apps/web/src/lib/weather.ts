@@ -23,3 +23,9 @@ export const CREDIT: Record<string, { text: string; href: string }> = {
   open_meteo: { text: "Weather data by Open-Meteo.com (CC BY 4.0)", href: "https://open-meteo.com/" },
   met_no: { text: "Weather data from MET Norway (CC BY 4.0)", href: "https://api.met.no/" },
 };
+
+/** The access call of one day for the field note: poor when heavy rain (or a storm) or strong wind crosses the thresholds of Settings; heat alone does not block access. */
+export const accessOf = (d: WeatherDay, th: WeatherForecast["thresholds"]): "good" | "poor" => {
+  const r = risksOf(d, th);
+  return r.includes("rain") || r.includes("wind") ? "poor" : "good";
+};
