@@ -1033,6 +1033,10 @@
     "no_tasks": "لا توجد مهام في هذا العرض.",
     "weekly_draft": "مسودة الحالة الأسبوعية",
     "weekly_draft_chip": "مسودة",
+    "weekly_link_milestone": "المرحلة",
+    "weekly_link_progress": "التقدم",
+    "weekly_link_issue": "مشكلة مفتوحة",
+    "weekly_link_stopped": "توقف عند",
     "weekly_draft_copy": "نسخ",
     "weekly_draft_copied": "تم النسخ",
     "weekly_draft_hint": "مجمّعة من بيانات الموقع الحالية. عدّلها قبل أي استخدام؛ لا يُحفَظ شيء ولا يُرسَل شيء."
