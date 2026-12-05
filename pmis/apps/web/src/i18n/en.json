@@ -616,6 +616,7 @@
     "ics": "Calendar file (.ics)"
   },
   "approvals": {
+    "region_chip": "Region: {name}",
     "standin_text": "You have {{count}} approvals waiting. Going away? Name a stand-in.",
     "standin_open": "Name a stand-in",
     "standin_dismiss": "Not today",
@@ -4403,6 +4404,7 @@
     },
     "phase": {
       "manual": "typed (override)",
+      "open_sites": "Open the sites of this phase",
       "title": "Phase scope",
       "hint": "Registered sites per project phase (cancelled sites left out) and how many are on air. Every figure and target is computed from the sites; nothing is typed.",
       "none": "No phase recorded",
@@ -4792,6 +4794,8 @@
       "compare_level_red": "Red",
       "compare_level_insufficient": "Not enough data",
       "finance_title": "Restricted financial summary",
+      "finance_open_advances": "Open advances",
+      "finance_open_invoices": "Open invoices",
       "finance_hint": "Advances and the amount disbursed against the completion of their assignments. Only the configured roles see this card; it is never in a share link or an export. Invoice ages come from the Invoices register: open invoices (not Paid or Cancelled) by age since the invoice date, and how many are past their due date.",
       "finance_advances": "Advances",
       "finance_open": "Open",
@@ -4812,6 +4816,7 @@
       "finance_on_open": "Disbursed on open work (LYD)"
     },
     "scurve": {
+      "open_sites": "Open the sites",
       "title": "Progress curve",
       "hint": "Planned against actual of the saved weekly snapshots, the weekly velocity and the date the curve reaches 100% at that velocity. Read only.",
       "open_project_status": "Open Project Status",
@@ -6624,6 +6629,7 @@
     "m_avg_days_assigned_to_access": "Days from assignment to access"
   },
   "contractorPerf": {
+    "region_chip": "Region: {name}",
     "none_hint": "Performance rows appear once contractors have contracts and activity.",
     "title": "Contractor performance",
     "note": "Worked out automatically from the delay days of the issues, the snags, the quality results, the Procurement orders and the contract end. Nothing is typed. The thresholds are set in Settings, Registers, Contractors.",

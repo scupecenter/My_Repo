@@ -5,6 +5,7 @@ import { ApiError } from "@/api/client";
 import { useCompanyScoreRanking } from "@/api/companyScore";
 import { avgTotal, bestFirst, scoreTone } from "@/lib/companyScoreGroups";
 import { Card } from "./dashboardBits";
+import { companiesRankingLink, useDashLinkFilters } from "./dashboardLinks";
 import { NoAccess } from "./dashboardNoAccess";
 
 type Ops = DashboardOps | undefined;
@@ -29,6 +30,7 @@ const pctText = (p: number | null | undefined) =>
  */
 export function OpsScorecardCard({ ops }: { ops: Ops }) {
   const { t } = useTranslation();
+  const dashFilters = useDashLinkFilters();
   if (!ops)
     return (
       <p className="text-mute" role="status" data-testid="dash-scorecard-loading">
@@ -42,7 +44,7 @@ export function OpsScorecardCard({ ops }: { ops: Ops }) {
       testid="dash-ops-scorecard"
       className="xl:col-span-2 print:break-inside-avoid"
       aside={
-        <Link to="/companies?tab=ranking" className="text-sm text-accent underline">
+        <Link to={companiesRankingLink(dashFilters)} className="text-sm text-accent underline">
           {t("dash.ops.open_performance")}
         </Link>
       }

@@ -1,3 +1,4 @@
+import { DashLinkProvider } from "./dashboardLinks";
 import { DashboardFlowPanel } from './dashboardFlow';
 import { useFlowSettings } from '@/api/dashboardFlow';
 import { CardToolsHost } from "@/components/CardTools";
@@ -1569,6 +1570,7 @@ export function Dashboard() {
       ) : (
         <>
           {/* F20 (owner default 2026-11-15): the counters card is on the PMO tab only, until the tab's layout is saved in the settings. */}
+          <DashLinkProvider value={{ region_id: q.region_id, cluster_code: q.cluster_code, project_phase: q.project_phase }}>
           <div className="flex justify-end gap-2 print:hidden" data-testid="dash-collapse-bar">
             <button
               type="button"
@@ -3031,6 +3033,7 @@ export function Dashboard() {
                 />
               )
           )}
+          </DashLinkProvider>
         </>
       )}
     </div>
