@@ -1,5 +1,7 @@
 # Gap 2 and extra 7: search coverage and link-aware search (Telecom Site Delivery Workspace)
 
+Status (checked against main 2026-12-04): built, code found: `registerReach` in `apps/api/src/search/search.service.ts`, `apps/web/src/api/search.ts`.
+
 Read only, no migration. `GET /search` (Ctrl+K) gains four groups and one change:
 
 - `risks`, `issues`, `invoices`: the records of those registers, each in its own group so they are not crowded out by other registers. The generic `registers` group leaves them out. Same module right and regions as the register (the helper `registerReach`).

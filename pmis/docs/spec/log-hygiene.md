@@ -1,5 +1,7 @@
 # Log hygiene (S-6 of the security review, no migration)
 
+Status (checked against main 2026-12-04): built, code found: `apps/api/src/common/redact.ts`, `apps/api/test/log-hygiene.test.ts`.
+
 No behaviour change; this makes "no secrets in the journal" enforceable.
 
 - `src/common/redact.ts`: `redact()` deep-masks sensitive keys (password, token, secret, OTP/TOTP, recovery code, authorization, cookie, private key, ...) in objects; `redactString()` masks the same keys in `key=value`, `key: value` and `"key":"value"` forms inside a free-text line.
