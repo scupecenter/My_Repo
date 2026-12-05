@@ -374,6 +374,7 @@ Planned for the end of the build, after the open work above is merged: multi-pro
 - 2026-12-03 (U-27 step 3, migration 4828, contract 0.15.4828): field list copy functions with parity and undo (not run by the migration). No key or permission change.
 - 2026-12-04 (U-27 step 4, migration 4833, contract 0.15.4833): register field fold into field_definitions behind the off-by-default setting fields.register_fold; fold/unfold/parity functions (not run by the migration), doors register_fold_state and admin_set_register_fold; routes GET/PUT /settings/register-fold. register_fields stays; no key, no permission change. Settings screen: next slice.
 - 2026-12-04 (U-27 step 5, contract 0.15.4833): the register field fold Settings screen (Settings > Registers > Field fold): switch, counts, parity, reason dialog; mock + test; uses the step-4 doors.
+=======
 
 - 2026-12-03 (DAY1-3, contract 0.15.4635): On-Air sites pulse on the map. 1 test file.
 - One-click grant (N-045G, web only, no migration, no contract change): the access requests panel has Grant View (only on a request that names a module): it adds View on that module to the one active profile the requester already holds, through the same profile PUT as Approve (step-up, reason, audit), then records the decision with that profile. A requester with no profile or several is told to use Approve. The unopenable-modules note has the same one click on its suggested profile. A profile is shared: everyone who holds it gets the View, and both dialogs say so. No permission evaluation change.
