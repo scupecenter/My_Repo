@@ -106,6 +106,7 @@ export function useAdjustment() {
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-stock'] }); void qc.invalidateQueries({ queryKey: ['wh-movements'] }); },
   });
 }
+
 /** RG-ASB (migration 2912): where the CW PAC form takes its quantities (as_built or net), and its save. */
 export type PacSettings = { qty_source: 'as_built' | 'net'; version: number };
 export const usePacSettings = () => useQuery({ queryKey: ['wh-pac-settings'], queryFn: () => api.get<PacSettings>('/warehouse/pac-settings') });
