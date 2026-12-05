@@ -19754,6 +19754,8 @@ export interface components {
             signed?: boolean;
             /** @description 0.15.377: this version is the stamped copy (form field `stamped`); absent when never marked. */
             stamped?: boolean;
+            /** @description 0.15.1611: the named shot of this version (form field `shot_type` on the upload, one of the slot `photo_shots`; 422 `unknown_shot` otherwise); null = untagged. */
+            shot_type?: string | null;
         };
         DocumentMarksSetting: {
             types: {
@@ -19789,6 +19791,10 @@ export interface components {
             photo_min_count?: number | null;
             /** @description 0.15.564: how many photos are still missing (current, not superseded image files); 0 when the minimum is met, null without a minimum. Informs only; nothing is blocked. */
             photos_missing?: number | null;
+            /** @description 0.15.1611: the named shots of the type (photo_rules.shot_types); null when it names none. */
+            photo_shots?: string[] | null;
+            /** @description 0.15.1611: when the type asks for its shots (photo_rules.shots_required, off by default), the named shots no current photo is tagged with yet; null when it does not ask. Informs only. */
+            shots_missing?: string[] | null;
             /** @enum {string} */
             kind?: "scanned_document" | "photo" | "email" | "report" | "excel_template" | "generated_form";
             mandatory: boolean;
@@ -27700,6 +27706,8 @@ export interface components {
             camera_only?: boolean;
             /** @description 0.15.875: with min_count, a task cannot be sent (submit) while a photo slot of the type has fewer current photos than the minimum (422 `mandatory_slots_missing`). Absent or false = off (default). Slots built before it was turned on and historical-load tasks are exempt. */
             blocks_send?: boolean;
+            /** @description 0.15.1611: with blocks_send, every named shot of shot_types must have a current photo tagged with it before the task is sent (422 `mandatory_slots_missing`, the gaps named in `TaskDetail.missing_for_submit`). Absent or false = off (default); the count minimum alone gates then. The tag is optional on each upload. */
+            shots_required?: boolean;
         };
         DocumentPlacement: {
             /** @enum {string} */

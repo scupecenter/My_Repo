@@ -90,7 +90,7 @@ function GeneratedCopy({ slot, generate }: { slot: DocumentSlot; generate: Gener
 export interface GenerateContext { siteId: string; siteCode: string; taskCode: string; /** a register record: the document is generated from this approved record (0711) */ recordId?: string }
 
 function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, onAddCandidate, busy, generate }: {
-  slot: DocumentSlot; canUpload: boolean; generate?: GenerateContext; onReplace?: (f: File, group: string) => void; onFile: (f: File, marks?: { signed: boolean; stamped: boolean }) => void; onWithdraw: (fileId: string) => void; onDeclare: () => void; onAddCandidate: (label: string) => void; busy: boolean;
+  slot: DocumentSlot; canUpload: boolean; generate?: GenerateContext; onReplace?: (f: File, group: string) => void; onFile: (f: File, marks?: { signed: boolean; stamped: boolean }, shot?: string) => void; onWithdraw: (fileId: string) => void; onDeclare: () => void; onAddCandidate: (label: string) => void; busy: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const [over, setOver] = useState(false);
@@ -103,7 +103,9 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
   const needsMarks = slot.needs_signature === true || slot.needs_stamp === true;
   const [signed, setSigned] = useState(true);
   const [stamped, setStamped] = useState(true);
-  const give = (f: File) => onFile(f, needsMarks ? { signed: slot.needs_signature === true && signed, stamped: slot.needs_stamp === true && stamped } : undefined);
+  // 1611: a photo type that names its shots lets the uploader tag this photo with one (optional; untagged never fails the upload)
+  const [shot, setShot] = useState('');
+  const give = (f: File) => onFile(f, needsMarks ? { signed: slot.needs_signature === true && signed, stamped: slot.needs_stamp === true && stamped } : undefined, shot.trim() === '' ? undefined : shot.trim());
   const drop = (e: DragEvent) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (f && canUpload) give(f); };
   // Item 14 widened to every document slot (tasks and register records): the slot's format list - set in Settings on the document
   // definitions - is the gate. Annotate where a PNG can land, a short field video where the slot allows a video format (or lists no
@@ -129,6 +131,7 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
       <span className="text-xs">{size(f.size_bytes)}</span>
       {f.signed && <span className="chip bg-doneBg text-doneInk" data-testid={`file-signed-${f.id}`}>{t('docs.signed')}</span>}
       {f.stamped && <span className="chip bg-doneBg text-doneInk" data-testid={`file-stamped-${f.id}`}>{t('docs.stamped')}</span>}
+      {f.shot_type && <span className="chip bg-card2" data-testid={`file-shot-${f.id}`}>{f.shot_type}</span>}
       {f.unknown_capture_date && <span className="chip bg-waitBg text-waitInk" data-testid={`file-unknown-date-${f.id}`}>{t('docs.unknown_capture')}</span>}
       {f.capture_date && <span className="text-xs" data-testid={`file-capture-${f.id}`}>{t('docs.captured', { date: f.capture_date.slice(0, 10) })}</span>}
       {canUpload && !old && <button type="button" className="btn ms-auto px-1 py-0.5 text-xs" aria-label={t('docs.withdraw')} data-testid={`file-withdraw-${f.id}`} disabled={busy} onClick={() => onWithdraw(f.id)}><Trash2 size={12} /></button>}
@@ -145,6 +148,7 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
       <div className="my-1" data-testid={`slot-labels-${slot.id}`}><LabelPicker kind="document" refId={slot.id} /></div>
       <p className="text-xs text-mute" data-testid={`slot-limits-${slot.id}`}>{t('docs.limits', { formats: (slot.formats ?? []).join(', '), mb: slot.max_size_mb ?? 20 })}{slot.max_files ? ` · ${t('docs.max_files', { n: slot.max_files })}` : ''}</p>
       {(slot.photos_missing ?? 0) > 0 && <p className="mt-1 rounded-md bg-waitBg p-2 text-xs text-waitInk" data-testid={`slot-photos-missing-${slot.id}`}>{t('docs.photos_missing', { n: slot.photos_missing, min: slot.photo_min_count })}</p>}
+      {(slot.shots_missing?.length ?? 0) > 0 && <p className="mt-1 rounded-md bg-waitBg p-2 text-xs text-waitInk" data-testid={`slot-shots-missing-${slot.id}`}>{t('docs.shots_missing', { shots: (slot.shots_missing ?? []).join(', ') })}</p>}
       {slot.awaiting_signed_copy && <p className="mt-1 rounded-md bg-waitBg p-2 text-xs text-waitInk" data-testid={`slot-awaiting-signed-${slot.id}`}>{t('docs.awaiting_signed')}</p>}
       {slot.determination_pending && <p className="mt-1 rounded-md bg-waitBg p-2 text-xs text-waitInk" data-testid={`slot-pending-${slot.id}`}>{t('docs.determination_pending')}</p>}
       {slot.inherited_approval && <p className="mt-1 text-xs text-mute" data-testid={`slot-inherited-${slot.id}`}>{t('docs.inherited_approval')}</p>}
@@ -163,6 +167,16 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
         <div className="mt-1">
           <button type="button" className="inline-flex items-center gap-1 text-xs text-link" aria-expanded={history} data-testid={`slot-history-${slot.id}`} onClick={() => setHistory(!history)}><History size={12} />{t('docs.history', { count: older.length })}</button>
           {history && <ul className="mt-1 space-y-1 border-s border-line ps-2 text-sm text-mute" data-testid={`slot-history-list-${slot.id}`}>{older.map((f) => fileLine(f, true))}</ul>}
+        </div>
+      )}
+      {canUpload && slot.kind === 'photo' && (slot.photo_shots?.length ?? 0) > 0 && (
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs" data-testid={`slot-shot-row-${slot.id}`}>
+          <label className="flex items-center gap-1">{t('docs.shot_pick')}
+            <select className="input w-auto py-0.5" data-testid={`slot-shot-${slot.id}`} value={shot} onChange={(e) => setShot(e.target.value)}>
+              <option value="">{t('docs.shot_none')}</option>
+              {(slot.photo_shots ?? []).map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
+          </label>
         </div>
       )}
       {canUpload && needsMarks && (
@@ -272,10 +286,10 @@ export function SlotList({ slots, target, edit, suggestFor, generate }: { slots:
   const active = slots.filter((s) => s.status !== 'not_required' || s.determination_pending);
   const optional = slots.filter((s) => s.status === 'not_required' && !s.determination_pending);
   const uploadable = active.filter((s) => slotUploadable(s, edit));
-  const send = (slot: DocumentSlot, file: File, marks?: { signed: boolean; stamped: boolean }, replaceGroup?: string): Promise<boolean> => {
+  const send = (slot: DocumentSlot, file: File, marks?: { signed: boolean; stamped: boolean }, replaceGroup?: string, shot?: string): Promise<boolean> => {
     const pre = precheck(t, slot, file);
     if (pre) { toast(`${file.name}: ${pre}`, 'err'); return Promise.resolve(false); }
-    return up.mutateAsync({ slot, file, marks, replaceGroup }).then(() => true, (e) => { toast(`${file.name}: ${uploadMessage(t, e, slot)}`, 'err'); return false; });
+    return up.mutateAsync({ slot, file, marks, replaceGroup, shot }).then(() => true, (e) => { toast(`${file.name}: ${uploadMessage(t, e, slot)}`, 'err'); return false; });
   };
   const sendMany = async (rows: Pending[]) => {
     setMulti(null);
@@ -299,7 +313,7 @@ export function SlotList({ slots, target, edit, suggestFor, generate }: { slots:
         {active.map((s) => (
           <SlotCard key={s.id} slot={s} canUpload={slotUploadable(s, edit)} busy={busy}
             generate={generate}
-            onFile={(f, m) => void send(s, f, m)}
+            onFile={(f, m, shot) => void send(s, f, m, undefined, shot)}
             onReplace={(f, group) => void send(s, f, undefined, group)}
             onWithdraw={(fileId) => act(del.mutateAsync({ slotId: s.id, fileId }))}
             onDeclare={() => act(add.mutateAsync({ doc_code: s.doc_code, candidate_label: s.candidate_label ?? null }))}
