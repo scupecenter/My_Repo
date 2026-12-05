@@ -108,6 +108,7 @@ import { BatchEditBar } from "@/components/BatchEditBar";
 import { useBatchEdit } from "@/lib/useBatchEdit";
 import { MoreMenu, PageHeader } from "@/components/PageHeader";
 import { EntityQrButton, recordLabel } from "@/components/EntityQr";
+import { Tip } from "@/components/Tip";
 import { displayAttrs, PastedChip, ROWNO_COL, RowNo, SearchBox, ShownFooter, TableCount, TableToolbar } from "@/components/TableStandard";
 import type { CountedPage } from "@/api/types";
 import {
@@ -754,12 +755,14 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
           <>
             <b className="mono">{r.site_code ?? "-"}</b>
             {r.locked && (
-              <span
-                data-testid="reg-locked-badge"
-                className="ms-2 rounded bg-hover px-1.5 text-xs text-mute"
-              >
-                {t("registers.locked_badge")}
-              </span>
+              <Tip text={t("registers.locked_badge")}>
+                <Lock
+                  size={12}
+                  className="ms-1 inline text-mute"
+                  aria-label={t("registers.locked_badge")}
+                  data-testid="reg-locked-badge"
+                />
+              </Tip>
             )}
           </>
         );
