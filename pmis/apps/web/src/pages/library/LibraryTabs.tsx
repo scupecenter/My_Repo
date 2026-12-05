@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router-dom';
 import { useLibraryForms } from '@/api/library';
 
-/** The three pages of the Library: Forms (generate and print), Templates (create, edit and approve; only for who may configure) and Archive. */
+/** The pages of the Library: Forms (generate and print), Templates (create, edit and approve; only for who may configure), Archive, Disposal (WH-18, read-only) and Media. */
 export function LibraryTabs() {
   const { t } = useTranslation();
   const forms = useLibraryForms();
@@ -10,6 +10,7 @@ export function LibraryTabs() {
     { to: '/library/forms', key: 'forms', show: true },
     { to: '/library/templates', key: 'templates', show: !!forms.data?.can_configure },
     { to: '/library/archive', key: 'archive', show: true },
+    { to: '/library/disposal', key: 'disposal', show: true },
     { to: '/library/media', key: 'media', show: true },
   ].filter((x) => x.show);
   return (
