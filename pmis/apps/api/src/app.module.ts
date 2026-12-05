@@ -253,6 +253,8 @@ import { EntityKindsController } from './relations/entity-kinds.controller';
 import { EntityKindsService } from './relations/entity-kinds.service';
 import { LinkTypesController } from './relations/link-types.controller';
 import { LinkTypesService } from './relations/link-types.service';
+import { FileSourcesController } from './relations/file-sources.controller';
+import { FileSourcesService } from './relations/file-sources.service';
 import { P4cController } from './registers/p4c.controller';
 import { FleetController } from './registers/fleet.controller';
 import { FleetService } from './registers/fleet.service';
@@ -420,6 +422,7 @@ TrainingModeController, CapacityController, DashboardController, DashboardShares
       FinanceBudgetController, // 0.15.673 (0673): budget and cost tracking
       EntityKindsController,
       LinkTypesController,
+      FileSourcesController,
     ],
     providers: [
       CustomWidgetsService, // 0.15.594 (own line)
@@ -488,6 +491,7 @@ TrainingModeService, CapacityService, DashboardService, DashboardSharesService, 
       { provide: APP_FILTER, useClass: ProblemFilter },
       EntityKindsService,
       LinkTypesService,
+      FileSourcesService,
     ],
   })
   class AppModule {}
