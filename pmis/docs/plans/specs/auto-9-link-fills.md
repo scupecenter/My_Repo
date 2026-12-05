@@ -9,4 +9,4 @@ Reuses the register links of D60 (`register_links`, 0409/0410, Settings > Regist
 - Typical use once the owner adds rules: an approved invoice fills the delivery or invoice-number field of its order; an approved delivery note fills the delivery date.
 - `data_reset_plan()` lists the table as KEEP (config), patched in place; `pmis_reset_owner` has its grants.
 
-Not covered on purpose: no import/export template (a short list of rules, edited in Settings); no fill into an approved record (it would need a new version, which is the approval path); no seeded rule. Manual entry stays possible: a person can still type the field before the approval, and it is never overwritten. No AI features.
+Not covered on purpose: no import/export template (a short list of rules, edited in Settings); no fill into an approved record (it would need a new version, which is the approval path); no seeded rule in 0772 (migration 5122, C3-01, seeds three delivery and invoice rules, all off; see `docs/specs/c3-01-link-fills-seed.md`). Manual entry stays possible: a person can still type the field before the approval, and it is never overwritten. No AI features.

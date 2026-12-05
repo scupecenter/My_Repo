@@ -19,7 +19,9 @@ beforeAll(async () => {
   const pick = await db.query(`SELECT l.register_key, l.field_code AS link_field, l.target_register, s.code AS source_field, t.code AS target_field, s.field_type
       FROM register_links l JOIN register_fields s ON s.register_key = l.register_key AND NOT s.derived AND s.field_type = 'text' AND s.code <> l.field_code
       JOIN register_fields t ON t.register_key = l.target_register AND NOT t.derived AND t.field_type = s.field_type
-     WHERE l.is_active AND l.register_key <> l.target_register ORDER BY l.sort_order, s.code, t.code LIMIT 25`);
+     WHERE l.is_active AND l.register_key <> l.target_register
+       AND NOT EXISTS (SELECT 1 FROM register_link_fills x WHERE x.register_key = l.register_key AND x.link_field = l.field_code AND x.target_field = t.code)
+     ORDER BY l.sort_order, s.code, t.code LIMIT 25`);
   pairs = pick.rows;
 });
 afterAll(async () => { await db.end(); });
