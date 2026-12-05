@@ -53,6 +53,8 @@ import { RecordTemplatesService } from './record-templates/record-templates.serv
 import { SavedViewsController } from './views/saved-views.controller';
 import { SavedViewsService } from './views/saved-views.service';
 import { FilterCatalogService } from './views/filter-catalog.service';
+import { AskController } from './ask/ask.controller';
+import { AskService } from './ask/ask.service';
 import { InsightsController } from './insights/insights.controller';
 import { InsightsService } from './insights/insights.service';
 import { StageTimesController } from './insights/stage-times.controller';
