@@ -46,6 +46,8 @@ import { ListCataloguesService } from './registers/list-catalogues.service';
 import { FollowController } from './follow/follow.controller';
 import { FollowService } from './follow/follow.service';
 import { PresenceController } from './presence/presence.controller';
+import { DocsController } from './docs/docs.controller';
+import { DocsService } from './docs/docs.service';
 import { LabelsController } from './labels/labels.controller';
 import { LabelsService } from './labels/labels.service';
 import { RecordTemplatesController } from './record-templates/record-templates.controller';
@@ -404,6 +406,7 @@ GuestAccessController,
       CompanyScoreController,
       CompanyRecordsController, CompanyOnboardingController,
       PresenceController,
+      DocsController, // 0.15.4258 (FT-09 collab docs)
       SavedViewsController,
       LabelsController, // 0.15.620 (personal labels)
       RecordTemplatesController, // 0.15.621 (personal record templates)
@@ -476,6 +479,7 @@ GuestAccessService,
       LabelsService, // 0.15.620
       RecordTemplatesService, // 0.15.621
       SearchService, // 0.15.17 (F4)
+      DocsService, // 0.15.4258
       MasterExportService, ExportSchedulesService, WeeklyPackService, PdfService, // dashboard item 7 (0.15.861) // 0.15.34
       AbsencesService, ReassignmentService, // 0.15.54 (migration 0140)
       DailyPlanService, // 0.15.67 (migration 0149)
