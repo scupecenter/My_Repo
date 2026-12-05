@@ -1,5 +1,6 @@
 import { CheckCircle2, Clock, Eye } from 'lucide-react';
 import { useState } from 'react';
+import { LabelPicker } from './LabelPicker';
 import { useTranslation } from 'react-i18next';
 import { useIssueRisks, useRiskIssues, useDismantleOrders, useDismantleRns, useOrderReceipts, useWarehouseOrders, useAdvanceOptions, useInvoiceSuppliers, useRegisterLinkOptions, useRegisterLinkSuggest, useHlcLegacyMigration, useSetHlcPurchaseRequests, type HlcLegacyMigration } from '@/api/p4c';
 import type { RegisterRecord } from '@/api/types';
@@ -265,6 +266,7 @@ export function RiskIssues({ entityId }: { entityId: string }) {
                 <span className="font-semibold">{r.pending_issue ?? r.record_id.slice(0, 8)}</span>
                 <span>{r.raised_date ?? ''}</span>
                 <span className="text-mute">{r.issue_status ?? r.state}</span>
+                <LabelPicker kind="issue" refId={r.record_id} />
               </li>
             ))}
           </ul>
