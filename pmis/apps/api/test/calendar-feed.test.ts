@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -33,6 +35,13 @@ describe('feed writer, ENG-8 kinds', () => {
     expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(6);
     expect(ics).toContain('DTSTART;VALUE=DATE:20261202');
   });
+
+  it('writes the five gap 14 kinds (contract end, lease end, absence, acceptance test, deliverable due) as all-day lines', () => {
+    const kinds = ['contract_end', 'lease_end', 'absence', 'acceptance_test', 'deliverable_due'] as const;
+    const ics = buildFeedIcs(kinds.map((kind, i) => ({ uid: `${kind}-${i}`, kind, date: '2026-12-05', site_code: '', title: kind, code: 'C' })), new Date('2026-11-28T00:00:00Z'));
+    expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(5);
+    expect(ics).toContain('DTSTART;VALUE=DATE:20261205');
+  });
 });
 
 describe('personal calendar feed', () => {
@@ -62,5 +71,22 @@ describe('personal calendar feed', () => {
   });
   it('answers 404 for a malformed link', async () => {
     expect((await new Api(app).raw('get', '/me/calendar-feed/nope.ics')).status).toBe(404);
+  });
+});
+
+describe('migration 4130, gap 14 kinds', () => {
+  const sql = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '4130_calendar_feed_more_kinds', 'migration.sql'), 'utf8');
+  const kinds = ['contract_end', 'lease_end', 'absence', 'acceptance_test', 'deliverable_due'];
+  it('adds each kind to the seed (false), the validation list and one guarded feed branch, with no table or grant to the application role', () => {
+    for (const k of kinds) {
+      expect(sql).toContain(`"${k}": false`);
+      expect(sql).toContain(`'${k}'`);
+      expect(sql).toContain(`calendar_feed_kind_on('${k}')`);
+    }
+    expect(sql).not.toMatch(/CREATE TABLE|GRANT EXECUTE ON FUNCTION %s TO pmis_app/);
+    expect(sql.match(/ {4}UNION ALL/g)).toHaveLength(5);
+  });
+  it('the SQL mirror is identical', () => {
+    expect(readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '4130_calendar_feed_more_kinds.sql'), 'utf8')).toBe(sql);
   });
 });
