@@ -248,6 +248,29 @@ export const warrantyDlp: RegisterDefinition = {
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
   ],
 };
+
+// G-6 (migration 5063): O&M Plan & Fault Tickets.
+export const omTickets: RegisterDefinition = {
+  register_key: 'om_tickets', name_en: 'O&M Plan & Fault Tickets', name_ar: 'خطة التشغيل والصيانة وتذاكر الأعطال', module_key: 'om_tickets', site_scoped: true, multiple_per_site: true, approval_levels: 2,
+  fields: [
+    F('row_kind', 'Kind', 'النوع', 'list', 'Row', { required: true, in_list: true, options: ['Plan', 'Fault'] }),
+    F('ref_no', 'Reference', 'المرجع', 'text', 'Row', { required: true, in_list: true }),
+    F('serial_no', 'As-Built Serial', 'الرقم التسلسلي', 'text', 'Row', { in_list: true }),
+    F('om_status', 'Status', 'الحالة', 'list', 'Row', { required: true, in_list: true, options: ['Planned', 'Open', 'InProgress', 'Done', 'Cancelled'] }),
+    F('interval_months', 'Interval (months)', 'الدورية (أشهر)', 'number', 'Plan'),
+    F('next_due_date', 'Next Maintenance Due', 'موعد الصيانة القادم', 'date', 'Plan', { in_list: true }),
+    F('fault_date', 'Fault Date', 'تاريخ العطل', 'date', 'Fault', { in_list: true }),
+    F('severity', 'Severity', 'الشدة', 'list', 'Fault', { in_list: true, options: ['Critical', 'Major', 'Minor'] }),
+    F('fault_text', 'Fault Description', 'وصف العطل', 'text', 'Fault'),
+    F('closed_date', 'Closed', 'تاريخ الإغلاق', 'date', 'Fault'),
+    F('spares_used', 'Spares Used', 'قطع الغيار', 'text', 'Spares'),
+    F('spares_qty', 'Spares Quantity', 'كمية القطع', 'number', 'Spares'),
+    F('as_built_record_id', 'As-Built Record', 'سجل كما نُفّذ', 'text', 'Links'),
+    F('warranty_record_id', 'Warranty Record', 'سجل الضمان', 'text', 'Links'),
+    F('contractor_record_id', 'Contractor', 'المقاول', 'text', 'Links', { in_list: true }),
+    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
+  ],
+};
 // Owner approval 2026-11-26 (migration 0183): Incidents & Security, one register for safety incidents, near-misses and security events.
 export const incidents: RegisterDefinition = {
   register_key: 'incidents', name_en: 'Incidents & Security', name_ar: 'الحوادث والأمن', module_key: 'incidents', site_scoped: true, multiple_per_site: true, approval_levels: 2,
@@ -306,7 +329,7 @@ export const REGISTER_DEFS: RegisterDefinition[] = [
   more('quality', 'Quality', 'الجودة', 'quality', true, ['qc', 'snag', 'itp', 'ncr']), more('issues', 'Issue Log', 'سجل المشاكل', 'issues', true), more('risks', 'Risk Register', 'سجل المخاطر', 'risks', false),
   more('change_control', 'Change Control', 'ضبط التغيير', 'change_control', true), more('readiness_handover', 'Readiness & Handover', 'الجاهزية والتسليم', 'readiness', true),
   more('as_built', 'As-Built', 'كما نُفّذ', 'as_built', true, ['cw_part', 'te_part']), meetings,
-  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, contractBoq, warrantyDlp, invoices, deliverables, toolsEquipment,
+  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, contractBoq, warrantyDlp, omTickets, invoices, deliverables, toolsEquipment,
 ];
 /** The template of each register (contract 0.7.0: one `TPL-*` per register, issued by the database). Only these four have a sample upload in the mock. */
 // 0.15.240: intake triage on the Issue Log and the Change Control Log (RegisterDefinition.triage_enabled)
@@ -322,6 +345,7 @@ export const TEMPLATE_OF_REGISTER: Record<string, string> = {
   deliverables: 'TPL-DELIVERABLES',
   incidents: 'TPL-INCIDENTS',
   tools_equipment: 'TPL-TOOLS-EQUIPMENT',
+  om_tickets: 'TPL-OM-TICKETS',
   contract_boq: 'TPL-CONTRACT-BOQ',
   warranty_dlp: 'TPL-WARRANTY-DLP',
 };
