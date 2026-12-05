@@ -9,7 +9,7 @@ import type { ContractorRulesInput, Holiday, NotificationPolicyInput, SecurityLo
 import { tripoliToday } from '@/lib/today';
 import { weightIssues } from '@/lib/weights';
 import { NAV_SIDE } from '@/lib/navLayout';
-import { accountKeyOf, capacityPlan, CARD_KEYS, cred, db, identity, loginBgSlots, loginPage, loginPagePublic, putUiAssetBytes, save, stepUpValid, uiAssetBytesOf, viewer, aiConfig, aiCalls } from './db';
+import {accountKeyOf, capacityPlan, CARD_KEYS, cred, db, identity, loginBgSlots, loginPage, loginPagePublic, putUiAssetBytes, save, stepUpValid, uiAssetBytesOf, viewer, aiConfig, aiCalls} from './db';
 import { BRANDS, isBrand } from '@/lib/brands';
 import { APPEARANCE_OPTIONS } from '../lib/appearance';
 import { guard, page, problem, stepUp } from './handlers';
@@ -1417,6 +1417,7 @@ export const settingsHandlers = [
     });
     return HttpResponse.json({ horizon_weeks: c.horizon_weeks, weeks, regions, undated_tasks: 0 });
   }),
+
   // ------------------------------------------------------------------ 0.15.1661: the AI connection (Settings > AI), access off by default (no read, no write); a provider key is write-only; the calls page is the per-use audit
   http.get(`${B}/settings/ai`, () => {
     const g = guard(); if (g) return g;
