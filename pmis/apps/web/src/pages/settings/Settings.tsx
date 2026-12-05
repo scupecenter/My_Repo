@@ -339,6 +339,7 @@ export function SettingsRoutes() {
           <Route path="policy" element={<Notifications />} />
           <Route path="threads" element={<CommentThreadsSettings />} />
           <Route path="mail" element={<><MailPolicy /><MailKinds /></>} />
+          <Route path="automation" element={<AutomationCentre />} />
           <Route path="expiry" element={<ExpiryRadar />} />
           <Route path="automation" element={<AutomationCentre />} />
           <Route path="outbound" element={<OutboundSettings />} />

@@ -43,6 +43,9 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.853 (2026-11-28): the intake triage queue shows who the assignment rules offered a record to (migration 0853, mirror `db/sql/0853_triage_assignee.sql`). Additive. `RegisterRecord.triage.assignee` (optional `UserRef`) is the person an enabled assignment rule (`applies_to` record, Settings > Alerts > Automation) picked among the L2 holders of the register's Matrix row when the record entered triage `pending`; the person is notified (`task_assigned`). `GET /registers/{register_key}/records` takes `triage_assignee=me` (the signed-in user's queue). Notification only: the rule never accepts, rejects, merges or defers, and any L2 holder still decides. No grant, role or default changes.
+    - 0.15.4908 (2026-11-28) assignment rules, auto-assign on top of the Responsibility Matrix (migration 0622, mirror `db/sql/0622_assignment_rules.sql`). Additive. `GET`/`POST /settings/assignment-rules` and `PATCH /settings/assignment-rules/{rule_id}` (System Admin). When a level opens with the rule any one and nobody was named, the most specific enabled rule (region 4, task code or register key 2, level kind 1; older first) whose person is already eligible for that level names that person as the one holding the ball and notifies them; the same pin an assignment by hand sets. A rule never adds a holder and all-members levels are untouched. Hide, never delete. Audit `assign_rule_create`, `assign_rule_update`, `assign_rule_remove`. No grant, role or permission change.
+    - 0.15.473 (2026-11-28): the Automation centre over the alert rules (migration 0614, mirror `db/sql/613_automation_centre.sql`). Additive, notifications only. New `GET /settings/alert-rules/runs` (`getAlertRuleRuns`, System Admin): the last 50 runs of the rules (`rule_code`, `kind`, `run_at`, `fired` targets). The catalogue of `GET /settings/alert-rules` gains `templates`: the closed list of ready-made rules the centre offers (they only fill the form; saving goes through the existing create call with its checks and reason). The daily job now records one run row per enabled rule (new table `alert_rule_runs`, a LOG table of the data reset) and, when a rule fired, one audit row `alert_rule_run` written by the system (no actor, via job, job_name `alert_rules`). No rule, kind, audience, permission or grant changes.
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
     - 0.15.3150 (2026-12-02): ENG-28, one shared calendar engine (migration 3150, mirror `db/sql/3150_calendar_engine.sql`). Additive. New `GET /settings/calendar/engine` (`getCalendarEngine`, every signed-in user; `CalendarEngine`: `enabled`, `version` the ETag, `can_edit`) and `PUT /settings/calendar/engine` (`setCalendarEngine`, `CalendarEngineInput`: `enabled` and a `reason`; If-Match; a System Admin or a delegate of `calendars` edit for all regions, the door the calendar settings already use; audited as `calendar_engine_update`). The switch is off by default and with it off every behaviour is the one before. On, the escalation of the notification policy counts working days with the shared engine (the default calendar, holidays taken out) and the dashboard calendar flag is read from the same engine. No new permission, table or role. Spec `docs/specs/eng-28-calendar-engine.md`.
@@ -18159,6 +18162,10 @@ paths:
         in: query
         description: '0.15.240: only records whose intake triage is in this state (triage-enabled registers).'
         schema: {$ref: '#/components/schemas/TriageState'}
+      - name: triage_assignee
+        in: query
+        description: '0.15.853: `me` = only records the assignment rules offered to the signed-in user for triage.'
+        schema: {type: string, enum: [me]}
       - name: entity_id
         in: query
         description: All versions of one logical record.
@@ -24951,6 +24958,72 @@ paths:
         '204': {description: Open again.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /settings/assignment-rules:
+    get:
+      tags: [settings]
+      operationId: listAssignmentRules
+      summary: Assignment rules (0.15.4908)
+      description: 0.15.4908 (migration 0622). System Admin only. The rules that name who a level opens to, oldest first (hidden ones are left out).
+      x-db-path: assignment_rules_json
+      responses:
+        '200':
+          description: The rules.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: {$ref: '#/components/schemas/AssignmentRule'} }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: createAssignmentRule
+      summary: Add an assignment rule (0.15.4908)
+      description: System Admin only. A rule names a person for a task or register level, optionally limited to a region, a task code or register key, and a level kind. It never adds a holder. At run time the person must already be eligible by the matrix, the grants and the region, or the rule is skipped. Audit `assign_rule_create`.
+      x-db-path: assignment_rule_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AssignmentRuleInput'}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AssignmentRuleSaved'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/assignment-rules/{rule_id}:
+    parameters:
+      - {name: rule_id, in: path, required: true, schema: {type: string, format: uuid}}
+    patch:
+      tags: [settings]
+      operationId: updateAssignmentRule
+      summary: Change, switch off or remove an assignment rule (0.15.4908)
+      description: System Admin only. If-Match is the rule `version` (412 when it moved). Sending removed true hides it (never deleted). Audit `assign_rule_update` or `assign_rule_remove`.
+      x-db-path: assignment_rule_save
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AssignmentRuleInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AssignmentRuleSaved'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /plan-freezes:
     get:
       tags: [reports]
@@ -25148,8 +25221,7 @@ paths:
                         context: {type: [string, 'null'], description: 'The register key of a register record, or null.'}
                         label_ids: {type: array, items: {type: string, format: uuid}}
         '401': {$ref: '#/components/responses/Unauthorized'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /labels/{id}:
     patch:
       tags: [labels]
@@ -29219,6 +29291,38 @@ components:
         parent_id: { type: [string, 'null'], format: uuid, description: '0.15.833 (0833). The first comment of the thread this one answers; null for a first comment. One level only.' }
         cell_key: { type: [string, 'null'], maxLength: 80, description: '0.15.833 (0833). The field of the record the comment is about (a register field code or a task field such as actual_date); null for a comment on the whole record. A reply keeps the field of its thread.' }
         created_at: { type: string, format: date-time }
+    AssignmentRuleInput:
+      type: object
+      additionalProperties: false
+      properties:
+        applies_to: { type: string, enum: [task, record] }
+        region_id: { type: [integer, 'null'] }
+        item_key: { type: [string, 'null'], maxLength: 80, description: 'A task definition code (task) or a register key (record); empty means any.' }
+        level_kind: { type: [string, 'null'], enum: [entry, review, approve, null] }
+        user_id: { type: string, format: uuid }
+        enabled: { type: boolean }
+        note: { type: [string, 'null'], maxLength: 300 }
+        removed: { type: boolean, description: 'true hides the rule (PATCH only).' }
+    AssignmentRuleSaved:
+      type: object
+      required: [id, version]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer }
+    AssignmentRule:
+      type: object
+      required: [id, applies_to, user_id, enabled, version]
+      properties:
+        id: { type: string, format: uuid }
+        applies_to: { type: string, enum: [task, record] }
+        region_id: { type: [integer, 'null'] }
+        item_key: { type: [string, 'null'] }
+        level_kind: { type: [string, 'null'] }
+        user_id: { type: string, format: uuid }
+        user_name: { type: [string, 'null'] }
+        enabled: { type: boolean }
+        note: { type: [string, 'null'] }
+        version: { type: integer }
     TaskChecklistItem:
       type: object
       required: [id, position, label, done, done_by, done_at]
@@ -33868,6 +33972,7 @@ components:
             state: { $ref: '#/components/schemas/TriageState' }
             note: { type: [string, 'null'] }
             by: { $ref: '#/components/schemas/UserRef' }
+            assignee: { $ref: '#/components/schemas/UserRef', description: '0.15.853. The person an assignment rule offered the record to (notification only; any L2 holder may decide).' }
             at: { type: [string, 'null'], format: date-time }
             duplicate_of: { type: [string, 'null'], format: uuid, description: 'For a record merged as a duplicate: the surviving record.' }
         entity_id: { type: string, format: uuid, description: 'The logical record; every version of it shares this id. The approved values are projected into the register table with the same id.' }

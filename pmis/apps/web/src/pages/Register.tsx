@@ -136,7 +136,7 @@ import {
 import { registerErrorMessage } from "@/lib/registerErrors";
 import { isCustomKey, isLive, OWNER_NOTE } from "@/lib/registerForms";
 
-const RF_KEYS = ["q", "region_id", "state", "record_type", "triage"] as const;
+const RF_KEYS = ["q", "region_id", "state", "record_type", "triage", "triage_assignee"] as const;
 // W2: a saved view also keeps the layout (list, wide, board, map) and the board's grouping and swimlane, as #185 does for Site Master
 const LAYOUT_KEYS = ["layout", "board_by", "lane", "calf", "chx", "chm", "chk", "tl", "pvr", "pvc", "pvm"] as const;
 type RegisterView = RecordFilters & {
@@ -210,6 +210,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     state: sp.get("state") ?? "",
     record_type: sp.get("record_type") ?? "",
     triage: sp.get("triage") ?? "",
+    triage_assignee: sp.get("triage_assignee") ?? "",
   };
   // F3 (0.15.31): the AND/OR filter tree lives in the URL as JSON (adv) and goes to the server as `filter`, which compiles it
   const adv = sp.get("adv") ?? "";
@@ -308,6 +309,9 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     { key: "state", label: t("registers.all_states"), kind: "text", hidden: true, value: f.state, set: set("state"), chip: `${t("registers.state")}: ${f.state ? t(`regState.${f.state}`) : ""}` },
     ...(def.triage_enabled
       ? [{ key: "triage", label: t("registers.triage_all"), group: "fields", kind: "enum" as const, options: ["pending", "accepted", "deferred", "rejected", "merged"].map((x) => ({ value: x, label: t(`triageState.${x}`) })), value: f.triage ?? "", set: set("triage") }]
+      : []),
+    ...(def.triage_enabled
+      ? [{ key: "triage_assignee", label: t("registers.triage_filter_assignee"), group: "fields", kind: "enum" as const, options: [{ value: "me", label: t("registers.triage_mine") }], value: f.triage_assignee ?? "", set: set("triage_assignee") }]
       : []),
     ...(def.record_types?.length && !tabDefs.length
       ? [{ key: "record_type", label: t("registers.record_type"), group: "fields", kind: "enum" as const, options: def.record_types.map((x) => ({ value: x, label: x.toUpperCase() })), value: f.record_type, set: set("record_type") }]
