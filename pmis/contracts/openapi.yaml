@@ -4,6 +4,7 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.1471 (2026-12-01): ENG-14 on top of N-090, the OCR options of scanned documents (migration 1471, mirror `db/sql/1471_document_ocr_options.sql`). Additive, no change to 0.15.892. New `PUT /admin/document-search-index/ocr-options` (System Admin, a reason, If-Match = `ocr_options_version`, audited) saves the languages (ara, eng, ara+eng), pages read per PDF (1 to 100), largest file in MB (1 to 100) and files per run (1 to 20) of the pass that `documents.ocr_enabled` switches on; the defaults are the values used before (ara+eng, 20 pages, 15 MB, 20 files). `GET /admin/document-search-index` gains `ocr_options` and `ocr_options_version`. The pass also finds image and PDF files by name, and every file is still read once (`ocr_at`).
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
@@ -1089,6 +1090,42 @@ paths:
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
   # ------------------------------------------------------------------ auth
+  /admin/document-search-index/ocr-options:
+    put:
+      tags: [documents]
+      operationId: setDocumentSearchOcrOptions
+      summary: Save the OCR options of scanned documents (System Admin)
+      description: '0.15.1471 (migration 1471, `admin_save_document_ocr_options`): languages, pages per PDF, largest file and files per run of the OCR pass. System Admin only, a reason and If-Match (`ocr_options_version` of the status answer), audited. The switch stays with `ocr-enabled`.'
+      parameters:
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                langs: { type: string, enum: [ara, eng, ara+eng, eng+ara] }
+                max_pages: { type: integer, minimum: 1, maximum: 100 }
+                max_mb: { type: integer, minimum: 1, maximum: 100 }
+                batch: { type: integer, minimum: 1, maximum: 20 }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocumentSearchOcrOptions'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /auth/login:
     get:
       tags: [auth]
@@ -27775,7 +27812,30 @@ components:
         ocr_enabled: { type: boolean, description: '0.15.892: the OCR switch `documents.ocr_enabled` (default off).' }
         ocr_version: { type: integer, description: '0.15.892: the version of the OCR switch, sent as If-Match to `PUT /admin/document-search-index/ocr-enabled`.' }
         ocr_done: { type: integer, description: '0.15.892: files whose text came from OCR.' }
-        ocr_pending: { type: integer, description: '0.15.892: clean-scan image files and text-less scanned PDF files still to OCR (switch on or off).' }
+        ocr_pending: { type: integer, description: '0.15.892: clean-scan image files and text-less scanned PDF files still to OCR (switch on or off). 0.15.1471: within the largest-file option.' }
+        ocr_options: { $ref: '#/components/schemas/DocumentSearchOcrOptionValues' }
+        ocr_options_version: { type: integer, description: '0.15.1471: the version of the OCR options, sent as If-Match to `PUT /admin/document-search-index/ocr-options`.' }
+    DocumentSearchOcrOptionValues:
+      type: object
+      additionalProperties: false
+      required: [langs, max_pages, max_mb, batch]
+      properties:
+        langs: { type: string, enum: [ara, eng, ara+eng, eng+ara], description: '0.15.1471: the OCR languages (default ara+eng).' }
+        max_pages: { type: integer, minimum: 1, maximum: 100, description: 'Pages read per scanned PDF (default 20).' }
+        max_mb: { type: integer, minimum: 1, maximum: 100, description: 'Largest file read, in MB (default 15).' }
+        batch: { type: integer, minimum: 1, maximum: 20, description: 'Files read per run (default 20).' }
+    DocumentSearchOcrOptions:
+      type: object
+      additionalProperties: false
+      required: [langs, max_pages, max_mb, batch, version, updated_at, updated_by]
+      properties:
+        langs: { type: string, enum: [ara, eng, ara+eng, eng+ara] }
+        max_pages: { type: integer }
+        max_mb: { type: integer }
+        batch: { type: integer }
+        version: { type: integer }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [string, 'null'], format: uuid }
     DocumentSearchOcrSettings:
       type: object
       additionalProperties: false

@@ -9725,7 +9725,13 @@
     "ocr_turn_on": "Turn OCR on",
     "ocr_turn_off": "Turn OCR off",
     "ocr_done": "Read with OCR",
-    "ocr_pending": "Waiting for OCR"
+    "ocr_pending": "Waiting for OCR",
+    "ocr_limits": "Languages {{langs}}, up to {{pages}} pages, files up to {{mb}} MB, {{batch}} files per run.",
+    "ocr_edit": "Edit limits",
+    "ocr_langs": "Languages (for example ara+eng)",
+    "ocr_pages": "Pages read per file",
+    "ocr_mb": "Largest file (MB)",
+    "ocr_batch": "Files per run"
   },
   "npp": {
     "title": "My notifications",
