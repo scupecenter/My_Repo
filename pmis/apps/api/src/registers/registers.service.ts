@@ -524,7 +524,7 @@ export class RegistersService {
     return dto;
   }
 
-  /** The Automations tab of one record (4280): the register's recipes with their run counts, and the record's runs. Whoever can read the record can read it. */
+  /** The Automations tab of one record (8038): the register's recipes with their run counts, and the record's runs. Whoever can read the record can read it. */
   async automations(auth: AuthContext, key: string, id: string): Promise<unknown> {
     const { row } = await this.rowFor(auth, key, id);
     return this.call<unknown>(auth, Prisma.sql`SELECT automation_record_json(${key}, ${row.id}::uuid) AS r`);
