@@ -71,6 +71,7 @@ BEGIN
   FOREACH f IN ARRAY ARRAY['invitation_expiry_json()', 'admin_save_invitation_expiry(integer,text,integer)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     FOREACH f IN ARRAY ARRAY['invitation_expiry_json()', 'admin_save_invitation_expiry(integer,text,integer)'] LOOP
