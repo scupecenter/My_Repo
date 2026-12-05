@@ -3,7 +3,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 
-/** Migration 4134 (records review P1): procurement money (value, currency, VAT, terms), supplier link, expected delivery,
+/** Migration 8009 (records review P1): procurement money (value, currency, VAT, terms), supplier link, expected delivery,
  * the PR/PO document, and order_status stays on its 056 Settings list ProcStatus (pending and open). */
 let app: NestExpressApplication;
 let db: PgClient;
@@ -22,7 +22,7 @@ afterAll(async () => {
   await app.close();
 });
 
-describe('procurement P1 fields (4134)', () => {
+describe('procurement P1 fields (8009)', () => {
   it('seeds the new procurement fields with their types', async () => {
     const f = await db.query(
       `SELECT code, field_type FROM register_fields WHERE register_key = 'procurement' AND code IN

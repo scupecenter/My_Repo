@@ -1,5 +1,5 @@
 -- Procurement P1 fields (records review 2026-12-05, docs/plans/2026-12-05-procurement-p1-fields.md). Additive data seeds; no table, no contract path.
--- Mirror: apps/api/prisma/migrations/4134_procurement_p1_fields/migration.sql (byte-identical).
+-- Mirror: apps/api/prisma/migrations/8009_procurement_p1_fields/migration.sql (byte-identical).
 -- Money (value, currency, VAT, payment terms), supplier as a contractors-register link, expected delivery date, the PR/PO document,
 -- order_status is already the Settings list ProcStatus (056; pending and open: recorded wording keeps saving until the owner fixes the values).
 SELECT set_config('app.region_ids', '*', true);

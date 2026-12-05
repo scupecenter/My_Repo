@@ -1,6 +1,6 @@
 # Procurement P1 fields — records review 2026-12-05
 
-Source: the registers best-practice review of 2026-12-05 (section 1.3, procurement). The register cannot record money, the supplier, a delivery expectation or the order document. Migration 4134, mirror `db/sql/4134_procurement_p1_fields.sql`. Additive: no table, no contract path, no permission, role or grant change; nothing already recorded changes.
+Source: the registers best-practice review of 2026-12-05 (section 1.3, procurement). The register cannot record money, the supplier, a delivery expectation or the order document. Migration 8009, mirror `db/sql/8009_procurement_p1_fields.sql`. Additive: no table, no contract path, no permission, role or grant change; nothing already recorded changes.
 
 - **Money** (section Order): `pr_value`, `currency` (list LYD/USD/EUR), `vat_amount`, `payment_terms`.
 - **Supplier as a link**: `supplier_party` (text) + `register_links` row to `contractors` (company, labels `contractor_name`/`contract_ref`, same_site false, enforce false). The `team_id` (external team) stays as it is.
