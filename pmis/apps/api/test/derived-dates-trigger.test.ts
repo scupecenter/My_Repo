@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
-import { createRec, patch, recPath, team } from './reg-helpers';
+import { createRec, patch, team } from './reg-helpers';
 import type { Team } from './reg-helpers';
 import { putUiFeatures } from './ui-features-write';
 
