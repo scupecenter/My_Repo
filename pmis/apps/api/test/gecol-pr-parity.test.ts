@@ -9,6 +9,11 @@ const sql = readFileSync(join(__dirname, '../../../db/sql/4224_gecol_pr_parity.s
 const mirror = readFileSync(join(__dirname, '../prisma/migrations/4224_gecol_pr_parity/migration.sql'), 'utf8');
 
 describe('4224 gecol pr parity', () => {
+  it('never edits refused_scopes (the master import reads it) and patches the manual-entry check in place', () => {
+    expect(sql).not.toMatch(/'\{refused_scopes\}'/);
+    expect(sql).toContain('manual_scopes');
+    expect(sql).toContain('expected one refused_scopes anchor');
+  });
   it('is mirrored and seeded off', () => {
     expect(mirror).toBe(sql);
     expect(sql).toContain('{"enabled": false, "guard_approval": false, "version": 0}');
@@ -80,6 +85,17 @@ describe('4224 gecol pr parity behaviour', () => {
     await db.query('ROLLBACK TO SAVEPOINT g');
     await db.query("UPDATE register_records SET state = 'approved' WHERE register_key = 'procurement' AND data ->> 'pr_no' = 'PR-2'");
     await db.query('SELECT gecol_pr_guard(r) FROM register_records r WHERE r.id = $1', [r.id]);
+  });
+  it('lifts the GECOL refusal for manual entry only: the import routing key stays, the import still routes a GECOL row to GECOL with the switch on', async () => {
+    const proc = JSON.stringify([{ site_code: 'S1', data: { scope: 'GECOL', pr_no: 'P1' } }]);
+    const route = async () => (await db.query(`SELECT mina_route_gecol($1::jsonb, '[]'::jsonb, 'PR-PO', 'GECOL') ->> 'routed' AS n`, [proc])).rows[0].n;
+    const refusal = async () => { await db.query('SAVEPOINT m'); try { await db.query(`SELECT reg_clean_data_base('procurement', '{"scope":"GECOL"}'::jsonb)`); return 'accepted'; } catch { await db.query('ROLLBACK TO SAVEPOINT m'); return 'refused'; } };
+    expect(await refusal()).toBe('refused');
+    expect(await route()).toBe('1');
+    await db.query(`UPDATE register_definitions SET rules = rules || '{"manual_scopes": {"GECOL": true}}'::jsonb WHERE register_key = 'procurement'`);   // what admin_save_gecol_parity writes when on
+    expect(await refusal()).toBe('accepted');
+    expect(await route()).toBe('1');
+    expect((await db.query(`SELECT rules -> 'refused_scopes' ->> 'GECOL' AS g FROM register_definitions WHERE register_key = 'procurement'`)).rows[0].g).toBe('gecol');
   });
   it('points the grid power derive rules at the link with a site fallback', async () => {
     const q = await db.query(`SELECT r ->> 'link_field' AS lf, r ->> 'site_fallback' AS sf FROM settings, jsonb_array_elements(value -> 'rules') r WHERE key = 'derive.rules' AND r ->> 'key' LIKE 'gecol%'`);

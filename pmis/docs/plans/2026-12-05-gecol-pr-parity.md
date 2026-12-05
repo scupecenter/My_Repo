@@ -17,3 +17,6 @@ Source: registers best-practice review section 2.2, items G-B11 to G-B13.
 
 ## Safety
 Additive, idempotent, every patch anchor checked. No role, permission or grant widening.
+
+## Procurement scope GECOL (Q56)
+Procurement refuses scope GECOL in manual entry through `rules.refused_scopes`; the master import reads the same key to route a GECOL PR-PO row to the GECOL register (mig 143). That key is NOT changed. The switch writes `rules.manual_scopes {"GECOL": true}` (removed when off) and the manual-entry check `reg_clean_data_base` skips those scopes. Import routing is unchanged with the switch on (tested).

@@ -3,7 +3,7 @@
 --
 -- SWITCH. registers.gecol_parity {enabled, guard_approval, version}, seeded OFF (owner decision pending: parity or a deliberate difference). Changed only through
 -- admin_save_gecol_parity (reason, If-Match, audit); the generic settings door refuses the key (guarded key).
---   enabled        : Procurement accepts scope GECOL (the Q56 refusal in register_definitions.rules is lifted; switching off restores it), and a GECOL record in entry gets procurement_record_id and pr_no from the site's scope-GECOL requests, as the HLC record does (reg_hlc_link_pr).
+--   enabled        : Procurement accepts scope GECOL in MANUAL entry (rules.manual_scopes; refused_scopes and so the master import routing stay unchanged), and a GECOL record in entry gets procurement_record_id and pr_no from the site's scope-GECOL requests, as the HLC record does (reg_hlc_link_pr).
 --   guard_approval : a GECOL record is approved only when every required request is approved (the HLC rule, without the HLC exception path).
 -- G-B12 (derive.rules): the two gecol_* rules follow the declared link and fall back to the site (as hlc_*), only while they still hold the untouched 0363 values.
 -- Ready-notify of the GECOL flow is a rule row of registers.ready_notify (migration 4216), not built again here.
@@ -93,11 +93,12 @@ BEGIN
   INSERT INTO public.settings (key, value, description, updated_by, updated_at)
   VALUES ('registers.gecol_parity', after, 'Grid power purchase requests like optical fiber (see migration 4224).', public.app_actor(), now())
   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at;
-  -- Procurement refuses scope GECOL (rules.refused_scopes, Q56), so no grid power request could exist. The switch lifts that refusal while on and restores it when off.
+  -- Procurement refuses scope GECOL in manual entry (rules.refused_scopes, Q56). The master import reads the SAME key to route a GECOL PR-PO row to the GECOL register, so that key stays
+  -- untouched. The switch writes rules.manual_scopes {"GECOL": true} instead; only the manual-entry check (reg_clean_data_base) reads it.
   IF (after ->> 'enabled')::boolean THEN
-    UPDATE public.register_definitions SET rules = jsonb_set(rules, '{refused_scopes}', coalesce(rules -> 'refused_scopes', '{}'::jsonb) - 'GECOL') WHERE register_key = 'procurement' AND rules ? 'refused_scopes';
+    UPDATE public.register_definitions SET rules = rules || jsonb_build_object('manual_scopes', coalesce(rules -> 'manual_scopes', '{}'::jsonb) || '{"GECOL": true}'::jsonb) WHERE register_key = 'procurement';
   ELSE
-    UPDATE public.register_definitions SET rules = jsonb_set(rules, '{refused_scopes}', coalesce(rules -> 'refused_scopes', '{}'::jsonb) || '{"GECOL": "gecol"}'::jsonb) WHERE register_key = 'procurement';
+    UPDATE public.register_definitions SET rules = rules || jsonb_build_object('manual_scopes', coalesce(rules -> 'manual_scopes', '{}'::jsonb) - 'GECOL') WHERE register_key = 'procurement';
   END IF;
   PERFORM public.log_audit_write('gecol_parity_update', 'setting', 'registers.gecol_parity', before, after, btrim(p_reason));
   RETURN after;
@@ -281,6 +282,18 @@ BEGIN
     INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
     VALUES ('derive_rules_gecol_link', 'setting', 'derive.rules', jsonb_build_object('rules', jsonb_build_array('gecol_procurement_contractor', 'gecol_procurement_pr_no'), 'link_field', 'procurement_record_id', 'site_fallback', true),
             'G-B12 (migration 4224): the grid power derive rules honor their link and fall back to the site, as the optical fiber rules do.');
+  END IF;
+END $$;
+
+-- the manual-entry check skips the scopes the switch allowed (rules.manual_scopes); patched in place, anchor checked
+DO $$
+DECLARE def text; anchor text := 'SELECT dd.rules -> ''refused_scopes'' INTO refused FROM public.register_definitions dd WHERE dd.register_key = p_key;'; hits int;
+BEGIN
+  def := pg_get_functiondef('public.reg_clean_data_base(text, jsonb)'::regprocedure);
+  IF position('manual_scopes' IN def) = 0 THEN
+    hits := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
+    IF hits <> 1 THEN RAISE EXCEPTION 'reg_clean_data_base: expected one refused_scopes anchor, found %', hits; END IF;
+    EXECUTE replace(def, anchor, 'SELECT (dd.rules -> ''refused_scopes'') - ARRAY(SELECT jsonb_object_keys(CASE WHEN jsonb_typeof(dd.rules -> ''manual_scopes'') = ''object'' THEN dd.rules -> ''manual_scopes'' ELSE ''{}''::jsonb END)) INTO refused FROM public.register_definitions dd WHERE dd.register_key = p_key;');
   END IF;
 END $$;
 
