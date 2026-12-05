@@ -3,7 +3,7 @@
 fill-templates.py: offline helper that copies the register sheets of the owner's Master workbook into the approved
 templates issued by GSDN Workspace (gap G3 of docs/plans/2026-11-04-master-template-data-load.md).
 
-Rules it keeps (CLAUDE.md "Approved templates only"):
+Rules it keeps (owner-answers-2026-11-04.md "Approved templates only"):
   * it never invents a template: every template must carry the hidden `_tpl` sheet (template_id + version) issued by GSDN Workspace;
   * it never changes `_tpl`, the header row, the grey (never-read) columns, the drop-downs or the protection of a template;
   * it fixes only what is mechanical (spaces, dates typed as text, numbers typed as text, list case, "N/A" in a date cell);

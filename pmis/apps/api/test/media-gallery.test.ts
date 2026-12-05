@@ -135,7 +135,7 @@ describe('Media gallery', () => {
     expect((await docsQuality.api.call('get', `/media/items/document_file/${ids.pdf}/thumbnail`)).status).toBe(404);   // not in the images-only scope
   });
   it('SEC-2: making thumbnails is limited per person per minute (ops.limits); a thumbnail already made and a limit of 0 are never refused', async () => {
-    (app.get(RateLimiter) as unknown as { hits: Map<string, number[]> }).hits.clear();
+    await app.get(RateLimiter).reset();
     try {
       applyLimits({ 'media.thumbnails_per_minute': 1 }, ['media.thumbnails_per_minute']);
       const medium = await docsQuality.api.call('get', `/media/items/document_file/${ids.current}/thumbnail?size=medium`);
