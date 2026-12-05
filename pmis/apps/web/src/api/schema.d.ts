@@ -9831,6 +9831,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/{key}/pick-fill/{field}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The values a picked link fills (8013)
+         * @description Migration 8013 (C3-03). The configured source-field values of the record `entity_id` picked in the link field, for the form to fill its empty fields. Needs the view of the register and of the target; returns only the configured fields, only of a record the caller may read. `{values: {}}` when Fill on pick has no row for the link. Audited (`pick_fill_read`).
+         */
+        get: operations["getRegisterPickFill"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/financial_advances/advance-options": {
         parameters: {
             query?: never;
@@ -10502,6 +10522,30 @@ export interface paths {
          *     `duplicate`, `invalid`, `too_many`, `required`.
          */
         put: operations["setDeriveRules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/pick-fills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Fill on pick, the fields filled from a linked record (8013)
+         * @description Migration 8013 (C3-03). Each row says which empty field of a register record is filled from which field of the linked record when the link is picked in the form. Empty and OFF by default. Reading needs the Settings screen. `registers` lists the fields and links a row may name.
+         */
+        get: operations["getPickFills"];
+        /**
+         * Save Fill on pick (reason, If-Match, audited)
+         * @description Migration 8013. System Admin, or a delegation of `admin.settings` edit for all regions. Field errors: `unknown_key`, `unknown_register`, `unknown_link`, `unknown_field`, `duplicate`, `invalid`, `too_many`, `required`.
+         */
+        put: operations["setPickFills"];
         post?: never;
         delete?: never;
         options?: never;
@@ -27626,6 +27670,35 @@ export interface components {
             link_field: string | null;
             /** @description With a link field: when the link is empty, fall back to the latest approved source record of the same site (default false; HLC keeps it). */
             site_fallback?: boolean;
+        };
+        PickFill: {
+            register_key: string;
+            link_field: string;
+            field: string;
+            source_field: string;
+            enabled: boolean;
+        };
+        PickFillsInput: {
+            rows: components["schemas"]["PickFill"][];
+        };
+        /** @description Migration 8013. Empty seed: Fill on pick is OFF until a row is added. */
+        PickFills: components["schemas"]["PickFillsInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            registers: {
+                register_key: string;
+                fields: {
+                    code: string;
+                    label_en: string;
+                    label_ar?: string | null;
+                }[];
+                links: {
+                    field: string;
+                    target_register: string;
+                }[];
+            }[];
         };
         DeriveRulesInput: {
             rules: components["schemas"]["DeriveRule"][];
@@ -49229,6 +49302,43 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getRegisterPickFill: {
+        parameters: {
+            query: {
+                entity_id: string;
+            };
+            header?: never;
+            path: {
+                key: string;
+                field: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The values by own field code. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        values: {
+                            [key: string]: unknown;
+                        };
+                        /** @description F11. The derived values (by rule output name) the picked link will show after save, same rules as derive_values; read-only. */
+                        preview: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listAdvanceOptions: {
         parameters: {
             query?: {
@@ -50251,6 +50361,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeriveRules"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getPickFills: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickFills"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setPickFills: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["PickFillsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickFills"];
                 };
             };
             401: components["responses"]["Unauthorized"];

@@ -1,6 +1,9 @@
 import { CheckCircle2, Clock, Eye } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '@/api/client';
+import type { Page } from '@/api/types';
 import { useIssueRisks, useRiskIssues, useDismantleOrders, useDismantleRns, useOrderReceipts, useWarehouseOrders, useAdvanceOptions, useInvoiceSuppliers, useRegisterLinkOptions, useRegisterLinkSuggest, useHlcLegacyMigration, useSetHlcPurchaseRequests, type HlcLegacyMigration } from '@/api/p4c';
 import type { RegisterRecord } from '@/api/types';
 import { registerErrorMessage } from '@/lib/registerErrors';
@@ -123,9 +126,10 @@ export function DismantleRnSelect({ siteId, part, value, onChange, editable, inv
 }
 
 /** 0181: the Procurement order of a warehouse receipt (optional); PR No., PO / WO No. and the contractor shown below it come from the order. */
-export function WarehouseOrderSelect({ siteId, value, onChange, editable, invalid, registerKey = 'warehouse', field = 'procurement_order_id' }: {
+// C3-03 fill-on-pick: onPicked fires when an order is chosen so the record form can auto-fill from the linked order (same contract as RecordLinkSelect.onPicked in #2987). The RegisterDrawer wiring lands after #2982 + #2987 merge.
+export function WarehouseOrderSelect({ siteId, value, onChange, onPicked, editable, invalid, registerKey = 'warehouse', field = 'procurement_order_id' }: {
   registerKey?: 'warehouse' | 'car_dispatcher' | 'financial_advances' | 'issues' | 'quality' | 'change_control' | 'invoices'; field?: string;
-  siteId: string | null | undefined; value: unknown; onChange: (v: string | null) => void; editable: boolean; invalid?: boolean;
+  siteId: string | null | undefined; value: unknown; onChange: (v: string | null) => void; onPicked?: (entityId: string) => void; editable: boolean; invalid?: boolean;
 }) {
   const { t } = useTranslation();
   const q = useWarehouseOrders(siteId, editable, registerKey);
@@ -138,7 +142,7 @@ export function WarehouseOrderSelect({ siteId, value, onChange, editable, invali
       {editable
         ? (
           <select id={`reg-field-${field}`} data-testid={`reg-field-${field}`} className="input" aria-invalid={invalid || undefined} value={cur}
-            onChange={(e) => onChange(e.target.value || null)}>
+            onChange={(e) => { onChange(e.target.value || null); if (e.target.value) onPicked?.(e.target.value); }}>
             <option value="">{t('p4c.receipt_no_order')}</option>
             {items.map((i) => <option key={i.entity_id} value={i.entity_id}>{label(i)}</option>)}
             {cur && !chosen && <option value={cur}>{cur.slice(0, 8)}</option>}
@@ -151,7 +155,8 @@ export function WarehouseOrderSelect({ siteId, value, onChange, editable, invali
 }
 
 /** D58: the advance an expense or settlement belongs to (`advance_id`), picked from the approved advances of the site. */
-export function AdvanceSelect({ siteId, value, onChange, editable, invalid }: { siteId: string | null | undefined; value: unknown; onChange: (v: string | null) => void; editable: boolean; invalid?: boolean }) {
+// C3-03 fill-on-pick: onPicked fires when an advance is chosen so the record form can auto-fill from the linked advance (same contract as RecordLinkSelect.onPicked in #2987). The RegisterDrawer wiring lands after #2982 + #2987 merge.
+export function AdvanceSelect({ siteId, value, onChange, onPicked, editable, invalid }: { siteId: string | null | undefined; value: unknown; onChange: (v: string | null) => void; onPicked?: (entityId: string) => void; editable: boolean; invalid?: boolean }) {
   const { t } = useTranslation();
   const q = useAdvanceOptions(siteId, editable);
   const items = q.data ?? [];
@@ -162,7 +167,7 @@ export function AdvanceSelect({ siteId, value, onChange, editable, invalid }: { 
     <div data-testid="reg-advance-select">
       {editable
         ? (
-          <select id="reg-field-advance_id" data-testid="reg-field-advance_id" className="input" aria-invalid={invalid || undefined} value={cur} onChange={(e) => onChange(e.target.value || null)}>
+          <select id="reg-field-advance_id" data-testid="reg-field-advance_id" className="input" aria-invalid={invalid || undefined} value={cur} onChange={(e) => { onChange(e.target.value || null); if (e.target.value) onPicked?.(e.target.value); }}>
             <option value="">{t('p4c.advance_none')}</option>
             {items.map((i) => <option key={i.entity_id} value={i.entity_id}>{label(i)}</option>)}
             {cur && !chosen && <option value={cur}>{cur.slice(0, 8)}</option>}
@@ -306,8 +311,8 @@ export function HlcLegacyDialog({ open, onClose }: { open: boolean; onClose: () 
 }
 
 /** D60: the generic picker of a declared link (table register_links): any field that names a record of another register, without a hand-coded picker. */
-export function RecordLinkSelect({ registerKey, field, siteId, value, onChange, editable, invalid, targetLabel, hint: typedHint }: {
-  registerKey: string; field: string; siteId: string | null | undefined; value: unknown; onChange: (v: string | null) => void; editable: boolean; invalid?: boolean; targetLabel?: string; hint?: string;
+export function RecordLinkSelect({ registerKey, field, siteId, value, onChange, onPicked, editable, invalid, targetLabel, hint: typedHint }: {
+  registerKey: string; field: string; siteId: string | null | undefined; value: unknown; onChange: (v: string | null) => void; onPicked?: (entityId: string) => void; editable: boolean; invalid?: boolean; targetLabel?: string; hint?: string;
 }) {
   const { t } = useTranslation();
   const hint = t(`p4c.link_hint_${field}`, { defaultValue: '' });
@@ -322,7 +327,7 @@ export function RecordLinkSelect({ registerKey, field, siteId, value, onChange, 
     <div data-testid={`reg-link-select-${field}`}>
       {editable
         ? (
-          <select id={`reg-field-${field}`} data-testid={`reg-field-${field}`} className="input" aria-invalid={invalid || undefined} value={cur} onChange={(e) => onChange(e.target.value || null)}>
+          <select id={`reg-field-${field}`} data-testid={`reg-field-${field}`} className="input" aria-invalid={invalid || undefined} value={cur} onChange={(e) => { onChange(e.target.value || null); if (e.target.value) onPicked?.(e.target.value); }}>
             <option value="">{t('p4c.link_none', { target: targetLabel ?? '' })}</option>
             {items.map((i) => <option key={i.entity_id} value={i.entity_id}>{i.label}</option>)}
             {cur && !chosen && <option value={cur}>{cur.slice(0, 8)}</option>}
@@ -333,11 +338,62 @@ export function RecordLinkSelect({ registerKey, field, siteId, value, onChange, 
         <div className="mt-1 flex flex-wrap items-center gap-2 text-sm" data-testid={`reg-link-suggest-${field}`}>
           <span className="text-mute">{t('p4c.link_suggested')}</span>
           {suggestions.map((s) => (
-            <button key={s.entity_id} type="button" className="chip underline" data-testid={`reg-link-suggest-use-${s.entity_id}`} title={t(`p4c.link_suggest_${s.reason}`)} onClick={() => onChange(s.entity_id)}>{s.label}</button>
+            <button key={s.entity_id} type="button" className="chip underline" data-testid={`reg-link-suggest-use-${s.entity_id}`} title={t(`p4c.link_suggest_${s.reason}`)} onClick={() => { onChange(s.entity_id); onPicked?.(s.entity_id); }}>{s.label}</button>
           ))}
         </div>
       )}
       {hint !== '' && <p className="text-sm text-mute">{hint}</p>}
+    </div>
+  );
+}
+
+/**
+ * C3-03 + F11: what a picked link will read into this record, shown read-only in the form before anything is saved.
+ * The derive rules (migration 0363, setting derive.rules) read from Procurement through the link field; the two seeded
+ * outputs are the contractor (the order's external party) and the PR No. The read of /settings/derive-rules needs the
+ * Settings view, which a record editor may not hold, so the preview resolves the seeded outputs from the linked order
+ * itself instead of the rules endpoint; the server save stays the source of truth — the values the saved record shows
+ * come from derive_values() on read, and an admin-edited rule set is reflected there, never from this preview.
+ */
+export type DerivedPreviewRow = { output: string; value: string };
+const PROCUREMENT_DERIVE_TARGETS: Readonly<Record<string, readonly string[]>> = {
+  warehouse: ['procurement_order_id'],
+  issues: ['procurement_order_id'],
+  quality: ['procurement_order_id'],
+  change_control: [],
+  car_dispatcher: ['procurement_record_id'],
+  financial_advances: ['procurement_record_id'],
+  hlc: ['procurement_record_id'],
+};
+export function resolveLinkedPreview(registerKey: string, linkField: string, targetRegister: string, linked: RegisterRecord | null | undefined): DerivedPreviewRow[] {
+  if (targetRegister !== 'procurement' || !linked) return [];
+  if (!(PROCUREMENT_DERIVE_TARGETS[registerKey] ?? []).includes(linkField)) return [];
+  const rows: DerivedPreviewRow[] = [];
+  const contractor = linked.external_party?.name?.trim();
+  if (contractor) rows.push({ output: 'procurement_contractor', value: contractor });
+  const pr = typeof linked.data?.pr_no === 'string' ? linked.data.pr_no.trim() : '';
+  if (pr) rows.push({ output: 'procurement_pr_no', value: pr });
+  return rows;
+}
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function LinkedDerivedPreview({ registerKey, linkField, targetRegister, value }: {
+  registerKey: string; linkField: string; targetRegister: string; value: unknown;
+}) {
+  const { t } = useTranslation();
+  const id = typeof value === 'string' && UUID_RE.test(value) ? value : null;
+  const q = useQuery({
+    queryKey: ['linked-record-preview', targetRegister, id], enabled: id !== null,
+    queryFn: () => api.get<Page<RegisterRecord>>(`/registers/${targetRegister}/records`, { query: { entity_id: id, limit: 1 } }).then((r) => r.items[0] ?? null),
+  });
+  const rows = resolveLinkedPreview(registerKey, linkField, targetRegister, q.data ?? null);
+  if (!id || q.isError || rows.length === 0) return null;
+  return (
+    <div className="mt-1 rounded-md bg-card2 p-2 text-sm" data-testid={`reg-derived-preview-${linkField}`}>
+      <p className="font-semibold">{t('p4c.derived_preview_title')}</p>
+      <ul className="list-disc ps-5">
+        {rows.map((r) => <li key={r.output} data-testid={`reg-derived-preview-${r.output}`}><span className="text-mute">{t(`p4c.derived_${r.output}`, { defaultValue: r.output })}: </span><span className="font-semibold">{r.value}</span></li>)}
+      </ul>
+      <p className="text-xs text-mute">{t('p4c.derived_preview_note')}</p>
     </div>
   );
 }
