@@ -1,7 +1,7 @@
-# Plan: local draft per form (E6)
+# Plan: a draft per form (E6)
 
-1. `formDraft.ts`: save, read and clear a draft in the browser storage, keyed by form, with a 24 hour expiry; password and file fields are never stored.
-2. `FormDialog` and `InlinePanel` save while typing, offer a restore message on reopen and clear the draft after a successful save or a discard.
-3. English and Arabic wording for the restore message.
-4. Tests: `formDraft.test.tsx`.
-5. Not in this change: a server side draft, or any change to what a save sends.
+Reworked onto what main already has. `lib/formDraft.ts` (`useFormDraft`, `collectDraft`, `restoreDraft`) keeps the draft on the server for the user (owner answer Q115: nothing in the browser), and `FormDialog`, `InlinePanel` and `DraftRegion` already use it with the restore and discard message (`draft_found`, `draft_restore`, `draft_discard`, en and ar).
+
+The earlier version of this PR kept the draft in browser storage with a 24 hour expiry. That is dropped: it would duplicate the server drafts and break Q115. Nothing from it is missing on main: text fields only, never password or file fields, one draft per form, removed on save or discard, restore only fills the fields. Expiry is the server drafts retention.
+
+This PR now carries only these notes. No code change.

@@ -1,9 +1,10 @@
 import * as Dialog from '@radix-ui/react-dialog';
+import { DraftNote } from '@/components/DraftNote';
 import { RequiredMark } from './RequiredMark';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
-import { clearDraft, loadDraft, restoreDraft, saveDraft } from '@/lib/formDraft';
+import { useFormDraft } from '@/lib/formDraft';
 import { useAskLeave, useGuardApi, useUnsavedGuard, type GuardSource } from '@/lib/unsavedGuard';
 import { InlinePanel } from './InlinePanel';
 
@@ -31,32 +32,26 @@ export function FormDialog({ open, onClose, title, testid, children, onSubmit, s
   const src: GuardSource = { scope: 'dialogs', dirty: () => typed && open && (!sent.current || !!error), label: title, onSave: () => { if (short || disabled || busy) { setTouched(true); return false; } sent.current = true; onSubmit(reason.trim()); return 'stay'; } };
   useUnsavedGuard(src);
   const ask = useAskLeave(src);
-  // E6: a draft of what was typed is kept in this browser (while the dialogs guard is on) and offered back after a close or a refresh
+  // E6 (R3-6): a draft of what was typed is kept on the server for this user (while the dialogs guard is on) and offered back after a close or a refresh
   const box = useRef<HTMLDivElement>(null);
   const drafts = useGuardApi().enabledFor('dialogs');
-  const [draft, setDraft] = useState<Record<string, string> | null>(() => (open && drafts ? loadDraft(testid) : null));
-  const reset = () => { setReason(''); setTouched(false); setTyped(false); sent.current = false; clearDraft(testid); setDraft(null); };
+  const dr = useFormDraft(testid, box, open && drafts);
+  const reset = () => { setReason(''); setTouched(false); setTyped(false); sent.current = false; dr.clear(); };
   // the dialog is closed by its parent after a save: the typed state of this session must not carry into the next one (adjusted while rendering, not in an effect)
   const [wasOpen, setWasOpen] = useState(open);
-  if (wasOpen !== open) { setWasOpen(open); if (open) setDraft(drafts ? loadDraft(testid) : null); if (!open) { setReason(''); setTouched(false); setTyped(false); } }
-  // saved and closed by its parent: the draft is done
-  useEffect(() => { if (!open && sent.current && !error) clearDraft(testid); }, [open, error, testid]);
+  if (wasOpen !== open) { setWasOpen(open); if (!open) { setReason(''); setTouched(false); setTyped(false); } }
+  // saved and closed by the parent: the draft is done
+  useEffect(() => { if (!open && sent.current && !error) dr.clear(); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const close = () => ask(() => { reset(); onClose(); });
   if (inline) return open ? <InlinePanel onClose={onClose} title={title} testid={testid} onSubmit={onSubmit} submitLabel={submitLabel} busy={busy} error={error} disabled={disabled} withReason={withReason}>{children}</InlinePanel> : null;
   return (
     <Dialog.Root open={open} onOpenChange={(o) => { if (!o) close(); }}>
       <Dialog.Portal>
         <Dialog.Overlay className="motion-overlay fixed inset-0 z-[70] bg-scrim/60" />
-        <Dialog.Content ref={box} data-testid={testid} onInput={() => { setTyped(true); sent.current = false; if (drafts && box.current) saveDraft(testid, box.current); }} className={`motion-panel card fixed inset-x-0 top-[6vh] z-[70] mx-auto max-h-[88vh] space-y-3 overflow-y-auto p-5 ${wide ? 'w-[min(720px,94vw)]' : 'w-[min(480px,94vw)]'}`}>
+        <Dialog.Content ref={box} data-testid={testid} onInput={() => { setTyped(true); sent.current = false; dr.touch(); }} className={`motion-panel card fixed inset-x-0 top-[6vh] z-[70] mx-auto max-h-[88vh] space-y-3 overflow-y-auto p-5 ${wide ? 'w-[min(720px,94vw)]' : 'w-[min(480px,94vw)]'}`}>
           <Dialog.Title className="text-lg font-bold">{title}</Dialog.Title>
           <Dialog.Description className={description ? 'text-sm text-mute' : 'sr-only'}>{description ?? title}</Dialog.Description>
-          {draft && !typed && (
-            <div role="status" className="flex flex-wrap items-center gap-2 rounded border border-line bg-card2 p-2 text-sm" data-testid={`${testid}-draft`}>
-              <span className="me-auto">{t('ui.draft_found')}</span>
-              <button type="button" className="btn px-2 py-1 text-xs" data-testid={`${testid}-draft-restore`} onClick={() => { if (box.current) restoreDraft(box.current, draft); setDraft(null); }}>{t('ui.draft_restore')}</button>
-              <button type="button" className="btn px-2 py-1 text-xs" data-testid={`${testid}-draft-discard`} onClick={() => { clearDraft(testid); setDraft(null); }}>{t('ui.draft_discard')}</button>
-            </div>
-          )}
+          <DraftNote dr={dr} root={box} testid={testid} hideOffer={typed} />
           {children}
           {withReason && (
             <div>
