@@ -425,6 +425,39 @@ describe('hybrid mode list', () => {
       'GET /companies/:id/contacts', 'POST /companies/:id/contacts', 'PATCH /companies/:id/contacts/:contact_id', 'GET /companies/:id/documents', 'POST /companies/:id/documents',
       'PATCH /companies/:id/documents/:doc_id', 'GET /companies/:id/documents/:doc_id/file', 'GET /settings/company-onboarding-items', 'PUT /settings/company-onboarding-items', 'GET /companies/onboarding',
       'POST /companies/onboarding-bulk', 'POST /companies/import', 'GET /companies/:id/onboarding', 'PUT /companies/:id/onboarding/:item',
+      // contract 0.7.0: approved-template entry (templates and import batches)
+      // contract 0.12.8 (P3): the legacy Master import and its comparison report, the template mapping screen and the import aliases
+      // contract 0.4.10 and 0.7.1: phase 4b (inbox, follow, register comments, time in state, workload, blocked-by, status updates)
+      // contract 0.15.247: a reaction and a resolved flag on any comment
+      // contract 0.15.402 (0561): dashboard share links
+      // contract 0.7.2: the main dashboard, Project Status, weight sets
+      // contract 0.11.0: dashboard follow-up (manual Project Status values, delay periods)
+      // contract 0.8.0: documents (slots, files, the Documents list, the bulk zip, the Document Library)
+      // contract 0.15.246 (item 17, migration 0345): the soft "... is editing this record" notice
+      // contract 0.15.245 (0344): pin a saved view as a personal home card
+      // contract 0.15.582 (0655): a default saved view per screen
+      // contract 0.15.620 (0740): personal coloured labels on records
+      // contract 0.15.621 (0741): personal record templates
+      // contract 0.13.2: follow-up group C (Q267 cancel of a mistaken Quality snag record)
+      // contract 0.14.0: site creation (Q460): the draft and its life
+      // contract 0.14.2: the official calendar confirmation (Q440) and the mail notification kinds (Q441)
+      // contract 0.14.3: the one-time historical-load document waiver (Q462)
+      // contract 0.14.5: the site map of the dashboard (OV-12)
+      // contract 0.15.803: the activity heat calendar of the dashboard (item 9)
+      // contract 0.15.804: the sparklines of the dashboard (item 10)
+      // contract 0.15.1070: the alerts strip of the dashboard (FINAL-D3)
+      // contract 0.14.6: the background threshold of batches (Settings, Imports)
+      // contract 0.15.1: the shared layout of the side menu
+      // contract 0.15.41: Settings, Identity & themes
+      // contract 0.15.97: Settings, Screens, Login page and its public read
+      // contract 0.15.595: resource capacity planning
+      // contract 0.15.292: the media gallery
+      // contract 0.15.539: the media geotag
+      // contract 0.15.232 (migration 0243): the workspace logo and where it shows outside the app
+      // contract 0.15.206: who sees the restricted financial summary of the dashboard
+      // contract 0.15.4: the per-site workflow locks and the status of the sites of an import
+      // 0.15.32 (F5)
+      // contract 0.15.803 (0824): the field trip request
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);

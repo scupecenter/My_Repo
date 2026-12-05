@@ -14,6 +14,7 @@ const putSchema = z
     lead_days: z.array(z.number().int().min(0).max(365)).min(1).max(6),
     repeat_days: z.number().int().min(0).max(90),
     types: z.array(z.string().min(1).max(60)).max(200),
+    recipients: z.enum(['matrix', 'responsible', 'both']).optional(),
   })
   .strict();
 
@@ -22,6 +23,7 @@ interface DocsJson {
   lead_days: number[];
   repeat_days: number;
   types: string[];
+  recipients: 'matrix' | 'responsible' | 'both';
   type_catalogue: { code: string; name_en: string; name_ar: string | null }[];
   version: number;
   updated_at: string | null;
