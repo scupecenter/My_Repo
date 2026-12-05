@@ -1,4 +1,5 @@
 import type { Brand } from '@/lib/brands';
+import { resetRelTypesState } from './relationTypesState';
 import { APPEARANCE_OPTIONS } from '../lib/appearance';
 import type { ApprovalItem, BallInCourt, Comment, DocumentSlot, Matrix, Me, Session, SiteDraft, TaskDetail, TaskSummary, UserRef, WorkflowStep } from '@/api/types';
 import { initAdmin } from './adminData';
@@ -137,7 +138,7 @@ export function db(): Db {
   return mem;
 }
 export const save = () => { lastRaw = JSON.stringify(mem); store()?.setItem(KEY, lastRaw); };
-export function resetDb() { mem = fresh(); lastRaw = null; attempts.length = 0; store()?.removeItem(KEY); }
+export function resetDb() { resetRelTypesState(); mem = fresh(); lastRaw = null; attempts.length = 0; store()?.removeItem(KEY); }
 
 export const STEP_UP_SECONDS = 300;
 export const stepUpValid = () => {

@@ -3,9 +3,8 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAddRecordRelation, useRecordRelations, useRemoveRecordRelation, type RelationType } from '@/api/p4c';
 import { useRegisterDefs } from '@/api/registers';
+import { relationLabel, useRelationTypes } from '@/api/relationTypes';
 import { errText } from '@/components/FormDialog';
-
-const TYPES: RelationType[] = ['blocks', 'duplicates', 'relates'];
 
 /**
  * I-3 stage 1 (contract 0.15.4996): the typed relations of a record (blocks, duplicates, relates), both directions. A relation informs only; it changes no
@@ -13,7 +12,7 @@ const TYPES: RelationType[] = ['blocks', 'duplicates', 'relates'];
  */
 export function RecordRelations({ registerKey, entityId, canEdit }: { registerKey: string; entityId: string; canEdit: boolean }) {
   const { t, i18n } = useTranslation();
-  const q = useRecordRelations(registerKey, entityId), defs = useRegisterDefs();
+  const q = useRecordRelations(registerKey, entityId), defs = useRegisterDefs(), types = useRelationTypes();
   const add = useAddRecordRelation(registerKey, entityId), del = useRemoveRecordRelation(registerKey, entityId);
   const [type, setType] = useState<RelationType>('blocks');
   const [reg, setReg] = useState(registerKey);
@@ -22,7 +21,7 @@ export function RecordRelations({ registerKey, entityId, canEdit }: { registerKe
   const name = (key: string) => { const d = (defs.data ?? []).find((x) => x.register_key === key); return (ar && d?.name_ar) || d?.name_en || key; };
   const items = q.data ?? [];
   if (q.isError || (items.length === 0 && !canEdit)) return null;
-  const label = (r: (typeof items)[number]) => t(`relations.${r.direction === 'to' ? 'out' : 'in'}_${r.relation_type}`);
+  const label = (r: (typeof items)[number]) => relationLabel(types.data?.types, r.relation_type, r.direction as 'to' | 'from', ar);
   return (
     <section aria-labelledby="rs-relations" data-testid="reg-section-relations" className="space-y-2">
       <h3 id="rs-relations" className="font-semibold">{t('relations.title')}</h3>
@@ -40,7 +39,7 @@ export function RecordRelations({ registerKey, entityId, canEdit }: { registerKe
       {canEdit && (
         <div className="flex flex-wrap items-end gap-2 text-sm" data-testid="rel-add">
           <select className="input w-auto" aria-label={t('relations.type')} data-testid="rel-type" value={type} onChange={(e) => setType(e.target.value as RelationType)}>
-            {TYPES.map((x) => <option key={x} value={x}>{t(`relations.out_${x}`)}</option>)}
+            {(types.data?.types ?? []).filter((x) => x.active).map((x) => <option key={x.key} value={x.key}>{ar ? x.label_ar : x.label_en}</option>)}
           </select>
           <select className="input w-auto" aria-label={t('relations.register')} data-testid="rel-register" value={reg} onChange={(e) => setReg(e.target.value)}>
             {(defs.data ?? []).map((d) => <option key={d.register_key} value={d.register_key}>{name(d.register_key)}</option>)}

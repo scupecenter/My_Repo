@@ -4,7 +4,7 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
-    - 0.15.4996 (2026-12-05): typed record relations, stage 1 (migration 4207, mirror `db/sql/4207_record_relations.sql`; records review gap I-3). Additive. `GET`/`POST /registers/{register_key}/{entity_id}/relations` (`listRecordRelations`, `addRecordRelation`) and `DELETE .../relations/{relation_id}` (`removeRecordRelation`): blocks, duplicates, relates between two records of the same site; edit right on the source record; no cycle of blocks; audited; a relation changes no record. `RecordRelation`, `RecordRelationInput`.
+    - 0.15.4996 (2026-12-05): typed record relations, stage 1 and 1b (migrations 4207 and 4208, mirror `db/sql/4208_blocked_by_open_warning.sql`: the `blocked_by_open` reviewer warning; the types are a catalogue: `GET`/`PUT /settings/relation-types`, `getRelationTypes`, `setRelationTypes`, `RelationTypes`) (migration 4207, mirror `db/sql/4207_record_relations.sql`; records review gap I-3). Additive. `GET`/`POST /registers/{register_key}/{entity_id}/relations` (`listRecordRelations`, `addRecordRelation`) and `DELETE .../relations/{relation_id}` (`removeRecordRelation`): blocks, duplicates, relates between two records of the same site; edit right on the source record; no cycle of blocks; audited; a relation changes no record. `RecordRelation`, `RecordRelationInput`.
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
@@ -12740,6 +12740,55 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/PmSchedules'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/relation-types:
+    get:
+      tags: [settings]
+      operationId: getRelationTypes
+      summary: The relation types of record relations (0.15.4996)
+      description: |
+        0.15.4996. The catalogue kept in the settings table as `registers.relation_types`: the seeded types `blocks`, `duplicates` and `relates` and the ones added in
+        Settings. A `blocking` type drives the loop check and the `blocked_by_open` reviewer warning. Any signed-in user reads it (the record screen shows the labels).
+      responses:
+        '200':
+          description: The types.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RelationTypes'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setRelationTypes
+      summary: Save the relation types (reason, If-Match, audited, versioned)
+      description: |
+        0.15.4996. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). The body replaces the whole list. The
+        three seeded types cannot be removed and `blocks` stays blocking; a type that relations use cannot be removed (switch it off). Field errors (422
+        `validation_failed`): `unknown_key`, `invalid`, `duplicate`, `required_type`, `blocks_must_block`, `type_in_use`, `too_many`. One audit row per save.
+      x-db-path: admin_save_relation_types
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/RelationTypesInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RelationTypes'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
@@ -37011,13 +37060,47 @@ components:
       properties:
         to_register_key: { type: string }
         to_entity_id: { type: string, format: uuid }
-        relation_type: { type: string, enum: [blocks, duplicates, relates] }
+        relation_type: { type: string, description: 'A key of the relation types catalogue (GET /settings/relation-types), active when added.' }
+    RelationType:
+      type: object
+      required: [key, label_en, label_ar, inverse_label_en, inverse_label_ar, blocking, active]
+      properties:
+        key: { type: string, pattern: '^[a-z][a-z0-9_]{1,29}$' }
+        label_en: { type: string, maxLength: 60 }
+        label_ar: { type: string, maxLength: 60 }
+        inverse_label_en: { type: string, maxLength: 60 }
+        inverse_label_ar: { type: string, maxLength: 60 }
+        blocking: { type: boolean }
+        active: { type: boolean }
+    RelationTypes:
+      type: object
+      required: [version, types, updated_at, updated_by]
+      properties:
+        version: { type: integer }
+        types:
+          type: array
+          items: {$ref: '#/components/schemas/RelationType'}
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by:
+          oneOf:
+          - type: 'null'
+          - type: object
+            required: [id, display_name]
+            properties: { id: { type: string, format: uuid }, display_name: { type: string } }
+    RelationTypesInput:
+      type: object
+      required: [types]
+      properties:
+        types:
+          type: array
+          maxItems: 30
+          items: {$ref: '#/components/schemas/RelationType'}
     RecordRelation:
       type: object
       required: [id, relation_type, direction, register_key, entity_id, record_id, state, created_at]
       properties:
         id: { type: string, format: uuid }
-        relation_type: { type: string, enum: [blocks, duplicates, relates] }
+        relation_type: { type: string, description: 'A key of the relation types catalogue (GET /settings/relation-types), active when added.' }
         direction: { type: string, enum: [to, from] }
         register_key: { type: string }
         entity_id: { type: string, format: uuid }

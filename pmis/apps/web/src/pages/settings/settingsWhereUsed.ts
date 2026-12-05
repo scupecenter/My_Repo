@@ -23,6 +23,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'registers/custom': { en: 'Registers the administrator adds. Each one appears in the menu and in the dashboard custom metrics.', ar: 'السجلات التي يضيفها المسؤول. يظهر كل منها في القائمة وفي المؤشرات المخصصة للوحة المعلومات.' },
   'registers/lists': { en: 'The drop-down choices used by register forms, filters and imports.', ar: 'خيارات القوائم المنسدلة في نماذج السجلات والمرشحات والاستيراد.' },
   'registers/contractors': { en: 'Which order statuses close an order, used by the contractor performance report and the dashboard procurement card.', ar: 'حالات الطلب التي تُغلقه، وتستخدمها تقارير أداء المقاولين وبطاقة المشتريات.' },
+  'registers/relations': { en: 'The relation types between records (blocks, duplicates, relates) and the warning on a record that an open record blocks.', ar: 'أنواع العلاقات بين السجلات (يعطّل، مكرر، مرتبط) والتحذير على سجل يعطّله سجل مفتوح.' },
   'registers/gecol': { en: 'The warnings shown on GECOL orders when a record is saved.', ar: 'التحذيرات الظاهرة على طلبات GECOL عند حفظ السجل.' },
   'registers/derive': { en: 'Values copied or calculated from one register into another when a record is saved.', ar: 'قيم تُنسخ أو تُحسب من سجل إلى آخر عند حفظ السجل.' },
   'registers/team-scope': { en: 'Whether a Procurement order that names a team is accepted: the team specializations and contract against the order scope.', ar: 'قبول طلب مشتريات يسمّي فريقًا: تخصصات الفريق وعقده مقابل نطاق الطلب.' },

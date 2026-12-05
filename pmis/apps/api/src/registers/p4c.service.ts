@@ -19,7 +19,7 @@ const legacySchema = z.object({ dry_run: z.boolean(), reason: z.string().trim().
  * migration of the legacy HLC requests into Procurement drafts (Q139). The database decides every rule; the API checks the module and the region first.
  */
 const relationSchema = z
-  .object({ to_register_key: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/), to_entity_id: z.guid(), relation_type: z.enum(['blocks', 'duplicates', 'relates']) })
+  .object({ to_register_key: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/), to_entity_id: z.guid(), relation_type: z.string().regex(/^[a-z][a-z0-9_]{1,29}$/) })
   .strict();
 
 @Injectable()

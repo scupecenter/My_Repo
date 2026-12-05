@@ -20,6 +20,7 @@ import { UI_FEATURES_SEED, type UiFeaturesSetting } from '@/api/uiFeatures';
 import { CALENDAR_CODES, CATALOGUE, COMPLETENESS, MAIL_KIND_CATALOGUE, MISMATCH, initCfg, GATES, MILESTONES, OPEN_TASKS, SCENARIOS, START_EVENT_CODES, TASK_DEFS, type SlaSetRec, type WeightRec } from './settingsData';
 import { newDeviceState } from './newDevice';
 import { passkeyDto, passkeyState, type MockPasskey } from './passkeys';
+import { relTypesState, setRelTypesState, type MockRelType } from './relationTypesState';
 
 const B = API_BASE;
 const TODAY = '2026-10-25';
@@ -811,6 +812,18 @@ export const settingsHandlers = [
       ] });
   }),
   http.get(`${B}/matrix/coverage`, () => { const g = guard(); if (g) return g; return HttpResponse.json(MATRIX_COVERAGE); }),
+  // ------------------------------------------------------------------ relation types of record relations (contract 0.15.4996)
+  http.get(`${B}/settings/relation-types`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...relTypesState, updated_at: null, updated_by: null }, tag(relTypesState.version)); }),
+  http.put(`${B}/settings/relation-types`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { types: MockRelType[] };
+    const keys = b.types.map((x) => x.key);
+    const missing = ['blocks', 'duplicates', 'relates'].find((k) => !keys.includes(k));
+    if (missing) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/types', code: 'required_type', message: `The type ${missing} cannot be removed.` }] });
+    if (b.types.some((x) => x.key === 'blocks' && !x.blocking)) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/types', code: 'blocks_must_block', message: 'The type blocks must stay a blocking type.' }] });
+    setRelTypesState({ version: relTypesState.version + 1, types: b.types });
+    return HttpResponse.json({ ...relTypesState, updated_at: new Date().toISOString(), updated_by: null }, tag(relTypesState.version));
+  }),
   // ------------------------------------------------------------------ preventive-maintenance schedules (contract 0.15.161)
   http.get(`${B}/settings/pm-schedules`, () => { const g = guard(); if (g) return g; return HttpResponse.json(pmView(), tag(pmState.version)); }),
   http.put(`${B}/settings/pm-schedules`, async ({ request }) => {

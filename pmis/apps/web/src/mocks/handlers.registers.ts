@@ -2,6 +2,7 @@
 // The record shapes are the ones the real API answers (contract 0.4.5/0.4.6): entity_id, version_no, is_current, task (Q43), allowed_actions with claim,
 // release and new_version, history steps, and the versions of a logical record. Template entry (/templates, /import-batches, contract 0.7.0) follows the API:
 // staged at upload, sent into the flow by the uploader, decided row by row or all at once by L2, held rows listed.
+import { relTypesState } from './relationTypesState';
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
 import type { BallInCourt, ImportBatch, ImportRow, RegisterDefinition, RegisterKey, RegisterRecord, RegisterRecordStep, UploadWarning } from '@/api/types';
@@ -264,16 +265,18 @@ export const registerHandlers = [
     const b = (await request.json().catch(() => ({}))) as { to_register_key?: string; to_entity_id?: string; relation_type?: string };
     const src = R().records.find((r) => r.entity_id === ent && isLatest(r) && r.state !== 'voided');
     if (!src) return problem(404, 'not_found', 'Not found');
-    if (!['blocks', 'duplicates', 'relates'].includes(b.relation_type ?? '')) return invalid([{ path: '/relation_type', code: 'invalid' }]);
+    const tdef = relTypesState.types.find((x) => x.key === b.relation_type && x.active);
+    if (!tdef) return invalid([{ path: '/relation_type', code: 'invalid' }]);
     if (b.to_entity_id === ent) return invalid([{ path: '/to_entity_id', code: 'self_relation' }]);
     const dst = R().records.find((r) => r.entity_id === b.to_entity_id && isLatest(r) && r.state !== 'voided');
     if (!dst) return invalid([{ path: '/to_entity_id', code: 'not_found' }]);
     if (src.site_index !== dst.site_index) return invalid([{ path: '/to_entity_id', code: 'other_site' }]);
     const rows = relCfg();
     if (rows.some((x) => x.from_entity === ent && x.to_entity === b.to_entity_id && x.relation_type === b.relation_type)) return invalid([{ path: '/to_entity_id', code: 'duplicate' }]);
-    if (b.relation_type === 'blocks') {
+    if (tdef.blocking) {
+      const bk = new Set(relTypesState.types.filter((x) => x.blocking).map((x) => x.key));
       const seen = new Set<string>(), stack = [b.to_entity_id as string];
-      while (stack.length) { const e = stack.pop()!; if (seen.has(e)) continue; seen.add(e); for (const x of rows) if (x.relation_type === 'blocks' && x.from_entity === e) stack.push(x.to_entity); }
+      while (stack.length) { const e = stack.pop()!; if (seen.has(e)) continue; seen.add(e); for (const x of rows) if (bk.has(x.relation_type) && x.from_entity === e) stack.push(x.to_entity); }
       if (seen.has(ent)) return invalid([{ path: '/to_entity_id', code: 'cycle' }]);
     }
     const id = uid(`rel-${rows.length + 1}-${ent}`);

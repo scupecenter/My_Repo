@@ -718,6 +718,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/:key/:entity_id/related'],
   ['get', '/entities/:kind/:id/related'],
   ['get', '/registers/contractor-companies'],
+  ['get', '/settings/relation-types'],
+  ['put', '/settings/relation-types'],
   ['get', '/registers/:key/:entity/relations'],
   ['post', '/registers/:key/:entity/relations'],
   ['delete', '/registers/:key/:entity/relations/:rid'],
