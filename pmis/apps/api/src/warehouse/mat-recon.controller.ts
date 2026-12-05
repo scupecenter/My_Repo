@@ -3,7 +3,7 @@ import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
-import { MatReconService, MatReconRow, MatReconSettings } from './mat-recon.service';
+import { MatDeliveryRow, MatReconService, MatReconRow, MatReconSettings } from './mat-recon.service';
 
 /** Contract `warehouse` (0.15.3300, migration 3300): the computed material reconciliation of a site and its two switches. */
 @Controller('warehouse/reconciliation')
@@ -27,6 +27,11 @@ export class MatReconController {
   @Get('sites/:site_id')
   forSite(@Param('site_id', new ParseUUIDPipe()) siteId: string): Promise<{ computed: boolean; per_site_boq: boolean; items: MatReconRow[] }> {
     return this.svc.forSite(siteId);
+  }
+
+  @Get('sites/:site_id/delivery')
+  delivery(@Param('site_id', new ParseUUIDPipe()) siteId: string): Promise<{ computed: boolean; items: MatDeliveryRow[] }> {
+    return this.svc.deliveryForSite(siteId);
   }
 
   @Post('sites/:site_id/override')

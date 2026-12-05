@@ -1,4 +1,12 @@
 {
+  "matDelivery": {
+    "title": "Delivery confirmation (computed)",
+    "note": "Computed from the posted delivery notes to the site; the supply is the receipts figure of the reconciliation. The typed confirmation stays on the record; a typed value over the computed figure is kept with a reason in the audit log.",
+    "delivered": "Delivered",
+    "dn_count": "DN documents",
+    "dn_last": "Latest delivery",
+    "dn_refs": "DN references"
+  },
   "matRecon": {
     "title": "Computed reconciliation",
     "note": "Worked out from posted delivery notes, returns and the As-Built record. Nothing here is typed. The count you type and the variance reason stay on the record.",

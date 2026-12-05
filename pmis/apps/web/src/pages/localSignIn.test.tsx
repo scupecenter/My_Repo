@@ -397,7 +397,7 @@ describe('hybrid mode list', () => {
       'GET /settings/data-quality', 'PUT /settings/data-quality', 'GET /reports/data-quality',
       'GET /media/settings', 'PUT /media/settings', 'GET /media/items', 'GET /media/facets', 'GET /media/items/:kind/:id/thumbnail',
       // contract 0.15.3300: the computed material reconciliation
-      'GET /warehouse/reconciliation/settings', 'PUT /warehouse/reconciliation/settings', 'GET /warehouse/reconciliation/sites/:site_id', 'POST /warehouse/reconciliation/sites/:site_id/override',
+      'GET /warehouse/reconciliation/settings', 'PUT /warehouse/reconciliation/settings', 'GET /warehouse/reconciliation/sites/:site_id', 'GET /warehouse/reconciliation/sites/:site_id/delivery', 'POST /warehouse/reconciliation/sites/:site_id/override',
       // contract 0.15.539: the media geotag
       // contract 0.15.3270: the contract baseline switch
       'GET /warehouse/contract-baseline/settings', 'PUT /warehouse/contract-baseline/settings',

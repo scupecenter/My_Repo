@@ -17014,6 +17014,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/warehouse/reconciliation/sites/{site_id}/delivery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The delivery confirmation of one site computed from the posted DN movements (0.15.3360)
+         * @description Per item, the delivered quantity (posted DN lines to the site), the DN documents and their latest posting date, and the receipts-backed supply (3300). Read only; nothing is typed here. A site the caller cannot see is 404.
+         */
+        get: operations["getMatDeliverySite"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/warehouse/reconciliation/sites/{site_id}/override": {
         parameters: {
             query?: never;
@@ -17074,6 +17094,23 @@ export interface components {
             computed: boolean;
             per_site_boq: boolean;
             items: components["schemas"]["MatReconRow"][];
+        };
+        MatDeliveryRow: {
+            /** Format: uuid */
+            item_id: string;
+            code: string;
+            name_en: string;
+            unit: string;
+            delivered: number;
+            dn_count: number;
+            /** Format: date */
+            dn_last: string | null;
+            dn_refs: string[];
+            supplied: number;
+        };
+        MatDeliverySite: {
+            computed: boolean;
+            items: components["schemas"]["MatDeliveryRow"][];
         };
         MatReconOverrideInput: {
             /** Format: uuid */
@@ -62275,6 +62312,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MatReconSite"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getMatDeliverySite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatDeliverySite"];
                 };
             };
             401: components["responses"]["Unauthorized"];
