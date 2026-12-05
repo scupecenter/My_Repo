@@ -67,34 +67,10 @@ chmod 640 "$BACKUP_ENV"
 echo "==> Timer: every night at 02:30"
 install -d -m 755 /usr/local/lib/gsdn-pmis
 install -m 755 "$SCRIPT" /usr/local/lib/gsdn-pmis/files-backup.sh   # a copy, so the timer does not depend on the checkout
-cat >/etc/systemd/system/gsdn-pmis-files-backup.service <<EOF
-[Unit]
-Description=GSDN Workspace nightly backup of the stored files (restic)
-After=network-online.target gsdn-pmis-api.service
-Wants=network-online.target
-
-[Service]
-Type=oneshot
-User=$SERVICE_USER
-Group=$SERVICE_USER
-EnvironmentFile=$CONF
-EnvironmentFile=$BACKUP_ENV
-ExecStart=/bin/bash /usr/local/lib/gsdn-pmis/files-backup.sh
-PrivateTmp=true
-Nice=10
-IOSchedulingClass=idle
-EOF
-cat >/etc/systemd/system/gsdn-pmis-files-backup.timer <<'EOF'
-[Unit]
-Description=Nightly backup of the GSDN Workspace stored files
-
-[Timer]
-OnCalendar=*-*-* 02:30:00
-Persistent=true
-
-[Install]
-WantedBy=timers.target
-EOF
+. "$PMIS_DIR/tools/install/lib-render.sh"
+render_template "$PMIS_DIR/infra/templates/gsdn-pmis-files-backup.service.tpl" /etc/systemd/system/gsdn-pmis-files-backup.service \
+  SERVICE_USER="$SERVICE_USER" CONF="$CONF" BACKUP_ENV="$BACKUP_ENV"
+render_template "$PMIS_DIR/infra/templates/gsdn-pmis-files-backup.timer.tpl" /etc/systemd/system/gsdn-pmis-files-backup.timer
 systemctl daemon-reload
 systemctl enable -q --now gsdn-pmis-files-backup.timer
 echo "Backup timer is on. Run once by hand: sudo systemctl start gsdn-pmis-files-backup.service; logs: journalctl -u gsdn-pmis-files-backup"
