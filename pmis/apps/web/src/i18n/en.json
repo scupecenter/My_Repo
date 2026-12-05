@@ -1685,6 +1685,7 @@
     "section_registers_contractors": "Contractor rules",
     "section_registers_derive": "Derived values (between registers)",
     "section_registers_gecol": "GECOL order warnings",
+    "section_registers_hlc-declared-link": "Optical fiber request pick",
     "section_registers_issue-map": "Issue category by task",
     "section_registers_team-scope": "Team / scope match",
     "section_documents_library": "Document Library",
@@ -11853,5 +11854,11 @@
   },
   "noAccess": {
     "line": "No access"
+  },
+  "hlcDeclaredLink": {
+    "title": "Optical fiber: request picked by hand",
+    "note": "By default the request link of an optical fiber record is always rewritten from the approved requests of its site. Turn this on and a request you pick by hand stays.",
+    "enabled": "Keep the request picked by hand",
+    "enabled_hint": "A pick must be an approved optical fiber (HLC) request of the same site. The PR number and approval date follow it, and the record's request list becomes that request. A value the system derived is never taken for a pick. Off by default."
   }
 }
