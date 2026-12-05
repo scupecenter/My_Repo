@@ -184,6 +184,8 @@ import { MailPolicyController } from './settings/mail-policy.controller';
 import { MailPolicyService } from './settings/mail-policy.service';
 import { PartialCreditController } from './settings/partial-credit.controller';
 import { PartialCreditService } from './settings/partial-credit.service';
+import { EntityLockSettingsController } from './settings/entity-lock-settings.controller';
+import { EntityLockSettingsService } from './settings/entity-lock-settings.service';
 import { MailKindsController } from './settings/mail-kinds.controller';
 import { StartChecklistController } from './settings/start-checklist.controller';
 import { StartChecklistService } from './settings/start-checklist.service';
@@ -367,6 +369,7 @@ LinkTriggersController,
 GuestAccessController,
       CapacityController,
       PartialCreditController, // 0.15.269 progress standards
+      EntityLockSettingsController, // 0.15.1444 site and document locks
       DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
       IssuesTrendController, // 0.15.869 (own line)
       TaskChecklistController, // 0.15.887 (own line)
@@ -437,6 +440,7 @@ LinkTriggersService,
 GuestAccessService,
       CapacityService, HealthChecks,
       PartialCreditService, // 0.15.269 progress standards
+      EntityLockSettingsService, // 0.15.1444 site and document locks
       TaskChecklistService, // 0.15.887 (own line)
       TimeService, // 0.15.1452 (own line)
       MediaExportService, // media export (own line)
