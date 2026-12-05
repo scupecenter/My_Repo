@@ -116,6 +116,12 @@ export class P4cController {
     return this.p4c.registerLinkSuggest(auth, key, field, q);
   }
 
+  /** L7: the conflicts a draft record would meet later (team and scope, contract, expired permit); a warning, never a block. */
+  @Get(':key/save-warnings')
+  registerSaveWarnings(@Auth() auth: AuthContext, @Param('key') key: string, @Query() q: Record<string, unknown>) {
+    return this.p4c.registerSaveWarnings(auth, key, q);
+  }
+
   @Get('issues/risk-options')
   issueRiskOptions(@Auth() auth: AuthContext) {
     return this.p4c.issueRiskOptions(auth);

@@ -136,6 +136,7 @@ const npBody = () => ({
   org: { allow_personal: npState.org.allow_personal, allow_dnd: npState.org.allow_dnd, dedupe_minutes: npState.org.dedupe_minutes },
 });
 let npLastTest = 0;
+let escState: { version: number; steps: { kind: string; after_hours: number; to_manager?: boolean; to_role?: string; max_steps?: number }[] } = { version: 0, steps: [] };
 const npHandlers = [
   http.get(`${B}/me/notification-prefs`, () => { const g = guard(); if (g) return g; return HttpResponse.json(npBody()); }),
   http.put(`${B}/me/notification-prefs`, async ({ request }) => {
@@ -176,6 +177,14 @@ const npHandlers = [
     delete b.reason;
     npState.org = { ...npState.org, ...b, version: npState.org.version + 1 } as typeof npState.org;
     return HttpResponse.json(npState.org);
+  }),
+  http.get(`${B}/admin/notification-escalation`, () => { const g = guard(); if (g) return g; return HttpResponse.json(escState); }),
+  http.put(`${B}/admin/notification-escalation`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (request.headers.get('if-match') !== `"${escState.version}"`) return problem(412, 'precondition_failed', 'Changed since read');
+    const b = (await request.json()) as { steps: { kind: string; after_hours: number; to_manager?: boolean; to_role?: string; max_steps?: number }[] };
+    escState = { version: escState.version + 1, steps: b.steps.map((x) => (x.to_role ? { kind: x.kind, after_hours: x.after_hours, to_role: x.to_role, max_steps: 1 } : { kind: x.kind, after_hours: x.after_hours, to_manager: true, max_steps: x.max_steps ?? 1 })) };
+    return HttpResponse.json(escState);
   }),
 ];
 /** D4: the mock feed of the signed-in person (one link at a time, like the real one). */
