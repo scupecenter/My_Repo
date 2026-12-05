@@ -4,15 +4,15 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { applyFileLimits, fileLimit, FILE_LIMIT_DEFAULTS, FILE_LIMIT_RANGES, resetFileLimits, type FileLimitKey } from '../src/file-limits/file-limits';
 import { fileLimitsPutSchema } from '../src/file-limits/file-limits.schema';
 
-/** Settings review item 5 (migration 2771): the files and exports limits. Pure checks, no database. */
-const sql = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '2771_file_limits', 'migration.sql'), 'utf8');
+/** Settings review item 5 (migrations 2771 and 2777, the latter holds the full key list): the files and exports limits. Pure checks, no database. */
+const sql = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '2777_import_chunk_failures', 'migration.sql'), 'utf8');
 const keys = Object.keys(FILE_LIMIT_DEFAULTS) as FileLimitKey[];
 
 describe('file limits', () => {
   afterEach(() => resetFileLimits());
 
   it('defaults are the former code values and the SQL defaults match the code', () => {
-    expect(FILE_LIMIT_DEFAULTS).toEqual({ company_file_max_mb: 25, media_export_max_items: 1000, presence_minutes: 5, finance_scan_max_rows: 200, export_link_days: 7, import_max_chunk_failures: 3 });
+    expect(FILE_LIMIT_DEFAULTS).toEqual({ company_file_max_mb: 25, media_export_max_items: 1000, presence_minutes: 5, finance_scan_max_rows: 200, import_max_chunk_failures: 3 });
     const json = /d jsonb := '(\{[^']+\})'::jsonb/.exec(sql)![1]!;
     expect(JSON.parse(json)).toEqual(FILE_LIMIT_DEFAULTS);
   });
@@ -39,7 +39,7 @@ describe('file limits', () => {
   });
 
   it('the PUT body is strict: every key, whole numbers inside the range, a reason', () => {
-    const ok = { reason: 'Because', company_file_max_mb: 25, media_export_max_items: 1000, presence_minutes: 5, finance_scan_max_rows: 200, export_link_days: 7, import_max_chunk_failures: 3 };
+    const ok = { reason: 'Because', company_file_max_mb: 25, media_export_max_items: 1000, presence_minutes: 5, finance_scan_max_rows: 200, import_max_chunk_failures: 3 };
     expect(fileLimitsPutSchema.safeParse(ok).success).toBe(true);
     expect(fileLimitsPutSchema.safeParse({ ...ok, company_file_max_mb: 201 }).success).toBe(false);
     expect(fileLimitsPutSchema.safeParse({ ...ok, presence_minutes: 0 }).success).toBe(false);

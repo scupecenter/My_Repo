@@ -26002,7 +26002,6 @@ export interface components {
         };
         FileLimitsInput: {
             /** @description 0.15.2776: days a finished zip export stays available (default 7). */
-            export_link_days: number;
             /** @description 0.15.2777: times in a row a chunk of an import run may fail before the run is abandoned (default 3). */
             import_max_chunk_failures: number;
             company_file_max_mb: number;
@@ -26027,7 +26026,6 @@ export interface components {
             updated_at: string | null;
             updated_by: components["schemas"]["UserRef"] | null;
             ranges: {
-                export_link_days: components["schemas"]["FileLimitRange"];
                 import_max_chunk_failures: components["schemas"]["FileLimitRange"];
                 company_file_max_mb: components["schemas"]["FileLimitRange"];
                 media_export_max_items: components["schemas"]["FileLimitRange"];

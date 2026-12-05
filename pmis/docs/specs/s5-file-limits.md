@@ -22,7 +22,7 @@ Security limits (sessions, login, rates, import rows) stay in Settings > Securit
 
 ## Addendum (migration 2776): export link life
 
-`export_link_days` (1 to 90, default 7) is the fifth number in `files.limits`. A finished zip export stays available that many days. `doc_job_update` reads it instead of the fixed 7 days, so the default changes nothing. Register import rows and media export size already have settings (`register_import.max_rows`, `media_export_max_items`) and are not repeated. No table, key or permission.
+How long a finished zip export stays available is the Ops limit `export.download_days` (Settings > Security > Limits, 1 to 30, default 7), the one place for this number; `files.limits` has no export number. `doc_job_update` reads it instead of the fixed 7 days, so the default changes nothing. Register import rows and media export size already have settings (`register_import.max_rows`, `media_export_max_items`) and are not repeated. No table, key or permission.
 
 ## Addendum (migration 2777): import chunk failures
 

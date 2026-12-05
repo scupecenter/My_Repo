@@ -3,11 +3,11 @@
 --
 -- Why: IMPORT_MAX_CHUNK_FAILURES = 3 sat in the import job runner (the last of the five numbers of item 6 without a setting; the others are files.limits company_file_max_mb and media_export_max_items, Security > Limits register_import.max_rows, and the 200 MB hard ceiling, which stays in code).
 -- The default stays 3, so nothing changes until an admin saves another number (1 to 10).
--- No table, no new setting key (the existing files.limits), no permission key, no role. Two functions are replaced whole (CREATE OR REPLACE keeps owner and grants): file_limits_json() and admin_save_file_limits() with the sixth number.
+-- No table, no new setting key (the existing files.limits), no permission key, no role. Two functions are replaced whole (CREATE OR REPLACE keeps owner and grants): file_limits_json() and admin_save_file_limits() with the fifth number.
 
 CREATE OR REPLACE FUNCTION file_limits_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE s record; d jsonb := '{"company_file_max_mb": 25, "media_export_max_items": 1000, "presence_minutes": 5, "finance_scan_max_rows": 200, "export_link_days": 7, "import_max_chunk_failures": 3}'::jsonb;
+DECLARE s record; d jsonb := '{"company_file_max_mb": 25, "media_export_max_items": 1000, "presence_minutes": 5, "finance_scan_max_rows": 200, "import_max_chunk_failures": 3}'::jsonb;
 BEGIN
   SELECT value, updated_at, updated_by INTO s FROM public.settings WHERE key = 'files.limits';
   RETURN d || coalesce(s.value, '{}'::jsonb) || jsonb_build_object(
@@ -34,13 +34,13 @@ BEGIN
     errs := errs || public.reg_err_item('/', 'invalid', 'An object.');
   ELSE
     FOR k IN SELECT jsonb_object_keys(p_limits) LOOP
-      IF k NOT IN ('company_file_max_mb', 'media_export_max_items', 'presence_minutes', 'finance_scan_max_rows', 'export_link_days', 'import_max_chunk_failures') THEN
+      IF k NOT IN ('company_file_max_mb', 'media_export_max_items', 'presence_minutes', 'finance_scan_max_rows', 'import_max_chunk_failures') THEN
         errs := errs || public.reg_err_item('/' || k, 'unknown_key', 'Unknown key.');
       END IF;
     END LOOP;
-    FOREACH k IN ARRAY ARRAY['company_file_max_mb', 'media_export_max_items', 'presence_minutes', 'finance_scan_max_rows', 'export_link_days', 'import_max_chunk_failures'] LOOP
-      lo := CASE k WHEN 'company_file_max_mb' THEN 1 WHEN 'media_export_max_items' THEN 10 WHEN 'presence_minutes' THEN 1 WHEN 'export_link_days' THEN 1 WHEN 'import_max_chunk_failures' THEN 1 ELSE 50 END;
-      hi := CASE k WHEN 'company_file_max_mb' THEN 200 WHEN 'media_export_max_items' THEN 5000 WHEN 'presence_minutes' THEN 60 WHEN 'export_link_days' THEN 90 WHEN 'import_max_chunk_failures' THEN 10 ELSE 5000 END;
+    FOREACH k IN ARRAY ARRAY['company_file_max_mb', 'media_export_max_items', 'presence_minutes', 'finance_scan_max_rows', 'import_max_chunk_failures'] LOOP
+      lo := CASE k WHEN 'company_file_max_mb' THEN 1 WHEN 'media_export_max_items' THEN 10 WHEN 'presence_minutes' THEN 1 WHEN 'import_max_chunk_failures' THEN 1 ELSE 50 END;
+      hi := CASE k WHEN 'company_file_max_mb' THEN 200 WHEN 'media_export_max_items' THEN 5000 WHEN 'presence_minutes' THEN 60 WHEN 'import_max_chunk_failures' THEN 10 ELSE 5000 END;
       IF jsonb_typeof(p_limits -> k) IS DISTINCT FROM 'number' OR (p_limits ->> k) !~ '^[0-9]+$' THEN
         errs := errs || public.reg_err_item('/' || k, 'invalid', 'A whole number.');
       ELSIF (p_limits ->> k)::int NOT BETWEEN lo AND hi THEN
