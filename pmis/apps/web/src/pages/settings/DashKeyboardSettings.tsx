@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { QueryFallback } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { DASH_KEYBOARD_SEED, type UiDashKeyboard } from '@/api/dashKeyboard';
@@ -22,7 +23,7 @@ export function DashKeyboardSettings() {
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="dkb-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
+  if (!q.data) return <QueryFallback queries={[q]} />;
   const saved = q.data.sections as unknown as { dash_keyboard?: Partial<UiDashKeyboard> };
   const v: UiDashKeyboard = f ?? { ...DASH_KEYBOARD_SEED, ...saved.dash_keyboard };
   return (
