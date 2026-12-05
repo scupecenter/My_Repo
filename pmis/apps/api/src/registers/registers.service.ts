@@ -451,7 +451,7 @@ export class RegistersService {
     const def = await this.definition(key);
     const regs = await this.access.requireRegions(def.module_key, 'view');
     const limit = parseLimit(oneParam(q, 'limit'));
-    const cursor = decodeCursor(oneParam(q, 'cursor'), 2);
+    const cursor = decodeCursor(oneParam(q, 'cursor'), sortField ? 3 : 2);
     const conds: Prisma.Sql[] = [Prisma.sql`r.register_key = ${key}`, this.visibility(regs)];
     const site = oneParam(q, 'site_id');
     if (site !== undefined) {
@@ -470,6 +470,21 @@ export class RegistersService {
     }
     const rtype = oneParam(q, 'record_type');
     if (rtype !== undefined) conds.push(Prisma.sql`r.record_type = ${rtype}`);
+    // REG-LOOKUP-SEARCH (0.15.4091): optional sort = an active field code of the register (a lookup column sorts by its resolved
+    // value, read live through reg_data_for) or created_at, '-' for descending. Default stays creation order.
+    const sortRaw = oneParam(q, 'sort');
+    let sortField: string | null = null;
+    let sortDesc = false;
+    if (sortRaw !== undefined) {
+      sortDesc = sortRaw.startsWith('-');
+      const f = sortDesc ? sortRaw.slice(1) : sortRaw;
+      if (f !== 'created_at') {
+        const fld = (await this.db.tx.$queryRaw<{ code: string }[]>(
+          Prisma.sql`SELECT code FROM register_fields WHERE register_key = ${key} AND is_active AND code = ${f}`))[0];
+        if (!fld) throw problems.validation([{ path: '/sort', code: 'invalid', message: 'sort is created_at or an active field code of the register, with - for descending.' }]);
+        sortField = f;
+      } else sortDesc = sortRaw.startsWith('-') ? true : false;
+    }
     const triage = oneParam(q, 'triage');
     if (triage !== undefined) {
       if (!TRIAGE_STATES.includes(triage)) throw problems.validation([{ path: '/triage', code: 'invalid', message: `triage is one of ${TRIAGE_STATES.join(', ')}.` }]);
@@ -503,17 +518,37 @@ export class RegistersService {
     const counts = { total: Number(cn?.total ?? 0), filtered: Number(cn?.filtered ?? 0) };
     // found / not found: sites in the register's regions AND in the caller's Sites view regions (never a region where the caller cannot see sites)
     const pasted = search.kind === 'list' ? await pastedSearchResult(this.db.tx, search, siteScope(regs, await this.access.regions('sites', 'view'))) : undefined;
-    if (cursor) conds.push(Prisma.sql`(r.created_at, r.id) < (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)`);
+    // The sort key: the field's projected value (a lookup column resolves live through reg_data_for, no stored copy), NULLS LAST in
+    // both directions through a sentinel; the tie-break is (created_at, id) in the same direction so the tuple cursor stays exact.
+    const SENTINEL = sortDesc ? '' : '\u{10ffff}';
+    const keySql = sortField
+      ? Prisma.sql`coalesce(reg_data_for(r.id, r.register_key, r.record_type, r.entity_id, r.data) ->> ${sortField}, ${SENTINEL})`
+      : Prisma.sql`r.created_at::text`;
+    const dir = sortField && !sortDesc ? Prisma.sql`ASC` : Prisma.sql`DESC`;
+    if (cursor) {
+      if (sortField) {
+        conds.push(sortDesc
+          ? Prisma.sql`(${keySql}, r.created_at, r.id) < (${cursor[0] as string}, ${cursor[1] as string}::timestamptz, ${cursor[2] as string}::uuid)`
+          : Prisma.sql`(${keySql}, r.created_at, r.id) > (${cursor[0] as string}, ${cursor[1] as string}::timestamptz, ${cursor[2] as string}::uuid)`);
+      } else {
+        conds.push(Prisma.sql`(r.created_at, r.id) < (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)`);
+      }
+    }
+    const orderSql = Prisma.sql`ORDER BY ${keySql} ${dir}, r.created_at ${dir}, r.id ${dir}`;
     // D62: choose the page first (ids only, same filter, same sort), then compute the per-row workflow functions for those rows alone (the same pattern as GET /users, #408)
-    const ids = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
-      SELECT r.id::text AS id ${JOINS} WHERE ${Prisma.join(conds, ' AND ')} ORDER BY r.created_at DESC, r.id DESC LIMIT ${limit + 1}`);
+    const ids = await this.db.tx.$queryRaw<{ id: string; k: string }[]>(Prisma.sql`
+      SELECT r.id::text AS id, ${keySql} AS k ${JOINS} WHERE ${Prisma.join(conds, ' AND ')} ${orderSql} LIMIT ${limit + 1}`);
+    const keyOf = new Map(ids.map((x) => [x.id, x.k]));
     const rows = ids.length
       ? await this.db.tx.$queryRaw<RecordRow[]>(
-        this.baseSelect(auth, Prisma.sql`r.id = ANY(${ids.map((x) => x.id)}::uuid[])`, Prisma.sql`ORDER BY r.created_at DESC, r.id DESC`))
+        this.baseSelect(auth, Prisma.sql`r.id = ANY(${ids.map((x) => x.id)}::uuid[])`, orderSql))
       : [];
     const page = rows.slice(0, limit);
     const last = page[page.length - 1];
-    return { items: await this.dtos(auth, page), page: { limit, next_cursor: rows.length > limit && last ? encodeCursor([last.ts, last.id]) : null }, counts, ...(pasted ? { search: pasted } : {}) };
+    const nextCursor = rows.length > limit && last
+      ? (sortField ? encodeCursor([keyOf.get(last.id) ?? SENTINEL, last.ts, last.id]) : encodeCursor([last.ts, last.id]))
+      : null;
+    return { items: await this.dtos(auth, page), page: { limit, next_cursor: nextCursor }, counts, ...(pasted ? { search: pasted } : {}) };
   }
 
   async get(auth: AuthContext, key: string, id: string, info?: TransitionInfo): Promise<Record<string, unknown>> {
