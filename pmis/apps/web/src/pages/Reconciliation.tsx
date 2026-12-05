@@ -355,7 +355,7 @@ function ApplyDialog({ run, reapply = false, onClose }: { run: MasterImportRun; 
   // 0.15.11 (owner decision 2026-11-12, "Everything from the one file"): also load the register sheets of the same file; only with the historical option
   const [registersChoice, setRegisters] = useState(reapply);
   const registers = !!offer && hist.on && registersChoice;
-  // 0.15.73 (owner request 2026-11-25): create the sites of the file that are not in GSDN Workspace first; offered by the server to a System Admin or the holder
+  // 0.15.73 (owner request 2026-11-25): create the sites of the file that are not in Telecom Site Delivery Workspace first; offered by the server to a System Admin or the holder
   // of both L1 and L2 of the Matrix row site_creation (the database checks it again), disabled with the reason otherwise
   const csOffer = run.create_sites_offer;
   const missingSites = num(run.summary, 'missing_in_pmis');

@@ -85,14 +85,14 @@ export interface MfaExemptionDto {
 /** The mail to the user (0143). It never carries the reason or a link that signs in. */
 const MFA_MAIL = (granted: boolean, until: Date | null): Omit<MailMessage, 'to'> => ({
   category: 'security_notice',
-  subject: granted ? 'GSDN Workspace: your account is exempt from the MFA requirement' : 'GSDN Workspace: your MFA exemption was revoked',
+  subject: granted ? 'Telecom Site Delivery Workspace: your account is exempt from the MFA requirement' : 'Telecom Site Delivery Workspace: your MFA exemption was revoked',
   text: (granted
-    ? `An administrator exempted your GSDN Workspace account from the GSDN Workspace MFA requirement ${until ? `until ${until.toISOString().slice(0, 16).replace('T', ' ')} UTC` : 'until it is revoked'}. `
+    ? `An administrator exempted your Telecom Site Delivery Workspace account from the Telecom Site Delivery Workspace MFA requirement ${until ? `until ${until.toISOString().slice(0, 16).replace('T', ' ')} UTC` : 'until it is revoked'}. `
       + 'MFA required by Microsoft 365 is not changed. '
-    : 'An administrator revoked the exemption of your GSDN Workspace account from the MFA requirement. Sign-in and step-up follow the normal MFA rule again. ')
+    : 'An administrator revoked the exemption of your Telecom Site Delivery Workspace account from the MFA requirement. Sign-in and step-up follow the normal MFA rule again. ')
     + 'If you did not expect this, tell an administrator.\n\n'
-    + (granted ? 'أعفى المسؤول حسابك في نظام GSDN Workspace من شرط التحقق متعدد العوامل الخاص بالنظام. لا يتغير ما يفرضه Microsoft 365.'
-      : 'ألغى المسؤول إعفاء حسابك في نظام GSDN Workspace من شرط التحقق متعدد العوامل.'),
+    + (granted ? 'أعفى المسؤول حسابك في نظام Telecom Site Delivery Workspace من شرط التحقق متعدد العوامل الخاص بالنظام. لا يتغير ما يفرضه Microsoft 365.'
+      : 'ألغى المسؤول إعفاء حسابك في نظام Telecom Site Delivery Workspace من شرط التحقق متعدد العوامل.'),
 });
 
 export interface UserDetailDto extends UserDto {
@@ -448,7 +448,7 @@ export class UsersService {
   /**
    * PUT /users/{id}/mfa-exemption and POST /users/{id}/mfa-exemption/revoke (0143, idm_set_mfa_exempt). System Admin, or a delegate holding
    * users.administer for all regions; a reason and the acting admin's own step-up; nobody exempts themselves; admins and delegates are exempted
-   * by a System Admin only. Removes only GSDN Workspace's own MFA check (auth_mfa_required), never Entra Conditional Access. The user is told in the
+   * by a System Admin only. Removes only Telecom Site Delivery Workspace's own MFA check (auth_mfa_required), never Entra Conditional Access. The user is told in the
    * inbox (database) and by mail (outbox).
    */
   async setMfaExemption(auth: AuthContext, id: string, raw: unknown, revoke: boolean): Promise<MfaExemptionDto> {

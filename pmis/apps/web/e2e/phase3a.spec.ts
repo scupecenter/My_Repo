@@ -56,7 +56,7 @@ for (const locale of ['en', 'ar'] as const) {
       const first = page.locator('[data-testid^="export-row-"]').first();
       await expect(first.locator('[data-testid^="export-status-"]')).toHaveText(locale === 'ar' ? 'جاهز' : 'Ready', { timeout: 10_000 });
       await first.locator('[data-testid^="export-download-"]').click();
-      await expect.poll(() => page.evaluate(() => (window as unknown as { __dl?: string[] }).__dl?.[0])).toBe('GSDN_Site_Master_20261025.xlsx');
+      await expect.poll(() => page.evaluate(() => (window as unknown as { __dl?: string[] }).__dl?.[0])).toBe('Telecom_Site_Delivery_Workspace_Site_Master_20261025.xlsx');
 
       await page.getByTestId('export-kind-parts').check();
       await page.getByTestId('export-part-gecol').check();
