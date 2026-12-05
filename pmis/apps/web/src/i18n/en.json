@@ -1986,6 +1986,12 @@
     "weaker": "This lowers a protection: it needs a fresh sign-in check and raises a high alert."
   },
   "np": {
+    "module_title": "Unified notifications",
+    "module_note": "One shared engine writes every in-app notification: the kind check, the per-user gate, quiet hours and digests in one place. Off by default; while off nothing changes anywhere.",
+    "module_on": "The unified engine is ON.",
+    "module_off": "The unified engine is OFF; every path behaves as before.",
+    "module_enabled": "Use the unified notifications engine",
+    "module_help": "Changing this needs a reason and a step-up and is audited. Turn it off again at any time; no notification is lost either way.",
     "title": "Notification policy",
     "enabled": "Notifications on",
     "enabled_note": "Mandatory types are still sent when this is off.",

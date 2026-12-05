@@ -3,6 +3,7 @@ import type { TableDisplaySetting } from '@/api/display';
 import type { ExpiryRadarSetting } from '@/api/expiryRadar';
 import type { UiFeaturesSetting } from '@/api/uiFeatures';
 import type {
+  NotificationsModule,
   ActiveSession, ContractorRules, ContractorsCompletenessReport, DlpSettings, IdleTaskAlertSetting, LogRetention, NotificationPolicy, NotificationTypeDef, SecurityLogEntry, SlaRuleSet, SlaTaskRule,
   StaffVisibility, TaskDefinition, TeamScopeMatch, TeamScopeMismatchReport, WeightSet, WorkflowGate, WorkflowMilestone,
 } from '@/api/types';
@@ -144,6 +145,8 @@ export function initCfg() {
       version: 1,
     } as NotificationPolicy,
     retention: { system_log_days: 365, security_log_days: 730, audit_log_years: 10, version: 1 } as LogRetention,
+    // ENG-24 (0.15.3030): the unified notifications switch, off by default.
+    notificationsModule: { enabled: false, version: 0, updated_at: null, updated_by: null } as NotificationsModule,
     visibility: { fields: { email: { default_visible: true, allow: [], deny: [] }, phone: { default_visible: true, allow: [], deny: [] } }, version: 1 } as StaffVisibility,
     hidden: {} as Record<string, string[]>,
     sessions: [
