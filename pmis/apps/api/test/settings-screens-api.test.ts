@@ -225,7 +225,7 @@ describe('expiry radar setting', () => {
     // put the seed back so the suite leaves the radar as it found it
     const again = await admin.api.call('get', '/settings/expiry-radar');
     const back = await put(admin, { enabled: true, registers: cur.body.registers.map((r: { register_key: string; field: string; lead_days: number[]; enabled: boolean; recipients: string; repeat_days: number; overdue_days: number }) => ({ register_key: r.register_key, field: r.field, lead_days: r.lead_days, enabled: r.enabled, recipients: r.recipients, repeat_days: r.repeat_days, overdue_days: r.overdue_days })), reason: 'Back to the seed' }, etag(again));
-    expect(back.status).toBe(200);
+    expect(back.status, JSON.stringify(back.body)).toBe(200);
   });
 
   it('keeps the per-source options (1450): the new sources are off, options are validated and survive a save', async () => {

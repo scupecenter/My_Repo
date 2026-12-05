@@ -10,7 +10,7 @@ import { addAssignment, makeSite, newRole } from './wf-helpers';
  * register and region, once per slot, date and step. Nothing for a slot of a type without expiry, a missing or rejected slot, a date past every
  * lead, or a switched-off entry (the seeded entry ships enabled false).
  */
-const REGION = 8;
+const REGION = 2;
 let db: PgClient;
 let saved: unknown;
 
