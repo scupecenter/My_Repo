@@ -37,3 +37,14 @@ describe('more table link sources (migration 1089)', () => {
     ]);
   });
 });
+
+describe('warehouse item field of a contract quantity line (migration 3730)', () => {
+  it('types contract_boq.warehouse_item_id as a warehouse_item field (or leaves it text when it holds a non-id value) and adds no table link', async () => {
+    const f = await db.query(`SELECT field_type FROM register_fields WHERE register_key = 'contract_boq' AND code = 'warehouse_item_id'`);
+    const bad = await db.query(`SELECT count(*)::int AS n FROM register_records r WHERE r.register_key = 'contract_boq' AND coalesce(r.data ->> 'warehouse_item_id', '') <> ''
+      AND NOT EXISTS (SELECT 1 FROM warehouse_items w WHERE w.id::text = lower(r.data ->> 'warehouse_item_id'))`);
+    expect(f.rows[0].field_type).toBe(bad.rows[0].n === 0 ? 'warehouse_item' : 'text');
+    const t = await db.query(`SELECT count(*)::int AS n FROM register_table_links WHERE register_key = 'contract_boq'`);
+    expect(t.rows[0].n).toBe(0);
+  });
+});

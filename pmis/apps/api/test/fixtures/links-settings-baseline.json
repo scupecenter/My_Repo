@@ -11,7 +11,6 @@
     "car_dispatcher.site_id",
     "change_control.change_id",
     "change_control.change_ticket_id",
-    "contract_boq.warehouse_item_id",
     "deliverables.acceptance_record_id",
     "deliverables.deliverable_no",
     "gecol.meter_no",
