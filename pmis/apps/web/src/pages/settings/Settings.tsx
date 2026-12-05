@@ -84,6 +84,7 @@ import { DailyPlanSettings } from './DailyPlanSettings';
 import { MotionSettings } from './MotionSettings';
 import { AlertRules } from './AlertRules';
 import { WarrantyDefaultMonths } from './WarrantyDefaultMonths';
+import { DraftRegion } from '@/components/DraftRegion';
 import { WeatherSettings } from './WeatherSettings';
 import { LinkTriggers } from './LinkTriggers';
 import { AutomationCentre } from './AutomationCentre';
@@ -94,6 +95,7 @@ import { LoginPageSettings } from './LoginPage';
 import { CapacitySettings } from './CapacitySettings';
 import { MediaSettingsScreen } from './MediaSettings';
 import { MediaGeoSettingsCard } from './MediaGeoSettings';
+import { PhotoProofSettingsCard } from './PhotoProofSettings';
 import { DataQualityScreen } from './DataQuality';
 import { DataHubSettings } from './DataHubSettings';
 import { FieldPwaSettings } from './FieldPwaSettings';
@@ -261,7 +263,8 @@ function TabFrame({ tab }: { tab: string }) {
       </nav>
       {section && <PinSection id={`${tab}/${section}`} />}
       <WhereUsed id={`${tab}/${section}`} />
-      <Outlet />
+      {/* R3-6: a draft of what is typed on a Settings page, except the security tab (nothing of it is kept in the browser) */}
+      {tab === 'security' ? <Outlet /> : <DraftRegion id={`settings.${tab}.${section}`} scope="settings"><Outlet /></DraftRegion>}
     </div>
   );
 }
@@ -401,7 +404,7 @@ export function SettingsRoutes() {
           <Route path="library" element={<LegacyRedirect to="documents/types" />} />
           <Route path="forms" element={<FormTemplates />} />
           <Route path="archive" element={<ArchiveSettings />} />
-          <Route path="media" element={<><MediaSettingsScreen /><MediaGeoSettingsCard /></>} />
+          <Route path="media" element={<><MediaSettingsScreen /><MediaGeoSettingsCard /><PhotoProofSettingsCard /></>} />
           <Route path="numbering" element={<NumberSequences />} />
           <Route path="search" element={<DocumentSearchIndex />} />
         </Route>
