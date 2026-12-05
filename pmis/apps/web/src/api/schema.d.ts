@@ -14126,27 +14126,6 @@ export interface paths {
         patch: operations["updateWarehouseItem"];
         trace?: never;
     };
-    "/warehouse/pac-settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Where the CW PAC form takes its quantities (RG-ASB, migration 2912) */
-        get: operations["getWarehousePacSettings"];
-        /**
-         * Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions)
-         * @description `If-Match` is optional; when it is sent, a stale version answers 412. A reason is required; the change is audited (`pac_qty_source_update`) with before and after.
-         */
-        put: operations["putWarehousePacSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/warehouse/valuation": {
         parameters: {
             query?: never;
@@ -14184,6 +14163,27 @@ export interface paths {
          */
         get: operations["getWarehouseSerial"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/pac-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where the CW PAC form takes its quantities (RG-ASB, migration 2912) */
+        get: operations["getWarehousePacSettings"];
+        /**
+         * Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions)
+         * @description `If-Match` is optional; when it is sent, a stale version answers 412. A reason is required; the change is audited (`pac_qty_source_update`) with before and after.
+         */
+        put: operations["putWarehousePacSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -18376,6 +18376,24 @@ export interface components {
             enabled?: boolean;
             /** @description How far back "followed sites changed" reaches (1 to 30 days). */
             change_days?: number;
+        };
+        /** @description 0.15.1940 (LP): count-up numbers and skeleton loading (Settings > Screens > Interface). The reduced-motion choice always wins. */
+        UiLoading: {
+            /** @description Count-up and skeleton loading on (default) or off. */
+            enabled?: boolean;
+            /**
+             * @description full (default): shimmer sweep and a 600 ms count-up; subtle: static blocks and a 300 ms count-up.
+             * @enum {string}
+             */
+            level?: "full" | "subtle";
+            /** @description 0.15.2040: the count-up of totals on the first load (default true). */
+            count_up?: boolean;
+            /** @description 0.15.2040: skeleton blocks while data arrives (default true; off: the plain loading line). */
+            skeleton?: boolean;
+            /** @description 0.15.2040: the chart entrance and slide animation (default true). */
+            charts?: boolean;
+            /** @description 0.15.2040: the length of the count-up in ms at level full (default 600; level subtle uses half). */
+            count_up_ms?: number;
         };
         /** @description 0.15.851 (N-101): one pass of a posted warehouse document through the gate of its site. */
         GateLogEntry: {
@@ -23456,6 +23474,7 @@ export interface components {
             records: components["schemas"]["UiRecords"];
             charts: components["schemas"]["UiCharts"];
             my_day: components["schemas"]["UiMyDay"];
+            loading: components["schemas"]["UiLoading"];
             field_first: components["schemas"]["UiFieldFirst"];
         };
         UiFeaturesPatch: {
@@ -23481,6 +23500,7 @@ export interface components {
             records?: components["schemas"]["UiRecords"];
             charts?: components["schemas"]["UiCharts"];
             my_day?: components["schemas"]["UiMyDay"];
+            loading?: components["schemas"]["UiLoading"];
             field_first?: components["schemas"]["UiFieldFirst"];
         };
         UiFeaturesSetting: {
@@ -57231,79 +57251,6 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
-    getWarehousePacSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The source, as_built (default) or net, with its version (seconds of the last change, 0 when never changed). */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {string} */
-                        qty_source: "as_built" | "net";
-                        version: number;
-                        /** Format: date-time */
-                        updated_at?: string | null;
-                        /** Format: uuid */
-                        updated_by?: string | null;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    putWarehousePacSettings: {
-        parameters: {
-            query?: never;
-            header?: {
-                "If-Match"?: string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WithReason"] & {
-                    /** @enum {string} */
-                    qty_source: "as_built" | "net";
-                };
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {string} */
-                        qty_source: "as_built" | "net";
-                        version: number;
-                        /** Format: date-time */
-                        updated_at?: string | null;
-                        /** Format: uuid */
-                        updated_by?: string | null;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     getWarehouseValuation: {
         parameters: {
             query?: never;
@@ -57383,6 +57330,79 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getWarehousePacSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The source, as_built (default) or net, with its version (seconds of the last change, 0 when never changed). */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        qty_source: "as_built" | "net";
+                        version: number;
+                        /** Format: date-time */
+                        updated_at?: string | null;
+                        /** Format: uuid */
+                        updated_by?: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putWarehousePacSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & {
+                    /** @enum {string} */
+                    qty_source: "as_built" | "net";
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        qty_source: "as_built" | "net";
+                        version: number;
+                        /** Format: date-time */
+                        updated_at?: string | null;
+                        /** Format: uuid */
+                        updated_by?: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listStockLevels: {
