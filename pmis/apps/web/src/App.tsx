@@ -17,6 +17,7 @@ import { Inbox } from '@/pages/Inbox';
 import { LinkProposals } from '@/pages/LinkProposals';
 import { StatusUpdates } from '@/pages/StatusUpdates';
 import { Workload } from '@/pages/Workload';
+import { Milestones } from '@/pages/Milestones';
 import { Capacity } from '@/pages/Capacity';
 import { Dashboard } from '@/pages/Dashboard';
 import { SharedDashboard } from '@/components/DashboardShare';
@@ -156,6 +157,7 @@ function staffRoutes() {
         <Route path="link-proposals" element={<LinkProposals />} />
         <Route path="field" element={<Field />} />
         <Route path="workload" element={<Workload />} />
+        <Route path="milestones" element={<Milestones />} />
         <Route path="capacity" element={<Capacity />} />
         <Route path="companies" element={<Companies />} />
         <Route path="companies/:id" element={<CompanyPage />} />
