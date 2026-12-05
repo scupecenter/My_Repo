@@ -5,6 +5,7 @@ info:
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
+    - 0.15.1219 (2026-12-03): L-A2, Related records shows a whole group. `GET /entities/{kind}/{id}/related` gains the optional query parameters `group` and `register_key` (one group returned in full, cap 200) and the kind `meeting` (a site lists its meetings, a meeting names its site). Read only; no table, no migration, no grant or permission change.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
@@ -15455,8 +15456,10 @@ paths:
         group is checked with the view right and the regions of its own module (register rows also by row-level security); a group the caller may not read is left out whole, with its count.
         `truncated` is true when the reader stopped at its row cap, so `count` is then a lower bound.
       parameters:
-      - {name: kind, in: path, required: true, schema: {type: string, enum: [site, company, task, snag, document, warehouse_item]}}
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [site, company, task, snag, document, warehouse_item, meeting]}}
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: group, in: query, required: false, schema: {type: string, enum: [register, task, snag, document, warehouse_movement]}, description: '0.15.1219: return this one group in full (cap 200) instead of every group capped.'}
+      - {name: register_key, in: query, required: false, schema: {type: string}, description: '0.15.1219: with group=register, the one register to read.'}
       responses:
         '200':
           description: The groups.
