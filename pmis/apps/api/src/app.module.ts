@@ -173,6 +173,8 @@ import { GecolOrderWarningsService } from './settings/gecol-order-warnings.servi
 import { ImportsSettingsController } from './settings/imports-settings.controller';
 import { TemplateNoticeSettingsController } from './settings/template-notice-settings.controller';
 import { TemplateNoticeSettingsService } from './settings/template-notice-settings.service';
+import { LibraryAutoGenerateController } from './settings/library-auto-generate.controller';
+import { LibraryAutoGenerateService } from './settings/library-auto-generate.service';
 import { KanbanController } from './kanban/kanban.controller';
 import { KanbanService } from './kanban/kanban.service';
 import { ImportsSettingsService } from './settings/imports-settings.service';
@@ -394,6 +396,7 @@ GuestAccessController,
       PasskeySettingController, PasskeyController, // S4
       SecurityPagesController, // 0.15.893 (own line: N-050 security settings role access)
       TemplateNoticeSettingsController,
+      LibraryAutoGenerateController,
       CspReportController, // SEC-3
       DuplicateRowsSettingsController,
       ScenarioSettingsController, SiteApplicabilityController, // P1 (0052)
@@ -463,6 +466,7 @@ GuestAccessService,
       PasskeyService, // S4
       DuplicateRowsSettingsService,
       TemplateNoticeSettingsService,
+      LibraryAutoGenerateService,
       ScenarioService, // P1 (0052)
       ListCataloguesService,
       // P8 mails (MailPort) go through P9's mail outbox
