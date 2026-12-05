@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { NoAccess } from "@/components/NoAccess";
 import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
 import { useMe } from "@/api/hooks";

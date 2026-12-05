@@ -14,3 +14,6 @@ Status: built as a draft PR. Item approved by the owner (relayed 2026-11-28).
 
 ## Out of scope
 Per-line time phasing, and Earned Value (next item, uses these lines). Invoice triggers, `supplier_party_id` and `invoice_supplier_options()` are not touched.
+
+## Earned Value (0.15.594, no migration)
+Site lines: progress = approved share of the milestone-counting tasks of the site (same rule as the site map); EV = planned x progress; CPI = EV / actual (null while nothing is spent); EAC = planned / CPI; VAC = planned - EAC. Contractor lines have no progress and show dashes. Computed by the API on read, nothing stored.
