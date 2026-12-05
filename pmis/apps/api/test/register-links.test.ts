@@ -106,6 +106,28 @@ describe('register links (migration 0409)', () => {
   });
 });
 
+describe('auto-fill rules of the links (migration 7222)', () => {
+  it('saves a rule with a reason, refuses a bad one, and returns the values of the picked record', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const from = (await db.query(`SELECT code FROM register_fields WHERE register_key = 'procurement' AND field_type = 'text' ORDER BY sort_order, code LIMIT 1`)).rows[0].code as string;
+    const to = (await db.query(`SELECT code FROM register_fields WHERE register_key = 'warehouse' AND field_type = 'text' AND code <> 'procurement_order_id' ORDER BY sort_order, code LIMIT 1`)).rows[0].code as string;
+    const rule = { register_key: 'warehouse', field: 'procurement_order_id', from_field: from, to_field: to, enabled: true };
+    await db.query('SAVEPOINT s');
+    let bad: unknown = null;
+    try { await db.query(`SELECT admin_save_link_derive($1::jsonb, 'x', NULL) AS j`, [JSON.stringify([{ ...rule, from_field: 'no_such_field' }])]); bad = 'ran'; } catch (e) { bad = (e as { message?: string }).message; }
+    await db.query('ROLLBACK TO SAVEPOINT s');
+    expect(bad).not.toBe('ran');
+    const saved = (await db.query(`SELECT admin_save_link_derive($1::jsonb, 'fill the field from the order', NULL) AS j`, [JSON.stringify([rule])])).rows[0].j as { rules: unknown[] };
+    expect(saved.rules).toHaveLength(1);
+    const site = await makeSite(db, REGION, { prefix: `${PREFIX}D`.toUpperCase() });
+    const po = await insert('procurement', site.id, 'approved', { [from]: `${PREFIX}-DVAL`, order_status: 'Active' });
+    const f = (await db.query(`SELECT register_link_derive('warehouse', 'procurement_order_id', $1::uuid) AS j`, [po.rows[0].entity_id])).rows[0].j as { fills: { to_field: string; value: string }[] };
+    expect(f.fills).toEqual([{ to_field: to, value: `${PREFIX}-DVAL` }]);
+    await db.query('ROLLBACK');
+  });
+});
+
 describe('link suggestions (migration 1625)', () => {
   it('ranks the exact number first, then the same site, and returns at most three', async () => {
     await db.query('BEGIN');
