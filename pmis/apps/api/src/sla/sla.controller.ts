@@ -10,6 +10,12 @@ import { SlaService } from './sla.service';
 export class SlaController {
   constructor(private readonly sla: SlaService) {}
 
+  /** Gap 30: whether each SLA end event still resolves to a live field (read only). */
+  @Get('sla-end-events')
+  endEvents(@Auth() auth: AuthContext) {
+    return this.sla.endEventsHealth(auth);
+  }
+
   @Get('sla-rules')
   rules(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
     return this.sla.rules(auth, q);
