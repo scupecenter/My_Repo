@@ -1,5 +1,5 @@
--- 8024_webhook_lease_limit_reapply: re-apply the 1249 claim-lease patch after 5066 redefined outbound_claim.
--- Mirror: apps/api/prisma/migrations/8024_webhook_lease_limit_reapply/migration.sql (kept byte-identical).
+-- 8041_webhook_lease_limit_reapply: re-apply the 1249 claim-lease patch after 5066 redefined outbound_claim.
+-- Mirror: apps/api/prisma/migrations/8041_webhook_lease_limit_reapply/migration.sql (kept byte-identical).
 --
 -- WHY. 1249 made outbound_claim read ops_limit('webhooks.lease_seconds') by patching the function in place. 5066 (chat webhooks)
 -- later re-created outbound_claim with the literal 2-minute lease, silently dropping the setting (CI: webhook-lease-limit.test.ts).
