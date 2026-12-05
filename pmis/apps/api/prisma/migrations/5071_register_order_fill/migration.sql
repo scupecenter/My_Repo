@@ -8,10 +8,12 @@
 --     supplier_party_id (and the supplier name, when empty) and a typed different supplier is refused (contractor_from_order, the
 --     issues pattern of 0195). Patched in place on invoice_links_rules() (repo rule 3), idempotent, anchor-checked.
 --   * meetings: nothing existed (field + link only). New derived order_pr_no / order_po_wo_no and new trigger meetings_order_rules()
---     (validate the order: approved, active, visible, same site; copy the two numbers). Meetings have no contractor field, so no
+--     (validate the order: approved, active, visible; copy the two numbers). The order link is same_site=false (0888: a meeting spans
+--     sites), so there is no same-site rejection. Meetings have no contractor field, so no
 --     contractor is copied here.
 --   * contract_boq: nothing existed (field + link only). New derived order_pr_no / order_po_wo_no and new trigger
---     contract_boq_order_rules(), same shape. The contractor is NOT copied: contract_boq.contractor_record_id points at the contractors
+--     contract_boq_order_rules(), same shape. The order link is same_site=false (1130), so there is no same-site rejection.
+--     The contractor is NOT copied: contract_boq.contractor_record_id points at the contractors
 --     register, and the mapping from the order's external party to a contractors record is not defined anywhere -- flagged for the auditor.
 --   * change_control: validate-only (0325). New derived order_pr_no / order_po_wo_no, filled by change_control_affected_rules()
 --     (patched in place, repo rule 3); the order itself is still only re-checked when the link changed, as before -- an unchanged link
@@ -58,8 +60,6 @@ BEGIN
         AND NOT public.proc_order_cancelled(x.data ->> 'order_status') AND public.app_region_read(x.is_global, x.region_id) AND (regs IS NULL OR x.region_id = ANY (regs));
     IF NOT FOUND THEN
       errs := errs || public.reg_err_item('/data/procurement_record_id', 'order_not_active', 'Not an approved, active Procurement order that you can see (it needs the Procurement view right).');
-    ELSIF NEW.site_id IS NOT NULL AND o.site_id IS DISTINCT FROM NEW.site_id THEN
-      errs := errs || public.reg_err_item('/data/procurement_record_id', 'order_other_site', 'The order belongs to another site than this meeting.');
     ELSE
       d := d || jsonb_strip_nulls(jsonb_build_object('order_pr_no', o.data ->> 'pr_no', 'order_po_wo_no', o.data ->> 'po_wo_no'));
     END IF;
@@ -94,8 +94,6 @@ BEGIN
         AND NOT public.proc_order_cancelled(x.data ->> 'order_status') AND public.app_region_read(x.is_global, x.region_id) AND (regs IS NULL OR x.region_id = ANY (regs));
     IF NOT FOUND THEN
       errs := errs || public.reg_err_item('/data/procurement_record_id', 'order_not_active', 'Not an approved, active Procurement order that you can see (it needs the Procurement view right).');
-    ELSIF NEW.site_id IS NOT NULL AND o.site_id IS DISTINCT FROM NEW.site_id THEN
-      errs := errs || public.reg_err_item('/data/procurement_record_id', 'order_other_site', 'The order belongs to another site than this BOQ line.');
     ELSE
       d := d || jsonb_strip_nulls(jsonb_build_object('order_pr_no', o.data ->> 'pr_no', 'order_po_wo_no', o.data ->> 'po_wo_no'));
     END IF;
