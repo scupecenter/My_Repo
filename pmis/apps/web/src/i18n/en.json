@@ -7200,6 +7200,11 @@
     "or_note": "This filter uses OR between its parts. Edit it in Advanced (AND / OR)."
   },
   "filterBuilder": {
+    "query_title": "Query (type the filter as text)",
+    "query_hint": "Example: Status is Open AND (Site code contains RY OR Amount >= 100). Words: AND, OR, brackets, = != < <= > >=, is, is not, contains, in (a, b), between a and b, in last 30 days, empty, not empty, today+7.",
+    "query_apply": "Apply the query",
+    "query_fill": "Write the current filter as text",
+    "query_err": {"empty": "Type a query first.", "unexpected": "Unexpected \"{{detail}}\" at character {{at}}.", "unknown_field": "No filter field called \"{{detail}}\" at character {{at}}.", "bad_operator": "The operator \"{{detail}}\" does not fit this field (character {{at}}).", "bad_value": "The value \"{{detail}}\" is not valid for this field (character {{at}}).", "too_deep": "Brackets can go two levels deep at most.", "unclosed": "A bracket or quote opened at character {{at}} is not closed."},
     "button": "Filter builder",
     "button_count_one": "Filters ({{count}})",
     "button_count_other": "Filters ({{count}})",
