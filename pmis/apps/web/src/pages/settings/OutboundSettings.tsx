@@ -23,6 +23,15 @@ type Dlg =
  */
 const CHAT_EVENTS = ["approval_due", "sla_escalation"];
 
+/** A chat destination lists its host only (N-094): the stored target is the masked `https://host/…`; the path never renders. */
+const chatHost = (target: string): string => {
+  try {
+    return new URL(target).hostname || target;
+  } catch {
+    return target;
+  }
+};
+
 export function OutboundSettings() {
   const { t } = useTranslation();
   const toast = useToast();
@@ -105,7 +114,7 @@ export function OutboundSettings() {
               <div className="font-semibold">
                 {d.label} <span className="mono text-xs text-mute" data-testid="outbound-format">({d.kind === "chat" ? t(`outbound.format_${d.format}`) : t(`outbound.kind_${d.kind}`)})</span>
               </div>
-              <div className="mono text-xs break-all" dir="ltr">{d.target}</div>
+              <div className="mono text-xs break-all" dir="ltr">{d.kind === "chat" ? chatHost(d.target) : d.target}</div>
               <div className="text-xs text-mute">
                 {d.events.map((e) => t(`outbound.event_${e}`)).join(", ")}
               </div>

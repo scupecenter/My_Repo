@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
@@ -91,9 +91,10 @@ describe('N-094: Slack or Teams destination', () => {
     await u.type(screen.getByTestId('outbound-target'), 'https://hooks.slack.com/services/T0/B0/XXXX');
     await u.click(screen.getByTestId('outbound-dest-dialog-submit'));
     await waitFor(() => expect(screen.queryByTestId('outbound-dest-dialog')).toBeNull());
-    expect(await screen.findByText('Ops channel')).toBeInTheDocument();
-    expect(screen.getByText('hooks.slack.com')).toBeInTheDocument();
-    expect(screen.getByTestId('outbound-format').textContent).toContain('Slack');
+    // The first N-094 test already added a chat destination, so scope the assertions to this test's row.
+    const row = (await screen.findByText('Ops channel')).closest('li')!;
+    expect(within(row).getByText('hooks.slack.com')).toBeInTheDocument();
+    expect(within(row).getByTestId('outbound-format').textContent).toContain('Slack');
     expect(screen.queryByText(/XXXX/)).toBeNull();
   });
 });
