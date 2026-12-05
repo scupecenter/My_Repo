@@ -4,6 +4,7 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.5130 (2026-12-05, deep review A1-18 / LNK-28): a weekly status update may name the site, the task and the issue it is about (migration 5130, mirror `db/sql/5130_status_update_links.sql`). Additive. `StatusUpdateInput` and `StatusUpdatePatch` gain the optional `site_id`, `task_id` and `issue_id`; on a patch, sending any link field replaces the whole link set (an omitted field is cleared). `StatusUpdate` gains the resolved `site`, `task` and `issue` (each null when not linked): the site with its code and names, the task with its code and names, the issue with its title and the id of its register record (for the drawer link). `x_status_post` and `x_status_edit` validate every given id: the row must exist and be visible on the Sites regions of the caller, and a task or an issue given with a site must belong to it (`validation_failed`, `not_found` on the field). The links are recorded in the audit rows. Reads stay open to everyone who can read Sites; writes stay lead-only.
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
@@ -39338,6 +39339,9 @@ components:
         team: {type: string, maxLength: 50, description: 'Required for a team update: a code of the StatusUpdateTeam list (Settings > Registers > Lists).'}
         health: {$ref: '#/components/schemas/StatusHealth'}
         summary: {type: string, minLength: 1, maxLength: 4000}
+        site_id: {type: [string, 'null'], format: uuid, description: '0.15.5130 (A1-18): the site the update is about. It must exist and be visible on the Sites regions of the caller.'}
+        task_id: {type: [string, 'null'], format: uuid, description: '0.15.5130 (A1-18): the task the update is about. With site_id, it must belong to that site.'}
+        issue_id: {type: [string, 'null'], format: uuid, description: '0.15.5130 (A1-18): the issue (the approved projection of the Issues register) the update is about. With site_id, it must belong to that site.'}
     StatusUpdatePatch:
       type: object
       additionalProperties: false
@@ -39345,9 +39349,12 @@ components:
       properties:
         health: {$ref: '#/components/schemas/StatusHealth'}
         summary: {type: string, minLength: 1, maxLength: 4000}
+        site_id: {type: [string, 'null'], format: uuid, description: '0.15.5130 (A1-18): sending any of site_id, task_id or issue_id replaces the whole link set; an omitted field is cleared. Omit all three to leave the links untouched.'}
+        task_id: {type: [string, 'null'], format: uuid}
+        issue_id: {type: [string, 'null'], format: uuid}
     StatusUpdate:
       type: object
-      required: [id, scope, region_id, team, week_start, week_end, health, summary, author, version, created_at, updated_at, editable]
+      required: [id, scope, region_id, team, week_start, week_end, health, summary, author, version, created_at, updated_at, editable, site, task, issue]
       properties:
         id: {type: string, format: uuid}
         scope: {type: string, enum: [region, team]}
@@ -39362,6 +39369,32 @@ components:
         created_at: {type: string, format: date-time}
         updated_at: {type: string, format: date-time}
         editable: {type: boolean, description: 'true for the author until the end of the week.'}
+        site: {oneOf: [{$ref: '#/components/schemas/StatusUpdateSiteLink'}, {type: 'null'}], description: '0.15.5130 (A1-18): the linked site, null when the update names none.'}
+        task: {oneOf: [{$ref: '#/components/schemas/StatusUpdateTaskLink'}, {type: 'null'}], description: '0.15.5130 (A1-18): the linked task, null when the update names none.'}
+        issue: {oneOf: [{$ref: '#/components/schemas/StatusUpdateIssueLink'}, {type: 'null'}], description: '0.15.5130 (A1-18): the linked issue, null when the update names none.'}
+    StatusUpdateSiteLink:
+      type: object
+      required: [id, site_code, name, name_ar]
+      properties:
+        id: {type: string, format: uuid}
+        site_code: {type: string}
+        name: {type: string}
+        name_ar: {type: [string, 'null']}
+    StatusUpdateTaskLink:
+      type: object
+      required: [id, task_code, name_en, name_ar]
+      properties:
+        id: {type: string, format: uuid}
+        task_code: {type: string}
+        name_en: {type: string}
+        name_ar: {type: [string, 'null']}
+    StatusUpdateIssueLink:
+      type: object
+      required: [id, record_id, title]
+      properties:
+        id: {type: string, format: uuid, description: 'The logical record (the entity_id); every version of the issue shares it.'}
+        record_id: {type: [string, 'null'], format: uuid, description: 'The current register record of the issue; the drawer link /registers/issues?record= uses it.'}
+        title: {type: string}
     RegionHealth:
       type: object
       required: [region_id, health, summary, author, updated_at, missing_update]
