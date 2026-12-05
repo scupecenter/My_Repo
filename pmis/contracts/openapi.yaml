@@ -4,6 +4,7 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.4093 (2026-12-03): REG-PROP-6, a scheduled pull joins the signed push (migration 4093, mirror `db/sql/4093_inbound_pull.sql`; spec `docs/plans/specs/inbound-pull.md`). Additive: an inbound source gains an optional pull (an https URL the job timer asks on an interval, the body through the same map-and-draft path as a push) and `PUT /settings/integrations/inbound/sources/{id}/pull`. Off by default; opens entry drafts only; the pull token is stored encrypted and never returned.
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
@@ -17013,6 +17014,25 @@ paths:
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/inbound/sources/{id}/pull:
+    put:
+      tags: [settings]
+      operationId: saveInboundPull
+      summary: Set or clear the scheduled pull of a source (off until a URL is set)
+      description: "0.15.4093. `admin.settings` edit. Audited `inbound_pull_save`. Body: pull_url (https, public addresses only, null clears and disables), pull_interval_min (5-10080, default 60), pull_token (null keeps it, clear_token drops it), reason. The job timer pulls due sources and feeds each body through the same map-and-draft path as a signed push; a pull opens entry drafts only."
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK. The overview shows pull_url, pull_interval_min, pull_last_at and pull_token (never the token itself).}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/integrations/inbound/sources/{id}/keys:
     post:
       tags: [settings]
