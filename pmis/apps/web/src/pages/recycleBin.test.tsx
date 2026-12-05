@@ -44,6 +44,17 @@ describe('Settings, Recycle bin', () => {
     expect(row.querySelector('button')).toBeNull();
   });
 
+  it('lists the recently removed items with counts and links, read only', async () => {
+    await signIn('pm');
+    page();
+    const row = await screen.findByTestId('rb-removed-user-00000000-0000-4000-8000-0000000000f1');
+    expect(row).toHaveTextContent('Removed Person');
+    expect(row.querySelector('a')).toHaveAttribute('href', '/admin/users/00000000-0000-4000-8000-0000000000f1');
+    expect(screen.getByTestId('rb-removed-counts')).toHaveTextContent('Users: 1');
+    expect(screen.getByTestId('rb-removed-matrix_cell-00000000-0000-4000-8000-0000000000f2')).toHaveTextContent('Duplicate row');
+    expect(row.querySelector('button')).toBeNull();
+  });
+
   it('is in Arabic too', async () => {
     await signIn('pm');
     page({ locale: 'ar' });

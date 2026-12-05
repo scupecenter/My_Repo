@@ -29,6 +29,11 @@ export class RecycleBinService {
     return this.registers.call<Record<string, unknown>>(auth, Prisma.sql`SELECT recycle_bin_documents_json() AS r`);
   }
 
+  /** GET /recycle-bin/removed (contract 0.15.1486): the recently removed users, matrix cells, form templates and register columns inside the retention window, read only, System Admin only. */
+  removed(auth: AuthContext): Promise<Record<string, unknown>> {
+    return this.registers.call<Record<string, unknown>>(auth, Prisma.sql`SELECT recycle_bin_removed_json() AS r`);
+  }
+
   /** GET /recycle-bin/sites (contract 0.15.1454): the sites hidden by a merge, read only, System Admin only. */
   sites(auth: AuthContext): Promise<Record<string, unknown>> {
     return this.registers.call<Record<string, unknown>>(auth, Prisma.sql`SELECT recycle_bin_sites_json() AS r`);
