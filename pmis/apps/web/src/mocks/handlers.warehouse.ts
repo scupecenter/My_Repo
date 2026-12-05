@@ -17,6 +17,7 @@ const LIMITS = new Map<string, { level: number; qty: number | null; n: number }>
 const GATE_LOG: { id: string; movement_id: string; direction: 'in' | 'out'; site_id: string; region_id: number; vehicle: string | null; driver: string | null; note: string | null; passed_at: string; record_type: string; doc_no: string | null; site_code: string | null }[] = [];
 const RMA_SUPPLIERS = [{ id: '00000000-0000-4000-8000-0000000000a1', name: 'Acme Telecom Supply' }, { id: '00000000-0000-4000-8000-0000000000a2', name: 'Delta Cables' }];
 const RMAS: { id: string; rma_no: string; item_id: string; item_code: string; item_name: string; qty: number; supplier: string; supplier_party_id: string | null; status: string; reason: string; movement_id: string | null; sent_on: string; resolved_on: null; resolution_note: null; version: number; created_at: string }[] = [];
+const PAC = { src: 'as_built' as 'as_built' | 'net', n: 0 };
 const VENDORS = new Map<number, { v: string | null; n: number }>();
 const admin = () => viewer()?.key === 'pm';
 const has = (q: string, ...s: (string | null | undefined)[]) => !q || s.join(' ').toLowerCase().includes(q.toLowerCase());
@@ -167,6 +168,13 @@ export const warehouseHandlers = [
     return page(W().stock.filter((s) => has(q, s.item_code, s.item_name)));
   }),
   // Contract 0.12.1 (P7): the TE dispatch (D6) and the owner data still missing (Q107).
+  http.get(`${B}/warehouse/materials-flow`, () => HttpResponse.json({
+    orders_included: true, installed_included: true, items: 2, flagged: 1, truncated: false,
+    rows: [
+      { item_id: 'i-1', item_code: 'CBL-01', name: 'Fiber cable 24F', name_ar: null, unit: 'm', boq: 1000, ordered: 1000, received: 1200, issued: 1100, returned: 50, installed: 900, on_hand_site: 1050, flags: ['received_over_boq', 'not_installed'] },
+      { item_id: 'i-2', item_code: 'ODF-02', name: 'ODF 24 port', name_ar: null, unit: 'pc', boq: 10, ordered: 10, received: 10, issued: 8, returned: 0, installed: 8, on_hand_site: 8, flags: [] },
+    ],
+  })),
   http.get(`${B}/warehouse/dispatch-status`, ({ request }) => {
     const g = guard(); if (g) return g;
     const st = new URL(request.url).searchParams.get('need_status');
@@ -183,6 +191,20 @@ export const warehouseHandlers = [
   http.get(`${B}/warehouse/config-gaps`, () => {
     const g = guard(); if (g) return g;
     return HttpResponse.json(W().gaps);
+  }),
+  // RG-ASB (migration 2912): where the CW PAC form takes its quantities.
+  http.get(`${B}/warehouse/pac-settings`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ qty_source: PAC.src, version: PAC.n });
+  }),
+  http.put(`${B}/warehouse/pac-settings`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!admin()) return problem(403, 'forbidden', 'Not allowed');
+    const b = (await request.json()) as { qty_source?: string; reason?: string };
+    if (!b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required' }] });
+    if (b.qty_source !== 'as_built' && b.qty_source !== 'net') return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/qty_source', code: 'invalid' }] });
+    PAC.src = b.qty_source; PAC.n += 1;
+    return HttpResponse.json({ qty_source: PAC.src, version: PAC.n });
   }),
   http.get(`${B}/warehouse/region-vendors`, () => {
     const g = guard(); if (g) return g;
