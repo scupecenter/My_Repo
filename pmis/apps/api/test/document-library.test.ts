@@ -43,7 +43,7 @@ async function made(api: Api, body: Record<string, unknown>, apply: 'new_only' |
 const get = async (id: string) => (await admin.call('get', `/document-library/${id}`));
 
 describe('the seed library', () => {
-  it('publishes stages 1 to 3 as listed in CLAUDE.md, with the defaults', async () => {
+  it('publishes stages 1 to 3 as listed in owner-answers-2026-11-04.md, with the defaults', async () => {
     const r = await admin.call('get', '/document-library?limit=200');
     expect(r.status).toBe(200);
     const by = new Map<string, Record<string, unknown>>((r.body.items as { code: string }[]).map((i) => [i.code, i]));
