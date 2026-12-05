@@ -53,3 +53,20 @@ describe('Ask page, local-model tier (stage B, migration 3220)', () => {
     await api.put('/settings/ask-features', { version: end.version, body: { enabled: false, tier: 'deterministic', model_endpoint: null, reason: 'Reset after the page test' } });
   }, 30_000);
 });
+
+describe('Ask page, anomaly digest (stage C, migration 3230)', () => {
+  it('renders the digest of the caller\'s own alert-rule results with links', async () => {
+    await signIn('pm');
+    const cur = await api.get<{ version: number }>('/settings/ask-features');
+    await api.put('/settings/ask-features', { version: cur.version, body: { enabled: true, reason: 'Stage C page test' } });
+    const u = userEvent.setup();
+    open();
+    await u.type(await screen.findByTestId('ask-input'), 'what happened this week');
+    await u.click(screen.getByTestId('ask-send'));
+    expect(await screen.findByTestId('ask-digest')).toBeInTheDocument();
+    expect(screen.getByTestId('ask-digest-title')).toHaveTextContent('7');
+    expect(screen.getByTestId('ask-digest-item-0')).toHaveTextContent('Weekly status missing (2)');
+    const end = await api.get<{ version: number }>('/settings/ask-features');
+    await api.put('/settings/ask-features', { version: end.version, body: { enabled: false, reason: 'Reset after the page test' } });
+  }, 30_000);
+});
