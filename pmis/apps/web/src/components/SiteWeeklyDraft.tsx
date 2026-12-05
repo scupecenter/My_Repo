@@ -47,8 +47,8 @@ export function SiteWeeklyDraft({ siteId }: { siteId: string }) {
       </div>
       <ul className="mb-2 space-y-1 text-sm" data-testid="weekly-draft-links">
         {d.milestone_current && (
-          <li><span className="text-mute">{t('site.weekly_link_milestone')}: </span><Link className="underline" to={`${site}?tab=stages`} data-testid="weekly-link-milestone">{msName(d.milestone_current)}</Link>
-            {d.milestone_next && <> <span className="text-mute">→ </span><Link className="underline" to={`${site}?tab=stages`} data-testid="weekly-link-milestone-next">{msName(d.milestone_next)}</Link></>}</li>
+          <li><span className="text-mute">{t('site.weekly_link_milestone')}: </span><Link className="underline" to={`${site}?tab=stages&stage=${d.milestone_current.code}`} data-testid="weekly-link-milestone">{msName(d.milestone_current)}</Link>
+            {d.milestone_next && <> <span className="text-mute">→ </span><Link className="underline" to={`${site}?tab=stages&stage=${d.milestone_next.code}`} data-testid="weekly-link-milestone-next">{msName(d.milestone_next)}</Link></>}</li>
         )}
         <li><span className="text-mute">{t('site.weekly_link_progress')}: </span><Link className="underline" to={site} data-testid="weekly-link-progress">{d.progress.done_tasks}/{d.progress.total_tasks}{d.progress.progress_pct != null ? ` (${d.progress.progress_pct}%)` : ''}</Link></li>
         {d.open_issues.map((i) => (

@@ -51,7 +51,7 @@ describe('B5: the weekly status draft of the site', () => {
     renderApp(<SiteWeeklyDraft siteId={siteIdOf(0)} />);
     await screen.findByTestId('weekly-draft-links');
     const sid = siteIdOf(0);
-    expect(screen.getByTestId('weekly-link-milestone').getAttribute('href')).toBe(`/sites/${sid}?tab=stages`);
+    expect(screen.getByTestId('weekly-link-milestone').getAttribute('href')).toMatch(new RegExp(`^/sites/${sid}\\?tab=stages&stage=[A-Za-z0-9_.-]+$`));
     expect(screen.getByTestId('weekly-link-progress').getAttribute('href')).toBe(`/sites/${sid}`);
     expect(within(screen.getByTestId(/^weekly-link-issue-/)).getByRole('link').getAttribute('href')).toMatch(/^\/registers\/issues\?record=[0-9a-f-]{36}$/);
     expect(screen.getByTestId('weekly-link-stopped').getAttribute('href')).toMatch(new RegExp(`^/sites/${sid}\\?task=[0-9a-f-]{36}$`));
