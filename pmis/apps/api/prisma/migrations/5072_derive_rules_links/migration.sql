@@ -3,7 +3,7 @@
 --
 -- F8: gecol.procurement_record_id IS declared (1080:19) but both grid power derive rules seed "link_field": null (0363:14), so derive_values()
 --   matches any latest approved procurement record on the site. Both rules now use link_field = 'procurement_record_id' (same as optical fiber);
---   site_fallback stays false (the link is picked by hand; there is no site fallback to keep).
+--   site_fallback is true (the HLC pattern, 0363:16): the named order first, the site's latest approved order only when no order is named.
 -- F9: all 14 seeded derive rules read from procurement (0363:14); the other declared links have no auto-read. 26 evident rules are seeded
 --   (output = the linked record's label/code, found via the declared link field; site_fallback false -- only the linked record, never a
 --   site match, the F8 lesson). 14 + 26 = 40 of the 60 the framework supports (derive-rules.service.ts:17). Seeded only where both registers
@@ -66,9 +66,9 @@ BEGIN
   SELECT value INTO cur FROM public.settings WHERE key = 'derive.rules';
   IF cur IS NULL OR jsonb_typeof(cur -> 'rules') <> 'array' THEN RAISE EXCEPTION '5072: derive.rules is missing or has no rules array'; END IF;
   v := coalesce((cur ->> 'version')::int, 0);
-  -- F8: the two grid power rules use their declared link (procurement_record_id); site_fallback stays false.
+  -- F8: the two grid power rules use their declared link (procurement_record_id); site_fallback true: the named order first, the site fallback only when no order is named.
   SELECT jsonb_agg(CASE WHEN r ->> 'key' IN ('gecol_procurement_contractor', 'gecol_procurement_pr_no')
-                         THEN r || '{"link_field": "procurement_record_id"}'::jsonb ELSE r END)
+                         THEN r || '{"link_field": "procurement_record_id", "site_fallback": true}'::jsonb ELSE r END)
     INTO fixed FROM jsonb_array_elements(cur -> 'rules') r;
   -- F9: append the new rules whose key is not already there (a re-run adds none).
   FOR nr IN SELECT * FROM jsonb_array_elements(new_rules) LOOP
