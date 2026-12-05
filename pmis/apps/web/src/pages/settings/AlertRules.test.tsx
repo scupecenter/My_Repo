@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
@@ -225,5 +225,43 @@ describe('Settings, alert rules', () => {
     expect(screen.getByTestId('ar-min-late-days')).toHaveValue(1);
     expect(screen.getByTestId('ar-min-snags')).toHaveValue(1);
     expect(screen.getByTestId('ar-party-type')).toHaveValue('');
+  });
+
+  it('AT-02: shows the last run of each rule and opens its firing log with the targets linked', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    page();
+    await screen.findByTestId('ar-row-weekly-status-missing');
+    // the runs endpoint carries the last run of the rule (fired 3 on 2026-11-28 in the mock)
+    await waitFor(() => expect(screen.getByTestId('ar-last-weekly-status-missing')).toHaveTextContent('3 target(s)'));
+    expect(screen.getByTestId('ar-last-weekly-status-missing')).toHaveTextContent('Last run');
+    await u.click(screen.getByTestId('ar-log-weekly-status-missing'));
+    expect(await screen.findByTestId('ar-log-out-weekly-status-missing')).toHaveTextContent('issues.risk_entity_id');
+    // a link-health target (register.field) links to the register whose links broke
+    expect(screen.getByRole('link', { name: 'issues.risk_entity_id' })).toHaveAttribute('href', '/registers/issues');
+    await u.click(screen.getByTestId('ar-log-weekly-status-missing'));
+    expect(screen.queryByTestId('ar-log-out-weekly-status-missing')).toBeNull();
+  });
+
+  it('AT-02: a rule with no runs reads as never run', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    page();
+    await u.click(await screen.findByTestId('ar-new'));
+    await u.type(screen.getByTestId('ar-code'), 'never-fired');
+    await u.selectOptions(screen.getByTestId('ar-kind'), 'record_idle');
+    await u.selectOptions(screen.getByTestId('ar-register'), 'issues');
+    await u.type(screen.getByTestId('ar-state'), 'open');
+    await u.clear(screen.getByTestId('ar-days'));
+    await u.type(screen.getByTestId('ar-days'), '30');
+    await u.type(screen.getByTestId('ar-title_en'), 'Never fired');
+    await u.type(screen.getByTestId('ar-title_ar'), 'لم تنطلق');
+    await u.type(screen.getByTestId('ar-body_en'), 'Record {{record}} idle {{days}} days.');
+    await u.type(screen.getByTestId('ar-body_ar'), 'السجل {{record}} خامد {{days}} يوم.');
+    await u.click(screen.getByTestId('ar-save'));
+    await u.type(await screen.findByTestId('ar-dialog-reason'), 'Watch idle issues');
+    await u.click(screen.getByTestId('ar-dialog-submit'));
+    expect(await screen.findByTestId('ar-row-never-fired')).toBeInTheDocument();
+    expect(screen.getByTestId('ar-last-never-fired')).toHaveTextContent('Has not run yet');
   });
 });
