@@ -2302,7 +2302,7 @@ export const settingsHandlers = [
     for (const k of Object.keys(d)) if (!['size', 'align', 'density', 'wrap', 'zebra', 'groupbar', 'select_all_max'].includes(k)) errs.push({ path: `/defaults/${k}`, code: 'unknown_key' });
     for (const k of Object.keys(d)) if (!['size', 'align', 'density', 'wrap', 'zebra', 'groupbar', 'rangeedit'].includes(k)) errs.push({ path: `/defaults/${k}`, code: 'unknown_key' });
     if (!['sm', 'md', 'lg'].includes(String(d.size))) errs.push({ path: '/defaults/size', code: 'invalid' });
-    if (!['start', 'center'].includes(String(d.align))) errs.push({ path: '/defaults/align', code: 'invalid' });
+    if (!['start', 'center', 'end'].includes(String(d.align))) errs.push({ path: '/defaults/align', code: 'invalid' });
     if (!['compact', 'normal', 'comfortable'].includes(String(d.density))) errs.push({ path: '/defaults/density', code: 'invalid' });
     if (typeof d.wrap !== 'boolean') errs.push({ path: '/defaults/wrap', code: 'invalid' });
     if (typeof d.zebra !== 'boolean') errs.push({ path: '/defaults/zebra', code: 'invalid' });
