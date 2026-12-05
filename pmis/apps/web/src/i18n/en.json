@@ -1610,6 +1610,16 @@
     "deactivated": "deactivated",
     "deleted": "deleted"
   },
+  "holSum": {
+    "title": "Working calendar for the year",
+    "month": "Month",
+    "days": "Days",
+    "weekend": "Weekend days",
+    "holidays": "Holidays on working days",
+    "working": "Working days",
+    "total": "Total",
+    "note": "Read only. A holiday that falls on a weekend day is counted once, as a weekend day. SLA clocks count the working days shown here."
+  },
   "weekday": {
     "0": "Sunday",
     "1": "Monday",
@@ -1647,6 +1657,7 @@
     "tab_registers": "Registers",
     "tab_screens": "Screens",
     "section_sla_calendar": "Calendar",
+    "section_sla_holidays": "Holidays",
     "section_sla_weights": "Weights",
       "section_sla_scope-flags": "Scope flags",
     "section_registers_lists": "Lists",

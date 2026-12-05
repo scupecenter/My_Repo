@@ -1610,6 +1610,16 @@
     "deactivated": "معطّل",
     "deleted": "محذوف"
   },
+  "holSum": {
+    "title": "تقويم العمل للسنة",
+    "month": "الشهر",
+    "days": "الأيام",
+    "weekend": "أيام العطلة الأسبوعية",
+    "holidays": "عطل في أيام العمل",
+    "working": "أيام العمل",
+    "total": "المجموع",
+    "note": "للعرض فقط. العطلة التي تقع في يوم عطلة أسبوعية تُحسب مرة واحدة كيوم عطلة أسبوعية. تحسب ساعات SLA أيام العمل الظاهرة هنا."
+  },
   "weekday": {
     "0": "الأحد",
     "1": "الاثنين",
@@ -1647,6 +1657,7 @@
     "tab_registers": "السجلات",
     "tab_screens": "الشاشات",
     "section_sla_calendar": "التقويم",
+    "section_sla_holidays": "العطل",
     "section_sla_weights": "الأوزان",
       "section_sla_scope-flags": "أعلام النطاق",
     "section_registers_lists": "القوائم",
