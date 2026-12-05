@@ -23344,6 +23344,11 @@ export interface components {
             /** @description 0.15.863. The map link of the route planner: empty (the built-in default) or an https address with {points}. Optional in a stored section. */
             route_link_url?: string;
         };
+        /** @description 0.15.843. Share a site summary. `site_summary` (default false): the Copy summary button on the site page; `whatsapp` (default true): with the button on, a link that opens the person's own WhatsApp with the text (the server sends nothing). */
+        UiShare: {
+            site_summary: boolean;
+            whatsapp: boolean;
+        };
         /** @description 0.15.262. The unsaved-changes guard: the master switch and one switch per area. */
         UiUnsavedGuard: {
             enabled: boolean;
@@ -23375,6 +23380,7 @@ export interface components {
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
             unsaved_guard: components["schemas"]["UiUnsavedGuard"];
+            share: components["schemas"]["UiShare"];
             polling: components["schemas"]["UiPolling"];
             records: components["schemas"]["UiRecords"];
             charts: components["schemas"]["UiCharts"];
@@ -23400,6 +23406,7 @@ export interface components {
             finance_hub?: components["schemas"]["UiFinanceHub"];
             panel?: components["schemas"]["UiPanel"];
             unsaved_guard?: components["schemas"]["UiUnsavedGuard"];
+            share?: components["schemas"]["UiShare"];
             polling?: components["schemas"]["UiPolling"];
             records?: components["schemas"]["UiRecords"];
             charts?: components["schemas"]["UiCharts"];

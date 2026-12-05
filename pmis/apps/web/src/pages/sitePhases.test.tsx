@@ -70,7 +70,7 @@ describe('Site page: one phase row', () => {
     expect(new Set(labels()).size).toBe(labels().length);
     expect(screen.queryByTestId('site-stream-tabs')).toBeNull();
     expect(screen.queryByTestId('site-view-tabs')).toBeNull();
-    expect(screen.getAllByRole('tablist').filter((x) => x.dataset.testid !== 'site-section-tabs')).toHaveLength(1);
+    expect(screen.getAllByRole('tablist').filter((x) => x.dataset.testid !== 'site-section-tabs' && !x.closest('[data-testid="site-header-card"]'))).toHaveLength(1);
     expect(selected()).toEqual(['site-phase-tab-ALL']);
     cleanup();
     renderApp(<SiteAt />, { route: `/sites/${siteIdOf(0)}`, locale: 'ar' });
