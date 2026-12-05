@@ -84,7 +84,7 @@ describe('migration 4130, gap 14 kinds', () => {
       expect(sql).toContain(`calendar_feed_kind_on('${k}')`);
     }
     expect(sql).not.toMatch(/CREATE TABLE|GRANT EXECUTE ON FUNCTION %s TO pmis_app/);
-    expect(sql.match(/    UNION ALL/g)).toHaveLength(5);
+    expect(sql.match(/ {4}UNION ALL/g)).toHaveLength(5);
   });
   it('the SQL mirror is identical', () => {
     expect(readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '4130_calendar_feed_more_kinds.sql'), 'utf8')).toBe(sql);
