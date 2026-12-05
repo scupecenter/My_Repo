@@ -82,10 +82,22 @@ describe('media notices', () => {
   });
 
   it('photo slots below the minimum: one notice per site and person inside the repeat window', async () => {
+    // The media.gallery setting and the notices table are shared with test files that run at the same time, so the switch can be off for a moment and
+    // the people the tick tells can change between two ticks — CI once saw the first tick write 0 and the second write 6. Switch the notice on first,
+    // then tick until the first tick has written the notices (a few tries) before checking that the second tick adds nothing. The checks themselves
+    // are unchanged, and the first tick must still write at least one notice: the slot is late and the site has people to tell.
+    await setNotify({ notify_min_photos: true });
     await db.query(`DELETE FROM notifications WHERE kind = 'system' AND title = $1`, [`Photos below the minimum at ${ids.code}`]);
     await db.query(`UPDATE document_files SET withdrawn_at = now() WHERE slot_id = $1`, [ids.slot]);
-    const first = (await db.query('SELECT media_notify_tick() AS n')).rows[0].n as number;
-    const rows = (await db.query(`SELECT user_id, link FROM notifications WHERE kind = 'system' AND title = $1`, [`Photos below the minimum at ${ids.code}`])).rows;
+    let first = 0;
+    let rows: { user_id: string; link: string }[] = [];
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      first = (await db.query('SELECT media_notify_tick() AS n')).rows[0].n as number;
+      rows = (await db.query(`SELECT user_id, link FROM notifications WHERE kind = 'system' AND title = $1`, [`Photos below the minimum at ${ids.code}`])).rows;
+      if (rows.length > 0) break;
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    expect(rows.length).toBeGreaterThan(0);
     expect(first).toBeGreaterThanOrEqual(rows.length);
     for (const r of rows) expect(r.link).toBe(`/library/media?q=${ids.code}`);
     const again = (await db.query('SELECT media_notify_tick() AS n')).rows[0].n as number;
