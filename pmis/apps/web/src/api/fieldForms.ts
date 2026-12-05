@@ -18,17 +18,17 @@ export const useSetFieldForms = () => {
 };
 
 /** The body of a queued form (plain JSON, kept on the device until it is sent; the signature is dropped once the server has it). */
-export interface FieldFormPayload { siteId: string; formCode: string; answers: Record<string, unknown>; signature: string | null; signerName: string | null }
+export interface FieldFormPayload { siteId: string; formCode: string; answers: Record<string, unknown>; signature: string | null; signerName: string | null; photos?: Record<string, string> }
 export const FIELD_FORM_KIND = 'form_submit';
 export const formPayloadOf = (a: Pick<FieldAction, 'payload'>): FieldFormPayload | null => {
   const p = a.payload as Partial<FieldFormPayload> | undefined;
-  return p && p.siteId && p.formCode ? { siteId: p.siteId, formCode: p.formCode, answers: p.answers ?? {}, signature: p.signature ?? null, signerName: p.signerName ?? null } : null;
+  return p && p.siteId && p.formCode ? { siteId: p.siteId, formCode: p.formCode, answers: p.answers ?? {}, signature: p.signature ?? null, signerName: p.signerName ?? null, photos: p.photos } : null;
 };
 /** Sends one queued form with the action id as client_id and Idempotency-Key: a replay after a lost answer returns the first row. Errors go to the shared mapping of the outbox. */
 export const sendFieldForm: Sender = async (a) => {
   const p = formPayloadOf(a);
   if (!p) return { kind: 'skip', note: 'no form' };
-  await api.post(`/sites/${p.siteId}/field-forms`, { body: { client_id: a.id, form_code: p.formCode, answers: p.answers, signature: p.signature, signer_name: p.signerName, captured_at: a.capturedAt ?? a.createdAt }, idempotencyKey: a.id });
+  await api.post(`/sites/${p.siteId}/field-forms`, { body: { client_id: a.id, form_code: p.formCode, answers: p.answers, signature: p.signature, signer_name: p.signerName, photos: p.photos ?? {}, captured_at: a.capturedAt ?? a.createdAt }, idempotencyKey: a.id });
   return { kind: 'ok' };
 };
 /** Registers the sender of the form kind with the Field outbox (called where the Field screen loads). */

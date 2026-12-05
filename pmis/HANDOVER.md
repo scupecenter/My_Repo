@@ -62,6 +62,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Login card display | `docs/plans/2026-11-28-login-card.md` | Render-only admin settings; authentication untouched. |
 | Login screen | `docs/plans/2026-11-29-login-screen.md` | Layout, panel, background images, frozen notice, preview; authentication untouched. |
 | Field forms | `apps/api/src/field-forms/`, setting `field.forms` | Offline forms (0667); stacked on field mode; customer text `docs/customer/05-field-mode.md`. |
+| Visit checklists | `docs/plans/2026-11-29-visit-checklists.md` | A tick-list item with a photo per item in the field forms (migration 4168, contract 0.15.4168). |
 | Field register entry | `components/FieldRegistersPanel.tsx`, `lib/fieldRegisters.ts`, `ui.features` section `field_registers` | Offline register entry in Field mode (1767): queue action `register_entry`, 412 shows needs attention, nothing overwritten |
 | Design | `design/tokens.*`, `design/GSDN_Workspace_Prototype_v2.html`, `design/screens/` | Clickable prototype, 120 Playwright checks passing |
 | Map pin clustering | `apps/web/src/lib/tileMapCluster.ts`, `docs/spec/dashboard-map-clusters.md` | Pins group into counted clusters below zoom 12 on the tile map, with a colour legend. Browser only, no migration. |
