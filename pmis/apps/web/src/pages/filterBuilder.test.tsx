@@ -123,7 +123,7 @@ describe('unified filter', () => {
     const u = userEvent.setup();
     renderApp(<Sites />, { route: '/sites?section=cw' });
     await u.click(await screen.findByTestId('filter-add'));
-    expect(screens).toContain('site360-cw');
+    expect(screens).toContain('site-master-cw');
     await u.type(screen.getByTestId('filter-search'), 'batch');
     await u.click(screen.getByTestId('filter-field-delivery_batch'));
     await u.click(await screen.findByTestId('filter-value-opt-B3'));
