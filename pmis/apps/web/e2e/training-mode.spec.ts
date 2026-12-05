@@ -18,6 +18,8 @@ for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale:
     await expect(page.getByTestId('toast').first()).toBeVisible();
     await expect(page.getByTestId('training-banner')).toBeVisible();
     await expect(page.getByTestId('training-banner')).toContainText(c.locale === 'ar' ? 'جلسة تدريب' : 'Training session');
+    await expect(page.getByTestId('training-pill')).toBeVisible();
+    await expect(page.getByTestId('training-banner-off')).toBeVisible();
     await page.screenshot({ path: `test-results/training-mode-${c.locale}-${c.w}.png` });
   });
 }

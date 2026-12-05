@@ -8,7 +8,7 @@ import { diffCount, findCycle, type Diff, type P } from './model';
 import { Code, useArrow } from './rtl';
 import { Select } from '@/components/Select';
 
-/** A question with a reason and nothing else (deactivate, closing task, move across milestones, parallel run...). */
+/** A question with a reason and nothing else (deactivate, closing task, move across milestones...). */
 export function ReasonDialog({ title, hint, onClose, onSubmit, busy, error, testid = 'wfe-reason-dialog', children }: { title: string; hint?: string; onClose: () => void; onSubmit: (reason: string) => void; busy: boolean; error: string | null; testid?: string; children?: React.ReactNode }) {
   return (
     <FormDialog open onClose={onClose} testid={testid} title={title} busy={busy} error={error} onSubmit={onSubmit}>

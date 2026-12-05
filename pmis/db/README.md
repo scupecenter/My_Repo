@@ -11,7 +11,7 @@ There are two places where SQL lives, and they are kept the same on purpose.
 
 ## 2. `db/sql/` (the readable mirror, and the deployment grants)
 
-- Each migration that carries SQL also has a mirror file here, numbered **one less** than the migration (migration `0380_invoices_relation` is `db/sql/379_invoices_relation.sql`). The mirror is **byte-identical** to the migration. The review checks this with `cmp` (some mirrors also have a test).
+- Each migration that carries SQL also has a mirror file here. **From migration 1291 the mirror has the same number and name** as the migration (`1291_dash_role_views` is `db/sql/1291_dash_role_views.sql`), and `tools/checks/check-mirrors.sh` (CI, job `contract`) checks that it exists and is **byte-identical**. Older mirrors keep their numbers: most are numbered one less than the migration (`0380_invoices_relation` is `db/sql/379_invoices_relation.sql`), 44 have the same number. The mirror is **byte-identical** to the migration. The review checks this with `cmp` (some mirrors also have a test).
 - The mirror exists so a reviewer or a database engineer can read and run the SQL without the Prisma folder layout.
 - `db/sql/app_grants.sql` is not a mirror. It is the deployment step that narrows the application role `pmis_app`, and the installer runs it after every migration run.
 
@@ -32,3 +32,10 @@ There are two places where SQL lives, and they are kept the same on purpose.
 ## If a migration fails on a server
 
 See `docs/ops/deploy-and-migrations.md`, section 3.
+
+## Other files in this folder
+
+- `erd.md`: the entity relationship diagram of the core tables (the full list of models is `apps/api/prisma/schema.prisma`).
+- `seed/`: reference data files (public holidays, the staff registry draft). `tools/staff-registry/check_registry.py` validates the staff registry files.
+- `seed-plan.md`: the original plan of the synthetic seed data; the reference data that is actually seeded is in the migrations.
+

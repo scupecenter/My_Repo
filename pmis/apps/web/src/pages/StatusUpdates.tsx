@@ -5,6 +5,7 @@ import { useMe } from '@/api/hooks';
 import { useRegions } from '@/api/sites';
 import type { StatusHealth, StatusUpdate } from '@/api/types';
 import { useRegionHealth, useStatusOps, useStatusUpdates, type StatusFilter } from '@/api/x';
+import { useListCatalogue } from '@/api/lists';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { PageHeader, Toolbar } from '@/components/PageHeader';
 import { StatusUpdatePhotos } from '@/components/PhotoField';
@@ -45,6 +46,15 @@ export function RegionHealthBoard() {
   );
 }
 
+/** Audit B7 (migration 1424): the teams of a status update are the StatusUpdateTeam list (Settings > Registers > Lists). Falls back to the two system teams with their i18n labels until the list loads. */
+function useStatusTeams(): { code: string; label: string }[] {
+  const { t, i18n } = useTranslation();
+  const q = useListCatalogue('StatusUpdateTeam');
+  const vals = q.data?.values?.filter((v) => v.is_active) ?? [];
+  if (!vals.length) return ['cw', 'te'].map((code) => ({ code, label: t(`weekly.team_${code}`) }));
+  return vals.map((v) => ({ code: v.code, label: (i18n.language === 'ar' && v.label_ar) || v.label_en || v.code }));
+}
+
 /** Create or edit: a region or a team, how it is going, and a few lines. Edit changes only the health and the summary (the week and the scope stay). */
 function UpdateDialog({ edit, onClose }: { edit: StatusUpdate | null; onClose: () => void }) {
   const { t, i18n } = useTranslation();
@@ -53,7 +63,8 @@ function UpdateDialog({ edit, onClose }: { edit: StatusUpdate | null; onClose: (
   const ops = useStatusOps();
   const [scope, setScope] = useState<'region' | 'team'>(edit?.scope ?? 'region');
   const [region, setRegion] = useState(edit?.region_id ? String(edit.region_id) : '');
-  const [team, setTeam] = useState<'cw' | 'te'>(edit?.team ?? 'cw');
+  const [team, setTeam] = useState<string>(edit?.team ?? 'cw');
+  const teams = useStatusTeams();
   const [health, setHealth] = useState<StatusHealth>(edit?.health ?? 'on_track');
   const [summary, setSummary] = useState(edit?.summary ?? '');
   const busy = ops.post.isPending || ops.edit.isPending;
@@ -81,8 +92,8 @@ function UpdateDialog({ edit, onClose }: { edit: StatusUpdate | null; onClose: (
           </label>
           {scope === 'team' && (
             <label className="block text-sm font-semibold">{t('weekly.team')}
-              <Select className="input mt-1 font-normal" data-testid="status-team" value={team} onChange={(e) => setTeam(e.target.value as 'cw' | 'te')}>
-                {(['cw', 'te'] as const).map((x) => <option key={x} value={x}>{t(`weekly.team_${x}`)}</option>)}
+              <Select className="input mt-1 font-normal" data-testid="status-team" value={team} onChange={(e) => setTeam(e.target.value)}>
+                {teams.map((x) => <option key={x.code} value={x.code}>{x.label}</option>)}
               </Select>
             </label>
           )}
@@ -111,6 +122,8 @@ export function StatusUpdates() {
   const items = q.data?.pages.flatMap((p) => p.items) ?? [];
   const lead = canReassign(me.data);
   const rname = (id: number | null) => { const r = regions.data?.find((x) => x.id === id); return (i18n.language === 'ar' && r?.name_ar) || r?.name_en || t('sites.all_regions'); };
+  const teams = useStatusTeams();
+  const teamLabel = (code: string) => teams.find((x) => x.code === code)?.label ?? (i18n.exists(`weekly.team_${code}`) ? t(`weekly.team_${code}`) : code);
   const weeks = [...new Set(items.map((i) => i.week_start))];
   return (
     <div data-testid="page-status-updates">
@@ -137,7 +150,7 @@ export function StatusUpdates() {
               {items.filter((i) => i.week_start === w).map((u) => (
                 <li key={u.id} className="card p-3" data-testid={`status-update-${u.id}`} data-health={u.health}>
                   <div className="flex flex-wrap items-center gap-2">
-                    <b>{u.scope === 'region' ? rname(u.region_id) : `${t(`weekly.team_${u.team ?? 'cw'}`)} · ${u.region_id ? rname(u.region_id) : t('sites.all_regions')}`}</b>
+                    <b>{u.scope === 'region' ? rname(u.region_id) : `${teamLabel(u.team ?? 'cw')} · ${u.region_id ? rname(u.region_id) : t('sites.all_regions')}`}</b>
                     <span className={`chip ${TONE[u.health]}`} data-testid={`status-health-chip-${u.id}`}>{t(`weekly.health_${u.health}`)}</span>
                     <span className="ms-auto text-sm text-mute">{t('weekly.by')} <PersonTag name={u.author.display_name} employeeId={u.author.employee_id} /></span>
                     {u.editable && <button className="btn px-2 py-1 text-xs" data-testid={`status-edit-${u.id}`} onClick={() => setDialog({ edit: u })}><Pencil size={14} aria-hidden />{t('common.edit')}</button>}

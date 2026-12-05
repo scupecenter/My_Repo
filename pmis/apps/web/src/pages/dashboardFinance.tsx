@@ -1,21 +1,29 @@
 import { useTranslation } from "react-i18next";
 import type { DashboardOps } from "@/api/dashboard";
+import { fmtNum } from "@/lib/dashFormat";
 import { Card } from "./dashboardBits";
 import { AgingRow } from "./dashboardOps";
+import { NoAccess } from "./dashboardNoAccess";
 
 type Ops = DashboardOps | undefined;
 
-const lyd = (n: number | null | undefined, lang: string): string =>
-  new Intl.NumberFormat(lang === "ar" ? "ar-LY-u-nu-latn" : "en-US", { maximumFractionDigits: 0 }).format(n ?? 0);
+const lyd = (n: number | null | undefined, _lang: string): string => fmtNum(Math.round(n ?? 0));
 
 /**
  * Item 9 (contract 0.15.206; owner approval 2026-11-26, dashboard proposals): the restricted financial summary. The
  * server sends figures only to a configured reader (setting dashboard.finance_readers), so for everyone else this card
  * renders nothing at all. Read only; never part of an export or a share link. No invoice ages: no invoice data exists.
  */
-export function OpsFinanceCard({ ops }: { ops: Ops }) {
+export function OpsFinanceCard({ ops, listed = false }: { ops: Ops; listed?: boolean }) {
   const { t, i18n } = useTranslation();
   const f = ops?.finance;
+  // DB-N: hidden by default; a caller whose saved layout lists the card gets the one no-access line instead of nothing (display only)
+  if (f && !f.available && listed)
+    return (
+      <Card title={t("dash.ops.finance_title")} testid="dash-ops-finance" className="print:break-inside-avoid">
+        <NoAccess testid="dash-ops-finance-no-access" />
+      </Card>
+    );
   if (!f || !f.available || !f.advances || !f.amounts || !f.achievement) return null;
   const lang = i18n.language;
   const stat = (label: string, value: string, testid: string) => (

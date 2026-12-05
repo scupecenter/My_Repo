@@ -6,7 +6,7 @@ import * as argon2 from 'argon2';
 /**
  * Test database setup (runs once before the suites):
  *   1. creates a fresh database (default pmis_api_test) as the superuser,
- *   2. applies prisma/migrations/0*\/migration.sql in order,
+ *   2. applies prisma/migrations/[0-9]*\/migration.sql in order,
  *   3. applies db/sql/app_grants.sql (the deployment step that narrows pmis_app),
  *   4. bootstraps the first System Admin with idm_bootstrap_admin (as the installer does),
  *   5. hands the suites a DATABASE_URL that connects as pmis_app, never as the superuser.
@@ -30,7 +30,7 @@ export const TEST_CONTEXT_KEY = '5a1ec0de5e55105c0de7e57a11c0de5e55105c0de7e57a1
 const API_ROOT = resolve(__dirname, '..');
 const REPO_PMIS = resolve(API_ROOT, '..', '..');
 
-async function buildDatabase(adminUrl: string, dbName: string, appPassword: string, withLibrary = false): Promise<{ appUrl: string; superUrl: string }> {
+async function buildDatabaseOnce(adminUrl: string, dbName: string, appPassword: string, withLibrary = false): Promise<{ appUrl: string; superUrl: string }> {
   if (!/^[a-z][a-z0-9_]{2,40}$/.test(dbName)) throw new Error('TEST_DB_NAME must be a simple lower-case identifier');
   const admin = new Client({ connectionString: adminUrl });
   await admin.connect();
@@ -47,39 +47,61 @@ async function buildDatabase(adminUrl: string, dbName: string, appPassword: stri
   const superUrl = u.toString();
   const db = new Client({ connectionString: superUrl });
   await db.connect();
+  try {
 
-  const migrationsDir = join(API_ROOT, 'prisma', 'migrations');
-  const dirs = readdirSync(migrationsDir, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && /^0/.test(d.name))
-    .map((d) => d.name)
-    .sort();
-  for (const d of dirs) {
-    try {
-      await db.query(readFileSync(join(migrationsDir, d, 'migration.sql'), 'utf8'));
-    } catch (e) {
-      throw new Error(`migration ${d} failed: ${(e as Error).message}`);
+    const migrationsDir = join(API_ROOT, 'prisma', 'migrations');
+    const dirs = readdirSync(migrationsDir, { withFileTypes: true })
+      .filter((d) => d.isDirectory() && /^\d/.test(d.name))
+      .map((d) => d.name)
+      .sort();
+    for (const d of dirs) {
+      try {
+        await db.query(readFileSync(join(migrationsDir, d, 'migration.sql'), 'utf8'));
+      } catch (e) {
+        throw new Error(`migration ${d} failed: ${(e as Error).message}`);
+      }
     }
-  }
-  await db.query(readFileSync(join(REPO_PMIS, 'db', 'sql', 'app_grants.sql'), 'utf8'));
-  // The 7 regions are seed data (CLAUDE.md). Migration 0013 seeds them; this insert keeps the suites working on a database built without it.
-  await db.query(`INSERT INTO regions (id, code, name_en) VALUES (1,'TRIPOLI','Tripoli'),(2,'MIDDLE','Middle'),(3,'WM','WM'),(4,'ZAWIA','Zawia'),
-    (5,'BENGHAZI','Benghazi'),(6,'GM','GM'),(7,'SEBHA','Sebha') ON CONFLICT (id) DO NOTHING`);
+    await db.query(readFileSync(join(REPO_PMIS, 'db', 'sql', 'app_grants.sql'), 'utf8'));
+    // The 7 regions are seed data (owner-answers-2026-11-04.md). Migration 0013 seeds them; this insert keeps the suites working on a database built without it.
+    await db.query(`INSERT INTO regions (id, code, name_en) VALUES (1,'TRIPOLI','Tripoli'),(2,'MIDDLE','Middle'),(3,'WM','WM'),(4,'ZAWIA','Zawia'),
+      (5,'BENGHAZI','Benghazi'),(6,'GM','GM'),(7,'SEBHA','Sebha') ON CONFLICT (id) DO NOTHING`);
 
-  // Cheap parameters: the test hashes only have to be valid argon2id PHC strings (the API verifies whatever the string says).
-  const hash = await argon2.hash(BOOTSTRAP_ADMIN.password, { type: argon2.argon2id, memoryCost: 4096, timeCost: 2, parallelism: 1 });
-  // Migration 0038 seeds the Document Library with mandatory documents on stages 1 to 3. The workflow suites of the other databases submit tasks without
-  // documents, so the seeded library is switched off there (is_active false: no slot is built and nothing blocks Submit). The documents suites run on
-  // their own database (TEST_DATABASE_URL_DOCS) with the library as the migration seeded it.
-  if (!withLibrary) await db.query('UPDATE document_types SET is_active = false WHERE lib_managed');
-  await db.query('SELECT app_ctx_key_install($1)', [TEST_CONTEXT_KEY]);
-  await db.query('SELECT idm_bootstrap_admin($1, $2, $3, $4, $5)', [BOOTSTRAP_ADMIN.email, BOOTSTRAP_ADMIN.name, BOOTSTRAP_ADMIN.employeeId, BOOTSTRAP_ADMIN.phone, hash]);
-  await db.end();
+    // Cheap parameters: the test hashes only have to be valid argon2id PHC strings (the API verifies whatever the string says).
+    const hash = await argon2.hash(BOOTSTRAP_ADMIN.password, { type: argon2.argon2id, memoryCost: 4096, timeCost: 2, parallelism: 1 });
+    // Migration 0038 seeds the Document Library with mandatory documents on stages 1 to 3. The workflow suites of the other databases submit tasks without
+    // documents, so the seeded library is switched off there (is_active false: no slot is built and nothing blocks Submit). The documents suites run on
+    // their own database (TEST_DATABASE_URL_DOCS) with the library as the migration seeded it.
+    if (!withLibrary) await db.query('UPDATE document_types SET is_active = false WHERE lib_managed');
+    await db.query('SELECT app_ctx_key_install($1)', [TEST_CONTEXT_KEY]);
+    await db.query('SELECT idm_bootstrap_admin($1, $2, $3, $4, $5)', [BOOTSTRAP_ADMIN.email, BOOTSTRAP_ADMIN.name, BOOTSTRAP_ADMIN.employeeId, BOOTSTRAP_ADMIN.phone, hash]);
+  } finally {
+    await db.end();
+  }
 
   const app = new URL(adminUrl);
   app.username = 'pmis_app';
   app.password = appPassword;
   app.pathname = `/${dbName}`;
   return { appUrl: app.toString(), superUrl };
+}
+
+/**
+ * The databases are built in parallel on one server, and the migration replay of several of them can meet a deadlock on a shared catalog (roles, grants, extensions).
+ * That is the server choosing a victim, not a broken migration: build the whole database again (it is dropped and created fresh) up to 4 times, and fail loudly with
+ * the original message when it keeps happening or when the error is anything else.
+ */
+const RETRYABLE = /deadlock detected|tuple concurrently updated/i;
+async function buildDatabase(adminUrl: string, dbName: string, appPassword: string, withLibrary = false): Promise<{ appUrl: string; superUrl: string }> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await buildDatabaseOnce(adminUrl, dbName, appPassword, withLibrary);
+    } catch (e) {
+      const message = (e as Error).message ?? '';
+      if (attempt >= 4 || !RETRYABLE.test(message)) throw e;
+      console.warn(`global setup: ${dbName} hit a database deadlock (attempt ${attempt}), building it again`);
+      await new Promise((r) => setTimeout(r, 500 * attempt));
+    }
+  }
 }
 
 export default async function setup(): Promise<() => Promise<void>> {
