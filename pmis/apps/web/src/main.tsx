@@ -3,6 +3,8 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { App } from './App';
+import { AppErrorBoundary } from './components/AppErrorBoundary';
+import { installClientErrorCapture } from './lib/clientError';
 import { StepUpProvider } from './components/StepUp';
 import { ToastProvider } from './components/Toast';
 import { ChangePreviewProvider } from './components/ChangePreview';
@@ -13,6 +15,7 @@ import { applyMotion, currentMotion } from './lib/motion';
 import './styles/index.css';
 import './styles/motion.css';
 
+installClientErrorCapture();
 applyLocale(currentLocale());
 applyTheme(currentTheme());
 applyBrand(savedBrand());
@@ -37,7 +40,7 @@ async function boot() {
           <ToastProvider>
             <StepUpProvider>
               <ChangePreviewProvider>
-                <App />
+                <AppErrorBoundary><App /></AppErrorBoundary>
               </ChangePreviewProvider>
             </StepUpProvider>
           </ToastProvider>

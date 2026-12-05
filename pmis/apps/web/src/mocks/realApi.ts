@@ -555,6 +555,13 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.41 (migration 0130; apps/api: settings): the organization default UI design (Settings, Identity & themes).
   ['get', '/settings/identity'],
   ['put', '/settings/identity'],
+  // Contract 0.15.3400 (migration 3400): support tickets.
+  ['get', '/settings/support-tickets-module'],
+  ['put', '/settings/support-tickets-module'],
+  ['get', '/support-tickets'],
+  ['post', '/support-tickets'],
+  ['get', '/support-tickets/:id'],
+  ['put', '/support-tickets/:id'],
   // Contract 0.15.97 (migration 0197; apps/api: settings): the sign-in page settings and its public read (Settings, Screens, Login page).
   ['get', '/settings/login-page'],
   ['put', '/settings/login-page'],

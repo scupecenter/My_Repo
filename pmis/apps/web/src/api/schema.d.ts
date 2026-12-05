@@ -7986,6 +7986,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/support-tickets-module": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The support tickets module switch (support_tickets.module)
+         * @description 0.15.3400. Every signed-in user may read it. `enabled` (default false); `group_id` is the existing group that receives new tickets (null = the System Admins). `can_edit` and `is_admin` are true for a System Admin or a delegate of `settings` for all regions.
+         */
+        get: operations["getSupportTicketsModule"];
+        /**
+         * Switch support tickets and choose the receiving group (reason, If-Match, audited)
+         * @description 0.15.3400. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden`). A reason and If-Match. `group_id` must be an active group or null. Saving the values in force is 409 `invalid_transition`. Audited as `support_tickets_module_update`.
+         */
+        put: operations["setSupportTicketsModule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/support-tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's own tickets, or the inbox of all tickets (administrators)
+         * @description 0.15.3400. `scope=mine` (default) lists the caller's own tickets; `scope=inbox` lists every ticket and is for System Admins and all-regions `settings` delegates (403 `action_forbidden`). The list never carries the screenshot. Newest first, at most 200.
+         */
+        get: operations["listSupportTickets"];
+        put?: never;
+        /**
+         * Report a problem
+         * @description 0.15.3400. Any signed-in user, while the module is ON (404 `not_found` while OFF). Multipart: `category`, `text` (3 to 5000), `context` (JSON text with page_url, register_key, record_id, role, browser, client_error_id) and an optional `file`, the screenshot (JPEG or PNG by its bytes, at most 600 KB; the browser downsizes it). The user, the time and the thread are set by the server. A Messages thread is opened between the person and the receiving group, and each receiver gets a `support_ticket_new` notification.
+         */
+        post: operations["createSupportTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/support-tickets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * One ticket, with its screenshot
+         * @description 0.15.3400. The person who reported it, or an administrator; anyone else gets 404.
+         */
+        get: operations["getSupportTicket"];
+        /**
+         * Set the status and write the reply (administrators)
+         * @description 0.15.3400. System Admins and all-regions `settings` delegates (403 `action_forbidden`). Status Open, In progress, Done or Rejected; a rejection needs a reply. A reply is also posted in the discussion thread and the person gets a `support_ticket_update` notification. Nothing to change is 409 `invalid_transition`. Audited as `support_ticket_set`.
+         */
+        put: operations["setSupportTicket"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/template-change-notice": {
         parameters: {
             query?: never;
@@ -25405,6 +25479,81 @@ export interface components {
             /** @description The ETag value. */
             version: number;
             can_edit: boolean;
+        };
+        /**
+         * @description 0.15.3400.
+         * @enum {string}
+         */
+        SupportTicketCategory: "bug" | "data_error" | "access" | "slow" | "suggestion";
+        /**
+         * @description 0.15.3400.
+         * @enum {string}
+         */
+        SupportTicketStatus: "open" | "in_progress" | "done" | "rejected";
+        /** @description 0.15.3400. The setting `support_tickets.module`. */
+        SupportTicketsModule: {
+            /** @description Default false. */
+            enabled: boolean;
+            /**
+             * Format: uuid
+             * @description The group that receives new tickets; null = the System Admins.
+             */
+            group_id?: string | null;
+            group_name?: string | null;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+            /** @description May open the inbox. */
+            is_admin: boolean;
+        };
+        SupportTicketsModuleInput: {
+            enabled: boolean;
+            /** Format: uuid */
+            group_id?: string | null;
+            reason: string;
+        };
+        SupportTicketRow: {
+            /** Format: uuid */
+            id: string;
+            category: components["schemas"]["SupportTicketCategory"];
+            status: components["schemas"]["SupportTicketStatus"];
+            text: string;
+            user_name?: string | null;
+            page_url?: string | null;
+            /** Format: uuid */
+            thread_id?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            has_screenshot: boolean;
+            has_reply: boolean;
+            version: number;
+        };
+        SupportTicket: {
+            /** Format: uuid */
+            id: string;
+            category: components["schemas"]["SupportTicketCategory"];
+            status: components["schemas"]["SupportTicketStatus"];
+            text: string;
+            admin_reply?: string | null;
+            replied_at?: string | null;
+            user_name?: string | null;
+            role_label?: string | null;
+            page_url?: string | null;
+            register_key?: string | null;
+            record_id?: string | null;
+            browser?: string | null;
+            captured_at?: string | null;
+            client_error_id?: string | null;
+            /** Format: uuid */
+            thread_id?: string | null;
+            /** @description A data URL (JPEG or PNG). */
+            screenshot?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            version: number;
         };
         ImportsUploadPolicyInput: {
             /** @enum {string} */
@@ -45948,6 +46097,192 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getSupportTicketsModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportTicketsModule"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setSupportTicketsModule: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupportTicketsModuleInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportTicketsModule"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listSupportTickets: {
+        parameters: {
+            query?: {
+                scope?: "mine" | "inbox";
+                status?: components["schemas"]["SupportTicketStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tickets. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["SupportTicketRow"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createSupportTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    category: components["schemas"]["SupportTicketCategory"];
+                    text: string;
+                    context?: string;
+                    /** Format: binary */
+                    file?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        thread_id: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSupportTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The ticket. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportTicket"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setSupportTicket: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    status?: components["schemas"]["SupportTicketStatus"];
+                    reply?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportTicket"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
