@@ -11,7 +11,7 @@
 --      in Settings > Registers > Lists.
 --   3. The 14-day reminder of tentative holidays (jobs) reads the key calendar.tentative_reminder_days (default 14) through calc_setting();
 --      admin_set_cal_reminder_days() writes it with a reason and an audit row (Settings > Workflow > Calendar).
--- Mirror: db/sql/848_settings_hardcoded.sql (kept byte-identical).
+-- Mirror: db/sql/849_settings_hardcoded.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 

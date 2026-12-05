@@ -1,5 +1,5 @@
 -- 5066_chat_webhook (contract 0.15.2785, N-094 safest default): a Slack or Teams incoming-webhook destination in the existing outbound engine (D8, 0613; 0860).
--- Mirror: db/sql/2785_chat_webhook.sql (kept identical).
+-- Mirror: db/sql/5066_chat_webhook.sql (kept identical).
 --
 -- What it adds: one destination kind `chat`. Its URL is the secret, so it is stored encrypted in secret_enc (same key and authenticated data as a webhook secret);
 -- `target` holds only the host with a masked path. It may listen only to `approval_due` and `sla_escalation`. The message is the in-app notice title, nothing else.
