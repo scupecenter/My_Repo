@@ -46,7 +46,8 @@ export const samlHandlers = [
     const b = (await request.json()) as Record<string, unknown> & { reason?: string };
     const errs: { path: string; code: string }[] = [];
     if (!https(b.sso_url)) errs.push({ path: '/sso_url', code: 'invalid' });
-    if (!/^-----BEGIN CERTIFICATE-----/.test(String(b.certificate ?? '').trim())) errs.push({ path: '/certificate', code: 'invalid' });
+    const cert = String(b.certificate ?? '').trim();
+    if ((params.id === 'new' || cert) && !/^-----BEGIN CERTIFICATE-----/.test(cert)) errs.push({ path: '/certificate', code: 'invalid' });
     if (!reasonOk(b)) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
     if (params.id === 'new') {

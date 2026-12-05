@@ -47,7 +47,7 @@ export function SamlScreen() {
   const f = edit?.f;
   const set = <K extends keyof SamlIdpInput>(k: K, v: SamlIdpInput[K]) => edit && setEdit({ ...edit, f: { ...edit.f, [k]: v } });
   const doms = domainsOf(edit?.domains ?? '');
-  const idpBad = !f || doms.some((d) => !DOMAIN.test(d)) || !f.entity_id.trim() || !f.label.trim() || !https(f.sso_url) || (!!f.slo_url?.trim() && !https(f.slo_url)) || !pem(f.certificate) || !f.email_attribute.trim() || !f.first_name_attribute.trim() || !f.last_name_attribute.trim();
+  const idpBad = !f || doms.some((d) => !DOMAIN.test(d)) || !f.entity_id.trim() || !f.label.trim() || !https(f.sso_url) || (!!f.slo_url?.trim() && !https(f.slo_url)) || (!!f.certificate?.trim() ? !pem(f.certificate) : !edit?.id) || !f.email_attribute.trim() || !f.first_name_attribute.trim() || !f.last_name_attribute.trim();
   return (
     <div className="space-y-4" data-testid="page-saml">
       <section className="card space-y-3 p-4" data-testid="saml-sp">
@@ -122,14 +122,14 @@ export function SamlScreen() {
       {edit && f && (
         <FormDialog open wide onClose={() => setEdit(null)} testid="saml-idp-dialog" title={edit.id ? t('saml.edit') : t('saml.add_idp')} busy={saveIdp.isPending} disabled={idpBad}
           error={saveIdp.isError ? errText(saveIdp.error, t) : null}
-          onSubmit={(reason) => saveIdp.mutate({ id: edit.id, version: edit.version, body: { ...f, slo_url: f.slo_url?.trim() || null, reason, ...(doms.length || edit.had ? { allowed_domains: doms } : {}) } }, { onSuccess: () => { toast(t('settings.audited')); setEdit(null); } })}>
+          onSubmit={(reason) => saveIdp.mutate({ id: edit.id, version: edit.version, body: { ...f, certificate: f.certificate?.trim() || undefined, slo_url: f.slo_url?.trim() || null, reason, ...(doms.length || edit.had ? { allowed_domains: doms } : {}) } }, { onSuccess: () => { toast(t('settings.audited')); setEdit(null); } })}>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block text-sm">{t('saml.label')}<input className="input mt-1" data-testid="saml-idp-label" value={f.label} maxLength={120} onChange={(e) => set('label', e.target.value)} /></label>
             <label className="block text-sm">{t('saml.idp_entity')}<input className="input mt-1 mono" dir="ltr" data-testid="saml-idp-entity" value={f.entity_id} maxLength={512} onChange={(e) => set('entity_id', e.target.value)} /></label>
             <label className="block text-sm">{t('saml.sso_url')}<input className="input mt-1 mono" dir="ltr" data-testid="saml-idp-sso" value={f.sso_url} onChange={(e) => set('sso_url', e.target.value)} /></label>
             <label className="block text-sm">{t('saml.slo_url')}<input className="input mt-1 mono" dir="ltr" data-testid="saml-idp-slo" value={f.slo_url ?? ''} onChange={(e) => set('slo_url', e.target.value)} /></label>
             <label className="block text-sm sm:col-span-2">{t('saml.certificate')}
-              <textarea className="input mt-1 mono min-h-28" dir="ltr" data-testid="saml-idp-cert" value={f.certificate} placeholder="-----BEGIN CERTIFICATE-----" onChange={(e) => set('certificate', e.target.value)} />
+              <textarea className="input mt-1 mono min-h-28" dir="ltr" data-testid="saml-idp-cert" value={f.certificate ?? ''} placeholder="-----BEGIN CERTIFICATE-----" onChange={(e) => set('certificate', e.target.value)} />
             </label>
             <p className="text-xs text-mute sm:col-span-2" data-testid="saml-cert-note">{edit.sha ? t('saml.cert_have', { sha: edit.sha.slice(0, 16) }) : t('saml.cert_new')}</p>
             <label className="block text-sm">{t('saml.nameid')}

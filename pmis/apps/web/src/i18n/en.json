@@ -11884,7 +11884,7 @@
     "sso_url": "Single sign-on URL",
     "slo_url": "Single logout URL (optional)",
     "certificate": "Signing certificate (PEM)",
-    "cert_have": "A certificate is stored (SHA-256 {{sha}}…). It is never shown again: paste it again to save.",
+    "cert_have": "A certificate is stored (SHA-256 {{sha}}…). It is never shown again. Leave the box empty to keep it, or paste a new one to replace it.",
     "cert_new": "Paste the certificate of the identity provider.",
     "nameid": "NameID format",
     "email_attr": "Email attribute",

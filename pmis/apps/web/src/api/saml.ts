@@ -7,12 +7,12 @@ export interface SamlIdp {
   id: string; entity_id: string; label: string; sso_url: string; slo_url?: string | null; nameid_format: string;
   email_attribute: string; first_name_attribute: string; last_name_attribute: string; jit_provision: boolean; enforce_sso: boolean; enabled: boolean;
   version: number; cert_sha256?: string | null; linked_users?: number;
-  /** Package C: the e-mail domains this provider may sign in (empty: any). Sent only when set or when it was set before. */
+  /** The e-mail domains this provider may link existing accounts of (empty: no existing-account linking, only just-in-time accounts). Sent only when set or when it was set before. */
   allowed_domains?: string[];
 }
 export interface SamlOverview { items: SamlIdp[]; sp: SamlSp }
 export interface SamlIdpInput {
-  entity_id: string; label: string; sso_url: string; slo_url: string | null; certificate: string; nameid_format: string; email_attribute: string;
+  entity_id: string; label: string; sso_url: string; slo_url: string | null; certificate?: string; nameid_format: string; email_attribute: string;
   first_name_attribute: string; last_name_attribute: string; jit_provision: boolean; enforce_sso: boolean; enabled: boolean; reason: string; allowed_domains?: string[];
 }
 export interface SamlPublic { items: { id: string; label: string; entity_id: string }[]; enabled: boolean }

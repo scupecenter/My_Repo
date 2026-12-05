@@ -56,6 +56,22 @@ describe('SAML settings', () => {
   });
 });
 
+describe('IdP edit keeps the stored certificate', () => {
+  it('saves an edit with no certificate in the body', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    await api.put('/settings/integrations/saml/idps/new', { version: 0, body: { entity_id: 'idp2', label: 'Azure', sso_url: 'https://idp.example/sso2', slo_url: null, certificate: CERT, nameid_format: 'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress', email_attribute: 'mail', first_name_attribute: 'gn', last_name_attribute: 'sn', jit_provision: false, enforce_sso: false, enabled: true, reason: 'add idp' } });
+    settings();
+    const edit = (await screen.findAllByTestId(/^saml-idp-edit-/)).at(-1)!;
+    await u.click(edit);
+    expect((screen.getByTestId('saml-idp-cert') as HTMLTextAreaElement).value).toBe('');
+    await u.type(screen.getByTestId('saml-idp-label'), ' 2');
+    await u.type(screen.getByLabelText(/reason/i), 'rename');
+    await u.click(screen.getByTestId('saml-idp-dialog-submit'));
+    await waitFor(() => expect(screen.getByTestId('saml-idps').textContent).toContain('Azure 2'));
+  });
+});
+
 describe('account links', () => {
   it('allows a link, refuses to repeat it, and takes it back', async () => {
     await signIn('pm');
