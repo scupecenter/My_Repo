@@ -1,0 +1,3 @@
+- Import refusal for a changed header row names the changed columns (number, what the file reads, what the template has) in the Data upload and in the holidays, company onboarding, daily plan and list catalogues imports, and the upload dialog offers the current template download; the reason code, status and log are unchanged.
+
+- عند رفض ملف استيراد لأن صف العناوين تغيّر، تذكر الرسالة الآن الأعمدة التي تغيّرت (رقم العمود وما قرأه النظام وما هو في القالب)، في رفع البيانات وفي استيراد العطلات وتسجيل الشركات والخطة اليومية وقوائم القيم، وتعرض نافذة الرفع زرّ تنزيل القالب الحالي بنقرة واحدة؛ رمز الرفض وحالته وسجلّه دون تغيير.
