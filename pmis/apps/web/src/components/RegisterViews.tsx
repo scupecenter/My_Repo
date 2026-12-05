@@ -157,8 +157,6 @@ export function RegisterWide({ pending, def, records, admin, regionName, onOpen,
     <WideTable<WRow> testid="register-wide" tableTestid="register-wide-table" scrollTestid="register-wide-scroll" label={t('regviews.wide_label', { name: (lang === 'ar' && def.name_ar) || def.name_en })}
       dataMenu={key} depth={2} idHeader={def.site_scoped ? t('sites.code') : t('regviews.record')} columns={cols} rows={rows} cell={cell} display={display} height={height}
       sel={current ?? undefined} errorText={errorText}
-      totals={{ storeKey: key, numeric: (c) => byCode.get(c.key)?.type === 'number',
-        value: (row, c) => { const f = byCode.get(c.key); const v = f ? row.rec.data[f.code] : null; return typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : null; } }}
       idCell={(row) => (
         <>
           {row.rec.locked && <Lock size={12} className="text-mute" aria-label={t('registers.locked_badge')} data-testid={`reg-wide-locked-${row.id}`} />}
@@ -171,7 +169,8 @@ export function RegisterWide({ pending, def, records, admin, regionName, onOpen,
         return onSave(row.rec, f.code, value === '' ? null : value);
       }}
       picked={picked} onPick={onPick} onPickAll={onPickAll} hasMore={hasMore} loadingMore={loadingMore} onMore={onMore} moreTestid="register-wide-more"
-      loaded={loaded} filtered={filtered} onClear={onClear} emptyTestid="register-empty" emptyTitle={t('registers.empty')} />
+      loaded={loaded} filtered={filtered} onClear={onClear} emptyTestid="register-empty" emptyTitle={t('registers.empty')}
+      totals={{ numeric: (k) => byCode.get(k)?.type === 'number', value: (k, row) => { const f = byCode.get(k); const v = f ? row.rec.data[f.code] : undefined; return typeof v === 'number' && Number.isFinite(v) ? v : null; }, storeKey: `reg.${def.register_key}` }} />
   );
 }
 
@@ -490,7 +489,7 @@ export function RegisterTimeline({ def, records, onOpen, partial }: {
       {!model ? <EmptyState testid="register-timeline-empty" title={t('timeline.empty')} hint={t('timeline.empty_hint')} /> : (
         <div dir="ltr" className="overflow-x-auto">
           <div className="min-w-[640px]">
-            <div className="relative ms-[12.5rem] me-2 h-6 border-b border-line text-[11px] text-mute" aria-hidden>
+            <div className="relative ms-[12.5rem] me-2 h-6 border-b border-line text-xs text-mute" aria-hidden>
               {model.months.map((m) => <span key={m.day} className="absolute -translate-x-1/2" style={{ left: `${posPct(model, m.day)}%` }}>{m.label}</span>)}
             </div>
             <div className="relative">

@@ -90,8 +90,8 @@ export function SitesWideTable({ pending, display, menu, rows, hasMore, loadingM
       idCell={(r) => <Link to={`/sites/${r.site_id}`} className="rounded p-0.5 text-link hover:bg-hover" aria-label={t('sites.wide_open', { code: r.site_code })} title={t('sites.wide_open', { code: r.site_code })} data-testid={`site-row-${r.site_code}`}><ExternalLink size={14} /></Link>}
       columns={cols} rows={wide} cell={cell} display={display} busy={busy} height={height} sel={sel}
       totals={{ storeKey: `sites.${menu.key}`,
-        numeric: (c) => wide.some((r) => !!r.cells?.[c.key] && inputOf(r.cells[c.key]!, r.values[c.key] ?? '') === 'number'),
-        value: (r, c) => { const v = r.values[c.key]; return v != null && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : null; } }}
+        numeric: (k) => wide.some((r) => !!r.cells?.[k] && inputOf(r.cells[k]!, r.values[k] ?? '') === 'number'),
+        value: (k, r) => { const v = r.values[k]; return v != null && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : null; } }}
       onSave={(r, c, value) => onEdit({ row: r, ord: Number(c.key), target: r.cells![c.key]!, value })}
       picked={picked} onPick={onPick} onPickAll={onPickAll} hasMore={hasMore} loadingMore={loadingMore} onMore={onMore} moreTestid="site-master-more"
       loaded={loaded} filtered={filtered} onClear={onClear} emptyTestid="sites-empty" emptyTitle={t('sites.empty')} />

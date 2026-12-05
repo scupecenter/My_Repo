@@ -48,16 +48,29 @@ describe('documents grid', () => {
     fireEvent.click(screen.getByTestId('docs-grid-mark'));
     await waitFor(() => expect(screen.queryByTestId('docs-grid-panel')).toBeNull());
   });
+
+  it('counts the approved cells of every column in the totals row (display extra totals_row)', async () => {
+    await signIn('pm');
+    renderApp(<DocumentsGrid />);
+    await screen.findByTestId('docs-grid-table');
+    const foot = await screen.findByTestId('docs-grid-totals');
+    expect(foot).toBeTruthy();
+    // the mock grid: 40 sites, every column approved on every tenth site
+    expect(screen.getByTestId('wide-totals-value-A2').textContent).toBe('4');
+    expect(screen.getByTestId('wide-totals-value-B1').textContent).toBe('4');
+    fireEvent.change(screen.getByTestId('wide-totals-fn-A2'), { target: { value: 'count' } });
+    expect(screen.getByTestId('wide-totals-value-A2').textContent).toBe('40');
+  });
 });
 
 describe('documents grid totals row (N-019, item 1)', () => {
-  it('shows approved out of the sites where each document applies, and nothing while the extra is off', async () => {
+  it('shows the totals row while the extra is on, and nothing while it is off', async () => {
     await signIn('pm');
     act(() => setExtra('totals_row', true));
     renderApp(<DocumentsGrid />);
     expect(await screen.findByTestId('docs-grid-table')).toBeTruthy();
     expect(screen.getByTestId('docs-grid-totals')).toBeTruthy();
-    expect(screen.getByTestId('docs-grid-total-A2').textContent).toMatch(/^\d+ (of|من) \d+$|^–$/);
+    expect(screen.getByTestId('wide-totals-cell-A2')).toBeTruthy();
     act(() => setExtra('totals_row', false));
     expect(await screen.findByTestId('docs-grid-table')).toBeTruthy();
     expect(screen.queryByTestId('docs-grid-totals')).toBeNull();
