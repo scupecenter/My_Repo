@@ -16977,6 +16977,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/{key}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a report to system users by email (0.15.601)
+         * @description 0.15.601. Saves a snapshot, logs each recipient and queues a text mail with a link and no data. Recipients are active system users only (422 otherwise).
+         */
+        post: operations["sendReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The delivery log (0.15.601)
+         * @description 0.15.601. The caller's own sends, newest first; a System Admin with Settings view sees all.
+         */
+        get: operations["listReportDeliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/deliveries/{id}/snapshot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The saved figures of a delivery (0.15.601)
+         * @description 0.15.601. The run as it was read, for its sender or a System Admin with Settings view. Anyone else gets 404.
+         */
+        get: operations["getReportSnapshot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -17175,6 +17235,53 @@ export interface components {
             company_id?: string;
             /** @enum {string} */
             group_by?: "state" | "region" | "record_type" | "site_code";
+        };
+        ReportSendInput: {
+            recipients: string[];
+            note?: string;
+            region_id?: number;
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
+            /** Format: uuid */
+            company_id?: string;
+            /** @enum {string} */
+            group_by?: "state" | "region" | "record_type" | "site_code";
+        };
+        ReportSendResult: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            as_of: string;
+            recipients: number;
+        };
+        ReportDeliveries: {
+            items: {
+                /** Format: uuid */
+                id: string;
+                report_key: string;
+                params?: {
+                    [key: string]: unknown;
+                };
+                /** Format: date-time */
+                as_of: string;
+                row_count: number;
+                note?: string | null;
+                /** Format: uuid */
+                created_by: string;
+                created_by_name: string;
+                /** Format: date-time */
+                created_at: string;
+                recipients: {
+                    /** Format: uuid */
+                    user_id: string;
+                    name: string;
+                    /** @enum {string} */
+                    status: "queued" | "skipped" | "failed";
+                    error?: string | null;
+                }[];
+            }[];
         };
         ReportLibrary: {
             groups: {
@@ -62158,6 +62265,83 @@ export interface operations {
                 };
                 content?: never;
             };
+        };
+    };
+    sendReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportSendInput"];
+            };
+        };
+        responses: {
+            /** @description Sent. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSendResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listReportDeliveries: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The log. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportDeliveries"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getReportSnapshot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The saved run. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
 }
