@@ -87,6 +87,33 @@ describe('headline KPIs (admin, all regions, today)', () => {
   });
 });
 
+describe('biggest slips (SC-18)', () => {
+  it('lists milestones achieved after the baseline or open past it, largest slip first', async () => {
+    const res = await admin.api.call('get', '/dashboard/slips');
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const s = res.body as J;
+    expect(s.items.length).toBe(s.total);
+    const days = s.items.map((i: J) => i.slip_days);
+    expect([...days].sort((a: number, b: number) => b - a)).toEqual(days);
+    expect(days.every((d: number) => d > 0)).toBe(true);
+    // MS1: T3 is open and its baseline passed 3 days ago; T1 was achieved late (baseline 62 days ago, done 60 days ago)
+    const t3 = s.items.find((i: J) => i.site_code === 'DASH-T3' && i.milestone === 'MS1');
+    expect(t3).toMatchObject({ actual: null, slip_days: 3 });
+    const t1 = s.items.find((i: J) => i.site_code === 'DASH-T1' && i.milestone === 'MS1');
+    expect(t1).toMatchObject({ slip_days: 2 });
+    expect(t1.actual).not.toBeNull();
+  });
+  it('takes a limit, refuses a bad one, and follows the caller regions', async () => {
+    const one = await admin.api.call('get', '/dashboard/slips?limit=1');
+    expect(one.status).toBe(200);
+    expect(one.body.items.length).toBe(1);
+    expect((await admin.api.call('get', '/dashboard/slips?limit=0')).status).toBe(422);
+    const r = await tripoli.api.call('get', '/dashboard/slips');
+    expect(r.status).toBe(200);
+    expect(r.body.items.every((i: J) => i.region_id === 1)).toBe(true);
+  });
+});
+
 describe('pipeline for the reference date', () => {
   it('splits every milestone into done, in work, waiting for its gate, blocked, and counts the baseline outcomes', async () => {
     const d = await get(admin);
