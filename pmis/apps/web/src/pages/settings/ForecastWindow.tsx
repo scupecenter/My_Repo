@@ -5,6 +5,7 @@ import {
   useForecastWindow,
 } from "@/api/dashboardSettings";
 import { errText, FormDialog } from "@/components/FormDialog";
+import { ForecastImpact } from "@/components/ForecastImpact";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
@@ -107,7 +108,9 @@ export function ForecastWindow() {
               },
             )
           }
-        />
+        >
+          <ForecastImpact saved={s.weeks} proposed={cur} />
+        </FormDialog>
       )}
     </fieldset>
   );
