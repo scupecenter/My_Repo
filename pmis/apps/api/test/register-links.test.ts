@@ -146,24 +146,6 @@ describe('auto-fill rules of the links (migration 0857)', () => {
   });
 });
 
-describe('link suggestions (migration 0856)', () => {
-  it('ranks the exact number first, then the same site, and returns at most three', async () => {
-    await db.query('BEGIN');
-    await beginAs(db, adminId);
-    const site = await makeSite(db, REGION, { prefix: `${PREFIX}S`.toUpperCase() });
-    await insert('procurement', site.id, 'approved', { po_wo_no: `${PREFIX}-SPO1`, order_status: 'Active' });
-    await insert('procurement', site.id, 'approved', { po_wo_no: `${PREFIX}-SPO2`, order_status: 'Active' });
-    await insert('procurement', site.id, 'approved', { po_wo_no: `${PREFIX}-SPO3`, order_status: 'Active' });
-    await insert('procurement', site.id, 'approved', { po_wo_no: `${PREFIX}-SPO4`, order_status: 'Active' });
-    const j = (await db.query(`SELECT register_link_suggest('invoices', 'procurement_record_id', $1::uuid, $2) AS j`, [site.id, `${PREFIX}-SPO3`])).rows[0].j as { label: string; reason: string }[];
-    expect(j.length).toBeLessThanOrEqual(3);
-    expect(j[0]).toMatchObject({ reason: 'exact' });
-    expect(j[0]!.label).toContain(`${PREFIX}-SPO3`);
-    expect(j.slice(1).every((x) => x.reason === 'same_site' || x.reason === 'recent')).toBe(true);
-    await db.query('ROLLBACK');
-  });
-});
-
 describe('link health (migration 0855)', () => {
   it('counts broken and empty links per declared link with example records, for a System Admin only', async () => {
     await db.query('BEGIN');
@@ -242,24 +224,6 @@ describe('extra register links (migration 0596, L10)', () => {
     const fields = await db.query(
       `SELECT count(*)::int AS c FROM register_fields WHERE (register_key, code) IN (('lessons_learned', 'incident_id'), ('lessons_learned', 'issue_id'), ('incidents', 'permit_id')) AND required = false`);
     expect(fields.rows[0].c).toBe(3);
-    await db.query('ROLLBACK');
-  });
-});
-
-describe('save warnings (migration 0858, L7)', () => {
-  it('warns about an expired permit of the site for an order, stays quiet for other registers, and writes nothing', async () => {
-    await db.query('BEGIN');
-    await beginAs(db, adminId);
-    const site = await makeSite(db, REGION, { prefix: `${PREFIX}W`.toUpperCase() });
-    await db.query(
-      `INSERT INTO permit_records (site_id, region_id, permit_type, status, valid_from, valid_to, has_expiry) VALUES ($1, $2, $3, 'Approved', '2020-01-01', '2020-12-31', true)`,
-      [site.id, REGION, `${PREFIX}-PT`]);
-    const before = (await db.query(`SELECT count(*)::int AS c FROM permit_records`)).rows[0].c;
-    const w = (await db.query(`SELECT register_save_warnings('procurement', $1::uuid, '{}'::jsonb) AS j`, [site.id])).rows[0].j as { warnings: { kind: string; permit_type?: string }[] };
-    expect(w.warnings.some((x) => x.kind === 'permit_expired' && x.permit_type === `${PREFIX}-PT`)).toBe(true);
-    const other = (await db.query(`SELECT register_save_warnings('invoices', $1::uuid, '{}'::jsonb) AS j`, [site.id])).rows[0].j as { warnings: unknown[] };
-    expect(other.warnings).toEqual([]);
-    expect((await db.query(`SELECT count(*)::int AS c FROM permit_records`)).rows[0].c).toBe(before);
     await db.query('ROLLBACK');
   });
 });

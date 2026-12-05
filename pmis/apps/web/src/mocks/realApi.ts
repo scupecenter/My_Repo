@@ -690,8 +690,6 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/financial_advances/advance-options'],
   ['get', '/registers/site-relations/:site_id'],
   ['get', '/registers/links/health'],
-  ['get', '/registers/:key/link-suggest/:field'],
-  ['get', '/registers/:key/save-warnings'],
   ['get', '/registers/:key/link-derive/:field'],
   ['get', '/settings/register-link-derive'],
   ['put', '/settings/register-link-derive'],
