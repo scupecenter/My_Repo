@@ -72,6 +72,8 @@ describe('automatic Library documents', () => {
     expect(r.body).toMatchObject({ enabled: true, codes: [CODE] });
     const n = (await db.query('SELECT lib_auto_generate_run() AS n')).rows[0].n as number;
     expect(n).toBeGreaterThanOrEqual(1);
+    // the job path has NO signed-in person: the run above must not have depended on one (log_audit_write would have refused and undone every document)
+    expect((await db.query(`SELECT app_actor() AS a`)).rows[0].a).toBeNull();
     const docs = await docsOf(flow.site.id);
     expect(docs).toHaveLength(1);
     expect(docs[0]).toMatchObject({ by: SYSTEM, status: 'generated' });
@@ -80,6 +82,7 @@ describe('automatic Library documents', () => {
     const au = await db.query(`SELECT after FROM audit_log WHERE action = 'library_document_generate' AND after ->> 'number' = $1`, [docs[0].number]);
     expect(au.rows).toHaveLength(1);
     expect(au.rows[0].after).toMatchObject({ auto: true, template: CODE });
+    expect((await db.query(`SELECT actor_id::text AS a FROM audit_log WHERE action = 'library_document_generate' AND after ->> 'number' = $1`, [docs[0].number])).rows[0].a).toBe(SYSTEM);
     expect((await db.query('SELECT lib_auto_generate_run() AS n')).rows[0].n).toBe(0);
     await db.query(`UPDATE library_generated_docs SET status = 'voided', void_reason = 'test', voided_at = now() WHERE number = $1`, [docs[0].number]);
     expect((await db.query('SELECT lib_auto_generate_run() AS n')).rows[0].n).toBe(0);

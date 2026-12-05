@@ -53,12 +53,15 @@ BEGIN
       ctx := jsonb_set(ctx, '{generated_by}', jsonb_build_object('name', 'System'));
       INSERT INTO public.library_generated_docs (id, template_id, number, site_id, region_id, task_id, doc_type_id, status, remarks, data, generated_by)
       VALUES (gid, r.tid, num, r.site_id, r.region_id, r.task_id, r.doc_type_id, 'generated', NULL, ctx, sysu);
-      PERFORM public.log_audit_write('library_document_generate', 'library_generated_doc', gid::text, NULL,
+      -- written directly as the System actor (log_audit_write needs a signed-in person; the hourly job has none), like 1368 does for the auto snag
+      INSERT INTO public.audit_log (action, entity_type, entity_id, site_id, region_id, before, after, reason, actor_id)
+      VALUES ('library_document_generate', 'library_generated_doc', gid::text, r.site_id, r.region_id, NULL,
         jsonb_build_object('number', num, 'template', r.code, 'template_version', r.version, 'task_id', r.task_id, 'doc_type_id', r.doc_type_id, 'auto', true),
-        NULL, r.site_id, r.region_id);
+        'automatic, library.auto_generate', sysu);
       n := n + 1;
     EXCEPTION WHEN OTHERS THEN
-      NULL;   -- the whole sub-step of this document is undone (number included); the next hourly run tries again
+      -- the whole sub-step of this document is undone (number included); the next hourly run tries again. Never silent: the server log names the form, the site and the error.
+      RAISE WARNING 'lib_auto_generate_run: form % site %: % (%)', r.code, r.site_id, SQLERRM, SQLSTATE;
     END;
   END LOOP;
   RETURN n;
