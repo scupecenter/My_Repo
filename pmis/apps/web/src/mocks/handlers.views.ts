@@ -127,7 +127,7 @@ const ARCHIVE_FIELDS: FF[] = [
   { key: 'uploaded_at', label_en: 'Upload date', label_ar: 'تاريخ الرفع', type: 'date' },
 ];
 
-/** Pilot admin lists (users, assignments): the builtin fields of the screens `users` and `assignments`. */
+/** Admin lists (users, assignments): the builtin fields of the screens `users` and `assignments`. */
 const USER_FIELDS: FF[] = [
   { key: 'display_name', label_en: 'Name', label_ar: 'الاسم', type: 'text' },
   { key: 'email', label_en: 'Email', label_ar: 'البريد', type: 'text' },
