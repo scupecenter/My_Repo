@@ -258,7 +258,7 @@ describe('automation recipes: I-1 gaps (8038)', () => {
       expect(drafts.length).toBeGreaterThanOrEqual(1);
       expect(drafts[0].state).toBe('entry');
       const after = (await db.query(`SELECT value FROM settings WHERE key = 'pm.schedules'`)).rows[0].value as J;
-      const mine = (after.schedules as J[]).find((s) => s.id === 'auto-gap-pm');
+      const mine = (after.schedules as J[]).find((s) => s.id === 'auto-gap-pm')!;
       expect(mine.last_record_id).toBe(drafts[0].id);
       expect(mine.next_due > '2026-01-01').toBe(true);
       await run();
