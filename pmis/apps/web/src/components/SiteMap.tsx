@@ -1,5 +1,5 @@
 import * as Popover from '@radix-ui/react-popover';
-import { ChevronDown, ExternalLink, List, Map as MapIcon, Maximize2, Minimize2, Plus, RotateCcw, X } from 'lucide-react';
+import { ChevronDown, CloudSun, ExternalLink, List, Map as MapIcon, Maximize2, Minimize2, Plus, RotateCcw, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { currentMotion } from '@/lib/motion';
@@ -14,6 +14,8 @@ import { TileMap } from './TileMap';
 import { tilesOn, useMapSettings } from '@/api/mapSettings';
 import { Holders } from './HolderChip';
 import { RoutePlanner } from './RoutePlanner';
+import { WeatherBadge, WeatherPanel, WeatherStrip } from './WeatherBadge';
+import { useWeatherForecast } from '@/api/weather';
 import type { Stop } from '@/lib/routePlan';
 import { EmptyState } from './States';
 import { QuickFilter } from './TableKit';
@@ -80,7 +82,7 @@ function FilterChip({ id, label, options, value, onChange }: { id: string; label
 /**
  * The site map (OV-12 on the dashboard, SC-10 in the Site Register; owner request 2026-11-05). Each site with valid coordinates is a small tower with a
  * light on top: the colour of its current stream (or milestone), pulsing while in progress; steady green once On-Air is reached; amber on hold; grey not
- * started; dark grey cancelled (only when the status filter asks). A red ring marks a late site. Drawn by ECharts on a bundled outline of Libya: no tiles,
+ * started; dark grey cancelled (only when the status filter asks). A red ring marks a late site. Drawn by ECharts on a bundled outline of the country: no tiles,
  * nothing is fetched from outside the server. Filters live in the URL (prefix map_); a site card opens in the drawer.
  */
 export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', legendChange }: { outer?: OuterScope; height?: number; testid?: string; legendChange?: (category: string) => ReactNode }) {
@@ -100,6 +102,8 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', leg
   const [layout, setLayout] = useState<'map' | 'list'>('map');
   // the tile layer (Settings > Screens > Map): on when the switch is on and a same-origin tile address is set; a person can switch back to the outline
   const mapCfg = useMapSettings();
+  const wx = useWeatherForecast();
+  const [wxOn, setWxOn] = useState(false);
   const tiles = tilesOn(mapCfg);
   const [outline, setOutline] = useState(false);
   const onTiles = tiles && !outline;
@@ -192,6 +196,7 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', leg
                 className={`btn px-2 py-0.5 text-xs ${f.by === b ? 'border-accent bg-accentSoft text-accentText' : ''}`}>{t(`siteMap.by_${b}`)}</button>
             ))}
           </span>
+          {wx.data?.enabled && <button type="button" className="btn px-2 py-1 text-xs" data-testid="map-weather" aria-pressed={wxOn} onClick={() => setWxOn(!wxOn)}><CloudSun size={14} />{t('weather.title')}</button>}
           <button type="button" className="btn px-2 py-1 text-xs" data-testid="map-layout" aria-pressed={layout === 'list'} onClick={() => setLayout(layout === 'map' ? 'list' : 'map')}>
             {layout === 'map' ? <><List size={14} />{t('siteMap.as_list')}</> : <><MapIcon size={14} />{t('siteMap.as_map')}</>}
           </button>
@@ -219,6 +224,7 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', leg
       </div>
       {(outer.region_id || outer.cluster_code || outer.scenario || outer.stream) && <p className="mb-2 text-xs text-mute" data-testid="map-outer">{t('siteMap.outer_note')}</p>}
 
+      {wxOn && wx.data?.enabled && <WeatherPanel sites={visible} onOpen={setOpen} />}
       {/* legend: counts per colour, a click hides or shows the colour */}
       <div className="mb-2 flex flex-wrap gap-1" data-testid="map-legend" aria-label={t('siteMap.legend')}>
         {cats.map((c) => {
@@ -254,7 +260,7 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', leg
       ) : (
         <div className="overflow-auto rounded border border-line" style={{ maxHeight: full ? 'calc(100vh - 220px)' : height }}>
           <StandardTable screen="site-map-list" testid="map-list" cols={([
-            { id: 'code', label: t('sites.code'), w: 110, cell: (s) => <button type="button" className="mono font-semibold text-link hover:underline" data-testid={`map-open-${s.site_code}`} onClick={() => setOpen(s.id)}>{s.site_code}</button>, text: (s) => s.site_code },
+            { id: 'code', label: t('sites.code'), w: 110, cell: (s) => <><button type="button" className="mono font-semibold text-link hover:underline" data-testid={`map-open-${s.site_code}`} onClick={() => setOpen(s.id)}>{s.site_code}</button>{wxOn && <WeatherBadge siteId={s.id} testid={`map-weather-${s.site_code}`} />}</>, text: (s) => s.site_code },
             { id: 'name', label: t('sites.name'), w: 220, cell: (s) => <>{(ar && s.name_ar) || s.name}</>, text: (s) => (ar && s.name_ar) || s.name },
             { id: 'region', label: t('sites.region'), w: 130, cell: (s) => <>{regionName(s.region_id)}</>, text: (s) => regionName(s.region_id) },
             { id: 'light', label: t('siteMap.light_col'), w: 140, cell: (s) => <span className="inline-flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: token(categoryToken(categoryOf(s, f.by), d?.streams ?? [], d?.milestones ?? [])), outline: s.late ? '2px solid var(--late)' : undefined }} aria-hidden />{t(`siteMap.light.${lightOf(s)}`)}</span>, text: (s) => t(`siteMap.light.${lightOf(s)}`) },
@@ -323,6 +329,7 @@ function SiteCard({ item, id, streamName, msName, regionName, onAddStop, inRoute
         {row('late_n', t('siteMap.late_tasks'), item.late_task_count)}
         {row('progress', t('siteMap.task_progress'), item.task_progress_pct === null ? '—' : `${item.task_progress_pct}%`)}
       </dl>
+      <WeatherStrip siteId={id} />
       <h3 className="mb-1 mt-3 font-semibold">{t('siteMap.reached')}</h3>
       {site.isLoading ? <p className="text-sm text-mute">{t('common.loading')}</p> : reached.length ? (
         <ul className="text-sm" data-testid="card-reached">
