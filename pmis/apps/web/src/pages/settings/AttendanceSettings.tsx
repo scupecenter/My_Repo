@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { API_BASE } from '@/api/client';
-import { attendanceCsvUrl, useAdjustAttendance, useAttendanceConfig, useAttendanceDaily, useAttendanceExceptions, useDecideAttendance, useSaveAttendanceConfig, type AttendanceConfig, type AttendanceEntry } from '@/api/attendance';
+import { attendanceCsvUrl, useAttendanceHolidays, useAdjustAttendance, useAttendanceConfig, useAttendanceDaily, useAttendanceExceptions, useDecideAttendance, useSaveAttendanceConfig, type AttendanceConfig, type AttendanceEntry } from '@/api/attendance';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -18,6 +18,8 @@ export function AttendanceSettings() {
   return (
     <div className="space-y-4" data-testid="page-atts">
       <ConfigCard key={q.data.version} c={q.data} />
+      <ShiftsCard key={`s${q.data.version}`} c={q.data} />
+      <HolidaysCard />
       <ExceptionsCard />
       <DailyCard />
       <PayrollCard />
@@ -70,7 +72,8 @@ function ConfigCard({ c }: { c: AttendanceConfig }) {
 }
 
 function DailyCard() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const isAr = i18n.language.startsWith('ar');
   const [date, setDate] = useState(today());
   const q = useAttendanceDaily(date);
   const decide = useDecideAttendance();
@@ -84,7 +87,8 @@ function DailyCard() {
       <input type="date" className="input" data-testid="atts-date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
       {!q.data ? <QueryFallback queries={[q]} testid="atts-daily-loading" /> : (
         <>
-          <p className="text-sm text-mute" data-testid="atts-day-kind">{q.data.holiday ? t('atts.holiday', { name: q.data.holiday }) : q.data.is_workday ? t('atts.workday') : t('atts.weekend')}</p>
+          <p className="text-sm text-mute" data-testid="atts-day-kind">{q.data.holiday ? t('atts.holiday', { name: (isAr && q.data.holiday_ar) || q.data.holiday }) + (q.data.holiday_kind ? ` (${q.data.holiday_kind})` : '') : q.data.is_workday ? t('atts.workday') : t('atts.weekend')}</p>
+          {(q.data.not_punched?.length ?? 0) > 0 && <p className="text-sm" data-testid="atts-not-punched">{t('atts.not_punched', { names: q.data.not_punched!.map((x) => x.display_name).join(', ') })}</p>}
           {q.data.rows.length === 0 ? <p className="text-sm text-mute" data-testid="atts-daily-empty">{t('atts.daily_empty')}</p> : (
             <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr><th className="text-start">{t('atts.person')}</th><th>{t('atts.site')}</th><th>{t('atts.in')}</th><th>{t('atts.out')}</th><th>{t('atts.late')}</th><th /></tr></thead>
               <tbody>{q.data.rows.map((r) => (
@@ -142,6 +146,83 @@ function PayrollCard() {
       <p className="text-sm text-mute">{t('atts.payroll_note')}</p>
       <input type="month" className="input" data-testid="atts-month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
       <a className="btn" data-testid="atts-csv" href={attendanceCsvUrl(API_BASE, month)} download>{t('atts.download')}</a>
+    </section>
+  );
+}
+
+const SHIFT_CODE = /^[a-z][a-z0-9_]{0,23}$/;
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** M8: every shift with its name (EN, AR), who works which shift, and what a punch on a holiday does. Saved with a reason through the same setting. */
+function ShiftsCard({ c }: { c: AttendanceConfig }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const save = useSaveAttendanceConfig();
+  const [shifts, setShifts] = useState(c.shifts.map((x) => ({ ...x, grace_min: x.grace_min ?? 15, name_en: x.name_en ?? '', name_ar: x.name_ar ?? '' })));
+  const [assign, setAssign] = useState(Object.entries(c.shift_assign).map(([u, s]) => `${u}=${s}`).join('\n'));
+  const [hol, setHol] = useState(c.holiday_clock_in);
+  const [open, setOpen] = useState(false);
+  const rows = assign.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => l.split('='));
+  const codes = shifts.map((x) => x.code);
+  const assignOk = rows.every((r) => r.length === 2 && /^[0-9a-f-]{36}$/.test(r[0]!.trim()) && codes.includes(r[1]!.trim()));
+  const bad = !assignOk || new Set(codes).size !== codes.length || shifts.some((x) => !SHIFT_CODE.test(x.code) || !HHMM.test(x.start) || !HHMM.test(x.end) || !/^\d{1,3}$/.test(String(x.grace_min)) || Number(x.grace_min) > 120 || x.name_en.length > 60 || x.name_ar.length > 60);
+  const set = (i: number, patch: Partial<(typeof shifts)[number]>) => setShifts(shifts.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  const body = {
+    shifts: shifts.map((x) => ({ code: x.code, start: x.start, end: x.end, grace_min: Number(x.grace_min), name_en: x.name_en.trim() || null, name_ar: x.name_ar.trim() || null })),
+    shift_assign: Object.fromEntries(rows.map((r) => [r[0]!.trim(), r[1]!.trim()])), holiday_clock_in: hol,
+  };
+  return (
+    <section className="card space-y-3 p-4" data-testid="atts-shifts">
+      <div><h2 className="font-bold">{t('atts.shifts')}</h2><p className="text-sm text-mute">{t('atts.shifts_note')}</p></div>
+      {shifts.map((x, i) => (
+        <div key={i} className="flex flex-wrap items-end gap-2" data-testid={`atts-shift-${i}`}>
+          <label className="text-sm">{t('atts.shift_code')}<input className="input mt-1 block w-24" data-testid={`atts-shift-code-${i}`} value={x.code} onChange={(e) => set(i, { code: e.target.value })} /></label>
+          <label className="text-sm">{t('atts.shift_name_en')}<input className="input mt-1 block w-36" data-testid={`atts-shift-en-${i}`} value={x.name_en} onChange={(e) => set(i, { name_en: e.target.value })} /></label>
+          <label className="text-sm">{t('atts.shift_name_ar')}<input className="input mt-1 block w-36" dir="rtl" data-testid={`atts-shift-ar-${i}`} value={x.name_ar} onChange={(e) => set(i, { name_ar: e.target.value })} /></label>
+          <label className="text-sm">{t('atts.shift_start')}<input className="input mt-1 block w-20" data-testid={`atts-shift-start-${i}`} value={x.start} onChange={(e) => set(i, { start: e.target.value })} /></label>
+          <label className="text-sm">{t('atts.shift_end')}<input className="input mt-1 block w-20" data-testid={`atts-shift-end-${i}`} value={x.end} onChange={(e) => set(i, { end: e.target.value })} /></label>
+          <label className="text-sm">{t('atts.shift_grace')}<input inputMode="numeric" className="input mt-1 block w-16" data-testid={`atts-shift-grace-${i}`} value={String(x.grace_min)} onChange={(e) => set(i, { grace_min: e.target.value as unknown as number })} /></label>
+          {shifts.length > 1 && <button type="button" className="btn" data-testid={`atts-shift-del-${i}`} onClick={() => setShifts(shifts.filter((_, j) => j !== i))}>{t('common.remove')}</button>}
+          {x.end < x.start && <span className="text-xs text-mute">{t('atts.shift_overnight')}</span>}
+        </div>
+      ))}
+      {shifts.length < 6 && <button type="button" className="btn" data-testid="atts-shift-add" onClick={() => setShifts([...shifts, { code: `shift${shifts.length + 1}`, start: '16:00', end: '23:59', grace_min: 15, name_en: '', name_ar: '' }])}>{t('atts.shift_add')}</button>}
+      <label className="block text-sm">{t('atts.assign')}
+        <textarea className="input mt-1 block w-full" rows={3} data-testid="atts-assign" value={assign} onChange={(e) => setAssign(e.target.value)} />
+      </label>
+      <label className="block text-sm">{t('atts.holiday_clock_in')}
+        <select className="input mt-1 block" data-testid="atts-holiday-mode" value={hol} onChange={(e) => setHol(e.target.value as AttendanceConfig['holiday_clock_in'])}>
+          <option value="allow">{t('atts.holiday_allow')}</option><option value="flag">{t('atts.holiday_flag')}</option>
+        </select>
+      </label>
+      <button type="button" className="btn btn-accent" data-testid="atts-shifts-save" disabled={bad} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      {open && (
+        <FormDialog open onClose={() => setOpen(false)} testid="atts-shifts-dialog" title={t('atts.shifts')} busy={save.isPending} error={save.isError ? errText(save.error, t) : null}
+          onSubmit={(reason) => save.mutate({ version: c.version, body: { ...body, reason } }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); } })} />
+      )}
+    </section>
+  );
+}
+
+/** M8: the holidays the reports use. They come from Settings > Calendar (the default work calendar); nothing is copied or edited here. */
+function HolidaysCard() {
+  const { t, i18n } = useTranslation();
+  const isAr = i18n.language.startsWith('ar');
+  const [year, setYear] = useState(new Date().getFullYear());
+  const q = useAttendanceHolidays(year);
+  return (
+    <section className="card space-y-3 p-4" data-testid="atts-holidays">
+      <div><h2 className="font-bold">{t('atts.holidays')}</h2><p className="text-sm text-mute">{t('atts.holidays_note')}</p></div>
+      <div className="flex items-center gap-2">
+        <button type="button" className="btn" data-testid="atts-year-prev" onClick={() => setYear(year - 1)}>{'‹'}</button>
+        <span className="font-mono" data-testid="atts-year">{year}</span>
+        <button type="button" className="btn" data-testid="atts-year-next" onClick={() => setYear(year + 1)}>{'›'}</button>
+      </div>
+      {!q.data ? <QueryFallback queries={[q]} testid="atts-holidays-loading" /> : q.data.items.length === 0 ? <p className="text-sm text-mute" data-testid="atts-holidays-empty">{t('atts.holidays_empty')}</p> : (
+        <ul className="space-y-1 text-sm">{q.data.items.map((h) => (
+          <li key={`${h.date}${h.name}`} data-testid="atts-holiday-row"><span className="font-mono">{h.date}</span> {(isAr && h.name_ar) || h.name}{h.kind ? ` (${h.kind})` : ''}{h.tentative ? ` ${t('atts.tentative')}` : ''}</li>
+        ))}</ul>
+      )}
     </section>
   );
 }

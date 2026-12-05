@@ -52,4 +52,4 @@ Per-person shift assignment, an "absent" list (the daily report lists who punche
 
 ## Dashboard card
 
-Card code `attendance` (catalogue patched in place in migration 4905, as the hub tiles card was). It shows punches today, on-site share, still clocked in and waiting for a decision, from the daily report the caller may already read. Hidden until an admin adds it to a tab.
+Card code `attendance` (catalogue patched in place in migration 2150, as the hub tiles card was). It shows punches today, on-site share, still clocked in and waiting for a decision, from the daily report the caller may already read. Hidden until an admin adds it to a tab.
