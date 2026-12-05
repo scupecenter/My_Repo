@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError, setCsrfToken } from './client';
 import type { ApprovalItem, BulkResult, CountedPage, Me, Notification, Page, Session, StaffCard, TaskDetail, TaskSummary, TransitionResult } from './types';
 
@@ -28,9 +28,12 @@ export const useMyTasks = (bucket: 'late' | 'do_now' | 'waiting', f: { q?: strin
 
 /** F2 (0.15.30): `colours` and `stale` filter the inbox on the server (sla_colour, stale); W8 (0.15.64): `filter` (the + Filter tree) too, and the answer has the counts. */
 export const useApprovals = (tab: string, q: string, f: { colours?: string[]; stale?: boolean; filter?: string } = {}) =>
-  useQuery({
-    queryKey: ['approvals', tab, q, f.colours?.join(',') ?? '', f.stale ?? null, f.filter ?? ''], placeholderData: keepPreviousData,
-    queryFn: () => api.get<CountedPage<ApprovalItem>>('/approvals', { query: { tab, q, limit: 200, ...(f.colours?.length ? { sla_colour: f.colours.join(',') } : {}), ...(f.stale ? { stale: 'true' } : {}), ...(f.filter ? { filter: f.filter } : {}) } }),
+  useInfiniteQuery({
+    queryKey: ['approvals', tab, q, f.colours?.join(',') ?? '', f.stale ?? null, f.filter ?? ''], placeholderData: keepPreviousData, initialPageParam: '',
+    queryFn: ({ pageParam }) => api.get<CountedPage<ApprovalItem>>('/approvals', { query: { tab, q, limit: 200, cursor: pageParam || undefined, ...(f.colours?.length ? { sla_colour: f.colours.join(',') } : {}), ...(f.stale ? { stale: 'true' } : {}), ...(f.filter ? { filter: f.filter } : {}) } }),
+    getNextPageParam: (last) => last.page.next_cursor ?? undefined,
+    /** The pages read as one list (a longer inbox is no longer cut at 200; Show more fetches the next page). */
+    select: (d) => ({ ...d.pages[0], items: d.pages.flatMap((pg) => pg.items) }),
   });
 
 export const useTask = (id: string | null) =>
@@ -46,15 +49,19 @@ export const useNotifications = (enabled: boolean) =>
 export function optimisticRemove(qc: QueryClient, ids: string[]) {
   const drop = new Set(ids);
   const snaps = [
-    ...qc.getQueriesData<Page<ApprovalItem>>({ queryKey: ['approvals'] }),
     ...qc.getQueriesData<Page<TaskSummary>>({ queryKey: ['my-work'] }),
   ];
+  const pagedSnaps = qc.getQueriesData<InfiniteData<Page<ApprovalItem>>>({ queryKey: ['approvals'] });
   for (const [key, data] of snaps) {
     if (!data) continue;
     const items = (data.items as Array<ApprovalItem | TaskSummary>).filter((i) => !drop.has('task' in i ? i.task.id : i.id));
     qc.setQueryData(key, { ...data, items });
   }
-  return () => snaps.forEach(([key, data]) => qc.setQueryData(key, data));
+  for (const [key, data] of pagedSnaps) {
+    if (!data) continue;
+    qc.setQueryData(key, { ...data, pages: data.pages.map((pg) => ({ ...pg, items: pg.items.filter((i) => !drop.has(i.task.id)) })) });
+  }
+  return () => { snaps.forEach(([key, data]) => qc.setQueryData(key, data)); pagedSnaps.forEach(([key, data]) => qc.setQueryData(key, data)); };
 }
 
 const settle = (qc: QueryClient) => {
