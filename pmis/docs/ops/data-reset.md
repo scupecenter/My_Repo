@@ -460,6 +460,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | saved_view_region_targets | KEEP | Saved view sharing. |
 | document_grid_views | KEEP | Personal column layout of the documents grid. |
 | dashboard_share_links | KEEP | Dashboard share links (0561): kept like saved views - a link grants nothing by itself and the opener always sees their own data. Row-level security since 1120 (read by exact token only); the plan is unchanged. |
+| saml_idps | KEEP | SAML identity providers (4264): organisation configuration, like the API tokens. |
+| saml_sp_config | KEEP | The SAML service-provider row (4264). |
+| saml_used_assertions | KEEP | Accepted assertion ids (4264): replay-protection probes; expired rows are pruned by the ACS door. |
 
 ### Logs (KEEP, append-only)
 
