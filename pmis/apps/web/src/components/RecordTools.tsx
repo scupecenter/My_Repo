@@ -52,7 +52,7 @@ export function ExportMenu({ testid, view, csv, sitePack, extra }: { testid: str
         <Download size={16} />{t('export.open')}
       </button>
       {open && (
-        <div role="menu" data-testid={`${testid}-menu`} className="card absolute end-0 z-40 mt-1 flex min-w-56 flex-col gap-1 p-2" onClick={() => setOpen(false)}>
+        <div role="menu" data-testid={`${testid}-menu`} data-state="open" className="mo-menu card absolute end-0 z-40 mt-1 flex min-w-56 flex-col gap-1 p-2" onClick={() => setOpen(false)}>
           {options}
         </div>
       )}
@@ -66,9 +66,9 @@ export const HistoryPanel = HistoryDialog;
 export type DocumentsTarget = { kind: 'record'; record: RegisterRecord } | { kind: 'site'; siteId: string; stages: ComponentProps<typeof SiteDocuments>['stages'] };
 
 /** The one Documents panel: the target's own slots with the same upload, versions, withdraw, download and audit everywhere. */
-export function DocumentsPanel({ target }: { target: DocumentsTarget }) {
+export function DocumentsPanel({ target, highlightId }: { target: DocumentsTarget; highlightId?: string | null }) {
   if (target.kind === 'record') return <RecordDocuments record={target.record} />;
-  return <SiteDocuments siteId={target.siteId} stages={target.stages} />;
+  return <SiteDocuments siteId={target.siteId} stages={target.stages} highlightId={highlightId} />;
 }
 
 export type LinkedRecordsTarget = { kind: 'site'; siteId: string };
