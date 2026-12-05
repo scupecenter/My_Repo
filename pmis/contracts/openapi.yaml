@@ -270,6 +270,7 @@ info:
     - 0.15.436 (2026-11-28): an old published workflow version can be deleted after a full snapshot is archived (migration 0575, mirror `db/sql/574_workflow_version_delete.sql`). Additive. `POST /workflow/versions/{version}/delete` (`deleteWorkflowVersion`): `workflow_versions` administer for all regions (the publish right), a reason, `If-Match`, a password step-up and the typed confirmation `v<version>`; audited as `workflow_version_delete`. Allowed only for a published version that is not the one in force, has started, has no site, no site task and no site migration (409 `invalid_transition` with `reasons`: `current`, `not_started`, `sites`, `site_tasks`, `migrations`). The version and all its milestones, gates, tasks, links, matrix cells, SLA rules, placements, scenario rules, streams and views are written first as one snapshot (`workflow_version_archive`, kept on a data reset); the delete runs in the same transaction. `GET /workflow/version-archive` (`listWorkflowVersionArchive`, `administer`) lists the archived versions (no snapshot body); `POST /workflow/version-archive/{id}/restore` (`restoreWorkflowVersion`, `administer`, reason, step-up) puts one back as it was (published, same version number, same ids) in one transaction and answers 409 `invalid_transition` without changing anything when the version number or an id exists again, it was already restored, or a row it points to is gone. Drafts are still discarded with `/discard`; a published version stays immutable and tasks are still deactivated, not deleted.
     - 0.15.621 (2026-11-28): personal record templates (migration 0741, mirror `db/sql/740_personal_record_templates.sql`). Additive, personal. `GET /record-templates?register_key=` (the caller's own), `POST /record-templates` (save plain field values under a name for one register: text, number, list, yes/no, at most 200 values and 20 KB; 409 `duplicate` for a name in use, 422 `validation_failed`, at most 30 per register), `POST /record-templates/{id}/archive` (hidden, never deleted; another person's id answers 404). A template only fills the form; the normal create still checks every right and value. No grant, role or permission change.
     - 0.15.474 (2026-11-28): the method of the dashboard forecast is editable (phase 5, program progress curve and forecast; migration 0612, mirror `db/sql/611_forecast_method.sql`). Additive. `GET /settings/dashboard/forecast-method` (`getForecastMethod`, needs `dashboard.view`) and `PUT /settings/dashboard/forecast-method` (`setForecastMethod`, `admin.settings` edit for all regions, reason, If-Match, audited as `forecast_method_update` with before and after): the new setting `dashboard.forecast_method` (`mean`, the default and the former fixed behaviour, or `linear`, a straight line fitted through the actual points). The progress curve card reads it when it is drawn and now also draws the forecast as a dashed line to the forecast date. No forecast and no snapshot is stored, so nothing already stored is recomputed or rewritten. No new table.
+    - 0.15.4258 (2026-12-05): collaborative rich docs (FT-09, migration 4258). Additive. `GET /docs` (list, Library view), `GET /docs/{id}` (page + inline comments + editors now), `POST /docs`, `PUT /docs/{id}` (If-Match; 412 on a stale version), `POST /docs/{id}/comments` (inline comment on a quoted span, @mentions), `PUT /docs/{id}/comments/{commentId}/resolved`, `POST /docs/{id}/text-to-task` (selected text becomes a checklist item on the linked task), `POST /docs/{id}/share` (mint/revoke a shareable link; `GET /docs/{id}?share=` reads without the Library view), `POST /docs/{id}/presence` (heartbeat), `GET /docs/{id}/pdf` (Chromium PDF export, 503 when the engine is not installed). Reuses the FT-08 shared editor (RichDocEditor.tsx). No grant change: the Library view gates the API, the menu entry library.docs opens on it.
     - 0.15.80 (2026-11-26): what a role sees of the Dashboard (migration 0163). `Role.dashboard_tabs` (any non-empty combination of `pmo`, `cw`, `te`; default all three) and `Role.hide_messages_inbox` (default false); `RolePatch` sets them (System Admin only, 403 `delegate_forbidden` for a delegate; reason, step-up; audited as `role_dashboard_access_set`). `EffectivePermissions.dashboard_tabs` is the union over the roles held now (a System Admin or a user with no active role: all three). `GET /dashboard`, `/dashboard/extras`, `/dashboard/export` and `/project-status*` answer 403 `action_forbidden` outside the caller's tabs (`pmo` includes the others; view CW needs `cw`, view TE needs `te`, any other view or none needs `pmo`). A role that hides Messages and Inbox removes only the two menu entries of its holders (`effective.nav`); the pages and the API are unchanged. No grant, role or default changes.
     - 0.15.500 (2026-11-27): the role code is editable (owner decision D51; migration 0500; no new route). `RolePatch.code` (`^[A-Z][A-Z0-9_]{1,40}$`; reason and step-up as for any role edit; audited as `role_code_changed` with the old and the new code). 422 `validation_failed` for a bad format or for a built-in role whose code the platform uses by name (PM, CW_TL, TE_TL and the other seeded roles, plus QC_GENERAL, FLEET_DISPATCHER, FIN_OFFICER), 409 `duplicate` when the code exists. History, saved filters and exports that quote the old code are not rewritten. `Role.description_ar` and `RoleInput.description_ar` were already in the contract; the Roles dialog now edits them.
     - 0.15.376 (2026-11-27): the daily delay log (migration 0554). Additive, data only. The Issues register gets the type value `Daily Delay` (list IssueCategory), the optional date field `delay_date`, and four more values of the list BlockerReason (Weather, Permit Pending, Delivery Delay, Safety Stop); no endpoint or schema changes. The delay reasons are edited in Settings > Registers > Lists and show in the dashboard issue breakdown (`by_category`, `by_reason`) and in the register export.
@@ -24985,6 +24986,238 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /docs:
+    get:
+      tags: [docs]
+      operationId: listDocs
+      summary: The collaborative docs, most recently changed first (0.15.4258)
+      responses:
+        '200':
+          description: Docs with open-comment and editor counts.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/DocListItem'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [docs]
+      operationId: createDoc
+      summary: Create a doc (0.15.4258)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DocPageInput'}
+      responses:
+        '201':
+          description: The doc.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /docs/{id}:
+    get:
+      tags: [docs]
+      operationId: getDoc
+      summary: One doc with its comments and editors now (0.15.4258)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: share, in: query, required: false, schema: {type: string}, description: 'The share token: reads without the Library view.'}
+      responses:
+        '200':
+          description: The doc.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [page, comments, editors]
+                properties:
+                  page: {$ref: '#/components/schemas/DocPage'}
+                  comments: {type: array, items: {$ref: '#/components/schemas/DocComment'}}
+                  editors: {type: array, items: {$ref: '#/components/schemas/DocEditor'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [docs]
+      operationId: saveDoc
+      summary: Save a doc (0.15.4258)
+      description: If-Match carries the version read; a stale version is 412.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DocPageInput'}
+      responses:
+        '200':
+          description: The doc.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /docs/{id}/comments:
+    post:
+      tags: [docs]
+      operationId: addDocComment
+      summary: Comment inline on a quoted span of the doc (0.15.4258)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [anchor_text, body]
+              additionalProperties: false
+              properties:
+                anchor_text: {type: string, minLength: 1, maxLength: 500}
+                anchor_start: {type: integer, minimum: 0}
+                anchor_end: {type: integer, minimum: 0}
+                body: {type: string, minLength: 1, maxLength: 2000}
+                mention_user_ids: {type: array, maxItems: 20, items: {type: string, format: uuid}}
+      responses:
+        '201':
+          description: The comment.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocComment'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /docs/{id}/comments/{commentId}/resolved:
+    put:
+      tags: [docs]
+      operationId: resolveDocComment
+      summary: Resolve or reopen a doc comment (0.15.4258)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: commentId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [resolved]
+              additionalProperties: false
+              properties:
+                resolved: {type: boolean}
+      responses:
+        '200':
+          description: The comment.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocComment'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /docs/{id}/text-to-task:
+    post:
+      tags: [docs]
+      operationId: docTextToTask
+      summary: Convert selected text into a checklist item on the linked task (0.15.4258)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              additionalProperties: false
+              properties:
+                task_id: {type: [string, 'null'], format: uuid}
+                text: {type: string, minLength: 1, maxLength: 2000}
+      responses:
+        '201':
+          description: The checklist item created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [checklist_item_id, task_id, label]
+                properties:
+                  checklist_item_id: {type: string, format: uuid}
+                  task_id: {type: string, format: uuid}
+                  label: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /docs/{id}/share:
+    post:
+      tags: [docs]
+      operationId: shareDoc
+      summary: Mint or revoke the shareable link of a doc (0.15.4258)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              additionalProperties: false
+              properties:
+                enabled: {type: boolean}
+      responses:
+        '200':
+          description: The doc.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /docs/{id}/presence:
+    post:
+      tags: [docs]
+      operationId: pingDocPresence
+      summary: Heartbeat that the caller is editing this doc (0.15.4258)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Recorded.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /docs/{id}/pdf:
+    get:
+      tags: [docs]
+      operationId: exportDocPdf
+      summary: Export a doc as PDF (0.15.4258)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: share, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: The PDF file.
+          content:
+            application/pdf:
+              schema: {type: string, format: binary}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '503': {$ref: '#/components/responses/ServiceUnavailable'}
   /record-templates:
     get:
       tags: [record-templates]
@@ -26324,6 +26557,76 @@ components:
         - {type: boolean}
         - {type: array, maxItems: 100, items: {type: string, maxLength: 200}}
         - {type: 'null'}
+    DocPage:
+      type: object
+      required: [id, title, site_id, task_id, register_key, record_id, body, body_text, version, share_token, created_by, created_at, updated_at]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        title: {type: string, minLength: 1, maxLength: 120}
+        site_id: {type: [string, 'null'], format: uuid}
+        task_id: {type: [string, 'null'], format: uuid}
+        register_key: {type: [string, 'null']}
+        record_id: {type: [string, 'null'], format: uuid}
+        body: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/WikiBlock'}}
+        body_text: {type: string}
+        version: {type: integer, description: The ETag value.}
+        share_token: {type: [string, 'null']}
+        created_by: {type: [string, 'null'], format: uuid}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    DocPageInput:
+      type: object
+      required: [title, body]
+      additionalProperties: false
+      properties:
+        title: {type: string, minLength: 1, maxLength: 120}
+        site_id: {type: [string, 'null'], format: uuid}
+        task_id: {type: [string, 'null'], format: uuid}
+        register_key: {type: [string, 'null']}
+        record_id: {type: [string, 'null'], format: uuid}
+        body: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/WikiBlock'}}
+    DocListItem:
+      type: object
+      required: [id, title, site_id, task_id, register_key, record_id, version, comments, editors, updated_at]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        title: {type: string}
+        site_id: {type: [string, 'null'], format: uuid}
+        task_id: {type: [string, 'null'], format: uuid}
+        register_key: {type: [string, 'null']}
+        record_id: {type: [string, 'null'], format: uuid}
+        version: {type: integer}
+        comments: {type: integer}
+        editors: {type: integer}
+        updated_at: {type: string, format: date-time}
+    DocComment:
+      type: object
+      required: [id, doc_id, anchor_text, anchor_start, anchor_end, body, author_id, mentions, resolved, resolved_at, resolved_by, created_at]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        doc_id: {type: string, format: uuid}
+        anchor_text: {type: string}
+        anchor_start: {type: integer}
+        anchor_end: {type: integer}
+        body: {type: string}
+        author_id: {type: [string, 'null'], format: uuid}
+        mentions: {type: array, items: {type: string, format: uuid}}
+        resolved: {type: boolean}
+        resolved_at: {type: [string, 'null'], format: date-time}
+        resolved_by: {type: [string, 'null'], format: uuid}
+        created_at: {type: string, format: date-time}
+    DocEditor:
+      type: object
+      required: [id, display_name, employee_id, since]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        display_name: {type: string}
+        employee_id: {type: [string, 'null']}
+        since: {type: string, format: date-time}
     RecordTemplate:
       type: object
       required: [id, register_key, name, record_type, data, created_at]

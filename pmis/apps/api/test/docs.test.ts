@@ -1,0 +1,145 @@
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { randomUUID } from 'node:crypto';
+import type { Client as PgClient } from 'pg';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { startApp, superDb } from './helpers';
+import { G } from './reg-helpers';
+import { type Actor, actor, makeSite, makeTask, plainAdmin } from './wf-helpers';
+
+/**
+ * Migration 4258 (FT-09): collaborative rich docs. A page linked to a site/task/record, saved with If-Match, inline
+ * comments with @mentions and resolve, text converted into a task checklist item, a shareable link, presence, PDF export.
+ */
+let app: NestExpressApplication;
+let db: PgClient;
+let admin: Actor;
+let editor: Actor;
+let other: Actor;
+let nobody: Actor;
+let taskId: string;
+
+beforeAll(async () => {
+  app = await startApp();
+  db = await superDb();
+  admin = await plainAdmin(app, db);
+  editor = await actor(app, db, { level: 'entry', grants: G('library', 'view'), regions: [5], modules: null });
+  other = await actor(app, db, { level: 'entry', grants: G('library', 'view'), regions: [5], modules: null });
+  nobody = await actor(app, db, { level: 'view', grants: G('approvals', 'view'), regions: [5], modules: null });
+  const site = await makeSite(db, 5);
+  taskId = await makeTask(db, site, 'A1', 'open');
+});
+beforeEach(async () => {
+  await db.query('SELECT pg_advisory_lock(770202)');
+});
+afterEach(async () => {
+  await db.query('SELECT pg_advisory_unlock(770202)');
+});
+afterAll(async () => {
+  await db.end();
+  await app.close();
+});
+
+const PATH = '/docs';
+const DOC = (over: Record<string, unknown> = {}) => ({
+  title: `Handover notes ${randomUUID().slice(0, 8)}`,
+  body: [{ type: 'h1', text: 'Handover' }, { type: 'p', text: 'Check the slings before every lift.' }],
+  ...over,
+});
+
+const create = async (by: Actor = editor, over: Record<string, unknown> = {}) => {
+  const res = await by.api.call('post', PATH, DOC(over));
+  expect(res.status).toBe(201);
+  return res.body as { id: string; version: number; title: string };
+};
+
+describe('collab docs (4258)', () => {
+  it('creates a doc linked to a task, then reads it back with comments and editors', async () => {
+    const d = await create(editor, { task_id: taskId });
+    const got = await editor.api.call('get', `${PATH}/${d.id}`);
+    expect(got.status).toBe(200);
+    expect(got.body.page).toMatchObject({ id: d.id, task_id: taskId });
+    expect(got.body.comments).toEqual([]);
+    expect(got.body.editors).toEqual([]);
+    const list = await editor.api.call('get', PATH);
+    expect(list.status).toBe(200);
+    expect(list.body.items.some((x: { id: string }) => x.id === d.id)).toBe(true);
+  });
+
+  it('refuses docs without the Library view', async () => {
+    expect((await nobody.api.call('get', PATH)).status).toBe(403);
+    expect((await nobody.api.call('post', PATH, DOC())).status).toBe(403);
+  });
+
+  it('saves with If-Match (428 without it, 412 on a stale version) and refuses a bad link', async () => {
+    const d = await create();
+    expect((await editor.api.call('put', `${PATH}/${d.id}`, DOC())).status).toBe(428);
+    expect((await editor.api.call('put', `${PATH}/${d.id}`, DOC(), { 'If-Match': '"99"' })).status).toBe(412);
+    const ok = await editor.api.call('put', `${PATH}/${d.id}`, DOC({ title: 'Renamed' }), { 'If-Match': `"${d.version}"` });
+    expect(ok.status).toBe(200);
+    expect(ok.body).toMatchObject({ id: d.id, title: 'Renamed', version: d.version + 1 });
+    const bad = await editor.api.call('post', PATH, DOC({ task_id: randomUUID() }));
+    expect(bad.status).toBe(422);
+  });
+
+  it('comments inline with a mention, then resolves and reopens (author only)', async () => {
+    const d = await create();
+    const c = await editor.api.call('post', `${PATH}/${d.id}/comments`, {
+      anchor_text: 'Check the slings', anchor_start: 0, anchor_end: 16, body: `@${other.user.employeeId} please confirm`, mention_user_ids: [other.user.id],
+    });
+    expect(c.status).toBe(201);
+    expect(c.body).toMatchObject({ doc_id: d.id, anchor_text: 'Check the slings', resolved: false });
+    expect(c.body.mentions).toContain(other.user.id);
+    expect((await other.api.call('put', `${PATH}/${d.id}/comments/${c.body.id}/resolved`, { resolved: true })).status).toBe(403);
+    const done = await editor.api.call('put', `${PATH}/${d.id}/comments/${c.body.id}/resolved`, { resolved: true });
+    expect(done.status).toBe(200);
+    expect(done.body.resolved).toBe(true);
+    const open = await editor.api.call('put', `${PATH}/${d.id}/comments/${c.body.id}/resolved`, { resolved: false });
+    expect(open.status).toBe(200);
+    expect(open.body.resolved).toBe(false);
+  });
+
+  it('converts selected text into a checklist item on the linked task', async () => {
+    const d = await create(admin, { task_id: taskId });
+    const r = await admin.api.call('post', `${PATH}/${d.id}/text-to-task`, { text: 'Check the slings before every lift.' });
+    expect(r.status).toBe(201);
+    expect(r.body).toMatchObject({ task_id: taskId, label: 'Check the slings before every lift.' });
+    const items = await admin.api.call('get', `/tasks/${taskId}/checklist`);
+    expect(items.status).toBe(200);
+    expect(items.body.items.some((x: { id: string }) => x.id === r.body.checklist_item_id)).toBe(true);
+    const unlinked = await create(admin);
+    expect((await admin.api.call('post', `${PATH}/${unlinked.id}/text-to-task`, { text: 'No task here' })).status).toBe(422);
+  });
+
+  it('shares a doc by link (readable without the Library view) and revokes it', async () => {
+    const d = await create();
+    expect((await nobody.api.call('get', `${PATH}/${d.id}`)).status).toBe(403);
+    const on = await editor.api.call('post', `${PATH}/${d.id}/share`, { enabled: true });
+    expect(on.status).toBe(200);
+    expect(on.body.share_token).toBeTruthy();
+    const shared = await nobody.api.call('get', `${PATH}/${d.id}?share=${on.body.share_token}`);
+    expect(shared.status).toBe(200);
+    expect(shared.body.page.id).toBe(d.id);
+    const wrong = await nobody.api.call('get', `${PATH}/${d.id}?share=nope`);
+    expect(wrong.status).toBe(403);
+    const off = await editor.api.call('post', `${PATH}/${d.id}/share`, { enabled: false });
+    expect(off.status).toBe(200);
+    expect(off.body.share_token).toBeNull();
+  });
+
+  it('shows presence while editing', async () => {
+    const d = await create();
+    expect((await editor.api.call('post', `${PATH}/${d.id}/presence`, {})).status).toBe(200);
+    const got = await editor.api.call('get', `${PATH}/${d.id}`);
+    expect(got.body.editors.some((e: { id: string }) => e.id === editor.user.id)).toBe(true);
+  });
+
+  it('exports a PDF when the engine is installed, else 503', async () => {
+    const d = await create();
+    const res = await editor.api.call('get', `${PATH}/${d.id}/pdf`);
+    expect([200, 503]).toContain(res.status);
+    if (res.status === 200) {
+      expect(res.headers['content-type']).toContain('application/pdf');
+      expect(res.headers['content-disposition']).toContain('.pdf');
+    }
+  });
+});
