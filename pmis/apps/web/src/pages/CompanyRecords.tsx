@@ -28,6 +28,7 @@ export function CompanyRecords() {
     <main className="space-y-4 p-4" data-testid="page-company-records">
       <h1 className="flex items-center gap-3 text-xl font-bold">{name}<CompanyComplianceChip party={id} /></h1>
       <ContractorHub party={id} />
+      <HseHub party={id} />
       <CompanyRecordsBody id={id} />
     </main>
   );
