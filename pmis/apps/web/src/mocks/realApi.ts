@@ -173,9 +173,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/template-mapping'],
   ['get', '/import-aliases'],
   ['put', '/import-aliases'],
-  ['get', '/import-intake'],
-  ['post', '/import-intake/stage'],
-  ['post', '/import-intake/decide'],
+  ['get', '/import-header-aliases'], ['put', '/import-header-aliases'], ['get', '/import-intake'], ['post', '/import-intake/stage'], ['post', '/import-intake/decide'],
   // Contract 0.4.10 and 0.7.1, phase 4b (apps/api: notifications, follow, insights, status-updates; migrations 0031 and 0040).
   ['get', '/notifications'],
   ['post', '/notifications/read-all'],
@@ -204,6 +202,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/reports/time-in-state'],
   ['get', '/sites/:siteId/stage-times'],
   ['get', '/reports/stage-times'],
+  ['get', '/reports/site-compare'],
   ['get', '/reports/workload'],
   ['get', '/status-updates'],
   ['get', '/status-updates/region-health'], // 0.15.241, item 12
