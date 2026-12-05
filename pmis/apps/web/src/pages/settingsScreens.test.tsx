@@ -158,6 +158,21 @@ describe('Q441: the mail notification kinds (Settings, Mail kinds)', () => {
     expect(await errCode(api.get('/settings/mail-policy'))).toBe('403:action_forbidden');
   });
 
+  it('document expiry notices: off by default, validated, saved with step-up, read by everyone, written by a System Admin only', async () => {
+    await signIn('pm');
+    const cur = await api.get<{ enabled: boolean; lead_days: number[]; version: number; can_edit: boolean }>('/settings/expiry/documents');
+    expect(cur).toMatchObject({ enabled: false, lead_days: [30, 14, 7], can_edit: true });
+    const ok = { enabled: true, lead_days: [45, 7], repeat_days: 7, types: ['RF1'] };
+    expect(await errCode(api.put('/settings/expiry/documents', { version: cur.version, body: { ...ok, reason: 'No step-up yet' } }))).toBe('401:step_up_required');
+    await stepUpDone();
+    const errs = await errBody(api.put('/settings/expiry/documents', { version: cur.version, body: { ...ok, lead_days: [7, 7], repeat_days: 400, types: ['nope'], reason: 'A bad setting' } }));
+    expect(errs).toEqual(expect.arrayContaining([expect.objectContaining({ path: '/lead_days/1' }), expect.objectContaining({ path: '/repeat_days' }), expect.objectContaining({ path: '/types/0' })]));
+    const saved = await api.put<{ enabled: boolean; lead_days: number[]; version: number }>('/settings/expiry/documents', { version: cur.version, body: { ...ok, reason: 'Turn it on' } });
+    expect(saved).toMatchObject({ enabled: true, lead_days: [7, 45], version: cur.version + 1 });
+    await signIn('engineer');
+    expect(await api.get('/settings/expiry/documents')).toMatchObject({ can_edit: false });
+  });
+
   it('the tab is hidden from a user who is not a System Admin', async () => {
     await signIn('engineer');
     settings('calendar');
