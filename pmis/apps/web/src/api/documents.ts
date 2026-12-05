@@ -44,11 +44,12 @@ function useRefresh(target: SlotTarget) {
 export function useSlotUpload(owner: Pick<TaskDetail, 'id' | 'site_id'> | SlotTarget) {
   const target = asTarget(owner);
   const refresh = useRefresh(target);
-  return useMutation<unknown, ApiError, { slot: DocumentSlot; file: File; marks?: { signed: boolean; stamped: boolean }; replaceGroup?: string }>({
-    mutationFn: ({ slot, file, marks, replaceGroup }) => {
+  return useMutation<unknown, ApiError, { slot: DocumentSlot; file: File; marks?: { signed: boolean; stamped: boolean }; replaceGroup?: string; expiry?: string }>({
+    mutationFn: ({ slot, file, marks, replaceGroup, expiry }) => {
       const f = new FormData();
       f.append('file', file);
       if (marks) { f.append('signed', String(marks.signed)); f.append('stamped', String(marks.stamped)); }
+      if (expiry) f.append('expiry_date', expiry);
       const cur = slot.files.filter((x) => x.is_current);
       if (replaceGroup) f.append('replaces_file_group_id', replaceGroup);
       else if (slot.max_files === 1 && cur.length === 1) f.append('replaces_file_group_id', cur[0]!.file_group_id);
