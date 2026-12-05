@@ -249,4 +249,8 @@ export const p4cHandlers = [
     const j = deriveJson();
     return HttpResponse.json(j, { headers: { ETag: `"${j.version}"` } });
   }),
+  http.get(`${B}/registers/links/health`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ items: [] });
+  }),
 ];

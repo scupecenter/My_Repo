@@ -365,7 +365,8 @@ describe('Q441: the mail notification kinds', () => {
     const missing = [...found].filter((k) => !cat.includes(k) && !reserved(k) && k !== 'system');
     expect(missing).toEqual([]);
     // and everything offered is written by something (a kind nobody writes would be a dead checkbox)
-    const offeredButNotFound = cat.filter((k) => !found.has(k) && k !== 'site_region_moved' && !['expiry_radar', 'approval_digest', 'weekly_digest', 'daily_digest', 'structure_proposal', 'structure_decision', 'export_ready'].includes(k)); // the digest jobs write these with their own INSERT (0166, 0360, 0362, 0714); export_ready is written by the API (MasterExportService notifyOwner, 0659)
+    // report_company_contact is mailed by report_contact_send through mail_send_to_address (an outside address), not an in-app notification, so the scan above cannot see it
+    const offeredButNotFound = cat.filter((k) => !found.has(k) && k !== 'site_region_moved' && !['expiry_radar', 'approval_digest', 'weekly_digest', 'daily_digest', 'structure_proposal', 'structure_decision', 'export_ready', 'report_company_contact'].includes(k)); // the digest jobs write these with their own INSERT (0166, 0360, 0362, 0714); export_ready is written by the API (MasterExportService notifyOwner, 0659)
     expect(offeredButNotFound).toEqual([]);
   });
 });

@@ -242,6 +242,30 @@ describe('remaining register links (migration 0888, L10)', () => {
   });
 });
 
+describe('link health (migration 1654)', () => {
+  it('counts broken and empty links per declared link with example records, for a System Admin only', async () => {
+    await db.query('BEGIN');
+    let none: unknown = null;
+    await db.query('SAVEPOINT s');
+    try { await db.query(`SELECT register_link_health(5) AS j`); none = 'ran'; } catch (e) { none = (e as { code?: string }).code; }
+    await db.query('ROLLBACK TO SAVEPOINT s');
+    expect(none).toBe('42501');
+    await beginAs(db, adminId);
+    const site = await makeSite(db, REGION, { prefix: `${PREFIX}H`.toUpperCase() });
+    const po = await insert('procurement', site.id, 'approved', { po_wo_no: `${PREFIX}-HPO1`, order_status: 'Active' });
+    await insert('issues', site.id, 'approved', { procurement_order_id: po.rows[0].entity_id });
+    const bad = await insert('issues', site.id, 'approved', { procurement_order_id: '00000000-0000-4000-8000-000000000002' });
+    await insert('issues', site.id, 'approved', {});
+    const j = (await db.query(`SELECT register_link_health(5) AS j`)).rows[0].j as { items: { register_key: string; field_code: string; orphan_rows: number; empty_rows: number; orphans: { record_id: string }[] }[] };
+    const it = j.items.find((x) => x.register_key === 'issues' && x.field_code === 'procurement_order_id')!;
+    expect(it.orphan_rows).toBeGreaterThanOrEqual(1);
+    expect(it.empty_rows).toBeGreaterThanOrEqual(1);
+    expect(it.orphans.length).toBeLessThanOrEqual(5);
+    expect(j.items.every((x) => x.orphans.length <= 5)).toBe(true);
+    expect(bad.rows[0].id).toBeTruthy();
+  });
+});
+
 describe('save warnings (migration 1626, L7)', () => {
   it('warns about an expired permit of the site for an order, stays quiet for other registers, and writes nothing', async () => {
     await db.query('BEGIN');
