@@ -2,7 +2,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { useEffect, useId, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { SEARCH_GROUP_ORDER, useGlobalSearch, useSiteIdLookup, type SearchHit } from '@/api/search';
+import { parseSearchScope, SEARCH_GROUP_ORDER, useGlobalSearch, useSiteIdLookup, type SearchHit } from '@/api/search';
 
 const MAX_IDS = 500;
 /** A Site ID token: letters or digits with - . _ / inside, and at least one digit. */
@@ -73,10 +73,14 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
   const listId = useId();
   const [q, setQ] = useState('');
   const [active, setActive] = useState(0);
-  const term = q.trim();
+  const typed = q.trim();
+  // L-A3: "snags: leak" or "in:procurement cable" limits the search to one group or one register; the text after the prefix is what is searched.
+  const parsed = parseSearchScope(typed);
+  const scope = parsed.scope;
+  const term = parsed.text;
   const ids = siteIdTokens(term);
   const debounced = useDebounced(term, 250);
-  const search = useGlobalSearch(!ids && term.length >= 2 ? debounced : '');
+  const search = useGlobalSearch(!ids && term.length >= 2 ? debounced : '', scope);
   const lookup = useSiteIdLookup(ids ?? []);
 
   const go = (to: string) => {
@@ -103,10 +107,14 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
       sections.push({ key: 'site-list', heading: t('palette.site_list'), options });
     }
   } else {
-    const navOptions = items
+    const navOptions = scope ? [] : items
       .filter((i) => t(`nav.${i.key}`).toLowerCase().includes(term.toLowerCase()))
       .map((i): Option => ({ testid: `palette-${i.key}`, run: () => go(i.to), content: t(`nav.${i.key}`) }));
     if (navOptions.length > 0) sections.push({ key: 'nav', heading: t('palette.nav'), options: navOptions });
+    const direct = term.length >= 2 && !scope ? search.data?.direct : null;
+    if (direct) {
+      sections.push({ key: 'direct', heading: t('palette.direct'), options: [{ testid: 'palette-direct', run: () => go(direct.href), content: <span className="mono font-semibold">{direct.title}</span> }] });
+    }
     const groups = term.length >= 2 ? (search.data?.groups ?? []) : [];
     for (const type of SEARCH_GROUP_ORDER) {
       const group = groups.find((g) => g.type === type);
@@ -151,6 +159,11 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
             className="input" data-testid="palette-input" placeholder={t('palette.placeholder')} value={q}
             onChange={(e) => { setQ(e.target.value); setActive(0); }} onKeyDown={onKey} onPaste={onPaste} />
           {ids && ids.length >= MAX_IDS && <p className="mt-1 text-xs text-mute">{t('palette.too_many', { max: MAX_IDS })}</p>}
+          {scope && (
+            <p className="mt-1 text-xs text-mute" data-testid="palette-scope">
+              {t('palette.scope', { scope: scope.register ? scope.register : scope.types?.map((x) => t(`palette.group.${x}`)).join(', ') })}
+            </p>
+          )}
           <p role="status" aria-live="polite" className="mt-1 min-h-4 text-xs text-mute">
             {loading ? t('palette.searching') : search.isError && !ids ? t('palette.error') : ''}
           </p>
@@ -183,7 +196,7 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
               <span className="mono">{lookup.data.not_found.join(', ')}</span>
             </p>
           )}
-          {!loading && flat.length === 0 && term.length > 0 && <p className="p-2 text-mute">{t('palette.empty')}</p>}
+          {!loading && flat.length === 0 && typed.length > 0 && <p className="p-2 text-mute">{t('palette.empty')}</p>}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

@@ -12,7 +12,7 @@ import { DbService } from '../db/db.service';
 import { limit as opsLimit } from '../ops/ops-limits';
 import { matchRanges } from './search-text';
 
-export const SEARCH_TYPES = ['sites', 'registers', 'documents', 'meetings', 'people', 'contractors', 'tasks', 'warehouse_items', 'snags', 'risks', 'issues', 'invoices', 'linked'] as const;
+export const SEARCH_TYPES = ['sites', 'registers', 'documents', 'meetings', 'people', 'contractors', 'tasks', 'warehouse_items', 'snags', 'risks', 'issues', 'invoices', 'linked', 'comments'] as const;
 /** Registers that get their own group (so their hits are not crowded out by the others); the generic `registers` group leaves them out. */
 const OWN_GROUP_REGISTERS = ['risks', 'issues', 'invoices'] as const;
 export type SearchType = (typeof SEARCH_TYPES)[number];
@@ -27,6 +27,8 @@ export interface SearchHit {
   /** Documents only: where the words were found inside the file contents (item 12), else null. */
   snippet?: string | null;
 }
+/** L-A3: a text that is exactly one Site ID or one document number (invoice, PO/WO, PR, doc) opens that record directly. */
+export interface SearchDirect { title: string; href: string }
 export interface SearchGroup {
   type: SearchType;
   total: number;
@@ -60,7 +62,7 @@ interface Row {
 export class SearchService {
   constructor(private readonly db: DbService, private readonly access: AccessService, private readonly limiter: RateLimiter, private readonly syslog: SyslogService) {}
 
-  async search(auth: AuthContext, q: Query): Promise<{ q: string; groups: SearchGroup[] }> {
+  async search(auth: AuthContext, q: Query): Promise<{ q: string; groups: SearchGroup[]; direct: SearchDirect | null }> {
     const perMinute = opsLimit('rate.search_per_minute'); // 0913 (S-3)
     if (perMinute > 0) {
       const wait = await this.limiter.hit(`search:${auth.user.id}`, perMinute);
@@ -78,12 +80,17 @@ export class SearchService {
       throw problems.validation([{ path: '/limit', code: 'invalid', message: 'limit is 1 to 10.' }]);
     }
     const types = this.typeList(q);
+    // L-A3: `register=<key>` limits the groups of register records (`registers` and `linked`) to that one register; the caller's rights still decide what is read.
+    const registerKey = oneParam(q, 'register');
+    if (registerKey !== undefined && !/^[a-z][a-z0-9_]{0,63}$/.test(registerKey)) {
+      throw problems.validation([{ path: '/register', code: 'invalid', message: 'register is a register key.' }]);
+    }
     const [norm] = await this.db.tx.$queryRaw<{ n: string }[]>`SELECT search_norm(${text}) AS n`;
     const groups: SearchGroup[] = [];
-    if (!norm?.n) return { q: text, groups };
+    if (!norm?.n) return { q: text, groups, direct: null };
     const pattern = likeAll(norm.n);
     for (const type of types) {
-      let rows = await this.rowsFor(auth, type, pattern, limit);
+      let rows = await this.rowsFor(auth, type, pattern, limit, registerKey ?? null);
       if (rows === null) continue; // the caller cannot read this group
       // 0.15.865 (N-090): no exact hit -> the typo-tolerant trigram match (the GIN indexes of 0099/0255), marked fuzzy
       let fuzzy = false;
@@ -111,7 +118,32 @@ export class SearchService {
         }),
       });
     }
-    return { q: text, groups };
+    return { q: text, groups, direct: registerKey ? null : await this.direct(text) };
+  }
+
+  /**
+   * L-A3: the one record a text names exactly: a Site ID, or an invoice, PO/WO, PR or document number of a register record, each in the caller's reach (module right
+   * and region). More than one match, or none, gives null (the normal groups then decide), so it never picks between two records.
+   */
+  private async direct(text: string): Promise<SearchDirect | null> {
+    if (text.length > 60) return null;
+    const found: SearchDirect[] = [];
+    const regions = await this.access.regions('sites', 'view');
+    if (regions === null || regions.length > 0) {
+      const reach = regions === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${regions}::int[])`;
+      const rows = await this.db.tx.$queryRaw<{ id: string; site_code: string }[]>(Prisma.sql`SELECT s.id::text AS id, s.site_code FROM sites s WHERE s.is_active AND upper(s.site_code) = upper(${text}) ${reach} LIMIT 2`);
+      for (const r of rows) found.push({ title: r.site_code, href: `/sites/${r.id}` });
+    }
+    const clauses = await this.registerReach(null);
+    if (clauses !== null) {
+      const rows = await this.db.tx.$queryRaw<{ id: string; register_key: string; label: string }[]>(Prisma.sql`SELECT r.id::text AS id, r.register_key,
+          coalesce(nullif(r.data ->> 'invoice_no', ''), nullif(r.data ->> 'po_wo_no', ''), nullif(r.data ->> 'pr_no', ''), nullif(r.data ->> 'doc_no', '')) AS label
+        FROM register_records r
+        WHERE r.is_current AND r.voided_at IS NULL AND (${Prisma.join(clauses, ' OR ')})
+          AND upper(${text}) IN (upper(r.data ->> 'invoice_no'), upper(r.data ->> 'po_wo_no'), upper(r.data ->> 'pr_no'), upper(r.data ->> 'doc_no')) LIMIT 2`);
+      for (const r of rows) found.push({ title: r.label, href: `/registers/${r.register_key}?record=${r.id}` });
+    }
+    return found.length === 1 ? found[0]! : null;
   }
 
   /** Many Site IDs at once: the sites found (in the caller's reach) and the IDs not found, in input order. */
@@ -254,7 +286,7 @@ export class SearchService {
   }
 
   /** The rows of one group, or null when the caller may not read it. */
-  private async rowsFor(auth: AuthContext, type: SearchType, pattern: string, limit: number): Promise<Row[] | null> {
+  private async rowsFor(auth: AuthContext, type: SearchType, pattern: string, limit: number, registerKey: string | null = null): Promise<Row[] | null> {
     const tx = this.db.tx;
     if (type === 'sites') {
       const regions = await this.access.regions('sites', 'view');
@@ -266,21 +298,21 @@ export class SearchService {
         ORDER BY s.site_code LIMIT ${limit}`);
     }
     if (type === 'registers' || (OWN_GROUP_REGISTERS as readonly string[]).includes(type)) {
-      const only = type === 'registers' ? null : type;
+      const only = type === 'registers' ? registerKey : type;
       const clauses = await this.registerReach(only);
       if (clauses === null) return null;
       return tx.$queryRaw<Row[]>(Prisma.sql`SELECT r.id::text AS id,
-          coalesce(nullif(r.data ->> 'title', ''), nullif(r.data ->> 'name', ''), r.record_type, rd.name_en) AS title,
+          coalesce(nullif(r.data ->> 'title', ''), nullif(r.data ->> 'name', ''), nullif(r.data ->> 'invoice_no', ''), r.record_type, rd.name_en) AS title,
           rd.name_en AS subtitle, r.region_id, '/registers/' || r.register_key || '?record=' || r.id::text AS href, (COUNT(*) OVER())::int AS total
         FROM register_records r JOIN register_definitions rd ON rd.register_key = r.register_key
         WHERE r.is_current AND r.voided_at IS NULL AND search_register_text(r.register_key, r.record_type, r.data) LIKE ${pattern} AND (${Prisma.join(clauses, ' OR ')})
-          ${only ? Prisma.empty : Prisma.sql`AND r.register_key <> ALL(${[...OWN_GROUP_REGISTERS]}::text[])`}
+          ${only || registerKey ? Prisma.empty : Prisma.sql`AND r.register_key <> ALL(${[...OWN_GROUP_REGISTERS]}::text[])`}
         ORDER BY title LIMIT ${limit}`);
     }
     if (type === 'linked') {
       // Link-aware search: records that point (through a Settings > Register links field, D60) at a record whose own text matches. Both ends must be readable
       // by the caller (module right and region), so a hidden record never shows up through its neighbour.
-      const clauses = await this.registerReach(null);
+      const clauses = await this.registerReach(registerKey);
       if (clauses === null) return null;
       const targetClauses = await this.registerReach(null, 'tg');
       if (targetClauses === null) return null;
@@ -300,6 +332,29 @@ export class SearchService {
           AND search_register_text(r.register_key, r.record_type, r.data) NOT LIKE ${pattern}
           AND (${Prisma.join(clauses, ' OR ')}) AND EXISTS (${match})
         ORDER BY title LIMIT ${limit}`);
+    }
+    if (type === 'comments') {
+      // L-A3: the words of comments. A task comment needs the Site Register right in the task's region; a register comment needs the register's right and region (the
+      // same reach as the register groups). Rejection notes are comments too. The hit opens the task or the record.
+      const sitesR = await this.access.regions('sites', 'view');
+      const taskOk = sitesR === null || sitesR.length > 0;
+      const taskReach = sitesR === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${sitesR}::int[])`;
+      const regClauses = await this.registerReach(null);
+      if (!taskOk && regClauses === null) return null;
+      const parts: Prisma.Sql[] = [];
+      if (taskOk) {
+        parts.push(Prisma.sql`SELECT c.id::text AS id, left(c.body, 100) AS title, s.site_code AS subtitle, s.region_id, concat('/sites/', s.id::text, '?task=', t.id::text) AS href, c.created_at AS at
+          FROM comments c JOIN task_instances t ON t.id = c.task_id JOIN sites s ON s.id = t.site_id
+          WHERE c.task_id IS NOT NULL AND s.is_active AND search_norm(c.body) LIKE ${pattern} ${taskReach}`);
+      }
+      if (regClauses !== null) {
+        parts.push(Prisma.sql`SELECT c.id::text AS id, left(c.body, 100) AS title, rd.name_en AS subtitle, r.region_id, '/registers/' || r.register_key || '?record=' || r.id::text AS href, c.created_at AS at
+          FROM comments c JOIN register_records r ON r.register_key = c.entity_type AND r.entity_id = c.entity_id AND r.is_current AND r.voided_at IS NULL
+          JOIN register_definitions rd ON rd.register_key = r.register_key
+          WHERE c.task_id IS NULL AND search_norm(c.body) LIKE ${pattern} AND (${Prisma.join(regClauses, ' OR ')})`);
+      }
+      return tx.$queryRaw<Row[]>(Prisma.sql`SELECT q.id, q.title, q.subtitle, q.region_id, q.href, (COUNT(*) OVER())::int AS total
+        FROM (${Prisma.join(parts, ' UNION ALL ')}) q ORDER BY q.at DESC, q.id LIMIT ${limit}`);
     }
     if (type === 'documents') {
       const regions = await this.access.regions('sites', 'view');
