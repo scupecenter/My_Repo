@@ -6,6 +6,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { fieldErrors } from '@/lib/fields';
+import { Switch } from '@/components/ui';
 
 /**
  * Settings > Registers > Contractors > Onboarding (Companies K4): the checklist items a company goes through (documents received, safety induction, insurance, reference
@@ -45,7 +46,7 @@ export function CompanyOnboardingItems() {
                     ))}
                   </div>
                 </td>
-                <td><input type="checkbox" disabled={!can} data-testid={`coi-active-${x.code}`} checked={x.is_active} onChange={(e) => set(x.code, { is_active: e.target.checked })} /></td>
+                <td><Switch aria-label={t('companyDocs.shown')} disabled={!can} data-testid={`coi-active-${x.code}`} checked={x.is_active} onChange={(e) => set(x.code, { is_active: e.target.checked })} /></td>
               </tr>
             ))}
           </tbody>

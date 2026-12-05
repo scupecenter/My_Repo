@@ -10,6 +10,8 @@ import { APPEARANCE_OPTIONS, type Appearance, type AppearanceKey } from '@/lib/a
 import { fmtDateTime } from '@/lib/time';
 import { API_BASE } from '@/api/client';
 import { QueryFallback } from '@/components/States';
+import { Select } from '@/components/Select';
+import { Switch } from '@/components/ui';
 
 /** A small picture of a design (its light tokens): a sidebar with an active entry, a page with a card, an accent button and a soft chip. */
 export function BrandPreview({ brand }: { brand: Brand }) {
@@ -91,19 +93,16 @@ export function Identity() {
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" data-testid="identity-defaults">
           {(Object.keys(APPEARANCE_OPTIONS) as AppearanceKey[]).map((k) => (
             <label key={k} className="block text-sm font-semibold">{t(`appearance.dim.${k}`)}
-              <select className="input mt-1 font-normal" data-testid={`identity-def-${k}`} disabled={ro}
+              <Select className="input mt-1 font-normal" data-testid={`identity-def-${k}`} disabled={ro}
                 value={v.defaults[k] ?? ''} onChange={(e) => setDraft({ ...v, defaults: { ...v.defaults, [k]: e.target.value === '' ? undefined : e.target.value } })}>
                 <option value="">{t('identity.defaults_builtin', { name: t(`appearance.opt.${k}.standard`) })}</option>
                 {APPEARANCE_OPTIONS[k].map((opt) => <option key={opt} value={opt}>{t(`appearance.opt.${k}.${opt}`)}</option>)}
-              </select>
+              </Select>
             </label>
           ))}
         </div>
       </fieldset>
-      <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-1" data-testid="identity-allow" checked={v.allow} disabled={ro} onChange={(e) => setDraft({ ...v, allow: e.target.checked })} />
-        <span><span className="font-semibold">{t('identity.allow')}</span><span className="block text-xs text-mute">{t(v.allow ? 'identity.allow_on' : 'identity.allow_off')}</span></span>
-      </label>
+      <Switch label={t('identity.allow')} description={t(v.allow ? 'identity.allow_on' : 'identity.allow_off')} data-testid="identity-allow" checked={v.allow} disabled={ro} onChange={(e) => setDraft({ ...v, allow: e.target.checked })} />
       <fieldset data-testid="identity-logo">
         <legend className="mb-1 text-sm font-semibold">{t('identity.logo_title')}</legend>
         <p className="mb-2 text-xs text-mute">{t('identity.logo_note')}</p>
@@ -129,16 +128,8 @@ export function Identity() {
         {cur.logo && (
           <div className="mt-3 space-y-1" data-testid="identity-logo-public">
             <p className="text-xs text-mute">{t('identity.logo_public_note')}</p>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" data-testid="identity-logo-login" checked={cur.logo.show_on_login} disabled={ro || !cur.logo.enabled}
-                onChange={(e) => setDisplayDraft({ login: e.target.checked, fav: cur.logo!.use_as_favicon })} />
-              {t('identity.logo_login')}
-            </label>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" data-testid="identity-logo-favicon" checked={cur.logo.use_as_favicon} disabled={ro || !cur.logo.enabled}
-                onChange={(e) => setDisplayDraft({ login: cur.logo!.show_on_login, fav: e.target.checked })} />
-              {t('identity.logo_favicon')}
-            </label>
+            <Switch label={t('identity.logo_login')} data-testid="identity-logo-login" checked={cur.logo.show_on_login} disabled={ro || !cur.logo.enabled} onChange={(e) => setDisplayDraft({ login: e.target.checked, fav: cur.logo!.use_as_favicon })} />
+            <Switch label={t('identity.logo_favicon')} data-testid="identity-logo-favicon" checked={cur.logo.use_as_favicon} disabled={ro || !cur.logo.enabled} onChange={(e) => setDisplayDraft({ login: cur.logo!.show_on_login, fav: e.target.checked })} />
             {!cur.logo.enabled && <p className="text-xs text-mute" data-testid="identity-logo-public-off">{t('identity.logo_public_off')}</p>}
           </div>
         )}

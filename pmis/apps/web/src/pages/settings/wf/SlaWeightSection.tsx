@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useRemoveSlaRule, useSaveSlaRule, useSetEstimate, useSetWeight, type SlaRuleInput, type WeightTotal } from '../../../api/workflowEditor';
 import { groupWarnings, type WeightState } from './slaWeightModel';
+import { Select } from '@/components/Select';
 
 type Props = {
   version: number; etag: number; code: string; canEdit: boolean; why?: string | null;
@@ -39,11 +40,11 @@ export function SlaWeightSection(p: Props) {
       <div className="grid grid-cols-2 gap-2 text-sm">
         <label>{t('wfe.sla_section.min')}<input className="input" dir="ltr" type="number" min={0} max={365} data-testid="wfe-sla-min" disabled={disabled} title={onlyWhy} value={sla.min_working_days} onChange={(e) => setSla({ ...sla, min_working_days: Number(e.target.value) })} />{was('min', p.sla?.min, p.base?.min)}</label>
         <label>{t('wfe.sla_section.max')}<input className="input" dir="ltr" type="number" min={0} max={365} data-testid="wfe-sla-max" disabled={disabled} title={onlyWhy} value={sla.max_working_days} onChange={(e) => setSla({ ...sla, max_working_days: Number(e.target.value) })} />{was('max', p.sla?.max, p.base?.max)}</label>
-        <label>{t('wfe.sla_section.unit')}<select className="input" data-testid="wfe-sla-unit" disabled={disabled} value={sla.unit} onChange={(e) => setSla({ ...sla, unit: e.target.value as 'working' | 'calendar' })}>
-          <option value="working">{t('wfe.sla_section.unit_working')}</option><option value="calendar">{t('wfe.sla_section.unit_calendar')}</option></select></label>
-        <label>{t('wfe.sla_section.start')}<select className="input" data-testid="wfe-sla-start" disabled={disabled} value={sla.start_event} onChange={(e) => setSla({ ...sla, start_event: e.target.value })}>
+        <label>{t('wfe.sla_section.unit')}<Select className="input" data-testid="wfe-sla-unit" disabled={disabled} value={sla.unit} onChange={(e) => setSla({ ...sla, unit: e.target.value as 'working' | 'calendar' })}>
+          <option value="working">{t('wfe.sla_section.unit_working')}</option><option value="calendar">{t('wfe.sla_section.unit_calendar')}</option></Select></label>
+        <label>{t('wfe.sla_section.start')}<Select className="input" data-testid="wfe-sla-start" disabled={disabled} value={sla.start_event} onChange={(e) => setSla({ ...sla, start_event: e.target.value })}>
           <option value="PRED">{t('wfe.sla_section.start_pred')}</option><option value="OPEN">{t('wfe.sla_section.start_open')}</option>
-          {sla.start_event !== 'PRED' && sla.start_event !== 'OPEN' && <option value={sla.start_event}>{t('wfe.sla_section.start_gate')} {sla.start_event}</option>}</select>{was('start', p.sla?.start_event, p.base?.start_event)}</label>
+          {sla.start_event !== 'PRED' && sla.start_event !== 'OPEN' && <option value={sla.start_event}>{t('wfe.sla_section.start_gate')} {sla.start_event}</option>}</Select>{was('start', p.sla?.start_event, p.base?.start_event)}</label>
         <label>{t('wfe.sla_section.warning')}<input className="input" dir="ltr" type="number" min={0} max={100} data-testid="wfe-sla-warning" disabled={disabled} value={sla.warning_pct ?? ''} onChange={(e) => setSla({ ...sla, warning_pct: e.target.value === '' ? null : Number(e.target.value) })} /></label>
         <label>{t('wfe.sla_section.owner')}<input className="input" data-testid="wfe-sla-owner" disabled={disabled} value={sla.breach_owner_role ?? ''} onChange={(e) => setSla({ ...sla, breach_owner_role: e.target.value })} /></label>
         <label>{t('wfe.sla_section.escalation')}<input className="input" data-testid="wfe-sla-escalation" disabled={disabled} value={sla.escalation_role ?? ''} onChange={(e) => setSla({ ...sla, escalation_role: e.target.value })} /></label>
