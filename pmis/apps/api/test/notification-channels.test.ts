@@ -6,7 +6,7 @@ import { OutboundService } from "../src/integrations/outbound.service";
 import { loggedIn, makeAdmin, makeUser, startApp, superDb, type Api } from "./helpers";
 
 /**
- * N-063 (migration 3813, contract 0.15.1007): the messenger channels on the outbound engine. Everything is off by default; nothing is queued while the master switch or the
+ * N-063 (migration 5075, contract 0.15.1007): the messenger channels on the outbound engine. Everything is off by default; nothing is queued while the master switch or the
  * channel is off; the key is write-only; quiet time holds a delivery; retry and dead follow the channel settings.
  */
 let app: NestExpressApplication;

@@ -1,5 +1,5 @@
 -- 1006_notification_to_recipient (N-063, contract 0.15.1008): "send to the recipient". Spec: docs/specs/n063-notification-delivery.md, section "Send to the recipient".
--- Mirror: db/sql/3814_notification_to_recipient.sql (kept byte-identical).
+-- Mirror: db/sql/5076_notification_to_recipient.sql (kept byte-identical).
 --
 -- OFF after this migration. The number is the phone already on the user profile (users.phone); no new phone field. The admin switch is outbound_channels.to_recipient (whatsapp and sms
 -- only, default false). Each person can opt out for themselves (notification_user_prefs.channel_optout). The number is read inside the claim door at send time; it is never written

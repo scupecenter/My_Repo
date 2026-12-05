@@ -1,5 +1,5 @@
--- 3815_notification_quiet_summary (was 1009; FINAL-T5 (c), contract 0.15.1011): the quiet-time summary and the channel digest. Spec: docs/plans/specs/final-t5-digest-quiet-hours-escalation.md (#1478).
--- Mirror: db/sql/3815_notification_quiet_summary.sql (kept byte-identical). Needs the channel path of 3813 and 3814 (N-063; were 1005 and 1006).
+-- 5077_notification_quiet_summary (was 1009; FINAL-T5 (c), contract 0.15.1011): the quiet-time summary and the channel digest. Spec: docs/plans/specs/final-t5-digest-quiet-hours-escalation.md (#1478).
+-- Mirror: db/sql/5077_notification_quiet_summary.sql (kept byte-identical). Needs the channel path of 5075 and 5076 (N-063; were 1005 and 1006).
 --
 -- SETTING. `notifications.quiet_summary` is {"version": 0, "quiet_summary": false, "channel_digest": false}: both off by default, one guarded door (System Admin, reason, If-Match, audited).
 -- QUIET-TIME SUMMARY. Quiet time (0583: snooze or do-not-disturb) already holds a person's channel deliveries (1005: held_since). When quiet time has ended and a person has 2 or more held
