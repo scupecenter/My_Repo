@@ -163,6 +163,7 @@ function dateErrs(d: string | undefined, kind: 'sla' | 'weights', code?: string)
 
 /** The comparison form of a name (p4b_norm of migration 0061): lower case, spaces and punctuation removed. */
 let reminderDays = 14;
+const calEngine = { enabled: false, version: 1 };
 export const specNorm = (s: string) => s.trim().toLowerCase().replace(/[\s\p{P}]+/gu, '');
 type Cat = TeamSpecialization & { is_active?: boolean };
 /** A name (code, label or alias) as its catalogue code. */
@@ -1187,6 +1188,20 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     reminderDays = b.reminder_days as number;
     return HttpResponse.json({ reminder_days: reminderDays });
+  }),
+  // 0.15.3150 (ENG-28): the switch of the shared calendar engine
+  http.get(`${B}/settings/calendar/engine`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...calEngine, can_edit: true }, tag(calEngine.version)); }),
+  http.put(`${B}/settings/calendar/engine`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, calEngine.version); if (p) return p;
+    const b = await body<{ enabled?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['enabled', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    if (errs.length) return fields(...errs);
+    calEngine.enabled = b.enabled as boolean; calEngine.version += 1;
+    return HttpResponse.json({ ...calEngine, can_edit: true }, tag(calEngine.version));
   }),
   http.get(`${B}/settings/calendar-confirmation`, () => { const g = guard(); if (g) return g; const j = confirmation(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/calendar-confirmation`, async ({ request }) => {
@@ -2327,7 +2342,7 @@ export const settingsHandlers = [
     for (const k of Object.keys(d)) if (!['size', 'align', 'density', 'wrap', 'zebra', 'groupbar', 'select_all_max'].includes(k)) errs.push({ path: `/defaults/${k}`, code: 'unknown_key' });
     for (const k of Object.keys(d)) if (!['size', 'align', 'density', 'wrap', 'zebra', 'groupbar', 'rangeedit'].includes(k)) errs.push({ path: `/defaults/${k}`, code: 'unknown_key' });
     if (!['sm', 'md', 'lg'].includes(String(d.size))) errs.push({ path: '/defaults/size', code: 'invalid' });
-    if (!['start', 'center'].includes(String(d.align))) errs.push({ path: '/defaults/align', code: 'invalid' });
+    if (!['start', 'center', 'end'].includes(String(d.align))) errs.push({ path: '/defaults/align', code: 'invalid' });
     if (!['compact', 'normal', 'comfortable'].includes(String(d.density))) errs.push({ path: '/defaults/density', code: 'invalid' });
     if (typeof d.wrap !== 'boolean') errs.push({ path: '/defaults/wrap', code: 'invalid' });
     if (typeof d.zebra !== 'boolean') errs.push({ path: '/defaults/zebra', code: 'invalid' });
@@ -2371,7 +2386,7 @@ export const settingsHandlers = [
         oneOf(o, path, 'mode', ['popover', 'side_panel']); oneOf(o, path, 'width', ['narrow', 'medium', 'wide']);
         if (typeof o.show_tabs !== 'boolean') errs.push({ path: `${path}/show_tabs`, code: 'invalid' });
       } else if (name === 'unsaved_guard') {
-        const keys = ['enabled', 'settings', 'dialogs', 'drawers', 'inline', 'composers', 'navigation'];
+        const keys = ['enabled', 'settings', 'dialogs', 'drawers', 'inline', 'composers', 'navigation', 'pages'];
         for (const k of Object.keys(o)) if (!keys.includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         for (const k of keys) if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: o[k] === undefined ? 'required' : 'invalid' });
       } else if (name === 'data_hub') {
