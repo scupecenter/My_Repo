@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+.git
+apps/web/e2e
+apps/web/test-results
+apps/web/playwright-report
+apps/api/storage
+docs
+tests
+infra/docker/.env
