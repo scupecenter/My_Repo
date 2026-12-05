@@ -1,6 +1,6 @@
 import { Camera, Check, Download, FileUp, Pencil, Plus, Trash2, Undo2 } from 'lucide-react';
 import { EntityRelatedButton } from './EntityRelated';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { RecordLockButton } from './RecordLockButton';
@@ -34,7 +34,7 @@ export function snagError(t: (k: string, o?: Record<string, unknown>) => string,
   return taskErrorMessage(t as never, e) || t('snags.err.failed');
 }
 
-function SnagCard({ snag, siteId }: { snag: Snag; siteId: string }) {
+function SnagCard({ snag, siteId, highlight }: { snag: Snag; siteId: string; highlight?: boolean }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const up = useSnagPhoto(siteId), del = useWithdrawSnagPhoto(siteId), op = useSnagOp(siteId), ev = useDecideEvidence(siteId);
@@ -65,7 +65,7 @@ function SnagCard({ snag, siteId }: { snag: Snag; siteId: string }) {
     op.mutate({ snag, op: o, note }, { onSuccess: () => { setRejecting(false); toast(t(`snags.done_${o}`)); }, onError: (e) => { setRejecting(false); toast(snagError(t, e), 'err'); } });
   const photos = snag.photos ?? [];
   return (
-    <li className="rounded-md border border-line p-3" data-testid={`snag-${snag.id}`} data-state={snag.state}>
+    <li className={`rounded-md border p-3 ${highlight ? 'border-accent bg-accentSoft ring-1 ring-accent' : 'border-line'}`} data-testid={`snag-${snag.id}`} data-state={snag.state}>
       <div className="flex flex-wrap items-center gap-2">
         <b>{snag.title}</b>
         <span className="chip bg-card2">{snag.scope}</span>
@@ -212,7 +212,7 @@ function RaiseForm({ siteId, onDone }: { siteId: string; onDone: () => void }) {
 }
 
 /** The QC snags of a site (owner answers Q131 / Q132): photos of the fix by L1, approval by L2 closes the snag; an open snag blocks its stream's PAC / FAC. */
-export function SiteSnags({ siteId }: { siteId: string }) {
+export function SiteSnags({ siteId, highlightId }: { siteId: string; highlightId?: string | null }) {
   const { t, i18n } = useTranslation();
   const q = useSiteSnags(siteId);
   const [raising, setRaising] = useState(false);
@@ -221,6 +221,11 @@ export function SiteSnags({ siteId }: { siteId: string }) {
   const tbl = useTablePrefs('site-snags', SNAG_DEFS);
   const typeLabel = (x: Snag) => (i18n.language === 'ar' && x.snag_type.name_ar) || x.snag_type.name_en;
   const all = q.data?.items ?? [];
+  // A-07: a ?snag= link opens this snag: bring its card into view once the list loads.
+  useEffect(() => {
+    if (!highlightId || !q.isSuccess) return;
+    document.querySelector(`[data-testid="snag-${highlightId}"]`)?.scrollIntoView?.({ block: 'nearest' });
+  }, [highlightId, q.isSuccess, q.data]);
   const needle = search.trim().toLowerCase();
   const items = needle ? all.filter((s) => [s.title, s.scope, s.state, s.severity ?? '', typeLabel(s)].join(' ').toLowerCase().includes(needle)) : all;
   return (
@@ -237,7 +242,7 @@ export function SiteSnags({ siteId }: { siteId: string }) {
         : q.isError ? <p role="alert" className="text-lateInk" data-testid="snags-error">{t('snags.load_failed')}</p>
           : (
             <ul className="space-y-2" data-testid="snag-list" {...displayAttrs(tbl.display)}>
-              {items.map((s) => <SnagCard key={`${s.id}-${s.version}`} snag={s} siteId={siteId} />)}
+              {items.map((s) => <SnagCard key={`${s.id}-${s.version}`} snag={s} siteId={siteId} highlight={s.id === highlightId} />)}
               {!items.length && <li className="text-mute">{t('snags.none')}</li>}
             </ul>
           )}
