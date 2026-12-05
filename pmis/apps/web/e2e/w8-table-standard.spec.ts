@@ -10,7 +10,7 @@ for (const locale of ['en', 'ar'] as const) {
     // wide table: section, group and column rows; the # cell spans the three
     await page.goto('/sites?section=master&layout=wide');
     await expect(page.getByTestId('sites-wide-table')).toBeVisible();
-    await expect(page.getByTestId('wide-col-num')).toHaveAttribute('rowspan', '3');
+    await expect(page.getByTestId('wide-col-num')).toHaveAttribute('aria-rowspan', '3');
     await expect(page.getByTestId('wide-subgroup').first()).toBeVisible();
     // pasted list: one row per Site ID, the chip and the count
     await page.goto('/sites?layout=list');
