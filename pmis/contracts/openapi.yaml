@@ -35734,6 +35734,7 @@ components:
         filter_folders: { type: boolean }
         table_options: { type: boolean }
         remember_scroll: { type: boolean }
+        totals_row: { type: boolean }
         celebrate: { type: boolean }
         swipe: { type: boolean }
         nav_icons: { type: boolean }

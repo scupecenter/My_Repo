@@ -17,7 +17,7 @@ const bad = (path: string) => problem(422, 'validation_failed', 'Validation fail
 const BOOLS = ['copy_link', 'skip_link', 'peek_keys', 'filter_folders', 'table_options', 'remember_scroll', 'celebrate', 'swipe', 'nav_icons', 'nav_auto'];
 export const validValues = (v: unknown, personal: boolean): boolean => {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
-  const bools = personal ? BOOLS : BOOLS.slice(6);
+  const bools = personal ? [...BOOLS, 'totals_row'] : BOOLS.slice(6);
   return Object.entries(v as Record<string, unknown>).every(([k, x]) => (bools.includes(k) ? typeof x === 'boolean' : k === 'motion' ? x === 'auto' || x === 'reduced' : k === 'site_layout' ? x === 'list' || x === 'row' || x === 'timeline' : false));
 };
 const now = () => new Date().toISOString();

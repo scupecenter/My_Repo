@@ -26586,6 +26586,7 @@ export interface components {
             filter_folders?: boolean;
             table_options?: boolean;
             remember_scroll?: boolean;
+            totals_row?: boolean;
             celebrate?: boolean;
             swipe?: boolean;
             nav_icons?: boolean;

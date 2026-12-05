@@ -11,11 +11,11 @@ import { DbService } from '../db/db.service';
 
 const BOOL = z.boolean();
 const PERSONAL = z.object({
-  copy_link: BOOL, skip_link: BOOL, peek_keys: BOOL, filter_folders: BOOL, table_options: BOOL, remember_scroll: BOOL,
+  copy_link: BOOL, skip_link: BOOL, peek_keys: BOOL, filter_folders: BOOL, table_options: BOOL, remember_scroll: BOOL, totals_row: BOOL,
   celebrate: BOOL, swipe: BOOL, nav_icons: BOOL, nav_auto: BOOL,
   motion: z.enum(['auto', 'reduced']), site_layout: z.enum(['list', 'row', 'timeline']),
 }).partial().strict();
-const DEFAULT_KEYS = PERSONAL.omit({ copy_link: true, skip_link: true, peek_keys: true, filter_folders: true, table_options: true, remember_scroll: true });
+const DEFAULT_KEYS = PERSONAL.omit({ copy_link: true, skip_link: true, peek_keys: true, filter_folders: true, table_options: true, remember_scroll: true, totals_row: true });
 const name = z.string().trim().min(1).max(60);
 const saveSchema = z.object({ name, values: PERSONAL, favourite: z.boolean().optional() }).strict();
 const patchSchema = z.object({ name: name.optional(), values: PERSONAL.optional(), favourite: z.boolean().optional() }).strict();
