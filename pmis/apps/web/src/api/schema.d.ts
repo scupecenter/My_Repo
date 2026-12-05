@@ -29036,6 +29036,7 @@ export interface components {
              * @default 8
              */
             digest_hour: number;
+            quiet?: components["schemas"]["NotificationQuietHours"];
             /**
              * @description true = working days come from the work calendar (weekend Friday and Saturday by default, `/settings/weekend-days`) and `work_days` is derived.
              * @default true
@@ -29061,12 +29062,20 @@ export interface components {
             updated_at?: string;
             updated_by?: components["schemas"]["UserRef"];
         };
+        /** @description 0.15.4073 (migration 4073, SET-PROP-11): the organization default quiet hours, in `timezone`; may cross midnight. null (the default) = off. A person with no do-not-disturb schedule of their own follows this window: e-mail written in quiet time is not sent and push waits; the bell always receives. A change is a protected change (System Admin with a step-up), like the digest hour. */
+        NotificationQuietHours: {
+            /** @example 22:00 */
+            from: string;
+            /** @example 07:00 */
+            to: string;
+        } | null;
         /** @description Closed schema. `work_days` is needed only when `work_days_follow_calendar` is false; `columns` may be omitted to keep the current ones. Read-only fields (`name`, `mandatory`) are ignored if echoed back. */
         NotificationPolicyInput: {
             reason: components["schemas"]["Reason"];
             enabled: boolean;
             timezone: string;
             digest_hour: number;
+            quiet?: components["schemas"]["NotificationQuietHours"];
             work_days_follow_calendar: boolean;
             work_days?: number[];
             thresholds: components["schemas"]["NotificationThresholds"];
