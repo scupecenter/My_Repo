@@ -10800,7 +10800,11 @@
       "quality": "الجودة",
       "car_dispatcher": "مرسل السيارات",
       "financial_advances": "السلف المالية",
-      "risks": "المخاطر"
+      "risks": "المخاطر",
+      "hlc": "الألياف البصرية (HLC)",
+      "cluster": "المجموعات",
+      "company_contact": "جهات اتصال الشركات",
+      "document_slot": "المستندات"
     }
   },
   "goals": {
