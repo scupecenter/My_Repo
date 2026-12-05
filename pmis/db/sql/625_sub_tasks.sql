@@ -186,6 +186,18 @@ BEGIN
   END IF;
 END $$;
 
+
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
+  IF position('''sub_tasks''' IN def) = 0 THEN
+    IF position('''workflow_steps'', ''task_instances'',' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: the task_instances anchor was not found'; END IF;
+    def := replace(def, '''workflow_steps'', ''task_instances'',', '''workflow_steps'', ''sub_tasks'', ''task_instances'',');
+    EXECUTE def;
+  END IF;
+END $$;
+
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.sub_tasks TO pmis_definer;
 GRANT SELECT, DELETE ON public.sub_tasks TO pmis_reset_owner;
 GRANT SELECT ON public.task_instances, public.register_records, public.users, public.register_definitions TO pmis_definer;
