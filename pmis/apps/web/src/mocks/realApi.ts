@@ -304,7 +304,6 @@ export const REAL_API_AUTH_USERS = [
   ['patch', '/me/profile'],
   ['get', '/entity-locks/overview'],
   ['get', '/admin/document-search-index'],
-  ['put', '/admin/document-search-index/ocr'],
   ['get', '/me/push'],
   ['get', '/me/calendar-feed'],
   ['post', '/me/calendar-feed'],
