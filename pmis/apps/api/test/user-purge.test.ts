@@ -150,7 +150,8 @@ describe('permanent delete of a soft-deleted user (decision 3 of 2026-11-12, mig
     expect(created.body.user).toMatchObject({ email: target.email, employee_id: target.employeeId, phone: target.phone });
     expect(created.body.user.id).not.toBe(target.id);
     // the new account signs in with the old identifiers; the tombstone is still the old person
-    expect((await new Api(app).login(target.employeeId, created.body.temporary_password)).status).toBe(200);
+    const relogin = await new Api(app).login(target.employeeId, created.body.temporary_password);
+    expect(relogin.status, JSON.stringify(relogin.body)).toBe(200);
     expect((await db.query('SELECT display_name FROM users WHERE id = $1', [target.id])).rows[0].display_name).toBe(target.name);
     expect(admin.id).not.toBe(created.body.user.id);
   });
