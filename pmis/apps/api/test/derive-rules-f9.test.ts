@@ -27,7 +27,7 @@ beforeEach(async () => { await db.query('SELECT pg_advisory_lock(770101)'); });
 afterEach(async () => { await db.query('SELECT pg_advisory_unlock(770101)'); });
 afterAll(async () => { await db.end(); });
 
-const rules = async () => (await db.query(`SELECT value FROM settings WHERE key = 'derive.rules'`)).rows[0].value as { version: number; rules: Array<{ key: string; source_register: string; target_register: string; link_field: string; output_field: string; enabled: boolean }> };
+const rules = async () => (await db.query(`SELECT value FROM settings WHERE key = 'derive.rules'`)).rows[0].value as { version: number; rules: Array<{ key: string; source_register: string; target_register: string; link_field: string; site_fallback?: boolean; output: string; enabled: boolean }> };
 const derive = async (id: string) =>
   (await db.query(`SELECT derive_values(ARRAY[$1]::uuid[]) AS j`, [id])).rows[0].j[id] as Record<string, unknown>;
 
@@ -38,13 +38,14 @@ describe('derive rules (F8/F9) and the change_control task link (F12)', () => {
     const gecol = s.rules.filter((r) => r.target_register === 'gecol');
     expect(gecol.length).toBe(2);
     expect(gecol.every((r) => r.link_field === 'procurement_record_id')).toBe(true);
-    const risk = s.rules.find((r) => r.key === 'issues_risks_risk_id');
+    expect(gecol.every((r) => r.site_fallback === true)).toBe(true);
+    const risk = s.rules.find((r) => r.key === 'issues_risk_id');
     expect(risk?.source_register).toBe('risks');
-    expect(risk?.output_field).toBe('risks_risk_id');
+    expect(risk?.output).toBe('risks_risk_id');
   });
 
   it('the change_control task link is declared', async () => {
-    const rows = (await db.query(`SELECT * FROM register_table_links WHERE source_register = 'change_control' AND field = 'affected_task_code' AND target_register = 'task_definition'`)).rows;
+    const rows = (await db.query(`SELECT * FROM register_table_links WHERE register_key = 'change_control' AND field_code = 'affected_task_code' AND source_key = 'task_definition'`)).rows;
     expect(rows.length).toBe(1);
   });
 
@@ -71,5 +72,14 @@ describe('derive rules (F8/F9) and the change_control task link (F12)', () => {
     await approveAll({ ...proc, site: proc.site }, o2.id, o2.version);
     const rec = await createRec(gecol, { ...GECOL, procurement_record_id: o1.entity_id });
     expect((await derive(rec.id)).procurement_pr_no).toBe('PR-F9A'); // the named order, not the latest (PR-F9B)
+  });
+
+  it('a grid-power record with no named order falls back to the latest order on the site', async () => {
+    const both = await actor(app, db, { level: 'entry', grants: [...G('gecol', 'view', 'create', 'edit'), ...G('procurement', 'view')], regions: [REGION], modules: null });
+    const gecol = { ...await team(app, db, 'gecol', 'gecol', REGION), site: proc.site, entry: both };
+    const o3 = await createRec({ ...proc, site: proc.site }, { ...PROC, pr_no: 'PR-F9C', po_wo_no: 'PO-F9C', po_wo_date: '2026-01-08' }, { external_party_id: await partyWithContract(db, { scopes: ['CW'] }) });
+    await approveAll({ ...proc, site: proc.site }, o3.id, o3.version);
+    const rec = await createRec(gecol, { ...GECOL, pr_no: 'GP-F9F' });
+    expect((await derive(rec.id)).procurement_pr_no).toBe('PR-F9C'); // no link: the site fallback, the latest approved order
   });
 });
