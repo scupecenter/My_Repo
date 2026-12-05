@@ -12,6 +12,7 @@ info:
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
+    - 0.15.481 (2026-11-28) assignment rules, auto-assign on top of the Responsibility Matrix (migration 0622, mirror `db/sql/621_assignment_rules.sql`). Additive. `GET`/`POST /settings/assignment-rules` and `PATCH /settings/assignment-rules/{rule_id}` (System Admin). When a level opens with the rule any one and nobody was named, the most specific enabled rule (region 4, task code or register key 2, level kind 1; older first) whose person is already eligible for that level names that person as the one holding the ball and notifies them; the same pin an assignment by hand sets. A rule never adds a holder and all-members levels are untouched. Hide, never delete. Audit `assign_rule_create`, `assign_rule_update`, `assign_rule_remove`. No grant, role or permission change.
     - 0.15.4635 (2026-12-03): DAY1-3, the On-Air sites pulse softly on the site map (web only; no path, schema or migration change). Additive.
     - 0.15.2785 (2026-12-03): N-094, a Slack or Microsoft Teams incoming-webhook destination (migration 5066, mirror `db/sql/5066_chat_webhook.sql`). Additive. The outbound destination kind `chat` (`OutboundDestinationInput.kind`, `OutboundDestination.kind`) and the notification kinds `approval_due` and `sla_escalation` in `event_kinds`. A chat destination listens to those two kinds only (422 `validation_failed` on `/events` otherwise; no other kind may list them). Its URL is stored encrypted (the URL is the secret) and the list shows the host with a masked path. The message is `{text: <notice title>}`; no link, id or body. Same switch, `disable_export` lock, queue, retries, log and audit as 0.15.475. SMS and calendar sync are not built. No table, permission key, role or grant change; the worker door `outbound_claim` also returns the kind.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
@@ -9764,6 +9765,74 @@ paths:
                         examples: {type: array, items: {type: string, format: uuid}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/assignment-rules:
+    get:
+      tags: [settings]
+      operationId: listAssignmentRules
+      summary: Assignment rules (0.15.481)
+      description: 0.15.481 (migration 0622). System Admin only. The rules that name who a level opens to, oldest first (hidden ones are left out).
+      x-db-path: assignment_rules_json
+      responses:
+        '200':
+          description: The rules.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/AssignmentRule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: createAssignmentRule
+      summary: Add an assignment rule (0.15.481)
+      description: System Admin only. A rule names a person for a task or register level, optionally limited to a region, a task code or register key, and a level kind. It never adds a holder. At run time the person must already be eligible by the matrix, the grants and the region, or the rule is skipped. Audit `assign_rule_create`.
+      x-db-path: assignment_rule_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AssignmentRuleInput'}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AssignmentRuleSaved'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/assignment-rules/{rule_id}:
+    parameters:
+      - {name: rule_id, in: path, required: true, schema: {type: string, format: uuid}}
+    patch:
+      tags: [settings]
+      operationId: updateAssignmentRule
+      summary: Change, switch off or remove an assignment rule (0.15.481)
+      description: System Admin only. If-Match is the rule `version` (412 when it moved). Sending removed true hides it (never deleted). Audit `assign_rule_update` or `assign_rule_remove`.
+      x-db-path: assignment_rule_save
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AssignmentRuleInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AssignmentRuleSaved'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/alert-rules/{id}:
     put:
       tags: [settings]
@@ -32557,6 +32626,38 @@ components:
         version: { type: integer, minimum: 0 }
         updated_at: { type: string, format: date-time }
         updated_by: { $ref: '#/components/schemas/UserRef' }
+    AssignmentRuleInput:
+      type: object
+      additionalProperties: false
+      properties:
+        applies_to: { type: string, enum: [task, record] }
+        region_id: { type: [integer, 'null'] }
+        item_key: { type: [string, 'null'], maxLength: 80, description: 'A task definition code (task) or a register key (record); empty means any.' }
+        level_kind: { type: [string, 'null'], enum: [entry, review, approve, null] }
+        user_id: { type: string, format: uuid }
+        enabled: { type: boolean }
+        note: { type: [string, 'null'], maxLength: 300 }
+        removed: { type: boolean, description: 'true hides the rule (PATCH only).' }
+    AssignmentRuleSaved:
+      type: object
+      required: [id, version]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer }
+    AssignmentRule:
+      type: object
+      required: [id, applies_to, user_id, enabled, version]
+      properties:
+        id: { type: string, format: uuid }
+        applies_to: { type: string, enum: [task, record] }
+        region_id: { type: [integer, 'null'] }
+        item_key: { type: [string, 'null'] }
+        level_kind: { type: [string, 'null'] }
+        user_id: { type: string, format: uuid }
+        user_name: { type: [string, 'null'] }
+        enabled: { type: boolean }
+        note: { type: [string, 'null'] }
+        version: { type: integer }
     AlertRule:
       type: object
       required: [id, code, kind, params, audience, title_en, title_ar, body_en, body_ar, link, enabled, locked, version, created_at, updated_at]
