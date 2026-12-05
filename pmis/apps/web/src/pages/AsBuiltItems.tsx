@@ -1,5 +1,6 @@
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
+import { QueryError } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { ApiError } from '@/api/client';
@@ -90,8 +91,9 @@ export function AsBuiltItems() {
             ))}
           </tbody>
         </table>
+        {list.isLoading && <p role="status" className="p-6 text-center text-mute">{t('common.loading')}</p>}
         {list.isSuccess && !items.length && <p className="p-6 text-center text-mute" data-testid="asb-empty">{t('wh.empty')}</p>}
-        {list.isError && <p role="alert" className="p-6 text-center text-lateInk">{t('errors.generic')}</p>}
+        {list.isError && <QueryError error={list.error} onRetry={() => void list.refetch()} />}
       </div>
       {dlg && (
         <FormDialog open onClose={close} testid="asb-dialog" busy={save.isPending} error={err} onSubmit={submit}
