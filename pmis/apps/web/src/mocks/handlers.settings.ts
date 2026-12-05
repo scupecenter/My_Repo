@@ -15,7 +15,6 @@ import { APPEARANCE_OPTIONS } from '../lib/appearance';
 import { guard, page, problem, stepUp } from './handlers';
 import { byId, staffRef, uid } from './ids';
 import { STAFF } from './staff';
-import { byId, uid } from './ids';
 import { mapItem, SITE_COUNT } from './sites';
 import type { TableDisplaySetting } from '@/api/display';
 import { UI_FEATURES_SEED, type UiFeaturesSetting } from '@/api/uiFeatures';
