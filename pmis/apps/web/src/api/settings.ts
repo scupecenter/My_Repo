@@ -723,6 +723,7 @@ export const useUpdateAlertRule = () => {
 // ---------------------------------------------------------------- link triggers (0.15.488, migration 0629): proposals only
 export type LinkTriggersData = import('./schema').components['schemas']['LinkTriggersResponse'];
 export type LinkTriggerInput = import('./schema').components['schemas']['LinkTriggerInput'];
+export type LinkRuleInput = import('./schema').components['schemas']['LinkRuleInput'];
 export type LinkTriggerPreview = import('./schema').components['schemas']['LinkTriggerPreview'];
 export type LinkProposal = import('./schema').components['schemas']['LinkProposal'];
 export const useLinkTriggers = () => useQuery({ queryKey: ['linkTriggers'], queryFn: () => api.get<LinkTriggersData>('/settings/link-triggers') });
@@ -730,6 +731,13 @@ export const useSaveLinkTrigger = () => {
   const qc = useQueryClient();
   return useMutation<{ id: string }, ApiError, { id: string | null; body: LinkTriggerInput }>({
     mutationFn: ({ id, body }) => (id ? api.put(`/settings/link-triggers/${id}`, { body }) : api.post('/settings/link-triggers', { body })),
+    onSettled: () => refresh(qc, 'linkTriggers'),
+  });
+};
+export const useSaveLinkRule = () => {
+  const qc = useQueryClient();
+  return useMutation<{ id: string }, ApiError, { id: string | null; body: LinkRuleInput }>({
+    mutationFn: ({ id, body }) => (id ? api.put(`/settings/link-triggers/rules/${id}`, { body }) : api.post('/settings/link-triggers/rules', { body })),
     onSettled: () => refresh(qc, 'linkTriggers'),
   });
 };

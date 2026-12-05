@@ -31,6 +31,25 @@ describe('Link triggers (0.15.488)', () => {
     expect(await screen.findByTestId(/^lt-preview-result-/)).toHaveTextContent('1');
   }, 30_000);
 
+  it('adds a draft rule that starts switched off, then shows its dry run (Q7, 0.15.3905)', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/alerts/triggers' });
+    await screen.findByTestId('link-triggers');
+    await u.selectOptions(await screen.findByTestId('lr-link'), 'invoices.procurement_record_id');
+    await u.selectOptions(screen.getByTestId('lr-from'), 'delivery_date');
+    const to = screen.getByTestId('lr-to');
+    expect(Array.from(to.querySelectorAll('option')).map((o) => o.textContent)).not.toContain('title (text)');
+    expect(screen.getByTestId('lr-add')).toBeDisabled();
+    await u.selectOptions(to, 'due_date');
+    await u.type(screen.getByTestId('lr-reason'), 'open the follow-up draft');
+    await u.click(screen.getByTestId('lr-add'));
+    const row = (await screen.findByTestId(/^lt-draft-/)).closest('li') as HTMLElement;
+    expect((row.querySelector('input[type="checkbox"]') as HTMLInputElement).checked).toBe(false);
+    await u.click(row.querySelector('[data-testid^="lt-preview-"]') as HTMLElement);
+    expect(await screen.findByTestId(/^lt-preview-result-/)).toHaveTextContent('PO-001');
+  }, 30_000);
+
   it('lists the open proposals and closes one by dismissing it', async () => {
     const u = userEvent.setup();
     await signIn('pm');
@@ -44,7 +63,7 @@ describe('Link triggers (0.15.488)', () => {
   }, 30_000);
 
   it('has English and Arabic wording', () => {
-    for (const k of ['title', 'intro', 'empty', 'dry_run', 'add']) {
+    for (const k of ['title', 'intro', 'empty', 'dry_run', 'add', 'rule_title', 'rule_help', 'draft_kind', 'dry_draft']) {
       expect((en.linkTriggers as Record<string, string>)[k]).toBeTruthy();
       expect((ar.linkTriggers as Record<string, string>)[k]).toBeTruthy();
     }
