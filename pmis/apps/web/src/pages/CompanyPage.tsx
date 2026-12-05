@@ -4,6 +4,8 @@ import { ApiError } from '@/api/client';
 import { useContractorCompanies } from '@/api/registers';
 import { useContractorPerformance } from '@/api/settings';
 import { Chip, pctText } from './ContractorPerformance';
+import { CompanyComplianceChip } from '@/components/CompanyContactsDocuments';
+import { CompanyStatusHistory } from '@/components/CompanyStatusHistory';
 import { CompanyRecordsBody } from './CompanyRecords';
 
 const TABS = ['overview', 'performance', 'record', 'records'] as const;
@@ -34,6 +36,7 @@ export function CompanyPage() {
       <nav className="text-sm text-mute"><Link className="underline" to="/companies" data-testid="company-back">{t('company.back')}</Link></nav>
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-bold" data-testid="company-name">{company?.name ?? '...'}</h1>
+        <CompanyComplianceChip party={id} />
         {company && <span className="chip bg-card2" title={t('company.type_hint')}>{company.type}</span>}
         {row && <Chip level={row.level} label={t(`contractorPerf.level_${row.level}`)} testid="company-level" />}
       </div>
@@ -57,6 +60,7 @@ export function CompanyPage() {
           {perf.error instanceof ApiError && perf.error.status === 403 && <p className="text-sm text-mute">{t('company.perf_forbidden')}</p>}
         </section>
       )}
+      {tab === 'overview' && <CompanyStatusHistory partyId={id} />}
       {tab === 'performance' && (
         <section className="card space-y-2 p-4" data-testid="company-performance">
           {!row ? <p className="text-sm text-mute">{t('company.no_perf')}</p> : (
