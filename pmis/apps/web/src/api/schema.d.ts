@@ -260,26 +260,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/admin/document-search-index/ocr": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Save the OCR settings of scanned documents (System Admin)
-         * @description 0.15.1471 (migration 1471, `admin_save_document_ocr`): System Admin only, a reason and If-Match (the settings version). Audited. OCR is off by default.
-         */
-        put: operations["putDocumentOcrSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/auth/login": {
         parameters: {
             query?: never;
@@ -17691,13 +17671,6 @@ export interface components {
             snippet?: string | null;
         };
         DocumentSearchIndex: {
-            /** @description 0.15.1471: files whose text was read by OCR. */
-            ocr?: number;
-            /** @description 0.15.1471: files OCR could not read anything from (not tried again). */
-            ocr_none?: number;
-            /** @description 0.15.1471: empty or unsupported PDFs and images within the size cap that wait for OCR. */
-            ocr_pending?: number;
-            ocr_settings?: components["schemas"]["DocumentOcrSettings"];
             indexed: number;
             empty: number;
             unsupported: number;
@@ -17706,20 +17679,14 @@ export interface components {
             pending: number;
             /** Format: date-time */
             last_extracted_at: string | null;
-        };
-        DocumentOcrSettings: {
-            /** @description Off by default. */
-            enabled: boolean;
-            /** @description Tesseract language codes joined by +, for example ara+eng. */
-            langs: string;
-            max_pages: number;
-            max_mb: number;
-            batch: number;
-            version: number;
-            /** Format: date-time */
-            updated_at?: string | null;
-            /** Format: uuid */
-            updated_by?: string | null;
+            /** @description 0.15.892: the OCR switch `documents.ocr_enabled` (default off). */
+            ocr_enabled: boolean;
+            /** @description 0.15.892: the version of the OCR switch, sent as If-Match to `PUT /admin/document-search-index/ocr-enabled`. */
+            ocr_version: number;
+            /** @description 0.15.892: files whose text came from OCR. */
+            ocr_done: number;
+            /** @description 0.15.892: clean-scan image files and text-less scanned PDF files still to OCR (switch on or off). */
+            ocr_pending: number;
         };
         SearchGroup: {
             type: components["schemas"]["SearchType"];
@@ -31585,47 +31552,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-        };
-    };
-    putDocumentOcrSettings: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    reason: string;
-                    enabled?: boolean;
-                    langs?: string;
-                    max_pages?: number;
-                    max_mb?: number;
-                    batch?: number;
-                };
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DocumentOcrSettings"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
         };
     };
     authLogin: {
