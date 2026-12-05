@@ -1,3 +1,4 @@
+import { DataHubTabs } from '@/components/DataHubTabs';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useMe } from '@/api/hooks';
@@ -106,6 +107,7 @@ export function DataHubPage() {
   return (
     <div data-testid="page-data-hub">
       <PageHeader title={t('dhub.title')} subtitle={t('dhub.subtitle')} settings="data_hub" />
+      <DataHubTabs />
       <p className="mb-3 text-sm"><Link to="/reports" className="text-link underline" data-testid="hub-reports-link">{t('reports.title')}</Link> <span className="text-mute">{t('reports.hub_hint')}</span></p>
       {!anyWidget && <EmptyState title={t('dhub.all_hidden')} />}
       {w.quick_bar && (

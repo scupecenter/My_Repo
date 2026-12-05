@@ -133,7 +133,7 @@ export function RegisterBatch() {
   const visible = virtual ? shown.slice(v.start, v.end) : shown;
   const totalRows = c.rows;
   const group = useBatches({ status: '', template_id: '', register_key: '', group_id: b?.group_id ?? '' }, !!b?.group_id);
-  const back = <Link className="btn" data-testid="batch-back" to={siteBatch ? '/sites' : stream ? '/templates' : `/registers/${key}`}>{siteBatch ? t('newSite.back') : stream ? t('tpl.back') : t('registers.back')}</Link>;
+  const back = <Link className="btn" data-testid="batch-back" to={siteBatch ? '/sites' : stream ? '/data-hub/templates' : `/registers/${key}`}>{siteBatch ? t('newSite.back') : stream ? t('tpl.back') : t('registers.back')}</Link>;
   const name = siteBatch ? t('batch.site_name') : stream ? t(`tpl.stream_${stream}`, { defaultValue: stream }) : def ? ((i18n.language === 'ar' && def.name_ar) || def.name_en) : key;
   const ok = (r: ImportBatchOutcome | undefined) => { if (r) setOutcome({ ...r, held: r.held ?? [], failed: r.failed ?? [] }); };
   // 0.14.4: a big New sites batch answers 202 `processing`: the page polls and the bar follows the background run

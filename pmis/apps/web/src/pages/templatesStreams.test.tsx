@@ -93,7 +93,7 @@ describe('Templates page: Site Register templates', () => {
     expect(screen.getByTestId('batch-held')).toHaveTextContent('1 row waits for its task');
     expect(screen.getByTestId('batch-held-2-B5')).toHaveTextContent('waits for a predecessor');
     expect(screen.getByTestId('batch-open-task-2-B4').getAttribute('href')).toMatch(/^\/sites\/.+\?task=/);
-    expect(screen.getByTestId('batch-back').getAttribute('href')).toBe('/templates');
+    expect(screen.getByTestId('batch-back').getAttribute('href')).toBe('/data-hub/templates');
     // it is on the Templates page too, under its stream
     const list = await api.get<{ items: ImportBatch[] }>('/import-batches', { query: { stream: 'CW' } });
     expect(list.items).toHaveLength(1);
