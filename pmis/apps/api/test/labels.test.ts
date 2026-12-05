@@ -57,4 +57,20 @@ describe('personal labels', () => {
     }
     expect((await ann.api.call('get', '/labels/links?kind=bogus')).status).toBe(422);
   });
+
+  it('WH-26 (migration 1513): snags, companies and warehouse items take labels; context stays register-only', async () => {
+    const ann = await actor(app, db, { grants: [['sites', 'view']] });
+    const made = await ann.api.call('post', '/labels', { name: `Field ${TAG}`, colour: 'teal' });
+    expect(made.status).toBe(201);
+    const id = made.body.id as string;
+    for (const kind of ['snag', 'company', 'warehouse_item'] as const) {
+      const ref = `5f0d2e0e-7d7e-4c0e-9a77-${kind.length}33333333333`.slice(0, 36);
+      expect((await ann.api.call('post', `/labels/${id}/assign`, { kind, ref_id: ref })).status).toBe(200);
+      expect((await ann.api.call('get', `/labels/links?kind=${kind}`)).body.items).toEqual([{ ref_id: ref, context: null, label_ids: [id] }]);
+      // the context is the register key of a register record, never of these kinds
+      expect((await ann.api.call('post', `/labels/${id}/assign`, { kind, ref_id: ref, context: 'x' })).status).toBe(422);
+      await ann.api.call('post', `/labels/${id}/unassign`, { kind, ref_id: ref });
+    }
+    await ann.api.call('post', `/labels/${id}/archive`);
+  });
 });
