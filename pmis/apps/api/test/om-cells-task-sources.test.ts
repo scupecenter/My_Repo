@@ -1,11 +1,12 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 
 /** Migration 4200 (records review 2026-12-05, G-C2 + G-C7): permits_hse_om gets default global L1/L3 matrix cells with no
- * holder (same shape as 4148), and warehouse and warranty_dlp get inactive register_task_sources rows for the
- * workflow tasks E3 and B14. */
+ * holder (same shape as 4148), and no task source rows are seeded here (E3 and B14 are open questions). */
 let app: NestExpressApplication;
 let db: PgClient;
 beforeAll(async () => {
@@ -39,21 +40,11 @@ describe('om matrix cells (4200, G-C2)', () => {
 });
 
 describe('register task sources (4200, G-C7)', () => {
-  it('seeds warehouse E3 and warranty_dlp B14 inactive, with a date field and a defined task', async () => {
-    const r = await db.query(
-      `SELECT register_key, task_code, date_field, is_active FROM register_task_sources
-       WHERE (register_key, task_code) IN (('warehouse','E3'), ('warranty_dlp','B14'))
-       ORDER BY register_key`,
-    );
-    expect(r.rows).toEqual([
-      { register_key: 'warehouse', task_code: 'E3', date_field: 'doc_date', is_active: false },
-      { register_key: 'warranty_dlp', task_code: 'B14', date_field: 'start_date', is_active: false },
-    ]);
-    const t = await db.query(`SELECT count(*)::int AS n FROM task_definitions WHERE code = ANY (ARRAY['E3','B14'])`);
-    expect(t.rows[0].n).toBe(2);
-  });
-  it('does not add as_built D15 or dismantle E2 here (4275 carries D15, E2 spans CW and TE)', async () => {
-    const r = await db.query(`SELECT 1 FROM register_task_sources WHERE register_key = 'dismantle' AND task_code = 'E2'`);
+  it('does not seed task sources: warehouse E3, warranty_dlp B14, as_built D15 (4275) and dismantle E2 are not rows of 4200', async () => {
+    const sql = readFileSync(join(__dirname, '../../../db/sql/4200_om_cells_task_sources.sql'), 'utf8');
+    expect(sql).not.toMatch(/INSERT INTO register_task_sources/);
+    expect(readFileSync(join(__dirname, '../prisma/migrations/4200_om_cells_task_sources/migration.sql'), 'utf8')).toBe(sql);
+    const r = await db.query(`SELECT 1 FROM register_task_sources WHERE (register_key, task_code) IN (('dismantle','E2'), ('warehouse','E3'), ('warranty_dlp','B14'))`);
     expect(r.rowCount).toBe(0);
   });
 });
