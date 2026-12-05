@@ -5,6 +5,7 @@
 -- Mirror: apps/api/prisma/migrations/8027_site_templates/migration.sql (byte-identical).
 --
 -- Storage: the setting `site.templates` {version, templates:[{id, name, name_ar, enabled, values}]}, no table (as `pick.fills`, `derive.rules`).
+-- Guard: the key is protected by settings_guarded_keys (as every other single-door setting), so no direct INSERT, UPDATE or DELETE by the application role can bypass the writer's validation.
 -- Readers: site_templates_json() (the Settings screen: all templates, version) and site_templates_options() (the form: only enabled templates, values only).
 -- Writer: admin_save_site_templates(config, reason, version): System Admin or admin.settings edit, reason, If-Match; every template's values are checked by the existing
 -- site_new_clean_core (the rules of the form), so a saved template can never hold a value the form would refuse; audited `site_templates_update`.
@@ -13,6 +14,16 @@ INSERT INTO settings (key, value, description, updated_at)
 VALUES ('site.templates', '{"version": 0, "templates": []}'::jsonb,
         'Site templates library: named sets of new-site fields that pre-fill the New site form (see migration 8027). Off until a template is added.', now())
 ON CONFLICT (key) DO NOTHING;
+
+DROP TRIGGER IF EXISTS b_settings_site_templates ON settings;
+DROP TRIGGER IF EXISTS b_settings_site_templates_update ON settings;
+DROP TRIGGER IF EXISTS b_settings_site_templates_delete ON settings;
+CREATE TRIGGER b_settings_site_templates BEFORE INSERT ON settings FOR EACH ROW
+  WHEN (NEW.key = 'site.templates') EXECUTE FUNCTION settings_guarded_keys();
+CREATE TRIGGER b_settings_site_templates_update BEFORE UPDATE ON settings FOR EACH ROW
+  WHEN (OLD.key = 'site.templates' OR NEW.key = 'site.templates') EXECUTE FUNCTION settings_guarded_keys();
+CREATE TRIGGER b_settings_site_templates_delete BEFORE DELETE ON settings FOR EACH ROW
+  WHEN (OLD.key = 'site.templates') EXECUTE FUNCTION settings_guarded_keys();
 
 CREATE OR REPLACE FUNCTION site_templates_json() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
@@ -103,7 +114,8 @@ BEGIN
   RETURN after;
 END $$;
 
-GRANT SELECT ON settings, audit_log TO pmis_definer;
+GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
+GRANT SELECT ON audit_log TO pmis_definer;
 
 DO $$
 DECLARE f text;

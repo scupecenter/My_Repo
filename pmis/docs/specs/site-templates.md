@@ -20,3 +20,5 @@ Muse's task list had FT-20 as a name only (no definition was found). Built on th
 
 ## Tests
 `apps/api/test/site-templates.test.ts` (DB), `apps/web/src/pages/settings/SiteTemplates.test.tsx`.
+
+Key guard: the setting site.templates is protected by settings_guarded_keys triggers (INSERT, UPDATE, DELETE), so the application role cannot write it around the validating writer. Covered by a test.

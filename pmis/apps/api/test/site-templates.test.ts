@@ -55,4 +55,21 @@ describe('site templates library', () => {
     expect(cleared.status).toBe(200);
     expect(((await admin.api.call('get', '/site-templates')).body as { items: unknown[] }).items).toEqual([]);
   });
+
+  it('cannot be written around the writer: direct INSERT, UPDATE and DELETE of the key by the application role change nothing', async () => {
+    const before = JSON.stringify((await db.query(`SELECT value FROM settings WHERE key = 'site.templates'`)).rows[0]?.value);
+    await db.query('SET ROLE pmis_app');
+    try {
+      await db.query(`SELECT set_config('app.region_ids', '*', false)`);
+      const outcome = (sql: string) => db.query(sql).then((x) => x.rowCount, (e: { code?: string }) => e.code);
+      // with a context row security shows the row and the key guard refuses (42501); without one the row is hidden (0): never a change
+      expect([0, '42501']).toContain(await outcome(`UPDATE settings SET value = '{"version": 99, "templates": []}'::jsonb WHERE key = 'site.templates'`));
+      expect([0, '42501']).toContain(await outcome(`DELETE FROM settings WHERE key = 'site.templates'`));
+      expect(['42501', 0]).toContain(await outcome(`INSERT INTO settings (key, value) VALUES ('site.templates', '{}'::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`));
+    } finally {
+      await db.query(`SELECT set_config('app.region_ids', '', false)`);
+      await db.query('RESET ROLE');
+    }
+    expect(JSON.stringify((await db.query(`SELECT value FROM settings WHERE key = 'site.templates'`)).rows[0]?.value)).toBe(before);
+  });
 });
