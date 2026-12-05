@@ -12,6 +12,10 @@ export class TimeController {
   @Put('entries')
   entry(@Body() body: unknown) { return this.svc.setEntry(body); }
 
+  @Post('entries/void')
+  @HttpCode(200)
+  voidEntry(@Body() body: unknown) { return this.svc.voidEntry(body); }
+
   @Post('timer/start')
   @HttpCode(200)
   timerStart(@Body() body: unknown) { return this.svc.timerStart(body); }

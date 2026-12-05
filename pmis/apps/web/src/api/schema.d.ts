@@ -11116,10 +11116,30 @@ export interface paths {
         get?: never;
         /**
          * Set the minutes of one task and day (0.15.1452, ENG-12)
-         * @description 0.15.1452. `minutes` 0 removes the entry. 422 over the daily maximum or without a required note; 409 `week_locked` once the week is submitted or approved.
+         * @description 0.15.1452. `minutes` 0 removes the entry. 422 over the daily maximum or without a required note; 409 `week_locked` once the week is submitted or approved. 409 `edit_window_closed` for a day older than the edit window (setting `time_tracking.edit_days`, default 14, 0 = no limit; 0.15.7230). Saving an entry that was voided makes it active again.
          */
         put: operations["putTimeEntry"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/time/entries/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Void my entry of one task and day (0.15.7230, ENG-12)
+         * @description 0.15.7230. Marks the signed-in person's own entry inactive (`is_active` false, `voided_at` set). A running timer on that entry is stopped first. Nothing is deleted. 404 when there is no active entry of theirs for that task and day (or while Time tracking is off); 409 `week_locked` for a submitted or approved week; 409 `edit_window_closed` for a day older than the edit window. Writes an audit row.
+         */
+        post: operations["voidTimeEntry"];
         delete?: never;
         options?: never;
         head?: never;
@@ -51355,6 +51375,40 @@ export interface operations {
                 };
                 content?: never;
             };
+        };
+    };
+    voidTimeEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    task_id: string;
+                    /** Format: date */
+                    day: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Voided. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     submitTimeWeek: {

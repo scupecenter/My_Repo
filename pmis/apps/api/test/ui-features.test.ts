@@ -57,7 +57,7 @@ const RECORDS_SEED = { recent_max: 6 };
 const CHARTS_SEED = { tones: ['#0f766e', '#b45309', '#1d4ed8', '#9333ea', '#be123c', '#4d7c0f', '#0e7490', '#a16207'] };
 const PANEL_SEED = { mode: 'popover', width: 'medium', show_tabs: true };
 const MYDAY_SEED = { enabled: true, change_days: 3 };
-const TIME_SEED = { enabled: false, allow_timer: false, billable_flag: false, require_note: false, max_hours_per_day: 12, week_start: 'sat', lock_days: 7 };
+const TIME_SEED = { enabled: false, allow_timer: false, billable_flag: false, require_note: false, max_hours_per_day: 12, week_start: 'sat', lock_days: 7, edit_days: 14 };
 const FIRST_SEED = { tab_bar: false, pull_refresh: false, one_hand: false };
 const INBOX = { tabs_enabled: true, default_tab: 'priority', priority_kinds: ['mention', 'system'] };
 

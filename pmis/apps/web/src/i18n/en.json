@@ -11808,6 +11808,11 @@
     "followed": "Followed sites changed ({{count}}d)"
 },
   "tt": {
+    "void_entry": "Void the entry of {{task}} on {{day}}",
+    "void_hint": "Void this entry. It stays on record as voided, leaves the totals, and saving hours again on the same task and day brings it back.",
+    "voided": "Entry voided",
+    "window_closed": "This day is older than the edit window ({{days}} days), so it can no longer be changed. A System Admin sets the window in Settings > Screens > Time tracking.",
+    "window_note": "You can change days up to {{days}} days back.",
     "title": "Timesheet",
     "subtitle": "Your hours per task and day, for the week.",
     "off": "Time tracking is switched off",
@@ -11838,6 +11843,8 @@
     "return": "Return"
   },
   "tts": {
+    "edit_days": "Days back a person can change their own entry (0 = no limit)",
+    "edit_days_hint": "A person changes the hours or the note of their own entry only for today and this many days before. Older days are read only. Default 14.",
     "title": "Time tracking",
     "note": "The weekly timesheet in My Work. Off by default. A submitted or approved week is locked.",
     "enabled": "Switch time tracking on",

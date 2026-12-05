@@ -28,8 +28,8 @@ export function TimeTrackingSettings() {
   if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
   const saved = q.data.sections as unknown as { time_tracking?: Partial<UiTimeTracking> };
   const v: UiTimeTracking = f ?? { ...TIME_TRACKING_SEED, ...saved.time_tracking };
-  const num = (k: 'max_hours_per_day' | 'lock_days', min: number, max: number) => (
-    <label className="block text-sm font-semibold">{t(`tts.${k}`)}
+  const num = (k: 'max_hours_per_day' | 'lock_days' | 'edit_days', min: number, max: number) => (
+    <label className="block text-sm font-semibold" title={k === 'edit_days' ? t('tts.edit_days_hint') : undefined}>{t(`tts.${k}`)}
       <input type="number" min={min} max={max} disabled={!can || !v.enabled} className="input mt-1 w-28 font-normal" data-testid={`tts-${k}`} value={v[k]}
         onChange={(e) => setF({ ...v, [k]: e.target.value === '' ? 0 : Number(e.target.value) })} />
       <span className="block text-xs font-normal text-mute">{t('rules.range', { min, max })}</span>
@@ -56,6 +56,8 @@ export function TimeTrackingSettings() {
       </label>
       {num('max_hours_per_day', 1, 24)}
       {num('lock_days', 0, 30)}
+      {num('edit_days', 0, 365)}
+      <p className="-mt-2 text-xs text-mute" data-testid="tts-edit-days-hint">{t('tts.edit_days_hint')}</p>
       {can ? (
         <div className="flex gap-2">
           <button type="button" className="btn btn-accent" data-testid="tts-save" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</button>

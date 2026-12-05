@@ -106,6 +106,9 @@ export function mapWfError(message: string): ProblemException | null {
     case 'week_locked':
       // ENG-12 (migration 1452): the timesheet week is submitted or approved, so its entries no longer change (contract 0.15.1452: 409 week_locked)
       return new ProblemException(409, 'week_locked', { detail: detail ?? 'This week is submitted and locked.' });
+    case 'edit_window_closed':
+      // ENG-12 follow-up (migration 7230): the day is older than the edit window (setting time_tracking.edit_days; contract 0.15.7230: 409 edit_window_closed)
+      return new ProblemException(409, 'edit_window_closed', { detail: detail ?? 'This day is outside the edit window.' });
     case 'timer_running':
       // ENG-12 (migration 1452): one running timer per person (contract 0.15.1452: 409 timer_running)
       return new ProblemException(409, 'timer_running', { detail: detail ?? 'A timer is already running. Stop it first.' });

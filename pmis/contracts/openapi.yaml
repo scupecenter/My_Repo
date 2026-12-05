@@ -4,6 +4,7 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.7230 (2026-12-05): timesheet edit window and void (ENG-12 follow-up; migration 7230, mirror `db/sql/7230_time_edit_window_void.sql`). Additive. `ui.features` section `time_tracking` gains `edit_days` (whole days, 0 to 365, default 14, 0 = no limit): a person changes the minutes or note of their own entry only for a day inside the window, an older day answers 409 `edit_window_closed`. New `POST /time/entries/void` (`voidTimeEntry`): marks the person's own entry of one task and day inactive (`is_active` false), stops a running timer on it first, never deletes. A voided entry is left out of the week, the totals and the daily maximum. Nothing else changes; off while time tracking is off.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
@@ -17165,13 +17166,25 @@ paths:
       tags: [time]
       operationId: putTimeEntry
       summary: Set the minutes of one task and day (0.15.1452, ENG-12)
-      description: 0.15.1452. `minutes` 0 removes the entry. 422 over the daily maximum or without a required note; 409 `week_locked` once the week is submitted or approved.
+      description: 0.15.1452. `minutes` 0 removes the entry. 422 over the daily maximum or without a required note; 409 `week_locked` once the week is submitted or approved. 409 `edit_window_closed` for a day older than the edit window (setting `time_tracking.edit_days`, default 14, 0 = no limit; 0.15.7230). Saving an entry that was voided makes it active again.
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: false, required: [task_id, day, minutes], properties: {task_id: {type: string, format: uuid}, day: {type: string, format: date}, minutes: {type: integer, minimum: 0, maximum: 1440}, note: {type: string, maxLength: 200}, billable: {type: boolean}}}}}}
       responses:
         '200': {description: The entry., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {description: The request is not valid (problem+json with `errors`).}
+  /time/entries/void:
+    post:
+      tags: [time]
+      operationId: voidTimeEntry
+      summary: Void my entry of one task and day (0.15.7230, ENG-12)
+      description: 0.15.7230. Marks the signed-in person's own entry inactive (`is_active` false, `voided_at` set). A running timer on that entry is stopped first. Nothing is deleted. 404 when there is no active entry of theirs for that task and day (or while Time tracking is off); 409 `week_locked` for a submitted or approved week; 409 `edit_window_closed` for a day older than the edit window. Writes an audit row.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: false, required: [task_id, day], properties: {task_id: {type: string, format: uuid}, day: {type: string, format: date}}}}}}
+      responses:
+        '200': {description: Voided., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
   /time/week/submit:
     post:
       tags: [time]
