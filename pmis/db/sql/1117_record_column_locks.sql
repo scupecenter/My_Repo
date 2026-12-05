@@ -25,6 +25,14 @@ CREATE TABLE record_column_locks (
 );
 CREATE UNIQUE INDEX record_column_locks_open_idx ON record_column_locks (target_kind, column_name) WHERE unlocked_at IS NULL;
 REVOKE ALL ON record_column_locks FROM PUBLIC;
+-- Row-level security: on, and no policy for the app role, so only the definer functions (and the BYPASSRLS reset owner) reach it.
+ALTER TABLE record_column_locks ENABLE ROW LEVEL SECURITY;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+    DROP POLICY IF EXISTS rls_definer ON record_column_locks;
+    CREATE POLICY rls_definer ON record_column_locks FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
+  END IF;
+END $$;
 GRANT SELECT, INSERT, UPDATE ON record_column_locks TO pmis_definer;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN GRANT SELECT, UPDATE ON public.record_column_locks TO pmis_reset_owner; END IF;
