@@ -11468,7 +11468,7 @@ export interface paths {
         };
         /**
          * The record cap the board-style layouts of a register load up to
-         * @description 0.15.2776 (migration 2776): `board_max_rows` is the Ops limit `register.board_max_rows` (default 2000), the most records the board, map, gallery, timeline, feed and matrix layouts load. Any signed-in person may read it (N-038 pattern); the records themselves still need the register view right.
+         * @description 0.15.2776 (migration 5163): `board_max_rows` is the Ops limit `register.board_max_rows` (default 2000), the most records the board, map, gallery, timeline, feed and matrix layouts load. Any signed-in person may read it (N-038 pattern); the records themselves still need the register view right.
          */
         get: operations["getRegisterLimits"];
         put?: never;
@@ -26711,9 +26711,9 @@ export interface components {
             };
             /** @description 0.15.29 (migration 0113): the working days a task may stay idle before the stale-task counter counts it (default 2). Optional on a save; absent keeps the stored value. */
             stale_idle_days?: number;
-            /** @description 0.15.2775 (migration 2775): the days an open risk or issue stays unchanged before the L4 ops card counts it as stale (default 30). Optional on a save; absent keeps the stored value. */
+            /** @description 0.15.2775 (migration 5162): the days an open risk or issue stays unchanged before the L4 ops card counts it as stale (default 30). Optional on a save; absent keeps the stored value. */
             ops_stale_days?: number;
-            /** @description 0.15.2775 (migration 2775): an open invoice due within this many days counts as due soon on the L4 ops card (default 7). Optional on a save; absent keeps the stored value. */
+            /** @description 0.15.2775 (migration 5162): an open invoice due within this many days counts as due soon on the L4 ops card (default 7). Optional on a save; absent keeps the stored value. */
             invoice_due_soon_days?: number;
         };
         /** @description 0.15.475. The outbound switch and the destinations. `locked` is true while the disable_export lock is on. */

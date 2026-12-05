@@ -1,5 +1,5 @@
--- Migration 2777: the invitation link lifetime is edited in Settings (contract 0.15.2777).
--- Mirror: db/sql/2777_invitation_expiry_editor.sql (kept identical).
+-- Migration 5164: the invitation link lifetime is edited in Settings (contract 0.15.2777).
+-- Mirror: db/sql/5164_invitation_expiry_editor.sql (kept identical).
 --
 -- invitations.expiry_hours (migration 0091) was a raw settings row: no door, no editor. The save now goes through
 -- admin_save_invitation_expiry (admin.settings edit for all regions, reason, If-Match, audited as invitation_expiry_update
@@ -17,7 +17,7 @@ BEGIN
   IF position('''object''' IN def) > 0 THEN RETURN; END IF;
   anchor := $a$SELECT CASE WHEN jsonb_typeof(s.value) = 'number' THEN round((s.value #>> '{}')::numeric)::int END$a$;
   IF position(anchor IN def) = 0 OR (length(def) - length(replace(def, anchor, ''))) <> length(anchor) THEN
-    RAISE EXCEPTION '2777_invitation_expiry_editor: inv_hours() text has not the expected shape';
+    RAISE EXCEPTION '5164_invitation_expiry_editor: inv_hours() text has not the expected shape';
   END IF;
   EXECUTE replace(def, anchor, $a$SELECT CASE jsonb_typeof(s.value) WHEN 'number' THEN round((s.value #>> '{}')::numeric)::int WHEN 'object' THEN greatest(1, least(720, round(coalesce((s.value ->> 'hours')::numeric, 72))::int)) END$a$);
 END $$;

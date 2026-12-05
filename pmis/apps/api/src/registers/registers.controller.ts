@@ -27,7 +27,7 @@ export class RegistersController {
     return this.registers.contractorCompanies(auth);
   }
 
-  /** 2776 (0.15.2776): the board-style layouts record cap, so the page loads up to it (N-038 pattern). */
+  /** 5163 (0.15.2776): the board-style layouts record cap, so the page loads up to it (N-038 pattern). */
   @Get('limits')
   limits() {
     return { board_max_rows: limit('register.board_max_rows') };

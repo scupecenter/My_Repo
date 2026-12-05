@@ -9,10 +9,10 @@ info:
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
-    - 0.15.2775 (2026-12-04): the L4 ops-card thresholds are dashboard settings (migration 2775, mirror `db/sql/2775_dash_ops_thresholds.sql`): `ops_stale_days` (whole, 1 to 365, default 30 as before; when an open risk or issue counts as stale) and `invoice_due_soon_days` (whole, 0 to 365, default 7 as before; when an open invoice counts as due soon). Both join `DashboardSettingsInput` and `DashboardSettings`; optional on a save, absent keeps the stored value (as `stale_idle_days`). No new path, table, permission key or role.
-    - 0.15.2776 (2026-12-04): the most records the board, map, gallery, timeline, feed and matrix layouts of a register load is the Ops limit `register.board_max_rows` (migration 2776, mirror `db/sql/2776_register_board_max_rows.sql`; rows, default 2000 as before, min 100, max 50000), edited in Settings > Security > Limits. New `GET /registers/limits` (`getRegisterLimits`, any signed-in person, read only) answers `board_max_rows`, the value the Register page loads up to (N-038 pattern). No table, permission key or role change; the `OpsLimitKey` enum gains the key.
-    - 0.15.2774 (2026-12-03): the blank validated rows of a generated register template are the Ops limit `template.blank_rows` (migration 2774, mirror `db/sql/2774_template_blank_rows.sql`; rows, default 300 as before, min 50, max 5000). No path, schema, table, permission key or role change; the `OpsLimitKey` enum gains the key.
-    - 0.15.2773 (2026-12-03): the download lifetime of a finished export is the Ops limit `export.download_days` (migration 2773, mirror `db/sql/2773_export_download_days.sql`; days, default 7 as before, min 1, max 30), edited in Settings > Security > Limits. `doc_job_update` reads `ops_limit('export.download_days')` instead of a hard-coded 7 days. No path, schema, table, permission key or role change; the `OpsLimitKey` enum gains the key.
+    - 0.15.2775 (2026-12-04): the L4 ops-card thresholds are dashboard settings (migration 5162, mirror `db/sql/5162_dash_ops_thresholds.sql`): `ops_stale_days` (whole, 1 to 365, default 30 as before; when an open risk or issue counts as stale) and `invoice_due_soon_days` (whole, 0 to 365, default 7 as before; when an open invoice counts as due soon). Both join `DashboardSettingsInput` and `DashboardSettings`; optional on a save, absent keeps the stored value (as `stale_idle_days`). No new path, table, permission key or role.
+    - 0.15.2776 (2026-12-04): the most records the board, map, gallery, timeline, feed and matrix layouts of a register load is the Ops limit `register.board_max_rows` (migration 5163, mirror `db/sql/5163_register_board_max_rows.sql`; rows, default 2000 as before, min 100, max 50000), edited in Settings > Security > Limits. New `GET /registers/limits` (`getRegisterLimits`, any signed-in person, read only) answers `board_max_rows`, the value the Register page loads up to (N-038 pattern). No table, permission key or role change; the `OpsLimitKey` enum gains the key.
+    - 0.15.2774 (2026-12-03): the blank validated rows of a generated register template are the Ops limit `template.blank_rows` (migration 5161, mirror `db/sql/5161_template_blank_rows.sql`; rows, default 300 as before, min 50, max 5000). No path, schema, table, permission key or role change; the `OpsLimitKey` enum gains the key.
+    - 0.15.2773 (2026-12-03): the download lifetime of a finished export is the Ops limit `export.download_days` (migration 5160, mirror `db/sql/5160_export_download_days.sql`; days, default 7 as before, min 1, max 30), edited in Settings > Security > Limits. `doc_job_update` reads `ops_limit('export.download_days')` instead of a hard-coded 7 days. No path, schema, table, permission key or role change; the `OpsLimitKey` enum gains the key.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
@@ -17752,7 +17752,7 @@ paths:
       tags: [registers]
       operationId: getRegisterLimits
       summary: The record cap the board-style layouts of a register load up to
-      description: '0.15.2776 (migration 2776): `board_max_rows` is the Ops limit `register.board_max_rows` (default 2000), the most records the board, map, gallery, timeline, feed and matrix layouts load. Any signed-in person may read it (N-038 pattern); the records themselves still need the register view right.'
+      description: '0.15.2776 (migration 5163): `board_max_rows` is the Ops limit `register.board_max_rows` (default 2000), the most records the board, map, gallery, timeline, feed and matrix layouts load. Any signed-in person may read it (N-038 pattern); the records themselves still need the register view right.'
       responses:
         '200':
           description: Limits.
@@ -35820,12 +35820,12 @@ components:
           type: integer
           minimum: 1
           maximum: 365
-          description: '0.15.2775 (migration 2775): the days an open risk or issue stays unchanged before the L4 ops card counts it as stale (default 30). Optional on a save; absent keeps the stored value.'
+          description: '0.15.2775 (migration 5162): the days an open risk or issue stays unchanged before the L4 ops card counts it as stale (default 30). Optional on a save; absent keeps the stored value.'
         invoice_due_soon_days:
           type: integer
           minimum: 0
           maximum: 365
-          description: '0.15.2775 (migration 2775): an open invoice due within this many days counts as due soon on the L4 ops card (default 7). Optional on a save; absent keeps the stored value.'
+          description: '0.15.2775 (migration 5162): an open invoice due within this many days counts as due soon on the L4 ops card (default 7). Optional on a save; absent keeps the stored value.'
     OutboundOverview:
       description: '0.15.475. The outbound switch and the destinations. `locked` is true while the disable_export lock is on.'
       type: object

@@ -88,7 +88,7 @@ export const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsh
 export const DATA_SHEET = 'Data';
 export const TPL_SHEET = '_tpl';
 export const LISTS_SHEET = '_lists';
-/** Rows below the pre-filled ones that are formatted and validated for typing (Ops limit template.blank_rows, migration 2774; default 300, the number the code used before). */
+/** Rows below the pre-filled ones that are formatted and validated for typing (Ops limit template.blank_rows, migration 5161; default 300, the number the code used before). */
 const blankRows = (): number => limit('template.blank_rows');
 const maxPrefillRows = (): number => limit('prefill.max_rows');
 /** The most sites a filter-based pre-fill reads (one row per site in a stream template). */

@@ -177,7 +177,7 @@ export class DashboardOpsService {
     const approvals = approvalsOk
       ? await this.approvalsSection(approvalsScope, p.region_id ?? null, phaseFilter)
       : null;
-    // 0.15.2775 (migration 2775): the L4 thresholds are dashboard settings (ops_stale_days, invoice_due_soon_days)
+    // 0.15.2775 (migration 5162): the L4 thresholds are dashboard settings (ops_stale_days, invoice_due_soon_days)
     const opsTh = invoicesOk || risksOk || issuesOk ? await this.opsThresholds() : null;
     const invoices = invoicesOk ? await this.invoicesSection(intersect(dash, invoiceRegions), p.region_id ?? null, opsTh!.soon) : null;
     const warehouseWait = whOk ? await this.warehousePendingSection(whScope, p.region_id ?? null) : null;
@@ -637,7 +637,7 @@ export class DashboardOpsService {
   }
 
   /** L4 (0.15.563): the open invoices (approved, current, not Paid or Cancelled) of the regions in scope; due dates and invoice dates are read only when they are real dates. */
-  /** The L4 thresholds in force (dashboard settings ops_stale_days and invoice_due_soon_days, defaults of 2775). */
+  /** The L4 thresholds in force (dashboard settings ops_stale_days and invoice_due_soon_days, defaults of 5162). */
   private async opsThresholds(): Promise<{ stale: number; soon: number }> {
     const r = await this.db.tx.$queryRaw<{ s: string | null; d: string | null }[]>(Prisma.sql`
       SELECT dashboard_settings_json() ->> 'ops_stale_days' AS s, dashboard_settings_json() ->> 'invoice_due_soon_days' AS d`);

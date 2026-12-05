@@ -40,7 +40,7 @@ describe('Settings, Limits', () => {
     await waitFor(() => expect(screen.queryByTestId('oplimits-stepup_seconds-custom')).toBeNull());
   });
 
-  it('shows the export download lifetime (migration 2773) and saves a change with a reason', async () => {
+  it('shows the export download lifetime (migration 5160) and saves a change with a reason', async () => {
     await signIn('pm');
     const u = userEvent.setup();
     page();

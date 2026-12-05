@@ -547,7 +547,7 @@ export function targetInForce(override: boolean, manual: number | null, derived:
 
 // ---------------------------------------------------------------- L4 (0.15.563): invoices, pending warehouse movements, stale open risks and issues
 
-/** 0.15.2775 (migration 2775): the defaults of the dashboard settings ops_stale_days and invoice_due_soon_days. */
+/** 0.15.2775 (migration 5162): the defaults of the dashboard settings ops_stale_days and invoice_due_soon_days. */
 export const STALE_DAYS = 30;
 export const DUE_SOON_DAYS = 7;
 
