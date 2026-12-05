@@ -342,6 +342,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
    * recipient per rule per period and target (deduped), so a second run the same day adds nothing. A failure is logged and leaves the other steps alone. */
   private async alertRules(): Promise<number> {
     const n = await this.runs.run('alert_rules', async (tx) => {
+      const summary = (await tx.$queryRaw<{ s: Record<string, unknown> }[]>`SELECT alert_rules_job_summary() AS s`)[0]?.s ?? {};
       const base = Number((await tx.$queryRaw<{ n: number }[]>`SELECT alert_rules_run() AS n`)[0]?.n ?? 0);
       // 0348: the kpi_threshold rules compare the live system-wide KPI values with each rule's own editable threshold.
       const values = await this.dash.kpiValuesForJob();
@@ -349,7 +350,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       // 0614: the run history and one audit row per rule that fired, written by the system (no actor), in the same transaction
       const fired = Number((await tx.$queryRaw<{ n: number }[]>`SELECT alert_rules_runs_record() AS n`)[0]?.n ?? 0);
       // ML-07: what the run did, for the Job Runs screen (counts only)
-      return { n: base + kpi, detail: { rules_fired: fired, notifications_written: base, kpi_notifications: kpi } };
+      return { n: base + kpi, detail: { ...summary, rules_fired: fired, notifications_written: base, kpi_notifications: kpi } };
     });
     if (n === null) {
       this.log.warn('alert rules failed');
