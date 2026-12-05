@@ -10,12 +10,14 @@
   "finance-hub/finance-controls.service.ts#match",
   "logs/logs.service.ts#fieldDtos",
   "logs/logs.service.ts#visibleChanges",
+  "meeting-carry/meeting-carry.service.ts#meeting",
+  "meeting-carry/meeting-carry.service.ts#previous",
+  "meeting-carry/meeting-carry.service.ts#state",
   "qc/snags.service.ts#(top level)",
   "registers/registers.service.ts#baseSelect",
   "registers/registers.service.ts#comments",
   "registers/registers.service.ts#dtos",
   "relations/entity-related.service.ts#read",
   "views/filter-catalog.service.ts#sites",
-  "warehouse/materials-flow.service.ts#flow",
   "warehouse/warehouse.service.ts#(top level)"
 ]
