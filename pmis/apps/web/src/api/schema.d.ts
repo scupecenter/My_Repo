@@ -17037,6 +17037,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Report schedules (0.15.602)
+         * @description 0.15.602. The caller's own live schedules, with the state of the unattended switch.
+         */
+        get: operations["listReportSchedules"];
+        /**
+         * Create or change a report schedule (0.15.602)
+         * @description 0.15.602. With `id` it changes one of the caller's own schedules (404 for anyone else's). Recipients are active system users only (422 otherwise).
+         */
+        put: operations["saveReportSchedule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/schedules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove (hide) a report schedule (0.15.602)
+         * @description 0.15.602. The row stays, hidden.
+         */
+        delete: operations["removeReportSchedule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -17282,6 +17326,49 @@ export interface components {
                     error?: string | null;
                 }[];
             }[];
+        };
+        ReportScheduleInput: {
+            /** Format: uuid */
+            id?: string;
+            name: string;
+            report_key: string;
+            params?: components["schemas"]["ReportRunInput"];
+            recipients: string[];
+            note?: string;
+            /** @enum {string} */
+            cadence: "daily" | "weekly" | "monthly";
+            weekday?: number;
+            day_of_month?: number;
+            enabled?: boolean;
+        };
+        ReportSchedule: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            report_key: string;
+            params?: {
+                [key: string]: unknown;
+            };
+            recipients: string[];
+            note?: string | null;
+            /** @enum {string} */
+            cadence: "daily" | "weekly" | "monthly";
+            weekday?: number | null;
+            day_of_month?: number | null;
+            enabled: boolean;
+            /** Format: uuid */
+            owner_id: string;
+            /** Format: date-time */
+            last_run_at?: string | null;
+            last_error?: string | null;
+            /** Format: uuid */
+            last_delivery_id?: string | null;
+            /** Format: date-time */
+            next_due_at: string;
+        };
+        ReportSchedules: {
+            unattended: boolean;
+            items: components["schemas"]["ReportSchedule"][];
         };
         ReportLibrary: {
             groups: {
@@ -62339,6 +62426,76 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ReportRun"];
                 };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listReportSchedules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The schedules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSchedules"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    saveReportSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportScheduleInput"];
+            };
+        };
+        responses: {
+            /** @description The saved schedule. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSchedule"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    removeReportSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
