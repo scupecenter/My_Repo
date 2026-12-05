@@ -345,7 +345,7 @@ BEGIN
   v_outcome := jsonb_build_object('group_id', gid, 'mode', p_mode, 'batches', batches, 'skipped', res -> 'skipped', 'queued', queued, 'approve_directly', hda,   -- 0092
     'registers', hrg, 'register_notes', rnotes,   -- 0093
     'reapply', rap, 'discarded', disc)   -- 0122
-    || CASE WHEN cs THEN jsonb_build_object('create_sites', csr) ELSE '{}'::jsonb END;   -- 0155: the created sites and the refused rows with their reasons
+    || CASE WHEN cs THEN jsonb_build_object('create_sites', csr) ELSE '{}'::jsonb END   -- 0155: the created sites and the refused rows with their reasons
     || CASE WHEN jsonb_array_length(vro) > 0 THEN jsonb_build_object('valid_rows_only', true, 'skipped_rows', vro) ELSE '{}'::jsonb END;   -- 1410
   UPDATE public.master_reconciliation_runs SET status = 'applied', applied_by = actor, applied_at = now(), apply_reason = left(btrim(p_reason), 2000), apply_mode = p_mode,
     group_id = gid, outcome = v_outcome, version = version + 1 WHERE id = p_run;
