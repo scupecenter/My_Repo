@@ -2499,7 +2499,11 @@ export interface paths {
         delete: operations["removeGroupMember"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Set or clear the end date of a membership
+         * @description The date only drives an in-app reminder before the end (setting `expiry.radar`, key `delegation_ends`); the member stays until removed. Same rights and System Admin rules as removing a member. `ends_on` null clears it; a date in the past is 422.
+         */
+        patch: operations["setGroupMemberEnd"];
         trace?: never;
     };
     "/delegations": {
@@ -19203,6 +19207,11 @@ export interface components {
                 status?: components["schemas"]["UserStatus"];
                 /** Format: date-time */
                 added_at: string;
+                /**
+                 * Format: date
+                 * @description Optional end date of the membership. It only drives the end reminder (setting `expiry.radar`, key `delegation_ends`); it removes nobody.
+                 */
+                ends_on?: string | null;
             }[];
         };
         Delegation: {
@@ -35917,6 +35926,39 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    setGroupMemberEnd: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: components["parameters"]["GroupId"];
+                user_id: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    ends_on: string | null;
+                    reason: components["schemas"]["Reason"];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listDelegations: {

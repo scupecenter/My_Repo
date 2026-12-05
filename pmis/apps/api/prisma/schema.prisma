@@ -598,6 +598,7 @@ model GroupMember {
   group_id String   @db.Uuid
   user_id  String   @db.Uuid
   added_at DateTime @default(now()) @db.Timestamptz(6)
+  ends_on  DateTime? @db.Date
   group    Group    @relation(fields: [group_id], references: [id], onDelete: Cascade)
   user     User     @relation(fields: [user_id], references: [id])
 
