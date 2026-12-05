@@ -19,8 +19,8 @@
 --      refuses. Just-in-time provisioning only ever creates a NEW account, and only when the IdP allows it (and the domain matches, when the list is set). saml_local_blocked tells local sign-in that a linked account must use SSO.
 --   6. The two tables are KEEP rows in data_reset_plan() (patched in place, 0890 pattern): identity configuration belongs to the
 --      organisation, like the API tokens.
--- What it does NOT add: no SCIM provisioning (FT-27, LATER), no SLO endpoint, no SP request signing, no web login-page wiring (the web
--- sign-in page reads GET /auth/saml/providers and links to GET /auth/saml/login/:id; that wiring is a follow-up). Local sign-in is
+-- What it does NOT add: no SCIM provisioning (FT-27, LATER), no SLO endpoint, no SP request signing.
+-- Web wiring: the sign-in page (Login.tsx) reads GET /auth/saml/providers and links to GET /auth/saml/login/:id. Local sign-in is
 -- untouched except for accounts linked to an enforcing IdP, which must use SSO.
 -- Additive. SAFE TO REPEAT.
 
