@@ -34,32 +34,47 @@ SELECT s.scope, 'AN' FROM team_scope_match_scopes s WHERE s.scope IN ('STA', 'ST
 ON CONFLICT DO NOTHING;
 
 DO $$
-DECLARE def text; n int;
+DECLARE def text; n int; prev text;
 BEGIN
   def := pg_get_functiondef('public.admin_save_team_scope_match(jsonb,text,integer)'::regprocedure);
   IF position('''AN''' IN def) = 0 THEN
     IF position('NOT IN (''CW'', ''TE'')' IN def) = 0 THEN RAISE EXCEPTION 'admin_save_team_scope_match() text has changed, cannot patch'; END IF;
+    prev := def;
     def := replace(def, 'NOT IN (''CW'', ''TE'')', 'NOT IN (''CW'', ''TE'', ''AN'')');
+    IF def = prev THEN RAISE EXCEPTION 'patch step changed nothing: step 1'; END IF;
+    prev := def;
     def := replace(def, 'IN (''CW'', ''TE'') THEN', 'IN (''CW'', ''TE'', ''AN'') THEN');
+    IF def = prev THEN RAISE EXCEPTION 'patch step changed nothing: step 2'; END IF;
+    prev := def;
     def := replace(def, 'jsonb_array_length(el -> ''groups'') > 2', 'jsonb_array_length(el -> ''groups'') > 3');
+    IF def = prev THEN RAISE EXCEPTION 'patch step changed nothing: step 3'; END IF;
+    prev := def;
     def := replace(def, 'CW, TE or null.', 'CW, TE, AN or null.');
+    IF def = prev THEN RAISE EXCEPTION 'patch step changed nothing: step 4'; END IF;
+    prev := def;
     def := replace(def, 'A list of the groups CW and TE.', 'A list of the groups CW, TE and AN.');
+    IF def = prev THEN RAISE EXCEPTION 'patch step changed nothing: step 5'; END IF;
     EXECUTE def;
   END IF;
 
   def := pg_get_functiondef('public.team_scope_match_json()'::regprocedure);
   IF position('"AN"' IN def) = 0 THEN
     IF position('''["CW", "TE"]''::jsonb' IN def) = 0 THEN RAISE EXCEPTION 'team_scope_match_json() text has changed, cannot patch'; END IF;
-    EXECUTE replace(def, '''["CW", "TE"]''::jsonb', '''["CW", "TE", "AN"]''::jsonb');
+    prev := def;
+    def := replace(def, '''["CW", "TE"]''::jsonb', '''["CW", "TE", "AN"]''::jsonb');
+    IF def = prev THEN RAISE EXCEPTION 'patch step changed nothing: step 6'; END IF;
+    EXECUTE def;
   END IF;
 
   def := pg_get_functiondef('public.team_scope_problem(text,uuid)'::regprocedure);
   IF position('analysis specialization' IN def) = 0 THEN
     n := position('''message'', ''A '' || labels || '' team ('' || coalesce(tname, ''?'') || '') cannot take a '' || p_scope || '' order (Settings, team / scope match).''' IN def);
     IF n = 0 THEN RAISE EXCEPTION 'team_scope_problem() text has changed, cannot patch'; END IF;
+    prev := def;
     def := replace(def, '''message'', ''A '' || labels || '' team ('' || coalesce(tname, ''?'') || '') cannot take a '' || p_scope || '' order (Settings, team / scope match).''',
       '''message'', CASE WHEN p_scope IN (''STA'', ''ST'') THEN ''A '' || p_scope || '' order needs a team with an analysis specialization; the team '' || coalesce(tname, ''?'') || '' (''|| labels || '') does not qualify (Settings, team / scope match).'''
       || E'\n        ELSE ''A '' || labels || '' team ('' || coalesce(tname, ''?'') || '') cannot take a '' || p_scope || '' order (Settings, team / scope match).'' END');
+    IF def = prev THEN RAISE EXCEPTION 'patch step changed nothing: step 7'; END IF;
     EXECUTE def;
   END IF;
 END $$;
