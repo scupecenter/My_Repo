@@ -33,6 +33,7 @@ import { hasGrant, isAdmin } from '@/lib/perm';
 import { registerErrorMessage } from '@/lib/registerErrors';
 import { DateInput } from '@/components/DateInput';
 import { ReorderLimits, SupplierReturns } from './WarehouseLogistics';
+import { ItemSuppliersDialog } from './WarehouseItemSuppliers';
 import { MaterialsFlowTab } from './WarehouseFlow';
 
 type Tab = 'items' | 'movements' | 'stock' | 'flow' | 'reorder' | 'rma' | 'dispatch' | 'gate' | 'demand' | 'gaps';
@@ -58,6 +59,7 @@ function Items() {
   const save = useSaveItem<WarehouseItem>('/warehouse/items', 'wh-items');
   const del = useDeleteItem();
   const [hist, setHist] = useState<WarehouseItem | null>(null);
+  const [sup, setSup] = useState<{ id: string; code: string } | null>(null);
   const histQ = useItemHistory(hist?.id ?? null);
   const [dlg, setDlg] = useState<Dlg>(null);
   const [f, setF] = useState<Form>(EMPTY);
@@ -144,6 +146,7 @@ function Items() {
     ...(qrOn.warehouse ? [{ id: 'qr', label: t('entity_qr.column'), w: 150, multi: true, action: true, text: () => '', cell: (x: WarehouseItem) => <span className="flex flex-wrap gap-1"><EntityQrButton testid={`wh-qr-${x.code}`} labels={[itemQr(x)]} />{x.serial_tracked && <SerialLabelsButton item={{ id: x.id, code: x.code, name_en: x.name_en, name_ar: x.name_ar }} />}</span> } as StdCol<WarehouseItem>] : []),
     { id: 'related', label: t('related.title'), w: 100, action: true, text: () => '', cell: (x) => <EntityRelatedButton kind="warehouse_item" id={x.id} testid={`wh-related-${x.code}`} /> },
     { id: 'actions', label: '', w: 260, action: true, multi: true, text: () => '', cell: (x) => admin ? <span className="flex flex-wrap justify-end gap-1">
+      <button className="btn" data-testid={`wh-sup-open-${x.code}`} title={t('wh.sup_open_hint')} onClick={() => setSup({ id: x.id, code: x.code })}>{t('wh.sup_open')}</button>
       <button className="btn" data-testid={`wh-history-${x.code}`} onClick={() => setHist(x)}>{t('history.open')}</button>
       {x.is_active && <>
       <button className="btn" data-testid={`wh-edit-${x.code}`} onClick={() => open({ mode: 'edit', item: x })}>{t('wh.edit')}</button>
@@ -163,6 +166,7 @@ function Items() {
         views={<SavedViews<Record<string, unknown>> screen="warehouse-items" value={{ q, inactive }} empty={{ q: '', inactive: false }} onApply={(v) => { setQ(String(v.q ?? '')); setInactive(v.inactive === true); }} />}
         extra={<><ScanButton testId="wh-scan" onScan={setQ} />{qrOn.warehouse && items.length > 0 && <EntityQrButton testid="wh-qr-all" labels={items.slice(0, 60).map(itemQr)} trigger={<button type="button" className="btn" data-testid="wh-qr-all-open">{t('entity_qr.bulk')}</button>} />}<label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="wh-show-inactive" checked={inactive} onChange={(e) => setInactive(e.target.checked)} />{t('wh.show_inactive')}</label></>}
         primary={admin ? <button className="btn btn-primary" data-testid="wh-new" onClick={() => open({ mode: 'new' })}><Plus size={16} />{t('wh.new_item')}</button> : undefined} />
+      {sup && <ItemSuppliersDialog item={sup} onClose={() => setSup(null)} />}
       {hist && <HistoryPanel testid="wh-history-dialog" title={t('history.title_item', { code: hist.code })} entries={histQ.data} loading={histQ.isLoading} onClose={() => setHist(null)}
         onRestore={(e) => {
           // Restore = the old values through the normal writer (PATCH items/:id): rights, locks, reason and audit as for any edit

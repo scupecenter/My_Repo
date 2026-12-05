@@ -8,7 +8,7 @@ import { useToast } from '@/components/Toast';
 const KEYS = ['indexed', 'pending', 'empty', 'unsupported', 'too_large', 'failed'] as const;
 const OCR_KEYS = ['ocr', 'ocr_pending', 'ocr_none'] as const;
 
-/** Settings > Documents > Search index > OCR (ENG-14, contract 0.15.1471): the switch and the limits of the OCR of scanned documents. Off by default. */
+/** Settings > Documents > Search index > OCR (migration 5068, the union of ENG-14 and N-090): the switch and the limits of the OCR of scanned documents. Off by default. */
 function OcrCard({ s }: { s: DocumentOcrSettings }) {
   const { t } = useTranslation();
   const toast = useToast();
@@ -47,8 +47,9 @@ function OcrCard({ s }: { s: DocumentOcrSettings }) {
 }
 
 /**
- * Settings > Documents > Search index (item 12, contract 0.15.104). System Admin: how many files have searchable text. The text is extracted in the
- * background from clean-scan PDF and DOCX files; nothing here changes a file. ENG-14 (0.15.1471) adds the OCR counts and the OCR settings below.
+ * Settings > Documents > Search index (item 12, contract 0.15.104). System Admin: how many files have searchable text. The text is
+ * extracted in the background from clean-scan PDF and DOCX files; nothing here changes a file. Migration 5068 (the union of ENG-14
+ * and N-090) adds the OCR counts and the OCR settings below: off by default, and every change is audited with a reason.
  */
 export function DocumentSearchIndex() {
   const { t, i18n } = useTranslation();
@@ -64,14 +65,14 @@ export function DocumentSearchIndex() {
             <dt className="text-sm text-mute">{t(`dsi.${k}`)}</dt>
             <dd className="text-xl font-bold">{d[k]}</dd>
           </div>))}
-        {d.ocr_settings && OCR_KEYS.map((k) => (
+        {OCR_KEYS.map((k) => (
           <div key={k} className="card p-3" data-testid={`dsi-${k}`}>
             <dt className="text-sm text-mute">{t(`dsi.${k}`)}</dt>
-            <dd className="text-xl font-bold">{d[k] ?? 0}</dd>
+            <dd className="text-xl font-bold">{d[k]}</dd>
           </div>))}
       </dl>
       <p className="text-sm text-mute" data-testid="dsi-last">{d.last_extracted_at ? t('dsi.last', { at: new Date(d.last_extracted_at).toLocaleString(i18n.language) }) : t('dsi.never')}</p>
-      {d.ocr_settings && <OcrCard key={d.ocr_settings.version} s={d.ocr_settings} />}
+      <OcrCard key={d.ocr_settings.version} s={d.ocr_settings} />
     </div>
   );
 }

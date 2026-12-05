@@ -14,11 +14,13 @@ const ocrBody = z.object({
   max_pages: z.number().int().optional(),
   max_mb: z.number().int().optional(),
   batch: z.number().int().optional(),
+  dpi: z.number().int().optional(),
 }).strict();
 
 /**
  * Settings > Documents > Search index (contract 0.15.104, tag documents). System Admin only: counts of the files whose text is searchable.
- * ENG-14 (0.15.1471): the same page shows the OCR counts and settings, and `PUT .../ocr` saves the OCR setting (reason, If-Match, audited).
+ * OCR (migration 5068, union of ENG-14 and N-090): the same page shows the OCR counts and settings, and `PUT .../ocr` saves the OCR
+ * settings patch (enabled, langs, max_pages, max_mb, batch, dpi; a reason and If-Match, audited).
  */
 @Controller('admin/document-search-index')
 export class DocumentTextController {
@@ -29,6 +31,7 @@ export class DocumentTextController {
     return this.text.status(auth);
   }
 
+  /** The System Admin OCR settings (migration 5068): a patch of the OCR settings, with a reason and If-Match, audited. */
   @Put('ocr')
   async saveOcr(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() raw: unknown, @Res({ passthrough: true }) res: Response) {
     const version = parseIfMatch(ifMatch);
