@@ -1,6 +1,9 @@
 # Resource capacity planning (migration 0666, contract 0.15.595)
 
 Owner approval relayed 2026-11-28 (expert suggestion list, item 2). No spec text existed, so the choices below are mine and are open to change.
+Status (checked against main 2026-12-04): appears built, 5 of 5 identifiers and paths it names exist in the code.
+
+No spec text existed, so the choices below are open to change.
 
 ## What it does
 Crews and skills per region against the planned tasks, week by week. Settings > Screens > Capacity planning holds the inputs. The Capacity screen (Work group of the side menu) shows the result.

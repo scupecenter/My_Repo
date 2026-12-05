@@ -113,6 +113,12 @@ const fresh = () => ({
   /** 0.15.97 (migration 0242): Settings, Screens, Login page (setting ui.login_page). */
   loginPage: initLoginPage(),
   capacityPlan: initCapacityPlan(),
+  /** ENG-12 (migration 1452): the weekly timesheet mock - weeks by start day, entries by task|day, the one running timer. Here so a page reload keeps them. */
+  time12: {
+    weeks: {} as Record<string, { state: 'open' | 'submitted' | 'approved' | 'returned'; note: string | null }>,
+    entries: {} as Record<string, { task_id: string; day: string; minutes: number; note: string | null; billable: boolean }>,
+    timer: null as null | { task_id: string; started_at: string },
+  },
   emailChanges: [] as { id: string; account: string; old_email: string; new_email: string; status: 'pending' | 'approved' | 'rejected' | 'cancelled'; requested_at: string; decided_at: string | null; decision_reason: string | null; decided_by: string | null;
     /** 0.12.6 (Q158): the code "mailed" to the new address (the mock has no mail: it is always the demo code), and the check made. */
     code?: string | null; attempts?: number; verify_sent_at?: string | null; verify_expires_at?: string | null; verified_at?: string | null; verified_via?: 'code' | 'admin_check' | null; identity_check?: string | null }[],
