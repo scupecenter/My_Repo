@@ -25,7 +25,7 @@ const rec = async (key: string, siteId: string, data: Record<string, unknown>, s
   )).rows[0].id as string;
 const controls = async (id: string): Promise<{ change_ready: { ready: boolean; changes_in_flight: number }; itp_ready: { ready: boolean; hold_points: number; hold_points_open: number } }> => {
   await beginAs(db, adminId);
-  return (await db.query('SELECT readiness_controls(ARRAY[$1::uuid]) -> $1 AS j', [id])).rows[0].j;
+  return (await db.query('SELECT readiness_controls(ARRAY[$1::uuid]) -> ($1::text) AS j', [id])).rows[0].j;
 };
 
 describe('quality_is_blocking (5133)', () => {
